@@ -1,0 +1,354 @@
+import Image from 'next/image';
+import Link from 'next/link';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  // TikTok review requires the homepage <title> to match the app name exactly.
+  title: 'Post0',
+  description:
+    'Post0 helps creators and teams plan, schedule, and publish content to Instagram, TikTok, and YouTube from one workspace.',
+};
+
+const channels = [
+  {
+    name: 'Instagram',
+    detail: 'Plan reels, feed posts, captions, and publishing windows.',
+    icon: '/post0/social/instagram.svg',
+  },
+  {
+    name: 'TikTok',
+    detail: 'Prepare short-form videos with channel-specific metadata.',
+    icon: '/post0/social/tiktok.svg',
+  },
+  {
+    name: 'YouTube',
+    detail: 'Schedule videos and shorts from the same content calendar.',
+    icon: '/post0/social/youtube.svg',
+  },
+];
+
+const features = [
+  {
+    title: 'Plan content in one calendar',
+    detail:
+      'Organize drafts, media, captions, and publishing times before content goes live.',
+  },
+  {
+    title: 'Customize each channel',
+    detail:
+      'Adapt one idea for Instagram, TikTok, and YouTube without losing track of the original plan.',
+  },
+  {
+    title: 'Connect with official OAuth',
+    detail:
+      'Authorize connected social accounts through platform flows. Post0 does not ask for your social passwords.',
+  },
+  {
+    title: 'Keep data controls visible',
+    detail:
+      'Privacy, terms, support, and data deletion information are available from the public website.',
+  },
+];
+
+export default function Post0PublicHome() {
+  return (
+    <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
+      <header className="px-6 py-5 md:px-12">
+        <nav className="mx-auto flex max-w-6xl items-center justify-between">
+          <Link href="/" className="flex items-center gap-2">
+            <Image
+              src="/post0/logo.svg"
+              alt="Post0 logo"
+              width={32}
+              height={32}
+              className="h-8 w-8"
+              priority
+            />
+            <span className="text-lg font-semibold">Post0</span>
+          </Link>
+          <div className="hidden items-center gap-6 text-sm font-medium text-[#625f58] md:flex">
+            <a href="#features" className="hover:text-[#151515]">
+              Features
+            </a>
+            <a href="#channels" className="hover:text-[#151515]">
+              Channels
+            </a>
+            <Link href="/privacy" className="hover:text-[#151515]">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-[#151515]">
+              Terms
+            </Link>
+          </div>
+          <Link
+            href="/auth/login"
+            className="rounded-[6px] bg-[#151515] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            Sign in
+          </Link>
+        </nav>
+      </header>
+
+      <section className="relative px-6 pb-20 pt-12 md:px-12 md:pb-28 md:pt-16">
+        <div className="absolute inset-x-0 top-0 h-80 bg-[linear-gradient(110deg,#fff7ed_0%,#f8fafc_42%,#ecfeff_100%)]" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-[1.02fr_0.98fr]">
+          <div>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#ded8ce] bg-white px-3 py-2 text-sm font-medium text-[#5b554c] shadow-sm">
+              <span className="h-2 w-2 rounded-full bg-[#18b66a]" />
+              Built for Instagram, TikTok, and YouTube publishing
+            </div>
+            <h1 className="max-w-3xl text-5xl font-bold leading-[1.02] text-[#151515] md:text-7xl">
+              Schedule your social posts without switching tabs.
+            </h1>
+            <p className="mt-6 max-w-2xl text-lg leading-8 text-[#625f58] md:text-xl">
+              Post0 gives creators and small teams one place to plan videos,
+              write captions, attach media, and publish to Instagram, TikTok,
+              and YouTube.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link
+                href="/auth/login"
+                className="inline-flex items-center justify-center rounded-[6px] bg-[#151515] px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                Open Post0 app
+              </Link>
+              <Link
+                href="/privacy"
+                className="inline-flex items-center justify-center rounded-[6px] border border-[#d9d4ca] bg-white px-6 py-3 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#f4f1ea]"
+              >
+                Review privacy policy
+              </Link>
+            </div>
+          </div>
+
+          <div className="relative mx-auto w-full max-w-[32rem]">
+            <div className="absolute -right-3 top-8 h-full w-full rounded-[1.75rem] border border-[#e5dfd5] bg-[#f4f1ea]" />
+            <div className="relative rounded-[1.75rem] border border-[#ded8ce] bg-white p-4 shadow-2xl shadow-[#83796b]/20">
+              <div className="rounded-[1.25rem] border border-[#ece6db] bg-[#fbfaf7] p-4">
+                <div className="flex items-center justify-between border-b border-[#e5dfd5] pb-4">
+                  <div className="flex items-center gap-3">
+                    <Image
+                      src="/post0/logo.svg"
+                      alt="Post0 logo"
+                      width={36}
+                      height={36}
+                      className="h-9 w-9 rounded-[6px]"
+                    />
+                    <div>
+                      <p className="font-semibold text-[#151515]">
+                        Post0 calendar
+                      </p>
+                      <p className="text-sm text-[#78716c]">This week</p>
+                    </div>
+                  </div>
+                  <div className="rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-semibold text-[#166534]">
+                    3 ready
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-7 gap-2 text-center text-xs font-medium text-[#78716c]">
+                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(
+                    (day) => (
+                      <div key={day}>{day}</div>
+                    )
+                  )}
+                </div>
+                <div className="mt-2 grid grid-cols-7 gap-2">
+                  {Array.from({ length: 14 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="flex aspect-square items-start justify-end rounded-[6px] border border-[#e5dfd5] bg-white p-1 text-[0.65rem] text-[#a8a29e]"
+                    >
+                      {index + 1}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {[
+                    [
+                      'TikTok',
+                      'Product walkthrough',
+                      'Today, 6:30 PM',
+                      '/post0/social/tiktok.svg',
+                    ],
+                    [
+                      'Instagram',
+                      'Launch carousel',
+                      'Thu, 9:00 AM',
+                      '/post0/social/instagram.svg',
+                    ],
+                    [
+                      'YouTube',
+                      'Scheduling demo',
+                      'Fri, 4:15 PM',
+                      '/post0/social/youtube.svg',
+                    ],
+                  ].map(([channel, title, time, icon]) => (
+                    <div
+                      key={title}
+                      className="flex items-center gap-3 rounded-[6px] border border-[#e5dfd5] bg-white p-3"
+                    >
+                      <Image
+                        src={icon}
+                        alt={`${channel} logo`}
+                        width={24}
+                        height={24}
+                        className="h-6 w-6"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-[#151515]">
+                          {title}
+                        </p>
+                        <p className="text-xs text-[#78716c]">{channel}</p>
+                      </div>
+                      <p className="text-right text-xs font-medium text-[#625f58]">
+                        {time}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="channels"
+        className="border-y border-[#e5dfd5] bg-white px-6 py-16 md:px-12"
+      >
+        <div className="mx-auto max-w-6xl">
+          <p className="text-sm font-semibold uppercase text-[#78716c]">
+            Supported channels
+          </p>
+          <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight text-[#151515] md:text-5xl">
+            Focused on the channels that matter for video-first creators.
+          </h2>
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {channels.map((channel) => (
+              <article
+                key={channel.name}
+                className="rounded-[8px] border border-[#e5dfd5] bg-[#fbfaf7] p-6"
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-[6px] bg-white shadow-sm ring-1 ring-[#e5dfd5]">
+                  <Image
+                    src={channel.icon}
+                    alt={`${channel.name} logo`}
+                    width={36}
+                    height={36}
+                    className="h-9 w-9"
+                  />
+                </div>
+                <h3 className="mt-5 text-xl font-semibold text-[#151515]">
+                  {channel.name}
+                </h3>
+                <p className="mt-3 leading-7 text-[#625f58]">
+                  {channel.detail}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="features" className="px-6 py-20 md:px-12 md:py-28">
+        <div className="mx-auto max-w-6xl">
+          <p className="text-sm font-semibold uppercase text-[#78716c]">
+            Workflow
+          </p>
+          <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight text-[#151515] md:text-5xl">
+            Everything needed to plan, review, and publish.
+          </h2>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {features.map((feature) => (
+              <article
+                key={feature.title}
+                className="rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm"
+              >
+                <h3 className="text-lg font-semibold leading-snug text-[#151515]">
+                  {feature.title}
+                </h3>
+                <p className="mt-3 leading-7 text-[#625f58]">
+                  {feature.detail}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-[#111111] px-6 py-20 text-white md:px-12 md:py-24">
+        <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[0.9fr_1.1fr] md:items-center">
+          <div>
+            <p className="text-sm font-semibold uppercase text-[#a7f3d0]">
+              App access
+            </p>
+            <h2 className="mt-3 text-3xl font-bold leading-tight md:text-5xl">
+              Move from public information into the app when you are ready.
+            </h2>
+            <p className="mt-5 leading-8 text-[#d6d3d1]">
+              Start on this public website to understand the product, then sign
+              in to connect channels, authorize TikTok, and prepare content in
+              the actual Post0 workspace.
+            </p>
+          </div>
+          <div className="rounded-[8px] border border-white/15 bg-white/8 p-5">
+            <div className="grid gap-3">
+              {[
+                ['1', 'Open website', 'Start at post0.ai'],
+                ['2', 'Sign in', 'Enter the real app using your account.'],
+                ['3', 'Connect TikTok', 'Authorize the requested TikTok scopes.'],
+                ['4', 'Create post', 'Prepare content and schedule publishing.'],
+              ].map(([step, title, detail]) => (
+                <div
+                  key={title}
+                  className="grid grid-cols-[2.5rem_1fr] gap-4 rounded-[6px] bg-white p-4 text-[#151515]"
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f4f1ea] text-sm font-bold">
+                    {step}
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">{title}</h3>
+                    <p className="mt-1 text-sm leading-6 text-[#625f58]">
+                      {detail}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-[#e5dfd5] bg-white px-6 py-8 md:px-12">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 text-sm text-[#625f58] md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-2">
+            <Image
+              src="/post0/logo.svg"
+              alt="Post0 logo"
+              width={24}
+              height={24}
+              className="h-6 w-6"
+            />
+            <span>Post0 by The Acorn Studio</span>
+          </div>
+          <div className="flex flex-wrap gap-5">
+            <Link href="/privacy" className="hover:text-[#151515]">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-[#151515]">
+              Terms
+            </Link>
+            <a
+              href="mailto:hello@post0.ai"
+              className="hover:text-[#151515]"
+            >
+              hello@post0.ai
+            </a>
+          </div>
+        </div>
+      </footer>
+    </main>
+  );
+}

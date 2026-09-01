@@ -1,0 +1,304 @@
+import {
+  CUSTOMER_BRAND_NAME,
+  CUSTOMER_CONTACT_EMAIL,
+  CUSTOMER_LEGAL_LOCATION,
+  CUSTOMER_LEGAL_NAME,
+} from '@gitroom/helpers/configuration/brand.config';
+import Link from 'next/link';
+import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata = {
+  // Lead with the exact app name so the browser-tab title matches it (TikTok review).
+  title: `${CUSTOMER_BRAND_NAME} — Privacy Policy`,
+};
+
+export default function PrivacyPage() {
+  const lastUpdated = 'May 26, 2026';
+  return (
+    <div className="min-h-screen bg-[#0E0E0E] text-white">
+      <header className="px-6 py-5 border-b border-white/10">
+        <Link href="/">
+          <LogoTextComponent />
+        </Link>
+      </header>
+      <main className="max-w-3xl mx-auto px-6 py-12 leading-relaxed">
+        <h1 className="text-3xl font-semibold mb-2">Privacy Policy</h1>
+        <p className="text-sm text-white/60 mb-8">Last updated: {lastUpdated}</p>
+
+        <p className="mb-6">
+          This Privacy Policy explains how {CUSTOMER_LEGAL_NAME} (&quot;we
+          &quot;, &quot;us&quot;, or &quot;our&quot;), the operator of{' '}
+          {CUSTOMER_BRAND_NAME} (the &quot;Service&quot;), collects, uses,
+          and shares your information when you use the Service. We are based
+          in {CUSTOMER_LEGAL_LOCATION}.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          1. Information We Collect
+        </h2>
+        <p className="mb-3">
+          <strong>Account information.</strong> When you create an account, we
+          collect your email address and, if you set one, a password (stored
+          as a salted hash). If you sign in with Google, we receive your name,
+          email address, and profile picture from Google in accordance with
+          the permissions you grant on Google&apos;s consent screen.
+        </p>
+        <p className="mb-3">
+          <strong>Connected social accounts.</strong> When you connect a
+          third-party social account (such as Instagram, TikTok, or YouTube)
+          to the Service, we receive an OAuth access token and a refresh
+          token from that provider, together with basic account metadata such
+          as the account ID, username, display name, and profile picture URL.
+          We store these so we can publish content and read analytics on your
+          behalf as described in your authorization.
+        </p>
+        <p className="mb-3">
+          <strong>Content you create.</strong> We store the posts, captions,
+          media files, comments, schedules, and other content you upload or
+          schedule through the Service.
+        </p>
+        <p className="mb-3">
+          <strong>Analytics data from connected platforms.</strong> When you
+          view analytics in the Service, we retrieve metrics (such as
+          follower count, reach, impressions, likes, comments, shares, and
+          saves) from the connected platform&apos;s API on your behalf and
+          display them to you.
+        </p>
+        <p className="mb-6">
+          <strong>Technical information.</strong> Our servers automatically
+          log standard request data (IP address, user agent, timestamps) for
+          security, debugging, and abuse-prevention purposes.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          2. How We Use Your Information
+        </h2>
+        <ul className="list-disc ml-6 mb-6 space-y-2">
+          <li>To create and operate your account.</li>
+          <li>
+            To publish posts and comments to the third-party social accounts
+            you have connected, at the times you have scheduled.
+          </li>
+          <li>
+            To retrieve and display analytics from your connected accounts.
+          </li>
+          <li>
+            To provide customer support and respond to your inquiries.
+          </li>
+          <li>
+            To detect, prevent, and respond to fraud, abuse, and security
+            incidents.
+          </li>
+          <li>To comply with legal obligations.</li>
+        </ul>
+        <p className="mb-6">
+          We do <strong>not</strong> sell your personal information. We do
+          <strong> not</strong> use your content or your connected-account
+          data to train machine-learning models, and we do not share it with
+          advertising networks.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          3. Data from Meta Platforms (Instagram)
+        </h2>
+        <p className="mb-3">
+          When you connect an Instagram Business or Creator account, we
+          request the following permissions via the Instagram Business Login
+          flow:
+        </p>
+        <ul className="list-disc ml-6 mb-3 space-y-1">
+          <li>
+            <code>instagram_business_basic</code> — to retrieve your account
+            ID, username, display name, and profile picture so we can show
+            the connected channel in the Service.
+          </li>
+          <li>
+            <code>instagram_business_content_publish</code> — to publish
+            images, videos, Reels, carousels, and stories on your behalf at
+            the time you schedule.
+          </li>
+          <li>
+            <code>instagram_business_manage_comments</code> — to publish a
+            follow-up &quot;first comment&quot; on your own newly-published
+            posts when you choose to add one in the post composer.
+          </li>
+          <li>
+            <code>instagram_business_manage_insights</code> — to display
+            account-level and per-post analytics for your connected account.
+          </li>
+        </ul>
+        <p className="mb-6">
+          Data we receive from Meta is used only to provide the features
+          described above and to show analytics to you. We do not share
+          Meta-platform data with third parties except as required by law,
+          and we do not use it for advertising or model training. You can
+          disconnect your Instagram account from the Service at any time
+          from the Launches page; doing so will cause us to delete the
+          stored access token and account metadata for that connection.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          4. Data from TikTok
+        </h2>
+        <p className="mb-3">
+          When you connect a TikTok account, we request the following scopes
+          via TikTok&apos;s Login Kit and Content Posting API:
+        </p>
+        <ul className="list-disc ml-6 mb-3 space-y-1">
+          <li>
+            <code>user.info.basic</code> — to retrieve your open ID, avatar,
+            and display name so we can show the connected channel in the
+            Service.
+          </li>
+          <li>
+            <code>user.info.profile</code> — to read your profile username so we
+            can display the connected TikTok handle next to your channel and
+            confirm which account is linked.
+          </li>
+          <li>
+            <code>user.info.stats</code> — to display account analytics such as
+            follower count, following count, likes count, and video count.
+          </li>
+          <li>
+            <code>video.list</code> — to list your own videos and read their
+            public engagement metrics (views, likes, comments, shares) for the
+            analytics we show you.
+          </li>
+          <li>
+            <code>video.upload</code> — to upload a video to your TikTok inbox
+            as a draft for you to finish and post inside the TikTok app.
+          </li>
+          <li>
+            <code>video.publish</code> — to directly publish the content you
+            schedule to your TikTok profile, at the time you choose.
+          </li>
+        </ul>
+        <p className="mb-6">
+          Data we receive from TikTok is used only to provide the features
+          described above and to show analytics to you. We do not share
+          TikTok data with third parties except as required by law, and we do
+          not use it for advertising or model training. You can disconnect your
+          TikTok account from the Service at any time from the Launches page;
+          doing so will cause us to delete the stored access token and account
+          metadata for that connection.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          5. Sharing and Disclosure
+        </h2>
+        <p className="mb-3">
+          We share information only in the following limited cases:
+        </p>
+        <ul className="list-disc ml-6 mb-6 space-y-2">
+          <li>
+            <strong>With the third-party platforms you have connected</strong>
+            , when you publish a post or comment through the Service — by
+            design, the post becomes visible on that platform.
+          </li>
+          <li>
+            <strong>With our infrastructure providers</strong> (for example,
+            our hosting provider Railway, our object storage provider, and
+            our email-sending provider), strictly to operate the Service.
+            These providers are contractually bound to use the data only on
+            our behalf.
+          </li>
+          <li>
+            <strong>When required by law</strong>, such as in response to a
+            subpoena, court order, or other valid legal process.
+          </li>
+          <li>
+            <strong>In connection with a merger, acquisition, or sale of
+            assets</strong>, in which case we will notify you and give you
+            the opportunity to delete your account before the transfer takes
+            effect.
+          </li>
+        </ul>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          6. Data Retention
+        </h2>
+        <p className="mb-6">
+          We retain your account information and content for as long as your
+          account is active. When you delete your account or disconnect a
+          social channel, we delete the corresponding data within 30 days,
+          except where we are required to retain it to comply with legal
+          obligations or resolve disputes.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          7. Your Rights
+        </h2>
+        <p className="mb-6">
+          Depending on your jurisdiction, you may have the right to access,
+          correct, delete, or export your personal information, and to object
+          to or restrict certain processing. To exercise any of these rights,
+          email us at {CUSTOMER_CONTACT_EMAIL} from the address associated
+          with your account.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          8. Data Deletion
+        </h2>
+        <p className="mb-6">
+          You can request deletion of all data associated with your account
+          at any time by emailing {CUSTOMER_CONTACT_EMAIL} from your
+          account&apos;s email address. We will confirm and complete the
+          deletion within 30 days. If you used Sign in with Google or
+          connected a Meta-platform account, deletion includes the OAuth
+          tokens, account metadata, scheduled posts, published-post records,
+          and cached analytics associated with those connections.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          9. Cookies
+        </h2>
+        <p className="mb-6">
+          We use a small number of essential cookies to keep you signed in
+          and to remember your language preference. We do not use
+          advertising cookies.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          10. Children
+        </h2>
+        <p className="mb-6">
+          The Service is not directed to children under the age of 13 (or
+          the minimum age of digital consent in your jurisdiction). We do
+          not knowingly collect personal information from children. If you
+          believe a child has provided us with personal information, please
+          contact us so we can delete it.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          11. Changes to this Policy
+        </h2>
+        <p className="mb-6">
+          We may update this Privacy Policy from time to time. If we make a
+          material change, we will notify you via email or via the Service.
+          The &quot;Last updated&quot; date at the top of this page reflects
+          the most recent revision.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">12. Contact</h2>
+        <p className="mb-12">
+          Questions about this Privacy Policy or your data? Email{' '}
+          {CUSTOMER_CONTACT_EMAIL}.
+          <br />
+          {CUSTOMER_LEGAL_NAME}, {CUSTOMER_LEGAL_LOCATION}.
+        </p>
+
+        <div className="text-sm text-white/40 border-t border-white/10 pt-6 flex justify-between">
+          <Link href="/terms" className="underline hover:text-white">
+            Terms of Service
+          </Link>
+          <span>
+            © {new Date().getFullYear()} {CUSTOMER_LEGAL_NAME}. All rights
+            reserved.
+          </span>
+        </div>
+      </main>
+    </div>
+  );
+}
