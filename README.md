@@ -112,6 +112,13 @@
 
 To have the project up and running, please follow the [Quick Start Guide](https://docs.postiz.com/quickstart)
 
+## Post0 operations
+
+Maintainers of the Post0 deployment should read the
+[Railway deployment from private GHCR](docs/operations/railway-ghcr.md) runbook.
+It covers image publishing, Railway registry authentication, credential
+rotation, verification, and common failure modes.
+
 ## Sponsor Postiz
 
 We now give a few options to Sponsor Postiz:
