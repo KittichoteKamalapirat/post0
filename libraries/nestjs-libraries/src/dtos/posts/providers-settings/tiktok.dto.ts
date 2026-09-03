@@ -1,5 +1,11 @@
 import {
-  IsBoolean, ValidateIf, IsIn, IsString, MaxLength, IsOptional
+  IsBoolean,
+  ValidateIf,
+  IsIn,
+  IsString,
+  MaxLength,
+  IsOptional,
+  IsInt,
 } from 'class-validator';
 
 export class TikTokDto {
@@ -7,6 +13,7 @@ export class TikTokDto {
   @MaxLength(90)
   title: string;
 
+  @ValidateIf((p) => p.content_posting_method === 'DIRECT_POST')
   @IsIn([
     'PUBLIC_TO_EVERYONE',
     'MUTUAL_FOLLOW_FRIENDS',
@@ -36,6 +43,9 @@ export class TikTokDto {
   brand_content_toggle: boolean;
 
   @IsBoolean()
+  disclose: boolean;
+
+  @IsBoolean()
   @IsOptional()
   video_made_with_ai: boolean;
 
@@ -45,4 +55,16 @@ export class TikTokDto {
   @IsIn(['DIRECT_POST', 'UPLOAD'])
   @IsString()
   content_posting_method: 'DIRECT_POST' | 'UPLOAD';
+
+  @IsBoolean()
+  @IsOptional()
+  creator_info_loaded?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  creator_can_post?: boolean;
+
+  @IsInt()
+  @IsOptional()
+  max_video_post_duration_sec?: number;
 }

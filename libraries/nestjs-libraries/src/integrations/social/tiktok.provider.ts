@@ -185,7 +185,8 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     if (body.indexOf('url_ownership_unverified') > -1) {
       return {
         type: 'bad-body' as const,
-        value: 'You have to upload the picture/video to Post0 when sending a URL',
+        value:
+          'You have to upload the picture/video to Post0 when sending a URL',
       };
     }
 
@@ -362,10 +363,8 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
-  async maxVideoLength(accessToken: string) {
-    const {
-      data: { max_video_post_duration_sec },
-    } = await (
+  async creatorInfo(accessToken: string) {
+    const response = await (
       await fetch(
         'https://open.tiktokapis.com/v2/post/publish/creator_info/query/',
         {
@@ -377,6 +376,24 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
         }
       )
     ).json();
+
+    if (response?.error?.code && response.error.code !== 'ok') {
+      throw new BadBody(
+        'tiktok-creator-info',
+        JSON.stringify(response),
+        Buffer.from(JSON.stringify(response)),
+        response.error.message || 'Unable to load TikTok creator information'
+      );
+    }
+
+    return {
+      ...response.data,
+      privacy_level_options: response.data?.privacy_level_options || [],
+    };
+  }
+
+  async maxVideoLength(accessToken: string) {
+    const { max_video_post_duration_sec } = await this.creatorInfo(accessToken);
 
     return {
       maxDurationSeconds: max_video_post_duration_sec,
@@ -471,8 +488,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
             ? { title: firstPost.message }
             : {}),
           ...(isPhoto ? { description: firstPost.message } : {}),
-          privacy_level:
-            firstPost.settings.privacy_level || 'PUBLIC_TO_EVERYONE',
+          privacy_level: firstPost.settings.privacy_level,
           ...(isPhoto
             ? {}
             : { disable_duet: !firstPost.settings.duet || false }),
