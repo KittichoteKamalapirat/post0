@@ -331,7 +331,10 @@ export default function Post0PublicHome() {
               height={24}
               className="h-6 w-6"
             />
-            <span>Post0 is operated by Kittichote Kamalapirat, Thailand.</span>
+            <span>
+              Post0 is operated by กิตติโชติ กมลาภิรัตน์ (Kittichote
+              Kamalapirat), Thailand.
+            </span>
           </div>
           <div className="flex flex-wrap gap-5">
             <Link href="/privacy" className="hover:text-[#151515]">

@@ -15,7 +15,7 @@ export const metadata = {
 };
 
 export default function TermsPage() {
-  const lastUpdated = 'May 26, 2026';
+  const lastUpdated = 'September 3, 2026';
   return (
     <div className="min-h-screen bg-[#0E0E0E] text-white">
       <header className="px-6 py-5 border-b border-white/10">
@@ -30,11 +30,11 @@ export default function TermsPage() {
         <p className="mb-6">
           These Terms of Service (&quot;Terms&quot;) govern your access to and
           use of {CUSTOMER_BRAND_NAME}, a social media scheduling service
-          (&quot;Service&quot;) provided by {CUSTOMER_LEGAL_NAME} (&quot;we
-          &quot;, &quot;us&quot;, or &quot;our&quot;), based in{' '}
-          {CUSTOMER_LEGAL_LOCATION}. By creating an account, signing in with a
-          third-party identity provider, or otherwise using the Service, you
-          agree to be bound by these Terms.
+          (&quot;Service&quot;) owned and operated by {CUSTOMER_LEGAL_NAME}
+          (&quot;we&quot;, &quot;us&quot;, or &quot;our&quot;), an individual
+          based in {CUSTOMER_LEGAL_LOCATION}. By creating an account, signing
+          in with a third-party identity provider, or otherwise using the
+          Service, you agree to be bound by these Terms.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">1. Eligibility</h2>

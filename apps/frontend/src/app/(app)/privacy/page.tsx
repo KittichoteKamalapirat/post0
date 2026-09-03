@@ -15,7 +15,7 @@ export const metadata = {
 };
 
 export default function PrivacyPage() {
-  const lastUpdated = 'May 26, 2026';
+  const lastUpdated = 'September 3, 2026';
   return (
     <div className="min-h-screen bg-[#0E0E0E] text-white">
       <header className="px-6 py-5 border-b border-white/10">
@@ -29,10 +29,10 @@ export default function PrivacyPage() {
 
         <p className="mb-6">
           This Privacy Policy explains how {CUSTOMER_LEGAL_NAME} (&quot;we
-          &quot;, &quot;us&quot;, or &quot;our&quot;), the operator of{' '}
+          &quot;, &quot;us&quot;, or &quot;our&quot;), an individual based in{' '}
+          {CUSTOMER_LEGAL_LOCATION} and the owner and operator of{' '}
           {CUSTOMER_BRAND_NAME} (the &quot;Service&quot;), collects, uses,
-          and shares your information when you use the Service. We are based
-          in {CUSTOMER_LEGAL_LOCATION}.
+          and shares your information when you use the Service.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
