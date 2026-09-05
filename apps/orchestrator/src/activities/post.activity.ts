@@ -84,9 +84,7 @@ export class PostActivity {
           signalArgs: [],
           args: [
             {
-              taskQueue: post.integration.providerIdentifier
-                .split('-')[0]
-                .toLowerCase(),
+              taskQueue: post.integration.providerIdentifier,
               postId: post.id,
               organizationId: post.organizationId,
             },

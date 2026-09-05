@@ -22,9 +22,8 @@ export const getTemporalModule = (
             { identifier: 'main', maxConcurrentJob: undefined },
             ...socialIntegrationList,
           ]
-            .filter((f) => f.identifier.indexOf('-') === -1)
             .map((integration) => ({
-              taskQueue: integration.identifier.split('-')[0],
+              taskQueue: integration.identifier,
               workflowsPath: path!,
               activityClasses: activityClasses!,
               autoStart: true,
