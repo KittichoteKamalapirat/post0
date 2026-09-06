@@ -4,11 +4,10 @@ import React, { FC, useCallback } from 'react';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
   const fetch = useFetch();
-  const { isGeneral, isSecured } = useVariables();
+  const { isGeneral } = useVariables();
   const t = useT();
 
   const logout = useCallback(async () => {
@@ -21,16 +20,17 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
         t('yes_logout', 'Yes logout')
       )
     ) {
-      if (!isSecured) {
-        setCookie('auth', '', -10);
-      } else {
+      try {
         await fetch('/user/logout', {
           method: 'POST',
         });
+      } finally {
+        // The same-origin route is a fallback for cookies created with a
+        // different domain scope by an older or non-secure deployment.
+        window.location.href = '/auth/logout';
       }
-      window.location.href = '/';
     }
-  }, []);
+  }, [fetch, t]);
   return (
     <>
       <div className="cursor-pointer" onClick={logout}>
