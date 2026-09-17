@@ -15,7 +15,7 @@ export const metadata = {
 };
 
 export default function PrivacyPage() {
-  const lastUpdated = 'September 3, 2026';
+  const lastUpdated = 'September 17, 2026';
   return (
     <div className="min-h-screen bg-[#0E0E0E] text-white">
       <header className="px-6 py-5 border-b border-white/10">
@@ -262,7 +262,49 @@ export default function PrivacyPage() {
           </li>
         </ul>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">7. Data Retention</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          7. Data Security and Protection
+        </h2>
+        <p className="mb-3">
+          We use reasonable technical and organizational safeguards designed to
+          protect personal information, sensitive data, and Google user data
+          against unauthorized access, use, alteration, disclosure, or
+          destruction. These safeguards include:
+        </p>
+        <ul className="list-disc ml-6 mb-3 space-y-2">
+          <li>
+            encryption in transit using HTTPS/TLS and encryption at rest for
+            data stored in our production databases and object storage;
+          </li>
+          <li>
+            storing OAuth access and refresh tokens only in server-side,
+            access-controlled systems and limiting access to authorized
+            personnel and service providers who need it to operate the Service;
+          </li>
+          <li>
+            hashing account passwords with a one-way salted hashing algorithm
+            rather than storing passwords in plain text;
+          </li>
+          <li>
+            authentication and authorization controls, secure session cookies,
+            network restrictions, logging, monitoring, and routine software
+            updates; and
+          </li>
+          <li>
+            procedures for investigating and responding to suspected security
+            incidents and for revoking affected credentials when appropriate.
+          </li>
+        </ul>
+        <p className="mb-6">
+          We periodically review these safeguards and restrict each service
+          provider to the access needed to perform services on our behalf. No
+          method of transmission or storage is completely secure, so we cannot
+          guarantee absolute security. If you believe your information or
+          account has been compromised, contact us immediately at{' '}
+          {CUSTOMER_CONTACT_EMAIL}.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">8. Data Retention</h2>
         <p className="mb-6">
           We retain your account information and content for as long as your
           account is active. When you delete your account or disconnect a social
@@ -271,7 +313,7 @@ export default function PrivacyPage() {
           resolve disputes.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">8. Your Rights</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">9. Your Rights</h2>
         <p className="mb-6">
           Depending on your jurisdiction, you may have the right to access,
           correct, delete, or export your personal information, and to object to
@@ -280,7 +322,7 @@ export default function PrivacyPage() {
           account.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">9. Data Deletion</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">10. Data Deletion</h2>
         <p className="mb-6">
           You can request deletion of all data associated with your account at
           any time by emailing {CUSTOMER_CONTACT_EMAIL} from your account&apos;s
@@ -291,14 +333,14 @@ export default function PrivacyPage() {
           associated with those connections.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">10. Cookies</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">11. Cookies</h2>
         <p className="mb-6">
           We use a small number of essential cookies to keep you signed in and
           to remember your language preference. We do not use advertising
           cookies.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">11. Children</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">12. Children</h2>
         <p className="mb-6">
           The Service is not directed to children under the age of 13 (or the
           minimum age of digital consent in your jurisdiction). We do not
@@ -308,7 +350,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
-          12. Changes to this Policy
+          13. Changes to this Policy
         </h2>
         <p className="mb-6">
           We may update this Privacy Policy from time to time. If we make a
@@ -317,7 +359,7 @@ export default function PrivacyPage() {
           most recent revision.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">13. Contact</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">14. Contact</h2>
         <p className="mb-12">
           Questions about this Privacy Policy or your data? Email{' '}
           {CUSTOMER_CONTACT_EMAIL}.
