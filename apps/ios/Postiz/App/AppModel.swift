@@ -1,11 +1,13 @@
 import AuthenticationServices
 import Combine
 import Foundation
+import OSLog
 import PhotosUI
 import SwiftUI
 
 @MainActor
 final class AppModel: ObservableObject {
+    private let logger = Logger(subsystem: "com.kittishane.post0", category: "authentication")
     let session: PostizSession
     let providerController = ProviderWebController()
     private(set) lazy var nativeAuthenticator = NativeAuthenticator(session: session)
@@ -192,6 +194,10 @@ final class AppModel: ObservableObject {
             guard try await operation() else { return }
             try await refreshAccounts()
         } catch {
+            let nsError = error as NSError
+            logger.error(
+                "Native sign-in failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code) description=\(nsError.localizedDescription, privacy: .public)"
+            )
             errorMessage = "Sign-in could not be completed. Please try again."
         }
     }
