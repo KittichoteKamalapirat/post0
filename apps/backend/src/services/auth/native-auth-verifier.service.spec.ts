@@ -43,6 +43,34 @@ describe('NativeAuthVerifierService', () => {
     });
   });
 
+  it('uses the public Post0 client IDs when Railway overrides are absent', async () => {
+    delete process.env.GOOGLE_AUTH_SERVER_CLIENT_ID;
+    delete process.env.GOOGLE_AUTH_IOS_CLIENT_ID;
+    const service = new NativeAuthVerifierService();
+    const verifyIdToken = jest
+      .spyOn((service as any).googleClient, 'verifyIdToken')
+      .mockResolvedValue({
+        getPayload: () => ({
+          sub: 'google-user',
+          email: 'person@example.com',
+          email_verified: true,
+        }),
+      });
+
+    await service.verify({
+      provider: 'GOOGLE',
+      identityToken: 'signed-google-jwt',
+    });
+
+    expect(verifyIdToken).toHaveBeenCalledWith({
+      idToken: 'signed-google-jwt',
+      audience: [
+        '505093554934-alkd3pekt0ss6lbg7o9s37tff30quhm8.apps.googleusercontent.com',
+        '505093554934-us6sdb18h2ecsr85mn3mfj5hvu2bp4ne.apps.googleusercontent.com',
+      ],
+    });
+  });
+
   it('rejects a Google identity without a verified email', async () => {
     const service = new NativeAuthVerifierService();
     jest

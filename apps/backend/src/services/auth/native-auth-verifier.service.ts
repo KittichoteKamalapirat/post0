@@ -23,6 +23,10 @@ type AppleJwks = {
 const appleIssuer = 'https://appleid.apple.com';
 const appleJwksUrl = 'https://appleid.apple.com/auth/keys';
 const defaultAppleAudience = 'com.kittishane.post0';
+const defaultGoogleServerClientId =
+  '505093554934-alkd3pekt0ss6lbg7o9s37tff30quhm8.apps.googleusercontent.com';
+const defaultGoogleIosClientId =
+  '505093554934-us6sdb18h2ecsr85mn3mfj5hvu2bp4ne.apps.googleusercontent.com';
 const appleKeyCacheLifetimeMs = 60 * 60 * 1000;
 
 @Injectable()
@@ -42,13 +46,9 @@ export class NativeAuthVerifierService {
     identityToken: string
   ): Promise<VerifiedNativeIdentity> {
     const audience = [
-      process.env.GOOGLE_AUTH_SERVER_CLIENT_ID,
-      process.env.GOOGLE_AUTH_IOS_CLIENT_ID,
+      process.env.GOOGLE_AUTH_SERVER_CLIENT_ID || defaultGoogleServerClientId,
+      process.env.GOOGLE_AUTH_IOS_CLIENT_ID || defaultGoogleIosClientId,
     ].filter((value): value is string => Boolean(value));
-
-    if (!audience.length) {
-      throw new Error('Native Google authentication is not configured');
-    }
 
     const ticket = await this.googleClient.verifyIdToken({
       idToken: identityToken,
