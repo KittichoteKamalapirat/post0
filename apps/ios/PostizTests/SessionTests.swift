@@ -154,6 +154,31 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(session.makeWebViewConfiguration().websiteDataStore === store)
     }
 
+    func testPersistentCookieStoreRestoresCookieIntoNewWebKitStore() async throws {
+        let config = try configuration()
+        let value = cookie(name: "auth-persistence")
+        HTTPCookieStorage.shared.deleteCookie(value)
+        defer { HTTPCookieStorage.shared.deleteCookie(value) }
+
+        let first = PersistentSessionCookieStore(
+            dataStore: .nonPersistent(),
+            owns: config.owns
+        )
+        await first.set(value)
+
+        let restoredWebKitStore = WKWebsiteDataStore.nonPersistent()
+        let restored = PersistentSessionCookieStore(
+            dataStore: restoredWebKitStore,
+            owns: config.owns
+        )
+        let restoredCookies = await restored.allCookies()
+        XCTAssertTrue(restoredCookies.contains { $0.name == value.name })
+
+        let webKitCookies = await restoredWebKitStore.httpCookieStore.allCookies()
+        XCTAssertTrue(webKitCookies.contains { $0.name == value.name })
+        await restored.delete(value)
+    }
+
     func testFileUploadUsesSameCookieBoundary() async throws {
         let executor = StubSessionExecutor()
         executor.headers = ["Set-Cookie": "showorg=test-only; Domain=.example.com; Path=/; Secure; HttpOnly"]

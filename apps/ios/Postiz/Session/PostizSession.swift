@@ -42,6 +42,49 @@ final class WebKitSessionCookieStore: SessionCookieStore {
 }
 
 @MainActor
+final class PersistentSessionCookieStore: SessionCookieStore {
+    private let webKit: WebKitSessionCookieStore
+    private let persistent: HTTPCookieStorage
+    private let owns: (HTTPCookie) -> Bool
+
+    init(dataStore: WKWebsiteDataStore,
+         persistent: HTTPCookieStorage = .shared,
+         owns: @escaping (HTTPCookie) -> Bool) {
+        webKit = WebKitSessionCookieStore(dataStore: dataStore)
+        self.persistent = persistent
+        self.owns = owns
+    }
+
+    func allCookies() async -> [HTTPCookie] {
+        let persisted = (persistent.cookies ?? []).filter(owns)
+        for cookie in persisted {
+            await webKit.set(cookie)
+        }
+
+        var cookiesByKey: [String: HTTPCookie] = [:]
+        for cookie in persisted + (await webKit.allCookies()).filter(owns) {
+            cookiesByKey[Self.key(for: cookie)] = cookie
+        }
+        return Array(cookiesByKey.values)
+    }
+
+    func set(_ cookie: HTTPCookie) async {
+        guard owns(cookie) else { return }
+        persistent.setCookie(cookie)
+        await webKit.set(cookie)
+    }
+
+    func delete(_ cookie: HTTPCookie) async {
+        persistent.deleteCookie(cookie)
+        await webKit.delete(cookie)
+    }
+
+    private static func key(for cookie: HTTPCookie) -> String {
+        [cookie.name, cookie.domain.lowercased(), cookie.path].joined(separator: "\u{0}")
+    }
+}
+
+@MainActor
 protocol SessionHTTPExecutor {
     func execute(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
     func upload(_ request: URLRequest, fromFile file: URL,
@@ -125,7 +168,10 @@ final class PostizSession {
         self.configuration = configuration
         let owner = dataStore ?? .default()
         self.dataStore = owner
-        cookies = cookieStore ?? WebKitSessionCookieStore(dataStore: owner)
+        cookies = cookieStore ?? PersistentSessionCookieStore(
+            dataStore: owner,
+            owns: configuration.owns
+        )
         self.executor = executor ?? URLSessionHTTPExecutor()
         self.now = now
     }

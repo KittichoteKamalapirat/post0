@@ -37,7 +37,9 @@
     "docker-build": "./var/docker/docker-build.sh",
     "docker-create": "./var/docker/docker-create.sh",
     "postinstall": "pnpm run prisma-generate",
-    "test": "jest --coverage --detectOpenHandles --reporters=default --reporters=jest-junit"
+    "test": "jest --coverage --detectOpenHandles --reporters=default --reporters=jest-junit",
+    "test:e2e": "e2e run",
+    "test:e2e:ios:auth": "bash apps/ios/scripts/run-native-auth-e2e.sh"
   },
   "dependencies": {
     "@ag-ui/mastra": "^1.0.1",
@@ -256,6 +258,7 @@
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.0.0-beta.32",
+    "@e2e-dev/mobile": "^0.8.1",
     "@nestjs/schematics": "^11.1.0",
     "@nestjs/testing": "^11.1.21",
     "@pmmmwh/react-refresh-webpack-plugin": "^0.5.7",
@@ -282,9 +285,11 @@
     "@vitejs/plugin-react": "^4.2.0",
     "@vitest/coverage-v8": "1.6.0",
     "@vitest/ui": "1.6.0",
+    "ai": "^7.0.0",
     "autoprefixer": "^10.4.17",
     "babel-jest": "29.7.0",
     "cross-env": "^10.0.0",
+    "e2e": "^0.15.1",
     "eslint": "8.57.0",
     "eslint-config-next": "16.2.6",
     "eslint-config-prettier": "^9.0.0",
