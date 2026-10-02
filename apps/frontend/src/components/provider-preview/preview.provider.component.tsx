@@ -10,6 +10,7 @@ import {
   type IntegrationContextType,
 } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
+import { mapProviderPreviewPosts } from '@gitroom/frontend/components/provider-preview/preview.provider.media';
 
 type MockIntegration = IntegrationContextType['integration'];
 
@@ -17,50 +18,27 @@ export type ProviderPreviewValidation = {
   isValid: boolean;
   value: Record<string, unknown>;
   errors: string[];
-  /** react-hook-form trigger() result. False = at least one DTO field failed. */
   formValid: boolean;
-  /** Non-null when the provider's checkValidity() returned a string. */
   checkValidityError: string | null;
 };
 
 export type ProviderPreviewHandle = {
   getValues: () => Record<string, unknown>;
   validate: () => Promise<ProviderPreviewValidation>;
-  /**
-   * Resolves the provider's `maximumCharacters` against the seeded
-   * integration.additionalSettings. Returns null when the provider doesn't
-   * declare a limit (caller should treat as unbounded / fall back).
-   */
   getMaximumCharacters: () => number | null;
 };
 
 export type ProviderPreviewProps = {
-  /** Provider identifier (e.g. "tiktok", "instagram", "youtube"). */
   provider: string;
-  /** Initial settings value (shape matches the provider's DTO). */
   value?: Record<string, unknown>;
-  /**
-   * Called on every form change with the current settings value — for the
-   * mobile WebView bridge this is what you postMessage back.
-   */
   onChange?: (value: Record<string, unknown>) => void;
-  /** Validator error messages from a previous failed save, rendered above the form. */
   errors?: string[];
-  /**
-   * Stub integration to feed the SettingsComponent via IntegrationContext.
-   * Some providers (e.g. TikTok title) branch on `integration.additionalSettings`
-   * or `value[0].image` — pass what you have, leave the rest to defaults.
-   */
   integration?: Partial<MockIntegration>;
   /**
    * Per-post media (outer array = thread entries, inner = media items).
    * Forwarded to the provider's `checkValidity` during validate().
    */
   posts?: Array<Array<{ path: string; thumbnail?: string }>>;
-  /**
-   * Imperative handle populated on mount. The parent calls
-   * `controlRef.current?.validate()` / `.getValues()` to pull state on demand.
-   */
   controlRef?: MutableRefObject<ProviderPreviewHandle | null>;
 };
 
@@ -80,7 +58,6 @@ const DEFAULT_INTEGRATION: MockIntegration = {
   time: [] as { time: number }[],
 };
 
-/** Emits onChange whenever the form changes. Mounted inside FormProvider. */
 const FormChangeEmitter: FC<{
   onChange?: (value: Record<string, unknown>) => void;
 }> = ({ onChange }) => {
@@ -182,7 +159,7 @@ export const ProviderPreviewComponent: FC<ProviderPreviewProps> = ({
               resolveAdditionalSettings(),
             );
           } catch (e: any) {
-            customError = e?.message ?? 'checkValidity threw';
+            customError = e?.message ?? 'Provider validation could not be completed.';
           }
         }
         const checkValidityError =
@@ -211,9 +188,9 @@ export const ProviderPreviewComponent: FC<ProviderPreviewProps> = ({
         ...integration,
       } as MockIntegration,
       allIntegrations: [],
-      value: [],
+      value: mapProviderPreviewPosts(posts),
     }),
-    [provider, integration],
+    [provider, integration, posts],
   );
 
   if (!meta) {

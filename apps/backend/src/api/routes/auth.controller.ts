@@ -23,6 +23,7 @@ import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
 import { Provider } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
+import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
 
 @ApiTags('Auth')
 @Controller('/auth')
@@ -177,6 +178,43 @@ export class AuthController {
     }
   }
 
+  @Post('/native')
+  async native(
+    @Body() body: NativeAuthDto,
+    @Res({ passthrough: false }) response: Response,
+    @RealIP() ip: string,
+    @UserAgent() userAgent: string
+  ) {
+    try {
+      const { jwt } = await this._authService.routeNativeAuth(
+        body,
+        ip,
+        userAgent
+      );
+
+      response.cookie('auth', jwt, {
+        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+        ...(!process.env.NOT_SECURED
+          ? {
+              secure: true,
+              httpOnly: true,
+              sameSite: 'none' as const,
+            }
+          : {}),
+        expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+      });
+
+      if (process.env.NOT_SECURED) {
+        response.header('auth', jwt);
+      }
+
+      response.header('reload', 'true');
+      response.status(200).json({ login: true });
+    } catch {
+      response.status(400).send('Invalid native authentication');
+    }
+  }
+
   @Post('/forgot')
   async forgot(@Body() body: ForgotPasswordDto) {
     try {
@@ -205,7 +243,7 @@ export class AuthController {
     @Query('state') state: string,
     @Res({ passthrough: false }) response: Response
   ) {
-    const scheme = process.env.MOBILE_APP_SCHEME || 'postiz://auth/callback';
+    const scheme = process.env.MOBILE_APP_SCHEME || 'post0://auth/callback';
     const params = new URLSearchParams();
     if (code) params.set('code', code);
     if (state) params.set('state', state);

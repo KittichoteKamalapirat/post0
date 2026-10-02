@@ -1,0 +1,185 @@
+import { Injectable } from '@nestjs/common';
+import { createHash, createPublicKey, timingSafeEqual } from 'crypto';
+import { OAuth2Client } from 'google-auth-library';
+import jwt, { JwtHeader, JwtPayload, SigningKeyCallback } from 'jsonwebtoken';
+import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
+
+type VerifiedNativeIdentity = {
+  id: string;
+  email?: string;
+};
+
+type AppleJwk = Record<string, string | undefined> & {
+  kid: string;
+  kty: string;
+  use?: string;
+  alg?: string;
+};
+
+type AppleJwks = {
+  keys: AppleJwk[];
+};
+
+const appleIssuer = 'https://appleid.apple.com';
+const appleJwksUrl = 'https://appleid.apple.com/auth/keys';
+const defaultAppleAudience = 'com.kittishane.post0';
+const appleKeyCacheLifetimeMs = 60 * 60 * 1000;
+
+@Injectable()
+export class NativeAuthVerifierService {
+  private readonly googleClient = new OAuth2Client();
+  private appleKeys?: { expiresAt: number; keys: AppleJwk[] };
+
+  async verify(body: NativeAuthDto): Promise<VerifiedNativeIdentity> {
+    if (body.provider === 'GOOGLE') {
+      return this.verifyGoogle(body.identityToken);
+    }
+
+    return this.verifyApple(body.identityToken, body.nonce);
+  }
+
+  private async verifyGoogle(
+    identityToken: string
+  ): Promise<VerifiedNativeIdentity> {
+    const audience = [
+      process.env.GOOGLE_AUTH_SERVER_CLIENT_ID,
+      process.env.GOOGLE_AUTH_IOS_CLIENT_ID,
+    ].filter((value): value is string => Boolean(value));
+
+    if (!audience.length) {
+      throw new Error('Native Google authentication is not configured');
+    }
+
+    const ticket = await this.googleClient.verifyIdToken({
+      idToken: identityToken,
+      audience,
+    });
+    const payload = ticket.getPayload();
+
+    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+      throw new Error('Invalid native identity token');
+    }
+
+    return { id: payload.sub, email: payload.email };
+  }
+
+  private async verifyApple(
+    identityToken: string,
+    nonce?: string
+  ): Promise<VerifiedNativeIdentity> {
+    const payload = await new Promise<JwtPayload>((resolve, reject) => {
+      jwt.verify(
+        identityToken,
+        (header: JwtHeader, callback: SigningKeyCallback) => {
+          this.getAppleSigningKey(header)
+            .then((key) => callback(null, key))
+            .catch((error) => callback(error));
+        },
+        {
+          algorithms: ['RS256'],
+          issuer: appleIssuer,
+          audience: process.env.APPLE_AUTH_AUDIENCE || defaultAppleAudience,
+        },
+        (error, decoded) => {
+          if (error || !decoded || typeof decoded === 'string') {
+            reject(error || new Error('Invalid native identity token'));
+            return;
+          }
+          resolve(decoded);
+        }
+      );
+    });
+
+    if (!payload.sub) {
+      throw new Error('Invalid native identity token');
+    }
+
+    if (nonce && !this.matchesAppleNonce(payload.nonce, nonce)) {
+      throw new Error('Invalid native identity token');
+    }
+
+    const email = typeof payload.email === 'string' ? payload.email : undefined;
+    const emailVerified = payload.email_verified;
+    if (email && emailVerified !== true && emailVerified !== 'true') {
+      throw new Error('Invalid native identity token');
+    }
+
+    return { id: payload.sub, email };
+  }
+
+  private matchesAppleNonce(claim: unknown, rawNonce: string) {
+    if (typeof claim !== 'string') {
+      return false;
+    }
+
+    const expected = createHash('sha256').update(rawNonce).digest();
+    const actual = Buffer.from(claim, 'hex');
+    return (
+      actual.length === expected.length && timingSafeEqual(actual, expected)
+    );
+  }
+
+  private async getAppleSigningKey(header: JwtHeader) {
+    if (header.alg !== 'RS256' || !header.kid) {
+      throw new Error('Invalid native identity token');
+    }
+
+    let keys = await this.getAppleKeys();
+    let key = keys.find(
+      (candidate) =>
+        candidate.kid === header.kid &&
+        candidate.kty === 'RSA' &&
+        (!candidate.use || candidate.use === 'sig') &&
+        (!candidate.alg || candidate.alg === 'RS256')
+    );
+
+    if (!key) {
+      keys = await this.getAppleKeys(true);
+      key = keys.find(
+        (candidate) =>
+          candidate.kid === header.kid &&
+          candidate.kty === 'RSA' &&
+          (!candidate.use || candidate.use === 'sig') &&
+          (!candidate.alg || candidate.alg === 'RS256')
+      );
+    }
+
+    if (!key) {
+      throw new Error('Invalid native identity token');
+    }
+
+    return createPublicKey({ key, format: 'jwk' }).export({
+      type: 'spki',
+      format: 'pem',
+    });
+  }
+
+  private async getAppleKeys(forceRefresh = false) {
+    if (
+      !forceRefresh &&
+      this.appleKeys &&
+      this.appleKeys.expiresAt > Date.now()
+    ) {
+      return this.appleKeys.keys;
+    }
+
+    const response = await fetch(appleJwksUrl, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) {
+      throw new Error('Unable to verify native identity token');
+    }
+
+    const body = (await response.json()) as AppleJwks;
+    if (!Array.isArray(body.keys) || !body.keys.length) {
+      throw new Error('Unable to verify native identity token');
+    }
+
+    this.appleKeys = {
+      expiresAt: Date.now() + appleKeyCacheLifetimeMs,
+      keys: body.keys,
+    };
+    return body.keys;
+  }
+}

@@ -11,6 +11,8 @@ import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/n
 import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
+import { NativeAuthVerifierService } from '@gitroom/backend/services/auth/native-auth-verifier.service';
+import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -19,7 +21,8 @@ export class AuthService {
     private _organizationService: OrganizationService,
     private _notificationService: NotificationService,
     private _emailService: EmailService,
-    private _providerManager: AuthProviderManager
+    private _providerManager: AuthProviderManager,
+    private _nativeAuthVerifier: NativeAuthVerifierService
   ) {}
   async canRegister(provider: string) {
     if (
@@ -110,6 +113,44 @@ export class AuthService {
           )
         : false;
     return { addedOrg, jwt: await this.jwt(user) };
+  }
+
+  async routeNativeAuth(body: NativeAuthDto, ip: string, userAgent: string) {
+    const identity = await this._nativeAuthVerifier.verify(body);
+    const provider = body.provider as Provider;
+    const user = await this._userService.getUserByProvider(
+      identity.id,
+      provider
+    );
+
+    if (user) {
+      return { jwt: await this.jwt(user) };
+    }
+
+    if (!identity.email) {
+      throw new Error('Verified identity does not include an email address');
+    }
+
+    if (!(await this.canRegister(provider))) {
+      throw new Error('Registration is disabled');
+    }
+
+    const create = await this._organizationService.createOrgAndUser(
+      {
+        company: 'My workspace',
+        email: identity.email,
+        password: '',
+        provider,
+        providerId: identity.id,
+        datafast_visitor_id: '',
+      },
+      ip,
+      userAgent
+    );
+
+    await NewsletterService.register(identity.email);
+
+    return { jwt: await this.jwt(create.users[0].user) };
   }
 
   public getOrgFromCookie(cookie?: string) {
