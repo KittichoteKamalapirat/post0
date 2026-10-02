@@ -131,6 +131,13 @@ export class AuthService {
       throw new Error('Verified identity does not include an email address');
     }
 
+    const existingUser = await this._userService.getUserByVerifiedEmail(
+      identity.email
+    );
+    if (existingUser) {
+      return { jwt: await this.jwt(existingUser) };
+    }
+
     if (!(await this.canRegister(provider))) {
       throw new Error('Registration is disabled');
     }

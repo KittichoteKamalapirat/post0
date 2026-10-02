@@ -61,6 +61,7 @@ describe('AuthService native authentication', () => {
     };
     const users = {
       getUserByProvider: jest.fn().mockResolvedValue(null),
+      getUserByVerifiedEmail: jest.fn().mockResolvedValue(null),
     };
     const organizations = {
       createOrgAndUser: jest.fn().mockResolvedValue({
@@ -107,6 +108,50 @@ describe('AuthService native authentication', () => {
       '127.0.0.1',
       'Post0 iOS'
     );
+  });
+
+  it('reuses an existing account with the same verified email', async () => {
+    process.env.DISABLE_REGISTRATION = 'true';
+    const existingUser = {
+      id: 'existing-user-id',
+      email: 'person@example.com',
+      providerName: Provider.LOCAL,
+      providerId: null as string | null,
+    };
+    const users = {
+      getUserByProvider: jest.fn().mockResolvedValue(null),
+      getUserByVerifiedEmail: jest.fn().mockResolvedValue(existingUser),
+    };
+    const organizations = {
+      createOrgAndUser: jest.fn(),
+      getCount: jest.fn(),
+    };
+    const verifier = {
+      verify: jest.fn().mockResolvedValue({
+        id: 'google-subject',
+        email: 'PERSON@example.com',
+      }),
+    };
+    const service = new AuthService(
+      users as any,
+      organizations as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      verifier as any
+    );
+
+    const result = await service.routeNativeAuth(
+      { provider: 'GOOGLE', identityToken: 'identity-token' },
+      '127.0.0.1',
+      'Post0 iOS'
+    );
+
+    expect(result.jwt).toEqual(expect.any(String));
+    expect(users.getUserByVerifiedEmail).toHaveBeenCalledWith(
+      'PERSON@example.com'
+    );
+    expect(organizations.createOrgAndUser).not.toHaveBeenCalled();
   });
 
   it('does not register an Apple identity that has no verified email', async () => {

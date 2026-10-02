@@ -64,6 +64,17 @@ export class UsersRepository {
     });
   }
 
+  getUserByVerifiedEmail(email: string) {
+    return this._user.model.user.findFirst({
+      where: {
+        email: {
+          equals: email,
+          mode: 'insensitive',
+        },
+      },
+    });
+  }
+
   activateUser(id: string) {
     return this._user.model.user.update({
       where: {

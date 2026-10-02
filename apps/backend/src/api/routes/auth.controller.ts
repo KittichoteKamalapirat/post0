@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Logger,
   Param,
   Post,
   Query,
@@ -28,6 +29,8 @@ import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.d
 @ApiTags('Auth')
 @Controller('/auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private _authService: AuthService,
     private _emailService: EmailService
@@ -210,7 +213,13 @@ export class AuthController {
 
       response.header('reload', 'true');
       response.status(200).json({ login: true });
-    } catch {
+    } catch (error) {
+      const reason =
+        error instanceof Error ? error.message : 'Unknown authentication error';
+      this.logger.warn(
+        `Native authentication rejected (${body.provider}): ${reason}`
+      );
+      Sentry.captureException(error);
       response.status(400).send('Invalid native authentication');
     }
   }
