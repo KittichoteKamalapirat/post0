@@ -118,6 +118,7 @@ File.write(project_file, contents)
 
 scheme = Xcodeproj::XCScheme.new
 scheme.add_build_target(app)
+scheme.set_launch_target(app)
 scheme.add_test_target(unit)
 scheme.add_test_target(ui)
 scheme.save_as(project_path, 'Postiz', true)

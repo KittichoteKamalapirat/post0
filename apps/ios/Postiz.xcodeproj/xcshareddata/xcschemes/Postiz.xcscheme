@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "2765A4F561B18E758A17A2478D87D458"
-               BuildableName = "Postiz.app"
+               BuildableName = "Post0.app"
                BlueprintName = "Postiz"
                ReferencedContainer = "container:Postiz.xcodeproj">
             </BuildableReference>
@@ -60,6 +60,16 @@
       debugDocumentVersioning = "YES"
       debugServiceExtension = "internal"
       allowLocationSimulation = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "2765A4F561B18E758A17A2478D87D458"
+            BuildableName = "Post0.app"
+            BlueprintName = "Postiz"
+            ReferencedContainer = "container:Postiz.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -67,6 +77,16 @@
       savedToolIdentifier = ""
       useCustomWorkingDirectory = "NO"
       debugDocumentVersioning = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "2765A4F561B18E758A17A2478D87D458"
+            BuildableName = "Post0.app"
+            BlueprintName = "Postiz"
+            ReferencedContainer = "container:Postiz.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
    </ProfileAction>
    <AnalyzeAction
       buildConfiguration = "Debug">
