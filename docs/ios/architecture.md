@@ -92,6 +92,12 @@ Tests must cover domain construction, Unicode title derivation, provider mapping
 
 The build and test command must distinguish VERIFIED, NOT VERIFIED, and INCONCLUSIVE. Missing simulator service, credentials, or external accounts never counts as a pass.
 
+### Native sign-in artifact guard
+
+The earlier installed app completed Google's browser flow but failed before any request reached `POST /auth/native`. The exact incorrect value in that app's processed plist was not captured before replacement. A fresh build from current source completed sign-in, so the evidence supports stale build or configuration drift without identifying one specific plist defect.
+
+`apps/ios/scripts/verify-ios-mvp.sh` now uses a unique DerivedData directory and validates the processed `Post0.app/Info.plist`. It checks the bundle identifier, both Google client identifiers, Google callback scheme, and Post0 endpoints after Xcode resolves build settings. This catches artifact drift but does not prove a live provider sign-in. Live verification must install and launch the just-built app, complete sign-in, and confirm session restoration after relaunch.
+
 ## Synthesis decision
 
 The cookie-session design was selected as the base because it fits the existing backend and keeps one owner for session, upload receipts, and publication attempts. The hybrid candidate contributed the required media-context bridge patch, read-only YouTube title, settings invalidation, strict receipt parsing, and explicit server-buffering limit. The native-first candidate contributed the validated `ReadyPost` concept and the optional PKCE session exchange fallback.
