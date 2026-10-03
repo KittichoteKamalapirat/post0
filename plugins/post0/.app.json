@@ -1,7 +1,7 @@
 {
   "apps": {
     "post0": {
-      "id": "plugin_asdk_app_6ac09cf3f43c8191a66c0c77032d46d5",
+      "id": "asdk_app_6ac09cf3f43c8191a66c0c77032d46d5",
       "required": true
     }
   }
