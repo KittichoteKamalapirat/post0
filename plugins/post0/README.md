@@ -7,6 +7,11 @@ plugin. The public MCP endpoint is:
 https://post0.ai/api/mcp-oauth-chatgpt
 ```
 
+For the private ChatGPT installation, `.app.json` binds the package to the
+registered Post0 app so ChatGPT can manage OAuth connections and connected
+accounts. Keep the portable `mcp.json` endpoint as the source of truth for
+clients that support direct remote MCP connections.
+
 The endpoint exposes one authenticated profile tool plus three publishing
 tools: list connected Post0 channels, inspect one channel's publishing
 requirements, and create a video post. The profile tool lets ChatGPT label and

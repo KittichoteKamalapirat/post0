@@ -14,6 +14,7 @@
   "keywords": ["social media", "video", "Instagram", "TikTok", "YouTube"],
   "extensions": {
     "com.openai": {
+      "apps": "./.app.json",
       "interface": {
         "displayName": "Post0",
         "shortDescription": "Publish social video posts",

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "post0": {
+      "type": "streamable-http",
+      "url": "https://post0.ai/api/mcp-oauth-chatgpt",
+      "headers": {}
+    }
+  }
+}
