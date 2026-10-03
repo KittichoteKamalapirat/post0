@@ -8,6 +8,7 @@ import {
 import dayjs from 'dayjs';
 import {
   BadBody,
+  NotEnoughScopes,
   SocialAbstract,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
@@ -316,7 +317,6 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       client_secret: process.env.TIKTOK_CLIENT_SECRET!,
       code: params.code,
       grant_type: 'authorization_code',
-      code_verifier: params.codeVerifier,
       redirect_uri: `${
         process?.env?.FRONTEND_URL?.indexOf('https') === -1
           ? 'https://redirectmeto.com/'
@@ -324,7 +324,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       }${process?.env?.FRONTEND_URL}/integrations/social/tiktok`,
     };
 
-    const { access_token, refresh_token, scope } = await (
+    const token = await (
       await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -334,7 +334,31 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       })
     ).json();
 
-    this.checkScopes(this.scopes, scope);
+    if (!token?.access_token) {
+      throw new NotEnoughScopes(
+        token?.error_description
+          ? `TikTok authorization failed: ${token.error_description}`
+          : 'TikTok authorization failed. Please reconnect your account.'
+      );
+    }
+
+    const grantedScopes = Array.isArray(token.scope)
+      ? token.scope.map((scope: string) => scope.trim())
+      : decodeURIComponent(token.scope || '')
+          .split(/[\s,]+/)
+          .filter(Boolean);
+    const missingScopes = this.scopes.filter(
+      (scope) => !grantedScopes.includes(scope)
+    );
+    if (missingScopes.length) {
+      throw new NotEnoughScopes(
+        `TikTok did not grant the required permissions: ${missingScopes.join(
+          ', '
+        )}`
+      );
+    }
+
+    const { access_token, refresh_token } = token;
 
     const {
       data: {
