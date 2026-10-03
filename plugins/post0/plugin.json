@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "post0",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Publish video to your connected Instagram, TikTok, and YouTube channels with Post0.",
   "author": {
     "name": "Post0",
@@ -36,10 +36,10 @@
         ],
         "brandColor": "#5B2CE2",
         "brandColorDark": "#A98BFF",
-        "composerIcon": "./assets/post0.svg",
-        "composerIconDark": "./assets/post0-dark.svg",
-        "logo": "./assets/post0.svg",
-        "logoDark": "./assets/post0-dark.svg"
+        "composerIcon": "./assets/post0.png",
+        "composerIconDark": "./assets/post0.png",
+        "logo": "./assets/post0.png",
+        "logoDark": "./assets/post0.png"
       },
       "review": {
         "commerce": false,
@@ -93,7 +93,7 @@
         }
       },
       "publication": {
-        "release_notes": "Initial Post0 release for connected Instagram, TikTok, and YouTube video publishing."
+        "release_notes": "Add authenticated Post0 account identity for ChatGPT connections and use the canonical web and iOS app icon throughout ChatGPT."
       }
     }
   }

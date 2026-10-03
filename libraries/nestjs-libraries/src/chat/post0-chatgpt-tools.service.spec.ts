@@ -8,12 +8,32 @@ describe('Post0ChatGptToolsService', () => {
     null!
   ).tools();
 
-  it('exposes exactly the three reviewed Post0 tools', () => {
+  it('exposes the profile tool and exactly the three reviewed Post0 tools', () => {
     expect(Object.keys(tools)).toEqual([
+      'getPost0Profile',
       'listPost0Channels',
       'inspectPost0Channel',
       'createPost0VideoPost',
     ]);
+  });
+
+  it('advertises a standards-compliant authenticated profile tool', () => {
+    const tool = tools.getPost0Profile as any;
+    const outputSchema = tool.outputSchema['~standard'].jsonSchema.output({
+      target: 'draft-07',
+    });
+
+    expect(tool.mcp._meta['openai/profile']).toBe(true);
+    expect(tool.mcp._meta.securitySchemes).toEqual([
+      { type: 'oauth2', scopes: ['mcp:read'] },
+    ]);
+    expect(tool.mcp.annotations).toMatchObject({
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    });
+    expect(outputSchema.required).toEqual(['id']);
+    expect(outputSchema.additionalProperties).toBe(false);
   });
 
   it('declares the current OpenAI file parameter shape', () => {

@@ -7,8 +7,10 @@ plugin. The public MCP endpoint is:
 https://post0.ai/api/mcp-oauth-chatgpt
 ```
 
-The endpoint exposes only three tools: list connected Post0 channels, inspect
-one channel's publishing requirements, and create a video post. The server
+The endpoint exposes one authenticated profile tool plus three publishing
+tools: list connected Post0 channels, inspect one channel's publishing
+requirements, and create a video post. The profile tool lets ChatGPT label and
+manage each connected Post0 account without exposing credentials. The server
 enforces the Instagram, TikTok, and YouTube allowlist independently of the
 tool descriptions.
 

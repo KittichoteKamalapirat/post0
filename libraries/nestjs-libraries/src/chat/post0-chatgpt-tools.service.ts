@@ -38,12 +38,27 @@ const settingsSchema = z
   )
   .default({});
 
-function organizationId(input: unknown, context: unknown): string {
+type AuthenticatedOrganization = {
+  id: string;
+  name?: string | null;
+};
+
+function authenticatedOrganization(
+  input: unknown,
+  context: unknown
+): AuthenticatedOrganization {
   checkAuth(input, context);
   const serialized = (context as any)?.requestContext?.get('organization');
   if (!serialized)
     throw new UnauthorizedException('Connect your Post0 account first.');
-  return JSON.parse(serialized).id;
+  const organization = JSON.parse(serialized) as AuthenticatedOrganization;
+  if (!organization.id?.trim())
+    throw new UnauthorizedException('Post0 account identity is unavailable.');
+  return organization;
+}
+
+function organizationId(input: unknown, context: unknown): string {
+  return authenticatedOrganization(input, context).id;
 }
 
 function contentHtml(title: string, description: string) {
@@ -76,6 +91,49 @@ export class Post0ChatGptToolsService {
 
   tools() {
     return {
+      getPost0Profile: createTool({
+        id: 'getPost0Profile',
+        description:
+          'Return the Post0 profile represented by the authenticated connection. The opaque id remains stable across reconnections and display-name changes.',
+        mcp: {
+          annotations: {
+            title: 'Get Post0 profile',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: {
+            'openai/profile': true,
+            securitySchemes: [{ type: 'oauth2', scopes: ['mcp:read'] }],
+          },
+        },
+        inputSchema: z.object({}).strict(),
+        outputSchema: z
+          .object({
+            id: z
+              .string()
+              .min(1)
+              .regex(/\S/)
+              .describe(
+                'Opaque profile identifier, unique within Post0 and unchanged across token refresh, reconnection, and display-metadata changes.'
+              ),
+            name: z
+              .string()
+              .describe('Display name for the authenticated profile.')
+              .optional(),
+          })
+          .strict(),
+        execute: async (input, context) => {
+          const organization = authenticatedOrganization(input, context);
+          return {
+            id: organization.id,
+            ...(organization.name?.trim()
+              ? { name: organization.name.trim() }
+              : {}),
+          };
+        },
+      }),
       listPost0Channels: createTool({
         id: 'listPost0Channels',
         description:
