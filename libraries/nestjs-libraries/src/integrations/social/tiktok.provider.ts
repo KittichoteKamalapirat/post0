@@ -388,6 +388,10 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
 
     return {
       ...response.data,
+      can_post:
+        typeof response.data?.can_post === 'boolean'
+          ? response.data.can_post
+          : true,
       privacy_level_options: response.data?.privacy_level_options || [],
     };
   }
