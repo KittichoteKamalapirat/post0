@@ -49,6 +49,9 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/provider/') ||
     nextUrl.pathname.startsWith('/icons/') ||
     nextUrl.pathname.startsWith('/post0/') ||
+    nextUrl.pathname.startsWith('/.well-known/oauth-authorization-server/') ||
+    nextUrl.pathname.startsWith('/.well-known/oauth-protected-resource/') ||
+    nextUrl.pathname === '/oauth/authorize' ||
     // Public legal pages — must be reachable without sign-in for Meta / Google
     // app review (they scrape these URLs and look for the operator's legal name).
     nextUrl.pathname === '/terms' ||

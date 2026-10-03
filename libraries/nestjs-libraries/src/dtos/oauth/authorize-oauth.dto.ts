@@ -1,4 +1,14 @@
-import { IsDefined, IsIn, IsOptional, IsString } from 'class-validator';
+import {
+  IsDefined,
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+const pkceValue = /^[A-Za-z0-9\-._~]+$/;
 
 export class AuthorizeOAuthQueryDto {
   @IsString()
@@ -13,6 +23,30 @@ export class AuthorizeOAuthQueryDto {
   @IsString()
   @IsOptional()
   state?: string;
+
+  @IsString()
+  @IsDefined()
+  redirect_uri: string;
+
+  @IsString()
+  @IsDefined()
+  @MinLength(43)
+  @MaxLength(128)
+  @Matches(pkceValue)
+  code_challenge: string;
+
+  @IsString()
+  @IsDefined()
+  @IsIn(['S256'])
+  code_challenge_method: 'S256';
+
+  @IsString()
+  @IsDefined()
+  resource: string;
+
+  @IsString()
+  @IsOptional()
+  scope?: string;
 }
 
 export class ApproveOAuthDto {
@@ -23,6 +57,30 @@ export class ApproveOAuthDto {
   @IsString()
   @IsOptional()
   state?: string;
+
+  @IsString()
+  @IsDefined()
+  redirect_uri: string;
+
+  @IsString()
+  @IsDefined()
+  @MinLength(43)
+  @MaxLength(128)
+  @Matches(pkceValue)
+  code_challenge: string;
+
+  @IsString()
+  @IsDefined()
+  @IsIn(['S256'])
+  code_challenge_method: 'S256';
+
+  @IsString()
+  @IsDefined()
+  resource: string;
+
+  @IsString()
+  @IsOptional()
+  scope?: string;
 
   @IsString()
   @IsDefined()

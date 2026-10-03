@@ -128,6 +128,11 @@ export class OAuthRepository {
     organizationId: string;
     authorizationCode: string;
     codeExpiresAt: Date;
+    codeChallenge: string;
+    codeChallengeMethod: 'S256';
+    redirectUri: string;
+    resource: string;
+    scope: string;
   }) {
     return this._oauthAuth.model.oAuthAuthorization.upsert({
       where: {
@@ -143,10 +148,20 @@ export class OAuthRepository {
         organizationId: data.organizationId,
         authorizationCode: data.authorizationCode,
         codeExpiresAt: data.codeExpiresAt,
+        codeChallenge: data.codeChallenge,
+        codeChallengeMethod: data.codeChallengeMethod,
+        redirectUri: data.redirectUri,
+        resource: data.resource,
+        scope: data.scope,
       },
       update: {
         authorizationCode: data.authorizationCode,
         codeExpiresAt: data.codeExpiresAt,
+        codeChallenge: data.codeChallenge,
+        codeChallengeMethod: data.codeChallengeMethod,
+        redirectUri: data.redirectUri,
+        resource: data.resource,
+        scope: data.scope,
         accessToken: null,
         revokedAt: null,
       },
@@ -159,24 +174,34 @@ export class OAuthRepository {
         authorizationCode: encryptedCode,
         revokedAt: null,
       },
-    });
-  }
-
-  exchangeCodeForToken(id: string, encryptedToken: string) {
-    return this._oauthAuth.model.oAuthAuthorization.update({
-      where: { id },
-      select: {
-        organizationId: true,
+      include: {
         organization: {
           select: {
             paymentId: true,
-          }
-        }
+          },
+        },
+      },
+    });
+  }
+
+  consumeAuthorizationCode(
+    id: string,
+    encryptedCode: string,
+    encryptedToken: string
+  ) {
+    return this._oauthAuth.model.oAuthAuthorization.updateMany({
+      where: {
+        id,
+        authorizationCode: encryptedCode,
+        revokedAt: null,
       },
       data: {
         accessToken: encryptedToken,
         authorizationCode: null,
         codeExpiresAt: null,
+        codeChallenge: null,
+        codeChallengeMethod: null,
+        redirectUri: null,
       },
     });
   }

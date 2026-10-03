@@ -25,6 +25,10 @@ import utc from 'dayjs/plugin/utc';
 import { AutopostRepository } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.repository';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
 import { TemporalService } from 'nestjs-temporal-core';
+import {
+  isPost0Platform,
+  requirePost0Platform,
+} from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 
 dayjs.extend(utc);
 
@@ -110,6 +114,8 @@ export class IntegrationService {
     timezone?: number,
     customInstanceDetails?: string
   ) {
+    requirePost0Platform(provider);
+
     const uploadedPicture = picture
       ? picture?.indexOf('imagedelivery.net') > -1
         ? picture
@@ -144,8 +150,14 @@ export class IntegrationService {
     return this._integrationRepository.updateOnCustomerName(org, id, name);
   }
 
-  getIntegrationsList(org: string) {
-    return this._integrationRepository.getIntegrationsList(org);
+  async getIntegrationsList(org: string) {
+    const integrations = await this._integrationRepository.getIntegrationsList(
+      org
+    );
+
+    return integrations.filter((integration) =>
+      isPost0Platform(integration.providerIdentifier)
+    );
   }
 
   getIntegrationForOrder(id: string, order: string, user: string, org: string) {
@@ -161,8 +173,15 @@ export class IntegrationService {
     return this._integrationRepository.updateNameAndUrl(id, name, url);
   }
 
-  getIntegrationById(org: string, id: string) {
-    return this._integrationRepository.getIntegrationById(org, id);
+  async getIntegrationById(org: string, id: string) {
+    const integration = await this._integrationRepository.getIntegrationById(
+      org,
+      id
+    );
+
+    return integration && isPost0Platform(integration.providerIdentifier)
+      ? integration
+      : null;
   }
 
   async refreshToken(provider: SocialProvider, refresh: string) {

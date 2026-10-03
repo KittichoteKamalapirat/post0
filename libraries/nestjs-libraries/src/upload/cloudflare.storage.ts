@@ -1,10 +1,16 @@
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  S3Client,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
+import { Readable } from 'stream';
 import 'multer';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import mime from 'mime-types';
 // @ts-ignore
 import { getExtension } from 'mime';
-import { IUploadProvider } from './upload.interface';
+import { IUploadProvider, UploadedStream } from './upload.interface';
 import axios from 'axios';
 import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
@@ -146,14 +152,45 @@ class CloudflareStorage implements IUploadProvider {
     }
   }
 
+  async uploadStream(
+    stream: Readable,
+    mimetype: string,
+    ext: string
+  ): Promise<UploadedStream> {
+    if (!ALLOWED_MIME_TYPES.has(mimetype)) {
+      throw new Error('Unsupported file type.');
+    }
+    const id = makeId(10);
+    const key = `${id}.${ext}`;
+    const upload = new Upload({
+      client: this._client,
+      params: {
+        Bucket: this._bucketName,
+        ACL: 'public-read',
+        Key: key,
+        Body: stream,
+        ContentType: mimetype,
+      },
+    });
+    await upload.done();
+    return {
+      filename: key,
+      originalname: key,
+      mimetype,
+      path: `${this._uploadUrl}/${key}`,
+    };
+  }
+
   // Implement the removeFile method from IUploadProvider
   async removeFile(filePath: string): Promise<void> {
-    // const fileName = filePath.split('/').pop(); // Extract the filename from the path
-    // const command = new DeleteObjectCommand({
-    //   Bucket: this._bucketName,
-    //   Key: fileName,
-    // });
-    // await this._client.send(command);
+    const key = new URL(filePath).pathname.split('/').filter(Boolean).pop();
+    if (!key) throw new Error('Invalid storage file path.');
+    await this._client.send(
+      new DeleteObjectCommand({
+        Bucket: this._bucketName,
+        Key: decodeURIComponent(key),
+      })
+    );
   }
 }
 

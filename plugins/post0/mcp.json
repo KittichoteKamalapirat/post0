@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "post0": {
+      "type": "streamable-http",
+      "url": "https://post0.ai/api/mcp-oauth-chatgpt"
+    }
+  }
+}

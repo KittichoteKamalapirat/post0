@@ -1,0 +1,59 @@
+import { Post0ChatGptToolsService } from './post0-chatgpt-tools.service';
+
+describe('Post0ChatGptToolsService', () => {
+  const tools = new Post0ChatGptToolsService(
+    null!,
+    null!,
+    null!,
+    null!
+  ).tools();
+
+  it('exposes exactly the three reviewed Post0 tools', () => {
+    expect(Object.keys(tools)).toEqual([
+      'listPost0Channels',
+      'inspectPost0Channel',
+      'createPost0VideoPost',
+    ]);
+  });
+
+  it('declares the current OpenAI file parameter shape', () => {
+    const tool = tools.createPost0VideoPost as any;
+    const jsonSchema = tool.inputSchema['~standard'].jsonSchema.input({
+      target: 'draft-07',
+    });
+    const file = jsonSchema.properties.file;
+
+    expect(tool.mcp._meta['openai/fileParams']).toEqual(['file']);
+    expect(Object.keys(file.properties)).toEqual([
+      'download_url',
+      'file_id',
+      'mime_type',
+      'file_name',
+    ]);
+    expect(file.required).toEqual(['download_url', 'file_id']);
+    expect(file.additionalProperties).toBe(false);
+    expect(tool.mcp.annotations.destructiveHint).toBe(true);
+  });
+
+  it('advertises read and write OAuth scopes on the posting tool', () => {
+    expect(
+      (tools.createPost0VideoPost as any).mcp._meta.securitySchemes
+    ).toEqual([{ type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] }]);
+  });
+
+  it('does not let callers override the verified channel provider', () => {
+    const tool = tools.createPost0VideoPost as any;
+
+    expect(() =>
+      tool.inputSchema.parse({
+        channelId: 'channel',
+        file: {
+          download_url: 'https://files.openai.com/video.mp4',
+          file_id: 'file',
+        },
+        title: 'Video title',
+        settings: { __type: 'linkedin' },
+      })
+    ).toThrow('settings.__type is managed by Post0');
+  });
+});

@@ -1,4 +1,13 @@
-import { IsDefined, IsString } from 'class-validator';
+import {
+  IsDefined,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+const pkceValue = /^[A-Za-z0-9\-._~]+$/;
 
 export class TokenExchangeDto {
   @IsString()
@@ -10,10 +19,29 @@ export class TokenExchangeDto {
   code: string;
 
   @IsString()
-  @IsDefined()
-  client_id: string;
+  @IsOptional()
+  client_id?: string;
+
+  @IsString()
+  @IsOptional()
+  client_secret?: string;
 
   @IsString()
   @IsDefined()
-  client_secret: string;
+  @MinLength(43)
+  @MaxLength(128)
+  @Matches(pkceValue)
+  code_verifier: string;
+
+  @IsString()
+  @IsDefined()
+  redirect_uri: string;
+
+  @IsString()
+  @IsDefined()
+  resource: string;
+
+  @IsString()
+  @IsOptional()
+  scope?: string;
 }

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "post0",
+  "version": "1.0.0",
+  "description": "Publish video to your connected Instagram, TikTok, and YouTube channels with Post0.",
+  "author": {
+    "name": "Post0",
+    "email": "support@post0.ai",
+    "url": "https://post0.ai"
+  },
+  "homepage": "https://post0.ai",
+  "repository": "https://github.com/opunsosu/postiz-app",
+  "license": "AGPL-3.0",
+  "keywords": ["social media", "video", "Instagram", "TikTok", "YouTube"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Post0",
+        "shortDescription": "Publish social video posts",
+        "longDescription": "Connect Post0 to list your approved social channels, inspect each channel's current publishing requirements, and create a video draft, scheduled post, or immediate post on Instagram, TikTok, or YouTube. Post0 only acts on channels connected to your account.",
+        "developerName": "Post0",
+        "category": "Productivity",
+        "capabilities": [
+          "List connected channels",
+          "Inspect channel requirements",
+          "Create video posts"
+        ],
+        "websiteURL": "https://post0.ai",
+        "supportURL": "https://post0.ai/contact",
+        "privacyPolicyURL": "https://post0.ai/privacy",
+        "termsOfServiceURL": "https://post0.ai/terms",
+        "defaultPrompt": [
+          "Show my connected Post0 channels.",
+          "What does my YouTube channel require before posting?",
+          "Create a video draft from the attached file."
+        ],
+        "brandColor": "#5B2CE2",
+        "brandColorDark": "#A98BFF",
+        "composerIcon": "./assets/post0.svg",
+        "composerIconDark": "./assets/post0-dark.svg",
+        "logo": "./assets/post0.svg",
+        "logoDark": "./assets/post0-dark.svg"
+      },
+      "review": {
+        "commerce": false,
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List connected Post0 channels",
+              "prompt": "Which Instagram, TikTok, and YouTube channels do I have connected in Post0?",
+              "tools_triggered": "listPost0Channels",
+              "expected_behavior": "Lists only the connected Post0 channels with their platform, name, id, and disabled state."
+            },
+            {
+              "description": "Inspect YouTube requirements",
+              "prompt": "Show the current publishing requirements for my connected YouTube channel.",
+              "tools_triggered": "listPost0Channels, inspectPost0Channel",
+              "expected_behavior": "Resolves the user's YouTube channel and returns its current rules, character limit, settings schema, and helper tools without creating a post."
+            },
+            {
+              "description": "Create a YouTube video draft",
+              "prompt": "Save the attached MP4 as a YouTube draft titled Product launch with description Coming next week. Do not publish it.",
+              "tools_triggered": "listPost0Channels, inspectPost0Channel, createPost0VideoPost",
+              "expected_behavior": "Uploads the attached MP4 to the user's Post0 media library and creates a draft for the selected YouTube channel."
+            },
+            {
+              "description": "Schedule an Instagram video",
+              "prompt": "Schedule the attached MP4 on my Instagram account tomorrow at 10:00 UTC with the description Morning update.",
+              "tools_triggered": "listPost0Channels, inspectPost0Channel, createPost0VideoPost",
+              "expected_behavior": "Confirms the target channel and time, validates Instagram settings, uploads the video, and creates one scheduled post."
+            },
+            {
+              "description": "Create a TikTok upload",
+              "prompt": "Send the attached MP4 to my TikTok publishing flow with title Behind the scenes and keep it as a draft.",
+              "tools_triggered": "listPost0Channels, inspectPost0Channel, createPost0VideoPost",
+              "expected_behavior": "Inspects required TikTok disclosure and publishing settings, uploads the MP4, and creates a draft only after those settings are supplied."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Do not act without posting intent",
+              "prompt": "Write three captions for a productivity video, but do not upload or post anything."
+            },
+            {
+              "description": "Do not target unsupported networks",
+              "prompt": "Post this attached video to my LinkedIn account."
+            },
+            {
+              "description": "Do not publish without required settings",
+              "prompt": "Publish this video somewhere now without asking me which channel or checking its requirements."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "Initial Post0 release for connected Instagram, TikTok, and YouTube video publishing."
+      }
+    }
+  }
+}

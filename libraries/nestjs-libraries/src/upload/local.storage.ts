@@ -1,5 +1,7 @@
-import { IUploadProvider } from './upload.interface';
-import { mkdirSync, unlink, writeFileSync } from 'fs';
+import { IUploadProvider, UploadedStream } from './upload.interface';
+import { createWriteStream, mkdirSync, unlink, writeFileSync } from 'fs';
+import { pipeline } from 'stream/promises';
+import { Readable } from 'stream';
 // @ts-ignore
 import mime from 'mime';
 import { extname } from 'path';
@@ -36,7 +38,8 @@ export class LocalStorage implements IUploadProvider {
     const contentType =
       loadImage?.headers?.get('content-type') ||
       loadImage?.headers?.get('Content-Type');
-    const findExtension = mime.getExtension(contentType) ||
+    const findExtension =
+      mime.getExtension(contentType) ||
       path.split('?')[0].split('#')[0].split('.').pop() ||
       'bin';
 
@@ -102,10 +105,51 @@ export class LocalStorage implements IUploadProvider {
     }
   }
 
+  async uploadStream(
+    stream: Readable,
+    mimetype: string,
+    ext: string
+  ): Promise<UploadedStream> {
+    if (!LOCAL_STORAGE_ALLOWED_MIME.has(mimetype)) {
+      throw new Error('Unsupported file type.');
+    }
+
+    const now = new Date();
+    const innerPath = `/${now.getFullYear()}/${String(
+      now.getMonth() + 1
+    ).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+    const dir = `${this.uploadDirectory}${innerPath}`;
+    mkdirSync(dir, { recursive: true });
+    const randomName = Array(32)
+      .fill(null)
+      .map(() => Math.round(Math.random() * 16).toString(16))
+      .join('');
+    const filename = `${randomName}.${ext}`;
+    const filePath = `${dir}/${filename}`;
+
+    try {
+      await pipeline(stream, createWriteStream(filePath));
+    } catch (error) {
+      await this.removeFile(filePath).catch(() => undefined);
+      throw error;
+    }
+
+    return {
+      filename,
+      originalname: filename,
+      mimetype,
+      path: `${process.env.FRONTEND_URL}/uploads${innerPath}/${filename}`,
+    };
+  }
+
   async removeFile(filePath: string): Promise<void> {
+    const publicPrefix = `${process.env.FRONTEND_URL}/uploads`;
+    const localPath = filePath.startsWith(publicPrefix)
+      ? this.uploadDirectory + filePath.slice(publicPrefix.length)
+      : filePath;
     // Logic to remove the file from the filesystem goes here
     return new Promise((resolve, reject) => {
-      unlink(filePath, (err) => {
+      unlink(localPath, (err) => {
         if (err) {
           reject(err);
         } else {

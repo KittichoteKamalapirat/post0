@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
+  HttpCode,
   HttpException,
   HttpStatus,
   Post,
@@ -12,8 +14,12 @@ import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oa
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { User, Organization } from '@prisma/client';
-import { AuthorizeOAuthQueryDto, ApproveOAuthDto } from '@gitroom/nestjs-libraries/dtos/oauth/authorize-oauth.dto';
+import {
+  AuthorizeOAuthQueryDto,
+  ApproveOAuthDto,
+} from '@gitroom/nestjs-libraries/dtos/oauth/authorize-oauth.dto';
 import { TokenExchangeDto } from '@gitroom/nestjs-libraries/dtos/oauth/token-exchange.dto';
+import { extractBasicCredentials } from '@gitroom/nestjs-libraries/chat/oauth-types';
 
 @ApiTags('OAuth')
 @Controller('/oauth')
@@ -23,7 +29,14 @@ export class OAuthController {
   @Get('/authorize')
   async authorize(@Query() query: AuthorizeOAuthQueryDto) {
     const app = await this._oauthService.validateAuthorizationRequest(
-      query.client_id
+      query.client_id,
+      {
+        redirectUri: query.redirect_uri,
+        codeChallenge: query.code_challenge,
+        codeChallengeMethod: query.code_challenge_method,
+        resource: query.resource,
+        scope: query.scope,
+      }
     );
 
     return {
@@ -39,7 +52,11 @@ export class OAuthController {
   }
 
   @Post('/token')
-  async token(@Body() body: TokenExchangeDto) {
+  @HttpCode(200)
+  async token(
+    @Body() body: TokenExchangeDto,
+    @Headers('authorization') authorization?: string
+  ) {
     if (body.grant_type !== 'authorization_code') {
       throw new HttpException(
         { error: 'unsupported_grant_type' },
@@ -47,10 +64,23 @@ export class OAuthController {
       );
     }
 
+    const basic = extractBasicCredentials(authorization);
+    const clientId = basic?.clientId || body.client_id;
+    if (!clientId) {
+      throw new HttpException(
+        { error: 'invalid_client' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+
     return this._oauthService.exchangeCodeForToken(
       body.code,
-      body.client_id,
-      body.client_secret
+      clientId,
+      basic?.clientSecret || body.client_secret,
+      body.code_verifier,
+      body.redirect_uri,
+      body.resource,
+      body.scope
     );
   }
 }
@@ -67,11 +97,18 @@ export class OAuthAuthorizedController {
     @GetOrgFromRequest() org: Organization
   ) {
     const app = await this._oauthService.validateAuthorizationRequest(
-      body.client_id
+      body.client_id,
+      {
+        redirectUri: body.redirect_uri,
+        codeChallenge: body.code_challenge,
+        codeChallengeMethod: body.code_challenge_method,
+        resource: body.resource,
+        scope: body.scope,
+      }
     );
 
     if (body.action === 'deny') {
-      const redirectUrl = new URL(app.redirectUrl);
+      const redirectUrl = new URL(body.redirect_uri);
       redirectUrl.searchParams.set('error', 'access_denied');
       if (body.state) {
         redirectUrl.searchParams.set('state', body.state);
@@ -82,10 +119,17 @@ export class OAuthAuthorizedController {
     const code = await this._oauthService.createAuthorizationCode(
       app.id,
       user.id,
-      org.id
+      org.id,
+      {
+        redirectUri: body.redirect_uri,
+        codeChallenge: body.code_challenge,
+        codeChallengeMethod: body.code_challenge_method,
+        resource: body.resource,
+        scope: body.scope,
+      }
     );
 
-    const redirectUrl = new URL(app.redirectUrl);
+    const redirectUrl = new URL(body.redirect_uri);
     redirectUrl.searchParams.set('code', code);
     if (body.state) {
       redirectUrl.searchParams.set('state', body.state);

@@ -2,8 +2,19 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { OAuthRepository } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.repository';
 import { CreateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/create-oauth-app.dto';
 import { UpdateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/update-oauth-app.dto';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { createHash, timingSafeEqual } from 'crypto';
+
+type AuthorizationRequest = {
+  redirectUri: string;
+  codeChallenge: string;
+  codeChallengeMethod: 'S256';
+  resource: string;
+  scope?: string;
+};
+
+const mcpScopes = ['mcp:read', 'mcp:write'] as const;
 
 @Injectable()
 export class OAuthService {
@@ -25,8 +36,8 @@ export class OAuthService {
       );
     }
 
-    const clientId = 'pca_' + makeId(32);
-    const clientSecret = 'pcs_' + makeId(48);
+    const clientId = 'pca_' + makeSecureId(32);
+    const clientSecret = 'pcs_' + makeSecureId(48);
     const encryptedSecret = AuthService.fixedEncryption(clientSecret);
 
     const app = await this._oauthRepository.createApp(orgId, {
@@ -66,26 +77,67 @@ export class OAuthService {
       throw new HttpException('No OAuth app found', HttpStatus.NOT_FOUND);
     }
 
-    const newSecret = 'pcs_' + makeId(48);
+    const newSecret = 'pcs_' + makeSecureId(48);
     const encrypted = AuthService.fixedEncryption(newSecret);
     await this._oauthRepository.updateClientSecret(orgId, encrypted);
     return { clientSecret: newSecret };
   }
 
-  async validateAuthorizationRequest(clientId: string) {
+  async validateAuthorizationRequest(
+    clientId: string,
+    request: AuthorizationRequest
+  ) {
     const app = await this._oauthRepository.getAppByClientId(clientId);
     if (!app) {
-      throw new HttpException('Invalid client_id', HttpStatus.BAD_REQUEST);
+      throw new HttpException(
+        { error: 'invalid_request', error_description: 'Invalid client_id' },
+        HttpStatus.BAD_REQUEST
+      );
     }
+    if (request.redirectUri !== app.redirectUrl) {
+      throw new HttpException(
+        { error: 'invalid_request', error_description: 'Invalid redirect_uri' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (!request.codeChallenge) {
+      throw new HttpException(
+        {
+          error: 'invalid_request',
+          error_description: 'code_challenge is required',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (request.codeChallengeMethod !== 'S256') {
+      throw new HttpException(
+        {
+          error: 'invalid_request',
+          error_description: 'Only S256 code_challenge_method is supported',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (request.resource !== this.chatGptResource()) {
+      throw new HttpException(
+        {
+          error: 'invalid_target',
+          error_description: 'Invalid MCP resource',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    this.normalizeScope(request.scope);
     return app;
   }
 
   async createAuthorizationCode(
     oauthAppId: string,
     userId: string,
-    organizationId: string
+    organizationId: string,
+    request: AuthorizationRequest
   ) {
-    const code = makeId(32);
+    const code = makeSecureId(32);
     const encryptedCode = AuthService.fixedEncryption(code);
     const codeExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
@@ -95,6 +147,11 @@ export class OAuthService {
       organizationId,
       authorizationCode: encryptedCode,
       codeExpiresAt,
+      codeChallenge: request.codeChallenge,
+      codeChallengeMethod: request.codeChallengeMethod,
+      redirectUri: request.redirectUri,
+      resource: request.resource,
+      scope: this.normalizeScope(request.scope),
     });
 
     return code;
@@ -103,7 +160,11 @@ export class OAuthService {
   async exchangeCodeForToken(
     code: string,
     clientId: string,
-    clientSecret: string
+    clientSecret: string | undefined,
+    codeVerifier: string,
+    redirectUri: string,
+    resource: string,
+    scope?: string
   ) {
     const app = await this._oauthRepository.getAppByClientId(clientId);
     if (!app) {
@@ -113,7 +174,10 @@ export class OAuthService {
       );
     }
 
-    if (app.clientSecret !== AuthService.fixedEncryption(clientSecret)) {
+    if (
+      !clientSecret ||
+      app.clientSecret !== AuthService.fixedEncryption(clientSecret)
+    ) {
       throw new HttpException(
         { error: 'invalid_client' },
         HttpStatus.UNAUTHORIZED
@@ -129,29 +193,162 @@ export class OAuthService {
       );
     }
 
-    if (!auth.codeExpiresAt || new Date() > auth.codeExpiresAt) {
+    this.verifyCodeGrant(auth, codeVerifier, redirectUri, resource, scope);
+
+    const token = 'pos_' + makeSecureId(40);
+    const encryptedToken = AuthService.fixedEncryption(token);
+    const consumed = await this._oauthRepository.consumeAuthorizationCode(
+      auth.id,
+      encryptedCode,
+      encryptedToken
+    );
+    if (consumed.count !== 1) {
+      throw new HttpException(
+        {
+          error: 'invalid_grant',
+          error_description: 'Authorization code has already been used',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    return {
+      id: auth.organizationId,
+      cus: auth.organization.paymentId,
+      access_token: token,
+      token_type: 'bearer',
+      scope: auth.scope,
+      resource: auth.resource,
+    };
+  }
+
+  private verifyCodeGrant(
+    authorization: {
+      codeExpiresAt: Date | null;
+      codeChallenge: string | null;
+      codeChallengeMethod: string | null;
+      redirectUri: string | null;
+      resource: string | null;
+      scope: string | null;
+    },
+    codeVerifier: string,
+    redirectUri: string,
+    resource: string,
+    scope?: string
+  ) {
+    if (
+      !authorization.codeExpiresAt ||
+      new Date() > authorization.codeExpiresAt
+    ) {
       throw new HttpException(
         { error: 'invalid_grant', error_description: 'Code has expired' },
         HttpStatus.BAD_REQUEST
       );
     }
+    if (
+      authorization.codeChallengeMethod !== 'S256' ||
+      !authorization.codeChallenge
+    ) {
+      throw new HttpException(
+        {
+          error: 'invalid_grant',
+          error_description: 'Authorization code is not bound to PKCE',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (!codeVerifier) {
+      throw new HttpException(
+        {
+          error: 'invalid_grant',
+          error_description: 'code_verifier is required',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
 
-    const token = 'pos_' + makeId(40);
-    const encryptedToken = AuthService.fixedEncryption(token);
-    const {
-      organizationId,
-      organization: { paymentId },
-    } = await this._oauthRepository.exchangeCodeForToken(
-      auth.id,
-      encryptedToken
+    const expected = Buffer.from(authorization.codeChallenge);
+    const actual = Buffer.from(
+      createHash('sha256').update(codeVerifier).digest('base64url')
     );
+    if (
+      expected.length !== actual.length ||
+      !timingSafeEqual(expected, actual)
+    ) {
+      throw new HttpException(
+        {
+          error: 'invalid_grant',
+          error_description: 'Invalid code_verifier',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (!redirectUri || authorization.redirectUri !== redirectUri) {
+      throw new HttpException(
+        {
+          error: 'invalid_grant',
+          error_description:
+            'redirect_uri does not match the authorization request',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (!resource || authorization.resource !== resource) {
+      throw new HttpException(
+        {
+          error: 'invalid_target',
+          error_description:
+            'resource does not match the authorization request',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (
+      !authorization.scope ||
+      (scope !== undefined &&
+        authorization.scope !== this.normalizeScope(scope))
+    ) {
+      throw new HttpException(
+        {
+          error: 'invalid_scope',
+          error_description: 'scope does not match the authorization request',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+  }
 
-    return {
-      id: organizationId,
-      cus: paymentId,
-      access_token: token,
-      token_type: 'bearer',
-    };
+  private chatGptResource() {
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+    if (!backendUrl) {
+      throw new HttpException(
+        'OAuth backend URL is not configured',
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    return new URL(
+      `${backendUrl.replace(/\/$/, '')}/mcp-oauth-chatgpt`
+    ).toString();
+  }
+
+  private normalizeScope(scope?: string) {
+    if (!scope) {
+      return mcpScopes.join(' ');
+    }
+    const requested = [...new Set(scope.split(/\s+/).filter(Boolean))];
+    if (
+      requested.length !== mcpScopes.length ||
+      mcpScopes.some((item) => !requested.includes(item))
+    ) {
+      throw new HttpException(
+        {
+          error: 'invalid_scope',
+          error_description: `Only ${mcpScopes.join(' ')} is supported`,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    return mcpScopes.join(' ');
   }
 
   async getOrgByOAuthToken(token: string) {
