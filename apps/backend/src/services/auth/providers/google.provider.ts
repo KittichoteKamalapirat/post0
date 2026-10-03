@@ -16,11 +16,12 @@ const makeClient = (redirectUri: string) =>
 
 @AuthProvider({ provider: 'GOOGLE' })
 export class GoogleProvider extends AuthProviderAbstract {
-  generateLink(query?: { redirect_uri?: string }) {
+  generateLink(query?: { redirect_uri?: string; switchAccount?: string }) {
     const redirectUri = query?.redirect_uri || defaultRedirect();
     return makeClient(redirectUri).generateAuthUrl({
       access_type: 'online',
-      prompt: 'consent',
+      prompt:
+        query?.switchAccount === '1' ? 'consent select_account' : 'consent',
       state: 'login',
       redirect_uri: redirectUri,
       scope: [

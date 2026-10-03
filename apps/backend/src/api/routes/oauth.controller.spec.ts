@@ -92,4 +92,26 @@ describe('OAuthController', () => {
     );
     expect(result.redirect).toBe(`${redirectUri}?code=code&state=opaque-state`);
   });
+
+  it('returns only the current authorization account identity', () => {
+    const controller = new OAuthAuthorizedController({} as any);
+
+    expect(
+      controller.account(
+        {
+          id: 'user-id',
+          email: 'owner@example.com',
+          name: 'Private user name',
+        } as any,
+        {
+          id: 'organization-id',
+          name: 'Video team',
+          apiKey: 'secret',
+        } as any
+      )
+    ).toEqual({
+      email: 'owner@example.com',
+      workspaceName: 'Video team',
+    });
+  });
 });

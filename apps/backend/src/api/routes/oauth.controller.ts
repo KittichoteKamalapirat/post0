@@ -90,6 +90,17 @@ export class OAuthController {
 export class OAuthAuthorizedController {
   constructor(private _oauthService: OAuthService) {}
 
+  @Get('/account')
+  account(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() org: Organization
+  ) {
+    return {
+      email: user.email,
+      workspaceName: org.name,
+    };
+  }
+
   @Post('/authorize')
   async approveOrDeny(
     @Body() body: ApproveOAuthDto,

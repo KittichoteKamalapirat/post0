@@ -8,9 +8,9 @@ import {
   headerName,
   languages,
 } from '@gitroom/react/translation/i18n.config';
+import { getLogoutLoginUrl } from '@gitroom/frontend/lib/oauth-account-switch';
 acceptLanguage.languages(languages);
 
-// This function can be marked `async` if using `await` inside
 export async function proxy(request: NextRequest) {
   const nextUrl = request.nextUrl;
   const authCookie =
@@ -75,22 +75,23 @@ export async function proxy(request: NextRequest) {
   }
 
   // If the URL is logout, delete the cookie and redirect to login
-  if (nextUrl.href.indexOf('/auth/logout') > -1) {
-    const response = NextResponse.redirect(
-      new URL('/auth/login', nextUrl.href)
-    );
-    response.cookies.set('auth', '', {
-      path: '/',
-      ...(!process.env.NOT_SECURED
-        ? {
-            secure: true,
-            httpOnly: true,
-            sameSite: false,
-          }
-        : {}),
-      maxAge: -1,
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-    });
+  const logoutLoginUrl = getLogoutLoginUrl(nextUrl);
+  if (logoutLoginUrl) {
+    const response = NextResponse.redirect(logoutLoginUrl);
+    for (const cookie of ['auth', 'showorg', 'impersonate']) {
+      response.cookies.set(cookie, '', {
+        path: '/',
+        ...(!process.env.NOT_SECURED
+          ? {
+              secure: true,
+              httpOnly: true,
+              sameSite: false,
+            }
+          : {}),
+        maxAge: -1,
+        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      });
+    }
     return response;
   }
 

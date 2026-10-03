@@ -3,13 +3,20 @@
 import { useCallback } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useSearchParams } from 'next/navigation';
 export const GoogleProvider = () => {
   const fetch = useFetch();
   const t = useT();
+  const searchParams = useSearchParams();
+  const switchAccount = searchParams.get('switchAccount') === '1';
   const gotoLogin = useCallback(async () => {
-    const link = await (await fetch('/auth/oauth/GOOGLE')).text();
+    const link = await (
+      await fetch(
+        `/auth/oauth/GOOGLE${switchAccount ? '?switchAccount=1' : ''}`
+      )
+    ).text();
     window.location.href = link;
-  }, []);
+  }, [fetch, switchAccount]);
   return (
     <div
       onClick={gotoLogin}

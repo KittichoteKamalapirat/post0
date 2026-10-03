@@ -4,6 +4,7 @@ import { FC, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
+import useSWR from 'swr';
 
 type OAuthAppInfo = {
   app: {
@@ -11,6 +12,26 @@ type OAuthAppInfo = {
     description?: string;
     picture?: { path?: string };
   };
+};
+
+type Post0AuthorizationAccount = {
+  email: string;
+  workspaceName: string;
+};
+
+const useOAuthAuthorizationAccount = (logged: boolean) => {
+  const fetch = useFetch();
+  return useSWR<Post0AuthorizationAccount>(
+    logged ? '/oauth/account' : null,
+    async () => {
+      const response = await fetch('/oauth/account');
+      if (!response.ok) {
+        throw new Error('Failed to load the signed-in Post0 account.');
+      }
+      return response.json();
+    },
+    { revalidateOnFocus: false }
+  );
 };
 
 const Post0Logo = () => (
@@ -26,6 +47,11 @@ const Post0Logo = () => (
 export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
   const searchParams = useSearchParams();
   const fetch = useFetch();
+  const {
+    data: account,
+    error: accountError,
+    isLoading: accountLoading,
+  } = useOAuthAuthorizationAccount(logged);
   const [appInfo, setAppInfo] = useState<OAuthAppInfo>();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -149,6 +175,14 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
     )}`;
   }, []);
 
+  const switchAccount = useCallback(() => {
+    const params = new URLSearchParams({
+      returnUrl: window.location.href,
+      switchAccount: '1',
+    });
+    window.location.href = `/auth/logout?${params.toString()}`;
+  }, []);
+
   return (
     <div className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden px-[20px] text-white">
       <div className="absolute inset-0 opacity-30">
@@ -205,20 +239,50 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
               {error && <p className="text-[14px] text-red-400">{error}</p>}
 
               {logged ? (
-                <div className="flex gap-[12px]">
+                <div className="flex flex-col gap-[12px]">
+                  {accountLoading ? (
+                    <div className="rounded-[8px] bg-[#242323] px-[16px] py-[12px] text-center text-[13px] text-gray-400">
+                      Loading your Post0 account...
+                    </div>
+                  ) : account ? (
+                    <div className="rounded-[8px] bg-[#242323] px-[16px] py-[12px] text-center">
+                      <div className="text-[14px] font-semibold">
+                        {account.workspaceName}
+                      </div>
+                      <div className="mt-[2px] text-[13px] text-gray-400">
+                        {account.email}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-[8px] bg-red-500/10 px-[16px] py-[12px] text-center text-[13px] text-red-300">
+                      {accountError instanceof Error
+                        ? accountError.message
+                        : 'Failed to load the signed-in Post0 account.'}
+                    </div>
+                  )}
+                  <div className="flex gap-[12px]">
+                    <button
+                      onClick={() => handleAction('approve')}
+                      disabled={submitting || !account}
+                      className="flex-1 rounded-[8px] bg-[#612BD3] px-[16px] py-[10px] text-[14px] font-semibold transition-colors hover:bg-[#7B3FF2] disabled:opacity-50"
+                    >
+                      Authorize
+                    </button>
+                    <button
+                      onClick={() => handleAction('deny')}
+                      disabled={submitting}
+                      className="flex-1 rounded-[8px] bg-[#2A2929] px-[16px] py-[10px] text-[14px] font-semibold transition-colors hover:bg-[#3A3939] disabled:opacity-50"
+                    >
+                      Deny
+                    </button>
+                  </div>
                   <button
-                    onClick={() => handleAction('approve')}
+                    type="button"
+                    onClick={switchAccount}
                     disabled={submitting}
-                    className="flex-1 rounded-[8px] bg-[#612BD3] px-[16px] py-[10px] text-[14px] font-semibold transition-colors hover:bg-[#7B3FF2] disabled:opacity-50"
+                    className="text-[13px] text-gray-400 underline underline-offset-4 transition-colors hover:text-white disabled:opacity-50"
                   >
-                    Authorize
-                  </button>
-                  <button
-                    onClick={() => handleAction('deny')}
-                    disabled={submitting}
-                    className="flex-1 rounded-[8px] bg-[#2A2929] px-[16px] py-[10px] text-[14px] font-semibold transition-colors hover:bg-[#3A3939] disabled:opacity-50"
-                  >
-                    Deny
+                    Not you? Sign in with another {CUSTOMER_BRAND_NAME} account
                   </button>
                 </div>
               ) : (
