@@ -22,7 +22,11 @@ import { extend } from 'dayjs';
 import useCookie from 'react-use-cookie';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { timer } from '@gitroom/helpers/utils/timer';
-import { expandPostsList, expandPosts } from '@gitroom/helpers/utils/posts.list.minify';
+import {
+  expandPostsList,
+  expandPosts,
+} from '@gitroom/helpers/utils/posts.list.minify';
+import { getPublicationRefreshInterval } from '@gitroom/frontend/components/launches/publication-status';
 extend(isoWeek);
 extend(weekOfYear);
 
@@ -84,6 +88,7 @@ export const CalendarContext = createContext({
   setListState: (state: ListStateFilter) => {
     /** empty **/
   },
+  publicationNow: Date.now(),
 });
 
 export interface Integrations {
@@ -143,6 +148,7 @@ export const CalendarWeekProvider: FC<{
 }> = ({ children, integrations }) => {
   const fetch = useFetch();
   const [internalData, setInternalData] = useState([] as any[]);
+  const [publicationNow, setPublicationNow] = useState(Date.now());
   const [trendings] = useState<string[]>([]);
   const searchParams = useSearchParams();
   const [displaySaved, setDisplaySaved] = useCookie('calendar-display', 'week');
@@ -215,16 +221,13 @@ export const CalendarWeekProvider: FC<{
     data: calendarData,
     isLoading: calendarIsLoading,
     mutate: mutateCalendar,
-  } = useSWR(
-    filters.display !== 'list' ? `/posts-${params}` : null,
-    loadData,
-    {
-      refreshInterval: 3600000,
-      refreshWhenOffline: false,
-      refreshWhenHidden: false,
-      revalidateOnFocus: false,
-    }
-  );
+  } = useSWR(filters.display !== 'list' ? `/posts-${params}` : null, loadData, {
+    refreshInterval: (latestData) => getPublicationRefreshInterval(latestData),
+    refreshWhenOffline: false,
+    refreshWhenHidden: false,
+    revalidateOnFocus: false,
+    onSuccess: () => setPublicationNow(Date.now()),
+  });
 
   // SWR for list view
   const {
@@ -235,10 +238,12 @@ export const CalendarWeekProvider: FC<{
     filters.display === 'list' ? `/posts-list-${listParams}` : null,
     loadListData,
     {
-      refreshInterval: 3600000,
+      refreshInterval: (latestData) =>
+        getPublicationRefreshInterval(latestData),
       refreshWhenOffline: false,
       refreshWhenHidden: false,
       revalidateOnFocus: false,
+      onSuccess: () => setPublicationNow(Date.now()),
     }
   );
 
@@ -355,6 +360,7 @@ export const CalendarWeekProvider: FC<{
         setListPage,
         listState,
         setListState,
+        publicationNow,
       }}
     >
       {children}

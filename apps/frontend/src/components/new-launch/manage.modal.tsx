@@ -449,7 +449,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           mutate();
           toaster.show(
             !existingData.integration
-              ? t('added_successfully', 'Added successfully')
+              ? type === 'now'
+                ? t('submitted_for_publishing', 'Submitted for publishing')
+                : t('added_successfully', 'Added successfully')
               : t('updated_successfully', 'Updated successfully')
           );
         }

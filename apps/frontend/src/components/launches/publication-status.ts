@@ -1,0 +1,111 @@
+import type { State } from '@prisma/client';
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const TWO_MINUTES_MS = 2 * 60 * 1000;
+const TEN_MINUTES_MS = 10 * 60 * 1000;
+
+type PublicationPost = {
+  state: State;
+  publishDate: Date | string;
+};
+
+const publicationStatuses = {
+  draft: {
+    phase: 'draft',
+    label: 'Draft',
+    translationKey: 'draft',
+    tone: 'neutral',
+  },
+  failed: {
+    phase: 'failed',
+    label: 'Failed',
+    translationKey: 'failed',
+    tone: 'danger',
+  },
+  published: {
+    phase: 'published',
+    label: 'Published',
+    translationKey: 'published',
+    tone: 'success',
+  },
+  scheduled: {
+    phase: 'scheduled',
+    label: 'Scheduled',
+    translationKey: 'scheduled',
+    tone: 'info',
+  },
+  submitted: {
+    phase: 'submitted',
+    label: 'Submitted',
+    translationKey: 'submitted',
+    tone: 'warning',
+  },
+} as const;
+
+export type PublicationStatus =
+  (typeof publicationStatuses)[keyof typeof publicationStatuses];
+
+const assertNever = (state: never): never => {
+  throw new Error(`Unknown publication state: ${state}`);
+};
+
+const publishTime = (post: PublicationPost) =>
+  new Date(post.publishDate).getTime();
+
+export const getPublicationStatus = (
+  post: PublicationPost,
+  now = Date.now()
+): PublicationStatus => {
+  switch (post.state) {
+    case 'DRAFT':
+      return publicationStatuses.draft;
+    case 'ERROR':
+      return publicationStatuses.failed;
+    case 'PUBLISHED':
+      return publicationStatuses.published;
+    case 'QUEUE':
+      return publishTime(post) > now
+        ? publicationStatuses.scheduled
+        : publicationStatuses.submitted;
+    default:
+      return assertNever(post.state);
+  }
+};
+
+const getQueuedPostRefreshInterval = (post: PublicationPost, now: number) => {
+  const scheduledFor = publishTime(post);
+
+  if (!Number.isFinite(scheduledFor)) {
+    return ONE_HOUR_MS;
+  }
+
+  if (scheduledFor > now) {
+    return Math.min(ONE_HOUR_MS, scheduledFor - now);
+  }
+
+  const age = now - scheduledFor;
+  if (age < TWO_MINUTES_MS) {
+    return 5000;
+  }
+  if (age <= TEN_MINUTES_MS) {
+    return 15000;
+  }
+  return 60000;
+};
+
+export const getPublicationRefreshInterval = (
+  data: { posts?: PublicationPost[] } | undefined,
+  now = Date.now()
+) => {
+  const queuedPosts = (data?.posts || []).filter(
+    (post) => post.state === 'QUEUE'
+  );
+
+  if (queuedPosts.length === 0) {
+    return ONE_HOUR_MS;
+  }
+
+  return Math.min(
+    ...queuedPosts.map((post) => getQueuedPostRefreshInterval(post, now))
+  );
+};

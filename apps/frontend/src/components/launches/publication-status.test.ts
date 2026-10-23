@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getPublicationRefreshInterval,
+  getPublicationStatus,
+} from './publication-status';
+
+const now = Date.parse('2026-10-23T06:00:00.000Z');
+
+describe('getPublicationStatus', () => {
+  it.each([
+    ['DRAFT', 'Draft', 'draft'],
+    ['ERROR', 'Failed', 'failed'],
+    ['PUBLISHED', 'Published', 'published'],
+  ] as const)('shows %s posts as %s', (state, label, phase) => {
+    expect(
+      getPublicationStatus({ state, publishDate: new Date(now) }, now)
+    ).toMatchObject({ label, phase });
+  });
+
+  it('shows a queued post as Scheduled before its publish time', () => {
+    expect(
+      getPublicationStatus(
+        { state: 'QUEUE', publishDate: new Date(now + 1) },
+        now
+      )
+    ).toMatchObject({ label: 'Scheduled', phase: 'scheduled' });
+  });
+
+  it('shows a queued post as Submitted once its publish time arrives', () => {
+    expect(
+      getPublicationStatus({ state: 'QUEUE', publishDate: new Date(now) }, now)
+    ).toMatchObject({ label: 'Submitted', phase: 'submitted' });
+  });
+});
+
+describe('getPublicationRefreshInterval', () => {
+  it('checks a newly submitted post every five seconds', () => {
+    expect(
+      getPublicationRefreshInterval(
+        {
+          posts: [
+            {
+              state: 'QUEUE',
+              publishDate: new Date(now - 2 * 60 * 1000 + 1),
+            },
+          ],
+        },
+        now
+      )
+    ).toBe(5000);
+  });
+
+  it('backs off to fifteen seconds from two through ten minutes', () => {
+    expect(
+      getPublicationRefreshInterval(
+        {
+          posts: [
+            {
+              state: 'QUEUE',
+              publishDate: new Date(now - 2 * 60 * 1000),
+            },
+          ],
+        },
+        now
+      )
+    ).toBe(15000);
+    expect(
+      getPublicationRefreshInterval(
+        {
+          posts: [
+            {
+              state: 'QUEUE',
+              publishDate: new Date(now - 10 * 60 * 1000),
+            },
+          ],
+        },
+        now
+      )
+    ).toBe(15000);
+  });
+
+  it('backs off to one minute after ten minutes', () => {
+    expect(
+      getPublicationRefreshInterval(
+        {
+          posts: [
+            {
+              state: 'QUEUE',
+              publishDate: new Date(now - 10 * 60 * 1000 - 1),
+            },
+          ],
+        },
+        now
+      )
+    ).toBe(60000);
+  });
+
+  it('wakes at the next scheduled publish time and caps the wait at one hour', () => {
+    expect(
+      getPublicationRefreshInterval(
+        {
+          posts: [
+            { state: 'QUEUE', publishDate: new Date(now + 30000) },
+            { state: 'QUEUE', publishDate: new Date(now + 2 * 60 * 60 * 1000) },
+          ],
+        },
+        now
+      )
+    ).toBe(30000);
+    expect(
+      getPublicationRefreshInterval(
+        {
+          posts: [
+            { state: 'QUEUE', publishDate: new Date(now + 2 * 60 * 60 * 1000) },
+          ],
+        },
+        now
+      )
+    ).toBe(60 * 60 * 1000);
+  });
+
+  it('recomputes a stale queued record against the current clock', () => {
+    const data = {
+      posts: [{ state: 'QUEUE' as const, publishDate: new Date(now + 10000) }],
+    };
+
+    expect(getPublicationRefreshInterval(data, now)).toBe(10000);
+    expect(getPublicationRefreshInterval(data, now + 10001)).toBe(5000);
+  });
+
+  it('uses the one-hour baseline when no post is queued', () => {
+    expect(
+      getPublicationRefreshInterval(
+        {
+          posts: [{ state: 'PUBLISHED', publishDate: new Date(now) }],
+        },
+        now
+      )
+    ).toBe(60 * 60 * 1000);
+  });
+});

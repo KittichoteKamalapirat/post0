@@ -58,6 +58,8 @@ import copy from 'copy-to-clipboard';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { Button } from '@gitroom/react/form/button';
+import type { PublicationStatus } from '@gitroom/frontend/components/launches/publication-status';
+import { getPublicationStatus } from '@gitroom/frontend/components/launches/publication-status';
 
 // Extend dayjs with necessary plugins
 extend(isSameOrAfter);
@@ -1011,12 +1013,18 @@ const CalendarItem: FC<{
     showTime,
     missingRelease,
   } = props;
+  const { publicationNow } = useCalendar();
   const { disableXAnalytics } = useVariables();
   const user = useUser();
   const showCreationMethodBadge =
     user?.impersonate &&
     post.creationMethod &&
     post.creationMethod !== 'UNKNOWN';
+  const publicationStatus = getPublicationStatus(post, publicationNow);
+  const publicationStatusLabel = t(
+    publicationStatus.translationKey,
+    publicationStatus.label
+  );
   const preview = useCallback(() => {
     window.open(`/p/` + post.id + '?share=true', '_blank');
   }, [post]);
@@ -1163,15 +1171,30 @@ const CalendarItem: FC<{
           />
         </div>
         <div className="w-full flex-1 flex flex-col min-h-[40px]">
-          <div className="text-start">
-            {state === 'DRAFT' ? t('draft', 'Draft') + ': ' : ''}
+          <div className="mb-[3px] flex min-w-0">
+            <span
+              className={clsx(
+                'inline-flex max-w-full items-center gap-[4px] rounded-full px-[6px] py-[1px] text-[10px] font-[600] leading-[14px]',
+                publicationStatusToneClasses[publicationStatus.tone]
+              )}
+              aria-label={`${t(
+                'publication_status',
+                'Publication status'
+              )}: ${publicationStatusLabel}`}
+            >
+              <span
+                className="h-[5px] w-[5px] shrink-0 rounded-full bg-current"
+                aria-hidden="true"
+              />
+              <span className="truncate">{publicationStatusLabel}</span>
+            </span>
           </div>
-            <div className="w-full relative">
-              <div className="absolute top-0 start-0 w-full text-ellipsis break-words line-clamp-1 text-start">
-                {stripHtmlValidation('none', post.content, false, true, false) ||
-                  t('no_content', 'no content')}
-              </div>
+          <div className="w-full relative flex-1">
+            <div className="absolute top-0 start-0 w-full text-ellipsis break-words line-clamp-1 text-start">
+              {stripHtmlValidation('none', post.content, false, true, false) ||
+                t('no_content', 'no content')}
             </div>
+          </div>
         </div>
         {showTime && (
           <div className="text-textColor/50 text-[12px] whitespace-nowrap flex items-center">
@@ -1182,6 +1205,16 @@ const CalendarItem: FC<{
     </div>
   );
 });
+
+const publicationStatusToneClasses: Record<PublicationStatus['tone'], string> =
+  {
+    neutral: 'bg-newSettings text-textColor/70',
+    danger: 'bg-red-500/15 text-red-400',
+    success: 'bg-green-500/15 text-green-400',
+    info: 'bg-blue-500/15 text-blue-400',
+    warning: 'bg-orange-500/15 text-orange-400',
+  };
+
 const CopyDebug = () => {
   const t = useT();
   return (
