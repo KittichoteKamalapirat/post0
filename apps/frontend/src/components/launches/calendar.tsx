@@ -1064,6 +1064,29 @@ const CalendarItem: FC<{
           !
         </div>
       )}
+      {state === 'PUBLISHED' && (
+        <div
+          className="absolute -top-[6px] -left-[6px] z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-green-500 text-white"
+          role="status"
+          aria-label={publicationStatusLabel}
+          data-tooltip-id="tooltip"
+          data-tooltip-content={publicationStatusLabel}
+        >
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m3.5 8.25 2.75 2.75 6.25-6.25" />
+          </svg>
+        </div>
+      )}
       {showCreationMethodBadge && (
         <div className="absolute -bottom-[4px] -right-[4px] z-10">
           <CreationMethodBadge
