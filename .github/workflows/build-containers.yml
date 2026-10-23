@@ -103,6 +103,11 @@ jobs:
             ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-amd64 \
             ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-arm64
 
+          # Keep manual branch builds isolated from the production image tag.
+          if [[ "${{ github.ref }}" != "refs/heads/main" && "${{ github.ref_type }}" != "tag" ]]; then
+            exit 0
+          fi
+
           # Create and push the latest manifest
           docker buildx imagetools create \
             -t ${{ env.IMAGE_NAME }}:latest \
