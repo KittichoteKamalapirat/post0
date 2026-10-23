@@ -15,7 +15,10 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { PicksSocialsComponent } from '@gitroom/frontend/components/new-launch/picks.socials.component';
 import { EditorWrapper } from '@gitroom/frontend/components/new-launch/editor';
 import { SelectCurrent } from '@gitroom/frontend/components/new-launch/select.current';
-import { ShowAllProviders } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
+import {
+  Providers,
+  ShowAllProviders,
+} from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
 import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { DatePicker } from '@gitroom/frontend/components/launches/helpers/date.picker';
@@ -45,6 +48,8 @@ import { useHasScroll } from '@gitroom/frontend/components/ui/is.scroll.hook';
 import { useShortlinkPreference } from '@gitroom/frontend/components/settings/shortlink-preference.component';
 import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
+import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+import { deriveFollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
 
 function countCharacters(text: string, type: string): number {
   if (type !== 'x') {
@@ -139,6 +144,24 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       </div>
     );
   }, [current]);
+
+  const globalFollowUpPolicy = useMemo(
+    () =>
+      deriveFollowUpPolicy(
+        selectedIntegrations.map(({ integration }) => {
+          const provider = Providers.find(
+            ({ identifier }) => identifier === integration.identifier
+          );
+
+          return {
+            name: capitalize(integration.identifier.split('-')[0]),
+            comments:
+              getProviderSettingsMeta(provider?.component)?.comments ?? true,
+          };
+        })
+      ),
+    [selectedIntegrations]
+  );
 
   const changeCustomer = useCallback(
     (customer: string) => {
@@ -345,9 +368,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               messages: checkAllValid
                 // platforms that remove links won't keep shortlinks either
                 .filter((p: any) => !p?.integration?.stripLinks)
-                .flatMap((p: any) =>
-                  p.values.flatMap((a: any) => a.content)
-                ),
+                .flatMap((p: any) => p.values.flatMap((a: any) => a.content)),
             }),
           })
         ).json();
@@ -482,7 +503,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                   <div className="flex flex-1 gap-[6px] flex-col">
                     <div>{!existingData.integration && <SelectCurrent />}</div>
                     <div className="flex-1 flex">
-                      {!hide && <EditorWrapper totalPosts={1} value="" />}
+                      {!hide && (
+                        <EditorWrapper
+                          totalPosts={1}
+                          value=""
+                          globalFollowUpPolicy={globalFollowUpPolicy}
+                        />
+                      )}
                     </div>
                     <div
                       id="social-empty"

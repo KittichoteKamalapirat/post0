@@ -22,6 +22,11 @@ import { InternalChannels } from '@gitroom/frontend/components/launches/internal
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import SafeImage from '@gitroom/react/helpers/safe.image';
+import type { FollowUpCapability } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+import {
+  normalizeFollowUpCapability,
+  projectFollowUpValues,
+} from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
 
 class Empty {
   @IsOptional()
@@ -38,7 +43,7 @@ interface CharacterCondition {
 }
 
 export const withProvider = function <T extends object>(params: {
-  comments?: boolean | 'no-media';
+  comments?: FollowUpCapability;
   postComment: PostComment;
   minimumCharacters: CharacterCondition[];
   SettingsComponent: FC<{
@@ -68,6 +73,7 @@ export const withProvider = function <T extends object>(params: {
     checkValidity,
     maximumCharacters,
   } = params;
+  const comments = normalizeFollowUpCapability(params.comments);
 
   const Wrapped = forwardRef((props: { id: string }, ref) => {
     const t = useT();
@@ -132,16 +138,13 @@ export const withProvider = function <T extends object>(params: {
       );
 
       if (isGlobal) {
-        setComments(true);
         setPostComment(PostComment.ALL);
         setTotalChars(0);
         setEditor('normal');
       }
 
       if (current) {
-        setComments(
-          typeof params.comments === 'undefined' ? true : params.comments
-        );
+        setComments(comments);
         setEditor(selectedIntegration?.integration.editor);
         setPostComment(postComment);
         setTotalChars(
@@ -178,6 +181,10 @@ export const withProvider = function <T extends object>(params: {
 
       return global;
     }, [internal, global, isGlobal]);
+    const providerValue = useMemo(
+      () => projectFollowUpValues(value, comments),
+      [value, comments]
+    );
 
     const form = useForm({
       resolver: classValidatorResolver(dto || Empty),
@@ -202,7 +209,7 @@ export const withProvider = function <T extends object>(params: {
             err: form.formState.errors,
             errors: checkValidity
               ? await checkValidity(
-                  value.map((p) => p.media || []),
+                  providerValue.map((p) => p.media || []),
                   settings,
                   JSON.parse(
                     selectedIntegration.integration.additionalSettings || '[]'
@@ -210,7 +217,7 @@ export const withProvider = function <T extends object>(params: {
                 )
               : true,
             settings,
-            values: value,
+            values: providerValue,
             maximumCharacters:
               typeof maximumCharacters === 'number'
                 ? maximumCharacters
@@ -233,7 +240,7 @@ export const withProvider = function <T extends object>(params: {
           return {
             id: props.id,
             identifier: selectedIntegration.integration.identifier,
-            values: value,
+            values: providerValue,
             settings: form.getValues(),
           };
         },
@@ -241,7 +248,7 @@ export const withProvider = function <T extends object>(params: {
           return form.trigger();
         },
       }),
-      [value]
+      [providerValue]
     );
 
     return (
@@ -250,7 +257,7 @@ export const withProvider = function <T extends object>(params: {
           date,
           integration: selectedIntegration.integration,
           allIntegrations,
-          value: value.map((p) => ({
+          value: providerValue.map((p) => ({
             id: p.id,
             content: p.content,
             image: p.media,
@@ -308,7 +315,14 @@ export const withProvider = function <T extends object>(params: {
               ))}
             {(SettingsComponent || !!data?.internalPlugs?.length) &&
               createPortal(
-                <div data-id={props.id} className={isGlobal ? 'bg-newSettings pb-[12px] px-[12px]' : 'hidden bg-newSettings px-[12px] pb-[12px]'}>
+                <div
+                  data-id={props.id}
+                  className={
+                    isGlobal
+                      ? 'bg-newSettings pb-[12px] px-[12px]'
+                      : 'hidden bg-newSettings px-[12px] pb-[12px]'
+                  }
+                >
                   {isGlobal && (
                     <style>{`#wrapper-settings {display: flex !important} #social-empty {display: block !important;}`}</style>
                   )}
@@ -330,7 +344,9 @@ export const withProvider = function <T extends object>(params: {
                           src={`/icons/platforms/${selectedIntegration?.integration.identifier}.png`}
                         />
                       </div>
-                      <div className="text-[20px]">{selectedIntegration?.integration.name}</div>
+                      <div className="text-[20px]">
+                        {selectedIntegration?.integration.name}
+                      </div>
                     </div>
                   )}
                   <SettingsComponent />
@@ -362,6 +378,7 @@ export const withProvider = function <T extends object>(params: {
     CustomPreviewComponent,
     dto,
     postComment,
+    comments,
     maximumCharacters,
     checkValidity,
   };
@@ -377,6 +394,7 @@ export const getProviderSettingsMeta = (component: unknown) => {
         CustomPreviewComponent?: FC<{ maximumCharacters?: number }>;
         dto?: any;
         postComment: PostComment;
+        comments: FollowUpCapability;
         maximumCharacters?: number | ((settings: any) => number);
         checkValidity?: (
           value: Array<Array<{ path: string; thumbnail?: string }>>,

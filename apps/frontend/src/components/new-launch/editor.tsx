@@ -67,6 +67,7 @@ import {
   DelayIcon,
 } from '@gitroom/frontend/components/ui/icons';
 import { DelayComponent } from '@gitroom/frontend/components/new-launch/delay.component';
+import type { FollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
 
 const MAX_UPLOAD_SIZE = 1024 * 1024 * 1024; // 1 GB
 
@@ -101,7 +102,8 @@ const InterceptUnderlineShortcut = Extension.create({
 export const EditorWrapper: FC<{
   totalPosts: number;
   value: string;
-}> = () => {
+  globalFollowUpPolicy: FollowUpPolicy;
+}> = ({ globalFollowUpPolicy }) => {
   const t = useT();
   const {
     setGlobalValueText,
@@ -186,6 +188,13 @@ export const EditorWrapper: FC<{
   const canEdit = useMemo(() => {
     return current === 'global' || !!internal;
   }, [current, internal]);
+
+  const followUpComments =
+    current === 'global' ? globalFollowUpPolicy.comments : comments;
+  const unsupportedFollowUpNames =
+    current === 'global' && followUpComments !== false
+      ? globalFollowUpPolicy.unsupportedNames
+      : [];
 
   const items = useMemo(() => {
     if (internal) {
@@ -361,8 +370,8 @@ export const EditorWrapper: FC<{
     <div
       className={clsx(
         'relative flex-col gap-[20px] flex-1',
-        (items.length === 1 || !canEdit || !comments) && 'flex',
-        ((!canEdit && !isCreateSet) || !comments) &&
+        (items.length === 1 || !canEdit || !followUpComments) && 'flex',
+        ((!canEdit && !isCreateSet) || !followUpComments) &&
           'bg-newSettings rounded-[12px]'
       )}
     >
@@ -421,9 +430,11 @@ export const EditorWrapper: FC<{
           className={clsx(
             'relative flex flex-col gap-[20px] flex-1 bg-newSettings',
             index === 0 && 'rounded-t-[12px]',
-            (index === items.length - 1 || !comments) && 'rounded-b-[12px]',
+            (index === items.length - 1 || !followUpComments) &&
+              'rounded-b-[12px]',
             !canEdit && !isCreateSet && 'blur-s',
-            ((!canEdit && index > 0) || (!comments && index > 0)) && 'hidden'
+            ((!canEdit && index > 0) || (!followUpComments && index > 0)) &&
+              'hidden'
           )}
         >
           <div className="flex gap-[5px] flex-1 w-full">
@@ -434,7 +445,7 @@ export const EditorWrapper: FC<{
                 </div>
               )}
               <Editor
-                comments={comments}
+                comments={followUpComments}
                 editorType={editor}
                 allValues={items}
                 onChange={changeValue(index)}
@@ -454,10 +465,11 @@ export const EditorWrapper: FC<{
                 chars={chars}
                 childButton={
                   <>
-                    {(canEdit && items.length - 1 === index) || !comments ? (
+                    {(canEdit && items.length - 1 === index) ||
+                    !followUpComments ? (
                       <div className="flex items-center">
                         <div className="flex-1">
-                          {comments && (
+                          {followUpComments && (
                             <AddPostButton
                               num={index}
                               onClick={addValue(index)}
@@ -495,7 +507,7 @@ export const EditorWrapper: FC<{
                 }
               />
             </div>
-            {comments && (
+            {followUpComments && (
               <div className="flex flex-col items-center gap-[10px] pe-[12px]">
                 <UpDownArrow
                   isUp={index !== 0}
@@ -521,6 +533,15 @@ export const EditorWrapper: FC<{
           </div>
         </div>
       ))}
+      {!!unsupportedFollowUpNames.length && (
+        <div className="px-[12px] pb-[12px] text-[13px] text-orange-400">
+          {t(
+            'follow_ups_will_not_be_published_to',
+            'Follow-ups will not be published to'
+          )}{' '}
+          {unsupportedFollowUpNames.join(', ')}.
+        </div>
+      )}
     </div>
   );
 };
