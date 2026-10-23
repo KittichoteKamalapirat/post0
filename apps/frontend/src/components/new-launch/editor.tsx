@@ -68,6 +68,7 @@ import {
 } from '@gitroom/frontend/components/ui/icons';
 import { DelayComponent } from '@gitroom/frontend/components/new-launch/delay.component';
 import type { FollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+import { MediaCompatibilitySummary } from '@gitroom/frontend/components/new-launch/media-compatibility-summary';
 
 const MAX_UPLOAD_SIZE = 1024 * 1024 * 1024; // 1 GB
 
@@ -787,6 +788,12 @@ export const Editor: FC<{
                   value={props.pictures}
                   dummy={dummy}
                   name="image"
+                  mediaSummary={
+                    <MediaCompatibilitySummary
+                      media={props.pictures || []}
+                      integrations={props.selectedIntegration}
+                    />
+                  }
                   information={
                     <InformationComponent
                       isPicture={pictures?.length > 0}

@@ -23,6 +23,12 @@ export interface SelectedIntegrations {
   settings: any;
   integration: Integrations;
   ref?: RefObject<any>;
+  runtime?: {
+    videoDuration?: {
+      status: 'loading' | 'ready' | 'error';
+      maximumSeconds?: number;
+    };
+  };
 }
 
 interface StoreState {
@@ -108,6 +114,10 @@ interface StoreState {
   reset: () => void;
   setSelectedIntegrations: (
     params: { selectedIntegrations: Integrations; settings: any }[]
+  ) => void;
+  setIntegrationRuntime: (
+    integrationId: string,
+    runtime: SelectedIntegrations['runtime']
   ) => void;
   setTab: (tab: 0 | 1) => void;
   setHide: (hide: boolean) => void;
@@ -369,7 +379,10 @@ export const useLaunchStore = create<StoreState>()((set) => ({
           if (item.integration.id === integrationId) {
             const targetIndex = direction === 'up' ? index - 1 : index + 1;
 
-            if (targetIndex < 0 || targetIndex >= item.integrationValue.length) {
+            if (
+              targetIndex < 0 ||
+              targetIndex >= item.integrationValue.length
+            ) {
               return item;
             }
 
@@ -554,6 +567,20 @@ export const useLaunchStore = create<StoreState>()((set) => ({
         settings: p.settings,
         ref: createRef(),
       })),
+    })),
+  setIntegrationRuntime: (integrationId, runtime) =>
+    set((state) => ({
+      selectedIntegrations: state.selectedIntegrations.map((selected) =>
+        selected.integration.id === integrationId
+          ? {
+              ...selected,
+              runtime: {
+                ...selected.runtime,
+                ...runtime,
+              },
+            }
+          : selected
+      ),
     })),
   setGlobalValue: (value: Values[]) =>
     set((state) => ({

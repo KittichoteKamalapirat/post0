@@ -15,6 +15,8 @@ import { useIntegration } from '@gitroom/frontend/components/launches/helpers/us
 import { Input } from '@gitroom/react/form/input';
 import { TiktokPreview } from '@gitroom/frontend/components/new-launch/providers/tiktok/tiktok.preview';
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
+import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { readVideoDuration } from '@gitroom/frontend/components/new-launch/video-duration';
 
 type TikTokPrivacyLevel =
   | 'PUBLIC_TO_EVERYONE'
@@ -42,6 +44,9 @@ const TikTokSettings: FC<{
   const t = useT();
   const [creatorInfo, setCreatorInfo] = useState<TikTokCreatorInfo>();
   const [creatorInfoError, setCreatorInfoError] = useState('');
+  const setIntegrationRuntime = useLaunchStore(
+    (state) => state.setIntegrationRuntime
+  );
 
   const isTitle = useMemo(() => {
     return value?.[0]?.image?.some(
@@ -60,9 +65,14 @@ const TikTokSettings: FC<{
   const privacy_level = watch('privacy_level');
 
   useEffect(() => {
+    if (!integration?.id) return;
+
     let active = true;
     setCreatorInfo(undefined);
     setCreatorInfoError('');
+    setIntegrationRuntime(integration.id, {
+      videoDuration: { status: 'loading' },
+    });
     setValue('creator_info_loaded', false, { shouldValidate: true });
 
     get('creatorInfo')
@@ -76,6 +86,12 @@ const TikTokSettings: FC<{
           throw new Error('Invalid TikTok creator information');
         }
         setCreatorInfo(data);
+        setIntegrationRuntime(integration.id, {
+          videoDuration: {
+            status: 'ready',
+            maximumSeconds: data.max_video_post_duration_sec,
+          },
+        });
         setValue('creator_info_loaded', true, { shouldValidate: true });
         setValue('creator_can_post', data.can_post, { shouldValidate: true });
         setValue(
@@ -99,12 +115,15 @@ const TikTokSettings: FC<{
         setCreatorInfoError(
           'Unable to load the latest TikTok account permissions. Reconnect the account or try again.'
         );
+        setIntegrationRuntime(integration.id, {
+          videoDuration: { status: 'error' },
+        });
       });
 
     return () => {
       active = false;
     };
-  }, [get, integration?.id, setValue]);
+  }, [get, integration?.id, setIntegrationRuntime, setValue]);
 
   useEffect(() => {
     if (
@@ -523,7 +542,7 @@ export default withProvider({
       if (maxDuration) {
         for (const media of firstItems ?? []) {
           if ((media.path?.indexOf?.('mp4') ?? -1) > -1) {
-            const duration = await getVideoDuration(media.path);
+            const duration = await readVideoDuration(media.path);
             if (duration > maxDuration) {
               return `TikTok limits this account to videos of ${maxDuration} seconds or less.`;
             }
@@ -535,12 +554,3 @@ export default withProvider({
   },
   maximumCharacters: 2000,
 });
-
-const getVideoDuration = (url: string): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const video = document.createElement('video');
-    video.preload = 'metadata';
-    video.src = url;
-    video.onloadedmetadata = () => resolve(video.duration);
-    video.onerror = () => reject(new Error('Failed to load video metadata.'));
-  });

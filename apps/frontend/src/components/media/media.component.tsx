@@ -651,6 +651,7 @@ export const MultiMediaComponent: FC<{
   onClose?: () => void;
   toolBar?: React.ReactNode;
   information?: React.ReactNode;
+  mediaSummary?: React.ReactNode;
   onChange: (event: {
     target: {
       name: string;
@@ -674,6 +675,7 @@ export const MultiMediaComponent: FC<{
     dummy,
     toolBar,
     information,
+    mediaSummary,
     mediaNotAvailable,
   } = props;
   const user = useUser();
@@ -755,7 +757,7 @@ export const MultiMediaComponent: FC<{
   return (
     <>
       <div className="b1 flex flex-col gap-[8px] rounded-bl-[8px] select-none w-full">
-        <div className="flex gap-[10px] px-[12px]">
+        <div className="flex flex-wrap items-center gap-[10px] px-[12px]">
           {!!currentMedia && (
             <ReactSortable
               list={currentMedia}
@@ -822,6 +824,7 @@ export const MultiMediaComponent: FC<{
               ))}
             </ReactSortable>
           )}
+          {mediaSummary}
         </div>
         <div className="flex gap-[8px] px-[12px] border-t border-newColColor w-full b1 text-textColor">
           {!mediaNotAvailable && (
