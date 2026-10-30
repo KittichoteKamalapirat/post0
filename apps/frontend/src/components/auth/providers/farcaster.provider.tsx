@@ -25,9 +25,7 @@ export const ButtonCaster: FC<{
       }}
     >
       <NeynarAuthButton onLogin={login}>
-        <div
-          className={`cursor-pointer bg-white h-[52px] flex-1 rounded-[10px] flex justify-center items-center text-[#0E0E0E] gap-[10px]`}
-        >
+        <div className="cursor-pointer flex-1 h-[56px] rounded-full bg-white border border-[var(--post0-hair-strong)] flex justify-center items-center gap-[10px] text-[16px] font-[600] text-[var(--post0-ink)]">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="24"
@@ -51,7 +49,7 @@ export const ButtonCaster: FC<{
               </clipPath>
             </defs>
           </svg>
-          <div className="block xs:hidden">{t('farcaster', 'Farcaster')}</div>
+          <div>{t('farcaster', 'Farcaster')}</div>
         </div>
       </NeynarAuthButton>
     </NeynarContextProvider>

@@ -3,6 +3,7 @@
 import React, {
   FC,
   Fragment,
+  ReactNode,
   memo,
   useCallback,
   useEffect,
@@ -60,6 +61,7 @@ import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { Button } from '@gitroom/react/form/button';
 import type { PublicationStatus } from '@gitroom/frontend/components/launches/publication-status';
 import { getPublicationStatus } from '@gitroom/frontend/components/launches/publication-status';
+import { Eyebrow } from '@gitroom/frontend/components/design/primitives';
 
 // Extend dayjs with necessary plugins
 extend(isSameOrAfter);
@@ -311,7 +313,7 @@ export const DayView = () => {
       <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
         {options.map((option) => (
           <Fragment key={option[0].time}>
-            <div className="text-center text-[14px] min-h-[21px]">
+            <div className="px-[4px] pt-[12px] pb-[8px] text-[12px] font-[600] text-[var(--post0-muted)]">
               {newDayjs()
                 .utc()
                 .startOf('day')
@@ -321,7 +323,7 @@ export const DayView = () => {
             </div>
             <div
               key={option[0].time}
-              className="min-h-[60px] rounded-[10px] flex justify-center items-center gap-[10px] mb-[20px]"
+              className="min-h-[60px] rounded-[16px] overflow-hidden border border-[var(--post0-hair)] flex justify-center items-center gap-[10px] mb-[8px]"
             >
               <CalendarContext.Provider
                 value={{
@@ -357,7 +359,7 @@ export const WeekView = () => {
     for (let i = 0; i < 7; i++) {
       const day = weekStart.add(i, 'day');
       days.push({
-        name: day.format('dddd'),
+        name: day.format('ddd'),
         day: day.format('L'),
         date: day,
       });
@@ -368,33 +370,30 @@ export const WeekView = () => {
   return (
     <div className="flex flex-col text-textColor flex-1">
       <div className="flex-1 relative">
-        <div className="grid [grid-template-columns:136px_repeat(7,_minmax(0,_1fr))] gap-[4px] rounded-[10px] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
-          <div className="z-10 bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0"></div>
-          {localizedDays.map((day, index) => (
+        <div className="calendar-grid grid grid-cols-[64px_repeat(7,minmax(0,1fr))] absolute h-full start-0 top-0 w-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+          <div className={clsx(gridHeaderClassName, 'h-[64px]')} />
+          {localizedDays.map((day) => (
             <div
               key={day.name}
-              className="p-2 text-center bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0 z-[20]"
+              className={clsx(
+                gridHeaderClassName,
+                'h-[64px] flex-col gap-[4px]'
+              )}
             >
-              <div className="text-[14px] font-[500] text-newTableText">
+              <div className="text-[11px] font-[600] tracking-[0.12em] uppercase text-[var(--post0-muted)]">
                 {day.name}
               </div>
-              <div
-                className={clsx(
-                  'text-[14px] font-[600] flex items-center justify-center gap-[6px]',
-                  day.day === newDayjs().format('L') &&
-                    'text-newTableTextFocused'
-                )}
+              <DayNumber
+                today={day.day === newDayjs().format('L')}
+                label={day.day}
               >
-                {day.day === newDayjs().format('L') && (
-                  <div className="w-[6px] h-[6px] bg-newTableTextFocused rounded-full" />
-                )}
-                {day.day}
-              </div>
+                {day.date.format('D')}
+              </DayNumber>
             </div>
           ))}
           {hours.map((hour) => (
             <Fragment key={hour}>
-              <div className="p-2 pe-4 text-center items-center justify-center flex text-[14px] text-newTableText">
+              <div className="pe-[10px] pt-[8px] text-end text-[12px] whitespace-nowrap text-[var(--post0-muted)]">
                 {convertTimeFormatBasedOnLocality(hour)}
               </div>
               {localizedDays.map((day, indexDay) => (
@@ -427,7 +426,7 @@ export const MonthView = () => {
     const days = [];
     // Starting from Monday (1) to Sunday (7)
     for (let i = 1; i <= 7; i++) {
-      days.push(newDayjs().day(i).format('dddd'));
+      days.push(newDayjs().day(i).format('ddd'));
     }
     return days;
   }, [i18next.resolvedLanguage]);
@@ -467,23 +466,24 @@ export const MonthView = () => {
   return (
     <div className="flex flex-col text-textColor flex-1">
       <div className="flex-1 flex relative">
-        <div className="grid grid-cols-7 grid-rows-[62px_auto] gap-[4px] rounded-[10px] absolute start-0 top-0 overflow-auto w-full h-full scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary">
+        <div className="calendar-grid grid grid-cols-7 grid-rows-[44px] content-start absolute start-0 top-0 overflow-auto w-full h-full scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary">
           {localizedDays.map((day) => (
             <div
               key={day}
-              className="z-[20] p-2 bg-newTableHeader flex justify-center items-center flex-col h-[62px] rounded-[8px] sticky top-0"
+              className={clsx(
+                gridHeaderClassName,
+                'h-[44px] text-[11px] font-[600] tracking-[0.12em] uppercase text-[var(--post0-muted)]'
+              )}
             >
-              <div>{day}</div>
+              {day}
             </div>
           ))}
           {calendarDays.map((date, index) => (
-            <div
-              key={index}
-              className="text-center items-center justify-center flex"
-            >
+            <div key={index} className="flex">
               <CalendarColumn
                 getDate={newDayjs(date.day).endOf('day')}
                 randomHour={true}
+                outsideMonth={date.label !== 'current-month'}
               />
             </div>
           ))}
@@ -524,7 +524,9 @@ export const ListView = () => {
   if (loading) {
     return (
       <div className="flex flex-col flex-1 items-center justify-center">
-        <div className="text-textColor">{t('loading', 'Loading...')}</div>
+        <div className="text-[var(--post0-muted)]">
+          {t('loading', 'Loading...')}
+        </div>
       </div>
     );
   }
@@ -532,7 +534,9 @@ export const ListView = () => {
   if (listPosts.length === 0) {
     return (
       <div className="flex flex-col flex-1 items-center justify-center">
-        <div className="text-textColor text-[16px]">{emptyMessage}</div>
+        <div className="text-[var(--post0-muted)] text-[16px]">
+          {emptyMessage}
+        </div>
       </div>
     );
   }
@@ -542,10 +546,10 @@ export const ListView = () => {
       <div className="absolute start-0 top-0 w-full h-full flex flex-col overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
         {groupedPosts.map(([dateKey, datePosts]) => (
           <Fragment key={dateKey}>
-            <div className="text-center text-[14px] min-h-[21px] text-textColor font-[500] mt-[10px]">
+            <Eyebrow className="px-[4px] pt-[16px] pb-[8px] text-[var(--post0-muted)] tracking-[0.14em]">
               {newDayjs(dateKey).format(isUSCitizen() ? 'dddd, MMMM D, YYYY' : 'dddd, D MMMM YYYY')}
-            </div>
-            <div className="flex flex-col gap-[10px] mb-[20px] px-[10px]">
+            </Eyebrow>
+            <div className="flex flex-col gap-[8px] mb-[8px]">
               {datePosts.map((post) => (
                 <CalendarItem
                   key={post.id}
@@ -591,10 +595,11 @@ export const Calendar = () => {
 export const CalendarColumn: FC<{
   getDate: dayjs.Dayjs;
   randomHour?: boolean;
+  outsideMonth?: boolean;
 }> = memo((props) => {
   const t = useT();
 
-  const { getDate, randomHour } = props;
+  const { getDate, randomHour, outsideMonth } = props;
   const [num, setNum] = useState(0);
   const user = useUser();
   const {
@@ -830,22 +835,28 @@ export const CalendarColumn: FC<{
   return (
     <div
       className={clsx(
-        'flex flex-col w-full min-h-full relative',
-        isBeforeNow && 'repeated-strip',
-        loading && 'animate-pulse',
-        isBeforeNow
-          ? 'cursor-not-allowed'
-          : 'border border-newTextColor/5 rounded-[8px]'
+        'calendar-cell flex flex-col w-full min-h-full relative',
+        display !== 'day' &&
+          'shadow-[inset_1px_0_0_var(--post0-hair),inset_0_-1px_0_var(--post0-hair)]',
+        isBeforeNow ? 'bg-[var(--post0-canvas)] cursor-not-allowed' : 'bg-white',
+        loading && 'animate-pulse'
       )}
       ref={drop as any}
     >
       {display === 'month' && (
-        <div className={clsx('pt-[6px] text-[14px]')}>{getDate.date()}</div>
+        <div className="px-[8px] pt-[8px]">
+          <DayNumber
+            today={getDate.isSame(newDayjs(), 'day')}
+            muted={outsideMonth}
+          >
+            {getDate.date()}
+          </DayNumber>
+        </div>
       )}
       <div
         className={clsx(
-          'relative flex flex-col flex-1 text-white rounded-[8px] min-h-[70px]',
-          canDrop && 'border border-[#612BD3]'
+          'relative flex flex-col flex-1 min-h-[70px]',
+          canDrop && 'ring-2 ring-inset ring-[var(--post0-ink)]'
         )}
       >
         <div
@@ -857,17 +868,15 @@ export const CalendarColumn: FC<{
         >
           {loading && (
             <div className="h-full w-full p-[5px] animate-pulse absolute left-0 top-0 z-[50]">
-              <div className="h-full w-full bg-newSettings rounded-[10px]" />
+              <div className="h-full w-full bg-[var(--post0-fill)] rounded-[10px]" />
             </div>
           )}
           {list.map((post) => (
             <div
               key={post.id}
-              className={clsx(
-                'text-textColor p-[2.5px] relative flex flex-col justify-center items-center'
-              )}
+              className="px-[5px] pt-[5px] relative flex flex-col justify-center items-center"
             >
-              <div className="relative w-full flex flex-col items-center p-[2.5px]">
+              <div className="relative w-full flex flex-col items-center">
                 <CalendarItem
                   display={display as 'day' | 'week' | 'month'}
                   isBeforeNow={isBeforeNow}
@@ -887,7 +896,7 @@ export const CalendarColumn: FC<{
           ))}
           {!showAll && postList.length > 3 && (
             <div
-              className="text-center hover:underline py-[5px] text-textColor"
+              className="text-center hover:underline py-[5px] text-[12px] font-[600] text-[var(--post0-muted)]"
               onClick={showAllFunc}
             >
               {t('show_more', '+ Show more')} ({postList.length - 3})
@@ -895,7 +904,7 @@ export const CalendarColumn: FC<{
           )}
           {showAll && postList.length > 3 && (
             <div
-              className="text-center hover:underline py-[5px]"
+              className="text-center hover:underline py-[5px] text-[12px] font-[600] text-[var(--post0-muted)]"
               onClick={showLessFunc}
             >
               {t('show_less', '- Show less')}
@@ -918,19 +927,15 @@ export const CalendarColumn: FC<{
               )}
             >
               {display !== 'day' && (
-                <div
-                  className={clsx(
-                    'group hover:before:h-[30px] w-full h-full rounded-[10px] flex justify-center items-center text-white'
-                  )}
-                >
+                <div className="group w-full h-full flex justify-center items-center text-white">
                   <div
-                    className={`group-hover:before:content-["+"] pb-[5px] flex justify-center items-center rounded-[8px] transition-all group-hover:bg-btnPrimary w-full h-full max-w-[40px] max-h-[40px]`}
+                    className={`group-hover:before:content-["+"] text-[18px] leading-none flex justify-center items-center rounded-full transition-colors group-hover:bg-[var(--post0-ink)] w-full h-full max-w-[28px] max-h-[28px]`}
                   />
                 </div>
               )}
               {display === 'day' && (
                 <div
-                  className={`w-full h-full rounded-[10px] py-[10px] flex-wrap hover:border hover:border-seventh flex justify-center items-center gap-[20px] opacity-30 grayscale hover:grayscale-0 hover:opacity-100`}
+                  className={`w-full h-full py-[10px] flex-wrap flex justify-center items-center gap-[20px] opacity-40 grayscale transition hover:grayscale-0 hover:opacity-100`}
                 >
                   {integrations.map((selectedIntegrations) => (
                     <div
@@ -946,7 +951,7 @@ export const CalendarColumn: FC<{
                           src={
                             selectedIntegrations.picture || '/no-picture.jpg'
                           }
-                          className="rounded-[8px]"
+                          className="rounded-full"
                           alt={selectedIntegrations.identifier}
                           width={32}
                           height={32}
@@ -1042,14 +1047,16 @@ const CalendarItem: FC<{
     }),
     []
   );
+  const tagNames = post.tags.map((p) => p.tag.name).join(', ');
+  const actionClassName = 'cursor-pointer hover:opacity-70';
   return (
     <div
       // @ts-ignore
       ref={dragRef}
       className={clsx(
-        'w-full flex h-full flex-1 flex-col group',
-        'relative',
-        state === 'ERROR' && 'rounded-[10px] ring-2 ring-red-500'
+        'calendar-item group/item relative w-full flex h-full flex-1 flex-col',
+        state === 'ERROR' &&
+          'rounded-[12px] ring-2 ring-[var(--post0-accent)]'
       )}
       style={{
         opacity,
@@ -1057,16 +1064,18 @@ const CalendarItem: FC<{
     >
       {state === 'ERROR' && (
         <div
-          className="absolute -top-[6px] -left-[6px] z-20 w-[18px] h-[18px] rounded-full bg-red-500 flex items-center justify-center text-white text-[11px] font-bold cursor-pointer"
+          className="absolute -top-[6px] -start-[6px] z-20 w-[18px] h-[18px] rounded-full bg-[var(--post0-accent)] flex items-center justify-center text-white text-[11px] font-bold cursor-pointer"
           data-tooltip-id="tooltip"
-          data-tooltip-content={post.error || 'An error occurred while publishing this post'}
+          data-tooltip-content={
+            post.error || 'An error occurred while publishing this post'
+          }
         >
           !
         </div>
       )}
       {state === 'PUBLISHED' && (
         <div
-          className="absolute -top-[6px] -left-[6px] z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-green-500 text-white"
+          className="absolute -top-[6px] -start-[6px] z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-emerald-500 text-white"
           role="status"
           aria-label={publicationStatusLabel}
           data-tooltip-id="tooltip"
@@ -1088,140 +1097,107 @@ const CalendarItem: FC<{
         </div>
       )}
       {showCreationMethodBadge && (
-        <div className="absolute -bottom-[4px] -right-[4px] z-10">
+        <div className="absolute -bottom-[4px] -end-[4px] z-10">
           <CreationMethodBadge
             creationMethod={post.creationMethod}
             ringColor="var(--new-bgColor)"
           />
         </div>
       )}
-      <div
-        className={clsx(
-          'text-white text-[11px] max-h-[24px] h-[24px] min-h-[24px] w-full rounded-tr-[10px] rounded-tl-[10px] flex items-center justify-center gap-[10px] px-[5px] bg-btnPrimary'
-        )}
-        style={{
-          backgroundColor: post?.tags?.[0]?.tag?.color,
-        }}
-      >
-        <div
-          className={clsx(
-            post?.tags?.[0]?.tag?.color ? 'mix-blend-difference' : '',
-            'group-hover:hidden cursor-pointer'
-          )}
-        >
-          {post.tags.map((p) => p.tag.name).join(', ')}
-        </div>
+      <div className="calendar-item-actions absolute bottom-[calc(100%-4px)] end-[4px] z-30 h-[28px] px-[10px] rounded-full bg-[var(--post0-ink)] text-white flex items-center gap-[10px] shadow-[0_4px_12px_rgba(36,43,46,0.18)] opacity-0 pointer-events-none transition-opacity group-hover/item:opacity-100 group-hover/item:pointer-events-auto">
         {copyDebugJson && (
-          <div
-            className={clsx(
-              'hidden group-hover:block hover:underline cursor-pointer',
-              post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
-            )}
-            onClick={copyDebugJson}
-          >
+          <div className={actionClassName} onClick={copyDebugJson}>
             <CopyDebug />
           </div>
         )}
-        <div
-          className={clsx(
-            'hidden group-hover:block hover:underline cursor-pointer',
-            post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
-          )}
-          onClick={duplicatePost}
-        >
+        <div className={actionClassName} onClick={duplicatePost}>
           <Duplicate />
         </div>
-        <div
-          className={clsx(
-            'hidden group-hover:block hover:underline cursor-pointer',
-            post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
-          )}
-          onClick={preview}
-        >
+        <div className={actionClassName} onClick={preview}>
           <Preview />
-        </div>{' '}
-        {((post.integration.providerIdentifier === 'x' && disableXAnalytics) || !post.releaseId) ? (
-          <></>
-        ) : post.releaseId === 'missing' && missingRelease ? (
-          <div
-            className={clsx(
-              'hidden group-hover:block hover:underline cursor-pointer',
-              post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
-            )}
-            onClick={missingRelease}
-          >
+        </div>
+        {(post.integration.providerIdentifier === 'x' && disableXAnalytics) ||
+        !post.releaseId ? null : post.releaseId === 'missing' &&
+          missingRelease ? (
+          <div className={actionClassName} onClick={missingRelease}>
             <Statistics />
           </div>
         ) : post.releaseId !== 'missing' ? (
-          <div
-            className={clsx(
-              'hidden group-hover:block hover:underline cursor-pointer',
-              post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
-            )}
-            onClick={statistics}
-          >
+          <div className={actionClassName} onClick={statistics}>
             <Statistics />
           </div>
-        ) : (
-          <></>
-        )}{' '}
-        <div
-          className={clsx(
-            'hidden group-hover:block hover:underline cursor-pointer',
-            post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
-          )}
-          onClick={deletePost}
-        >
+        ) : null}
+        <div className={actionClassName} onClick={deletePost}>
           <DeletePost />
         </div>
       </div>
       <div
         onClick={editPost}
         className={clsx(
-          'gap-[5px] w-full flex h-full flex-1 rounded-br-[10px] rounded-bl-[10px] p-[8px] text-[14px] bg-newColColor',
-          'relative',
+          'w-full flex h-full flex-1 gap-[8px] items-center rounded-[12px] p-[8px] bg-white border border-[var(--post0-hair)] shadow-[0_1px_2px_rgba(36,43,46,0.04)] text-[var(--post0-ink)] cursor-pointer',
           isBeforeNow && '!grayscale'
         )}
       >
-        <div className={clsx('relative min-w-[20px]')}>
-          <img
-            className="w-[20px] h-[20px] rounded-[8px]"
-            src={post.integration.picture! || '/no-picture.jpg'}
-          />
-          <img
-            className="w-[12px] h-[12px] rounded-[8px] absolute z-10 top-[10px] end-0 border border-fifth"
-            src={`/icons/platforms/${post.integration?.providerIdentifier}.png`}
-          />
-        </div>
-        <div className="w-full flex-1 flex flex-col min-h-[40px]">
-          <div className="mb-[3px] flex min-w-0">
+        <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
+          <div className="flex items-center gap-[6px] min-w-0">
+            <div className="relative shrink-0 w-[20px] h-[20px]">
+              <img
+                className="w-[20px] h-[20px] rounded-full"
+                src={post.integration.picture! || '/no-picture.jpg'}
+                alt=""
+              />
+              <img
+                className="w-[11px] h-[11px] rounded-[3px] absolute z-10 -bottom-[2px] -end-[3px] ring-1 ring-white"
+                src={`/icons/platforms/${post.integration?.providerIdentifier}.png`}
+                alt={post.integration?.providerIdentifier}
+              />
+            </div>
+            <div className="flex-1 min-w-0 truncate text-start text-[13px] leading-[18px]">
+              {stripHtmlValidation('none', post.content, false, true, false) ||
+                t('no_content', 'no content')}
+            </div>
+            {!!post.tags.length && (
+              <span
+                className="inline-flex shrink-0 max-w-[40%] items-center gap-[4px] text-[11px] font-[600] text-[var(--post0-muted)]"
+                aria-label={`${t('tags', 'Tags')}: ${tagNames}`}
+                data-tooltip-id="tooltip"
+                data-tooltip-content={tagNames}
+              >
+                <span
+                  className="h-[8px] w-[8px] shrink-0 rounded-full bg-[var(--post0-chevron)]"
+                  style={{ backgroundColor: post.tags[0].tag.color }}
+                  aria-hidden="true"
+                />
+                {display === 'day' && (
+                  <span className="truncate">{tagNames}</span>
+                )}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-[6px] min-w-0 text-[11px] leading-[14px] font-[600] text-[var(--post0-muted)]">
             <span
-              className={clsx(
-                'inline-flex max-w-full items-center gap-[4px] rounded-full px-[6px] py-[1px] text-[10px] font-[600] leading-[14px]',
-                publicationStatusToneClasses[publicationStatus.tone]
-              )}
+              className="inline-flex shrink-0 items-center gap-[4px] whitespace-nowrap"
               aria-label={`${t(
                 'publication_status',
                 'Publication status'
               )}: ${publicationStatusLabel}`}
             >
               <span
-                className="h-[5px] w-[5px] shrink-0 rounded-full bg-current"
+                className={clsx(
+                  'h-[6px] w-[6px] shrink-0 rounded-full',
+                  publicationStatusDotClasses[publicationStatus.tone]
+                )}
                 aria-hidden="true"
               />
-              <span className="truncate">{publicationStatusLabel}</span>
+              {publicationStatusLabel}
             </span>
-          </div>
-          <div className="w-full relative flex-1">
-            <div className="absolute top-0 start-0 w-full text-ellipsis break-words line-clamp-1 text-start">
-              {stripHtmlValidation('none', post.content, false, true, false) ||
-                t('no_content', 'no content')}
-            </div>
           </div>
         </div>
         {showTime && (
-          <div className="text-textColor/50 text-[12px] whitespace-nowrap flex items-center">
-            {newDayjs(post.publishDate).local().format(isUSCitizen() ? 'hh:mm A' : 'HH:mm')}
+          <div className="shrink-0 text-[12px] text-[var(--post0-muted)] whitespace-nowrap">
+            {newDayjs(post.publishDate)
+              .local()
+              .format(isUSCitizen() ? 'hh:mm A' : 'HH:mm')}
           </div>
         )}
       </div>
@@ -1229,14 +1205,40 @@ const CalendarItem: FC<{
   );
 });
 
-const publicationStatusToneClasses: Record<PublicationStatus['tone'], string> =
-  {
-    neutral: 'bg-newSettings text-textColor/70',
-    danger: 'bg-red-500/15 text-red-400',
-    success: 'bg-green-500/15 text-green-400',
-    info: 'bg-blue-500/15 text-blue-400',
-    warning: 'bg-orange-500/15 text-orange-400',
-  };
+const publicationStatusDotClasses: Record<PublicationStatus['tone'], string> = {
+  neutral: 'bg-[var(--post0-chevron)]',
+  danger: 'bg-[var(--post0-accent)]',
+  success: 'bg-emerald-500',
+  info: 'bg-sky-500',
+  warning: 'bg-amber-500',
+};
+
+const gridHeaderClassName =
+  'sticky top-0 z-[20] flex items-center justify-center bg-white shadow-[inset_0_-1px_0_var(--post0-hair)]';
+
+// A date number; today sits in the black circle the iOS schedule uses for
+// the chosen day.
+const DayNumber: FC<{
+  today: boolean;
+  muted?: boolean;
+  label?: string;
+  children: ReactNode;
+}> = ({ today, muted, label, children }) => (
+  <div
+    aria-label={label}
+    aria-current={today ? 'date' : undefined}
+    className={clsx(
+      'min-w-[28px] h-[28px] px-[6px] rounded-full inline-flex items-center justify-center text-[14px] font-[600] tracking-[-0.01em]',
+      today
+        ? 'bg-[var(--post0-ink)] text-white'
+        : muted
+        ? 'text-[var(--post0-placeholder)]'
+        : 'text-[var(--post0-ink)]'
+    )}
+  >
+    {children}
+  </div>
+);
 
 const CopyDebug = () => {
   const t = useT();

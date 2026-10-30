@@ -275,7 +275,7 @@ export const withProvider = function <T extends object>(params: {
               (tab === 0 ||
                 (!SettingsComponent && !data?.internalPlugs?.length)) &&
               !value?.[0]?.content?.length && (
-                <div>
+                <div className="p-[16px] text-[var(--post0-muted)]">
                   {t(
                     'start_writing_your_post',
                     'Start writing your post for a preview'
@@ -319,8 +319,8 @@ export const withProvider = function <T extends object>(params: {
                   data-id={props.id}
                   className={
                     isGlobal
-                      ? 'bg-newSettings pb-[12px] px-[12px]'
-                      : 'hidden bg-newSettings px-[12px] pb-[12px]'
+                      ? 'pb-[16px] px-[16px]'
+                      : 'hidden px-[16px] pb-[16px]'
                   }
                 >
                   {isGlobal && (

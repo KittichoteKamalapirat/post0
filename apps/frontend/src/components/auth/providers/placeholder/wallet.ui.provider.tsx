@@ -4,9 +4,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const WalletUiProvider: FC = () => {
   const t = useT();
   return (
-    <div
-      className={`cursor-pointer bg-white flex-1 h-[52px] rounded-[10px] flex justify-center items-center text-[#0E0E0E] gap-[10px]`}
-    >
+    <div className="cursor-pointer flex-1 h-[56px] rounded-full bg-white border border-[var(--post0-hair-strong)] flex justify-center items-center gap-[10px] text-[16px] font-[600] text-[var(--post0-ink)]">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="24"
@@ -23,7 +21,7 @@ export const WalletUiProvider: FC = () => {
           fill="#0E0E0E"
         />
       </svg>
-      <div className="block xs:hidden">Wallet</div>
+      <div>Wallet</div>
     </div>
   );
 };

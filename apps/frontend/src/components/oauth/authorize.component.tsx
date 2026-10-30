@@ -186,8 +186,8 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
   return (
     <div className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden px-[20px] text-white">
       <div className="absolute inset-0 opacity-30">
-        <div className="absolute left-[10%] top-[20%] h-[300px] w-[300px] rounded-full bg-[#612BD3] blur-[120px]" />
-        <div className="absolute bottom-[20%] right-[10%] h-[250px] w-[250px] rounded-full bg-[#FC69FF] blur-[120px]" />
+        <div className="absolute left-[10%] top-[20%] h-[300px] w-[300px] rounded-full bg-btnPrimary blur-[120px]" />
+        <div className="absolute bottom-[20%] right-[10%] h-[250px] w-[250px] rounded-full bg-newTableTextFocused blur-[120px]" />
       </div>
 
       <div className="relative z-10 mx-auto flex w-full max-w-[500px] flex-col items-center gap-[32px]">
@@ -197,7 +197,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
           {loading ? (
             <div className="flex flex-col items-center gap-[24px] text-gray-400">
               <div>Please wait...</div>
-              <div className="h-[48px] w-[48px] animate-spin rounded-full border-[3px] border-[#612BD3] border-t-transparent" />
+              <div className="h-[48px] w-[48px] animate-spin rounded-full border-[3px] border-btnPrimary border-t-transparent" />
             </div>
           ) : error && !appInfo ? (
             <div className="text-center">
@@ -264,7 +264,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                     <button
                       onClick={() => handleAction('approve')}
                       disabled={submitting || !account}
-                      className="flex-1 rounded-[8px] bg-[#612BD3] px-[16px] py-[10px] text-[14px] font-semibold transition-colors hover:bg-[#7B3FF2] disabled:opacity-50"
+                      className="flex-1 rounded-full bg-btnPrimary px-[16px] py-[10px] text-[14px] font-semibold transition-colors hover:bg-[#7B3FF2] disabled:opacity-50"
                     >
                       Authorize
                     </button>
@@ -288,7 +288,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
               ) : (
                 <button
                   onClick={signIn}
-                  className="rounded-[8px] bg-[#612BD3] px-[16px] py-[10px] text-[14px] font-semibold transition-colors hover:bg-[#7B3FF2]"
+                  className="rounded-full bg-btnPrimary px-[16px] py-[10px] text-[14px] font-semibold transition-colors hover:bg-[#7B3FF2]"
                 >
                   Sign in to {CUSTOMER_BRAND_NAME}
                 </button>

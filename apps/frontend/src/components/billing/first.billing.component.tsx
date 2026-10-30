@@ -30,13 +30,6 @@ import { LogoutComponent } from '@gitroom/frontend/components/layout/logout.comp
 import { DeveloperIconComponent } from '@gitroom/frontend/components/developer/developer.icon.component';
 import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
 
-const ModeComponent = dynamic(
-  () => import('@gitroom/frontend/components/layout/mode.component'),
-  {
-    ssr: false,
-  }
-);
-
 const EmbeddedBilling = dynamic(
   () =>
     import('@gitroom/frontend/components/billing/embedded.billing').then(
@@ -117,7 +110,7 @@ export const FirstBillingComponent = () => {
       <>
         <div className="text-[46px] font-[600] leading-[110%] tablet:text-[36px] mobile:!text-[30px] whitespace-pre-line text-balance">
           {t('billing_join_over', 'Join Over')}{' '}
-          <span className="text-[#FC69FF]">
+          <span className="text-newTableTextFocused">
             {t('billing_entrepreneurs_count', '20,000+ Entrepreneurs')}
           </span>{' '}
           {t('billing_who_use', 'who use')}{' '}
@@ -184,9 +177,6 @@ export const FirstBillingComponent = () => {
         <div className="flex items-center">
           <div className="flex gap-[20px] text-textItemBlur">
             <OrganizationSelector />
-            <div className="hover:text-newTextColor">
-              <ModeComponent />
-            </div>
             <div className="w-[1px] h-[20px] bg-blockSeparator" />
             <LanguageComponent />
             <div className="w-[1px] h-[20px] bg-blockSeparator" />

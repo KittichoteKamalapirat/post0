@@ -1,4 +1,5 @@
 @use './colors.scss';
+@use './design.scss';
 @use './polonto.css';
 @use '@uppy/core/dist/style.css' as uppyCore;
 @use '@uppy/dashboard/dist/style.css' as uppyDashboard;
@@ -612,16 +613,6 @@ html[dir='rtl'] [dir='ltr'] {
   min-height: 24px;
 }
 
-.repeated-strip {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--new-bgColorInner),
-    var(--new-bgColorInner) 4px,
-    var(--new-big-strips) 4px,
-    var(--new-big-strips) 8px
-  );
-}
-
 .mantine-Modal-inner {
   backdrop-filter: blur(10px);
 }
@@ -732,12 +723,12 @@ html[dir='rtl'] [dir='ltr'] {
 }
 
 .blackGradBottomBg {
-  background: linear-gradient(180deg, #0e0e0e 0%, rgba(14, 14, 14, 0) 100%);
+  background: linear-gradient(180deg, var(--new-bgColor) 0%, transparent 100%);
   rotate: 180deg;
 }
 
 .blackGradTopBg {
-  background: linear-gradient(180deg, #0e0e0e 0%, rgba(14, 14, 14, 0) 100%);
+  background: linear-gradient(180deg, var(--new-bgColor) 0%, transparent 100%);
 }
 
 .billing-form input {
@@ -747,12 +738,6 @@ html[dir='rtl'] [dir='ltr'] {
 .menu-shadow {
   border-radius: 12px;
   box-shadow: 0 8px 30px 0 rgba(0, 0, 0, 0.5);
-}
-
-.post-now {
-  box-shadow: -33px 57px 18px 0 rgba(0, 0, 0, 0.01),
-    -21px 36px 17px 0 rgba(0, 0, 0, 0.06), -12px 20px 14px 0 rgba(0, 0, 0, 0.2),
-    -5px 9px 11px 0 rgba(0, 0, 0, 0.34), -1px 2px 6px 0 rgba(0, 0, 0, 0.39);
 }
 
 .uppyChange .uppy-Dashboard-inner {

@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { FC, useCallback } from 'react';
 import {
   SelectedIntegrations,
   useLaunchStore,
@@ -11,44 +11,11 @@ import { useShallow } from 'zustand/react/shallow';
 import { GlobalIcon } from '@gitroom/frontend/components/ui/icons';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
+import { platformIcon } from '@gitroom/frontend/components/design/primitives';
 import {
   useDecisionModal,
   useModals,
 } from '@gitroom/frontend/components/layout/new-modal';
-
-export function useHasScroll(ref: RefObject<HTMLElement | null>): boolean {
-  const [hasHorizontalScroll, setHasHorizontalScroll] = useState(false);
-
-  useEffect(() => {
-    if (!ref.current) return;
-
-    const checkScroll = () => {
-      const el = ref.current;
-      if (el) {
-        setHasHorizontalScroll(el.scrollWidth > el.clientWidth);
-      }
-    };
-
-    checkScroll(); // initial check
-
-    const resizeObserver = new ResizeObserver(checkScroll);
-    resizeObserver.observe(ref.current);
-
-    const mutationObserver = new MutationObserver(checkScroll);
-    mutationObserver.observe(ref.current, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-
-    return () => {
-      resizeObserver.disconnect();
-      mutationObserver.disconnect();
-    };
-  }, [ref]);
-
-  return hasHorizontalScroll;
-}
 
 export const SelectCurrent: FC = () => {
   const modals = useDecisionModal();
@@ -70,9 +37,6 @@ export const SelectCurrent: FC = () => {
     }))
   );
 
-  const contentRef = useRef<HTMLDivElement>(null);
-  const hasScroll = useHasScroll(contentRef);
-
   const removeSocial = useCallback(
     (sIntegration: Integrations) => async (e: any) => {
       e.stopPropagation();
@@ -92,95 +56,86 @@ export const SelectCurrent: FC = () => {
     []
   );
 
+  const t = useT();
+  const tabClassName = (selected: boolean) =>
+    clsx(
+      'relative shrink-0 w-[44px] h-[44px] rounded-full flex items-center justify-center cursor-pointer bg-white border border-[var(--post0-hair)] transition-shadow',
+      selected &&
+        'ring-2 ring-[var(--post0-ink)] ring-offset-2 ring-offset-[var(--post0-canvas)]'
+    );
+
   return (
-    <>
-      <div className="select-none left-0 absolute w-full z-[100] px-[20px]">
+    <div
+      className={clsx(
+        'select-none flex gap-[10px] w-full overflow-x-auto px-[4px] pt-[6px] pb-[6px] scrollbar scrollbar-thumb-tableBorder scrollbar-track-transparent',
+        locked && 'opacity-50 pointer-events-none'
+      )}
+    >
+      <div
+        role="button"
+        aria-label={t('global_edit', 'Global edit')}
+        aria-pressed={current === 'global'}
+        onClick={() => {
+          setHide(true);
+          setCurrent('global');
+        }}
+        className={clsx(
+          tabClassName(current === 'global'),
+          current === 'global'
+            ? 'text-[var(--post0-ink)]'
+            : 'text-[var(--post0-muted)]'
+        )}
+      >
+        <GlobalIcon />
+      </div>
+      {selectedIntegrations.map(({ integration }) => (
         <div
-          ref={contentRef}
-          className={clsx(
-            'flex gap-[6px] w-full overflow-x-auto scrollbar scrollbar-thumb-tableBorder scrollbar-track-secondary',
-            locked && 'opacity-50 pointer-events-none'
-          )}
+          role="button"
+          aria-label={integration.name}
+          aria-pressed={current === integration.id}
+          onClick={() => {
+            setHide(true);
+            setCurrent(integration.id);
+          }}
+          key={integration.id}
+          className={tabClassName(current === integration.id)}
         >
           <div
-            onClick={() => {
-              setHide(true);
-              setCurrent('global');
-            }}
-            className={clsx(
-              'cursor-pointer flex gap-[8px] rounded-[8px] w-[40px] h-[40px] justify-center items-center bg-newBgLineColor',
-              current !== 'global'
-                ? 'text-[#A3A3A3]'
-                : 'border border-[#FC69FF] text-[#FC69FF]'
-            )}
+            onClick={removeSocial(integration)}
+            className="absolute z-20 justify-center items-center flex w-[14px] h-[14px] -top-[3px] -start-[3px] bg-[var(--post0-accent)] rounded-full text-white text-[9px] leading-none ring-2 ring-[var(--post0-canvas)]"
           >
-            <div>
-              <GlobalIcon />
-            </div>
+            ×
           </div>
-          {selectedIntegrations.map(({ integration }) => (
-            <div
-              onClick={() => {
-                setHide(true);
-                setCurrent(integration.id);
+          <IsGlobal id={integration.id} />
+          <div
+            {...{
+              'data-tooltip-id': 'tooltip',
+              'data-tooltip-content': integration.name,
+            }}
+            className="relative w-full h-full rounded-full flex justify-center items-center"
+          >
+            <SafeImage
+              src={integration.picture || '/no-picture.jpg'}
+              className="rounded-full w-[34px] h-[34px] min-w-[34px]"
+              alt={integration.identifier}
+              width={34}
+              height={34}
+              onError={(e) => {
+                e.currentTarget.src = '/no-picture.jpg';
+                e.currentTarget.srcset = '/no-picture.jpg';
               }}
-              key={integration.id}
-              className={clsx(
-                'border cursor-pointer relative flex gap-[8px] w-[40px] h-[40px] rounded-[8px] items-center bg-newBgLineColor justify-center',
-                current === integration.id
-                  ? 'border-[#FC69FF] text-[#FC69FF]'
-                  : 'border-transparent'
-              )}
-            >
-              <div
-                onClick={removeSocial(integration)}
-                className="absolute justify-center items-center flex w-[8px] h-[8px] -top-[1px] -start-[3px] bg-red-500 rounded-full text-white text-[8px]"
-              >
-                X
-              </div>
-              <IsGlobal id={integration.id} />
-              <div
-                {...{
-                  'data-tooltip-id': 'tooltip',
-                  'data-tooltip-content': integration.name,
-                }}
-                className={clsx(
-                  'relative w-full h-full rounded-full flex justify-center items-center filter transition-all duration-500'
-                )}
-              >
-                <SafeImage
-                  src={integration.picture || '/no-picture.jpg'}
-                  className="rounded-full min-w-[26px]"
-                  alt={integration.identifier}
-                  width={26}
-                  height={26}
-                  onError={(e) => {
-                    e.currentTarget.src = '/no-picture.jpg';
-                    e.currentTarget.srcset = '/no-picture.jpg';
-                  }}
-                />
-                {integration.identifier === 'youtube' ? (
-                  <img
-                    src="/icons/platforms/youtube.svg"
-                    className="absolute z-10 bottom-[2px] end-[2px] min-w-[12px]"
-                    width={12}
-                  />
-                ) : (
-                  <SafeImage
-                    src={`/icons/platforms/${integration.identifier}.png`}
-                    className="min-w-[12px] min-h-[12px] rounded-[3px] absolute z-10 bottom-[6px] end-[6px]"
-                    alt={integration.identifier}
-                    width={12}
-                    height={12}
-                  />
-                )}
-              </div>
-            </div>
-          ))}
+            />
+            <SafeImage
+              src={platformIcon(integration.identifier)}
+              className="min-w-[14px] min-h-[14px] rounded-[3px] absolute z-10 bottom-[1px] end-[1px] ring-2 ring-white"
+              alt={integration.identifier}
+              width={14}
+              height={14}
+            />
+          </div>
         </div>
-      </div>
-      <div className={clsx(hasScroll ? 'h-[55px]' : 'h-[40px]')} />
-    </>
+      ))}
+    </div>
   );
 };
 
@@ -203,7 +158,7 @@ export const IsGlobal: FC<{ id: string }> = ({ id }) => {
         'no_longer_global_mode',
         'No longer in global mode'
       )}
-      className="w-[8px] h-[8px] bg-[#FC69FF] -top-[1px] -end-[3px] absolute rounded-full"
+      className="w-[10px] h-[10px] bg-[var(--post0-accent)] -top-[1px] -end-[1px] absolute rounded-full ring-2 ring-[var(--post0-canvas)] z-20"
     />
   );
 };

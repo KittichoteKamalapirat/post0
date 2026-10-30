@@ -76,18 +76,18 @@ export const RepeatComponent: FC<{
     <div
       ref={ref}
       className={clsx(
-        'border rounded-[8px] justify-center flex items-center relative h-[44px] text-[15px] font-[600] select-none',
-        isOpen ? 'border-[#612BD3]' : 'border-newTextColor/10',
+        'flex-1 min-w-0 flex items-center relative h-[52px] text-[15px] font-[600] select-none transition-colors hover:bg-[var(--post0-row-hover)] first:rounded-s-[20px] last:rounded-e-[20px]',
+        isOpen && 'bg-[var(--post0-row-hover)]'
       )}
     >
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className="px-[16px] justify-center flex gap-[8px] items-center h-full select-none flex-1"
+        className="px-[16px] min-w-0 flex gap-[10px] items-center h-full select-none flex-1"
       >
-        <div className="cursor-pointer">
+        <div className="cursor-pointer shrink-0">
           <RepeatIcon />
         </div>
-        <div className="cursor-pointer">
+        <div className="cursor-pointer flex-1 min-w-0 truncate">
           {repeat
             ? `${t('repeat_post_every_label', 'Repeat Post Every')} ${everyLabel}`
             : t('repeat_post_every', 'Repeat Post Every...')}
@@ -97,7 +97,7 @@ export const RepeatComponent: FC<{
         </div>
       </div>
       {isOpen && (
-        <div className="z-[300] absolute start-0 bottom-[100%] w-[240px] bg-newBgColorInner p-[12px] menu-shadow -translate-y-[10px] flex flex-col">
+        <div className="z-[300] absolute start-0 bottom-[100%] w-[240px] bg-white rounded-[16px] p-[12px] menu-shadow -translate-y-[10px] flex flex-col">
           {list.map((p) => (
             <div
               onClick={() => {

@@ -9,8 +9,6 @@ import {
   CheckoutProvider,
   useCheckout,
 } from '@stripe/react-stripe-js/checkout';
-import { modeEmitter } from '@gitroom/frontend/components/layout/mode.component';
-import useCookie from 'react-use-cookie';
 import { Button } from '@gitroom/react/form/button';
 import dayjs from 'dayjs';
 import { useToaster } from '@gitroom/react/toaster/toaster';
@@ -23,33 +21,13 @@ export const EmbeddedBilling: FC<{
   autoApplyCoupon?: string;
 }> = ({ stripe, secret, showCoupon = false, autoApplyCoupon }) => {
   const [saveSecret, setSaveSecret] = useState(secret);
-  const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useCookie('mode', 'dark');
-
-  useEffect(() => {
-    modeEmitter.on('mode', (value) => {
-      setMode(value);
-      setLoading(true);
-    });
-
-    return () => {
-      modeEmitter.removeAllListeners();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (loading) {
-      setLoading(false);
-    }
-  }, [loading]);
-
   useEffect(() => {
     if (secret && saveSecret !== secret) {
       setSaveSecret(secret);
     }
   }, [secret, setSaveSecret]);
 
-  if (saveSecret !== secret || loading) {
+  if (saveSecret !== secret) {
     return null;
   }
 
@@ -62,9 +40,9 @@ export const EmbeddedBilling: FC<{
           elementsOptions: {
             appearance: {
               variables: {
-                colorText: mode === 'dark' ? '#ffffff' : '#0e0e0e',
+                colorText: '#0e0e0e',
                 borderRadius: '8px',
-                colorBackground: mode === 'dark' ? '#1E1E1E' : '#FFFFFF',
+                colorBackground: '#FFFFFF',
               },
               rules: {
                 '.Label': {
@@ -74,7 +52,7 @@ export const EmbeddedBilling: FC<{
                 },
                 '.Input': {
                   height: '44px',
-                  backgroundColor: mode === 'dark' ? '#1E1E1E' : '#FFFFFF',
+                  backgroundColor: '#FFFFFF',
                 },
               },
             },
@@ -392,7 +370,9 @@ const AppliedCouponDisplay: FC<{
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
               <polyline points="22 4 12 14.01 9 11.01" />
             </svg>
-            <span className="font-[600] text-[#FC69FF]">{appliedCode}</span>
+            <span className="font-[600] text-newTableTextFocused">
+              {appliedCode}
+            </span>
             <span className="text-[14px] text-textColor/70">
               {t('billing_discount_applied', 'applied')}
               {discountDisplay && ` (${discountDisplay})`}

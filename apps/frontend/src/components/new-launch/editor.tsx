@@ -373,7 +373,7 @@ export const EditorWrapper: FC<{
         'relative flex-col gap-[20px] flex-1',
         (items.length === 1 || !canEdit || !followUpComments) && 'flex',
         ((!canEdit && !isCreateSet) || !followUpComments) &&
-          'bg-newSettings rounded-[12px]'
+          'bg-white border border-[var(--post0-hair)] rounded-[20px]'
       )}
     >
       {isCreateSet && current !== 'global' && (
@@ -392,7 +392,7 @@ export const EditorWrapper: FC<{
               )}
             </div>
           </div>
-          <div className="absolute w-full h-full left-0 top-0 bg-newBackdrop opacity-60 z-[100] rounded-[12px]" />
+          <div className="absolute w-full h-full left-0 top-0 bg-newBackdrop opacity-60 z-[100] rounded-[20px]" />
         </>
       )}
       {!canEdit && !isCreateSet && (
@@ -417,22 +417,19 @@ export const EditorWrapper: FC<{
               )}
             </div>
             <div>
-              <div className="text-white rounded-[8px] h-[44px] px-[20px] bg-[#D82D7E] cursor-pointer flex justify-center items-center">
+              <div className="text-white rounded-full h-[44px] px-[22px] bg-[var(--post0-ink)] font-[600] cursor-pointer flex justify-center items-center">
                 {t('edit_content', 'Edit content')}
               </div>
             </div>
           </div>
-          <div className="absolute w-full h-full left-0 top-0 bg-newBackdrop opacity-60 z-[100] rounded-[12px]" />
+          <div className="absolute w-full h-full left-0 top-0 bg-newBackdrop opacity-60 z-[100] rounded-[20px]" />
         </>
       )}
       {items.map((g, index) => (
         <div
           key={g.id}
           className={clsx(
-            'relative flex flex-col gap-[20px] flex-1 bg-newSettings',
-            index === 0 && 'rounded-t-[12px]',
-            (index === items.length - 1 || !followUpComments) &&
-              'rounded-b-[12px]',
+            'relative flex flex-col gap-[20px] flex-1 bg-white border border-[var(--post0-hair)] rounded-[20px]',
             !canEdit && !isCreateSet && 'blur-s',
             ((!canEdit && index > 0) || (!followUpComments && index > 0)) &&
               'hidden'
@@ -484,7 +481,7 @@ export const EditorWrapper: FC<{
                             onClick={goBackToGlobal}
                           >
                             <div className="flex gap-[6px] items-center">
-                              <div className="w-[8px] h-[8px] rounded-full bg-[#FC69FF]" />
+                              <div className="w-[8px] h-[8px] rounded-full bg-newTableTextFocused" />
                               <div className="text-[14px] font-[600]">
                                 {t(
                                   'editing_a_specific_network',
@@ -523,7 +520,7 @@ export const EditorWrapper: FC<{
                       'delete_post_tooltip',
                       'Delete Post'
                     )}
-                    className="cursor-pointer text-[#FF3F3F]"
+                    className="cursor-pointer text-[var(--post0-muted)] hover:text-[var(--post0-accent)]"
                   />
                 )}
                 {index > 0 && (
@@ -535,7 +532,7 @@ export const EditorWrapper: FC<{
         </div>
       ))}
       {!!unsupportedFollowUpNames.length && (
-        <div className="px-[12px] pb-[12px] text-[13px] text-orange-400">
+        <div className="px-[12px] pb-[12px] text-[13px] text-[var(--post0-accent)]">
           {t(
             'follow_ups_will_not_be_published_to',
             'Follow-ups will not be published to'
@@ -854,10 +851,7 @@ export const Editor: FC<{
                         >
                           <EmojiPicker
                             height={400}
-                            theme={
-                              (localStorage.getItem('mode') as Theme) ||
-                              Theme.DARK
-                            }
+                            theme={Theme.LIGHT}
                             onEmojiClick={(e) => {
                               addText(e.emoji);
                               setEmojiPickerOpen(false);

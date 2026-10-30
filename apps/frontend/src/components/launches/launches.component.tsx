@@ -1,7 +1,7 @@
 'use client';
 
 import { AddProviderButton } from '@gitroom/frontend/components/launches/add.provider.component';
-import { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { FC, Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import SafeImage from '@gitroom/react/helpers/safe.image';
 import { capitalize, groupBy, orderBy } from 'lodash';
 import { CalendarWeekProvider } from '@gitroom/frontend/components/launches/calendar.context';
@@ -26,6 +26,7 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
 import useCookie from 'react-use-cookie';
 import { Onboarding } from '@gitroom/frontend/components/onboarding/onboarding';
+import { Hairline } from '@gitroom/frontend/components/design/primitives';
 
 export const SVGLine = () => {
   return (
@@ -194,21 +195,23 @@ export const MenuGroupComponent: FC<
       )}
       <div
         className={clsx(
-          'gap-[12px] flex flex-col relative',
+          'flex flex-col relative bg-white border border-[var(--post0-hair)] rounded-[20px] overflow-hidden',
           !isOpen && 'hidden'
         )}
       >
-        {group.values.map((integration) => (
-          <MenuComponent
-            collapsed={collapsed}
-            key={integration.id}
-            integration={integration}
-            mutate={mutate}
-            continueIntegration={continueIntegration}
-            update={update}
-            refreshChannel={refreshChannel}
-            totalNonDisabledChannels={totalNonDisabledChannels}
-          />
+        {group.values.map((integration, index) => (
+          <Fragment key={integration.id}>
+            {index > 0 && <Hairline inset={60} />}
+            <MenuComponent
+              collapsed={collapsed}
+              integration={integration}
+              mutate={mutate}
+              continueIntegration={continueIntegration}
+              update={update}
+              refreshChannel={refreshChannel}
+              totalNonDisabledChannels={totalNonDisabledChannels}
+            />
+          </Fragment>
         ))}
       </div>
     </div>
@@ -261,7 +264,8 @@ export const MenuComponent: FC<
           }
         : {})}
       className={clsx(
-        'flex gap-[12px] items-center bg-newBgColorInner hover:bg-boxHover group/profile transition-all rounded-e-[8px]',
+        'relative flex gap-[12px] items-center min-h-[60px] px-[12px] group/profile transition-colors hover:bg-[var(--post0-row-hover)]',
+        'group-[.sidebar]:px-0 group-[.sidebar]:justify-center',
         integration.refreshNeeded && 'cursor-pointer'
       )}
     >
@@ -271,9 +275,6 @@ export const MenuComponent: FC<
           integration.disabled && 'opacity-50'
         )}
       >
-        <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
-          <SVGLine />
-        </div>
         {(integration.inBetweenSteps || integration.refreshNeeded) && (
           <div
             className="absolute start-0 top-0 w-[39px] h-[46px] cursor-pointer"
@@ -292,7 +293,7 @@ export const MenuComponent: FC<
         <ImageWithFallback
           fallbackSrc={'/no-picture.jpg'}
           src={integration.picture || '/no-picture.jpg'}
-          className="rounded-[8px] min-w-[36px] min-h-[36px]"
+          className="rounded-full min-w-[36px] min-h-[36px]"
           alt={integration.identifier}
           width={36}
           height={36}
@@ -336,7 +337,7 @@ export const MenuComponent: FC<
           {integration.name}
         </div>
         {integration.identifier === 'tiktok' && !!integration.display && (
-          <div className="text-[12px] text-textColor/60 whitespace-nowrap text-ellipsis overflow-hidden">
+          <div className="text-[12px] text-[var(--post0-muted)] whitespace-nowrap text-ellipsis overflow-hidden">
             @{integration.display}
           </div>
         )}
@@ -368,7 +369,6 @@ export const LaunchesComponent = () => {
   const t = useT();
   const [reload, setReload] = useState(false);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
-  const [mode] = useCookie('mode', 'dark');
   const { isLoading, data: integrations, mutate } = useIntegrationList();
 
   const totalNonDisabledChannels = useMemo(() => {
@@ -508,23 +508,26 @@ export const LaunchesComponent = () => {
         <div
           className={clsx(
             'flex relative flex-col',
-            collapseMenu === '1' ? 'group sidebar w-[100px]' : 'w-[260px]'
+            collapseMenu === '1' ? 'group sidebar w-[100px]' : 'w-[240px]'
           )}
         >
           <div
             className={clsx(
-              'bg-newBgColorInner p-[20px] flex flex-col gap-[15px] transition-all absolute start-0 top-0 w-full h-full overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor'
+              'pe-[4px] flex flex-col gap-[16px] transition-all absolute start-0 top-0 w-full h-full overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor'
             )}
           >
             <div className="flex items-center">
-              <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500]">
+              <h2 className="group-[.sidebar]:hidden flex-1 text-[22px] font-[800] tracking-[-0.03em]">
                 {t('channels')}
               </h2>
-              <div
+              <button
+                type="button"
+                aria-label={t('collapse_channels', 'Collapse channels')}
+                aria-expanded={collapseMenu !== '1'}
                 onClick={() =>
                   setCollapseMenu(collapseMenu === '1' ? '0' : '1')
                 }
-                className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto text-btnText bg-btnSimple rounded-[6px] w-[24px] h-[24px] flex items-center justify-center cursor-pointer select-none"
+                className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto text-[var(--post0-ink)] bg-white border border-[var(--post0-hair)] rounded-full w-[32px] h-[32px] flex items-center justify-center cursor-pointer select-none"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -541,7 +544,7 @@ export const LaunchesComponent = () => {
                     strokeLinejoin="round"
                   />
                 </svg>
-              </div>
+              </button>
             </div>
             <div className="flex flex-col gap-[8px] group-[.sidebar]:mx-auto group-[.sidebar]:w-[44px]">
               <AddProviderButton update={() => update(true)} />
@@ -552,16 +555,12 @@ export const LaunchesComponent = () => {
                   billingEnabled && <GeneratorComponent />}
               </div>
             </div>
-            <div className="gap-[32px] flex flex-col select-none flex-1">
+            <div className="gap-[24px] flex flex-col select-none flex-1">
               {sortedIntegrations.length === 0 && collapseMenu === '0' && (
                 <div className="flex-1 max-h-[500px] justify-center items-center flex">
                   <div className="flex flex-col gap-[12px] text-center">
                     <img
-                      src={
-                        mode === 'dark'
-                          ? '/no-channels.svg'
-                          : '/no-channels-colors.svg'
-                      }
+                      src="/no-channels-colors.svg"
                       alt="No channels"
                       className="mx-auto min-w-[100%]"
                     />
@@ -588,7 +587,7 @@ export const LaunchesComponent = () => {
                 />
               ))}
             </div>
-            <div className="mt-[5px] text-center flex flex-col">
+            <div className="mt-[5px] text-center flex flex-col text-[12px] text-[var(--post0-muted)]">
               {billingEnabled && user?.isLifetime && (
                 <div>{capitalize(user?.tier?.current || '')} tier</div>
               )}
@@ -600,7 +599,7 @@ export const LaunchesComponent = () => {
             </div>
           </div>
         </div>
-        <div className="bg-newBgColorInner flex-1 flex-col flex p-[20px] gap-[12px]">
+        <div className="calendar-panel bg-white border border-[var(--post0-hair)] rounded-[24px] flex-1 min-w-0 flex-col flex px-[24px] pt-[20px] pb-[4px] gap-[16px]">
           <Filters />
           <div className="flex-1 flex">
             <Calendar />

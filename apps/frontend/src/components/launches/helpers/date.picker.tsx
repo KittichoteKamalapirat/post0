@@ -35,20 +35,20 @@ export const DatePicker: FC<{
   );
   return (
     <div
-      className="px-[16px] border border-newTextColor/10 rounded-[8px] justify-center flex gap-[8px] items-center relative h-[44px] text-[15px] font-[600] ml-[7px] select-none flex-1"
+      className="flex-1 min-w-0 px-[16px] flex gap-[10px] items-center relative h-[52px] text-[15px] font-[600] select-none cursor-pointer transition-colors hover:bg-[var(--post0-row-hover)] first:rounded-s-[20px] last:rounded-e-[20px]"
       onClick={changeShow}
       ref={ref}
     >
       <div className="cursor-pointer">
         <CalendarIcon />
       </div>
-      <div className="cursor-pointer">
+      <div className="cursor-pointer truncate">
         {date.format(isUSCitizen() ? 'MM/DD/YYYY hh:mm A' : 'DD/MM/YYYY HH:mm')}
       </div>
       {open && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="animate-fadeIn absolute bottom-[100%] mb-[16px] start-[50%] -translate-x-[50%] bg-sixth border border-tableBorder text-textColor rounded-[16px] z-[300] p-[16px] flex flex-col"
+          className="animate-fadeIn absolute bottom-[100%] mb-[12px] start-0 bg-white border border-[var(--post0-hair)] text-textColor rounded-[20px] shadow-[0_12px_32px_rgba(36,43,46,0.12)] z-[300] p-[16px] flex flex-col cursor-default"
         >
           <Calendar
             onChange={changeDate('date')}
@@ -66,7 +66,7 @@ export const DatePicker: FC<{
               return '!text-textColor';
             }}
             classNames={{
-              day: 'hover:bg-seventh',
+              day: 'rounded-full hover:!bg-[var(--post0-fill)] data-[selected]:!bg-[var(--post0-ink)] data-[selected]:!text-white',
               calendarHeaderControl: 'text-textColor hover:bg-third',
               calendarHeaderLevel: 'text-textColor hover:bg-third', // cell: 'child:!text-textColor'
             }}
@@ -77,11 +77,11 @@ export const DatePicker: FC<{
             classNames={{
               label: 'text-textColor py-[12px]',
               input:
-                'bg-sixth h-[40px] border border-tableBorder text-textColor rounded-[4px] outline-none',
+                'bg-[var(--post0-fill)] h-[40px] border-0 text-textColor rounded-full px-[16px] outline-none',
             }}
             defaultValue={date.toDate()}
           />
-          <Button className="mt-[12px]" onClick={changeShow}>
+          <Button className="mt-[12px] rounded-full" onClick={changeShow}>
             {t('close', 'Close')}
           </Button>
         </div>

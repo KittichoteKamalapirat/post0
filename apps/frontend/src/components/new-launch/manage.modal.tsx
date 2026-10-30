@@ -38,9 +38,7 @@ import { DummyCodeComponent } from '@gitroom/frontend/components/new-launch/dumm
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
 import {
-  SettingsIcon,
   ChevronDownIcon,
-  CloseIcon,
   TrashIcon,
   DropdownArrowSmallIcon,
 } from '@gitroom/frontend/components/ui/icons';
@@ -50,6 +48,10 @@ import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
 import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
 import { deriveFollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+import { ComposerLayout } from '@gitroom/frontend/components/design/composer.layout';
+
+const primaryButtonClassName =
+  'btnSub relative min-w-[180px] h-[48px] ps-[24px] pe-[18px] rounded-full bg-[var(--post0-ink)] text-white text-[15px] font-[600] flex justify-center items-center gap-[8px] outline-none transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40';
 
 function countCharacters(text: string, type: string): number {
   if (type !== 'x') {
@@ -115,10 +117,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     if (current === 'global') {
       return (
         <div className="flex items-center gap-[10px]">
-          <div className="relative">
-            <SettingsIcon size={15} className="text-white" />
-          </div>
-          <div>Settings</div>
+          <GearGlyph />
+          <div>{t('settings', 'Settings')}</div>
         </div>
       );
     }
@@ -127,17 +127,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
     return (
       <div className="flex items-center gap-[10px]">
-        <div className="relative">
-          <img
-            src={`/icons/platforms/${currentIntegration.identifier}.png`}
-            className="w-[20px] h-[20px] rounded-[4px]"
-            alt={currentIntegration.identifier}
-          />
-          <SettingsIcon
-            size={15}
-            className="text-white absolute -end-[5px] -bottom-[5px]"
-          />
-        </div>
+        <img
+          src={`/icons/platforms/${currentIntegration.identifier}.png`}
+          className="w-[20px] h-[20px] rounded-[5px]"
+          alt={currentIntegration.identifier}
+        />
         <div>
           {currentIntegration.name} {t('channel_settings', 'Settings')}
         </div>
@@ -469,164 +463,148 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     [ref, repeater, tags, date, addEditSets, dummy, shortlinkPreferenceData]
   );
 
+  const actionDisabled = selectedIntegrations.length === 0 || loading || locked;
+
   return (
-    <div className="w-full h-full flex-1 p-[40px] flex relative">
-      <div className="flex flex-1 bg-newBgColorInner rounded-[20px] flex-col">
-        <div className="flex-1 flex">
-          <div className="flex flex-col flex-1 border-e border-newBorder">
-            <div className="bg-newBgColor h-[65px] rounded-s-[20px] !rounded-b-[0] flex items-center gap-[12px] px-[20px] text-[20px] font-[600]">
-              {t('create_post_title', 'Create Post')}
-              <CreationMethodBadge
-                creationMethod={existingData?.posts?.[0]?.creationMethod}
-                size="sm"
+    <div className="w-full h-full flex-1 p-[32px] flex relative">
+      <ComposerLayout
+        title={
+          <>
+            {t('create_post_title', 'Create Post')}
+            <CreationMethodBadge
+              creationMethod={existingData?.posts?.[0]?.creationMethod}
+              size="sm"
+            />
+          </>
+        }
+        onClose={askClose}
+        showSettings={showSettings}
+        sections={[
+          {
+            label: t('publish_to', 'Publish to'),
+            accessory: !dummy && (
+              <SelectCustomer
+                onChange={changeCustomer}
+                integrations={integrations}
               />
-            </div>
-            <div className="flex-1 flex flex-col gap-[16px]">
-              <div
-                className={clsx('flex-1 relative', showSettings && 'hidden')}
-              >
-                <div
-                  id="social-content"
-                  className="gap-[32px] flex flex-col pe-[8px] pt-[20px] ps-[20px] absolute top-0 left-0 w-full h-full overflow-x-hidden overflow-y-scroll scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner"
-                >
-                  <div className="flex w-full">
-                    <div className="flex flex-1">
-                      <PicksSocialsComponent toolTip={true} />
-                    </div>
-                    <div>
-                      {!dummy && (
-                        <SelectCustomer
-                          onChange={changeCustomer}
-                          integrations={integrations}
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-1 gap-[6px] flex-col">
-                    <div>{!existingData.integration && <SelectCurrent />}</div>
-                    <div className="flex-1 flex">
-                      {!hide && (
-                        <EditorWrapper
-                          totalPosts={1}
-                          value=""
-                          globalFollowUpPolicy={globalFollowUpPolicy}
-                        />
-                      )}
-                    </div>
-                    <div
-                      id="social-empty"
-                      className={clsx(
-                        'pb-[16px]'
-                        // current !== 'global' && 'hidden'
-                      )}
+            ),
+            children: <PicksSocialsComponent />,
+          },
+          {
+            label: t('post', 'Post'),
+            children: (
+              <div className="flex flex-1 gap-[12px] flex-col">
+                {!existingData.integration && <SelectCurrent />}
+                <div className="flex-1 flex">
+                  {!hide && (
+                    <EditorWrapper
+                      totalPosts={1}
+                      value=""
+                      globalFollowUpPolicy={globalFollowUpPolicy}
                     />
-                  </div>
+                  )}
                 </div>
+                <div id="social-empty" className="pb-[8px]" />
               </div>
+            ),
+          },
+        ]}
+        settings={
+          <div
+            id="wrapper-settings"
+            className={clsx(
+              'select-none',
+              showSettings && 'flex-1 flex',
+              current === 'global' && 'hidden'
+            )}
+          >
+            <div className="flex-1 flex flex-col rounded-[20px] overflow-hidden bg-white border border-[var(--post0-hair)]">
+              <button
+                type="button"
+                aria-expanded={showSettings}
+                onClick={() => setShowSettings(!showSettings)}
+                className="flex items-center gap-[8px] min-h-[52px] px-[16px] text-start transition-colors hover:bg-[var(--post0-row-hover)]"
+              >
+                <div className="flex-1 text-[15px] font-[600]">
+                  {currentIntegrationText}
+                </div>
+                <ChevronDownIcon
+                  rotated={showSettings}
+                  className="text-[var(--post0-muted)]"
+                />
+              </button>
               <div
-                id="wrapper-settings"
                 className={clsx(
-                  'pb-[20px] px-[20px] select-none',
-                  showSettings && 'flex-1 flex pt-[20px]',
-                  current === 'global' && 'hidden'
+                  !showSettings ? 'hidden' : 'flex-1',
+                  'text-[14px] font-[500] relative border-t border-[var(--post0-hair)]'
                 )}
               >
-                <div className="flex-1 flex flex-col rounded-[12px] gap-[12px] overflow-hidden bg-newSettings">
+                <div className="absolute left-0 top-0 w-full h-full flex flex-col overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent">
                   <div
-                    onClick={() => setShowSettings(!showSettings)}
-                    className={clsx(
-                      'bg-[#612BD3] rounded-[12px] flex items-center gap-[8px] cursor-pointer p-[12px]',
-                      showSettings ? '!rounded-b-none' : ''
-                    )}
-                  >
-                    <div className="flex-1 text-[14px] font-[600] text-white">
-                      {currentIntegrationText}
-                    </div>
-                    <div>
-                      <ChevronDownIcon
-                        rotated={showSettings}
-                        className="text-white"
-                      />
-                    </div>
-                  </div>
-                  <div
-                    className={clsx(
-                      !showSettings ? 'hidden' : 'flex-1',
-                      'text-[14px] text-textColor font-[500] relative'
-                    )}
-                  >
-                    <div className="absolute left-0 top-0 w-full h-full flex flex-col overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newBgColorInner scrollbar-track-newColColor">
-                      <div
-                        id="social-settings"
-                        className="flex flex-col gap-[20px] bg-newBgColor"
-                      />
-                    </div>
-                  </div>
-                  <style>
-                    {`#social-settings [data-id="${current}"] {display: block !important;}`}
-                  </style>
+                    id="social-settings"
+                    className="flex flex-col gap-[20px] bg-white"
+                  />
                 </div>
               </div>
+              <style>
+                {`#social-settings [data-id="${current}"] {display: block !important;}`}
+              </style>
             </div>
           </div>
-          <div className="w-[580px] flex flex-col">
-            <div className="bg-newBgColor h-[65px] rounded-e-[20px] !rounded-b-[0] flex items-center px-[20px] text-[20px] font-[600]">
-              <div className="flex-1">{t('post_preview', 'Post Preview')}</div>
-              <div className="cursor-pointer">
-                <CloseIcon onClick={askClose} className="text-[#A3A3A3]" />
-              </div>
+        }
+        pinned={{
+          label: t('when', 'When'),
+          children: (
+            <div className="flex bg-white border border-[var(--post0-hair)] rounded-[20px] divide-x divide-[var(--post0-hair)] rtl:divide-x-reverse">
+              <DatePicker onChange={setDate} date={date} />
+              {!dummy && (
+                <RepeatComponent repeat={repeater} onChange={setRepeater} />
+              )}
+              {!dummy && (
+                <TagsComponent
+                  name="tags"
+                  label={t('tags', 'Tags')}
+                  initial={tags}
+                  onChange={(e) => {
+                    setTags(e.target.value);
+                  }}
+                />
+              )}
             </div>
-            <div className="flex-1 relative">
-              <Scrollable
-                scrollClasses="!pe-[20px]"
-                className="absolute top-0 p-[20px] pe-[8px] left-0 w-full h-full overflow-x-hidden overflow-y-scroll scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner"
-              >
-                <ShowAllProviders ref={ref} />
-              </Scrollable>
-            </div>
-          </div>
-        </div>
-        <div className="select-none h-[84px] py-[20px] border-t border-newBorder flex items-center">
-          <div className="flex-1 flex ps-[20px] gap-[8px]">
-            {!dummy && (
-              <TagsComponent
-                name="tags"
-                label={t('tags', 'Tags')}
-                initial={tags}
-                onChange={(e) => {
-                  setTags(e.target.value);
-                }}
-              />
-            )}
-
-            {!dummy && (
-              <RepeatComponent repeat={repeater} onChange={setRepeater} />
-            )}
-          </div>
-          <div className="pe-[20px] flex items-center justify-end gap-[8px]">
-            {existingData?.integration && (
-              <button
-                onClick={deletePost}
-                className="cursor-pointer flex text-[#FF3F3F] gap-[8px] items-center text-[15px] font-[600]"
-              >
-                <div>
-                  <TrashIcon />
-                </div>
-                <div>{t('delete_post', 'Delete Post')}</div>
-              </button>
-            )}
-            <DatePicker onChange={setDate} date={date} />
+          ),
+        }}
+        preview={
+          <Scrollable
+            scrollClasses="!pe-[12px]"
+            className="absolute top-0 left-0 w-full h-full p-[20px] overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-transparent"
+          >
+            <ShowAllProviders ref={ref} />
+          </Scrollable>
+        }
+        footerStart={
+          existingData?.integration && (
+            <button
+              type="button"
+              onClick={deletePost}
+              className="cursor-pointer flex text-[var(--post0-accent)] gap-[8px] items-center h-[48px] px-[4px] text-[15px] font-[600]"
+            >
+              <TrashIcon />
+              {t('delete_post', 'Delete Post')}
+            </button>
+          )
+        }
+        footerEnd={
+          <>
             {!addEditSets && (
               <button
-                disabled={
-                  selectedIntegrations.length === 0 || loading || locked
-                }
+                type="button"
+                disabled={actionDisabled}
                 onClick={schedule('draft')}
-                className="relative cursor-pointer disabled:cursor-not-allowed px-[20px] h-[44px] bg-btnSimple justify-center items-center flex rounded-[8px] text-[15px] font-[600]"
+                className="relative cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 px-[20px] h-[48px] justify-center items-center flex rounded-full text-[15px] font-[600] transition-colors hover:bg-[var(--post0-fill)]"
               >
                 {loading && (
                   <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
-                    <div className="animate-spin h-[20px] w-[20px] border-4 border-textColor border-t-transparent rounded-full" />
+                    <div className="animate-spin h-[20px] w-[20px] border-[3px] border-[var(--post0-ink)] border-t-transparent rounded-full" />
                   </div>
                 )}
                 <div className={clsx(loading && 'invisible')}>
@@ -636,10 +614,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             )}
             {addEditSets && (
               <button
-                className="text-white text-[15px] font-[600] min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-[8px] bg-[#612BD3] ps-[20px] pe-[16px]"
-                disabled={
-                  selectedIntegrations.length === 0 || loading || locked
-                }
+                type="button"
+                className={primaryButtonClassName}
+                disabled={actionDisabled}
                 onClick={schedule('draft')}
               >
                 Save Set
@@ -648,25 +625,19 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             {!addEditSets && (
               <div className="group cursor-pointer relative">
                 <button
-                  disabled={
-                    selectedIntegrations.length === 0 || loading || locked
-                  }
+                  type="button"
+                  disabled={actionDisabled}
                   onClick={schedule('schedule')}
-                  className="text-white relative min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-[8px] bg-[#612BD3] ps-[20px] pe-[16px]"
+                  className={primaryButtonClassName}
                 >
                   {loading && (
                     <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
-                      <div className="animate-spin h-[20px] w-[20px] border-4 border-white border-t-transparent rounded-full" />
+                      <div className="animate-spin h-[20px] w-[20px] border-[3px] border-white border-t-transparent rounded-full" />
                     </div>
                   )}
-                  <div
-                    className={clsx(
-                      'text-[15px] font-[600]',
-                      loading && 'invisible'
-                    )}
-                  >
+                  <div className={clsx(loading && 'invisible')}>
                     {selectedIntegrations.length === 0
-                      ? t('check_circles_above', 'Check the circles above')
+                      ? t('choose_a_channel', 'Choose a channel')
                       : dummy
                       ? t('create_output', 'Create output')
                       : !existingData?.integration
@@ -676,30 +647,31 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                       : t('update', 'Update')}
                   </div>
                   {!dummy && (
-                    <div className="flex justify-center items-center h-[20px] w-[20px] pt-[4px] arrow-change">
-                      <DropdownArrowSmallIcon className="group-hover:rotate-180 text-white" />
+                    <div className="flex justify-center items-center h-[20px] w-[20px] arrow-change">
+                      <DropdownArrowSmallIcon className="transition-transform group-hover:rotate-180 text-white" />
                     </div>
                   )}
                 </button>
 
                 {!dummy && (
                   <button
+                    type="button"
                     onClick={schedule('now')}
-                    disabled={
-                      selectedIntegrations.length === 0 || loading || locked
-                    }
-                    className="rounded-[8px] z-[300] disabled:cursor-not-allowed disabled:opacity-80 hidden group-hover:flex absolute bottom-[100%] -left-[12px] p-[12px] w-[206px] bg-newBgColorInner"
+                    disabled={actionDisabled}
+                    className="z-[300] disabled:cursor-not-allowed disabled:opacity-50 hidden group-hover:flex absolute bottom-[100%] end-0 pb-[8px] w-[220px]"
                   >
-                    <div className="text-white rounded-[8px] bg-[#D82D7E] h-[44px] w-full flex justify-center items-center post-now">
-                      {t('post_now', 'Post Now')}
+                    <div className="w-full p-[8px] rounded-[20px] bg-white border border-[var(--post0-hair)] shadow-[0_12px_32px_rgba(36,43,46,0.12)]">
+                      <div className="h-[44px] w-full rounded-full flex justify-center items-center text-[15px] font-[600] bg-[var(--post0-fill)] text-[var(--post0-ink)] transition-colors hover:bg-[var(--post0-fill-strong)]">
+                        {t('post_now', 'Post Now')}
+                      </div>
                     </div>
                   </button>
                 )}
               </div>
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
       <CopilotPopup
         hitEscapeToClose={false}
         clickOutsideToClose={true}
@@ -725,6 +697,30 @@ After using the addPostFor{num} it will create a new addPostContentFor{num+ 1} f
     </div>
   );
 };
+
+const GearGlyph = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 20 20"
+    fill="none"
+    aria-hidden="true"
+    className="text-[var(--post0-muted)]"
+  >
+    <path
+      d="M7.82888 16.1419L8.31591 17.2373C8.4607 17.5634 8.69698 17.8404 8.9961 18.0348C9.29522 18.2293 9.64434 18.3327 10.0011 18.3327C10.3579 18.3327 10.707 18.2293 11.0061 18.0348C11.3052 17.8404 11.5415 17.5634 11.6863 17.2373L12.1733 16.1419C12.3467 15.7533 12.6383 15.4292 13.0067 15.216C13.3773 15.0022 13.8061 14.9111 14.2317 14.9558L15.4233 15.0827C15.778 15.1202 16.136 15.054 16.4539 14.8921C16.7717 14.7302 17.0358 14.4796 17.2141 14.1706C17.3925 13.8619 17.4776 13.5079 17.4588 13.1518C17.4401 12.7956 17.3184 12.4525 17.1085 12.1642L16.403 11.1947C16.1517 10.847 16.0175 10.4284 16.0196 9.99935C16.0195 9.57151 16.155 9.15464 16.4067 8.80861L17.1122 7.83916C17.3221 7.55081 17.4438 7.20774 17.4625 6.85158C17.4813 6.49541 17.3962 6.14147 17.2178 5.83268C17.0395 5.52371 16.7754 5.27309 16.4576 5.1112C16.1397 4.94932 15.7817 4.88312 15.427 4.92065L14.2354 5.0475C13.8098 5.09219 13.381 5.00112 13.0104 4.78731C12.6413 4.57289 12.3496 4.24715 12.177 3.85676L11.6863 2.76139C11.5415 2.43532 11.3052 2.15828 11.0061 1.96385C10.707 1.76942 10.3579 1.66596 10.0011 1.66602C9.64434 1.66596 9.29522 1.76942 8.9961 1.96385C8.69698 2.15828 8.4607 2.43532 8.31591 2.76139L7.82888 3.85676C7.65632 4.24715 7.3646 4.57289 6.99554 4.78731C6.62489 5.00112 6.1961 5.09219 5.77054 5.0475L4.57517 4.92065C4.22045 4.88312 3.86246 4.94932 3.5446 5.1112C3.22675 5.27309 2.96269 5.52371 2.78443 5.83268C2.60595 6.14147 2.52092 6.49541 2.53965 6.85158C2.55839 7.20774 2.68009 7.55081 2.88999 7.83916L3.59554 8.80861C3.84716 9.15464 3.98266 9.57151 3.98258 9.99935C3.98266 10.4272 3.84716 10.8441 3.59554 11.1901L2.88999 12.1595C2.68009 12.4479 2.55839 12.791 2.53965 13.1471C2.52092 13.5033 2.60595 13.8572 2.78443 14.166C2.96286 14.4748 3.22696 14.7253 3.54476 14.8872C3.86257 15.049 4.22047 15.1153 4.57517 15.0781L5.76684 14.9512C6.1924 14.9065 6.62119 14.9976 6.99184 15.2114C7.36228 15.4252 7.65535 15.751 7.82888 16.1419Z"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M9.99961 12.4993C11.3803 12.4993 12.4996 11.3801 12.4996 9.99935C12.4996 8.61864 11.3803 7.49935 9.99961 7.49935C8.6189 7.49935 7.49961 8.61864 7.49961 9.99935C7.49961 11.3801 8.6189 12.4993 9.99961 12.4993Z"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    />
+  </svg>
+);
 
 const Scrollable: FC<{
   className: string;
