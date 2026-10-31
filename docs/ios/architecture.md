@@ -29,6 +29,7 @@ The composer selects one app-owned `LocalVideo`, edits one `PostText`, selects c
 - `Destination` can exist only when an account and configuration use the same provider.
 - `DraftPost` is an immutable snapshot with one video, one text value, and at least one unique destination.
 - `PublishState` is a state machine. It distinguishes uploading, submitting, accepted, processing, published, failed, cancelled, and outcome unknown.
+- `PublicationSnapshot` is an immutable, bounded organization-history view. Its rows contain only safe display fields and explicit pending, processing, published, failed, or unknown status.
 
 Transport response types and provider settings JSON remain private to their adapters.
 
@@ -75,6 +76,16 @@ The uploader reuses one successful media receipt across all selected destination
 The app reconciles known post IDs through the safe, date-bounded calendar response. Each accepted ID is stored immediately and keyed by post ID, so interrupted batches and multiple unresolved posts for one account survive relaunch. Foreground activation and an explicit refresh action retry slow publications. Records remain unresolved when an integration is temporarily absent. It must not call the detailed post response because that response currently includes the full integration relation and may expose provider credentials. If calendar reconciliation proves insufficient, the backend must add an organization-scoped status projection containing only post ID, integration ID, state, a safe result URL, and a sanitized failure category.
 
 A network interruption after dispatch produces `outcomeUnknown`. The app does not automatically resubmit because the current endpoint has no idempotency contract. Cancellation after acceptance stops observation only. It does not cancel the backend workflow.
+
+## Publication history home
+
+The authenticated root is an organization-wide publication history. Settings remains in the navigation toolbar. `New post` lives in the content header and pushes the existing composer, so returning from the composer preserves the current history snapshot and scroll context.
+
+`PublishingClient.history(in:)` owns the calendar wire format and returns a typed `PublicationSnapshot`. The first release requests a fixed window from 30 days before to 30 days after refresh time. This is a bounded recent view, not pagination or an all-time archive. The client filters out drafts and out-of-window projections, sorts deterministically, and preserves valid rows when malformed siblings can be safely omitted. The view keeps the last good snapshot visible during refresh and after a refresh failure.
+
+Each backend post is one destination row. `QUEUE` means scheduled when its publish time is in the future and processing when due or past. Unknown server states stay unknown. The calendar endpoint expands recurring posts into projected dates, so the client collapses projections by post ID and marks their occurrence outcome unknown. It never presents those projections as independently confirmed provider publications.
+
+The history projection supplies publish time, not creation time, and the UI labels it accordingly. Post content and channel names are sanitized and length-bounded before entering domain state. Account pictures use only safe HTTPS URLs, approved local HTTP URLs, or relative URLs resolved against the configured frontend origin. The pending-publication store remains a scoped ledger for accepted IDs awaiting reconciliation; it is not used as history storage.
 
 ## Platform mapping
 

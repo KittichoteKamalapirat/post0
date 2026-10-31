@@ -13,6 +13,13 @@ import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
 import { NativeAuthVerifierService } from '@gitroom/backend/services/auth/native-auth-verifier.service';
 import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
+import { AuthIdentityService } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
+import {
+  ExternalAccountCreation,
+  ExternalIdentity,
+  ExternalIdentityProvider,
+  normalizeEmail,
+} from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 @Injectable()
 export class AuthService {
@@ -22,7 +29,8 @@ export class AuthService {
     private _notificationService: NotificationService,
     private _emailService: EmailService,
     private _providerManager: AuthProviderManager,
-    private _nativeAuthVerifier: NativeAuthVerifierService
+    private _nativeAuthVerifier: NativeAuthVerifierService,
+    private _authIdentityService: AuthIdentityService
   ) {}
   async canRegister(provider: string) {
     if (
@@ -40,16 +48,16 @@ export class AuthService {
     body: CreateOrgUserDto | LoginUserDto,
     ip: string,
     userAgent: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string },
+    guestUserId?: string
   ) {
     if (provider === Provider.LOCAL) {
-      if (process.env.DISALLOW_PLUS && body.email.includes('+')) {
+      const email = normalizeEmail(body.email);
+      if (process.env.DISALLOW_PLUS && email.includes('+')) {
         throw new Error('Email with plus sign is not allowed');
       }
-      if (body instanceof CreateOrgUserDto) {
-        body.email = body.email.toLowerCase();
-      }
-      const user = await this._userService.getUserByEmail(body.email);
+      body.email = email;
+      const user = await this._userService.getUserByEmail(email);
       if (body instanceof CreateOrgUserDto) {
         if (user) {
           throw new Error('Email already exists');
@@ -59,23 +67,35 @@ export class AuthService {
           throw new Error('Registration is disabled');
         }
 
-        const create = await this._organizationService.createOrgAndUser(
-          body,
-          ip,
-          userAgent
-        );
+        const create = guestUserId
+          ? null
+          : await this._organizationService.createLocalOrganizationAndUser(
+              body, ip, userAgent
+            );
+        const guestRegistration = guestUserId
+          ? await this._authIdentityService.registerGuestLocal(
+              guestUserId, email, AuthChecker.hashPassword(body.password),
+              !this._emailService.hasProvider()
+            )
+          : null;
+        const registeredUser = guestRegistration?.user ?? create!.users[0].user;
 
         const addedOrg =
           addToOrg && typeof addToOrg !== 'boolean'
             ? await this._organizationService.addUserToOrg(
-                create.users[0].user.id,
+              registeredUser.id,
                 addToOrg.id,
                 addToOrg.orgId,
                 addToOrg.role
               )
             : false;
 
-        const obj = { addedOrg, jwt: await this.jwt(create.users[0].user) };
+        const obj = {
+          addedOrg,
+          jwt: await this.jwt(registeredUser),
+          created: true,
+          organizationId: guestRegistration?.organizationId,
+        };
         await this._emailService.sendEmail(
           body.email,
           'Activate your account',
@@ -85,7 +105,10 @@ export class AuthService {
         return obj;
       }
 
-      if (!user || !AuthChecker.comparePassword(body.password, user.password)) {
+      if (
+        !user?.password ||
+        !AuthChecker.comparePassword(body.password, user.password)
+      ) {
         throw new Error('Invalid user name or password');
       }
 
@@ -93,71 +116,74 @@ export class AuthService {
         throw new Error('User is not activated');
       }
 
-      return { addedOrg: false, jwt: await this.jwt(user) };
+      const claimedOrganizationId = guestUserId
+        ? await this._authIdentityService.claimGuestForUser(guestUserId, user.id)
+        : undefined;
+      return { addedOrg: false, jwt: await this.jwt(user), created: false,
+        organizationId: claimedOrganizationId };
     }
 
-    const user = await this.loginOrRegisterProvider(
+    const resolved = await this.loginOrRegisterProvider(
       provider,
       body as CreateOrgUserDto,
       ip,
       userAgent
     );
 
+    const claimedOrganizationId = guestUserId
+      ? await this._authIdentityService.claimGuestForUser(guestUserId, resolved.user.id)
+      : undefined;
+
     const addedOrg =
       addToOrg && typeof addToOrg !== 'boolean'
         ? await this._organizationService.addUserToOrg(
-            user.id,
+            resolved.user.id,
             addToOrg.id,
             addToOrg.orgId,
             addToOrg.role
           )
         : false;
-    return { addedOrg, jwt: await this.jwt(user) };
+    return {
+      addedOrg,
+      jwt: await this.jwt(resolved.user),
+      created: resolved.created,
+      organizationId: claimedOrganizationId,
+    };
   }
 
-  async routeNativeAuth(body: NativeAuthDto, ip: string, userAgent: string) {
+  async routeNativeAuth(body: NativeAuthDto, ip: string, userAgent: string, guestUserId?: string) {
     const identity = await this._nativeAuthVerifier.verify(body);
-    const provider = body.provider as Provider;
-    const user = await this._userService.getUserByProvider(
-      identity.id,
-      provider
-    );
+    const resolved = guestUserId
+      ? await this._authIdentityService.claimGuest(identity, guestUserId)
+      : await this.resolveExternalIdentity(identity, {
+          company: 'My workspace',
+          ip,
+          userAgent,
+        });
 
-    if (user) {
-      return { jwt: await this.jwt(user) };
+    if (resolved.created && identity.email) {
+      await NewsletterService.register(identity.email.address);
     }
 
-    if (!identity.email) {
-      throw new Error('Verified identity does not include an email address');
+    return { jwt: await this.jwt(resolved.user, true), created: resolved.created,
+      organizationId: resolved.organizationId };
+  }
+
+  async createPost0Guest(ip: string, userAgent: string) {
+    const guest = await this._organizationService.createPost0Guest(ip, userAgent);
+    return { jwt: await this.jwt(guest.users[0].user, true) };
+  }
+
+  async getPost0GuestFromCookie(cookie?: string): Promise<string | undefined> {
+    if (!cookie) return undefined;
+    try {
+      const payload = AuthChecker.verifyJWT(cookie) as { id?: string; post0Native?: boolean } | null;
+      if (!payload?.id || !payload.post0Native) return undefined;
+      const user = await this._userService.getUserById(payload.id);
+      return user?.post0Guest ? user.id : undefined;
+    } catch {
+      return undefined;
     }
-
-    const existingUser = await this._userService.getUserByVerifiedEmail(
-      identity.email
-    );
-    if (existingUser) {
-      return { jwt: await this.jwt(existingUser) };
-    }
-
-    if (!(await this.canRegister(provider))) {
-      throw new Error('Registration is disabled');
-    }
-
-    const create = await this._organizationService.createOrgAndUser(
-      {
-        company: 'My workspace',
-        email: identity.email,
-        password: '',
-        provider,
-        providerId: identity.id,
-        datafast_visitor_id: '',
-      },
-      ip,
-      userAgent
-    );
-
-    await NewsletterService.register(identity.email);
-
-    return { jwt: await this.jwt(create.users[0].user) };
   }
 
   public getOrgFromCookie(cookie?: string) {
@@ -195,46 +221,78 @@ export class AuthService {
       throw new Error('Invalid provider token');
     }
 
-    const user = await this._userService.getUserByProvider(
-      providerUser.id,
-      provider
-    );
-    if (user) {
-      return user;
-    }
-
-    if (!(await this.canRegister(provider))) {
-      throw new Error('Registration is disabled');
-    }
-
-    const create = await this._organizationService.createOrgAndUser(
-      {
-        company: body.company,
-        email: providerUser.email,
-        password: '',
-        provider,
-        providerId: providerUser.id,
-        datafast_visitor_id: body.datafast_visitor_id,
-      },
-      ip,
-      userAgent
+    const identity: ExternalIdentity = {
+      ...providerUser,
+      provider: provider as ExternalIdentityProvider,
+    };
+    const resolved = await this.resolveExternalIdentity(
+      identity,
+      body.company
+        ? {
+            company: body.company,
+            ip,
+            userAgent,
+          }
+        : undefined
     );
 
-    this._track('register', providerUser.email, body.datafast_visitor_id).catch(
-      (err) => {}
-    );
-
-    await NewsletterService.register(providerUser.email);
-
-    try {
-      if (providerInstance?.postRegistration) {
-        await providerInstance.postRegistration(body.providerToken, create.id);
+    if (resolved.created) {
+      const email = identity.email?.address || '';
+      this._track('register', email, body.datafast_visitor_id).catch(
+        (err) => {}
+      );
+      if (email) {
+        await NewsletterService.register(email);
       }
-    } catch (err) {
-      // Don't fail registration if postRegistration fails
+
+      try {
+        if (providerInstance?.postRegistration) {
+          await providerInstance.postRegistration(
+            body.providerToken,
+            resolved.organizationId!
+          );
+        }
+      } catch (err) {}
     }
 
-    return create.users[0].user;
+    return resolved;
+  }
+
+  private async resolveExternalIdentity(
+    identity: ExternalIdentity,
+    creation?: ExternalAccountCreation
+  ) {
+    let resolution = await this._authIdentityService.resolve(identity);
+
+    if (resolution.outcome === 'proofRequired') {
+      throw new Error('Account ownership proof is required');
+    }
+
+    if (resolution.outcome === 'registrationRequired') {
+      if (!creation) {
+        throw new Error('Registration is required');
+      }
+      if (!(await this.canRegister(identity.provider))) {
+        throw new Error('Registration is disabled');
+      }
+      resolution = await this._authIdentityService.resolve(identity, creation);
+    }
+
+    if (
+      resolution.outcome === 'registrationRequired' ||
+      resolution.outcome === 'proofRequired'
+    ) {
+      throw new Error('Unable to resolve external identity');
+    }
+
+    return {
+      user: resolution.user,
+      created: resolution.outcome === 'created',
+      organizationId:
+        resolution.outcome === 'created'
+          ? resolution.organizationId
+          : undefined,
+    };
   }
 
   private async _track(
@@ -263,8 +321,8 @@ export class AuthService {
   }
 
   async forgot(email: string) {
-    const user = await this._userService.getUserByEmail(email);
-    if (!user || user.providerName !== Provider.LOCAL) {
+    const user = await this._userService.getUserByEmail(normalizeEmail(email));
+    if (!user?.password) {
       return false;
     }
 
@@ -299,6 +357,7 @@ export class AuthService {
       email: string;
     };
     if (user.id && !user.activated) {
+      user.email = normalizeEmail(user.email);
       const getUserAgain = await this._userService.getUserByEmail(user.email);
       if (getUserAgain.activated) {
         return false;
@@ -314,7 +373,7 @@ export class AuthService {
   }
 
   async resendActivationEmail(email: string) {
-    const user = await this._userService.getUserByEmail(email);
+    const user = await this._userService.getUserByEmail(normalizeEmail(email));
 
     if (!user) {
       throw new Error('User not found');
@@ -348,21 +407,27 @@ export class AuthService {
     if (!user) {
       throw new Error('Invalid user');
     }
-    const checkExists = await this._userService.getUserByProvider(
-      user.id,
-      provider as Provider
-    );
-    if (checkExists) {
-      return { jwt: await this.jwt(checkExists) };
+    const resolution = await this._authIdentityService.resolve({
+      ...user,
+      provider: provider as ExternalIdentityProvider,
+    });
+    if (
+      resolution.outcome === 'authenticated' ||
+      resolution.outcome === 'linked'
+    ) {
+      return { jwt: await this.jwt(resolution.user) };
+    }
+    if (resolution.outcome === 'proofRequired') {
+      throw new Error('Account ownership proof is required');
     }
 
     return { token };
   }
 
-  private async jwt(user: User) {
+  private async jwt(user: User, post0Native = false) {
     if (user.password) {
       delete user.password;
     }
-    return AuthChecker.signJWT(user);
+    return AuthChecker.signJWT({ ...user, ...(post0Native ? { post0Native: true } : {}) });
   }
 }

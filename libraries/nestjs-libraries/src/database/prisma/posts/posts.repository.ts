@@ -53,6 +53,7 @@ export class PostsRepository {
       select: {
         id: true,
         organizationId: true,
+        creationMethod: true,
         integration: {
           select: {
             providerIdentifier: true,

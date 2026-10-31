@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { normalizeEmail } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 @Injectable()
 export class OrganizationRepository {
@@ -12,6 +13,32 @@ export class OrganizationRepository {
     private _userOrg: PrismaRepository<'userOrganization'>,
     private _user: PrismaRepository<'user'>
   ) {}
+
+  createPost0Guest(ip: string, userAgent: string) {
+    return this._organization.model.organization.create({
+      data: {
+        name: 'My workspace',
+        post0Guest: true,
+        apiKey: AuthService.fixedEncryption(makeId(20)),
+        users: {
+          create: {
+            role: Role.SUPERADMIN,
+            user: {
+              create: {
+                email: `guest-${makeId(32).toLowerCase()}@guest.post0.invalid`,
+                post0Guest: true,
+                activated: true,
+                timezone: 0,
+                ip,
+                agent: userAgent,
+              },
+            },
+          },
+        },
+      },
+      select: { id: true, users: { select: { user: true } } },
+    });
+  }
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
     return this._organization.model.organization.create({
@@ -37,11 +64,12 @@ export class OrganizationRepository {
             user: {
               create: {
                 activated: true,
-                email: email
-                  ? email.split('@').join(`+${saasName}@`)
-                  : `${saasName}+` + makeId(10) + '@postiz.com',
+                email: normalizeEmail(
+                  email
+                    ? email.split('@').join(`+${saasName}@`)
+                    : `${saasName}+` + makeId(10) + '@postiz.com'
+                ),
                 name: name ? `${name}###${id}` : `Unnamed User###${id}`,
-                providerName: 'LOCAL',
                 password: AuthService.hashPassword(makeId(500)),
                 timezone: 0,
               },
@@ -257,8 +285,8 @@ export class OrganizationRepository {
     return create;
   }
 
-  async createOrgAndUser(
-    body: Omit<CreateOrgUserDto, 'providerToken'> & { providerId?: string },
+  async createLocalOrganizationAndUser(
+    body: CreateOrgUserDto,
     hasEmail: boolean,
     ip: string,
     userAgent: string
@@ -274,13 +302,9 @@ export class OrganizationRepository {
             role: Role.SUPERADMIN,
             user: {
               create: {
-                activated: body.provider !== 'LOCAL' || !hasEmail,
-                email: body.email,
-                password: body.password
-                  ? AuthService.hashPassword(body.password)
-                  : '',
-                providerName: body.provider,
-                providerId: body.providerId || '',
+                activated: !hasEmail,
+                email: normalizeEmail(body.email),
+                password: AuthService.hashPassword(body.password),
                 timezone: 0,
                 ip,
                 agent: userAgent,

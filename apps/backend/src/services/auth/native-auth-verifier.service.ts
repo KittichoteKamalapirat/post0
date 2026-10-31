@@ -3,11 +3,15 @@ import { createHash, createPublicKey, timingSafeEqual } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import jwt, { JwtHeader, JwtPayload, SigningKeyCallback } from 'jsonwebtoken';
 import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
+import {
+  appleEmailEvidence,
+  AUTH_IDENTITY_NAMESPACES,
+  ExternalIdentity,
+  googleEmailEvidence,
+} from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+import { Provider } from '@prisma/client';
 
-type VerifiedNativeIdentity = {
-  id: string;
-  email?: string;
-};
+type VerifiedNativeIdentity = ExternalIdentity;
 
 type AppleJwk = Record<string, string | undefined> & {
   kid: string;
@@ -56,11 +60,22 @@ export class NativeAuthVerifierService {
     });
     const payload = ticket.getPayload();
 
-    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+    if (!payload?.sub) {
       throw new Error('Invalid native identity token');
     }
 
-    return { id: payload.sub, email: payload.email };
+    return {
+      provider: Provider.GOOGLE,
+      namespace: AUTH_IDENTITY_NAMESPACES.GOOGLE,
+      subject: payload.sub,
+      email: payload.email
+        ? googleEmailEvidence(
+            payload.email,
+            payload.email_verified === true,
+            payload.hd
+          )
+        : undefined,
+    };
   }
 
   private async verifyApple(
@@ -99,12 +114,15 @@ export class NativeAuthVerifierService {
     }
 
     const email = typeof payload.email === 'string' ? payload.email : undefined;
-    const emailVerified = payload.email_verified;
-    if (email && emailVerified !== true && emailVerified !== 'true') {
-      throw new Error('Invalid native identity token');
-    }
+    const emailVerified =
+      payload.email_verified === true || payload.email_verified === 'true';
 
-    return { id: payload.sub, email };
+    return {
+      provider: Provider.APPLE,
+      namespace: AUTH_IDENTITY_NAMESPACES.APPLE,
+      subject: payload.sub,
+      email: email ? appleEmailEvidence(email, emailVerified) : undefined,
+    };
   }
 
   private matchesAppleNonce(claim: unknown, rawNonce: string) {

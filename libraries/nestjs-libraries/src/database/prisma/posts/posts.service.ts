@@ -49,6 +49,9 @@ import { RefreshToken } from '@gitroom/nestjs-libraries/integrations/social.abst
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { stripLinks } from '@gitroom/helpers/utils/strip.links';
+import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
+import { Post0BatchRepository } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.repository';
+import { ForbiddenException, HttpException } from '@nestjs/common';
 
 type PostWithConditionals = Post & {
   integration?: Integration;
@@ -66,7 +69,9 @@ export class PostsService {
     private _shortLinkService: ShortLinkService,
     private _openaiService: OpenaiService,
     private _temporalService: TemporalService,
-    private _refreshIntegrationService: RefreshIntegrationService
+    private _refreshIntegrationService: RefreshIntegrationService,
+    private _post0Access: Post0AccessService,
+    private _post0Batches: Post0BatchRepository
   ) {}
 
   searchForMissingThreeHoursPosts() {
@@ -691,7 +696,8 @@ export class PostsService {
     taskQueue: string,
     postId: string,
     orgId: string,
-    state: State
+    state: State,
+    workflowName = 'postWorkflowV105'
   ) {
     try {
       const workflows = this._temporalService.client
@@ -722,7 +728,7 @@ export class PostsService {
     try {
       await this._temporalService.client
         .getRawClient()
-        ?.workflow.start('postWorkflowV105', {
+        ?.workflow.start(workflowName, {
           workflowId: `post_${postId}`,
           taskQueue: 'main',
           workflowIdConflictPolicy: 'TERMINATE_EXISTING',
@@ -752,6 +758,17 @@ export class PostsService {
     body: CreatePostDto,
     creationMethod: CreationMethod
   ): Promise<any[]> {
+    for (const value of body.posts.flatMap((post) => post.value)) {
+      if (value.id && (await this._post0Batches.getPostContext(value.id))?.creationMethod === 'POST0') {
+        throw new ForbiddenException('Use the Post0 batch workflow to edit this post.');
+      }
+    }
+    if (creationMethod !== 'AUTOPOST' && creationMethod !== 'POST0' && body.type !== 'draft') {
+      const account = await this._post0Batches.getAccount(orgId);
+      if (account && !(await this._post0Access.hasActivePro(account.payerUserId))) {
+        throw new HttpException('Post0 Pro is required.', 402);
+      }
+    }
     const postList = [];
     for (const post of body.posts) {
       const provider = this._integrationManager.getSocialIntegration(
@@ -824,6 +841,9 @@ export class PostsService {
     if (!getPostById) {
       throw new BadRequestException('Post not found');
     }
+    if (getPostById.creationMethod === 'POST0' && status === 'schedule') {
+      await this.requirePost0Pro(getPostById.id);
+    }
 
     const state: State = status === 'draft' ? 'DRAFT' : 'QUEUE';
     await this._postRepository.changeState(id, state);
@@ -833,7 +853,8 @@ export class PostsService {
         getPostById.integration.providerIdentifier,
         getPostById.id,
         orgId,
-        state
+        state,
+        getPostById.creationMethod === 'POST0' ? 'postWorkflowV106' : 'postWorkflowV105'
       );
     } catch (err) {}
 
@@ -847,6 +868,10 @@ export class PostsService {
     action: 'schedule' | 'update' = 'schedule'
   ) {
     const getPostById = await this._postRepository.getPostById(id, orgId);
+    if (!getPostById) throw new BadRequestException('Post not found');
+    if (getPostById.creationMethod === 'POST0') {
+      await this.requirePost0Pro(id);
+    }
 
     // schedule: Set status to QUEUE and change date (reschedule the post)
     // update: Just change the date without changing the status
@@ -864,12 +889,21 @@ export class PostsService {
           getPostById.integration.providerIdentifier,
           getPostById.id,
           orgId,
-          getPostById.state === 'DRAFT' ? 'DRAFT' : 'QUEUE'
+          getPostById.state === 'DRAFT' ? 'DRAFT' : 'QUEUE',
+          getPostById.creationMethod === 'POST0' ? 'postWorkflowV106' : 'postWorkflowV105'
         );
       } catch (err) {}
     }
 
     return newDate;
+  }
+
+  private async requirePost0Pro(postId: string) {
+    const context = await this._post0Batches.getPostContext(postId);
+    if (!context?.post0Batch ||
+        !(await this._post0Access.hasActivePro(context.post0Batch.userId))) {
+      throw new HttpException('Post0 Pro is required.', 402);
+    }
   }
 
   async generatePostsDraft(orgId: string, body: CreateGeneratedPostsDto) {

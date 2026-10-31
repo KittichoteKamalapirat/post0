@@ -8,7 +8,7 @@ export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
     context: ExecutionContext
   ): Promise<boolean> {
     const { url, method } = context.switchToHttp().getRequest<Request>();
-    if (method === 'POST' && url.includes('/public/v1/posts')) {
+    if (method === 'POST' && (url.includes('/public/v1/posts') || url.includes('/auth/guest'))) {
       return super.canActivate(context);
     }
 
@@ -19,7 +19,7 @@ export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
     req: Record<string, any>
   ): Promise<string> {
     return (
-      req.org.id + '_' + (req.url.indexOf('/posts') > -1 ? 'posts' : 'other')
+      (req.org?.id ?? req.ip) + '_' + (req.url.includes('/auth/guest') ? 'guest' : req.url.indexOf('/posts') > -1 ? 'posts' : 'other')
     );
   }
 }

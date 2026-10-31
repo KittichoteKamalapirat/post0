@@ -31,7 +31,7 @@ Preconditions:
 - **Upload once.** Choose `Publish now`. `Uploading video` advances and becomes `Video uploaded`; multiple destinations reuse the same upload receipt.
 - **Independent submission.** Each selected account gets its own `Results` row and can succeed or fail without changing another account's result.
 - **Duplicate gate.** After any submission attempt that may have reached Postiz, `Publish now` remains unavailable and `Start a new post` appears. A failed video replacement does not unlock resubmission.
-- **Slow status.** Leave an accepted post processing beyond the initial observation window, then choose `Refresh statuses` or foreground the app. The matching result row and recent-status banner converge on the terminal state.
+- **Slow status.** Leave an accepted post processing beyond the initial observation window, then choose `Refresh statuses` or foreground the app. The matching result row and publication history converge on the terminal state.
 - **Relaunch recovery.** Terminate after acceptance, relaunch with the same Postiz user and organization, and confirm the pending result is reconciled. Sign in as a different user and confirm the prior account name is never shown.
 - **Unknown outcome.** Interrupt the response after dispatch. The app reports an unconfirmed status and instructs the user to check status before retrying.
 - **Proof.** Capture upload progress, per-account results, the locked duplicate gate, and a terminal status from a second view or relaunch. Record only safe post IDs and sanitized errors.

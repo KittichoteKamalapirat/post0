@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 enum VideoImportError: LocalizedError, Equatable {
     case missingFile
-    case unsupportedExtension
+    case unsupportedFormat
     case invalidMP4Container
     case emptyFile
     case exceedsMVPSizeLimit(maximumBytes: Int64)
@@ -21,7 +21,7 @@ enum VideoImportError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .missingFile: "The selected video is no longer available. Please select it again."
-        case .unsupportedExtension: "Select an MP4 video."
+        case .unsupportedFormat: "This video format is not supported. Choose a different video."
         case .invalidMP4Container: "This file is not a valid MP4 video."
         case .emptyFile: "The selected video is empty."
         case .exceedsMVPSizeLimit: "This video exceeds the current upload size limit."
@@ -131,25 +131,24 @@ actor VideoStore {
     }
 
     func importFile(at sourceURL: URL) async throws -> LocalVideo {
-        guard sourceURL.isFileURL,
-              sourceURL.pathExtension.lowercased() == "mp4" else {
-            throw VideoImportError.unsupportedExtension
-        }
+        guard sourceURL.isFileURL else { throw VideoImportError.unsupportedFormat }
         try validateSize(at: sourceURL)
 
         let id = try VideoID(UUID().uuidString)
         let destination = directoryURL.appendingPathComponent(id.rawValue).appendingPathExtension("mp4")
-        do {
-            try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: sourceURL, to: destination)
-        } catch {
-            try? FileManager.default.removeItem(at: destination)
-            throw VideoImportError.fileOperationFailed
-        }
-
         importsInProgress.insert(destination)
         defer { importsInProgress.remove(destination) }
         do {
+            if sourceURL.pathExtension.lowercased() == "mp4" {
+                do {
+                    try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+                    try FileManager.default.copyItem(at: sourceURL, to: destination)
+                } catch {
+                    throw VideoImportError.fileOperationFailed
+                }
+            } else {
+                try await convertToMP4(from: sourceURL, to: destination)
+            }
             return try await inspect(destination, id: id)
         } catch {
             try? FileManager.default.removeItem(at: destination)
@@ -322,6 +321,25 @@ actor VideoStore {
             pixelWidth: Int(ceil(width)),
             pixelHeight: Int(ceil(height))
         )
+    }
+
+    private func convertToMP4(from sourceURL: URL, to destination: URL) async throws {
+        do {
+            try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        } catch {
+            throw VideoImportError.fileOperationFailed
+        }
+        let asset = AVURLAsset(url: sourceURL)
+        for preset in [AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality] {
+            try? FileManager.default.removeItem(at: destination)
+            guard let session = AVAssetExportSession(asset: asset, presetName: preset) else { continue }
+            session.outputURL = destination
+            session.outputFileType = .mp4
+            session.shouldOptimizeForNetworkUse = true
+            await session.export()
+            if session.status == .completed { return }
+        }
+        throw VideoImportError.unsupportedFormat
     }
 
     @discardableResult

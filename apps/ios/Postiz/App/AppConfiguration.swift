@@ -7,6 +7,8 @@ enum AppConfigurationError: Error {
 struct AppConfiguration {
     let session: SessionConfiguration
 
+    static let supportURL = URL(string: "mailto:hello@post0.ai")!
+
     static func bundled(_ bundle: Bundle = .main) throws -> AppConfiguration {
         func url(for key: String) throws -> URL {
             guard let value = bundle.object(forInfoDictionaryKey: key) as? String,

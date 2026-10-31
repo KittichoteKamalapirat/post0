@@ -74,7 +74,7 @@ export class OauthProvider extends AuthProviderAbstract {
     return access_token;
   }
 
-  async getUser(access_token: string): Promise<{ email: string; id: string }> {
+  async getUser(access_token: string) {
     const { userInfoUrl } = this.getConfig();
     const response = await fetch(`${userInfoUrl}`, {
       headers: {
@@ -88,7 +88,18 @@ export class OauthProvider extends AuthProviderAbstract {
       throw new Error(`User info request failed: ${error}`);
     }
 
-    const { email, sub: id } = await response.json();
-    return { email, id };
+    const { email, sub } = await response.json();
+    return {
+      namespace: process.env.POSTIZ_OAUTH_ISSUER || new URL(userInfoUrl).origin,
+      subject: String(sub),
+      email: email
+        ? {
+            address: String(email),
+            verified: false,
+            authority: 'non-authoritative' as const,
+            delivery: 'direct' as const,
+          }
+        : undefined,
+    };
   }
 }

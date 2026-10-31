@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 enum PublishingError: LocalizedError, Equatable {
@@ -57,7 +58,7 @@ final class PublishingClient {
     func accounts() async throws -> [ConnectedAccount] {
         let (data, response) = try await transport.send(URLRequest(url: configuration.apiURL(path: "integrations/list")))
         guard response.statusCode == 200 else { throw PublishingError.rejected }
-        let accounts = try PublishingWire.accounts(data)
+        let accounts = try PublishingWire.accounts(data, configuration: configuration)
         providers = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0.provider) })
         return accounts
     }
@@ -124,53 +125,62 @@ final class PublishingClient {
 
     func publish(draft: DraftPost, media: UploadedMedia,
                  onEvent: (PublishEvent) -> Void = { _ in }) async -> [AccountID: DestinationState] {
-        var outcomes: [AccountID: DestinationState] = [:]
+        let accounts = draft.destinations.map { $0.account.id }
         for destination in draft.destinations {
-            let account = destination.account.id
-            providers[account] = destination.account.provider
-            if Task.isCancelled {
-                outcomes[account] = .cancelled
-                onEvent(.cancelled(account))
-                continue
-            }
-            onEvent(.submissionStarted(account))
-            let body: Data
-            do {
-                guard media.videoID == draft.video.id else { throw PublishingError.invalidMedia }
-                body = try PublishingWire.post(text: draft.text, destination: destination, media: media, date: now())
-            } catch {
-                outcomes[account] = .failed(postID: nil, reason: "Review the video and platform settings.", recovery: .editDraft)
-                onEvent(.failed(account, "Review the video and platform settings.", .editDraft))
-                continue
-            }
-            var request = URLRequest(url: configuration.apiURL(path: "posts"))
-            request.httpMethod = "POST"
-            request.httpBody = body
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            do {
-                let (data, response) = try await transport.send(request)
-                if (200...299).contains(response.statusCode) {
-                    let post = try PublishingWire.acceptance(data, account: account)
-                    outcomes[account] = .accepted(post)
-                    onEvent(.accepted(account, post))
-                } else if [400, 401, 402, 403, 404, 405, 413, 415, 422, 429].contains(response.statusCode) {
-                    let recovery: FailureRecovery = [401, 403].contains(response.statusCode) ? .signIn : .editDraft
-                    outcomes[account] = .failed(postID: nil, reason: "Post0 did not accept this post.", recovery: recovery)
-                    onEvent(.failed(account, "Post0 did not accept this post.", recovery))
-                } else {
-                    outcomes[account] = .outcomeUnknown(postID: nil)
-                    onEvent(.outcomeUnknown(account, nil))
-                }
-            } catch SessionError.authenticationRequired {
-                outcomes[account] = .failed(postID: nil, reason: "Sign in to Post0 again.", recovery: .signIn)
-                onEvent(.failed(account, "Sign in to Post0 again.", .signIn))
-            } catch {
-                // After dispatch, a missing or malformed response cannot prove that no post was created.
-                outcomes[account] = .outcomeUnknown(postID: nil)
-                onEvent(.outcomeUnknown(account, nil))
-            }
+            providers[destination.account.id] = destination.account.provider
         }
-        return outcomes
+        if Task.isCancelled {
+            return Dictionary(uniqueKeysWithValues: accounts.map { account in
+                onEvent(.cancelled(account))
+                return (account, .cancelled)
+            })
+        }
+        let body: Data
+        do {
+            guard media.videoID == draft.video.id else { throw PublishingError.invalidMedia }
+            body = try PublishingWire.batch(text: draft.text, destinations: draft.destinations,
+                                            media: media, date: draft.scheduledFor ?? now(), scheduled: draft.scheduledFor != nil)
+        } catch {
+            return Dictionary(uniqueKeysWithValues: accounts.map { account in
+                onEvent(.failed(account, "Review the video and platform settings.", .editDraft))
+                return (account, .failed(postID: nil, reason: "Review the video and platform settings.", recovery: .editDraft))
+            })
+        }
+        for account in accounts { onEvent(.submissionStarted(account)) }
+        var request = URLRequest(url: configuration.apiURL(path: "post0/video-batches"))
+        request.httpMethod = "POST"
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["posts"]
+        let stablePosts = (try? JSONSerialization.data(withJSONObject: payload ?? [], options: [.sortedKeys])) ?? body
+        let scheduleKey = draft.scheduledFor.map { ISO8601DateFormatter().string(from: $0) } ?? "now"
+        let digest = SHA256.hash(data: Data((draft.video.id.rawValue + scheduleKey).utf8) + stablePosts)
+        request.setValue(digest.map { String(format: "%02x", $0) }.joined(), forHTTPHeaderField: "Idempotency-Key")
+        do {
+            let (data, response) = try await transport.send(request)
+            if (200...299).contains(response.statusCode) {
+                let accepted = try PublishingWire.acceptanceBatch(data, accounts: accounts)
+                for (account, post) in accepted { onEvent(.accepted(account, post)) }
+                return accepted.mapValues { .accepted($0) }
+            }
+            if [400, 401, 402, 403, 404, 405, 413, 415, 422, 429].contains(response.statusCode) {
+                let recovery: FailureRecovery = [401, 403].contains(response.statusCode) ? .signIn : .editDraft
+                let reason = response.statusCode == 402 ? "Post0 Pro is required for another post or scheduling." : "Post0 did not accept this batch."
+                return Dictionary(uniqueKeysWithValues: accounts.map { account in
+                    onEvent(.failed(account, reason, recovery))
+                    return (account, .failed(postID: nil, reason: reason, recovery: recovery))
+                })
+            }
+        } catch SessionError.authenticationRequired {
+            return Dictionary(uniqueKeysWithValues: accounts.map { account in
+                onEvent(.failed(account, "Sign in to Post0 again.", .signIn))
+                return (account, .failed(postID: nil, reason: "Sign in to Post0 again.", recovery: .signIn))
+            })
+        } catch {}
+        return Dictionary(uniqueKeysWithValues: accounts.map { account in
+            onEvent(.outcomeUnknown(account, nil))
+            return (account, .outcomeUnknown(postID: nil))
+        })
     }
 
     func statuses(for posts: [AccountID: PostID], around date: Date) async throws -> [AccountID: DestinationState] {
@@ -185,6 +195,23 @@ final class PublishingClient {
         let (data, response) = try await transport.send(URLRequest(url: components.url!))
         guard response.statusCode == 200 else { throw PublishingError.rejected }
         return try PublishingWire.statuses(data, expected: posts, providers: providers)
+    }
+
+    func history(in window: PublicationWindow) async throws -> PublicationSnapshot {
+        var components = URLComponents(url: configuration.apiURL(path: "posts"), resolvingAgainstBaseURL: false)!
+        let formatter = ISO8601DateFormatter()
+        components.queryItems = [
+            URLQueryItem(name: "startDate", value: formatter.string(from: window.start)),
+            URLQueryItem(name: "endDate", value: formatter.string(from: window.end))
+        ]
+        let (data, response) = try await transport.send(URLRequest(url: components.url!))
+        guard response.statusCode == 200 else { throw PublishingError.rejected }
+        return try PublishingWire.history(
+            data,
+            window: window,
+            observedAt: now(),
+            configuration: configuration
+        )
     }
 
     func clearSessionData() {
@@ -203,7 +230,7 @@ enum PublishingWire {
         identifier == "instagram-standalone" ? .instagram : Provider(rawValue: identifier)
     }
 
-    static func accounts(_ data: Data) throws -> [ConnectedAccount] {
+    static func accounts(_ data: Data, configuration: SessionConfiguration) throws -> [ConnectedAccount] {
         let envelope = try JSONDecoder().decode(AccountsDTO.self, from: data)
         var seen = Set<String>()
         return try envelope.integrations.compactMap { value in
@@ -213,8 +240,33 @@ enum PublishingWire {
             let availability: AccountAvailability = value.disabled || value.inBetweenSteps
                 ? .unavailable(reason: "Finish connecting this account in Post0.")
                 : value.refreshNeeded ? .reconnectRequired : .ready
-            return ConnectedAccount(id: try AccountID(value.id), provider: provider, displayName: value.name, availability: availability)
+            return ConnectedAccount(
+                id: try AccountID(value.id),
+                provider: provider,
+                displayName: value.name,
+                profileImageURL: safeProfileImageURL(value.picture, configuration: configuration),
+                availability: availability
+            )
         }
+    }
+
+    static func safeProfileImageURL(_ value: String?, configuration: SessionConfiguration) -> URL? {
+        guard let value, !value.isEmpty else { return nil }
+        let url: URL?
+        if value.hasPrefix("/") && !value.hasPrefix("//") {
+            url = URL(string: value, relativeTo: configuration.frontendBaseURL)?.absoluteURL
+        } else {
+            url = URL(string: value)
+        }
+        guard let url,
+              url.user == nil,
+              url.password == nil,
+              url.fragment == nil,
+              url.host?.isEmpty == false,
+              url.scheme == "https" || (url.scheme == "http" && configuration.trustsFrontend(url)) else {
+            return nil
+        }
+        return url
     }
 
     static func receipt(_ data: Data, video: VideoID, configuration: SessionConfiguration) throws -> UploadedMedia {
@@ -265,6 +317,37 @@ enum PublishingWire {
         return try PostID(value.postId)
     }
 
+    static func batch(text: PostText, destinations: [Destination], media: UploadedMedia,
+                      date: Date, scheduled: Bool = false) throws -> Data {
+        var posts: [[String: Any]] = []
+        for destination in destinations {
+            let data = try post(text: text, destination: destination, media: media, date: date)
+            guard let body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let entries = body["posts"] as? [[String: Any]], entries.count == 1 else {
+                throw PublishingError.invalidResponse
+            }
+            posts.append(entries[0])
+        }
+        return try JSONSerialization.data(withJSONObject: [
+            "type": scheduled ? "schedule" : "now", "shortLink": false,
+            "date": ISO8601DateFormatter().string(from: date), "tags": [], "posts": posts
+        ], options: [.sortedKeys])
+    }
+
+    static func acceptanceBatch(_ data: Data, accounts: [AccountID]) throws -> [AccountID: PostID] {
+        let results = try JSONDecoder().decode([AcceptanceDTO].self, from: data)
+        guard results.count == accounts.count else { throw PublishingError.invalidResponse }
+        let expected = Set(accounts.map(\.rawValue))
+        var accepted: [AccountID: PostID] = [:]
+        for result in results {
+            guard expected.contains(result.integration), validIdentifier(result.postId),
+                  let account = accounts.first(where: { $0.rawValue == result.integration }),
+                  accepted[account] == nil else { throw PublishingError.invalidResponse }
+            accepted[account] = try PostID(result.postId)
+        }
+        return accepted
+    }
+
     static func statuses(_ data: Data, expected: [AccountID: PostID], providers: [AccountID: Provider]) throws -> [AccountID: DestinationState] {
         let payload = try JSONDecoder().decode(CalendarDTO.self, from: data)
         guard Set(expected.values).count == expected.count else { throw PublishingError.invalidResponse }
@@ -281,10 +364,168 @@ enum PublishingWire {
             case "QUEUE": results[account] = .processing(id)
             case "PUBLISHED": results[account] = .published(id)
             case "ERROR": results[account] = .failed(postID: id, reason: "The platform could not publish this post. Review it in Post0.", recovery: .inspectStatus)
+            case "BLOCKED": results[account] = .failed(postID: id, reason: "Post0 held this post because Pro access was inactive or could not be verified.", recovery: .inspectStatus)
             default: throw PublishingError.invalidResponse
             }
         }
         return results
+    }
+
+    static func history(
+        _ data: Data,
+        window: PublicationWindow,
+        observedAt: Date,
+        configuration: SessionConfiguration
+    ) throws -> PublicationSnapshot {
+        let payload = try JSONDecoder().decode(HistoryCalendarDTO.self, from: data)
+        var omitted = payload.p.reduce(into: 0) { count, value in
+            if value.value == nil { count += 1 }
+        }
+        var candidates: [HistoryCandidate] = []
+
+        for lossyRow in payload.p {
+            guard let row = lossyRow.value else { continue }
+            guard validIdentifier(row.i), validIdentifier(row.n.i),
+                  let publishTime = parseDate(row.d) else {
+                omitted += 1
+                continue
+            }
+            guard row.s != "DRAFT" else { continue }
+            guard window.contains(publishTime) else { continue }
+
+            let postID = try PostID(row.i)
+            let accountID = try AccountID(row.n.i)
+            let channelName = safePlainText(row.n.n, limit: 80)
+            let platform: PublicationPlatform
+            if let provider = provider(row.n.pi) {
+                platform = .supported(provider)
+            } else {
+                let label = safePlainText(row.n.pi, limit: 40)
+                platform = .other(label: label.isEmpty ? "Other" : label)
+            }
+            let preview = safePlainText(row.c, limit: 160)
+            candidates.append(HistoryCandidate(
+                id: postID,
+                channel: PublicationChannel(
+                    id: accountID,
+                    name: channelName.isEmpty ? accountID.rawValue : channelName,
+                    platform: platform,
+                    picture: safeProfileImageURL(row.n.p, configuration: configuration)
+                ),
+                preview: preview.isEmpty ? "Post \(postID.rawValue)" : preview,
+                publishTime: publishTime,
+                rawState: row.s,
+                isRecurring: row.iv != nil || row.ad != nil
+            ))
+        }
+
+        var rows: [PublicationRow] = []
+        for group in Dictionary(grouping: candidates, by: \.id).values {
+            guard let first = group.first else { continue }
+            let channelConflict = group.contains { $0.channel != first.channel }
+            let contentConflict = group.contains { $0.preview != first.preview || $0.rawState != first.rawState }
+            let recurring = group.contains(where: \.isRecurring)
+            if channelConflict || contentConflict || (group.count > 1 && !recurring && !group.allSatisfy({ $0 == first })) {
+                omitted += group.count
+                continue
+            }
+
+            let representative: HistoryCandidate
+            if recurring {
+                representative = group
+                    .filter { $0.publishTime <= observedAt }
+                    .max(by: { $0.publishTime < $1.publishTime })
+                    ?? group.min(by: { $0.publishTime < $1.publishTime })!
+            } else {
+                representative = first
+            }
+            let status = recurring
+                ? PublicationStatus.unknown(.recurringProjection)
+                : publicationStatus(representative.rawState, publishTime: representative.publishTime, observedAt: observedAt)
+            rows.append(PublicationRow(
+                id: representative.id,
+                channel: representative.channel,
+                preview: representative.preview,
+                publishTime: representative.publishTime,
+                status: status,
+                isRecurring: recurring
+            ))
+        }
+
+        if !payload.p.isEmpty, rows.isEmpty, omitted > 0, candidates.isEmpty || omitted >= candidates.count {
+            throw PublishingError.invalidResponse
+        }
+        rows.sort {
+            if $0.publishTime != $1.publishTime { return $0.publishTime > $1.publishTime }
+            return $0.id.rawValue < $1.id.rawValue
+        }
+        return PublicationSnapshot(
+            window: window,
+            observedAt: observedAt,
+            rows: rows,
+            omittedInvalidRowCount: omitted
+        )
+    }
+
+    private static func publicationStatus(
+        _ rawState: String,
+        publishTime: Date,
+        observedAt: Date
+    ) -> PublicationStatus {
+        switch rawState {
+        case "QUEUE":
+            publishTime > observedAt ? .pending(scheduledFor: publishTime) : .processing
+        case "PUBLISHED": .published
+        case "ERROR", "BLOCKED": .failed
+        default: .unknown(.unrecognizedState)
+        }
+    }
+
+    private static func parseDate(_ value: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: value) ?? ISO8601DateFormatter().date(from: value)
+    }
+
+    private static func safePlainText(_ value: String?, limit: Int) -> String {
+        guard var result = value else { return "" }
+        for pattern in ["(?is)<script\\b[^>]*>.*?</script\\s*>", "(?is)<style\\b[^>]*>.*?</style\\s*>"] {
+            result = result.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        result = result.replacingOccurrences(of: "(?s)<[^>]*>", with: " ", options: .regularExpression)
+        result = decodeEntities(result)
+        let bidiControls = CharacterSet(charactersIn: "\u{061C}\u{200E}\u{200F}\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}")
+        result = String(result.unicodeScalars.reduce(into: String.UnicodeScalarView()) { sanitized, scalar in
+            if bidiControls.contains(scalar) { return }
+            sanitized.append(CharacterSet.controlCharacters.contains(scalar) ? UnicodeScalar(32)! : scalar)
+        })
+        result = result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return String(result.prefix(limit))
+    }
+
+    private static func decodeEntities(_ value: String) -> String {
+        var result = value
+        for (entity, replacement) in [
+            ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"),
+            ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " ")
+        ] {
+            result = result.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive)
+        }
+        let expression = try! NSRegularExpression(pattern: "&#(x[0-9a-fA-F]+|[0-9]+);")
+        let matches = expression.matches(in: result, range: NSRange(result.startIndex..., in: result)).reversed()
+        for match in matches {
+            guard let range = Range(match.range(at: 1), in: result) else { continue }
+            let token = String(result[range])
+            let number = token.first == "x" || token.first == "X"
+                ? UInt32(token.dropFirst(), radix: 16)
+                : UInt32(token, radix: 10)
+            guard let number, let scalar = UnicodeScalar(number),
+                  !CharacterSet.controlCharacters.contains(scalar) else { continue }
+            if let wholeRange = Range(match.range, in: result) {
+                result.replaceSubrange(wholeRange, with: String(scalar))
+            }
+        }
+        return result
     }
 }
 
@@ -293,6 +534,7 @@ private struct AccountDTO: Decodable {
     let id: String
     let identifier: String
     let name: String
+    let picture: String?
     let disabled: Bool
     let inBetweenSteps: Bool
     let refreshNeeded: Bool
@@ -306,6 +548,34 @@ private struct CalendarPostDTO: Decodable {
     let n: CalendarAccountDTO
 }
 private struct CalendarAccountDTO: Decodable { let i: String; let pi: String }
+private struct LossyDecodable<Value: Decodable>: Decodable {
+    let value: Value?
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
+}
+private struct HistoryCalendarDTO: Decodable { let p: [LossyDecodable<HistoryCalendarPostDTO>] }
+private struct HistoryCalendarPostDTO: Decodable {
+    let i: String
+    let c: String?
+    let d: String
+    let s: String
+    let n: HistoryCalendarAccountDTO
+    let iv: Int?
+    let ad: String?
+}
+private struct HistoryCalendarAccountDTO: Decodable {
+    let i: String
+    let pi: String
+    let n: String?
+    let p: String?
+}
+private struct HistoryCandidate: Equatable {
+    let id: PostID
+    let channel: PublicationChannel
+    let preview: String
+    let publishTime: Date
+    let rawState: String
+    let isRecurring: Bool
+}
 private struct TikTokCreatorInfoDTO: Decodable {
     let privacyLevelOptions: [String]
     let commentDisabled: Bool

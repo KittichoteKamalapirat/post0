@@ -6,7 +6,7 @@ describe('AuthController native authentication', () => {
     delete process.env.NOT_SECURED;
     const routeNativeAuth = jest.fn().mockResolvedValue({ jwt: 'app-session' });
     const controller = new AuthController(
-      { routeNativeAuth } as any,
+      { routeNativeAuth, getPost0GuestFromCookie: jest.fn().mockResolvedValue(undefined) } as any,
       {} as any
     );
     const response = {
@@ -19,6 +19,7 @@ describe('AuthController native authentication', () => {
     response.status.mockReturnValue(response);
 
     await controller.native(
+      { cookies: {} } as any,
       { provider: 'GOOGLE', identityToken: 'provider-jwt' },
       response as any,
       '127.0.0.1',
@@ -28,7 +29,8 @@ describe('AuthController native authentication', () => {
     expect(routeNativeAuth).toHaveBeenCalledWith(
       { provider: 'GOOGLE', identityToken: 'provider-jwt' },
       '127.0.0.1',
-      'Post0 iOS'
+      'Post0 iOS',
+      undefined
     );
     expect(response.cookie).toHaveBeenCalledWith(
       'auth',
@@ -54,6 +56,7 @@ describe('AuthController native authentication', () => {
           .mockRejectedValue(
             new Error('token signed-google-jwt failed verification')
           ),
+        getPost0GuestFromCookie: jest.fn().mockResolvedValue(undefined),
       } as any,
       {} as any
     );
@@ -67,6 +70,7 @@ describe('AuthController native authentication', () => {
     response.status.mockReturnValue(response);
 
     await controller.native(
+      { cookies: {} } as any,
       { provider: 'GOOGLE', identityToken: 'signed-google-jwt' },
       response as any,
       '127.0.0.1',

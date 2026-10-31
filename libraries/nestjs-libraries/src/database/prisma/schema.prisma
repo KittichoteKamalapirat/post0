@@ -10,6 +10,7 @@ datasource db {
 
 model Organization {
   id                  String               @id @default(uuid())
+  post0Guest          Boolean              @default(false)
   name                String
   description         String?
   apiKey              String?
@@ -43,6 +44,8 @@ model Organization {
   webhooks            Webhooks[]
   oauthApp            OAuthApp[]
   oauthAuthorizations OAuthAuthorization[]
+  post0Account        Post0Account?
+  post0Batches        Post0Batch[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -78,16 +81,16 @@ model TagsPosts {
 
 model User {
   id                    String               @id @default(uuid())
-  email                 String
+  post0Guest            Boolean              @default(false)
+  email                 String               @unique
   password              String?
-  providerName          Provider
+  emailVerifiedAt       DateTime?
   name                  String?
   lastName              String?
   isSuperAdmin          Boolean              @default(false)
   bio                   String?
   audience              Int                  @default(0)
   pictureId             String?
-  providerId            String?
   timezone              Int
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
@@ -113,13 +116,29 @@ model User {
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
   oauthAuthorizations   OAuthAuthorization[]
+  authIdentities        AuthIdentity[]
+  post0Account          Post0Account[]
+  post0Batches          Post0Batch[]
 
-  @@unique([email, providerName])
   @@index([lastReadNotifications])
   @@index([inviteId])
   @@index([account])
   @@index([lastOnline])
   @@index([pictureId])
+}
+
+model AuthIdentity {
+  id        String   @id @default(uuid())
+  userId    String
+  provider  Provider
+  namespace String
+  subject   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, namespace, subject])
+  @@index([userId])
 }
 
 model UsedCodes {
@@ -410,6 +429,7 @@ model Post {
   submittedForOrganizationId String?
   approvedSubmitForOrder     APPROVED_SUBMIT_FOR_ORDER @default(NO)
   creationMethod             CreationMethod            @default(UNKNOWN)
+  post0BatchId               String?
   lastMessageId              String?
   intervalInDays             Int?
   error                      String?
@@ -422,6 +442,7 @@ model Post {
   integration                Integration               @relation(fields: [integrationId], references: [id])
   lastMessage                Messages?                 @relation(fields: [lastMessageId], references: [id])
   organization               Organization              @relation("organization", fields: [organizationId], references: [id])
+  post0Batch                 Post0Batch?               @relation(fields: [post0BatchId], references: [id])
   parentPost                 Post?                     @relation("parentPostId", fields: [parentPostId], references: [id])
   childrenPost               Post[]                    @relation("parentPostId")
   submittedForOrder          Orders?                   @relation(fields: [submittedForOrderId], references: [id])
@@ -438,11 +459,41 @@ model Post {
   @@index([intervalInDays])
   @@index([approvedSubmitForOrder])
   @@index([creationMethod])
+  @@index([post0BatchId])
   @@index([lastMessageId])
   @@index([createdAt])
   @@index([updatedAt])
   @@index([releaseURL])
   @@index([integrationId])
+}
+
+model Post0Account {
+  organizationId String       @id
+  payerUserId    String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  payer          User         @relation(fields: [payerUserId], references: [id])
+
+  @@index([payerUserId])
+}
+
+model Post0Batch {
+  id                      String       @id @default(uuid())
+  organizationId          String
+  userId                  String
+  idempotencyKey          String
+  requestHash             String
+  mode                    String
+  state                   String       @default("PENDING")
+  freeClaimOrganizationId String?      @unique
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+  organization            Organization @relation(fields: [organizationId], references: [id])
+  user                    User         @relation(fields: [userId], references: [id])
+  posts                   Post[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, state])
 }
 
 model Notifications {
@@ -910,6 +961,7 @@ enum State {
   PUBLISHED
   ERROR
   DRAFT
+  BLOCKED
 }
 
 enum SubscriptionTier {
@@ -953,6 +1005,7 @@ enum CreationMethod {
   API
   AUTOPOST
   CLI
+  POST0
 }
 
 enum ShortLinkPreference {

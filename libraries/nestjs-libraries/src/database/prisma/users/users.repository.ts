@@ -1,6 +1,5 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
-import { Provider } from '@prisma/client';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
@@ -48,10 +47,9 @@ export class UsersRepository {
   }
 
   getUserByEmail(email: string) {
-    return this._user.model.user.findFirst({
+    return this._user.model.user.findUnique({
       where: {
-        email,
-        providerName: Provider.LOCAL,
+        email: email.trim().toLowerCase(),
       },
       include: {
         picture: {
@@ -64,17 +62,6 @@ export class UsersRepository {
     });
   }
 
-  getUserByVerifiedEmail(email: string) {
-    return this._user.model.user.findFirst({
-      where: {
-        email: {
-          equals: email,
-          mode: 'insensitive',
-        },
-      },
-    });
-  }
-
   activateUser(id: string) {
     return this._user.model.user.update({
       where: {
@@ -82,29 +69,22 @@ export class UsersRepository {
       },
       data: {
         activated: true,
+        emailVerifiedAt: new Date(),
       },
     });
   }
 
-  getUserByProvider(providerId: string, provider: Provider) {
-    return this._user.model.user.findFirst({
-      where: {
-        providerId,
-        providerName: provider,
-      },
-    });
-  }
-
-  updatePassword(id: string, password: string) {
-    return this._user.model.user.update({
+  async updatePassword(id: string, password: string) {
+    const result = await this._user.model.user.updateMany({
       where: {
         id,
-        providerName: Provider.LOCAL,
+        password: { not: null },
       },
       data: {
         password: AuthService.hashPassword(password),
       },
     });
+    return result.count === 1;
   }
 
   changeAudienceSize(userId: string, audience: number) {

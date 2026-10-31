@@ -1,5 +1,7 @@
 # Agent guidance
 
+This is a greenfield project building an MVP. Breaking changes are expected and encouraged when they make the application better. Favor the clearest product flow and data model over compatibility with unfinished behavior.
+
 Read `CLAUDE.md` before changing this repository. It contains the project structure, package manager rules, frontend conventions, and backend layering requirements.
 
 ## Platform API approval status

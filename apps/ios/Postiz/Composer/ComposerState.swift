@@ -14,7 +14,7 @@ enum ComposerValidationIssue: Error, Equatable {
     var message: String {
         switch self {
         case .videoRequired:
-            "Choose an MP4 video."
+            "Choose a video."
         case .textRequired:
             "Add text for your post."
         case .destinationsRequired:

@@ -5,6 +5,7 @@ import WebKit
 enum SessionState: Equatable {
     case restoring
     case signedOut
+    case guest
     case authenticated
     case expired
 }
@@ -194,13 +195,28 @@ final class PostizSession {
                   payload["integrations"] is [Any] else {
                 throw SessionError.invalidResponse
             }
-            state = .authenticated
+            state = response.value(forHTTPHeaderField: "post0-guest") == "true" ? .guest : .authenticated
         } catch {
-            if generation == expectedGeneration && state == .restoring {
-                state = previous == .restoring ? .signedOut : previous
+            if generation == expectedGeneration {
+                if case SessionError.authenticationRequired = error, previous == .signedOut {
+                    state = .signedOut
+                } else if state == .restoring {
+                    state = previous == .restoring ? .signedOut : previous
+                }
             }
             throw error
         }
+    }
+
+    func beginGuest() async throws {
+        guard state == .signedOut || state == .expired else { return }
+        var request = URLRequest(url: configuration.apiURL(path: "auth/guest"))
+        request.httpMethod = "POST"
+        let (_, response) = try await send(request)
+        guard response.statusCode == 200 || response.statusCode == 201 else {
+            throw SessionError.serverUnavailable
+        }
+        state = .guest
     }
 
     @discardableResult

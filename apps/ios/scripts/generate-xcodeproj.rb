@@ -22,6 +22,18 @@ def add_sources(project, target, root, folder)
   end
 end
 
+def add_resources(project, target, root)
+  postiz_group = project.main_group.groups.find { |group| group.display_name == 'Postiz' }
+  resources_group = postiz_group.new_group('Resources', 'Resources')
+
+  Dir.glob(File.join(root, 'Postiz', 'Resources', '*')).sort.each do |path|
+    next if File.basename(path) == 'Info.plist' || File.basename(path).end_with?('.entitlements')
+
+    file_reference = resources_group.new_file(File.basename(path))
+    target.resources_build_phase.add_file_reference(file_reference)
+  end
+end
+
 app = project.new_target(:application, 'Postiz', :ios, '17.0')
 unit = project.new_target(:unit_test_bundle, 'PostizTests', :ios, '17.0')
 ui = project.new_target(:ui_test_bundle, 'PostizUITests', :ios, '17.0')
@@ -66,6 +78,7 @@ ui_dependency = ui.dependencies.last
 add_sources(project, app, root, 'Postiz')
 add_sources(project, unit, root, 'PostizTests')
 add_sources(project, ui, root, 'PostizUITests')
+add_resources(project, app, root)
 
 google_package = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
 google_package.repositoryURL = 'https://github.com/google/GoogleSignIn-iOS.git'
@@ -83,6 +96,21 @@ project.root_object.package_references << google_package
   build_file.product_ref = dependency
   app.frameworks_build_phase.files << build_file
 end
+
+revenuecat_package = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
+revenuecat_package.repositoryURL = 'https://github.com/RevenueCat/purchases-ios.git'
+revenuecat_package.requirement = {
+  'kind' => 'upToNextMajorVersion',
+  'minimumVersion' => '5.99.0'
+}
+project.root_object.package_references << revenuecat_package
+dependency = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+dependency.package = revenuecat_package
+dependency.product_name = 'RevenueCat'
+app.package_product_dependencies << dependency
+build_file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
+build_file.product_ref = dependency
+app.frameworks_build_phase.files << build_file
 
 project.predictabilize_uuids
 project.save

@@ -3,6 +3,10 @@ import {
   AuthProvider,
   AuthProviderAbstract,
 } from '@gitroom/backend/services/auth/providers.interface';
+import {
+  AUTH_IDENTITY_NAMESPACES,
+  googleEmailEvidence,
+} from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 const defaultRedirect = () =>
   `${process.env.FRONTEND_URL}/integrations/social/youtube`;
@@ -45,8 +49,13 @@ export class GoogleProvider extends AuthProviderAbstract {
       .userinfo.get();
 
     return {
-      id: data.id!,
-      email: data.email!,
+      namespace: AUTH_IDENTITY_NAMESPACES.GOOGLE,
+      subject: data.id!,
+      email: googleEmailEvidence(
+        data.email!,
+        data.verified_email === true,
+        data.hd
+      ),
     };
   }
 }

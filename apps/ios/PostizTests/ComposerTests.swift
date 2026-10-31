@@ -34,6 +34,37 @@ final class ComposerTests: XCTestCase {
         XCTAssertEqual(form.validationIssue(video: try video(), accounts: [account]), .destinationsRequired)
     }
 
+    func testDisplayAccountsSortByLocalizedNameThenProviderThenIDWithoutMutatingCanonicalOrder() throws {
+        let youtubeB = try account(.youtube, id: "youtube-b", name: "Kodoku Tennis")
+        let alpha = try account(.tiktok, id: "alpha", name: "Alpha")
+        let instagram = try account(.instagram, id: "instagram", name: "Kodoku Tennis")
+        let youtubeA = try account(.youtube, id: "youtube-a", name: "Kodoku Tennis")
+        let tiktok = try account(.tiktok, id: "tiktok", name: "Kodoku Tennis")
+        let canonical = [youtubeB, alpha, tiktok, instagram, youtubeA]
+        let model = ComposerViewModel(accounts: canonical)
+
+        XCTAssertEqual(
+            model.displayAccounts.map(\.id),
+            [alpha.id, instagram.id, tiktok.id, youtubeA.id, youtubeB.id]
+        )
+        XCTAssertEqual(model.accounts.map(\.id), canonical.map(\.id))
+    }
+
+    func testReplacingAccountsPreservesSelectionsByStableID() throws {
+        let instagram = try account(.instagram, id: "shared", name: "Before")
+        let removed = try account(.youtube, id: "removed", name: "Removed")
+        var form = ComposerFormState(text: "Post")
+        form.setSelected(true, account: instagram)
+        form.setSelected(true, account: removed)
+        let model = ComposerViewModel(accounts: [instagram, removed], form: form)
+        let refreshed = try account(.instagram, id: "shared", name: "After")
+
+        model.replaceAccounts([refreshed])
+
+        XCTAssertTrue(model.form.isSelected(refreshed))
+        XCTAssertEqual(model.form.selectedAccountIDs, [refreshed.id])
+    }
+
     func testYouTubeTitleIsDerivedAndValidatedWithoutASecondField() throws {
         let youtube = try readyAccount(.youtube, id: "yt")
         var form = ComposerFormState(text: "A")
@@ -211,12 +242,11 @@ final class ComposerTests: XCTestCase {
     }
 
     private func readyAccount(_ provider: Provider, id: String) throws -> ConnectedAccount {
-        ConnectedAccount(
-            id: try AccountID(id),
-            provider: provider,
-            displayName: id.uppercased(),
-            availability: .ready
-        )
+        try account(provider, id: id, name: id.uppercased())
+    }
+
+    private func account(_ provider: Provider, id: String, name: String) throws -> ConnectedAccount {
+        ConnectedAccount(id: try AccountID(id), provider: provider, displayName: name, availability: .ready)
     }
 
     private func video(durationSeconds: Double = 9.5) throws -> LocalVideo {

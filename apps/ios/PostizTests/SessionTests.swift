@@ -45,6 +45,17 @@ final class SessionTests: XCTestCase {
         }
     }
 
+    func testProviderAuthorizationURLsSelectPlatformAndReturnToApp() throws {
+        let config = try configuration()
+        for provider in Provider.allCases {
+            let url = try config.providerAuthorizationURL(for: provider)
+            XCTAssertEqual(url.path, "/api/integrations/social/\(provider.integrationIdentifier)")
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            XCTAssertEqual(query?.first(where: { $0.name == "redirectUrl" })?.value, "post0://integrations")
+            XCTAssertEqual(query?.first(where: { $0.name == "onboarding" })?.value, "true")
+        }
+    }
+
     func testCookieDomainPathExpiryAndSecureScope() {
         let valid = URL(string: "https://app.example.com/api/posts")!
         XCTAssertTrue(CookiePolicy.applies(cookie(path: "/api"), to: valid, now: instant))
@@ -79,10 +90,21 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(header.contains("other="))
     }
 
-    func testUnauthorizedResponseExpiresSession() async throws {
+    func testUnauthorizedFirstLaunchRemainsSignedOut() async throws {
         let executor = StubSessionExecutor()
         executor.status = 403
         let session = PostizSession(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        do { try await session.restore(); XCTFail("Expected authentication failure") }
+        catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
+        XCTAssertEqual(session.state, .signedOut)
+    }
+
+    func testUnauthorizedResponseExpiresAuthenticatedSession() async throws {
+        let executor = StubSessionExecutor()
+        let session = PostizSession(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        try await session.restore()
+        XCTAssertEqual(session.state, .authenticated)
+        executor.status = 403
         do { try await session.restore(); XCTFail("Expected authentication failure") }
         catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
         XCTAssertEqual(session.state, .expired)

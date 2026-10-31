@@ -3,6 +3,7 @@ import {
   AuthProviderAbstract,
 } from '@gitroom/backend/services/auth/providers.interface';
 import { NeynarAPIClient } from '@neynar/nodejs-sdk';
+import { AUTH_IDENTITY_NAMESPACES } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 const client = new NeynarAPIClient({
   apiKey: process.env.NEYNAR_SECRET_KEY || '00000000-000-0000-000-000000000000',
@@ -28,14 +29,20 @@ export class FarcasterProvider extends AuthProviderAbstract {
     const status = await client.lookupSigner({ signerUuid: providerToken });
     if (status.status !== 'approved') {
       return {
-        id: '',
-        email: '',
+        namespace: AUTH_IDENTITY_NAMESPACES.FARCASTER,
+        subject: '',
       };
     }
 
     return {
-      id: String('farcaster_' + status.fid),
-      email: String('farcaster_' + status.fid),
+      namespace: AUTH_IDENTITY_NAMESPACES.FARCASTER,
+      subject: String('farcaster_' + status.fid),
+      email: {
+        address: String('farcaster_' + status.fid),
+        verified: false,
+        authority: 'non-authoritative' as const,
+        delivery: 'none' as const,
+      },
     };
   }
 }

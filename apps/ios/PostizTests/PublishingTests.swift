@@ -42,12 +42,38 @@ final class PublishingTests: XCTestCase {
           {"id":"x","identifier":"x","name":"Other","disabled":false,"inBetweenSteps":false,"refreshNeeded":false}
         ]}
         """.utf8)
-        let accounts = try PublishingWire.accounts(data)
+        let accounts = try PublishingWire.accounts(data, configuration: config())
         XCTAssertEqual(accounts.count, 3)
         XCTAssertEqual(accounts[0].provider, .instagram)
         XCTAssertEqual(accounts[0].availability, .ready)
         XCTAssertEqual(accounts[1].availability, .reconnectRequired)
         XCTAssertNotEqual(accounts[2].availability, .ready)
+    }
+
+    func testAccountPicturesResolveSafelyWithoutDroppingAccounts() throws {
+        let data = Data("""
+        {"integrations":[
+          {"id":"relative","identifier":"instagram-standalone","name":"Relative","picture":"/uploads/avatar.jpg","disabled":false,"inBetweenSteps":false,"refreshNeeded":false},
+          {"id":"https","identifier":"youtube","name":"HTTPS","picture":"https://cdn.example/avatar.jpg?size=small","disabled":false,"inBetweenSteps":false,"refreshNeeded":false},
+          {"id":"trusted-http","identifier":"tiktok","name":"Trusted HTTP","picture":"http://localhost:4007/avatar.jpg","disabled":false,"inBetweenSteps":false,"refreshNeeded":false},
+          {"id":"unsafe-http","identifier":"tiktok","name":"Unsafe HTTP","picture":"http://images.example/avatar.jpg","disabled":false,"inBetweenSteps":false,"refreshNeeded":false},
+          {"id":"unsafe-scheme","identifier":"youtube","name":"Unsafe scheme","picture":"data:image/png;base64,AAAA","disabled":false,"inBetweenSteps":false,"refreshNeeded":false}
+        ]}
+        """.utf8)
+        let localConfiguration = try SessionConfiguration(
+            frontendBaseURL: URL(string: "http://localhost:4007")!,
+            apiBaseURL: URL(string: "http://localhost:4007/api")!,
+            environment: .localhostDevelopment
+        )
+
+        let accounts = try PublishingWire.accounts(data, configuration: localConfiguration)
+
+        XCTAssertEqual(accounts.count, 5)
+        XCTAssertEqual(accounts[0].profileImageURL?.absoluteString, "http://localhost:4007/uploads/avatar.jpg")
+        XCTAssertEqual(accounts[1].profileImageURL?.absoluteString, "https://cdn.example/avatar.jpg?size=small")
+        XCTAssertEqual(accounts[2].profileImageURL?.absoluteString, "http://localhost:4007/avatar.jpg")
+        XCTAssertNil(accounts[3].profileImageURL)
+        XCTAssertNil(accounts[4].profileImageURL)
     }
 
     func testIdentityScopeRequiresSafeUserAndOrganizationIdentifiers() async throws {
@@ -69,13 +95,14 @@ final class PublishingTests: XCTestCase {
         }
     }
 
-    func testMalformedAndDuplicateAccountIdentifiersFailClosed() {
+    func testMalformedAndDuplicateAccountIdentifiersFailClosed() throws {
+        let configuration = try config()
         for value in ["", " bad "] {
             let data = Data("{\"integrations\":[{\"id\":\"\(value)\",\"identifier\":\"youtube\",\"name\":\"A\",\"disabled\":false,\"inBetweenSteps\":false,\"refreshNeeded\":false}]}".utf8)
-            XCTAssertThrowsError(try PublishingWire.accounts(data))
+            XCTAssertThrowsError(try PublishingWire.accounts(data, configuration: configuration))
         }
         let item = "{\"id\":\"same\",\"identifier\":\"youtube\",\"name\":\"A\",\"disabled\":false,\"inBetweenSteps\":false,\"refreshNeeded\":false}"
-        XCTAssertThrowsError(try PublishingWire.accounts(Data("{\"integrations\":[\(item),\(item)]}".utf8)))
+        XCTAssertThrowsError(try PublishingWire.accounts(Data("{\"integrations\":[\(item),\(item)]}".utf8), configuration: configuration))
     }
 
     func testUploadReceiptRequiresIdentifierAndSafeMP4Path() throws {
@@ -212,11 +239,9 @@ final class PublishingTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(transport.uploadFile).path))
     }
 
-    func testPartialAcceptancePreservesIDsAndAmbiguousDestinations() async throws {
+    func testBatchAcceptanceKeepsThreeDestinationsTogether() async throws {
         let transport = PublishingStub([
-            .response(201, "[{\"postId\":\"p-ig\",\"integration\":\"ig\"}]"),
-            .failure,
-            .response(400, "{\"message\":\"private-provider-details\"}")
+            .response(201, "[{\"postId\":\"p-ig\",\"integration\":\"ig\"},{\"postId\":\"p-tt\",\"integration\":\"tt\"},{\"postId\":\"p-yt\",\"integration\":\"yt\"}]")
         ])
         let client = PublishingClient(configuration: try config(), transport: transport, now: { self.date })
         let draft = try DraftPost(video: video(), text: PostText("Caption"), destinations: [
@@ -224,9 +249,34 @@ final class PublishingTests: XCTestCase {
         ])
         let result = await client.publish(draft: draft, media: try receipt())
         XCTAssertEqual(result[try AccountID("ig")], .accepted(try PostID("p-ig")))
-        XCTAssertEqual(result[try AccountID("tt")], .outcomeUnknown(postID: nil))
-        XCTAssertEqual(result[try AccountID("yt")], .failed(postID: nil, reason: "Post0 did not accept this post.", recovery: .editDraft))
-        XCTAssertEqual(transport.requests.count, 3)
+        XCTAssertEqual(result[try AccountID("tt")], .accepted(try PostID("p-tt")))
+        XCTAssertEqual(result[try AccountID("yt")], .accepted(try PostID("p-yt")))
+        XCTAssertEqual(transport.requests.count, 1)
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.url?.path, "/api/post0/video-batches")
+        XCTAssertNotNil(request.value(forHTTPHeaderField: "Idempotency-Key"))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual((body["posts"] as? [[String: Any]])?.count, 3)
+    }
+
+    func testScheduledBatchUsesOneRequestAndStableRetryKey() async throws {
+        let response = "[{\"postId\":\"p-ig\",\"integration\":\"ig\"}]"
+        let transport = PublishingStub([.response(201, response), .response(201, response)])
+        let client = PublishingClient(configuration: try config(), transport: transport, now: { self.date })
+        let draft = try DraftPost(video: video(), text: PostText("Caption"),
+                                  destinations: [destination(.instagram, id: "ig")],
+                                  scheduledFor: date.addingTimeInterval(7_200))
+
+        _ = await client.publish(draft: draft, media: try receipt())
+        _ = await client.publish(draft: draft, media: try receipt())
+
+        XCTAssertEqual(transport.requests.count, 2)
+        let first = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(first.url?.path, "/api/post0/video-batches")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(first.httpBody)) as? [String: Any])
+        XCTAssertEqual(body["type"] as? String, "schedule")
+        XCTAssertEqual(first.value(forHTTPHeaderField: "Idempotency-Key"),
+                       transport.requests.last?.value(forHTTPHeaderField: "Idempotency-Key"))
     }
 
     func testCancelledUploadRemovesItsTemporaryBody() async throws {
@@ -285,6 +335,95 @@ final class PublishingTests: XCTestCase {
         XCTAssertEqual(url.path, "/api/posts")
         let query = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         XCTAssertEqual(Set(query.map(\.name)), ["startDate", "endDate"])
+    }
+
+    func testHistoryMapsStatesUnknownPlatformsAndSafePreviews() throws {
+        let window = try PublicationWindow(start: date.addingTimeInterval(-10_000), end: date.addingTimeInterval(10_000))
+        let format = ISO8601DateFormatter()
+        let longEmoji = String(repeating: "👩🏽‍💻", count: 170)
+        let body = """
+        {"p":[
+          {"i":"scheduled","c":"<b>Hello</b> &amp; welcome\\n\(longEmoji)","d":"\(format.string(from: date.addingTimeInterval(60)))","s":"QUEUE","n":{"i":"mastodon-account","pi":"mastodon","n":"<i>Studio</i>","p":"javascript:bad"}},
+          {"i":"processing","c":"Due now","d":"\(format.string(from: date))","s":"QUEUE","n":{"i":"ig","pi":"instagram-standalone","n":"Instagram"}},
+          {"i":"published","c":"<script>private()</script>Safe\u{202E} title","d":"\(format.string(from: date.addingTimeInterval(-60)))","s":"PUBLISHED","n":{"i":"yt","pi":"youtube","n":"YouTube"}},
+          {"i":"failed","c":"Failed","d":"\(format.string(from: date.addingTimeInterval(-120)))","s":"ERROR","n":{"i":"tt","pi":"tiktok","n":"TikTok"}},
+          {"i":"future-state","c":"Still visible","d":"\(format.string(from: date.addingTimeInterval(-180)))","s":"NEW_STATE","n":{"i":"other","pi":"future-network","n":"Other"}},
+          {"i":"draft","c":"Hidden","d":"\(format.string(from: date))","s":"DRAFT","n":{"i":"ig","pi":"instagram","n":"Instagram"}}
+        ]}
+        """
+
+        let snapshot = try PublishingWire.history(Data(body.utf8), window: window, observedAt: date, configuration: config())
+
+        XCTAssertEqual(snapshot.rows.map(\.id.rawValue), ["scheduled", "processing", "published", "failed", "future-state"])
+        XCTAssertEqual(snapshot.rows[0].status, .pending(scheduledFor: date.addingTimeInterval(60)))
+        XCTAssertEqual(snapshot.rows[1].status, .processing)
+        XCTAssertEqual(snapshot.rows[2].status, .published)
+        XCTAssertEqual(snapshot.rows[3].status, .failed)
+        XCTAssertEqual(snapshot.rows[4].status, .unknown(.unrecognizedState))
+        XCTAssertEqual(snapshot.rows[0].channel.platform, .other(label: "mastodon"))
+        XCTAssertNil(snapshot.rows[0].channel.picture)
+        XCTAssertFalse(snapshot.rows[2].preview.contains("private"))
+        XCTAssertFalse(snapshot.rows[2].preview.contains("\u{202E}"))
+        XCTAssertEqual(snapshot.rows[0].preview.count, 160)
+    }
+
+    func testHistoryPreservesValidRowsAndCountsMalformedSiblings() throws {
+        let window = try PublicationWindow(start: date.addingTimeInterval(-1_000), end: date.addingTimeInterval(1_000))
+        let published = ISO8601DateFormatter().string(from: date)
+        let data = Data("""
+        {"p":[
+          {"i":"good","c":"Visible","d":"\(published)","s":"PUBLISHED","n":{"i":"ig","pi":"instagram","n":"A"}},
+          {"i":"missing-date","c":"Bad","s":"PUBLISHED","n":{"i":"ig","pi":"instagram","n":"A"}},
+          42
+        ]}
+        """.utf8)
+
+        let snapshot = try PublishingWire.history(data, window: window, observedAt: date, configuration: config())
+        XCTAssertEqual(snapshot.rows.map(\.id.rawValue), ["good"])
+        XCTAssertEqual(snapshot.omittedInvalidRowCount, 2)
+        XCTAssertThrowsError(try PublishingWire.history(Data("{\"p\":[42]}".utf8), window: window, observedAt: date, configuration: config()))
+    }
+
+    func testHistoryChoosesConservativeRecurringRepresentativeAndRejectsConflicts() throws {
+        let window = try PublicationWindow(start: date.addingTimeInterval(-1_000), end: date.addingTimeInterval(1_000))
+        let format = ISO8601DateFormatter()
+        func row(_ id: String, account: String, offset: TimeInterval, recurring: Bool = false) -> String {
+            "{\"i\":\"\(id)\",\"c\":\"Post\",\"d\":\"\(format.string(from: date.addingTimeInterval(offset)))\",\"s\":\"PUBLISHED\",\"n\":{\"i\":\"\(account)\",\"pi\":\"instagram\",\"n\":\"A\"}\(recurring ? ",\"iv\":7" : "")}"
+        }
+        let data = Data("{\"p\":[\(row("recurring", account: "ig", offset: -100, recurring: true)),\(row("recurring", account: "ig", offset: 100, recurring: true)),\(row("conflict", account: "ig", offset: -200)),\(row("conflict", account: "other", offset: -200)),\(row("valid", account: "ig", offset: -300))]}".utf8)
+
+        let snapshot = try PublishingWire.history(data, window: window, observedAt: date, configuration: config())
+
+        let recurring = try XCTUnwrap(snapshot.rows.first(where: { $0.id.rawValue == "recurring" }))
+        XCTAssertEqual(recurring.publishTime, date.addingTimeInterval(-100))
+        XCTAssertEqual(recurring.status, .unknown(.recurringProjection))
+        XCTAssertTrue(recurring.isRecurring)
+        XCTAssertNil(snapshot.rows.first(where: { $0.id.rawValue == "conflict" }))
+        XCTAssertEqual(snapshot.omittedInvalidRowCount, 2)
+    }
+
+    func testHistoryOrderingIsStableAcrossResponseOrder() throws {
+        let window = try PublicationWindow(start: date.addingTimeInterval(-1_000), end: date.addingTimeInterval(1_000))
+        let timestamp = ISO8601DateFormatter().string(from: date)
+        let a = "{\"i\":\"a\",\"c\":\"A\",\"d\":\"\(timestamp)\",\"s\":\"PUBLISHED\",\"n\":{\"i\":\"ig-a\",\"pi\":\"instagram\",\"n\":\"A\"}}"
+        let b = "{\"i\":\"b\",\"c\":\"B\",\"d\":\"\(timestamp)\",\"s\":\"PUBLISHED\",\"n\":{\"i\":\"ig-b\",\"pi\":\"instagram\",\"n\":\"B\"}}"
+        let first = try PublishingWire.history(Data("{\"p\":[\(b),\(a)]}".utf8), window: window, observedAt: date, configuration: config())
+        let second = try PublishingWire.history(Data("{\"p\":[\(a),\(b)]}".utf8), window: window, observedAt: date, configuration: config())
+        XCTAssertEqual(first.rows, second.rows)
+        XCTAssertEqual(first.rows.map(\.id.rawValue), ["a", "b"])
+    }
+
+    func testHistoryUsesOnlyBoundedPostsProjection() async throws {
+        let transport = PublishingStub([.response(200, "{\"p\":[]}")])
+        let client = PublishingClient(configuration: try config(), transport: transport, now: { self.date })
+        let window = PublicationWindow.recent(around: date)
+
+        let snapshot = try await client.history(in: window)
+
+        XCTAssertTrue(snapshot.rows.isEmpty)
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.url?.path, "/api/posts")
+        XCTAssertEqual(Set(URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems?.map(\.name) ?? []), ["startDate", "endDate"])
     }
 }
 

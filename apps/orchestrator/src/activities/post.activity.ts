@@ -23,6 +23,7 @@ import {
   postId as postIdSearchParam,
 } from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.service';
 
 // Drops fields the workflow and downstream activities never read — biggest wins are `error` (grows per retry) and `childrenPost` (Prisma side-loads it on every recursive row).
 function slimPost(post: any) {
@@ -62,7 +63,8 @@ export class PostActivity {
     private _refreshIntegrationService: RefreshIntegrationService,
     private _webhookService: WebhooksService,
     private _temporalService: TemporalService,
-    private _subscriptionService: SubscriptionService
+    private _subscriptionService: SubscriptionService,
+    private _post0Batches: Post0BatchService
   ) {}
 
   @ActivityMethod()
@@ -76,7 +78,7 @@ export class PostActivity {
     for (const post of list) {
       await this._temporalService.client
         .getRawClient()
-        .workflow.signalWithStart('postWorkflowV105', {
+        .workflow.signalWithStart(post.creationMethod === 'POST0' ? 'postWorkflowV106' : 'postWorkflowV105', {
           workflowId: `post_${post.id}`,
           taskQueue: 'main',
           signal: 'poke',
@@ -106,11 +108,14 @@ export class PostActivity {
   @ActivityMethod()
   async updatePost(id: string, postId: string, releaseURL: string) {
     await this._postService.updatePost(id, postId, releaseURL);
+    await this._post0Batches.recordPublished(id);
   }
 
   @ActivityMethod()
   async getPost(orgId: string, postId: string) {
-    if (process.env.STRIPE_SECRET_KEY) {
+    const post = await this._postService.getPostById(postId, orgId);
+    if (!post || post.deletedAt) return false;
+    if (post.creationMethod !== 'POST0' && process.env.STRIPE_SECRET_KEY) {
       const subscription = await this._subscriptionService.getSubscription(
         orgId
       );
@@ -118,25 +123,11 @@ export class PostActivity {
         return false;
       }
     }
-    const post = await this._postService.getPostById(postId, orgId);
-    if (post.deletedAt) {
-      return false;
-    }
-
     return post;
   }
 
   @ActivityMethod()
   async getPostsList(orgId: string, postId: string) {
-    if (process.env.STRIPE_SECRET_KEY) {
-      const subscription = await this._subscriptionService.getSubscription(
-        orgId
-      );
-      if (!subscription) {
-        return [];
-      }
-    }
-
     const getPosts = await this._postService.getPostsRecursively(
       postId,
       true,
@@ -145,8 +136,21 @@ export class PostActivity {
     if (!getPosts || getPosts.length === 0 || getPosts[0].parentPostId) {
       return [];
     }
+    if (getPosts[0].creationMethod !== 'POST0' && process.env.STRIPE_SECRET_KEY) {
+      const subscription = await this._subscriptionService.getSubscription(
+        orgId
+      );
+      if (!subscription) {
+        return [];
+      }
+    }
 
     return getPosts.map(slimPost);
+  }
+
+  @ActivityMethod()
+  dispatchDecision(postId: string) {
+    return this._post0Batches.dispatchDecision(postId);
   }
 
   @ActivityMethod()
@@ -204,7 +208,7 @@ export class PostActivity {
 
   @ActivityMethod()
   async postSocial(integration: Integration, posts: Post[]) {
-    if (process.env.STRIPE_SECRET_KEY) {
+    if (posts[0]?.creationMethod !== 'POST0' && process.env.STRIPE_SECRET_KEY) {
       const subscription = await this._subscriptionService.getSubscription(
         integration.organizationId
       );
@@ -297,6 +301,7 @@ export class PostActivity {
   @ActivityMethod()
   async changeState(id: string, state: State, err?: any, body?: any) {
     await this._postService.changeState(id, state, err, body);
+    if (state === 'ERROR') await this._post0Batches.releaseIfAllSafelyFailed(id);
   }
 
   @ActivityMethod()

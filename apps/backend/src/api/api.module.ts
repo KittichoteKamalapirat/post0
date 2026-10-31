@@ -47,6 +47,7 @@ import { FarcasterProvider } from '@gitroom/backend/services/auth/providers/farc
 import { WalletProvider } from '@gitroom/backend/services/auth/providers/wallet.provider';
 import { OauthProvider } from '@gitroom/backend/services/auth/providers/oauth.provider';
 import { NativeAuthVerifierService } from '@gitroom/backend/services/auth/native-auth-verifier.service';
+import { Post0BatchesController } from '@gitroom/backend/api/routes/post0-batches.controller';
 
 const authenticatedController = [
   UsersController,
@@ -54,6 +55,7 @@ const authenticatedController = [
   IntegrationsController,
   SettingsController,
   PostsController,
+  Post0BatchesController,
   MediaController,
   BillingController,
   NotificationsController,

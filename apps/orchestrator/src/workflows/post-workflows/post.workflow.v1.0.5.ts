@@ -157,39 +157,40 @@ export async function postWorkflowV105({
 
   const postsList = toComment ? postsListBefore : [postsListBefore[0]];
 
-  // list of all the saved results
+  // provider response for postsList[i], set once the provider accepted it
   const postsResults: PostResponse[] = [];
 
   // iterate over the posts
   for (let i = 0; i < postsList.length; i++) {
-    const before = postsResults.length;
+    let saved = false;
     // this is a small trick to repeat an action in case of token refresh
     for (const _ of iterate) {
       try {
-        // first post the main post
-        if (i === 0) {
-          postsResults.push(
-            ...(await postSocial(post.integration as Integration, [
-              postsList[i],
-            ]))
-          );
+        // a retry after the provider accepted the post only retries saving it,
+        // sending it again would publish it twice
+        if (!postsResults[i]) {
+          // first post the main post
+          if (i === 0) {
+            [postsResults[i]] = await postSocial(
+              post.integration as Integration,
+              [postsList[i]]
+            );
 
-          // then post the comments if any
-        } else {
-          if (postsList[i].delay) {
-            await sleep(60000 * Math.max(0, Number(postsList[i].delay ?? 0)));
-          }
+            // then post the comments if any
+          } else {
+            if (postsList[i].delay) {
+              await sleep(
+                60000 * Math.max(0, Number(postsList[i].delay ?? 0))
+              );
+            }
 
-          postsResults.push(
-            ...(await postComment(
+            [postsResults[i]] = await postComment(
               postsResults[0].postId,
-              postsResults.length === 1
-                ? undefined
-                : postsResults[i - 1].postId,
+              i === 1 ? undefined : postsResults[i - 1].postId,
               post.integration,
               [postsList[i]]
-            ))
-          );
+            );
+          }
         }
 
         // mark post as successful
@@ -198,21 +199,7 @@ export async function postWorkflowV105({
           postsResults[i].postId,
           postsResults[i].releaseURL
         );
-
-        if (i === 0) {
-          // send notification on a sucessful post
-          await inAppNotification(
-            post.integration.organizationId,
-            `Your post has been published on ${capitalize(
-              post.integration.providerIdentifier
-            )}`,
-            `Your post has been published on ${capitalize(
-              post.integration.providerIdentifier
-            )} at ${postsResults[0].releaseURL}`,
-            true,
-            true
-          );
-        }
+        saved = true;
 
         // break the current while to move to the next post
         break;
@@ -262,9 +249,26 @@ export async function postWorkflowV105({
       }
     }
 
-    if (postsResults.length === before) {
+    if (!saved) {
       // all retries exhausted without success
       return false;
+    }
+
+    if (i === 0) {
+      // send notification on a sucessful post, the post is published either way
+      try {
+        await inAppNotification(
+          post.integration.organizationId,
+          `Your post has been published on ${capitalize(
+            post.integration.providerIdentifier
+          )}`,
+          `Your post has been published on ${capitalize(
+            post.integration.providerIdentifier
+          )} at ${postsResults[0].releaseURL}`,
+          true,
+          true
+        );
+      } catch (err) {}
     }
   }
 

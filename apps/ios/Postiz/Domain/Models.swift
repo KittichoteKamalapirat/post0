@@ -12,6 +12,7 @@ enum DomainError: Error, Equatable {
     case noDestinations
     case duplicateDestination
     case invalidTransition
+    case invalidPublicationWindow
 }
 
 struct AccountID: Hashable, Sendable {
@@ -36,6 +37,88 @@ struct PostID: Hashable, Sendable {
     }
 }
 
+struct PublicationWindow: Equatable, Sendable {
+    let start: Date
+    let end: Date
+
+    init(start: Date, end: Date) throws {
+        guard start <= end, end.timeIntervalSince(start) <= 61 * 86_400 else {
+            throw DomainError.invalidPublicationWindow
+        }
+        self.start = start
+        self.end = end
+    }
+
+    static func recent(around now: Date) -> PublicationWindow {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -30, to: today)!
+        let dayAfterEnd = calendar.date(byAdding: .day, value: 31, to: today)!
+        return try! PublicationWindow(start: start, end: dayAfterEnd.addingTimeInterval(-0.001))
+    }
+
+    func contains(_ date: Date) -> Bool {
+        start <= date && date <= end
+    }
+}
+
+struct PublicationRow: Identifiable, Equatable, Sendable {
+    let id: PostID
+    let channel: PublicationChannel
+    let preview: String
+    let publishTime: Date
+    let status: PublicationStatus
+    let isRecurring: Bool
+}
+
+struct PublicationChannel: Equatable, Sendable {
+    let id: AccountID
+    let name: String
+    let platform: PublicationPlatform
+    let picture: URL?
+}
+
+enum PublicationPlatform: Equatable, Sendable {
+    case supported(Provider)
+    case other(label: String)
+}
+
+enum PublicationStatus: Equatable, Sendable {
+    case pending(scheduledFor: Date)
+    case processing
+    case published
+    case failed
+    case unknown(UnknownPublicationReason)
+}
+
+enum UnknownPublicationReason: Equatable, Sendable {
+    case unrecognizedState
+    case recurringProjection
+}
+
+struct PublicationSnapshot: Equatable, Sendable {
+    let window: PublicationWindow
+    let observedAt: Date
+    let rows: [PublicationRow]
+    let omittedInvalidRowCount: Int
+}
+
+enum PublicationHistoryState: Equatable {
+    case idle
+    case loading(previous: PublicationSnapshot?)
+    case loaded(PublicationSnapshot)
+    case failed(previous: PublicationSnapshot?)
+
+    var snapshot: PublicationSnapshot? {
+        switch self {
+        case .idle: nil
+        case .loading(let previous), .failed(let previous): previous
+        case .loaded(let snapshot): snapshot
+        }
+    }
+}
+
 struct VideoID: Hashable, Sendable {
     let rawValue: String
 
@@ -51,6 +134,10 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
     case instagram
     case tiktok
     case youtube
+
+    var integrationIdentifier: String {
+        self == .instagram ? "instagram-standalone" : rawValue
+    }
 
     var displayName: String {
         switch self {
@@ -79,7 +166,22 @@ struct ConnectedAccount: Identifiable, Equatable, Sendable {
     let id: AccountID
     let provider: Provider
     let displayName: String
+    let profileImageURL: URL?
     let availability: AccountAvailability
+
+    init(
+        id: AccountID,
+        provider: Provider,
+        displayName: String,
+        profileImageURL: URL? = nil,
+        availability: AccountAvailability
+    ) {
+        self.id = id
+        self.provider = provider
+        self.displayName = displayName
+        self.profileImageURL = profileImageURL
+        self.availability = availability
+    }
 }
 
 struct LocalVideo: Identifiable, Equatable, Sendable {
@@ -216,8 +318,9 @@ struct DraftPost: Equatable, Sendable {
     let video: LocalVideo
     let text: PostText
     let destinations: [Destination]
+    let scheduledFor: Date?
 
-    init(video: LocalVideo, text: PostText, destinations: [Destination]) throws {
+    init(video: LocalVideo, text: PostText, destinations: [Destination], scheduledFor: Date? = nil) throws {
         guard !destinations.isEmpty else { throw DomainError.noDestinations }
         guard Set(destinations.map(\.account.id)).count == destinations.count else {
             throw DomainError.duplicateDestination
@@ -234,8 +337,12 @@ struct DraftPost: Equatable, Sendable {
         if providers.contains(.youtube) {
             _ = try text.youtubeTitle()
         }
+        if let scheduledFor, scheduledFor <= Date().addingTimeInterval(60) {
+            throw DomainError.invalidPublicationWindow
+        }
         self.video = video
         self.text = text
         self.destinations = destinations
+        self.scheduledFor = scheduledFor
     }
 }

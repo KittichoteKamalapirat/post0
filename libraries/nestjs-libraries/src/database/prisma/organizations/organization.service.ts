@@ -15,12 +15,16 @@ export class OrganizationService {
     private _organizationRepository: OrganizationRepository,
     private _notificationsService: NotificationService
   ) {}
-  async createOrgAndUser(
-    body: Omit<CreateOrgUserDto, 'providerToken'> & { providerId?: string },
+
+  createPost0Guest(ip: string, userAgent: string) {
+    return this._organizationRepository.createPost0Guest(ip, userAgent);
+  }
+  async createLocalOrganizationAndUser(
+    body: CreateOrgUserDto,
     ip: string,
     userAgent: string
   ) {
-    return this._organizationRepository.createOrgAndUser(
+    return this._organizationRepository.createLocalOrganizationAndUser(
       body,
       this._notificationsService.hasEmailProvider(),
       ip,
@@ -32,8 +36,18 @@ export class OrganizationService {
     return this._organizationRepository.getCount();
   }
 
-  async createMaxUser(id: string, name: string, saasName: string, email: string) {
-    return this._organizationRepository.createMaxUser(id, name, saasName, email);
+  async createMaxUser(
+    id: string,
+    name: string,
+    saasName: string,
+    email: string
+  ) {
+    return this._organizationRepository.createMaxUser(
+      id,
+      name,
+      saasName,
+      email
+    );
   }
 
   addUserToOrg(

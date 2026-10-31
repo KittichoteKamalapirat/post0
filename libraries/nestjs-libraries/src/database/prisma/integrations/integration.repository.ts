@@ -1,5 +1,5 @@
-import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
-import { Injectable } from '@nestjs/common';
+import { PrismaRepository, PrismaService } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
@@ -16,7 +16,8 @@ export class IntegrationRepository {
     private _plugs: PrismaRepository<'plugs'>,
     private _exisingPlugData: PrismaRepository<'exisingPlugData'>,
     private _customers: PrismaRepository<'customer'>,
-    private _mentions: PrismaRepository<'mentions'>
+    private _mentions: PrismaRepository<'mentions'>,
+    private _prisma: PrismaService
   ) {}
 
   getMentions(platform: string, q: string) {
@@ -240,91 +241,112 @@ export class IntegrationRepository {
           ]),
         }
       : {};
-    const upsert = await this._integration.model.integration.upsert({
-      where: {
-        organizationId_internalId: {
-          internalId,
-          organizationId: org,
-        },
-      },
-      create: {
-        type: type as any,
-        name,
-        providerIdentifier: provider,
-        token,
-        profile: username,
-        ...(picture ? { picture } : {}),
-        inBetweenSteps: isBetweenSteps,
-        refreshToken,
-        ...(expiresIn
-          ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
-          : {}),
-        internalId,
-        ...postTimes,
-        organizationId: org,
-        refreshNeeded: false,
-        rootInternalId: internalId,
-        ...(customInstanceDetails ? { customInstanceDetails } : {}),
-        additionalSettings: additionalSettings
-          ? JSON.stringify(additionalSettings)
-          : '[]',
-      },
-      update: {
-        ...(additionalSettings
-          ? { additionalSettings: JSON.stringify(additionalSettings) }
-          : {}),
-        ...(customInstanceDetails ? { customInstanceDetails } : {}),
-        type: type as any,
-        ...(!refresh
-          ? {
-              inBetweenSteps: isBetweenSteps,
-            }
-          : {}),
-        ...(picture ? { picture } : {}),
-        profile: username,
-        providerIdentifier: provider,
-        token,
-        refreshToken,
-        ...(expiresIn
-          ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
-          : {}),
-        internalId,
-        organizationId: org,
-        deletedAt: null,
-        refreshNeeded: false,
-      },
-    });
-
-    if (oneTimeToken) {
-      const rootId =
-        (
-          await this._integration.model.integration.findFirst({
-            where: {
-              organizationId: org,
-              internalId: internalId,
-            },
-          })
-        )?.rootInternalId || internalId;
-
-      await this._integration.model.integration.updateMany({
+    return this._prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${org} FOR UPDATE`;
+      const organization = await transaction.organization.findUnique({
+        where: { id: org },
+        select: { post0Guest: true },
+      });
+      if (organization?.post0Guest) {
+        const existing = await transaction.integration.findUnique({
+          where: { organizationId_internalId: { organizationId: org, internalId } },
+          select: { id: true, deletedAt: true },
+        });
+        if (!existing || existing.deletedAt) {
+          const connected = await transaction.integration.count({
+            where: { organizationId: org, deletedAt: null },
+          });
+          if (connected >= 3) {
+            throw new ForbiddenException('Guest workspaces can connect three channels.');
+          }
+        }
+      }
+      const upsert = await transaction.integration.upsert({
         where: {
-          id: {
-            not: upsert.id,
+          organizationId_internalId: {
+            internalId,
+            organizationId: org,
           },
-          rootInternalId: rootId,
         },
-        data: {
+        create: {
+          type: type as any,
+          name,
+          providerIdentifier: provider,
           token,
+          profile: username,
+          ...(picture ? { picture } : {}),
+          inBetweenSteps: isBetweenSteps,
           refreshToken,
-          refreshNeeded: false,
           ...(expiresIn
             ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
             : {}),
+          internalId,
+          ...postTimes,
+          organizationId: org,
+          refreshNeeded: false,
+          rootInternalId: internalId,
+          ...(customInstanceDetails ? { customInstanceDetails } : {}),
+          additionalSettings: additionalSettings
+            ? JSON.stringify(additionalSettings)
+            : '[]',
+        },
+        update: {
+          ...(additionalSettings
+            ? { additionalSettings: JSON.stringify(additionalSettings) }
+            : {}),
+          ...(customInstanceDetails ? { customInstanceDetails } : {}),
+          type: type as any,
+          ...(!refresh
+            ? {
+                inBetweenSteps: isBetweenSteps,
+              }
+            : {}),
+          ...(picture ? { picture } : {}),
+          profile: username,
+          providerIdentifier: provider,
+          token,
+          refreshToken,
+          ...(expiresIn
+            ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
+            : {}),
+          internalId,
+          organizationId: org,
+          deletedAt: null,
+          refreshNeeded: false,
         },
       });
-    }
 
-    return upsert;
+      if (oneTimeToken) {
+        const rootId =
+          (
+            await transaction.integration.findFirst({
+              where: {
+                organizationId: org,
+                internalId: internalId,
+              },
+            })
+          )?.rootInternalId || internalId;
+
+        await transaction.integration.updateMany({
+          where: {
+            id: {
+              not: upsert.id,
+            },
+            rootInternalId: rootId,
+          },
+          data: {
+            token,
+            refreshToken,
+            refreshNeeded: false,
+            ...(expiresIn
+              ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
+              : {}),
+          },
+        });
+      }
+
+      return upsert;
+    });
   }
 
   needsToBeRefreshed() {

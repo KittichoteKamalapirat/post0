@@ -19,18 +19,23 @@ final class ComposerViewModel: ObservableObject {
     @Published private(set) var isImportingVideo = false
     @Published private(set) var isPublishing = false
     @Published private(set) var hasSubmitted = false
+    @Published var scheduledFor: Date?
     @Published private(set) var errorMessage: String?
 
     init(
         accounts: [ConnectedAccount],
         video: LocalVideo? = nil,
         form: ComposerFormState = .init(),
-        publishState: PublishState? = nil
+        publishState: PublishState? = nil,
+        hasSubmitted: Bool = false,
+        isPublishing: Bool = false
     ) {
         self.accounts = accounts
         self.video = video
         self.form = form
         self.publishState = publishState
+        self.hasSubmitted = hasSubmitted
+        self.isPublishing = isPublishing
     }
 
     var validationMessage: String? {
@@ -45,8 +50,16 @@ final class ComposerViewModel: ObservableObject {
         form.youtubeTitle(accounts: accounts)
     }
 
-    func accounts(for provider: Provider) -> [ConnectedAccount] {
-        accounts.filter { $0.provider == provider }
+    var displayAccounts: [ConnectedAccount] {
+        let providerOrder = Dictionary(uniqueKeysWithValues: Provider.allCases.enumerated().map { ($0.element, $0.offset) })
+        return accounts.sorted { lhs, rhs in
+            let nameOrder = lhs.displayName.localizedStandardCompare(rhs.displayName)
+            if nameOrder != .orderedSame { return nameOrder == .orderedAscending }
+            let lhsProvider = providerOrder[lhs.provider] ?? .max
+            let rhsProvider = providerOrder[rhs.provider] ?? .max
+            if lhsProvider != rhsProvider { return lhsProvider < rhsProvider }
+            return lhs.id.rawValue < rhs.id.rawValue
+        }
     }
 
     func replaceAccounts(_ accounts: [ConnectedAccount]) {
@@ -86,7 +99,9 @@ final class ComposerViewModel: ObservableObject {
         guard !isPublishing else { return }
         let draft: DraftPost
         do {
-            draft = try form.makeDraft(video: video, accounts: accounts)
+            let composed = try form.makeDraft(video: video, accounts: accounts)
+            draft = try DraftPost(video: composed.video, text: composed.text,
+                                  destinations: composed.destinations, scheduledFor: scheduledFor)
         } catch let issue as ComposerValidationIssue {
             errorMessage = issue.message
             return
@@ -116,9 +131,17 @@ final class ComposerViewModel: ObservableObject {
         let previous = video
         video = nil
         form = ComposerFormState()
+        scheduledFor = nil
         publishState = nil
         errorMessage = nil
         hasSubmitted = false
         return previous
+    }
+
+    func prepareRetry() {
+        guard !isPublishing else { return }
+        hasSubmitted = false
+        publishState = nil
+        errorMessage = nil
     }
 }

@@ -1,5 +1,9 @@
 import { Global, Module } from '@nestjs/common';
-import { PrismaRepository, PrismaService, PrismaTransaction } from './prisma.service';
+import {
+  PrismaRepository,
+  PrismaService,
+  PrismaTransaction,
+} from './prisma.service';
 import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
@@ -42,6 +46,11 @@ import { AnnouncementsRepository } from '@gitroom/nestjs-libraries/database/pris
 import { AnnouncementsService } from '@gitroom/nestjs-libraries/database/prisma/announcements/announcements.service';
 import { ErrorsRepository } from '@gitroom/nestjs-libraries/database/prisma/errors/errors.repository';
 import { ErrorsService } from '@gitroom/nestjs-libraries/database/prisma/errors/errors.service';
+import { AuthIdentityRepository } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/auth-identity.repository';
+import { AuthIdentityService } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
+import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
+import { Post0BatchRepository } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.repository';
+import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.service';
 
 @Global()
 @Module({
@@ -93,6 +102,11 @@ import { ErrorsService } from '@gitroom/nestjs-libraries/database/prisma/errors/
     AnnouncementsService,
     ErrorsRepository,
     ErrorsService,
+    AuthIdentityRepository,
+    AuthIdentityService,
+    Post0AccessService,
+    Post0BatchRepository,
+    Post0BatchService,
   ],
   get exports() {
     return this.providers;

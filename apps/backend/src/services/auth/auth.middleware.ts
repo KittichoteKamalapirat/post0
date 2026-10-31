@@ -39,7 +39,7 @@ export class AuthMiddleware implements NestMiddleware {
       // Verify the JWT signature only. Never trust authorization-relevant
       // claims (id, isSuperAdmin, activated) from the token body — always
       // re-resolve the user from the database using the id.
-      const payload = AuthService.verifyJWT(auth) as User | null;
+      const payload = AuthService.verifyJWT(auth) as (User & { post0Native?: boolean }) | null;
       const orgHeader = req.cookies.showorg || req.headers.showorg;
 
       if (!payload?.id) {
@@ -102,6 +102,8 @@ export class AuthMiddleware implements NestMiddleware {
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-expect-error
       req.user = user;
+
+      (req as Request & { post0Native?: boolean }).post0Native = payload.post0Native === true;
 
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-expect-error

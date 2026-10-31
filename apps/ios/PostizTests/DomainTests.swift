@@ -2,6 +2,12 @@ import XCTest
 @testable import Postiz
 
 final class DomainTests: XCTestCase {
+    func testProviderIntegrationIdentifiersMatchSupportedOAuthRoutes() {
+        XCTAssertEqual(Provider.instagram.integrationIdentifier, "instagram-standalone")
+        XCTAssertEqual(Provider.tiktok.integrationIdentifier, "tiktok")
+        XCTAssertEqual(Provider.youtube.integrationIdentifier, "youtube")
+    }
+
     private func video(durationSeconds: Double = 5) throws -> LocalVideo {
         try LocalVideo(
             id: VideoID("video-1"),

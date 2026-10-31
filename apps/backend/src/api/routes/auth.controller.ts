@@ -25,6 +25,7 @@ import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
 import { Provider } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
+import { Throttle } from '@nestjs/throttler';
 
 @ApiTags('Auth')
 @Controller('/auth')
@@ -56,12 +57,13 @@ export class AuthController {
         req?.cookies?.org
       );
 
-      const { jwt, addedOrg } = await this._authService.routeAuth(
+      const { jwt, addedOrg, created, organizationId } = await this._authService.routeAuth(
         body.provider,
         body,
         ip,
         userAgent,
-        getOrgFromCookie
+        getOrgFromCookie,
+        await this._authService.getPost0GuestFromCookie(req?.cookies?.auth)
       );
 
       const activationRequired =
@@ -107,7 +109,19 @@ export class AuthController {
         }
       }
 
-      Sentry.metrics.count('new_user', 1);
+      if (organizationId) {
+        response.cookie('showorg', organizationId, {
+          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+          ...(!process.env.NOT_SECURED
+            ? { secure: true, httpOnly: true, sameSite: 'none' as const }
+            : {}),
+          expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+        });
+      }
+
+      if (created) {
+        Sentry.metrics.count('new_user', 1);
+      }
       response.header('onboarding', 'true');
       response.status(200).json({
         register: true,
@@ -130,12 +144,13 @@ export class AuthController {
         req?.cookies?.org
       );
 
-      const { jwt, addedOrg } = await this._authService.routeAuth(
+      const { jwt, addedOrg, organizationId } = await this._authService.routeAuth(
         body.provider,
         body,
         ip,
         userAgent,
-        getOrgFromCookie
+        getOrgFromCookie,
+        await this._authService.getPost0GuestFromCookie(req?.cookies?.auth)
       );
 
       response.cookie('auth', jwt, {
@@ -172,6 +187,16 @@ export class AuthController {
         }
       }
 
+      if (organizationId) {
+        response.cookie('showorg', organizationId, {
+          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+          ...(!process.env.NOT_SECURED
+            ? { secure: true, httpOnly: true, sameSite: 'none' as const }
+            : {}),
+          expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+        });
+      }
+
       response.header('reload', 'true');
       response.status(200).json({
         login: true,
@@ -183,16 +208,18 @@ export class AuthController {
 
   @Post('/native')
   async native(
+    @Req() request: Request,
     @Body() body: NativeAuthDto,
     @Res({ passthrough: false }) response: Response,
     @RealIP() ip: string,
     @UserAgent() userAgent: string
   ) {
     try {
-      const { jwt } = await this._authService.routeNativeAuth(
+      const { jwt, organizationId } = await this._authService.routeNativeAuth(
         body,
         ip,
-        userAgent
+        userAgent,
+        await this._authService.getPost0GuestFromCookie(request.cookies?.auth)
       );
 
       response.cookie('auth', jwt, {
@@ -211,6 +238,16 @@ export class AuthController {
         response.header('auth', jwt);
       }
 
+      if (organizationId) {
+        response.cookie('showorg', organizationId, {
+          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+          ...(!process.env.NOT_SECURED
+            ? { secure: true, httpOnly: true, sameSite: 'none' as const }
+            : {}),
+          expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+        });
+      }
+
       response.header('reload', 'true');
       response.status(200).json({ login: true });
     } catch (error) {
@@ -222,6 +259,31 @@ export class AuthController {
       Sentry.captureException(error);
       response.status(400).send('Invalid native authentication');
     }
+  }
+
+  @Post('/guest')
+  @Throttle({ default: { limit: 100, ttl: 86_400_000 } })
+  async guest(
+    @Req() request: Request,
+    @Res({ passthrough: false }) response: Response,
+    @RealIP() ip: string,
+    @UserAgent() userAgent: string
+  ) {
+    const existingGuest = await this._authService.getPost0GuestFromCookie(request.cookies?.auth);
+    if (existingGuest) {
+      response.status(200).json({ guest: true });
+      return;
+    }
+    const { jwt } = await this._authService.createPost0Guest(ip, userAgent);
+    response.cookie('auth', jwt, {
+      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+      ...(!process.env.NOT_SECURED
+        ? { secure: true, httpOnly: true, sameSite: 'none' as const }
+        : {}),
+      expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+    });
+    if (process.env.NOT_SECURED) response.header('auth', jwt);
+    response.status(201).json({ guest: true });
   }
 
   @Post('/forgot')

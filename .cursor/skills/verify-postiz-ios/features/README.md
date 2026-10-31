@@ -6,7 +6,7 @@ This directory is the maintained map of the native Postiz iOS user experience. R
 
 - Generate and build `apps/ios/Postiz.xcodeproj` from the repository root.
 - Run `.cursor/skills/verify-postiz-ios/scripts/verify.sh doctor` and require a valid Postiz scheme, plist, Xcode installation, and available iPhone Simulator.
-- Use the signed-out or authenticated launch fixture for deterministic shell and composer checks.
+- Use the signed-out or authenticated launch fixture for deterministic shell, publication history, and composer checks.
 - Use dedicated test accounts for live Postiz, Instagram, TikTok, or YouTube checks.
 - Never put session cookies, access tokens, or provider credentials in URLs, launch arguments, screenshots, or logs.
 - Do not drive a shared Simulator manually. XCUITest owns fixture launches.
@@ -39,4 +39,5 @@ Each feature file describes user-visible behavior through exactly four sections.
 - [Connect social accounts](./connect-accounts.md) covers adding and refreshing Instagram, TikTok, and YouTube accounts.
 - [Choose and prepare a video](./choose-video.md) covers Photos selection, MP4 validation, replacement, limits, and owned-file cleanup.
 - [Compose a multi-platform post](./compose-post.md) covers shared post text, account selection, TikTok settings, YouTube title derivation, and validation.
+- [Review publication history](./publication-history.md) covers the authenticated home, bounded organization history, status presentation, refresh behavior, and composer navigation.
 - [Publish and recover results](./publish-and-results.md) covers upload, per-account submission, duplicate prevention, status reconciliation, and starting a new post.

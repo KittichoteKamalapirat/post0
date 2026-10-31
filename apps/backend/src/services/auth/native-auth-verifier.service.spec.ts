@@ -34,8 +34,15 @@ describe('NativeAuthVerifierService', () => {
     await expect(
       service.verify({ provider: 'GOOGLE', identityToken: 'signed-google-jwt' })
     ).resolves.toEqual({
-      id: 'google-user',
-      email: 'person@example.com',
+      provider: 'GOOGLE',
+      namespace: 'https://accounts.google.com',
+      subject: 'google-user',
+      email: {
+        address: 'person@example.com',
+        verified: true,
+        authority: 'non-authoritative',
+        delivery: 'direct',
+      },
     });
     expect(verifyIdToken).toHaveBeenCalledWith({
       idToken: 'signed-google-jwt',
@@ -71,7 +78,47 @@ describe('NativeAuthVerifierService', () => {
     });
   });
 
-  it('rejects a Google identity without a verified email', async () => {
+  it.each([
+    {
+      email: 'person@gmail.com',
+      hostedDomain: undefined,
+      authority: 'authoritative',
+    },
+    {
+      email: 'person@workspace.example',
+      hostedDomain: 'workspace.example',
+      authority: 'authoritative',
+    },
+    {
+      email: 'person@workspace.example',
+      hostedDomain: 'different.example',
+      authority: 'non-authoritative',
+    },
+  ])(
+    'classifies native Google email evidence for $email and $hostedDomain',
+    async ({ email, hostedDomain, authority }) => {
+      const service = new NativeAuthVerifierService();
+      jest
+        .spyOn((service as any).googleClient, 'verifyIdToken')
+        .mockResolvedValue({
+          getPayload: () => ({
+            sub: 'google-user',
+            email,
+            email_verified: true,
+            hd: hostedDomain,
+          }),
+        });
+
+      await expect(
+        service.verify({
+          provider: 'GOOGLE',
+          identityToken: 'signed-google-jwt',
+        })
+      ).resolves.toMatchObject({ email: { authority } });
+    }
+  );
+
+  it('preserves an unverified Google email as non-authoritative evidence', async () => {
     const service = new NativeAuthVerifierService();
     jest
       .spyOn((service as any).googleClient, 'verifyIdToken')
@@ -85,7 +132,10 @@ describe('NativeAuthVerifierService', () => {
 
     await expect(
       service.verify({ provider: 'GOOGLE', identityToken: 'signed-google-jwt' })
-    ).rejects.toThrow('Invalid native identity token');
+    ).resolves.toMatchObject({
+      subject: 'google-user',
+      email: { authority: 'non-authoritative' },
+    });
   });
 
   it('verifies Apple signature, issuer, audience, expiry, and hashed nonce', async () => {
@@ -127,8 +177,15 @@ describe('NativeAuthVerifierService', () => {
         nonce,
       })
     ).resolves.toEqual({
-      id: 'apple-user',
-      email: 'private@privaterelay.appleid.com',
+      provider: 'APPLE',
+      namespace: 'https://appleid.apple.com',
+      subject: 'apple-user',
+      email: {
+        address: 'private@privaterelay.appleid.com',
+        verified: true,
+        authority: 'authoritative',
+        delivery: 'relay',
+      },
     });
   });
 

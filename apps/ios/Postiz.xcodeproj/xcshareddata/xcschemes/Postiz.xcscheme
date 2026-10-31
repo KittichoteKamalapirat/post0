@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "2765A4F561B18E758A17A2478D87D458"
+               BlueprintIdentifier = "8B22AE3709DB2F0D18525BF287794A25"
                BuildableName = "Post0.app"
                BlueprintName = "Postiz"
                ReferencedContainer = "container:Postiz.xcodeproj">
@@ -27,12 +27,21 @@
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES">
+      <MacroExpansion>
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "8B22AE3709DB2F0D18525BF287794A25"
+            BuildableName = "Post0.app"
+            BlueprintName = "Postiz"
+            ReferencedContainer = "container:Postiz.xcodeproj">
+         </BuildableReference>
+      </MacroExpansion>
       <Testables>
          <TestableReference
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "69174E9AC09D1F3FE111071BE958AACE"
+               BlueprintIdentifier = "47B951714D3D00AA4ED7009CB5A2C4A9"
                BuildableName = "PostizTests.xctest"
                BlueprintName = "PostizTests"
                ReferencedContainer = "container:Postiz.xcodeproj">
@@ -64,7 +73,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "2765A4F561B18E758A17A2478D87D458"
+            BlueprintIdentifier = "8B22AE3709DB2F0D18525BF287794A25"
             BuildableName = "Post0.app"
             BlueprintName = "Postiz"
             ReferencedContainer = "container:Postiz.xcodeproj">
@@ -81,7 +90,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "2765A4F561B18E758A17A2478D87D458"
+            BlueprintIdentifier = "8B22AE3709DB2F0D18525BF287794A25"
             BuildableName = "Post0.app"
             BlueprintName = "Postiz"
             ReferencedContainer = "container:Postiz.xcodeproj">

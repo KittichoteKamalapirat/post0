@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "theme-preview-backend",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/frontend/scripts/theme-preview/fixture-backend.mjs"],
+      "port": 3000
+    },
+    {
+      "name": "theme-preview-frontend",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "FRONTEND_URL=http://localhost:4200",
+        "NEXT_PUBLIC_BACKEND_URL=http://localhost:3000",
+        "BACKEND_INTERNAL_URL=http://localhost:3000",
+        "STORAGE_PROVIDER=local",
+        "IS_GENERAL=true",
+        "NOT_SECURED=true",
+        "node_modules/.bin/next",
+        "dev",
+        "apps/frontend",
+        "-p",
+        "4200"
+      ],
+      "port": 4200
+    }
+  ]
+}

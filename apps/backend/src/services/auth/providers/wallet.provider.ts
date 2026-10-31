@@ -6,6 +6,7 @@ import { randomBytes } from 'crypto';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import bs58 from 'bs58';
 import nacl from 'tweetnacl';
+import { AUTH_IDENTITY_NAMESPACES } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 function hexToUint8Array(hex) {
   if (hex.startsWith('0x')) {
@@ -73,8 +74,8 @@ export class WalletProvider extends AuthProviderAbstract {
   async getUser(providerToken: string) {
     if ((await this.getToken(providerToken)) === '') {
       return {
-        id: '',
-        email: '',
+        namespace: AUTH_IDENTITY_NAMESPACES.WALLET,
+        subject: '',
       };
     }
 
@@ -83,8 +84,14 @@ export class WalletProvider extends AuthProviderAbstract {
     );
 
     return {
-      id: String(`wallet_${publicKey}`),
-      email: String(`wallet_${publicKey}`),
+      namespace: AUTH_IDENTITY_NAMESPACES.WALLET,
+      subject: String(`wallet_${publicKey}`),
+      email: {
+        address: String(`wallet_${publicKey}`),
+        verified: false,
+        authority: 'non-authoritative' as const,
+        delivery: 'none' as const,
+      },
     };
   }
 }

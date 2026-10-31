@@ -7,6 +7,7 @@ import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/in
 import dayjs from 'dayjs';
 import { WebhooksService } from '@gitroom/nestjs-libraries/database/prisma/webhooks/webhooks.service';
 import { AuthorizationActions, Sections } from './permission.exception.class';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 
 export type AppAbility = Ability<[AuthorizationActions, Sections]>;
 
@@ -16,7 +17,8 @@ export class PermissionsService {
     private _subscriptionService: SubscriptionService,
     private _postsService: PostsService,
     private _integrationService: IntegrationService,
-    private _webhooksService: WebhooksService
+    private _webhooksService: WebhooksService,
+    private _organizationService: OrganizationService
   ) {}
   async getPackageOptions(orgId: string) {
     const subscription =
@@ -47,9 +49,11 @@ export class PermissionsService {
       Ability<[AuthorizationActions, Sections]>
     >(Ability as AbilityClass<AppAbility>);
 
+    const isPost0Guest = (await this._organizationService.getOrgById(orgId))?.post0Guest === true;
+
     if (
       requestedPermission.length === 0 ||
-      !process.env.STRIPE_PUBLISHABLE_KEY
+      (!process.env.STRIPE_PUBLISHABLE_KEY && !isPost0Guest)
     ) {
       for (const [action, section] of requestedPermission) {
         can(action, section);
@@ -83,6 +87,11 @@ export class PermissionsService {
         const totalChannels = (
           await this._integrationService.getIntegrationsList(orgId)
         ).filter((f) => !f.refreshNeeded).length;
+
+        if (isPost0Guest) {
+          if (totalChannels < 3) can(action, section);
+          continue;
+        }
 
         if (
           (options.channel && options.channel > totalChannels) ||

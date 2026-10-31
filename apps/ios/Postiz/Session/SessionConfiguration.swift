@@ -39,6 +39,22 @@ struct SessionConfiguration: Equatable {
         apiBaseURL.appendingPathComponent(path.trimmingCharacters(in: CharacterSet(charactersIn: "/")))
     }
 
+    func providerAuthorizationURL(for provider: Provider) throws -> URL {
+        let endpoint = apiURL(path: "integrations/social/\(provider.integrationIdentifier)")
+        guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
+            throw SessionError.invalidConfiguration
+        }
+        components.queryItems = [
+            URLQueryItem(name: "redirectUrl", value: "post0://integrations"),
+            URLQueryItem(name: "onboarding", value: "true")
+        ]
+        guard let url = components.url else { throw SessionError.invalidConfiguration }
+        return url
+    }
+
+    var privacyPolicyURL: URL { frontendOriginURL(path: "privacy") }
+    var termsOfServiceURL: URL { frontendOriginURL(path: "terms") }
+
     func trustsFrontend(_ url: URL) -> Bool { Self.sameOrigin(url, frontendBaseURL) }
 
     func trustsAPI(_ url: URL) -> Bool {
@@ -69,6 +85,18 @@ struct SessionConfiguration: Equatable {
         guard url.user == nil, url.password == nil else { return false }
         func port(_ value: URL) -> Int { value.port ?? (value.scheme == "https" ? 443 : 80) }
         return url.scheme == base.scheme && url.host?.lowercased() == base.host?.lowercased() && port(url) == port(base)
+    }
+
+    private func frontendOriginURL(path: String) -> URL {
+        var components = URLComponents()
+        components.scheme = frontendBaseURL.scheme
+        components.host = frontendBaseURL.host
+        components.port = frontendBaseURL.port
+        components.path = path.isEmpty ? "/" : "/" + path
+        guard let url = components.url else {
+            preconditionFailure("Validated frontend origin could not form a URL")
+        }
+        return url
     }
 }
 

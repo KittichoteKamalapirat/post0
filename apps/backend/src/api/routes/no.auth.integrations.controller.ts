@@ -209,6 +209,14 @@ export class NoAuthIntegrationsController {
       throw new HttpException('', 412);
     }
 
+    if (org.post0Guest) {
+      const channels = (await this._integrationService.getIntegrationsList(org.id))
+        .filter((channel) => !channel.deletedAt);
+      if (!channels.some((channel) => channel.internalId === String(id)) && channels.length >= 3) {
+        throw new HttpException('Guest workspaces can connect three channels.', 403);
+      }
+    }
+
     const createUpdate =
       await this._integrationService.createOrUpdateIntegration(
         additionalSettings,
