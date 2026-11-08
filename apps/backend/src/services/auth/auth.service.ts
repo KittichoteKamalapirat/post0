@@ -1,0 +1,433 @@
+import { Injectable } from '@nestjs/common';
+import { Provider, User } from '@prisma/client';
+import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
+import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
+import { AuthService as AuthChecker } from '@gitroom/helpers/auth/auth.service';
+import { AuthProviderManager } from '@gitroom/backend/services/auth/providers/providers.manager';
+import dayjs from 'dayjs';
+import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
+import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
+import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
+import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
+import { NativeAuthVerifierService } from '@gitroom/backend/services/auth/native-auth-verifier.service';
+import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
+import { AuthIdentityService } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
+import {
+  ExternalAccountCreation,
+  ExternalIdentity,
+  ExternalIdentityProvider,
+  normalizeEmail,
+} from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private _userService: UsersService,
+    private _organizationService: OrganizationService,
+    private _notificationService: NotificationService,
+    private _emailService: EmailService,
+    private _providerManager: AuthProviderManager,
+    private _nativeAuthVerifier: NativeAuthVerifierService,
+    private _authIdentityService: AuthIdentityService
+  ) {}
+  async canRegister(provider: string) {
+    if (
+      process.env.DISABLE_REGISTRATION !== 'true' ||
+      provider === Provider.GENERIC
+    ) {
+      return true;
+    }
+
+    return (await this._organizationService.getCount()) === 0;
+  }
+
+  async routeAuth(
+    provider: Provider,
+    body: CreateOrgUserDto | LoginUserDto,
+    ip: string,
+    userAgent: string,
+    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string },
+    guestUserId?: string
+  ) {
+    if (provider === Provider.LOCAL) {
+      const email = normalizeEmail(body.email);
+      if (process.env.DISALLOW_PLUS && email.includes('+')) {
+        throw new Error('Email with plus sign is not allowed');
+      }
+      body.email = email;
+      const user = await this._userService.getUserByEmail(email);
+      if (body instanceof CreateOrgUserDto) {
+        if (user) {
+          throw new Error('Email already exists');
+        }
+
+        if (!(await this.canRegister(provider))) {
+          throw new Error('Registration is disabled');
+        }
+
+        const create = guestUserId
+          ? null
+          : await this._organizationService.createLocalOrganizationAndUser(
+              body, ip, userAgent
+            );
+        const guestRegistration = guestUserId
+          ? await this._authIdentityService.registerGuestLocal(
+              guestUserId, email, AuthChecker.hashPassword(body.password),
+              !this._emailService.hasProvider()
+            )
+          : null;
+        const registeredUser = guestRegistration?.user ?? create!.users[0].user;
+
+        const addedOrg =
+          addToOrg && typeof addToOrg !== 'boolean'
+            ? await this._organizationService.addUserToOrg(
+              registeredUser.id,
+                addToOrg.id,
+                addToOrg.orgId,
+                addToOrg.role
+              )
+            : false;
+
+        const obj = {
+          addedOrg,
+          jwt: await this.jwt(registeredUser),
+          created: true,
+          organizationId: guestRegistration?.organizationId,
+        };
+        await this._emailService.sendEmail(
+          body.email,
+          'Activate your account',
+          `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${obj.jwt}">here</a> to activate your account`,
+          'top'
+        );
+        return obj;
+      }
+
+      if (
+        !user?.password ||
+        !AuthChecker.comparePassword(body.password, user.password)
+      ) {
+        throw new Error('Invalid user name or password');
+      }
+
+      if (!user.activated) {
+        throw new Error('User is not activated');
+      }
+
+      const claimedOrganizationId = guestUserId
+        ? await this._authIdentityService.claimGuestForUser(guestUserId, user.id)
+        : undefined;
+      return { addedOrg: false, jwt: await this.jwt(user), created: false,
+        organizationId: claimedOrganizationId };
+    }
+
+    const resolved = await this.loginOrRegisterProvider(
+      provider,
+      body as CreateOrgUserDto,
+      ip,
+      userAgent
+    );
+
+    const claimedOrganizationId = guestUserId
+      ? await this._authIdentityService.claimGuestForUser(guestUserId, resolved.user.id)
+      : undefined;
+
+    const addedOrg =
+      addToOrg && typeof addToOrg !== 'boolean'
+        ? await this._organizationService.addUserToOrg(
+            resolved.user.id,
+            addToOrg.id,
+            addToOrg.orgId,
+            addToOrg.role
+          )
+        : false;
+    return {
+      addedOrg,
+      jwt: await this.jwt(resolved.user),
+      created: resolved.created,
+      organizationId: claimedOrganizationId,
+    };
+  }
+
+  async routeNativeAuth(body: NativeAuthDto, ip: string, userAgent: string, guestUserId?: string) {
+    const identity = await this._nativeAuthVerifier.verify(body);
+    const resolved = guestUserId
+      ? await this._authIdentityService.claimGuest(identity, guestUserId)
+      : await this.resolveExternalIdentity(identity, {
+          company: 'My workspace',
+          ip,
+          userAgent,
+        });
+
+    if (resolved.created && identity.email) {
+      await NewsletterService.register(identity.email.address);
+    }
+
+    return { jwt: await this.jwt(resolved.user, true), created: resolved.created,
+      organizationId: resolved.organizationId };
+  }
+
+  async createPost0Guest(ip: string, userAgent: string) {
+    const guest = await this._organizationService.createPost0Guest(ip, userAgent);
+    return { jwt: await this.jwt(guest.users[0].user, true) };
+  }
+
+  async getPost0GuestFromCookie(cookie?: string): Promise<string | undefined> {
+    if (!cookie) return undefined;
+    try {
+      const payload = AuthChecker.verifyJWT(cookie) as { id?: string; post0Native?: boolean } | null;
+      if (!payload?.id || !payload.post0Native) return undefined;
+      const user = await this._userService.getUserById(payload.id);
+      return user?.post0Guest ? user.id : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  public getOrgFromCookie(cookie?: string) {
+    if (!cookie) {
+      return false;
+    }
+
+    try {
+      const getOrg: any = AuthChecker.verifyJWT(cookie);
+      if (dayjs(getOrg.timeLimit).isBefore(dayjs())) {
+        return false;
+      }
+
+      return getOrg as {
+        email: string;
+        role: 'USER' | 'ADMIN';
+        orgId: string;
+        id: string;
+      };
+    } catch (err) {
+      return false;
+    }
+  }
+
+  private async loginOrRegisterProvider(
+    provider: Provider,
+    body: CreateOrgUserDto,
+    ip: string,
+    userAgent: string
+  ) {
+    const providerInstance = this._providerManager.getProvider(provider);
+    const providerUser = await providerInstance.getUser(body.providerToken);
+
+    if (!providerUser) {
+      throw new Error('Invalid provider token');
+    }
+
+    const identity: ExternalIdentity = {
+      ...providerUser,
+      provider: provider as ExternalIdentityProvider,
+    };
+    const resolved = await this.resolveExternalIdentity(
+      identity,
+      body.company
+        ? {
+            company: body.company,
+            ip,
+            userAgent,
+          }
+        : undefined
+    );
+
+    if (resolved.created) {
+      const email = identity.email?.address || '';
+      this._track('register', email, body.datafast_visitor_id).catch(
+        (err) => {}
+      );
+      if (email) {
+        await NewsletterService.register(email);
+      }
+
+      try {
+        if (providerInstance?.postRegistration) {
+          await providerInstance.postRegistration(
+            body.providerToken,
+            resolved.organizationId!
+          );
+        }
+      } catch (err) {}
+    }
+
+    return resolved;
+  }
+
+  private async resolveExternalIdentity(
+    identity: ExternalIdentity,
+    creation?: ExternalAccountCreation
+  ) {
+    let resolution = await this._authIdentityService.resolve(identity);
+
+    if (resolution.outcome === 'proofRequired') {
+      throw new Error('Account ownership proof is required');
+    }
+
+    if (resolution.outcome === 'registrationRequired') {
+      if (!creation) {
+        throw new Error('Registration is required');
+      }
+      if (!(await this.canRegister(identity.provider))) {
+        throw new Error('Registration is disabled');
+      }
+      resolution = await this._authIdentityService.resolve(identity, creation);
+    }
+
+    if (
+      resolution.outcome === 'registrationRequired' ||
+      resolution.outcome === 'proofRequired'
+    ) {
+      throw new Error('Unable to resolve external identity');
+    }
+
+    return {
+      user: resolution.user,
+      created: resolution.outcome === 'created',
+      organizationId:
+        resolution.outcome === 'created'
+          ? resolution.organizationId
+          : undefined,
+    };
+  }
+
+  private async _track(
+    name: string,
+    email: string,
+    datafast_visitor_id: string
+  ) {
+    if (email && datafast_visitor_id && process.env.DATAFAST_API_KEY) {
+      try {
+        await fetch('https://datafa.st/api/v1/goals', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${process.env.DATAFAST_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            datafast_visitor_id: datafast_visitor_id,
+            name: name,
+            metadata: {
+              email,
+            },
+          }),
+        });
+      } catch (err) {}
+    }
+  }
+
+  async forgot(email: string) {
+    const user = await this._userService.getUserByEmail(normalizeEmail(email));
+    if (!user?.password) {
+      return false;
+    }
+
+    const resetValues = AuthChecker.signJWT({
+      id: user.id,
+      expires: dayjs().add(20, 'minutes').format('YYYY-MM-DD HH:mm:ss'),
+    });
+
+    await this._notificationService.sendEmail(
+      user.email,
+      'Reset your password',
+      `You have requested to reset your passsord. <br />Click <a href="${process.env.FRONTEND_URL}/auth/forgot/${resetValues}">here</a> to reset your password<br />The link will expire in 20 minutes`
+    );
+  }
+
+  forgotReturn(body: ForgotReturnPasswordDto) {
+    const user = AuthChecker.verifyJWT(body.token) as {
+      id: string;
+      expires: string;
+    };
+    if (dayjs(user.expires).isBefore(dayjs())) {
+      return false;
+    }
+
+    return this._userService.updatePassword(user.id, body.password);
+  }
+
+  async activate(code: string, tracking: string) {
+    const user = AuthChecker.verifyJWT(code) as {
+      id: string;
+      activated: boolean;
+      email: string;
+    };
+    if (user.id && !user.activated) {
+      user.email = normalizeEmail(user.email);
+      const getUserAgain = await this._userService.getUserByEmail(user.email);
+      if (getUserAgain.activated) {
+        return false;
+      }
+      await this._userService.activateUser(user.id);
+      user.activated = true;
+      this._track('register', user.email, tracking).catch((err) => {});
+      await NewsletterService.register(user.email);
+      return this.jwt(user as any);
+    }
+
+    return false;
+  }
+
+  async resendActivationEmail(email: string) {
+    const user = await this._userService.getUserByEmail(normalizeEmail(email));
+
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    if (user.activated) {
+      throw new Error('Account is already activated');
+    }
+
+    const jwt = await this.jwt(user);
+
+    await this._emailService.sendEmail(
+      user.email,
+      'Activate your account',
+      `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${jwt}">here</a> to activate your account`,
+      'top'
+    );
+
+    return true;
+  }
+
+  oauthLink(provider: string, query?: any) {
+    const providerInstance = this._providerManager.getProvider(provider);
+    return providerInstance.generateLink(query);
+  }
+
+  async checkExists(provider: string, code: string, redirectUri?: string) {
+    const providerInstance = this._providerManager.getProvider(provider);
+    const token = await providerInstance.getToken(code, redirectUri);
+    const user = await providerInstance.getUser(token);
+    if (!user) {
+      throw new Error('Invalid user');
+    }
+    const resolution = await this._authIdentityService.resolve({
+      ...user,
+      provider: provider as ExternalIdentityProvider,
+    });
+    if (
+      resolution.outcome === 'authenticated' ||
+      resolution.outcome === 'linked'
+    ) {
+      return { jwt: await this.jwt(resolution.user) };
+    }
+    if (resolution.outcome === 'proofRequired') {
+      throw new Error('Account ownership proof is required');
+    }
+
+    return { token };
+  }
+
+  private async jwt(user: User, post0Native = false) {
+    if (user.password) {
+      delete user.password;
+    }
+    return AuthChecker.signJWT({ ...user, ...(post0Native ? { post0Native: true } : {}) });
+  }
+}

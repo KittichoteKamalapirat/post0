@@ -1,0 +1,96 @@
+import Link from 'next/link';
+import type { Metadata } from 'next';
+import {
+  Post0SiteFooter,
+  Post0SiteHeader,
+} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
+import {
+  post0BlogPublishedOn,
+  post0LiveBlogPosts,
+} from '@gitroom/frontend/components/post0-site/blog/post0-blog';
+import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
+import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = post0PageMetadata({
+  title: 'Post0 Blog: Short Video Tips for TikTok, Reels and Shorts',
+  description:
+    'Answers for creators who post short video to TikTok, Instagram Reels and YouTube Shorts: lengths, sizes, scheduling, captions and growth.',
+  path: '/blog',
+});
+
+// Evergreen pages shown under the posts, so the blog never looks empty.
+const startHere = [
+  ...POST0_GUIDES.map((guide) => ({
+    href: `/guides/${guide.slug}`,
+    label: 'Guide',
+    title: guide.title,
+  })),
+  {
+    href: '/tools/video-spec-checker',
+    label: 'Free tool',
+    title: 'Check if your video fits TikTok, Reels and Shorts',
+  },
+  {
+    href: '/compare',
+    label: 'Compare',
+    title: 'Post0 vs Post Bridge, Buffer and Repurpose.io',
+  },
+];
+
+export default function Post0BlogIndex() {
+  const posts = post0LiveBlogPosts();
+  return (
+    <main className="flex min-h-screen flex-col bg-[#fbfaf7] text-[#151515]">
+      <Post0SiteHeader />
+      <section className="flex-1 px-6 pb-20 pt-10 md:px-12">
+        <div className="mx-auto max-w-3xl">
+          <h1 className="text-4xl font-bold leading-tight md:text-5xl">Blog</h1>
+          <p className="mt-6 text-lg leading-8 text-[#625f58]">
+            Short answers to the questions creators ask about TikTok, Instagram
+            Reels and YouTube Shorts. New posts every Monday, Wednesday and
+            Friday.
+          </p>
+
+          {posts.length > 0 && (
+            <div className="mt-10 grid gap-4">
+              {posts.map((post) => (
+                <Link
+                  key={post.slug}
+                  href={`/blog/${post.slug}`}
+                  className="rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm hover:border-[#151515]"
+                >
+                  <p className="text-sm text-[#78716c]">
+                    <time dateTime={post0BlogPublishedOn(post)}>
+                      {post0BlogPublishedOn(post)}
+                    </time>
+                  </p>
+                  <h2 className="mt-1 text-xl font-semibold">{post.title}</h2>
+                  <p className="mt-2 leading-7 text-[#625f58]">{post.answer}</p>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          <h2 className="mt-14 text-2xl font-bold">Start here</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
+            {startHere.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded-[8px] border border-[#e5dfd5] bg-white p-5 hover:border-[#151515]"
+              >
+                <p className="text-xs font-semibold uppercase text-[#78716c]">
+                  {item.label}
+                </p>
+                <p className="mt-1 font-semibold leading-6">{item.title}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+      <Post0SiteFooter />
+    </main>
+  );
+}

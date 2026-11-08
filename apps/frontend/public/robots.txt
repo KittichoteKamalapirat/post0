@@ -1,0 +1,6 @@
+# Third-party app reviewers must be able to validate the public app pages.
+# Keep the website, privacy policy, and terms accessible to their crawlers.
+User-agent: *
+Allow: /
+
+Sitemap: https://post0.ai/sitemap.xml
