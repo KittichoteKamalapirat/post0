@@ -7,16 +7,17 @@ given read-only access to pull the image.
 ## Deployment flow
 
 1. A push to `main` starts `.github/workflows/build-containers.yml`.
-2. GitHub Actions builds the `amd64` and `arm64` images and publishes the
-   multi-architecture manifest as `ghcr.io/opunsosu/postiz-app:latest`.
+2. GitHub Actions builds the `amd64` image from the private
+   `KittichoteKamalapirat/post0` repository and publishes it as
+   `ghcr.io/kittichotekamalapirat/post0:latest` (plus a short-SHA tag).
 3. When `RAILWAY_TOKEN` is valid, the workflow's `redeploy-railway` job asks
    Railway to redeploy the Postiz service.
 4. Railway authenticates to GHCR with its saved registry credential and pulls
    the new private image.
 
-Do not change the Railway source back to
-`ghcr.io/kittichotekamalapirat/postiz-app:latest`. That is the previous image
-location and will deploy stale application code.
+Do not point the Railway source at `ghcr.io/opunsosu/postiz-app:latest` or
+`ghcr.io/kittichotekamalapirat/postiz-app:latest`. Those are previous image
+locations and will deploy stale application code.
 
 ## Current configuration
 
@@ -28,36 +29,33 @@ The repository uses these Actions settings:
   project and environment.
 - Variable `RAILWAY_SERVICE_NAME`: the Railway service name used by
   `railway redeploy`.
-- Secret `GHCR_TOKEN`: optional. The workflow falls back to `github.token` for
-  publishing when this secret is absent.
+- No publishing secret is needed. The workflow pushes with `github.token`
+  (`packages: write`). The redeploy job is skipped with a notice when
+  `RAILWAY_TOKEN` or `RAILWAY_SERVICE_NAME` is absent.
 
 Never commit any of these values to the repository or paste them into an issue,
 pull request, build log, or runbook.
 
-As of October 22, 2026, Railway has invalidated the saved `RAILWAY_TOKEN` and
-the automatic redeploy job fails authentication. Rotate that project token and
-verify a push-triggered deployment before treating the workflow as automatic.
-Until then, wait for the image build to finish and use Railway's **Redeploy
-source image** action.
+As of November 8, 2026, the new repository has no `RAILWAY_TOKEN` or
+`RAILWAY_SERVICE_NAME`. Until they are added, wait for the image build to
+finish and use Railway's **Redeploy source image** action.
 
 ### Railway
 
 Open the production Postiz service, then go to **Settings → Source**.
 
-- Source image: `ghcr.io/opunsosu/postiz-app:latest`
+- Source image: `ghcr.io/kittichotekamalapirat/post0:latest`
 - Registry credentials: a GitHub personal access token (classic) with only the
   `read:packages` scope
 
-The current registry token is named
-`Railway GHCR read-only - Postiz production` and has no configured expiration.
 A classic `read:packages` token is read-only, but it can read private packages
-accessible to the `opunsosu` account. It is not limited to one package. GitHub
+accessible to the `KittichoteKamalapirat` account. It is not limited to one package. GitHub
 or Railway can still invalidate the token, so a failed registry pull can require
 rotation.
 
 ## Configure or rotate the registry credential
 
-Perform these steps while signed in to the `opunsosu` GitHub account:
+Perform these steps while signed in to the `KittichoteKamalapirat` GitHub account:
 
 1. Open **GitHub Settings → Developer settings → Personal access tokens →
    Tokens (classic)**.
@@ -66,7 +64,7 @@ Perform these steps while signed in to the `opunsosu` GitHub account:
 3. In Railway, open **Postiz → Settings → Source → Registry Credentials**.
 4. Add or replace the value in **GitHub Access Token**, then save it.
 5. Apply the staged Railway changes and deploy.
-6. Wait until the new `ghcr.io/opunsosu/postiz-app:latest` deployment is marked
+6. Wait until the new `ghcr.io/kittichotekamalapirat/post0:latest` deployment is marked
    **Active** and **Deployment successful**.
 7. After the new credential is proven to work, revoke the old GitHub token.
 
@@ -77,7 +75,7 @@ policy changes.
 ## Verification
 
 Check the Railway deployment history first. The newest active deployment must
-reference `ghcr.io/opunsosu/postiz-app:latest`. This proves deployment health,
+reference `ghcr.io/kittichotekamalapirat/post0:latest`. This proves deployment health,
 not release identity, because `latest` is mutable.
 
 Verify release identity with an immutable image digest, a commit identifier, or
@@ -111,10 +109,10 @@ private image, please make sure your credentials are valid.
 
 Check, in order:
 
-1. The source image uses the `opunsosu` owner and the `latest` tag.
+1. The source image is `ghcr.io/kittichotekamalapirat/post0:latest`.
 2. Registry Credentials contains a valid GitHub token.
 3. The token has `read:packages`.
-4. The token owner can access the private `opunsosu/postiz-app` package.
+4. The token owner can access the private `kittichotekamalapirat/post0` package.
 5. The GitHub Actions container build completed and published the manifest.
 
 Railway keeps the last successful deployment online when a replacement cannot

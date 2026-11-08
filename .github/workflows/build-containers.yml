@@ -14,14 +14,17 @@ permissions:
   packages: write
 
 env:
-  IMAGE_NAME: ghcr.io/opunsosu/postiz-app
+  # GHCR names must be lowercase. Railway pulls this image.
+  IMAGE_NAME: ghcr.io/kittichotekamalapirat/post0
 
 jobs:
-  build-containers-common:
+  build-container:
+    # Railway runs amd64 only, so a single-arch image saves private-repo minutes.
     runs-on: ubuntu-latest
-    outputs:
-      containerver: ${{ steps.getcontainerver.outputs.containerver }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Get Container Version
         id: getcontainerver
         run: |
@@ -31,22 +34,6 @@ jobs:
             echo "containerver=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
           fi
 
-  build-containers:
-    needs: build-containers-common
-    strategy:
-      matrix:
-        include:
-          - runnertags: ubuntu-latest
-            arch: amd64
-          - runnertags: ubuntu-24.04-arm
-            arch: arm64
-    runs-on: ${{ matrix.runnertags }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -55,71 +42,36 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN || github.token }}
+          password: ${{ github.token }}
 
       - name: Build and Push Image
         env:
-          CONTAINERVER: ${{ needs.build-containers-common.outputs.containerver }}
+          CONTAINERVER: ${{ steps.getcontainerver.outputs.containerver }}
           NEXT_PUBLIC_VERSION: ${{ github.ref_name }}
         run: |
-          docker buildx build --platform linux/${{ matrix.arch }} \
+          TAGS="-t ${{ env.IMAGE_NAME }}:${CONTAINERVER}"
+          # Keep manual branch builds isolated from the production image tag.
+          if [[ "${{ github.ref }}" == "refs/heads/main" || "${{ github.ref_type }}" == "tag" ]]; then
+            TAGS="$TAGS -t ${{ env.IMAGE_NAME }}:latest"
+          fi
+          docker buildx build --platform linux/amd64 \
             -f Dockerfile.dev \
-            -t ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-${{ matrix.arch }} \
-            --build-arg NEXT_PUBLIC_VERSION=${{ env.NEXT_PUBLIC_VERSION }} \
+            $TAGS \
+            --build-arg NEXT_PUBLIC_VERSION=${NEXT_PUBLIC_VERSION} \
             --build-arg IMAGE_SOURCE=${{ github.server_url }}/${{ github.repository }} \
             --build-arg IMAGE_REVISION=${{ github.sha }} \
             --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
             --label org.opencontainers.image.revision=${{ github.sha }} \
             --pull \
-            --no-cache \
             --provenance=false --sbom=false \
-            --output "type=registry,name=${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-${{ matrix.arch }}" .
+            --push .
 
-  build-container-manifest:
-    needs: [build-containers, build-containers-common]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Login to ghcr
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN || github.token }}
-
-      - name: Create Docker Manifest
-        env:
-          CONTAINERVER: ${{ needs.build-containers-common.outputs.containerver }}
+      - name: Verify Image
         run: |
-          # Verify the architecture images
-          echo "Verifying AMD64 image:"
-          docker buildx imagetools inspect ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-amd64
-          
-          echo "Verifying ARM64 image:"
-          docker buildx imagetools inspect ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-arm64
-          
-          # Create and push the version-specific manifest
-          docker buildx imagetools create \
-            -t ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }} \
-            ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-amd64 \
-            ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-arm64
-
-          # Keep manual branch builds isolated from the production image tag.
-          if [[ "${{ github.ref }}" != "refs/heads/main" && "${{ github.ref_type }}" != "tag" ]]; then
-            exit 0
-          fi
-
-          # Create and push the latest manifest
-          docker buildx imagetools create \
-            -t ${{ env.IMAGE_NAME }}:latest \
-            ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-amd64 \
-            ${{ env.IMAGE_NAME }}:${{ env.CONTAINERVER }}-arm64
-
-      - name: Verify Manifest
-        run: |
-          docker buildx imagetools inspect ${{ env.IMAGE_NAME }}:latest
+          docker buildx imagetools inspect ${{ env.IMAGE_NAME }}:${{ steps.getcontainerver.outputs.containerver }}
 
   redeploy-railway:
-    needs: build-container-manifest
+    needs: build-container
     runs-on: ubuntu-latest
     # Only auto-deploy real pushes to main / tags, not manual re-runs of old shas
     if: github.event_name == 'push'
@@ -132,5 +84,9 @@ jobs:
           # Service name as shown in the Railway dashboard.
           RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE_NAME }}
         run: |
+          if [[ -z "$RAILWAY_TOKEN" || -z "$RAILWAY_SERVICE" ]]; then
+            echo "::notice::RAILWAY_TOKEN or RAILWAY_SERVICE_NAME is not set; redeploy the source image in Railway."
+            exit 0
+          fi
           npm i -g @railway/cli
           railway redeploy --service "$RAILWAY_SERVICE" --yes
