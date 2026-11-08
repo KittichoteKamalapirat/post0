@@ -28,6 +28,6 @@ TikTok does not allow branded content with `SELF_ONLY`. When `SELF_ONLY` is sele
 
 ## Production container deployment
 
-The production Postiz service on Railway pulls the private image `ghcr.io/opunsosu/postiz-app:latest`. Railway needs a GitHub Container Registry credential with `read:packages`. Store the credential only in Railway or another secret store. Follow `docs/operations/railway-ghcr.md` when configuring or rotating it.
+The production Postiz service on Railway pulls the private image `ghcr.io/kittichotekamalapirat/post0:latest`. Railway needs a GitHub Container Registry credential with `read:packages`. Store the credential only in Railway or another secret store. Follow `docs/operations/railway-ghcr.md` when configuring or rotating it.
 
 Verify deployment health in both places. Railway must report the new deployment as `ACTIVE`, and `https://post0.ai` must return a successful HTTP response. Verify release identity with an immutable image digest, a commit identifier, or behavior introduced by that release. A successful container-image build does not prove that production updated.
