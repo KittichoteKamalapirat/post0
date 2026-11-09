@@ -131,4 +131,13 @@ export default withProvider<FacebookDto>({
   CustomPreviewComponent: FacebookPreview,
   dto: FacebookDto,
   maximumCharacters: 63206,
+  mediaFit: (media) =>
+    media.width / media.height < 0.8
+      ? {
+          status: 'cropped',
+          frame: 4 / 5,
+          message:
+            'Taller than 4:5, so Facebook crops it in the feed. The full image shows when tapped.',
+        }
+      : { status: 'fits', message: 'Shown in full in the feed.' },
 });

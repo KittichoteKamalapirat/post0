@@ -43,6 +43,25 @@ interface CharacterCondition {
   maximumCharacters: number;
 }
 
+/**
+ * How a channel will show one media item: in full, cropped in the feed,
+ * with bars around it, as a different format (info), or rejected.
+ * `frame` is the aspect ratio (width / height) of what the feed shows.
+ */
+export interface MediaFit {
+  status: 'fits' | 'cropped' | 'bars' | 'info' | 'rejected';
+  message: string;
+  frame?: number;
+}
+
+export interface MediaFitInput {
+  width: number;
+  height: number;
+  video: boolean;
+  // seconds, only known for videos
+  duration?: number;
+}
+
 export const withProvider = function <T extends object>(params: {
   comments?: FollowUpCapability;
   postComment: PostComment;
@@ -63,6 +82,9 @@ export const withProvider = function <T extends object>(params: {
     settings: any,
     additionalSettings: any
   ) => Promise<string | true>;
+  // Post0: how this channel displays a media item, shown in the media viewer.
+  // `total` is the number of media items in the post.
+  mediaFit?: (media: MediaFitInput, total: number, settings: any) => MediaFit;
 }) {
   const {
     postComment,
@@ -405,6 +427,7 @@ export const withProvider = function <T extends object>(params: {
     postComment,
     comments,
     maximumCharacters,
+    mediaFit: params.mediaFit,
   };
 
   return Wrapped;
@@ -420,6 +443,11 @@ export const getProviderSettingsMeta = (component: unknown) => {
         postComment: PostComment;
         comments: FollowUpCapability;
         maximumCharacters?: number | ((settings: any) => number);
+        mediaFit?: (
+          media: MediaFitInput,
+          total: number,
+          settings: any
+        ) => MediaFit;
       }
     | undefined;
 };

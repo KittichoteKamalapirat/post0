@@ -146,4 +146,13 @@ export default withProvider({
     return 280;
   },
   inlineImages: (values) => values?.post_type === 'article',
+  mediaFit: (media, total) =>
+    total > 1 && !media.video
+      ? {
+          status: 'cropped',
+          frame: total === 2 ? 7 / 8 : 16 / 9,
+          message:
+            'With more than one image, X crops each one from the center in the timeline. The full image shows when tapped.',
+        }
+      : { status: 'fits', message: 'Shown in full in the timeline.' },
 });

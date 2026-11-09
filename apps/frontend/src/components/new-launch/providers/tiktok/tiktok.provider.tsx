@@ -589,4 +589,14 @@ export default withProvider({
     return true;
   },
   maximumCharacters: 2000,
+  mediaFit: (media) =>
+    Math.abs(media.width / media.height - 9 / 16) < 0.02
+      ? { status: 'fits', message: 'Fills the screen.' }
+      : {
+          status: 'bars',
+          frame: 9 / 16,
+          message: media.video
+            ? 'Not vertical, so TikTok adds black bars around the video.'
+            : 'Not 9:16, so TikTok shows the photo with empty space around it.',
+        },
 });
