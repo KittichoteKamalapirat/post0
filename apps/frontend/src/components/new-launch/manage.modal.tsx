@@ -67,7 +67,6 @@ import { Button } from '@gitroom/react/form/button';
 import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
 import { deriveFollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
 import { useClickOutside } from '@mantine/hooks';
-import { MediaPrototypeSwitcher } from '@gitroom/frontend/components/media/media.preview.prototype';
 import {
   MediaSettingsSection,
   useMediaSettingsValues,
@@ -970,7 +969,6 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
   return (
     <div className="w-full h-full flex-1 p-[40px] mobile:p-0 mobile:h-auto mobile:min-h-full flex relative">
-      <MediaPrototypeSwitcher />
       <div className="flex flex-1 min-w-0 bg-newBgColorInner rounded-[20px] mobile:rounded-none flex-col">
         <MobileTopBar
           onBack={askClose}
