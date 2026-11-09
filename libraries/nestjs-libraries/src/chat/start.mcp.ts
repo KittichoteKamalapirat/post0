@@ -8,6 +8,12 @@ import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oa
 import { runWithContext } from './async.storage';
 import { createOAuthMiddleware } from './oauth-middleware';
 import { Post0ChatGptToolsService } from './post0-chatgpt-tools.service';
+import {
+  CHATGPT_MCP_PATH,
+  DYNAMIC_MCP_PATH,
+  MCP_SCOPES,
+  mcpResourceUrl,
+} from './mcp.resources';
 const fixAcceptHeader = (req: Request) => {
   const value = 'application/json, text/event-stream';
   req.headers.accept = value;
@@ -29,6 +35,10 @@ export const startMcp = async (app: INestApplication) => {
     if (token.startsWith('pos_')) {
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization) return null;
+      // Audience binding: tokens issued for a specific MCP resource
+      // (ChatGPT app, public MCP URL) only work there. Legacy tokens
+      // without a resource keep working on /mcp and /mcp-oauth.
+      if (authorization.resource) return null;
       return authorization.organization;
     }
     return organizationService.getOrgByApiKey(token);
@@ -48,112 +58,145 @@ export const startMcp = async (app: INestApplication) => {
   const server = new MCPServer(serverConfig);
 
   const backendBase = process.env.NEXT_PUBLIC_BACKEND_URL!;
-  const backendUrl = (path: string) =>
-    new URL(
-      path.replace(/^\//, ''),
-      `${backendBase.replace(/\/$/, '')}/`
-    ).toString();
-  const chatGptPath = '/mcp-oauth-chatgpt';
-  const chatGptResource = backendUrl(chatGptPath);
-  const chatGptResourcePath = new URL(chatGptResource).pathname;
-  const chatGptProtectedResourceMetadata = new URL(
-    `/.well-known/oauth-protected-resource${chatGptResourcePath}`,
-    chatGptResource
-  ).toString();
-  const resolveChatGptAuth = async (token: string) => {
-    if (!token.startsWith('pos_')) return null;
-    const authorization = await oauthService.getOrgByOAuthToken(token);
-    if (!authorization || authorization.resource !== chatGptResource)
-      return null;
-    const scopes = new Set(
-      (authorization.scope || '').split(/\s+/).filter(Boolean)
-    );
-    if (!scopes.has('mcp:read') || !scopes.has('mcp:write')) return null;
-    return authorization.organization;
-  };
+  const tokenBackendBase = (
+    process.env.NEXT_PUBLIC_OVERRIDE_BACKEND_URL || backendBase
+  ).replace(/\/$/, '');
+
+  // Post0's own MCP tools (platform policy enforced server-side). The ChatGPT
+  // app keeps its reviewed schema; every other client gets the same tools
+  // with a plain video-link parameter instead of a ChatGPT file attachment.
   const chatGptServer = new MCPServer({
     name: 'Post0',
     version: '1.0.0',
-    tools: chatGptTools.tools(),
+    tools: chatGptTools.tools('chatgpt'),
   });
-  const chatGptOAuthMiddleware = createOAuthMiddleware({
-    oauth: {
-      resource: chatGptResource,
-      authorizationServers: [chatGptResource],
-      scopesSupported: ['mcp:read', 'mcp:write'],
-      validateToken: async (token: string) => {
-        const org = await resolveChatGptAuth(token);
-        return org
-          ? { valid: true, subject: token }
-          : {
-              valid: false,
-              error: 'invalid_token',
-              errorDescription: 'Invalid Post0 OAuth token',
-            };
+  const publicServer = new MCPServer({
+    name: 'Post0',
+    version: '1.0.0',
+    tools: chatGptTools.tools('public'),
+  });
+
+  /**
+   * Mounts one OAuth 2.1 protected MCP resource:
+   * - RFC 9728 protected-resource metadata
+   * - RFC 8414 path-based authorization-server metadata
+   * - Streamable HTTP MCP endpoint that only accepts tokens issued for this
+   *   exact resource with both MCP scopes (audience binding).
+   */
+  const mountOAuthResource = (
+    path: string,
+    registration: boolean,
+    mcpServer: MCPServer
+  ) => {
+    const resource = mcpResourceUrl(path);
+    const resourcePath = new URL(resource).pathname;
+    const protectedResourceMetadataUrl = new URL(
+      `/.well-known/oauth-protected-resource${resourcePath}`,
+      resource
+    ).toString();
+    const scopes = [...MCP_SCOPES];
+
+    const resolveResourceAuth = async (token: string) => {
+      if (!token.startsWith('pos_')) return null;
+      const authorization = await oauthService.getOrgByOAuthToken(token);
+      if (!authorization || authorization.resource !== resource) return null;
+      const granted = new Set(
+        (authorization.scope || '').split(/\s+/).filter(Boolean)
+      );
+      if (scopes.some((scope) => !granted.has(scope))) return null;
+      return authorization.organization;
+    };
+
+    const middleware = createOAuthMiddleware({
+      oauth: {
+        resource,
+        authorizationServers: [resource],
+        scopesSupported: scopes,
+        resourceName: 'Post0',
+        validateToken: async (token: string) => {
+          const org = await resolveResourceAuth(token);
+          return org
+            ? { valid: true, subject: token }
+            : {
+                valid: false,
+                error: 'invalid_token',
+                errorDescription: 'Invalid Post0 OAuth token',
+              };
+        },
       },
-    },
-    mcpPath: chatGptResourcePath,
-    resourceMetadataUrl: chatGptProtectedResourceMetadata,
-  });
+      mcpPath: resourcePath,
+      resourceMetadataUrl: protectedResourceMetadataUrl,
+    });
 
-  app.use(
-    '/.well-known/oauth-protected-resource/mcp-oauth-chatgpt',
-    async (req: Request, res: Response) => {
+    const sendMetadata = (body: object) => (req: Request, res: Response) => {
       res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       if (req.method === 'OPTIONS') return res.sendStatus(204);
-      res.json({
-        resource: chatGptResource,
-        authorization_servers: [chatGptResource],
-        scopes_supported: ['mcp:read', 'mcp:write'],
-      });
-    }
-  );
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.json(body);
+    };
 
-  app.use(
-    '/.well-known/oauth-authorization-server/mcp-oauth-chatgpt',
-    async (req: Request, res: Response) => {
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      if (req.method === 'OPTIONS') return res.sendStatus(204);
-      res.json({
-        issuer: chatGptResource,
+    app.use(
+      `/.well-known/oauth-protected-resource${path}`,
+      sendMetadata({
+        resource,
+        authorization_servers: [resource],
+        scopes_supported: scopes,
+        bearer_methods_supported: ['header'],
+        resource_name: 'Post0',
+      })
+    );
+
+    app.use(
+      `/.well-known/oauth-authorization-server${path}`,
+      sendMetadata({
+        issuer: resource,
         authorization_endpoint: `${process.env.FRONTEND_URL}/oauth/authorize`,
-        token_endpoint: new URL(
-          'oauth/token',
-          `${(
-            process.env.NEXT_PUBLIC_OVERRIDE_BACKEND_URL || backendBase
-          ).replace(/\/$/, '')}/`
-        ).toString(),
+        token_endpoint: `${tokenBackendBase}/oauth/token`,
+        ...(registration && {
+          registration_endpoint: `${tokenBackendBase}/oauth/register`,
+        }),
         response_types_supported: ['code'],
         grant_types_supported: ['authorization_code'],
-        token_endpoint_auth_methods_supported: [
-          'client_secret_basic',
-          'client_secret_post',
-        ],
+        token_endpoint_auth_methods_supported: registration
+          ? ['client_secret_basic', 'client_secret_post', 'none']
+          : ['client_secret_basic', 'client_secret_post'],
         code_challenge_methods_supported: ['S256'],
-        scopes_supported: ['mcp:read', 'mcp:write'],
-      });
-    }
-  );
+        scopes_supported: scopes,
+      })
+    );
 
-  app.use(
-    chatGptPath,
-    async (req: Request, res: Response, next: () => void) => {
+    app.use(path, async (req: Request, res: Response, next: () => void) => {
       if (req.path !== '/' && req.path !== '') return next();
-      const result = await chatGptOAuthMiddleware(
-        req,
-        res,
-        new URL(chatGptResource)
+      // Remote MCP clients running in a browser need the auth challenge and
+      // session header; credentials are bearer tokens, never cookies.
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader(
+        'Access-Control-Allow-Methods',
+        'GET, POST, DELETE, OPTIONS'
       );
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID'
+      );
+      res.setHeader(
+        'Access-Control-Expose-Headers',
+        'Mcp-Session-Id, WWW-Authenticate'
+      );
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+
+      const result = await middleware(req, res, new URL(resource));
       if (!result.proceed) return;
       const token = result.tokenValidation?.subject;
-      const auth = token ? await resolveChatGptAuth(token) : null;
+      const auth = token ? await resolveResourceAuth(token) : null;
       if (!auth || !token)
         return res.status(401).json({ error: 'invalid_token' });
       fixAcceptHeader(req);
       await runWithContext({ requestId: token, auth }, async () => {
-        await chatGptServer.startHTTP({
-          url: new URL(chatGptResource),
-          httpPath: chatGptResourcePath,
+        await mcpServer.startHTTP({
+          url: new URL(resource),
+          httpPath: resourcePath,
           options: {
             sessionIdGenerator: () => randomUUID(),
             enableJsonResponse: true,
@@ -162,8 +205,14 @@ export const startMcp = async (app: INestApplication) => {
           res,
         });
       });
-    }
-  );
+    });
+  };
+
+  // ChatGPT app submission: pre-registered client, no DCR advertised.
+  mountOAuthResource(CHATGPT_MCP_PATH, false, chatGptServer);
+  // Public MCP URL for Claude, Cursor, VS Code, directories and any other
+  // client that registers itself (RFC 7591).
+  mountOAuthResource(DYNAMIC_MCP_PATH, true, publicServer);
 
   const oauthMiddleware = createOAuthMiddleware({
     oauth: {

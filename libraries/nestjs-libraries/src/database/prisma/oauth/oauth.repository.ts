@@ -122,6 +122,39 @@ export class OAuthRepository {
     });
   }
 
+  createDynamicApp(data: {
+    name: string;
+    redirectUrl: string;
+    redirectUris: string;
+    clientId: string;
+    clientSecret?: string;
+    tokenEndpointAuthMethod: string;
+  }) {
+    return this._oauthApp.model.oAuthApp.create({
+      data: {
+        name: data.name,
+        redirectUrl: data.redirectUrl,
+        redirectUris: data.redirectUris,
+        clientId: data.clientId,
+        clientSecret: data.clientSecret,
+        tokenEndpointAuthMethod: data.tokenEndpointAuthMethod,
+        dynamic: true,
+      },
+    });
+  }
+
+  // Dynamic clients register before consent, so abandoned flows leave
+  // orphan rows; prune the ones no user ever authorized
+  deleteStaleDynamicApps(olderThan: Date) {
+    return this._oauthApp.model.oAuthApp.deleteMany({
+      where: {
+        dynamic: true,
+        createdAt: { lt: olderThan },
+        authorizations: { none: {} },
+      },
+    });
+  }
+
   createAuthorization(data: {
     oauthAppId: string;
     userId: string;
