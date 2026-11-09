@@ -263,6 +263,33 @@ export default function PrivacyPage() {
           deletion of the stored connection data, contact us as described in
           Section 10.
         </p>
+        <p className="mb-6">
+          {CUSTOMER_BRAND_NAME} uses YouTube API Services. By connecting a
+          YouTube channel you agree to be bound by the{' '}
+          <a
+            href="https://www.youtube.com/t/terms"
+            className="underline hover:text-white"
+          >
+            YouTube Terms of Service
+          </a>
+          , and Google&apos;s handling of your data is described in the{' '}
+          <a
+            href="https://policies.google.com/privacy"
+            className="underline hover:text-white"
+          >
+            Google Privacy Policy
+          </a>
+          . You can revoke {CUSTOMER_BRAND_NAME}&apos;s access to your Google
+          account at any time from the{' '}
+          <a
+            href="https://security.google.com/settings/security/permissions"
+            className="underline hover:text-white"
+          >
+            Google security settings page
+          </a>
+          . To have your stored YouTube data deleted, follow the steps in
+          Section 10.
+        </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
           6. Sharing and Disclosure
