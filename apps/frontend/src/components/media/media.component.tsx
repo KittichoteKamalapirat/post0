@@ -54,6 +54,11 @@ import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { useDebounce } from 'use-debounce';
+import {
+  InlineStageVariant,
+  useMediaPrototypeVariant,
+  useOpenMediaPrototype,
+} from '@gitroom/frontend/components/media/media.preview.prototype';
 const Polonto = dynamic(
   () => import('@gitroom/frontend/components/launches/polonto')
 );
@@ -813,6 +818,17 @@ export const MultiMediaComponent: FC<{
 
   const [currentMedia, setCurrentMedia] = useState(value);
   const mediaDirectory = useMediaDirectory();
+  // PROTOTYPE (?variant=A|B|C): see media.preview.prototype.tsx
+  const protoVariant = useMediaPrototypeVariant();
+  const openProto = useOpenMediaPrototype();
+  const [newAiId, setNewAiId] = useState<string | null>(null);
+  const protoCommit = useCallback(
+    (newValue: any[]) => {
+      setCurrentMedia(newValue);
+      onChange({ target: { name, value: newValue } });
+    },
+    [name, onChange]
+  );
   const changeMedia = useCallback(
     (
       m:
@@ -841,6 +857,21 @@ export const MultiMediaComponent: FC<{
       });
     },
     [currentMedia, insertInContent]
+  );
+  const onAiImage = useCallback(
+    (m: { id: string; path: string }) => {
+      changeMedia(m);
+      if (!protoVariant || insertInContent) {
+        return;
+      }
+      const next = [...(currentMedia || []), m];
+      if (protoVariant === 'B') {
+        setNewAiId(m.id);
+      } else {
+        openProto(next, next.length - 1, protoCommit, true);
+      }
+    },
+    [protoVariant, insertInContent, currentMedia, openProto, protoCommit]
   );
   const showModal = useCallback(() => {
     modals.openModal({
@@ -891,7 +922,14 @@ export const MultiMediaComponent: FC<{
     <>
       <div className="b1 flex flex-col gap-[8px] mobile:gap-[16px] rounded-bl-[8px] select-none w-full">
         <div className="flex flex-wrap items-center gap-[10px] px-[12px] mobile:px-0 mobile:empty:hidden">
-          {!!currentMedia?.length && (
+          {!!currentMedia?.length && protoVariant === 'B' && (
+            <InlineStageVariant
+              items={currentMedia as any}
+              commit={protoCommit}
+              highlightId={newAiId}
+            />
+          )}
+          {!!currentMedia?.length && protoVariant !== 'B' && (
             <ReactSortable
               list={currentMedia}
               setList={(value) =>
@@ -909,6 +947,9 @@ export const MultiMediaComponent: FC<{
                     <div className="w-full h-full relative group">
                       <div
                         onClick={async () => {
+                          if (openProto(currentMedia as any, index, protoCommit)) {
+                            return;
+                          }
                           modals.openModal({
                             title: t('media_settings', 'Media Settings'),
                             size: '720px',
@@ -936,7 +977,13 @@ export const MultiMediaComponent: FC<{
                             ),
                           });
                         }}
-                        className="absolute top-[50%] left-[50%] -translate-x-[50%] -translate-y-[50%] bg-black/80 rounded-[10px] opacity-0 group-hover:opacity-100 transition-opacity z-[9]"
+                        className={clsx(
+                          'absolute top-[50%] left-[50%] -translate-x-[50%] -translate-y-[50%] rounded-[10px] opacity-0 group-hover:opacity-100 transition-opacity z-[9]',
+                          // PROTOTYPE: the whole thumbnail opens the viewer
+                          protoVariant
+                            ? 'w-full h-full flex items-center justify-center bg-black/30 cursor-zoom-in'
+                            : 'bg-black/80'
+                        )}
                       >
                         <MediaSettingsIcon className="cursor-pointer relative z-[200]" />
                       </div>
@@ -1007,7 +1054,7 @@ export const MultiMediaComponent: FC<{
 
                 {!!user?.tier?.ai && (
                   <>
-                    <AiImage value={text} onChange={changeMedia} />
+                    <AiImage value={text} onChange={onAiImage} />
                     {!insertInContent && (
                       <AiVideo value={text} onChange={changeMedia} />
                     )}
