@@ -71,6 +71,24 @@ export default function TermsPage() {
           solely responsible for the content you publish through those
           accounts.
         </p>
+        <p className="mb-6">
+          {CUSTOMER_BRAND_NAME} uses YouTube API Services. If you connect a
+          YouTube channel, you agree to be bound by the{' '}
+          <a
+            href="https://www.youtube.com/t/terms"
+            className="underline hover:text-white"
+          >
+            YouTube Terms of Service
+          </a>{' '}
+          and acknowledge the{' '}
+          <a
+            href="https://policies.google.com/privacy"
+            className="underline hover:text-white"
+          >
+            Google Privacy Policy
+          </a>
+          .
+        </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">4. Acceptable Use</h2>
         <p className="mb-4">You agree not to use the Service to:</p>
