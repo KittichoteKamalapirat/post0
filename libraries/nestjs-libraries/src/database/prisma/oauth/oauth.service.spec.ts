@@ -106,7 +106,7 @@ describe('OAuthService static authorization-code flow', () => {
   });
 
   it('binds the exact redirect URI and PKCE challenge to the code', async () => {
-    await service.createAuthorizationCode(app.id, 'user', 'organization', {
+    await service.createAuthorizationCode(app as any, 'user', 'organization', {
       redirectUri,
       codeChallenge: challenge,
       codeChallengeMethod: 'S256',

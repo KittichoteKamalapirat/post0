@@ -1,11 +1,7 @@
-import { Plugs } from '@gitroom/frontend/components/plugs/plugs';
+import { redirect } from 'next/navigation';
+
 export const dynamic = 'force-dynamic';
-import { Metadata } from 'next';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
-export const metadata: Metadata = {
-  title: brandedTitle('Plugs'),
-  description: '',
-};
+
 export default async function Index() {
-  return <Plugs />;
+  return redirect('/settings?tab=plugs');
 }

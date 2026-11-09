@@ -1,12 +1,17 @@
 import { randomInt } from 'crypto';
 
-const alphabet =
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
+// Same alphabet and shape as makeId, but every character comes from the
+// OS entropy pool instead of Math.random. Use this for anything that acts
+// as a credential: tokens, secrets, api keys, oauth state and PKCE verifiers.
+// makeId stays as it is because it is also imported by the frontend and by
+// Temporal workflow files, where the crypto module is not available.
 export const makeSecureId = (length: number) => {
-  let value = '';
-  for (let index = 0; index < length; index += 1) {
-    value += alphabet.charAt(randomInt(alphabet.length));
+  let text = '';
+  const possible =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+  for (let i = 0; i < length; i += 1) {
+    text += possible.charAt(randomInt(possible.length));
   }
-  return value;
+  return text;
 };

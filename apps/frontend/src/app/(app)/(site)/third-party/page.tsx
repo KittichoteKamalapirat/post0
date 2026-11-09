@@ -1,12 +1,7 @@
-import { ThirdPartyComponent } from '@gitroom/frontend/components/third-parties/third-party.component';
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
-import { Metadata } from 'next';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
-export const metadata: Metadata = {
-  title: brandedTitle('Integrations'),
-  description: '',
-};
+
 export default async function Index() {
-  return <ThirdPartyComponent />;
+  return redirect('/settings?tab=integrations');
 }

@@ -26,9 +26,9 @@ describe('AuthService native authentication', () => {
       organizations as any,
       {} as any,
       {} as any,
-      {} as any,
       { verify: jest.fn().mockResolvedValue(identity) } as any,
-      resolver as any
+      resolver as any,
+      {} as any
     );
     return { service, resolver };
   };
