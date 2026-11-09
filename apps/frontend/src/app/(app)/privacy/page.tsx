@@ -243,6 +243,13 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p className="mb-3">
+          If you choose Sign in with Google, we request{' '}
+          <code>userinfo.profile</code> and <code>userinfo.email</code> to
+          retrieve your name, email address, and profile picture so we can
+          create and sign in to your {CUSTOMER_BRAND_NAME} account. Sign in with
+          Google does not request any YouTube scopes.
+        </p>
+        <p className="mb-3">
           We use Google and YouTube data only to provide the connected-channel,
           publishing, and analytics features described above. We do not sell
           this data, use it for advertising or model training, or share it with
