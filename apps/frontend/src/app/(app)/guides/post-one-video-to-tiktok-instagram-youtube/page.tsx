@@ -18,7 +18,7 @@ const guide = POST0_GUIDES.find(
 )!;
 const path = `/guides/${guide.slug}`;
 const description =
-  'Step-by-step: how to post the same video to TikTok, Instagram Reels and YouTube Shorts at once, by hand or with a cross-posting app, without watermarks or failed uploads.';
+  'How to post the same video to TikTok, Instagram Reels and YouTube Shorts at once, by hand or with an app, without watermarks or failed uploads.';
 
 export const metadata: Metadata = post0PageMetadata({
   title: guide.title,

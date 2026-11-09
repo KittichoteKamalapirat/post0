@@ -20,7 +20,7 @@ const guide = POST0_GUIDES.find(
 )!;
 const path = `/guides/${guide.slug}`;
 const description =
-  'TikTok, Instagram Reels and YouTube Shorts video specs side by side: max length, file size, resolution, aspect ratio, format, frame rate and caption limits, with official sources.';
+  'TikTok, Reels and YouTube Shorts video specs side by side: length, file size, resolution, aspect ratio, frame rate and caption limits, with sources.';
 
 export const metadata: Metadata = post0PageMetadata({
   title: guide.title,
