@@ -42,9 +42,16 @@ export function createOAuthMiddleware(options: OAuthMiddlewareOptions) {
 
   const protectedResourceMetadata = generateProtectedResourceMetadata(oauth);
   const wellKnownPath = '/.well-known/oauth-protected-resource';
+  // Post0 can pass an explicit metadata URL; otherwise use the RFC 9728
+  // path-inserted form (/.well-known/oauth-protected-resource/mcp-oauth):
+  // the root well-known must stay 404 so clients don't demand OAuth for other paths
+  const resourcePath = new URL(oauth.resource).pathname;
   const resourceMetadataUrl =
     options.resourceMetadataUrl ||
-    new URL(wellKnownPath, oauth.resource).toString();
+    new URL(
+      wellKnownPath + (resourcePath === '/' ? '' : resourcePath),
+      oauth.resource,
+    ).toString();
 
   return async function oauthMiddleware(
     req: http.IncomingMessage,

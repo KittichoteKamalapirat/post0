@@ -21,8 +21,17 @@ import { MediaRepository } from '@gitroom/nestjs-libraries/database/prisma/media
 import { NotificationsRepository } from '@gitroom/nestjs-libraries/database/prisma/notifications/notifications.repository';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { StripeService } from '@gitroom/nestjs-libraries/services/stripe.service';
+import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
+import { PaymentProviderManager } from '@gitroom/nestjs-libraries/services/payment/payment.provider.manager';
+import { RevenueCatProvider } from '@gitroom/nestjs-libraries/services/payment/providers/revenuecat.provider';
+import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
+import { AttributionProviderManager } from '@gitroom/nestjs-libraries/services/attribution/attribution.provider.manager';
+import { LeadJourneyProvider } from '@gitroom/nestjs-libraries/services/attribution/providers/leadjourney.provider';
 import { ExtractContentService } from '@gitroom/nestjs-libraries/openai/extract.content.service';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
+import { DeepgramService } from '@gitroom/nestjs-libraries/deepgram/deepgram.service';
+import { ClippingService } from '@gitroom/nestjs-libraries/database/prisma/clipping/clipping.service';
+import { ClippingRepository } from '@gitroom/nestjs-libraries/database/prisma/clipping/clipping.repository';
 import { AgenciesService } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.service';
 import { AgenciesRepository } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.repository';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
@@ -51,6 +60,8 @@ import { AuthIdentityService } from '@gitroom/nestjs-libraries/database/prisma/a
 import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { Post0BatchRepository } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.repository';
 import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.service';
+import { AdminStatsRepository } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
+import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
 
 @Global()
 @Module({
@@ -75,6 +86,12 @@ import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/pos
     PostsService,
     PostsRepository,
     StripeService,
+    PaymentService,
+    PaymentProviderManager,
+    RevenueCatProvider,
+    AttributionService,
+    AttributionProviderManager,
+    LeadJourneyProvider,
     SignatureRepository,
     AutopostRepository,
     AutopostService,
@@ -87,6 +104,9 @@ import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/pos
     RefreshIntegrationService,
     ExtractContentService,
     OpenaiService,
+    DeepgramService,
+    ClippingService,
+    ClippingRepository,
     FalService,
     EmailService,
     TrackService,
@@ -107,6 +127,8 @@ import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/pos
     Post0AccessService,
     Post0BatchRepository,
     Post0BatchService,
+    AdminStatsRepository,
+    AdminStatsService,
   ],
   get exports() {
     return this.providers;

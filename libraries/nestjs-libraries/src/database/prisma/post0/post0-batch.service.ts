@@ -100,7 +100,7 @@ export class Post0BatchService {
       const integration = body.posts.find((item) => item.integration.id === post.integrationId)!;
       await this.posts.startWorkflow(
         (integration.settings as any).__type, post.id, organizationId, post.state,
-        'postWorkflowV106'
+        'post0WorkflowV112'
       );
     }
     return this.result(batch);

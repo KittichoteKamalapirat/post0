@@ -88,6 +88,32 @@ const oauthError = (
   status = HttpStatus.BAD_REQUEST
 ) => new HttpException({ error, error_description: description }, status);
 
+// Upstream helpers kept so shared code compiles. Post0 does not serve the
+// HubSpot install or the self-hosted relay: both stay off unless their env
+// variables are set, and the OAuth flow below never issues relay tokens.
+const hubspotAppClientId = () => process.env.HUBSPOT_APP_CLIENT_ID?.trim();
+const hubspotAppClientSecret = () =>
+  process.env.HUBSPOT_APP_CLIENT_SECRET?.trim();
+
+export const hubspotInstallUrl = () => {
+  const clientId = hubspotAppClientId();
+  if (!clientId || !hubspotAppClientSecret()) {
+    return undefined;
+  }
+
+  const url = new URL('https://app.hubspot.com/oauth/authorize');
+  url.searchParams.set('client_id', clientId);
+  url.searchParams.set(
+    'redirect_uri',
+    `${process.env.NEXT_PUBLIC_BACKEND_URL}/oauth/hubspot/callback`
+  );
+  url.searchParams.set('scope', 'oauth');
+  return url.toString();
+};
+
+export const selfHostedRelayEnabled = () =>
+  process.env.MCP_SELF_HOSTED_RELAY === 'true';
+
 @Injectable()
 export class OAuthService {
   constructor(private _oauthRepository: OAuthRepository) {}
@@ -613,6 +639,10 @@ export class OAuthService {
       );
     }
     return mcpScopes.join(' ');
+  }
+
+  deleteSelfHostedAuthorization(id: string) {
+    return this._oauthRepository.deleteSelfHostedAuthorization(id);
   }
 
   async getOrgByOAuthToken(token: string) {

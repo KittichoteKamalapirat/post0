@@ -23,7 +23,7 @@ describe('Post0 guest onboarding routes', () => {
       createPost0Guest: jest.fn().mockResolvedValue({ jwt: 'guest-session' }),
     };
     const response = makeResponse();
-    const controller = new AuthController(auth as any, {} as any);
+    const controller = new AuthController(auth as any, {} as any, {} as any);
 
     await controller.guest({ cookies: {} } as any, response as any, '127.0.0.1', 'Post0 iOS');
 
@@ -41,7 +41,7 @@ describe('Post0 guest onboarding routes', () => {
       createPost0Guest: jest.fn(),
     };
     const response = makeResponse();
-    const controller = new AuthController(auth as any, {} as any);
+    const controller = new AuthController(auth as any, {} as any, {} as any);
 
     await controller.guest({ cookies: { auth: 'guest-session' } } as any, response as any, '127.0.0.1', 'Post0 iOS');
 

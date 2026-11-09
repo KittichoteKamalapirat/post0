@@ -7,6 +7,7 @@ describe('AuthController native authentication', () => {
     const routeNativeAuth = jest.fn().mockResolvedValue({ jwt: 'app-session' });
     const controller = new AuthController(
       { routeNativeAuth, getPost0GuestFromCookie: jest.fn().mockResolvedValue(undefined) } as any,
+      {} as any,
       {} as any
     );
     const response = {
@@ -58,6 +59,7 @@ describe('AuthController native authentication', () => {
           ),
         getPost0GuestFromCookie: jest.fn().mockResolvedValue(undefined),
       } as any,
+      {} as any,
       {} as any
     );
     const response = {

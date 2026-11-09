@@ -13,9 +13,11 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Request, Response } from 'express';
 import crypto from 'crypto';
 import path from 'path';
+import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { keyBelongsToOrg, newMediaKey } from './media.key';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { fromBuffer } = require('file-type');
+const { fileTypeFromBuffer } = require('file-type');
 
 const ALLOWED_EXT_TO_MIME: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -30,9 +32,18 @@ const ALLOWED_EXT_TO_MIME: Record<string, string> = {
   '.mp4': 'video/mp4',
 };
 
+// Multipart uploads go through the normalizer, so they may also carry
+// QuickTime, which it turns into an mp4; simple uploads never do
+function multipartExtToMime(): Record<string, string> {
+  return {
+    ...ALLOWED_EXT_TO_MIME,
+    ...(UploadFactory.processorEnabled() ? { '.mov': 'video/quicktime' } : {}),
+  };
+}
+
 function normalizeExtension(filename: string): string | null {
   const ext = path.extname(filename || '').toLowerCase();
-  return ALLOWED_EXT_TO_MIME[ext] ? ext : null;
+  return multipartExtToMime()[ext] ? ext : null;
 }
 
 const {
@@ -40,6 +51,7 @@ const {
   CLOUDFLARE_ACCESS_KEY,
   CLOUDFLARE_SECRET_ACCESS_KEY,
   CLOUDFLARE_BUCKETNAME,
+  CLOUDFLARE_BUCKET_URL,
 } = process.env;
 
 const R2 = new S3Client({
@@ -51,6 +63,13 @@ const R2 = new S3Client({
   },
 });
 
+// Function to generate a random string
+function generateRandomString() {
+  return makeId(20);
+}
+
+// Post0: multipart keys live under orgs/<orgId>/, so every call that names a
+// key must name one of the caller's own organization.
 const KEYED_ENDPOINTS = [
   'prepare-upload-parts',
   'complete-multipart-upload',
@@ -67,10 +86,7 @@ export default async function handleR2Upload(
 ) {
   const key =
     endpoint === 'prepare-upload-parts' ? req.body?.partData?.key : req.body?.key;
-  if (
-    KEYED_ENDPOINTS.includes(endpoint) &&
-    !keyBelongsToOrg(key, orgId)
-  ) {
+  if (KEYED_ENDPOINTS.includes(endpoint) && !keyBelongsToOrg(key, orgId)) {
     return res.status(403).json({ message: 'Upload not found.' });
   }
 
@@ -91,6 +107,32 @@ export default async function handleR2Upload(
   return res.status(404).end();
 }
 
+export async function simpleUpload(
+  data: Buffer,
+  originalFilename: string,
+  _contentType: string
+) {
+  const detected = await fileTypeFromBuffer(data);
+  if (!detected || !Object.values(ALLOWED_EXT_TO_MIME).includes(detected.mime)) {
+    throw new Error('Unsupported file type.');
+  }
+  const fileExtension = `.${detected.ext}`;
+  const safeContentType = detected.mime;
+  const randomFilename = generateRandomString() + fileExtension;
+
+  const params = {
+    Bucket: CLOUDFLARE_BUCKETNAME,
+    Key: randomFilename,
+    Body: data,
+    ContentType: safeContentType,
+  };
+
+  const command = new PutObjectCommand({ ...params });
+  await R2.send(command);
+
+  return CLOUDFLARE_BUCKET_URL + '/' + randomFilename;
+}
+
 export async function createMultipartUpload(
   req: Request,
   res: Response,
@@ -101,7 +143,7 @@ export async function createMultipartUpload(
   if (!safeExt) {
     return res.status(400).json({ message: 'Unsupported file type.' });
   }
-  const safeContentType = ALLOWED_EXT_TO_MIME[safeExt];
+  const safeContentType = multipartExtToMime()[safeExt];
   const key = newMediaKey(safeExt, orgId);
 
   try {
@@ -195,7 +237,7 @@ export async function completeMultipartUpload(req: Request, res: Response) {
       );
       return res.status(400).json({ message: 'Unsupported file type.' });
     }
-    const expectedMime = ALLOWED_EXT_TO_MIME[safeExt];
+    const expectedMime = multipartExtToMime()[safeExt];
 
     const head = await R2.send(
       new GetObjectCommand({
@@ -210,9 +252,18 @@ export async function completeMultipartUpload(req: Request, res: Response) {
       chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     }
     const prefix = Buffer.concat(chunks);
-    const detected = await fromBuffer(prefix);
+    const detected = await fileTypeFromBuffer(prefix);
 
-    if (!detected || detected.mime !== expectedMime) {
+    // .mov and .mp4 are the same ISO BMFF family: a .mov with an ISO brand
+    // sniffs as video/mp4 and a QuickTime-brand file is often named .mp4.
+    // The normalizer reads both and always writes an mp4, so accept both
+    // for either extension whenever it is on; without it .mp4 stays strict.
+    const acceptedMimes =
+      UploadFactory.processorEnabled() &&
+      (safeExt === '.mov' || safeExt === '.mp4')
+        ? ['video/quicktime', 'video/mp4']
+        : [expectedMime];
+    if (!detected || !acceptedMimes.includes(detected.mime)) {
       await R2.send(
         new DeleteObjectCommand({ Bucket: CLOUDFLARE_BUCKETNAME, Key: key })
       );

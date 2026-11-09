@@ -1,12 +1,15 @@
 import { INestApplication } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
+import { LoadToolsService } from '@gitroom/nestjs-libraries/chat/load.tools.service';
 import { MCPServer } from '@mastra/mcp';
-import { randomUUID } from 'crypto';
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.service';
 import { runWithContext } from './async.storage';
 import { createOAuthMiddleware } from './oauth-middleware';
+import { UPLOAD_WIDGET_URI, uploadWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/upload.widget';
+import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/clipping.widget';
+import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { Post0ChatGptToolsService } from './post0-chatgpt-tools.service';
 import {
   CHATGPT_MCP_PATH,
@@ -25,10 +28,23 @@ const fixAcceptHeader = (req: Request) => {
   }
 };
 
+// 2026-07-28 clients hold a subscriptions/listen stream open for the whole
+// session, and the tool list never changes - the stream ends once the
+// subscription had time to be acknowledged
+const endListenStream = (req: Request, res: Response) => {
+  if (req.headers['mcp-method'] !== 'subscriptions/listen') {
+    return;
+  }
+
+  const timer = setTimeout(() => res.end(), 10000);
+  res.on('close', () => clearTimeout(timer));
+};
+
 export const startMcp = async (app: INestApplication) => {
   const mastraService = app.get(MastraService, { strict: false });
   const organizationService = app.get(OrganizationService, { strict: false });
   const oauthService = app.get(OAuthService, { strict: false });
+  const loadToolsService = app.get(LoadToolsService, { strict: false });
   const chatGptTools = app.get(Post0ChatGptToolsService, { strict: false });
 
   const resolveAuth = async (token: string) => {
@@ -46,16 +62,65 @@ export const startMcp = async (app: INestApplication) => {
 
   const mastra = await mastraService.mastra();
   const agent = mastra.getAgent('postiz');
-  const tools = await agent.listTools();
+  const agentTools = await agent.listTools();
+  const tools = {
+    ...agentTools,
+    // tools that only make sense inside an MCP host (ui:// widgets)
+    ...(await loadToolsService.loadTools(true)),
+  };
+
+  const backendUrl = process.env.NEXT_PUBLIC_OVERRIDE_BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL;
+  // this runs before the backend listens: a bucket url that doesn't parse only
+  // costs the widget its thumbnails, never the boot
+  let storageOrigin: string | undefined;
+  try {
+    storageOrigin = new URL(UploadFactory.createStorage().publicUrl!('')).origin;
+  } catch (err) {}
+
+  // MCP Apps widgets (ui:// resources). They run in the host's sandboxed iframe,
+  // which can only reach the domains listed in the csp
+  const appResources = {
+    [UPLOAD_WIDGET_URI]: {
+      name: 'Upload Media',
+      description: 'Upload an image or video from the device to the media library',
+      html: uploadWidgetHtml(backendUrl!),
+      meta: {
+        csp: { connectDomains: [new URL(backendUrl!).origin] },
+        // the "Copy link" button of the uploaded media
+        permissions: { clipboardWrite: {} },
+        prefersBorder: true,
+      },
+    },
+    ...(UploadFactory.clippingEnabled()
+      ? {
+          [CLIPPING_WIDGET_URI]: {
+            name: 'Video Clipping',
+            description: 'Progress of a video clipping and the clips it made',
+            html: clippingWidgetHtml(backendUrl!),
+            meta: {
+              csp: {
+                connectDomains: [new URL(backendUrl!).origin],
+                // the thumbnails of the clips live wherever the storage serves files
+                ...(storageOrigin ? { resourceDomains: [storageOrigin] } : {}),
+              },
+              // the "Copy link" button of a clip
+              permissions: { clipboardWrite: {} },
+              prefersBorder: true,
+            },
+          },
+        }
+      : {}),
+  };
 
   const serverConfig = {
     name: 'Post0 MCP',
     version: '1.0.0',
     tools,
     agents: { postiz: agent },
+    appResources,
   };
 
-  const server = new MCPServer(serverConfig);
+  const server = new MCPServer({ ...serverConfig, protocolVersion: '2026-07-28' });
 
   const backendBase = process.env.NEXT_PUBLIC_BACKEND_URL!;
   const tokenBackendBase = (
@@ -68,11 +133,13 @@ export const startMcp = async (app: INestApplication) => {
   const chatGptServer = new MCPServer({
     name: 'Post0',
     version: '1.0.0',
+    protocolVersion: '2026-07-28',
     tools: chatGptTools.tools('chatgpt'),
   });
   const publicServer = new MCPServer({
     name: 'Post0',
     version: '1.0.0',
+    protocolVersion: '2026-07-28',
     tools: chatGptTools.tools('public'),
   });
 
@@ -192,14 +259,14 @@ export const startMcp = async (app: INestApplication) => {
       const auth = token ? await resolveResourceAuth(token) : null;
       if (!auth || !token)
         return res.status(401).json({ error: 'invalid_token' });
+      endListenStream(req, res);
       fixAcceptHeader(req);
       await runWithContext({ requestId: token, auth }, async () => {
         await mcpServer.startHTTP({
           url: new URL(resource),
           httpPath: resourcePath,
           options: {
-            sessionIdGenerator: () => randomUUID(),
-            enableJsonResponse: true,
+            serverless: true,
           },
           req,
           res,
@@ -237,13 +304,25 @@ export const startMcp = async (app: INestApplication) => {
   });
 
   if (process.env.OPENAI_APP_CHALLANGE) {
-    app.use(
-      '/.well-known/openai-apps-challenge',
-      (req: Request, res: Response) => {
-        res.setHeader('Content-Type', 'text/plain');
-        res.send(process.env.OPENAI_APP_CHALLANGE);
+    app.use('/.well-known/openai-apps-challenge', (req: Request, res: Response) => {
+      res.setHeader('Content-Type', 'text/plain');
+      res.send(process.env.OPENAI_APP_CHALLANGE);
+    });
+  }
+
+  // Muse connector verification: the challenge token is both the last path
+  // segment and the value of the plain-text file
+  const museChallenge = process.env.MUSE_CHALLENGE?.trim();
+  if (museChallenge) {
+    app.use('/.well-known/muse-challenge', (req: Request, res: Response, next: () => void) => {
+      if (req.path !== `/${museChallenge}`) {
+        next();
+        return;
       }
-    );
+
+      res.setHeader('Content-Type', 'text/plain');
+      res.send(`muse-challenge=${museChallenge}`);
+    });
   }
 
   app.use(
@@ -309,16 +388,14 @@ export const startMcp = async (app: INestApplication) => {
         return;
       }
 
+      endListenStream(req, res);
       fixAcceptHeader(req);
       await runWithContext({ requestId: token!, auth }, async () => {
         await server.startHTTP({
           url: url,
           httpPath: url.pathname,
           options: {
-            sessionIdGenerator: () => {
-              return randomUUID();
-            },
-            enableJsonResponse: true,
+            serverless: true,
           },
           req,
           res,
@@ -361,6 +438,7 @@ export const startMcp = async (app: INestApplication) => {
 
     const url = new URL('/mcp', process.env.NEXT_PUBLIC_BACKEND_URL);
 
+    endListenStream(req, res);
     fixAcceptHeader(req);
     // @ts-ignore
     await runWithContext({ requestId: token, auth: req.auth }, async () => {
@@ -368,10 +446,7 @@ export const startMcp = async (app: INestApplication) => {
         url,
         httpPath: url.pathname,
         options: {
-          sessionIdGenerator: () => {
-            return randomUUID();
-          },
-          enableJsonResponse: true,
+          serverless: true,
         },
         req,
         res,
@@ -404,6 +479,7 @@ export const startMcp = async (app: INestApplication) => {
       process.env.NEXT_PUBLIC_BACKEND_URL
     );
 
+    endListenStream(req, res);
     fixAcceptHeader(req);
     await runWithContext(
       // @ts-ignore
@@ -413,10 +489,7 @@ export const startMcp = async (app: INestApplication) => {
           url,
           httpPath: url.pathname,
           options: {
-            sessionIdGenerator: () => {
-              return randomUUID();
-            },
-            enableJsonResponse: true,
+            serverless: true,
           },
           req,
           res,

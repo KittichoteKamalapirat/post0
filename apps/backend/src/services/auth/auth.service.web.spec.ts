@@ -28,10 +28,10 @@ describe('AuthService web provider authentication', () => {
       {} as any,
       {} as any,
       {} as any,
-      {} as any,
       { getProvider: jest.fn().mockReturnValue(provider) } as any,
       {} as any,
-      resolver as any
+      resolver as any,
+      {} as any
     );
     return { service, resolver, providerIdentity };
   };
@@ -61,7 +61,14 @@ describe('AuthService web provider authentication', () => {
     const { service } = makeService({ outcome: 'registrationRequired' });
 
     await expect(
-      service.checkExists(Provider.GOOGLE, 'authorization-code')
+      // web flow: the state nonce has to match its cookie
+      service.checkExists(
+        Provider.GOOGLE,
+        'authorization-code',
+        undefined,
+        'state-nonce',
+        'state-nonce'
+      )
     ).resolves.toEqual({ token: 'provider-token' });
   });
 });
