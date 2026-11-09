@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - develop
     tags:
       - '*'
 
@@ -53,6 +54,9 @@ jobs:
           # Keep manual branch builds isolated from the production image tag.
           if [[ "${{ github.ref }}" == "refs/heads/main" || "${{ github.ref_type }}" == "tag" ]]; then
             TAGS="$TAGS -t ${{ env.IMAGE_NAME }}:latest"
+          elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
+            # The Railway "develop" environment (dev.post0.ai) runs this tag.
+            TAGS="$TAGS -t ${{ env.IMAGE_NAME }}:develop"
           fi
           docker buildx build --platform linux/amd64 \
             -f Dockerfile.dev \
@@ -73,8 +77,9 @@ jobs:
   redeploy-railway:
     needs: build-container
     runs-on: ubuntu-latest
-    # Only auto-deploy real pushes to main / tags, not manual re-runs of old shas
-    if: github.event_name == 'push'
+    # Only auto-deploy real pushes to main / tags, not manual re-runs of old shas.
+    # Pushes to develop only build the :develop image; production is never redeployed for them.
+    if: github.event_name == 'push' && github.ref != 'refs/heads/develop'
     steps:
       - name: Trigger Railway redeploy
         env:
