@@ -16,4 +16,15 @@ export default withProvider({
   CustomPreviewComponent: undefined,
   dto: undefined,
   maximumCharacters: 500,
+  // https://developers.facebook.com/docs/threads/overview
+  mediaFit: (media) => {
+    const ratio = media.width / media.height;
+    return ratio > 10 || ratio < 0.1
+      ? {
+          status: 'rejected',
+          message:
+            'Threads only accepts media up to 10:1, so this post will fail.',
+        }
+      : { status: 'fits', message: 'Shown in full.' };
+  },
 });

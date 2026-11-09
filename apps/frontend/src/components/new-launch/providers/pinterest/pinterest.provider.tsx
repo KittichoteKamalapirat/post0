@@ -35,4 +35,24 @@ export default withProvider({
   CustomPreviewComponent: PinterestPreview,
   dto: PinterestSettingsDto,
   maximumCharacters: 500,
+  mediaFit: (media) => {
+    const ratio = media.width / media.height;
+    if (ratio < 1 / 2.1) {
+      return {
+        status: 'cropped',
+        frame: 1 / 2.1,
+        message:
+          'Taller than 1:2.1, so Pinterest crops it in the feed. 2:3 works best.',
+      };
+    }
+    if (media.video && ratio > 1) {
+      return {
+        status: 'cropped',
+        frame: 1,
+        message:
+          'Horizontal videos get cropped on Pinterest. Use 2:3, 4:5 or 9:16.',
+      };
+    }
+    return { status: 'fits', message: 'Shown in full.' };
+  },
 });

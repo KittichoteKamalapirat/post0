@@ -1038,6 +1038,7 @@ export const Editor: FC<{
                     value={props.pictures}
                     dummy={dummy}
                     name="image"
+                    channelCheck={true}
                     mediaSummary={
                       <MediaCompatibilitySummary
                         media={props.pictures || []}

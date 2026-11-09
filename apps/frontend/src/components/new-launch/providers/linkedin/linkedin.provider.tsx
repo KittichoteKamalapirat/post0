@@ -44,4 +44,13 @@ export default withProvider<LinkedinDto>({
   CustomPreviewComponent: LinkedinPreview,
   dto: LinkedinDto,
   maximumCharacters: 3000,
+  mediaFit: (media) =>
+    media.width / media.height < 0.8
+      ? {
+          status: 'cropped',
+          frame: 4 / 5,
+          message:
+            'Taller than 4:5, so LinkedIn cuts off the top and bottom in the feed.',
+        }
+      : { status: 'fits', message: 'Shown in full in the feed.' },
 });

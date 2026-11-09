@@ -31,7 +31,6 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { ThirdPartyMedia } from '@gitroom/frontend/components/third-parties/third-party.media';
 import { ReactSortable } from 'react-sortablejs';
-import { MediaComponentInner } from '@gitroom/frontend/components/launches/helpers/media.settings.component';
 import { AiVideo } from '@gitroom/frontend/components/launches/ai.video';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { ThirdPartyMediaLibrary } from '@gitroom/frontend/components/third-parties/third-party.media-library';
@@ -43,7 +42,6 @@ import {
   DeleteCircleIcon,
   CloseCircleIcon,
   DragHandleIcon,
-  MediaSettingsIcon,
   InsertMediaIcon,
   DesignMediaIcon,
   VerticalDividerIcon,
@@ -54,6 +52,7 @@ import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { useDebounce } from 'use-debounce';
+import { useOpenMediaViewer } from '@gitroom/frontend/components/media/media.viewer';
 const Polonto = dynamic(
   () => import('@gitroom/frontend/components/launches/polonto')
 );
@@ -764,6 +763,8 @@ export const MultiMediaComponent: FC<{
   error?: any;
   onOpen?: () => void;
   onClose?: () => void;
+  // show how each channel of the post displays the media in the viewer
+  channelCheck?: boolean;
   toolBar?: React.ReactNode;
   // after the tools, outside of their scroll
   toolBarEnd?: React.ReactNode;
@@ -801,8 +802,10 @@ export const MultiMediaComponent: FC<{
     mediaSummary,
     mediaNotAvailable,
     insertInContent,
+    channelCheck,
   } = props;
   const user = useUser();
+  const openMediaViewer = useOpenMediaViewer();
   const modals = useModals();
   const t = useT();
   useEffect(() => {
@@ -842,6 +845,39 @@ export const MultiMediaComponent: FC<{
     },
     [currentMedia, insertInContent]
   );
+  const updateMedia = useCallback(
+    (newMedia: any[]) => {
+      setCurrentMedia(newMedia);
+      onChange({ target: { name, value: newMedia } });
+    },
+    [name, onChange]
+  );
+
+  const viewMedia = useCallback(
+    (list: any[], index: number, isNew?: boolean) => {
+      openMediaViewer({
+        media: list,
+        index,
+        isNew,
+        channelCheck,
+        onChange: updateMedia,
+      });
+    },
+    [openMediaViewer, channelCheck, updateMedia]
+  );
+
+  // show a generated image right away instead of attaching it unseen
+  const aiImageGenerated = useCallback(
+    (image: { id: string; path: string }) => {
+      changeMedia(image);
+      if (!insertInContent) {
+        const list = [...(currentMedia || []), image];
+        viewMedia(list, list.length - 1, true);
+      }
+    },
+    [changeMedia, insertInContent, currentMedia, viewMedia]
+  );
+
   const showModal = useCallback(() => {
     modals.openModal({
       title: t('media_library', 'Media Library'),
@@ -906,40 +942,10 @@ export const MultiMediaComponent: FC<{
                   <div key={media.id} className="cursor-pointer rounded-[5px] w-[40px] h-[40px] mobile:w-[60px] mobile:h-[60px] mobile:rounded-[8px] border-2 mobile:border-0 border-tableBorder relative flex transition-all">
                     <DragHandleIcon className="z-[20] dragging absolute pe-[1px] pb-[3px] -start-[4px] -top-[4px] cursor-move" />
 
-                    <div className="w-full h-full relative group">
-                      <div
-                        onClick={async () => {
-                          modals.openModal({
-                            title: t('media_settings', 'Media Settings'),
-                            size: '720px',
-                            children: (close) => (
-                              <MediaComponentInner
-                                media={media as any}
-                                onClose={close}
-                                onSelect={(value: any) => {
-                                  onChange({
-                                    target: {
-                                      name: 'upload',
-                                      value: currentMedia.map((p) => {
-                                        if (p.id === media.id) {
-                                          return {
-                                            ...p,
-                                            ...value,
-                                          };
-                                        }
-                                        return p;
-                                      }),
-                                    },
-                                  });
-                                }}
-                              />
-                            ),
-                          });
-                        }}
-                        className="absolute top-[50%] left-[50%] -translate-x-[50%] -translate-y-[50%] bg-black/80 rounded-[10px] opacity-0 group-hover:opacity-100 transition-opacity z-[9]"
-                      >
-                        <MediaSettingsIcon className="cursor-pointer relative z-[200]" />
-                      </div>
+                    <div
+                      className="w-full h-full relative group cursor-zoom-in"
+                      onClick={() => viewMedia(currentMedia, index)}
+                    >
                       {hasExtension(media?.path, 'mp4') ? (
                         <VideoFrame url={mediaDirectory.set(media?.path)} />
                       ) : (
@@ -1007,7 +1013,7 @@ export const MultiMediaComponent: FC<{
 
                 {!!user?.tier?.ai && (
                   <>
-                    <AiImage value={text} onChange={changeMedia} />
+                    <AiImage value={text} onChange={aiImageGenerated} />
                     {!insertInContent && (
                       <AiVideo value={text} onChange={changeMedia} />
                     )}
