@@ -28,6 +28,28 @@ export const openAiFileParameterSchema = z
   })
   .strict();
 
+// Same shape for MCP clients without ChatGPT file attachments (Claude,
+// Cursor, ...): they pass a public link to the video instead.
+const publicFileParameterSchema = z
+  .object({
+    download_url: z
+      .string()
+      .url()
+      .describe('Public HTTPS link to the MP4 video file (max 1 GB).'),
+    file_id: z
+      .string()
+      .describe('Any short label for the video, for example its file name.'),
+    mime_type: z.string().optional(),
+    file_name: z.string().optional(),
+  })
+  .strict();
+
+/**
+ * chatgpt: the reviewed ChatGPT app surface (keep its schema stable).
+ * public: the same tools for every other MCP client.
+ */
+export type Post0ToolsVariant = 'chatgpt' | 'public';
+
 const settingsSchema = z
   .record(z.any())
   .refine(
@@ -89,7 +111,11 @@ export class Post0ChatGptToolsService {
     private readonly fileIngestion: OpenAiFileIngestionService
   ) {}
 
-  tools() {
+  tools(variant: Post0ToolsVariant = 'chatgpt') {
+    const fileSchema =
+      variant === 'chatgpt'
+        ? openAiFileParameterSchema
+        : publicFileParameterSchema;
     return {
       getPost0Profile: createTool({
         id: 'getPost0Profile',
@@ -167,12 +193,14 @@ export class Post0ChatGptToolsService {
             org
           );
           return {
-            channels: channels.map((channel) => ({
-              id: channel.id,
-              name: channel.name,
-              platform: channel.providerIdentifier,
-              disabled: channel.disabled,
-            })),
+            channels: channels
+              .filter((channel) => isPost0Platform(channel.providerIdentifier))
+              .map((channel) => ({
+                id: channel.id,
+                name: channel.name,
+                platform: channel.providerIdentifier,
+                disabled: channel.disabled,
+              })),
           };
         },
       }),
@@ -256,7 +284,7 @@ export class Post0ChatGptToolsService {
         },
         inputSchema: z.object({
           channelId: z.string(),
-          file: openAiFileParameterSchema,
+          file: fileSchema,
           title: z.string().min(2).max(100),
           description: z.string().default(''),
           type: z.enum(['draft', 'schedule', 'now']).default('draft'),

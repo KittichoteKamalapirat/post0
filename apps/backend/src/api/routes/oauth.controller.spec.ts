@@ -12,7 +12,7 @@ describe('OAuthController', () => {
       access_token: 'pos_token',
       token_type: 'bearer',
     });
-    const controller = new OAuthController({ exchangeCodeForToken } as any, {} as any);
+    const controller = new OAuthController({ exchangeCodeForToken } as any);
     const basic = Buffer.from(
       `${encodeURIComponent('post0-client')}:${encodeURIComponent(
         'post0-secret'
@@ -46,17 +46,14 @@ describe('OAuthController', () => {
   });
 
   it('preserves state and the exact redirect on approval', async () => {
-    const app = {
+    const validateAuthorizationRequest = jest.fn().mockResolvedValue({
       id: 'oauth-app',
       redirectUrl: redirectUri,
-    };
-    const validateAuthorizationRequest = jest.fn().mockResolvedValue(app);
+    });
     const createAuthorizationCode = jest.fn().mockResolvedValue('code');
-    const pkceBinding = jest.fn((_app, request) => request);
     const controller = new OAuthAuthorizedController({
       validateAuthorizationRequest,
       createAuthorizationCode,
-      pkceBinding,
     } as any);
 
     const result = await controller.approveOrDeny(
@@ -82,7 +79,7 @@ describe('OAuthController', () => {
       scope,
     });
     expect(createAuthorizationCode).toHaveBeenCalledWith(
-      app,
+      'oauth-app',
       'user',
       'organization',
       {

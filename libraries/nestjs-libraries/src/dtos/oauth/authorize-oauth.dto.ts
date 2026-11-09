@@ -41,9 +41,10 @@ export class AuthorizeOAuthQueryDto {
   @IsIn(['S256'])
   code_challenge_method: 'S256';
 
+  // RFC 8707. Required for pre-registered apps, defaulted for DCR clients
   @IsString()
-  @IsDefined()
-  resource: string;
+  @IsOptional()
+  resource?: string;
 
   @IsString()
   @IsOptional()
@@ -75,9 +76,10 @@ export class ApproveOAuthDto {
   @IsIn(['S256'])
   code_challenge_method: 'S256';
 
+  // RFC 8707. Required for pre-registered apps, defaulted for DCR clients
   @IsString()
-  @IsDefined()
-  resource: string;
+  @IsOptional()
+  resource?: string;
 
   @IsString()
   @IsOptional()

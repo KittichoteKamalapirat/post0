@@ -13,7 +13,9 @@ export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
     const { url, method } = context.switchToHttp().getRequest<Request>();
     if (
       (method === 'POST' &&
-        (url.includes('/public/v1/posts') || url.includes('/auth/guest'))) ||
+        (url.includes('/public/v1/posts') ||
+          url.includes('/auth/guest') ||
+          url.includes('/oauth/register'))) ||
       isPublicComment(method, url)
     ) {
       return super.canActivate(context);
@@ -25,12 +27,18 @@ export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
   protected override async getTracker(
     req: Record<string, any>
   ): Promise<string> {
-    // Post0 guest sign-up is keyed by the client address the proxy sets
-    if (req.url.includes('/auth/guest')) {
+    // Post0 guest sign-up and dynamic client registration are keyed by the
+    // client address the proxy sets
+    const guestRequest =
+      req.url.includes('/auth/guest') || req.url.includes('/oauth/register');
+    if (guestRequest) {
       const clientIp = req.headers?.['x-real-ip'];
       const identity =
         typeof clientIp === 'string' && clientIp ? clientIp : req.ip;
-      return identity + '_guest';
+      return (
+        identity +
+        (req.url.includes('/oauth/register') ? '_oauth_register' : '_guest')
+      );
     }
 
     if (!req.org) {

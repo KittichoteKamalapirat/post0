@@ -8,12 +8,8 @@ import {
   HttpStatus,
   Post,
   Query,
-  Res,
-  UseGuards,
 } from '@nestjs/common';
-import { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
 import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.service';
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
@@ -21,24 +17,27 @@ import { User, Organization } from '@prisma/client';
 import {
   AuthorizeOAuthQueryDto,
   ApproveOAuthDto,
-  AuthorizeSelfHostedDto,
 } from '@gitroom/nestjs-libraries/dtos/oauth/authorize-oauth.dto';
 import { TokenExchangeDto } from '@gitroom/nestjs-libraries/dtos/oauth/token-exchange.dto';
 import { RegisterClientDto } from '@gitroom/nestjs-libraries/dtos/oauth/register-client.dto';
-import { HubspotInstallQueryDto } from '@gitroom/nestjs-libraries/dtos/oauth/hubspot-install.dto';
 import { extractBasicCredentials } from '@gitroom/nestjs-libraries/chat/oauth-types';
-import { McpRelayService } from '@gitroom/nestjs-libraries/chat/mcp.relay.service';
-import { ThrottlerRealIpGuard } from '@gitroom/nestjs-libraries/throttler/throttler.provider';
+
+const redirectHost = (redirectUri: string) => {
+  try {
+    const url = new URL(redirectUri);
+    return url.host || url.protocol.replace(/:$/, '');
+  } catch {
+    return redirectUri;
+  }
+};
 
 @ApiTags('OAuth')
 @Controller('/oauth')
 export class OAuthController {
-  constructor(
-    private _oauthService: OAuthService,
-    private _mcpRelayService: McpRelayService
-  ) {}
+  constructor(private _oauthService: OAuthService) {}
 
-  // Dynamic Client Registration (RFC 7591), used by MCP clients like Claude
+  // RFC 7591 Dynamic Client Registration for the public MCP endpoint
+  // (/mcp-oauth-dynamic). Rate limited per IP by ThrottlerBehindProxyGuard.
   @Post('/register')
   @HttpCode(201)
   async register(@Body() body: RegisterClientDto) {
@@ -58,95 +57,28 @@ export class OAuthController {
       }
     );
 
-    const selfHosted = this._oauthService.allowsSelfHosted(
-      app,
-      query.resource
-    );
-
     return {
       app: {
         name: app.name,
         description: app.description,
         picture: app.picture,
         clientId: app.clientId,
-        redirectUrl: app.redirectUrl,
+        redirectUrl: app.dynamic ? query.redirect_uri : app.redirectUrl,
+        // Self-registered clients choose their own name, so the consent
+        // screen labels them and shows where the user will be sent
+        dynamic: !!app.dynamic,
+        redirectHost: redirectHost(query.redirect_uri),
       },
       state: query.state,
-      selfHosted,
-      selfHostedEmail:
-        selfHosted && this._oauthService.selfHostedRequiresEmail(app),
     };
   }
 
-  // Public (the person may have no account here) and capped per client,
-  // since every attempt sends requests to the instance
-  @UseGuards(ThrottlerRealIpGuard)
-  @Throttle({ default: { limit: 30, ttl: 3600000 } })
-  @Post('/authorize/self-hosted')
-  async authorizeSelfHosted(@Body() body: AuthorizeSelfHostedDto) {
-    const app = await this._oauthService.validateAuthorizationRequest(
-      body.client_id,
-      {
-        redirectUri: body.redirect_uri,
-        codeChallenge: body.code_challenge,
-        codeChallengeMethod: body.code_challenge_method,
-        resource: body.resource,
-      }
-    );
-
-    const email = body.email?.trim();
-    this._oauthService.validateSelfHostedRequest(app, {
-      resource: body.resource,
-      email,
-    });
-
-    const instance = await this._mcpRelayService.connect(
-      body.instance_url,
-      body.api_key
-    );
-
-    const code = await this._oauthService.createSelfHostedAuthorizationCode(
-      app.id,
-      { ...instance, email },
-      this._oauthService.pkceBinding(app, {
-        codeChallenge: body.code_challenge,
-        codeChallengeMethod: body.code_challenge_method,
-        redirectUri: body.redirect_uri,
-        resource: body.resource,
-      })
-    );
-
-    // Same redirect as an approved cloud authorization (validated against
-    // the app's redirect URIs above)
-    const redirectUrl = new URL(body.redirect_uri!);
-    redirectUrl.searchParams.set('code', code);
-    if (body.state) {
-      redirectUrl.searchParams.set('state', body.state);
-    }
-    return { redirect: redirectUrl.toString() };
-  }
-
   @Post('/token')
-  // RFC 6749 §5.1: successful token responses are 200; strict clients (Canva) reject Nest's default 201
   @HttpCode(200)
   async token(
     @Body() body: TokenExchangeDto,
     @Headers('authorization') authorization?: string
   ) {
-    // client_secret_basic puts the credentials in the Authorization header,
-    // client_secret_post and public clients put them in the body
-    const basic = extractBasicCredentials(authorization);
-    const clientId = basic?.clientId || body.client_id;
-
-    // Only HubSpot gets refresh tokens, the service answers every other
-    // client with unsupported_grant_type, as before
-    if (body.grant_type === 'refresh_token') {
-      return this._oauthService.refreshAccessToken(
-        clientId,
-        body.refresh_token
-      );
-    }
-
     if (body.grant_type !== 'authorization_code') {
       throw new HttpException(
         { error: 'unsupported_grant_type' },
@@ -154,6 +86,8 @@ export class OAuthController {
       );
     }
 
+    const basic = extractBasicCredentials(authorization);
+    const clientId = basic?.clientId || body.client_id;
     if (!clientId) {
       throw new HttpException(
         { error: 'invalid_client' },
@@ -171,36 +105,6 @@ export class OAuthController {
       body.scope
     );
   }
-
-  @Get('/userinfo')
-  async userinfo(@Headers('authorization') authorization?: string) {
-    return this._oauthService.getUserInfo(authorization);
-  }
-
-  @Post('/userinfo')
-  async userinfoPost(@Headers('authorization') authorization?: string) {
-    return this._oauthService.getUserInfo(authorization);
-  }
-
-  // Public (HubSpot sends the person here after they install the HubSpot app)
-  // and capped per IP, since every attempt sends a request to HubSpot
-  @UseGuards(ThrottlerRealIpGuard)
-  @Throttle({ default: { limit: 30, ttl: 3600000 } })
-  @Get('/hubspot/callback')
-  async hubspotCallback(
-    @Query() query: HubspotInstallQueryDto,
-    @Res({ passthrough: false }) response: Response
-  ) {
-    await this._oauthService.completeHubspotInstall(query.code);
-
-    // The calendar explains what just happened (HubspotInstalled); returnUrl
-    // brings someone who has to sign in first back to it
-    const installed = `${process.env.FRONTEND_URL}/launches?hubspot=installed`;
-    return response.redirect(
-      302,
-      `${installed}&returnUrl=${encodeURIComponent(installed)}`
-    );
-  }
 }
 
 @ApiTags('OAuth')
@@ -208,7 +112,6 @@ export class OAuthController {
 export class OAuthAuthorizedController {
   constructor(private _oauthService: OAuthService) {}
 
-  // Post0: the consent screen shows which account and workspace it connects
   @Get('/account')
   account(
     @GetUserFromRequest() user: User,
@@ -237,11 +140,8 @@ export class OAuthAuthorizedController {
       }
     );
 
-    // redirect_uri was validated against the app's redirect URIs above
-    const redirectTarget = body.redirect_uri;
-
     if (body.action === 'deny') {
-      const redirectUrl = new URL(redirectTarget);
+      const redirectUrl = new URL(body.redirect_uri);
       redirectUrl.searchParams.set('error', 'access_denied');
       if (body.state) {
         redirectUrl.searchParams.set('state', body.state);
@@ -250,19 +150,19 @@ export class OAuthAuthorizedController {
     }
 
     const code = await this._oauthService.createAuthorizationCode(
-      app,
+      app.id,
       user.id,
       org.id,
-      this._oauthService.pkceBinding(app, {
+      {
+        redirectUri: body.redirect_uri,
         codeChallenge: body.code_challenge,
         codeChallengeMethod: body.code_challenge_method,
-        redirectUri: body.redirect_uri,
         resource: body.resource,
         scope: body.scope,
-      })
+      }
     );
 
-    const redirectUrl = new URL(redirectTarget);
+    const redirectUrl = new URL(body.redirect_uri);
     redirectUrl.searchParams.set('code', code);
     if (body.state) {
       redirectUrl.searchParams.set('state', body.state);

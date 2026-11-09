@@ -11,6 +11,8 @@ type OAuthAppInfo = {
     name: string;
     description?: string;
     picture?: { path?: string };
+    dynamic?: boolean;
+    redirectHost?: string;
   };
 };
 
@@ -72,8 +74,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
       responseType !== 'code' ||
       !redirectUri ||
       !codeChallenge ||
-      codeChallengeMethod !== 'S256' ||
-      !resource
+      codeChallengeMethod !== 'S256'
     ) {
       setError('This authorization request is incomplete or invalid.');
       setLoading(false);
@@ -86,7 +87,9 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
       redirect_uri: redirectUri,
       code_challenge: codeChallenge,
       code_challenge_method: codeChallengeMethod,
-      resource,
+      // RFC 8707; MCP clients send it, the backend defaults it for
+      // self-registered clients that do not
+      ...(resource ? { resource } : {}),
       ...(state ? { state } : {}),
       ...(scope ? { scope } : {}),
     });
@@ -133,7 +136,7 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
             redirect_uri: redirectUri,
             code_challenge: codeChallenge,
             code_challenge_method: codeChallengeMethod,
-            resource,
+            ...(resource ? { resource } : {}),
             scope,
             state,
             action,
@@ -220,6 +223,16 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
                 {appInfo.app.description && (
                   <p className="text-center text-[14px] text-gray-400">
                     {appInfo.app.description}
+                  </p>
+                )}
+                {appInfo.app.dynamic && (
+                  <p className="rounded-[8px] bg-[#242323] px-[12px] py-[8px] text-center text-[13px] text-gray-400">
+                    This app registered itself and is not verified by{' '}
+                    {CUSTOMER_BRAND_NAME}. If you approve, you will be sent to{' '}
+                    <span className="font-semibold text-white">
+                      {appInfo.app.redirectHost}
+                    </span>
+                    . Only continue if you started this connection.
                   </p>
                 )}
               </div>
