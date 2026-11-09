@@ -4,7 +4,7 @@ export const howOftenToPostOnTiktok: Post0BlogPost = {
   slug: 'how-often-to-post-on-tiktok',
   title: 'How Often Should You Post on TikTok? A Schedule You Can Keep',
   description:
-    'How often to post on TikTok as a solo creator: why consistency beats volume, a starting schedule, and how to post the same videos to Reels and Shorts without extra work.',
+    'How often to post on TikTok as a solo creator: why consistency beats volume, a starting schedule, and how to reuse each video on Reels and Shorts.',
   keyword: 'how often should i post on tiktok',
   publishAt: '2026-12-11T14:00:00Z',
   answer:

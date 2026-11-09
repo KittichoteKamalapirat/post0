@@ -4,7 +4,7 @@ export const howToScheduleTiktokPosts: Post0BlogPost = {
   slug: 'how-to-schedule-tiktok-posts',
   title: 'How to Schedule TikTok Posts (Web, and From Your Phone)',
   description:
-    'TikTok’s own scheduler runs on the web and plans posts 15 minutes to 10 days ahead. To schedule from your phone, further ahead, or to several platforms, use a scheduling app.',
+    'TikTok’s scheduler runs on the web and plans posts 15 minutes to 10 days ahead. To schedule from your phone, further ahead or to several platforms, use an app.',
   keyword: 'how to schedule tiktok posts',
   publishAt: '2026-11-16T14:00:00Z',
   answer:

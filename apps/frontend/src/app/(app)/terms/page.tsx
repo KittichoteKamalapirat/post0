@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = {
   // Lead with the exact app name so the browser-tab title matches it (TikTok review).
   title: `${CUSTOMER_BRAND_NAME} — Terms of Service`,
+  description:
+    'The terms for using Post0: your account, connected social accounts, content you publish, subscriptions, acceptable use and how to contact us.',
 };
 
 export default function TermsPage() {

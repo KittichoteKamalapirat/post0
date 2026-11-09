@@ -19,7 +19,7 @@ export const POST0_SITE = {
   operatorLocation: CUSTOMER_LEGAL_LOCATION,
   tagline: 'Post one video to TikTok, Reels and Shorts, now or later.',
   description:
-    'Post0 helps solo creators publish one short video to TikTok, Instagram Reels and YouTube Shorts from one place. Review each platform’s settings once, post now or schedule, and see the result on every channel.',
+    'Post0 helps solo creators publish one short video to TikTok, Instagram Reels and YouTube Shorts from one place. Post now or schedule, and see every result.',
   // Set to the public App Store URL once the iPhone app is live. While null,
   // pages show no App Store badge and never claim the app can be downloaded.
   appStoreUrl: null as string | null,

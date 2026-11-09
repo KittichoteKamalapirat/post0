@@ -4,7 +4,7 @@ export const howToGetMoreViewsOnYoutubeShorts: Post0BlogPost = {
   slug: 'how-to-get-more-views-on-youtube-shorts',
   title: 'How to Get More Views on YouTube Shorts',
   description:
-    'Practical ways to get more views on YouTube Shorts: win the first second, get viewers to choose to watch, write searchable titles, link to long videos and post consistently.',
+    'Practical ways to get more YouTube Shorts views: win the first second, get viewers to choose to watch, write searchable titles and post consistently.',
   keyword: 'how to get more views on youtube shorts',
   publishAt: '2026-12-23T14:00:00Z',
   answer:

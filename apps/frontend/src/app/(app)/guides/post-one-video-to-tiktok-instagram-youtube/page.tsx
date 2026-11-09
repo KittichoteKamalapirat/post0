@@ -21,7 +21,7 @@ const description =
   'Step-by-step: how to post the same video to TikTok, Instagram Reels and YouTube Shorts at once, by hand or with a cross-posting app, without watermarks or failed uploads.';
 
 export const metadata: Metadata = post0PageMetadata({
-  title: `${guide.title} (2026)`,
+  title: guide.title,
   description,
   path,
 });

@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog
 
 export const howToGetMoreViewsOnTiktok: Post0BlogPost = {
   slug: 'how-to-get-more-views-on-tiktok',
-  title: 'How to Get More Views on TikTok: 10 Things That Actually Help',
+  title: 'How to Get More Views on TikTok: 10 Things That Help',
   description:
     'How to get more views on TikTok without tricks: hook in the first second, keep people watching, post consistently, use a niche, and learn from your analytics.',
   keyword: 'how to get more views on tiktok',

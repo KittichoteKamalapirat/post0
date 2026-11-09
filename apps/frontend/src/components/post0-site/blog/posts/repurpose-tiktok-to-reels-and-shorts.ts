@@ -2,9 +2,9 @@ import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog
 
 export const repurposeTiktokToReelsAndShorts: Post0BlogPost = {
   slug: 'repurpose-tiktok-to-reels-and-shorts',
-  title: 'How to Repurpose TikToks for Instagram Reels and YouTube Shorts',
+  title: 'How to Repurpose TikToks for Reels and YouTube Shorts',
   description:
-    'Turn your TikToks into Reels and Shorts the right way: use the original file, check length and shape, rewrite the caption per platform, and post to all three at once.',
+    'Turn TikToks into Reels and Shorts the right way: use the original file, check length and shape, rewrite the caption, and post to all three at once.',
   keyword: 'repurpose tiktok content',
   publishAt: '2027-01-04T14:00:00Z',
   answer:
