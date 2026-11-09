@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Logger,
   Param,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -18,11 +19,17 @@ export class MonitorController {
       });
 
       if (!response.ok) {
-        throw new Error('Publishing worker is unavailable');
+        throw new Error(`orchestrator health returned ${response.status}`);
       }
 
       return { status: 'ok' };
-    } catch {
+    } catch (error) {
+      Logger.warn(
+        `Readiness check failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        'MonitorController'
+      );
       throw new ServiceUnavailableException('Publishing worker is unavailable');
     }
   }

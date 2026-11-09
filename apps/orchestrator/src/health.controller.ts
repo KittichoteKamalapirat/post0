@@ -1,4 +1,4 @@
-import { Controller, Get, Res } from '@nestjs/common';
+import { Controller, Get, Logger, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { Connection } from '@temporalio/client';
 
@@ -25,7 +25,13 @@ export class HealthController {
         ),
       ]);
       return res.status(200).json({ status: 'ok' });
-    } catch {
+    } catch (error) {
+      Logger.warn(
+        `Temporal health check failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        'HealthController'
+      );
       return res.status(500).json({ status: 'error' });
     } finally {
       await connection?.close().catch(() => {});
