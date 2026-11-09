@@ -170,7 +170,15 @@ export class IntegrationRepository {
       (params.picture.indexOf(process.env.CLOUDFLARE_BUCKET_URL!) === -1 ||
         params.picture.indexOf(process.env.FRONTEND_URL!) === -1)
     ) {
-      params.picture = await this.storage.uploadSimple(params.picture);
+      const picture = params.picture;
+      // Same as a first connect: a picture that can't be stored must not
+      // stop the channel from being saved.
+      params.picture = await this.storage
+        .uploadSimple(picture)
+        .catch((err) => {
+          console.log('Failed to upload profile picture:', picture, err);
+          return undefined;
+        });
     }
 
     const existing = await this._integration.model.integration.findUnique({
