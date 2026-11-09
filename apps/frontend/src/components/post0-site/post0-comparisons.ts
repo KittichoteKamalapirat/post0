@@ -33,9 +33,9 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Post Bridge',
     checkedOn: '2026-11-06',
     pricingUrl: 'https://www.post-bridge.com/pricing',
-    title: 'Post0 vs Post Bridge (2026): Which Cross-Posting App Fits a Solo Creator?',
+    title: 'Post0 vs Post Bridge (2026): Cross-Posting for Creators',
     description:
-      'Post0 vs Post Bridge compared on price, accounts, platforms and workflow. Post Bridge is $39/month for 15 accounts; Post0 is built for one creator posting one video to TikTok, Reels and Shorts.',
+      'Post0 vs Post Bridge on price, accounts and workflow. Post Bridge is $39/month for 15 accounts; Post0 is built for one creator posting to TikTok, Reels, Shorts.',
     answer:
       'Pick Post Bridge if you run many accounts, need 10 platforms, or want a public API. Pick Post0 if you are one creator posting the same short video to your own TikTok, Instagram and YouTube and want to do it from your iPhone for less than half the price.',
     rows: [
@@ -74,9 +74,9 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Buffer',
     checkedOn: '2026-11-06',
     pricingUrl: 'https://buffer.com/pricing',
-    title: 'Post0 vs Buffer (2026): Video Cross-Posting vs Per-Channel Scheduling',
+    title: 'Post0 vs Buffer (2026): Video Cross-Posting Compared',
     description:
-      'Post0 vs Buffer compared for creators posting short video. Buffer charges per channel and has a free plan for 3 channels; Post0 posts one video to TikTok, Reels and Shorts with platform settings checked.',
+      'Post0 vs Buffer for short video. Buffer charges per channel with a free plan for 3; Post0 posts one video to TikTok, Reels and Shorts with settings checked.',
     answer:
       'Buffer is the better pick if you want a free plan, a web calendar for many kinds of posts, or team approvals. Post0 is the better pick if your main job is getting one short video onto TikTok, Instagram Reels and YouTube Shorts with each platform’s settings handled, from your phone.',
     rows: [
@@ -115,9 +115,9 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Repurpose.io',
     checkedOn: '2026-11-06',
     pricingUrl: 'https://repurpose.io/pricing/',
-    title: 'Post0 vs Repurpose.io (2026): Manual Cross-Posting vs Auto-Repurposing',
+    title: 'Post0 vs Repurpose.io (2026): Control vs Automation',
     description:
-      'Post0 vs Repurpose.io compared on price, automation and control. Repurpose.io starts at $35/month and reposts automatically from a source account; Post0 lets you post one video with per-platform settings for $14.99/month.',
+      'Post0 vs Repurpose.io on price and control. Repurpose.io auto-reposts from $35/month; Post0 posts one video with per-platform settings for $14.99/month.',
     answer:
       'Repurpose.io is better if you want hands-free reposting: it watches one account and republishes to others automatically. Post0 is better if you want to choose each post, adjust the caption and settings per platform, and pay less than half the price.',
     rows: [

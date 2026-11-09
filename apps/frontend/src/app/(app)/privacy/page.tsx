@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = {
   // Lead with the exact app name so the browser-tab title matches it (TikTok review).
   title: `${CUSTOMER_BRAND_NAME} — Privacy Policy`,
+  description:
+    'How Post0 collects, uses, stores and deletes your data, including the TikTok, Instagram, Facebook, Threads and YouTube account data you connect.',
 };
 
 export default function PrivacyPage() {

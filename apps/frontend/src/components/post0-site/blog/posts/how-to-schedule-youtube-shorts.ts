@@ -4,7 +4,7 @@ export const howToScheduleYoutubeShorts: Post0BlogPost = {
   slug: 'how-to-schedule-youtube-shorts',
   title: 'How to Schedule YouTube Shorts',
   description:
-    'Schedule a YouTube Short in YouTube Studio by setting visibility to Schedule and picking a date, time and time zone. Steps for computer and phone, and how to change it later.',
+    'Schedule a YouTube Short in YouTube Studio: set visibility to Schedule and pick a date, time and time zone. Steps for computer and phone, and how to change it.',
   keyword: 'how to schedule youtube shorts',
   publishAt: '2026-11-20T14:00:00Z',
   answer:

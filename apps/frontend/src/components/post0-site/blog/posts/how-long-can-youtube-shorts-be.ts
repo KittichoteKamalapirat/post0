@@ -4,7 +4,7 @@ export const howLongCanYoutubeShortsBe: Post0BlogPost = {
   slug: 'how-long-can-youtube-shorts-be',
   title: 'How Long Can YouTube Shorts Be? (3 Minutes, Explained)',
   description:
-    'YouTube Shorts can be up to 3 minutes long if the video is square or vertical. What counts as a Short, what happens past 3 minutes, and the best length to aim for.',
+    'YouTube Shorts can be up to 3 minutes if the video is square or vertical. What counts as a Short, what happens past 3 minutes, and the best length.',
   keyword: 'how long can youtube shorts be',
   publishAt: '2026-11-08T00:00:00Z',
   answer:

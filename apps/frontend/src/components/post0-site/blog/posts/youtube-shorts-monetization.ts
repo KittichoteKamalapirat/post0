@@ -2,9 +2,9 @@ import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog
 
 export const youtubeShortsMonetization: Post0BlogPost = {
   slug: 'youtube-shorts-monetization',
-  title: 'YouTube Shorts Monetization in 2027: Requirements and How Pay Works',
+  title: 'YouTube Shorts Monetization in 2027: Requirements and Pay',
   description:
-    'To earn from Shorts ads you need the YouTube Partner Program, and from February 1, 2027, 10 million qualified Shorts views every 90 days. What changes, and how the 45% share works.',
+    'Shorts ad revenue needs the YouTube Partner Program and, from February 1, 2027, 10 million qualified Shorts views every 90 days. How the 45% share works.',
   keyword: 'youtube shorts monetization',
   publishAt: '2026-11-23T14:00:00Z',
   answer:

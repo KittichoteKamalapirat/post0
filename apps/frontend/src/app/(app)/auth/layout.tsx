@@ -2,6 +2,7 @@ import { getT } from '@gitroom/react/translation/get.translation.service.backend
 
 export const dynamic = 'force-dynamic';
 import { ReactNode } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import loadDynamic from 'next/dynamic';
 import { TestimonialComponent } from '@gitroom/frontend/components/auth/testimonial.component';
@@ -10,6 +11,8 @@ import {
   CUSTOMER_BRAND_NAME,
   CUSTOMER_LEGAL_NAME,
 } from '@gitroom/helpers/configuration/brand.config';
+// Sign-in pages have no search value; keep them out of the index.
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 const ReturnUrlComponent = loadDynamic(() => import('./return.url.component'));
 export default async function AuthLayout({
   children,

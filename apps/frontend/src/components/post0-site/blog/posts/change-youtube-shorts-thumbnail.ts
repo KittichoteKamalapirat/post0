@@ -2,9 +2,9 @@ import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog
 
 export const changeYoutubeShortsThumbnail: Post0BlogPost = {
   slug: 'change-youtube-shorts-thumbnail',
-  title: 'How to Change a YouTube Shorts Thumbnail (Before and After Upload)',
+  title: 'How to Change a YouTube Shorts Thumbnail',
   description:
-    'Pick a frame as your YouTube Shorts thumbnail in the YouTube app, before or after upload, or upload a custom image in YouTube Studio on a computer. Step by step.',
+    'Pick a frame as your YouTube Shorts thumbnail in the YouTube app, before or after upload, or upload a custom image in YouTube Studio. Step by step.',
   keyword: 'how to change youtube shorts thumbnail',
   publishAt: '2026-11-11T14:00:00Z',
   answer:
