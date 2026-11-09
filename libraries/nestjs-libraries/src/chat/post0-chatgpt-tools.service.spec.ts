@@ -55,6 +55,29 @@ describe('Post0ChatGptToolsService', () => {
     expect(tool.mcp.annotations.destructiveHint).toBe(true);
   });
 
+  it('gives non-ChatGPT clients the same tools with a described video link', () => {
+    const publicTools = new Post0ChatGptToolsService(
+      null!,
+      null!,
+      null!,
+      null!
+    ).tools('public');
+    expect(Object.keys(publicTools)).toEqual(Object.keys(tools));
+
+    const file = (publicTools.createPost0VideoPost as any).inputSchema[
+      '~standard'
+    ].jsonSchema.input({ target: 'draft-07' }).properties.file;
+    expect(file.required).toEqual(['download_url', 'file_id']);
+    expect(file.additionalProperties).toBe(false);
+    expect(file.properties.download_url.description).toMatch(/HTTPS link/);
+
+    // The reviewed ChatGPT schema stays unchanged
+    const chatGptFile = (tools.createPost0VideoPost as any).inputSchema[
+      '~standard'
+    ].jsonSchema.input({ target: 'draft-07' }).properties.file;
+    expect(chatGptFile.properties.download_url.description).toBeUndefined();
+  });
+
   it('advertises read and write OAuth scopes on the posting tool', () => {
     expect(
       (tools.createPost0VideoPost as any).mcp._meta.securitySchemes

@@ -223,3 +223,256 @@ async function expectOAuthError(promise: Promise<unknown>, message: string) {
     );
   }
 }
+
+describe('OAuthService dynamic client registration (public MCP URL)', () => {
+  const resource = 'https://post0.ai/api/mcp-oauth-dynamic';
+  const chatGptResource = 'https://post0.ai/api/mcp-oauth-chatgpt';
+  const verifier = 'v'.repeat(64);
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const claudeCallback = 'https://claude.ai/api/mcp/auth_callback';
+
+  let repository: {
+    createDynamicApp: jest.Mock;
+    deleteStaleDynamicApps: jest.Mock;
+    getAppByClientId: jest.Mock;
+    createAuthorization: jest.Mock;
+    findByCode: jest.Mock;
+    consumeAuthorizationCode: jest.Mock;
+  };
+  let service: OAuthService;
+
+  const dynamicApp = (overrides: Record<string, unknown> = {}) => ({
+    id: 'dynamic-app',
+    clientId: 'pcd_client',
+    clientSecret: null,
+    redirectUrl: claudeCallback,
+    redirectUris: JSON.stringify([claudeCallback]),
+    dynamic: true,
+    tokenEndpointAuthMethod: 'none',
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    process.env.JWT_SECRET = 'oauth-test-secret';
+    process.env.NEXT_PUBLIC_BACKEND_URL = 'https://post0.ai/api';
+    delete process.env.DCR_VERIFIED_DOMAINS;
+    repository = {
+      createDynamicApp: jest.fn().mockImplementation(async (data) => ({
+        ...data,
+        createdAt: new Date(0),
+      })),
+      deleteStaleDynamicApps: jest.fn().mockResolvedValue({ count: 0 }),
+      getAppByClientId: jest.fn().mockResolvedValue(dynamicApp()),
+      createAuthorization: jest.fn().mockResolvedValue({}),
+      findByCode: jest.fn(),
+      consumeAuthorizationCode: jest.fn().mockResolvedValue({ count: 1 }),
+    };
+    service = new OAuthService(repository as any);
+  });
+
+  it('registers a public PKCE client without issuing a secret', async () => {
+    const result = await service.registerDynamicClient({
+      redirect_uris: [claudeCallback],
+      client_name: 'Claude',
+      token_endpoint_auth_method: 'none',
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        client_id: expect.stringMatching(/^pcd_/),
+        token_endpoint_auth_method: 'none',
+        redirect_uris: [claudeCallback],
+        grant_types: ['authorization_code'],
+      })
+    );
+    expect(result).not.toHaveProperty('client_secret');
+    expect(repository.createDynamicApp).toHaveBeenCalledWith(
+      expect.objectContaining({ clientSecret: undefined, name: 'Claude' })
+    );
+  });
+
+  it('issues an encrypted secret to confidential clients by default', async () => {
+    const result = (await service.registerDynamicClient({
+      redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect'],
+    })) as { client_secret?: string; token_endpoint_auth_method: string };
+
+    expect(result.client_secret).toMatch(/^pcs_/);
+    expect(result.token_endpoint_auth_method).toBe('client_secret_basic');
+    expect(repository.createDynamicApp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientSecret: AuthService.fixedEncryption(result.client_secret!),
+      })
+    );
+  });
+
+  it('accepts loopback and private-use callbacks from native clients', async () => {
+    await expect(
+      service.registerDynamicClient({
+        redirect_uris: [
+          'http://127.0.0.1:33418/callback',
+          'http://localhost:6274/oauth/callback',
+          'cursor://anysphere.cursor-mcp/oauth/callback',
+        ],
+        token_endpoint_auth_method: 'none',
+      })
+    ).resolves.toBeDefined();
+  });
+
+  it('rejects unsafe or unknown redirect URIs', async () => {
+    for (const [uri, message] of [
+      ['javascript:alert(1)', 'not allowed'],
+      ['http://attacker.example/callback', 'loopback'],
+      ['https://attacker.example/callback', 'not an allowed MCP client domain'],
+      [
+        'https://claude.ai.attacker.example/cb',
+        'not an allowed MCP client domain',
+      ],
+      ['https://claude.ai/cb#fragment', 'fragment'],
+      ['not a url', 'Invalid redirect_uri'],
+    ]) {
+      await expectOAuthError(
+        service.registerDynamicClient({ redirect_uris: [uri] }),
+        message
+      );
+    }
+    expect(repository.createDynamicApp).not.toHaveBeenCalled();
+  });
+
+  it('honours DCR_VERIFIED_DOMAINS', async () => {
+    process.env.DCR_VERIFIED_DOMAINS = 'example.com';
+    await expect(
+      service.registerDynamicClient({
+        redirect_uris: ['https://app.example.com/cb'],
+      })
+    ).resolves.toBeDefined();
+    await expectOAuthError(
+      service.registerDynamicClient({ redirect_uris: [claudeCallback] }),
+      'not an allowed MCP client domain'
+    );
+  });
+
+  it('rejects unsupported grant types and auth methods', async () => {
+    await expectOAuthError(
+      service.registerDynamicClient({
+        redirect_uris: [claudeCallback],
+        grant_types: ['client_credentials'],
+      }),
+      'authorization_code'
+    );
+    await expectOAuthError(
+      service.registerDynamicClient({
+        redirect_uris: [claudeCallback],
+        token_endpoint_auth_method: 'private_key_jwt',
+      }),
+      'not supported'
+    );
+  });
+
+  it('binds dynamic clients to their registered redirects and the public resource only', async () => {
+    const request = {
+      redirectUri: claudeCallback,
+      codeChallenge: challenge,
+      codeChallengeMethod: 'S256' as const,
+    };
+    await expect(
+      service.validateAuthorizationRequest('pcd_client', {
+        ...request,
+        resource,
+      })
+    ).resolves.toEqual(expect.objectContaining({ id: 'dynamic-app' }));
+    // RFC 8707 resource omitted: defaults to the public MCP resource
+    await expect(
+      service.validateAuthorizationRequest('pcd_client', request)
+    ).resolves.toBeDefined();
+
+    await expectOAuthError(
+      service.validateAuthorizationRequest('pcd_client', {
+        ...request,
+        resource: chatGptResource,
+      }),
+      'Invalid MCP resource'
+    );
+    await expectOAuthError(
+      service.validateAuthorizationRequest('pcd_client', {
+        ...request,
+        redirectUri: 'https://claude.ai/other',
+        resource,
+      }),
+      'Invalid redirect_uri'
+    );
+  });
+
+  it('stores the public resource when the client omits it', async () => {
+    await service.createAuthorizationCode('dynamic-app', 'user', 'org', {
+      redirectUri: claudeCallback,
+      codeChallenge: challenge,
+      codeChallengeMethod: 'S256',
+    });
+    expect(repository.createAuthorization).toHaveBeenCalledWith(
+      expect.objectContaining({ resource })
+    );
+  });
+
+  it('lets a public client exchange its code with PKCE and no secret', async () => {
+    repository.findByCode.mockResolvedValue({
+      id: 'authorization',
+      oauthAppId: 'dynamic-app',
+      organizationId: 'organization',
+      organization: { paymentId: null },
+      codeExpiresAt: new Date(Date.now() + 60_000),
+      codeChallenge: challenge,
+      codeChallengeMethod: 'S256',
+      redirectUri: claudeCallback,
+      resource,
+      scope: 'mcp:read mcp:write',
+    });
+
+    await expect(
+      service.exchangeCodeForToken(
+        'code',
+        'pcd_client',
+        undefined,
+        verifier,
+        claudeCallback,
+        undefined
+      )
+    ).resolves.toEqual(
+      expect.objectContaining({
+        access_token: expect.stringMatching(/^pos_/),
+        resource,
+      })
+    );
+
+    await expectOAuthError(
+      service.exchangeCodeForToken(
+        'code',
+        'pcd_client',
+        undefined,
+        'x'.repeat(64),
+        claudeCallback,
+        undefined
+      ),
+      'Invalid code_verifier'
+    );
+  });
+
+  it('still requires the secret from confidential dynamic clients', async () => {
+    repository.getAppByClientId.mockResolvedValue(
+      dynamicApp({
+        clientSecret: AuthService.fixedEncryption('pcs_secret'),
+        tokenEndpointAuthMethod: 'client_secret_basic',
+      })
+    );
+    await expect(
+      service.exchangeCodeForToken(
+        'code',
+        'pcd_client',
+        undefined,
+        verifier,
+        claudeCallback,
+        resource
+      )
+    ).rejects.toBeInstanceOf(HttpException);
+    expect(repository.findByCode).not.toHaveBeenCalled();
+  });
+});

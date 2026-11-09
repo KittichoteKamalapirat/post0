@@ -19,12 +19,30 @@ import {
   ApproveOAuthDto,
 } from '@gitroom/nestjs-libraries/dtos/oauth/authorize-oauth.dto';
 import { TokenExchangeDto } from '@gitroom/nestjs-libraries/dtos/oauth/token-exchange.dto';
+import { RegisterClientDto } from '@gitroom/nestjs-libraries/dtos/oauth/register-client.dto';
 import { extractBasicCredentials } from '@gitroom/nestjs-libraries/chat/oauth-types';
+
+const redirectHost = (redirectUri: string) => {
+  try {
+    const url = new URL(redirectUri);
+    return url.host || url.protocol.replace(/:$/, '');
+  } catch {
+    return redirectUri;
+  }
+};
 
 @ApiTags('OAuth')
 @Controller('/oauth')
 export class OAuthController {
   constructor(private _oauthService: OAuthService) {}
+
+  // RFC 7591 Dynamic Client Registration for the public MCP endpoint
+  // (/mcp-oauth-dynamic). Rate limited per IP by ThrottlerBehindProxyGuard.
+  @Post('/register')
+  @HttpCode(201)
+  async register(@Body() body: RegisterClientDto) {
+    return this._oauthService.registerDynamicClient(body);
+  }
 
   @Get('/authorize')
   async authorize(@Query() query: AuthorizeOAuthQueryDto) {
@@ -45,7 +63,11 @@ export class OAuthController {
         description: app.description,
         picture: app.picture,
         clientId: app.clientId,
-        redirectUrl: app.redirectUrl,
+        redirectUrl: app.dynamic ? query.redirect_uri : app.redirectUrl,
+        // Self-registered clients choose their own name, so the consent
+        // screen labels them and shows where the user will be sent
+        dynamic: !!app.dynamic,
+        redirectHost: redirectHost(query.redirect_uri),
       },
       state: query.state,
     };

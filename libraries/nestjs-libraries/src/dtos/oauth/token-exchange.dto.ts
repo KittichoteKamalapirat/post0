@@ -37,9 +37,10 @@ export class TokenExchangeDto {
   @IsDefined()
   redirect_uri: string;
 
+  // RFC 8707: optional here; when sent it must match the authorization
   @IsString()
-  @IsDefined()
-  resource: string;
+  @IsOptional()
+  resource?: string;
 
   @IsString()
   @IsOptional()

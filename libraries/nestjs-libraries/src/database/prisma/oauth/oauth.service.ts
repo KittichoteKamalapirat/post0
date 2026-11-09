@@ -4,17 +4,89 @@ import { CreateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/create-o
 import { UpdateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/update-oauth-app.dto';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { RegisterClientDto } from '@gitroom/nestjs-libraries/dtos/oauth/register-client.dto';
+import {
+  CHATGPT_MCP_PATH,
+  DYNAMIC_MCP_PATH,
+  MCP_SCOPES,
+  mcpResourceUrl,
+} from '@gitroom/nestjs-libraries/chat/mcp.resources';
 import { createHash, timingSafeEqual } from 'crypto';
 
 type AuthorizationRequest = {
   redirectUri: string;
   codeChallenge: string;
   codeChallengeMethod: 'S256';
-  resource: string;
+  // RFC 8707. Optional for dynamic clients, which can only ever target the
+  // public MCP resource; required for pre-registered apps.
+  resource?: string;
   scope?: string;
 };
 
-const mcpScopes = ['mcp:read', 'mcp:write'] as const;
+type ClientApp = {
+  id: string;
+  clientId: string;
+  clientSecret: string | null;
+  redirectUrl: string;
+  redirectUris?: string | null;
+  dynamic?: boolean;
+  tokenEndpointAuthMethod?: string | null;
+};
+
+const mcpScopes = MCP_SCOPES;
+
+// Web callback hosts that may register through DCR when
+// DCR_VERIFIED_DOMAINS is not set. Loopback and private-use scheme callbacks
+// (Claude Code, Cursor, VS Code, MCP Inspector) are always accepted because
+// the code never leaves the user's machine.
+const DEFAULT_DCR_VERIFIED_DOMAINS = [
+  'claude.ai',
+  'claude.com',
+  'anthropic.com',
+  'chatgpt.com',
+  'openai.com',
+  'cursor.com',
+  'cursor.sh',
+  'vscode.dev',
+  'insiders.vscode.dev',
+  'github.com',
+  'smithery.ai',
+  'glama.ai',
+  'mcp.so',
+  'mistral.ai',
+  'perplexity.ai',
+  'windsurf.com',
+  'codeium.com',
+  'raycast.com',
+  'zed.dev',
+  'goose-docs.ai',
+  'postman.com',
+];
+
+// Schemes a browser would execute in our origin can never be a callback.
+const BLOCKED_REDIRECT_SCHEMES = [
+  'javascript:',
+  'data:',
+  'vbscript:',
+  'file:',
+  'blob:',
+  'about:',
+];
+
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+// Registration happens before consent, so abandoned flows leave orphan
+// clients behind. Unused registrations older than this are pruned.
+const STALE_DYNAMIC_CLIENT_MS = 30 * 24 * 60 * 60 * 1000;
+
+const isVerifiedHost = (host: string, domains: string[]) =>
+  domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+
+const oauthError = (
+  error: string,
+  description: string,
+  status = HttpStatus.BAD_REQUEST
+) => new HttpException({ error, error_description: description }, status);
 
 @Injectable()
 export class OAuthService {
@@ -94,7 +166,7 @@ export class OAuthService {
         HttpStatus.BAD_REQUEST
       );
     }
-    if (request.redirectUri !== app.redirectUrl) {
+    if (!this.registeredRedirectUris(app).includes(request.redirectUri)) {
       throw new HttpException(
         { error: 'invalid_request', error_description: 'Invalid redirect_uri' },
         HttpStatus.BAD_REQUEST
@@ -118,7 +190,11 @@ export class OAuthService {
         HttpStatus.BAD_REQUEST
       );
     }
-    if (request.resource !== this.chatGptResource()) {
+    const expectedResource = this.resourceForApp(app);
+    if (
+      (request.resource || (app.dynamic ? expectedResource : undefined)) !==
+      expectedResource
+    ) {
       throw new HttpException(
         {
           error: 'invalid_target',
@@ -150,7 +226,9 @@ export class OAuthService {
       codeChallenge: request.codeChallenge,
       codeChallengeMethod: request.codeChallengeMethod,
       redirectUri: request.redirectUri,
-      resource: request.resource,
+      // validateAuthorizationRequest already required the resource for
+      // pre-registered apps, so a missing one can only be a dynamic client
+      resource: request.resource || this.dynamicResource(),
       scope: this.normalizeScope(request.scope),
     });
 
@@ -163,7 +241,7 @@ export class OAuthService {
     clientSecret: string | undefined,
     codeVerifier: string,
     redirectUri: string,
-    resource: string,
+    resource: string | undefined,
     scope?: string
   ) {
     const app = await this._oauthRepository.getAppByClientId(clientId);
@@ -174,14 +252,25 @@ export class OAuthService {
       );
     }
 
-    if (
-      !clientSecret ||
-      app.clientSecret !== AuthService.fixedEncryption(clientSecret)
-    ) {
-      throw new HttpException(
-        { error: 'invalid_client' },
-        HttpStatus.UNAUTHORIZED
-      );
+    // Public clients (DCR with token_endpoint_auth_method "none") prove
+    // possession through PKCE alone, which verifyCodeGrant always enforces.
+    // Every other client must present its secret.
+    if (!this.isPublicClient(app)) {
+      const expected = app.clientSecret ? Buffer.from(app.clientSecret) : null;
+      const actual = clientSecret
+        ? Buffer.from(AuthService.fixedEncryption(clientSecret))
+        : null;
+      if (
+        !expected ||
+        !actual ||
+        expected.length !== actual.length ||
+        !timingSafeEqual(expected, actual)
+      ) {
+        throw new HttpException(
+          { error: 'invalid_client' },
+          HttpStatus.UNAUTHORIZED
+        );
+      }
     }
 
     const encryptedCode = AuthService.fixedEncryption(code);
@@ -233,7 +322,7 @@ export class OAuthService {
     },
     codeVerifier: string,
     redirectUri: string,
-    resource: string,
+    resource: string | undefined,
     scope?: string
   ) {
     if (
@@ -293,7 +382,12 @@ export class OAuthService {
         HttpStatus.BAD_REQUEST
       );
     }
-    if (!resource || authorization.resource !== resource) {
+    // RFC 8707 makes the resource optional at the token endpoint; when it is
+    // sent it must match the one the user consented to
+    if (
+      !authorization.resource ||
+      (resource !== undefined && authorization.resource !== resource)
+    ) {
       throw new HttpException(
         {
           error: 'invalid_target',
@@ -318,17 +412,187 @@ export class OAuthService {
     }
   }
 
-  private chatGptResource() {
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-    if (!backendUrl) {
+  private backendResource(path: string) {
+    try {
+      return mcpResourceUrl(path);
+    } catch {
       throw new HttpException(
         'OAuth backend URL is not configured',
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
-    return new URL(
-      `${backendUrl.replace(/\/$/, '')}/mcp-oauth-chatgpt`
-    ).toString();
+  }
+
+  private chatGptResource() {
+    return this.backendResource(CHATGPT_MCP_PATH);
+  }
+
+  private dynamicResource() {
+    return this.backendResource(DYNAMIC_MCP_PATH);
+  }
+
+  // Dynamic clients can only reach the public MCP resource; pre-registered
+  // apps keep the ChatGPT resource they were issued for
+  private resourceForApp(app: Pick<ClientApp, 'dynamic'>) {
+    return app.dynamic ? this.dynamicResource() : this.chatGptResource();
+  }
+
+  private registeredRedirectUris(
+    app: Pick<ClientApp, 'dynamic' | 'redirectUris' | 'redirectUrl'>
+  ): string[] {
+    if (!app.dynamic) return [app.redirectUrl];
+    try {
+      const parsed = JSON.parse(app.redirectUris || '[]');
+      return Array.isArray(parsed)
+        ? parsed.filter((uri): uri is string => typeof uri === 'string')
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private isPublicClient(
+    app: Pick<ClientApp, 'dynamic' | 'tokenEndpointAuthMethod'>
+  ) {
+    return !!app.dynamic && app.tokenEndpointAuthMethod === 'none';
+  }
+
+  // DCR_VERIFIED_DOMAINS: comma separated web callback hosts allowed to
+  // register ("*" allows any https host). Unset uses the built-in list.
+  private verifiedDomains(): string[] | '*' {
+    const configured = (process.env.DCR_VERIFIED_DOMAINS || '')
+      .split(',')
+      .map((domain) => domain.trim().toLowerCase())
+      .filter(Boolean);
+    if (configured.includes('*')) return '*';
+    return configured.length ? configured : DEFAULT_DCR_VERIFIED_DOMAINS;
+  }
+
+  private validateRedirectUri(uri: string, verified: string[] | '*') {
+    let parsed: URL;
+    try {
+      parsed = new URL(uri);
+    } catch {
+      throw oauthError('invalid_redirect_uri', `Invalid redirect_uri: ${uri}`);
+    }
+    if (parsed.hash) {
+      throw oauthError(
+        'invalid_redirect_uri',
+        'redirect_uris must not contain a fragment'
+      );
+    }
+    if (BLOCKED_REDIRECT_SCHEMES.includes(parsed.protocol)) {
+      throw oauthError(
+        'invalid_redirect_uri',
+        `redirect_uri scheme "${parsed.protocol}" is not allowed`
+      );
+    }
+
+    const isLoopback =
+      parsed.protocol === 'http:' && LOOPBACK_HOSTS.includes(parsed.hostname);
+    if (parsed.protocol === 'http:' && !isLoopback) {
+      throw oauthError(
+        'invalid_redirect_uri',
+        'redirect_uris must use https, a loopback http address, or a private-use scheme'
+      );
+    }
+    // Loopback (RFC 8252 7.3) and private-use schemes (RFC 8252 7.1, e.g.
+    // cursor://anysphere.cursor-mcp/oauth/callback) stay on the user's device
+    const isPrivateScheme = !['http:', 'https:'].includes(parsed.protocol);
+    if (isLoopback || isPrivateScheme || verified === '*') return;
+
+    const host = parsed.hostname.toLowerCase();
+    if (!isVerifiedHost(host, verified)) {
+      throw oauthError(
+        'invalid_redirect_uri',
+        `redirect_uri host "${host}" is not an allowed MCP client domain`
+      );
+    }
+  }
+
+  /**
+   * RFC 7591 Dynamic Client Registration for the public MCP endpoint.
+   * Registered clients have no organization: they only gain access once a
+   * signed-in user approves them on the consent screen.
+   */
+  async registerDynamicClient(dto: RegisterClientDto) {
+    const redirectUris = [
+      ...new Set(dto.redirect_uris.map((uri) => uri.trim())),
+    ];
+    const verified = this.verifiedDomains();
+    for (const uri of redirectUris) {
+      this.validateRedirectUri(uri, verified);
+    }
+
+    if (
+      dto.grant_types?.length &&
+      !dto.grant_types.includes('authorization_code')
+    ) {
+      throw oauthError(
+        'invalid_client_metadata',
+        'Only the authorization_code grant type is supported'
+      );
+    }
+    if (dto.response_types?.length && !dto.response_types.includes('code')) {
+      throw oauthError(
+        'invalid_client_metadata',
+        'Only the code response type is supported'
+      );
+    }
+    const requestedAuthMethod = dto.token_endpoint_auth_method;
+    if (
+      requestedAuthMethod &&
+      !['none', 'client_secret_post', 'client_secret_basic'].includes(
+        requestedAuthMethod
+      )
+    ) {
+      throw oauthError(
+        'invalid_client_metadata',
+        `token_endpoint_auth_method "${requestedAuthMethod}" is not supported`
+      );
+    }
+    if (dto.scope) {
+      this.normalizeScope(dto.scope);
+    }
+
+    this._oauthRepository
+      .deleteStaleDynamicApps(new Date(Date.now() - STALE_DYNAMIC_CLIENT_MS))
+      .catch(() => undefined);
+
+    const isPublicClient = requestedAuthMethod === 'none';
+    // RFC 7591 defaults to client_secret_basic when the client is silent
+    const tokenEndpointAuthMethod =
+      requestedAuthMethod || 'client_secret_basic';
+    const clientId = 'pcd_' + makeSecureId(32);
+    const clientSecret = isPublicClient ? undefined : 'pcs_' + makeSecureId(48);
+    const name =
+      dto.client_name
+        ?.replace(/\p{Cc}/gu, '')
+        .trim()
+        .slice(0, 100) || 'MCP client';
+
+    const app = await this._oauthRepository.createDynamicApp({
+      name,
+      redirectUrl: redirectUris[0],
+      redirectUris: JSON.stringify(redirectUris),
+      clientId,
+      clientSecret: clientSecret && AuthService.fixedEncryption(clientSecret),
+      tokenEndpointAuthMethod,
+    });
+
+    return {
+      client_id: clientId,
+      ...(clientSecret
+        ? { client_secret: clientSecret, client_secret_expires_at: 0 }
+        : {}),
+      client_id_issued_at: Math.floor(app.createdAt.getTime() / 1000),
+      client_name: app.name,
+      redirect_uris: redirectUris,
+      token_endpoint_auth_method: tokenEndpointAuthMethod,
+      grant_types: ['authorization_code'],
+      response_types: ['code'],
+      scope: mcpScopes.join(' '),
+    };
   }
 
   private normalizeScope(scope?: string) {
