@@ -16,7 +16,9 @@ export interface OpenAiFileParameter {
 }
 
 const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const TYPE_SNIFF_BYTES = 4100;
+const PINTEREST_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 @Injectable()
 export class OpenAiFileIngestionService {
@@ -25,11 +27,32 @@ export class OpenAiFileIngestionService {
   constructor(private readonly mediaService: MediaService) {}
 
   async ingestVideo(organizationId: string, file: OpenAiFileParameter) {
+    return this.ingestFile(organizationId, file, 'video');
+  }
+
+  async ingestImage(organizationId: string, file: OpenAiFileParameter) {
+    return this.ingestFile(organizationId, file, 'image');
+  }
+
+  private async ingestFile(
+    organizationId: string,
+    file: OpenAiFileParameter,
+    kind: 'video' | 'image'
+  ) {
+    const maxBytes = kind === 'video' ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+    const tooLargeMessage =
+      kind === 'video'
+        ? 'The uploaded video is larger than 1 GB.'
+        : 'The uploaded image is larger than 10 MB.';
     if (!(await isSafePublicHttpsUrl(file.download_url))) {
       throw new BadRequestException('The uploaded file URL is not safe.');
     }
-    if (file.mime_type && !file.mime_type.startsWith('video/')) {
-      throw new BadRequestException('The uploaded file must be a video.');
+    if (file.mime_type && !file.mime_type.startsWith(`${kind}/`)) {
+      throw new BadRequestException(
+        kind === 'video'
+          ? 'The uploaded file must be a video.'
+          : 'The uploaded file must be an image.'
+      );
     }
 
     const response = await fetch(file.download_url, {
@@ -43,9 +66,9 @@ export class OpenAiFileIngestionService {
     }
 
     const declaredSize = Number(response.headers.get('content-length') || 0);
-    if (declaredSize > MAX_VIDEO_BYTES) {
+    if (declaredSize > maxBytes) {
       await response.body.cancel();
-      throw new BadRequestException('The uploaded video is larger than 1 GB.');
+      throw new BadRequestException(tooLargeMessage);
     }
 
     const source = Readable.fromWeb(response.body as any);
@@ -61,9 +84,18 @@ export class OpenAiFileIngestionService {
     }
 
     const detected = await fromBuffer(Buffer.concat(prefix));
-    if (!detected || detected.mime !== 'video/mp4') {
+    if (
+      !detected ||
+      (kind === 'video'
+        ? detected.mime !== 'video/mp4'
+        : !PINTEREST_IMAGE_MIME.has(detected.mime))
+    ) {
       source.destroy();
-      throw new BadRequestException('Only MP4 video uploads are supported.');
+      throw new BadRequestException(
+        kind === 'video'
+          ? 'Only MP4 video uploads are supported.'
+          : 'Only JPEG, PNG, or WebP images are supported.'
+      );
     }
 
     const replay = Readable.from(
@@ -71,10 +103,7 @@ export class OpenAiFileIngestionService {
         let total = 0;
         for (const chunk of prefix) {
           total += chunk.length;
-          if (total > MAX_VIDEO_BYTES)
-            throw new BadRequestException(
-              'The uploaded video is larger than 1 GB.'
-            );
+          if (total > maxBytes) throw new BadRequestException(tooLargeMessage);
           yield chunk;
         }
         while (true) {
@@ -82,10 +111,7 @@ export class OpenAiFileIngestionService {
           if (next.done) break;
           const chunk = Buffer.from(next.value);
           total += chunk.length;
-          if (total > MAX_VIDEO_BYTES)
-            throw new BadRequestException(
-              'The uploaded video is larger than 1 GB.'
-            );
+          if (total > maxBytes) throw new BadRequestException(tooLargeMessage);
           yield chunk;
         }
       })()
