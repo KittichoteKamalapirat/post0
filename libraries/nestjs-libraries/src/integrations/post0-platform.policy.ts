@@ -21,11 +21,6 @@ export const isPost0Platform = (
 ): identifier is Post0PlatformIdentifier =>
   post0PlatformIdentifiers.has(identifier);
 
-// Pinterest is available through the web composer first. MCP support needs a
-// separate reviewed posting flow before it can be offered to MCP clients.
-export const isPost0McpPlatform = (identifier: string): boolean =>
-  identifier !== 'pinterest' && isPost0Platform(identifier);
-
 export const requirePost0Platform = (
   identifier: string
 ): Post0PlatformIdentifier => {
