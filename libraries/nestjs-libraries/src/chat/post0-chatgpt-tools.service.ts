@@ -14,7 +14,7 @@ import {
 } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { getValidationSchemas } from '@gitroom/nestjs-libraries/chat/validation.schemas.helper';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
-import { isPost0Platform } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
+import { isPost0McpPlatform } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 import { OpenAiFileIngestionService } from '@gitroom/nestjs-libraries/chat/openai-file-ingestion.service';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
@@ -194,7 +194,9 @@ export class Post0ChatGptToolsService {
           );
           return {
             channels: channels
-              .filter((channel) => isPost0Platform(channel.providerIdentifier))
+              .filter((channel) =>
+                isPost0McpPlatform(channel.providerIdentifier)
+              )
               .map((channel) => ({
                 id: channel.id,
                 name: channel.name,
@@ -238,7 +240,7 @@ export class Post0ChatGptToolsService {
             org,
             input.channelId
           );
-          if (!channel || !isPost0Platform(channel.providerIdentifier))
+          if (!channel || !isPost0McpPlatform(channel.providerIdentifier))
             throw new BadRequestException('Post0 channel not found.');
           const provider = socialIntegrationList.find(
             (item) => item.identifier === channel.providerIdentifier
@@ -311,7 +313,7 @@ export class Post0ChatGptToolsService {
             org,
             input.channelId
           );
-          if (!channel || !isPost0Platform(channel.providerIdentifier))
+          if (!channel || !isPost0McpPlatform(channel.providerIdentifier))
             throw new BadRequestException('Post0 channel not found.');
           if (channel.disabled)
             throw new BadRequestException('This Post0 channel is disabled.');
