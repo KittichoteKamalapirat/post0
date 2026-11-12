@@ -15,6 +15,7 @@ describe('Post0 platform policy', () => {
       'threads',
       'linkedin',
       'x',
+      'pinterest',
     ]);
   });
 

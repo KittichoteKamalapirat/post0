@@ -1,5 +1,10 @@
 export const post0CallbackUrl = (
-  identifier: 'facebook' | 'threads' | 'linkedin' | 'linkedin-page',
+  identifier:
+    | 'facebook'
+    | 'threads'
+    | 'linkedin'
+    | 'linkedin-page'
+    | 'pinterest',
   requireHttps = false
 ): string => {
   const frontendUrl = process.env.FRONTEND_URL;
