@@ -81,6 +81,9 @@ export const Post0SiteFooter = () => (
         <Link href="/terms" className="hover:text-[#151515]">
           Terms
         </Link>
+        <a href={POST0_SITE.sourceCodeUrl} className="hover:text-[#151515]">
+          Source code
+        </a>
         <a href={`mailto:${POST0_SITE.email}`} className="hover:text-[#151515]">
           {POST0_SITE.email}
         </a>
