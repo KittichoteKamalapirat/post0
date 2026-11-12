@@ -21,6 +21,15 @@ Post0 is an open-source publishing tool for solo creators. Choose a short video 
 
 <br>
 
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Use Post0 hosted</strong><br>Sign up at <a href="https://post0.ai">post0.ai</a> and start posting. No servers and no setup.</td>
+    <td width="50%" valign="top"><strong>Host it yourself</strong><br>Run the full stack on your own machine or server. Free and open source, see <a href="#run-it-yourself">Run it yourself</a>.</td>
+  </tr>
+</table>
+
+<br>
+
 ## What it does
 
 <table>
@@ -51,7 +60,7 @@ Post0 is an open-source publishing tool for solo creators. Choose a short video 
 
 ## Run it yourself
 
-You need Node.js 22, pnpm 10 and Docker.
+Prefer not to manage servers? [post0.ai](https://post0.ai) runs everything for you. To host it yourself, you need Node.js 22, pnpm 10 and Docker.
 
 ```bash
 git clone https://github.com/KittichoteKamalapirat/post0.git
