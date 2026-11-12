@@ -21,6 +21,8 @@ import dayjs from 'dayjs';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import { BadRequestException } from '@nestjs/common';
+import { post0CallbackUrl } from './post0-callback-url';
 
 // Travels through the workflow history between postPending, checkPostStatus
 // and finalizePost - keep it small JSON (the media id and the pin content).
@@ -54,13 +56,7 @@ export class PinterestProvider
   identifier = 'pinterest';
   name = 'Pinterest';
   isBetweenSteps = false;
-  scopes = [
-    'boards:read',
-    'boards:write',
-    'pins:read',
-    'pins:write',
-    'user_accounts:read',
-  ];
+  scopes = ['boards:read', 'pins:read', 'pins:write', 'user_accounts:read'];
   override maxConcurrentJob = 10; // Pinterest limits are per user
   maxLength() {
     return 500;
@@ -68,32 +64,32 @@ export class PinterestProvider
 
   dto = PinterestSettingsDto;
 
+  override isConnectable(): boolean {
+    return (
+      process.env.PINTEREST_ENABLED === 'true' &&
+      !!process.env.PINTEREST_CLIENT_ID?.trim() &&
+      !!process.env.PINTEREST_CLIENT_SECRET?.trim()
+    );
+  }
+
   override async checkValidity([firstItem]: Array<ValidityMedia[]>): Promise<
     string | true
   > {
-    const isMp4 = firstItem?.find(
-      (item) => (item?.path?.indexOf?.('mp4') ?? -1) > -1
-    );
-    const isPicture = firstItem?.find(
-      (item) => (item?.path?.indexOf?.('mp4') ?? -1) === -1
-    );
+    const videos =
+      firstItem?.filter((item) => hasExtension(item.path, 'mp4')) ?? [];
+    const pictures =
+      firstItem?.filter((item) => !hasExtension(item.path, 'mp4')) ?? [];
     if ((firstItem?.length ?? 0) === 0) {
       return 'Requires at least one media';
     }
     if ((firstItem?.length ?? 0) > 5) {
       return 'You can only have up to 5 media items';
     }
-    if (isMp4 && firstItem?.length !== 2 && !isPicture) {
+    if (videos.length && (videos.length !== 1 || pictures.length !== 1)) {
       return 'If posting a video you have to also include a cover image as second media';
     }
-    if (isMp4 && (firstItem?.length ?? 0) > 2) {
-      return 'If posting a video you can only have two media items';
-    }
 
-    if (
-      (firstItem?.length ?? 0) > 1 &&
-      firstItem?.every((p) => (p?.path?.indexOf?.('mp4') ?? -1) === -1)
-    ) {
+    if ((firstItem?.length ?? 0) > 1 && videos.length === 0) {
       const loadAll = await Promise.all(
         firstItem?.map((p) => this.getImageDimensions(p?.path)) ?? []
       );
@@ -135,10 +131,7 @@ export class PinterestProvider
           'Pinterest was unable to reach the URL provided. Please check the link and try again.',
       };
     }
-    if (
-      body.indexOf("does not match '^") > -1 &&
-      body.indexOf("d+$'") > -1
-    ) {
+    if (body.indexOf("does not match '^") > -1 && body.indexOf("d+$'") > -1) {
       return {
         type: 'bad-body' as const,
         value:
@@ -170,8 +163,9 @@ export class PinterestProvider
   }
 
   async refreshToken(refreshToken: string): Promise<AuthTokenDetails> {
-    const { access_token, expires_in } = await (
-      await fetch('https://api.pinterest.com/v5/oauth/token', {
+    const tokenResponse = await fetch(
+      'https://api.pinterest.com/v5/oauth/token',
+      {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -183,25 +177,41 @@ export class PinterestProvider
           grant_type: 'refresh_token',
           refresh_token: refreshToken,
           scope: this.scopes.join(','),
-          redirect_uri: `${process.env.FRONTEND_URL}/integrations/social/pinterest`,
+          redirect_uri: post0CallbackUrl('pinterest'),
         }),
-      })
-    ).json();
+      }
+    );
+    const token = await this.readPinterestResponse(tokenResponse);
+    const { access_token, expires_in, refresh_token } = token;
+    if (!access_token || !expires_in) {
+      throw new Error(
+        'Pinterest refresh response did not include an access token or expiry'
+      );
+    }
 
-    const { id, profile_image, username } = await (
-      await fetch('https://api.pinterest.com/v5/user_account', {
+    const profileResponse = await fetch(
+      'https://api.pinterest.com/v5/user_account',
+      {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${access_token}`,
         },
-      })
-    ).json();
+      }
+    );
+    const { id, profile_image, username } = await this.readPinterestResponse(
+      profileResponse
+    );
+    if (!id || !username) {
+      throw new Error(
+        'Pinterest profile response did not include an id or username'
+      );
+    }
 
     return {
       id: id,
       name: username,
       accessToken: access_token,
-      refreshToken: refreshToken,
+      refreshToken: refresh_token || refreshToken,
       expiresIn: expires_in,
       picture: profile_image || '',
       username,
@@ -209,14 +219,19 @@ export class PinterestProvider
   }
 
   async generateAuthUrl() {
+    if (!this.isConnectable()) {
+      throw new BadRequestException(
+        'Pinterest connection is not enabled or its OAuth credentials are missing'
+      );
+    }
     const state = makeSecureId(6);
     return {
       url: `https://www.pinterest.com/oauth/?client_id=${
         process.env.PINTEREST_CLIENT_ID
       }&redirect_uri=${encodeURIComponent(
-        `${process.env.FRONTEND_URL}/integrations/social/pinterest`
+        post0CallbackUrl('pinterest')
       )}&response_type=code&scope=${encodeURIComponent(
-        'boards:read,boards:write,pins:read,pins:write,user_accounts:read'
+        this.scopes.join(',')
       )}&state=${state}`,
       codeVerifier: makeSecureId(10),
       state,
@@ -228,8 +243,9 @@ export class PinterestProvider
     codeVerifier: string;
     refresh: string;
   }) {
-    const { access_token, refresh_token, expires_in, scope } = await (
-      await fetch('https://api.pinterest.com/v5/oauth/token', {
+    const tokenResponse = await fetch(
+      'https://api.pinterest.com/v5/oauth/token',
+      {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -240,21 +256,37 @@ export class PinterestProvider
         body: new URLSearchParams({
           grant_type: 'authorization_code',
           code: params.code,
-          redirect_uri: `${process.env.FRONTEND_URL}/integrations/social/pinterest`,
+          redirect_uri: post0CallbackUrl('pinterest'),
         }),
-      })
-    ).json();
+      }
+    );
+    const { access_token, refresh_token, expires_in, scope } =
+      await this.readPinterestResponse(tokenResponse);
+    if (!access_token || !refresh_token || !expires_in || !scope) {
+      throw new Error(
+        'Pinterest authorization response is missing required token fields'
+      );
+    }
 
     this.checkScopes(this.scopes, scope);
 
-    const { id, profile_image, username } = await (
-      await fetch('https://api.pinterest.com/v5/user_account', {
+    const profileResponse = await fetch(
+      'https://api.pinterest.com/v5/user_account',
+      {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${access_token}`,
         },
-      })
-    ).json();
+      }
+    );
+    const { id, profile_image, username } = await this.readPinterestResponse(
+      profileResponse
+    );
+    if (!id || !username) {
+      throw new Error(
+        'Pinterest profile response did not include an id or username'
+      );
+    }
 
     return {
       id: id,
@@ -269,21 +301,40 @@ export class PinterestProvider
 
   @Tool({ description: 'List of boards', dataSchema: [] })
   async boards(accessToken: string) {
-    const { items } = await (
-      await fetch('https://api.pinterest.com/v5/boards?page_size=250', {
+    const boards: { name: string; id: string }[] = [];
+    let bookmark: string | undefined;
+    do {
+      const url = new URL('https://api.pinterest.com/v5/boards');
+      url.searchParams.set('page_size', '250');
+      if (bookmark) url.searchParams.set('bookmark', bookmark);
+      const response = await fetch(url, {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
-      })
-    ).json();
+      });
+      const page = await this.readPinterestResponse(response);
+      if (!Array.isArray(page.items)) {
+        throw new Error('Pinterest boards response did not include items');
+      }
+      boards.push(
+        ...page.items.map((item: any) => ({ name: item.name, id: item.id }))
+      );
+      bookmark = page.bookmark || undefined;
+    } while (bookmark);
+    return boards;
+  }
 
-    return (
-      items?.map((item: any) => ({
-        name: item.name,
-        id: item.id,
-      })) || []
-    );
+  private async readPinterestResponse(response: Response): Promise<any> {
+    const body = await response.json();
+    if (!response.ok) {
+      throw new Error(
+        `Pinterest API error ${response.status}: ${
+          body?.message || body?.error || 'Unknown error'
+        }`
+      );
+    }
+    return body;
   }
 
   async postPending(

@@ -182,6 +182,10 @@ export abstract class SocialAbstract {
   abstract identifier: string;
   maxConcurrentJob = 1;
 
+  public isConnectable(): boolean {
+    return true;
+  }
+
   public handleErrors(
     body: string,
     status: number

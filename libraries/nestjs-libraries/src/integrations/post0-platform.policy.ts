@@ -8,6 +8,7 @@ export const POST0_PLATFORM_IDENTIFIERS = [
   'threads',
   'linkedin',
   'x',
+  'pinterest',
 ] as const;
 
 export type Post0PlatformIdentifier =
