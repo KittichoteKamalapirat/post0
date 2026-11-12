@@ -9,6 +9,7 @@ import { FacebookProvider } from '@gitroom/nestjs-libraries/integrations/social/
 import { ThreadsProvider } from '@gitroom/nestjs-libraries/integrations/social/threads.provider';
 import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
 import { XProvider } from '@gitroom/nestjs-libraries/integrations/social/x.provider';
+import { PinterestProvider } from '@gitroom/nestjs-libraries/integrations/social/pinterest.provider';
 import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import {
   POST0_PLATFORM_IDENTIFIERS,
@@ -26,6 +27,7 @@ const post0Providers: Record<
   threads: new ThreadsProvider(),
   linkedin: new LinkedinProvider(),
   x: new XProvider(),
+  pinterest: new PinterestProvider(),
 };
 
 export const socialIntegrationList = POST0_PLATFORM_IDENTIFIERS.map(
@@ -83,7 +85,9 @@ export class IntegrationManager {
     return {
       social: await Promise.all(
         socialIntegrationList
-          .filter((p) => !this.isHiddenProvider(p.identifier))
+          .filter(
+            (p) => p.isConnectable() && !this.isHiddenProvider(p.identifier)
+          )
           .map(async (p) => ({
             name: p.name,
             identifier: p.identifier,
