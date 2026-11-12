@@ -14,10 +14,11 @@ import {
 } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { getValidationSchemas } from '@gitroom/nestjs-libraries/chat/validation.schemas.helper';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
-import { isPost0McpPlatform } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
+import { isPost0Platform } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 import { OpenAiFileIngestionService } from '@gitroom/nestjs-libraries/chat/openai-file-ingestion.service';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
+import { PinterestSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 
 export const openAiFileParameterSchema = z
   .object({
@@ -39,6 +40,30 @@ const publicFileParameterSchema = z
     file_id: z
       .string()
       .describe('Any short label for the video, for example its file name.'),
+    mime_type: z.string().optional(),
+    file_name: z.string().optional(),
+  })
+  .strict();
+
+const publicImageParameterSchema = z
+  .object({
+    download_url: z
+      .string()
+      .url()
+      .describe('Public HTTPS link to a JPEG, PNG, or WebP image (max 10 MB).'),
+    file_id: z.string().describe('Any short label for the image.'),
+    mime_type: z.string().optional(),
+    file_name: z.string().optional(),
+  })
+  .strict();
+
+const publicPinterestMediaParameterSchema = z
+  .object({
+    download_url: z
+      .string()
+      .url()
+      .describe('Public HTTPS link to a JPEG, PNG, WebP, or MP4 file.'),
+    file_id: z.string().describe('Any short label for the media file.'),
     mime_type: z.string().optional(),
     file_name: z.string().optional(),
   })
@@ -102,6 +127,15 @@ function contentHtml(title: string, description: string) {
     .join('');
 }
 
+function isMcpConnectablePlatform(identifier: string): boolean {
+  return (
+    isPost0Platform(identifier) &&
+    !!socialIntegrationList
+      .find((provider) => provider.identifier === identifier)
+      ?.isConnectable()
+  );
+}
+
 @Injectable()
 export class Post0ChatGptToolsService {
   constructor(
@@ -116,6 +150,14 @@ export class Post0ChatGptToolsService {
       variant === 'chatgpt'
         ? openAiFileParameterSchema
         : publicFileParameterSchema;
+    const imageFileSchema =
+      variant === 'chatgpt'
+        ? openAiFileParameterSchema
+        : publicImageParameterSchema;
+    const pinterestMediaFileSchema =
+      variant === 'chatgpt'
+        ? openAiFileParameterSchema
+        : publicPinterestMediaParameterSchema;
     return {
       getPost0Profile: createTool({
         id: 'getPost0Profile',
@@ -195,7 +237,7 @@ export class Post0ChatGptToolsService {
           return {
             channels: channels
               .filter((channel) =>
-                isPost0McpPlatform(channel.providerIdentifier)
+                isMcpConnectablePlatform(channel.providerIdentifier)
               )
               .map((channel) => ({
                 id: channel.id,
@@ -240,7 +282,7 @@ export class Post0ChatGptToolsService {
             org,
             input.channelId
           );
-          if (!channel || !isPost0McpPlatform(channel.providerIdentifier))
+          if (!channel || !isMcpConnectablePlatform(channel.providerIdentifier))
             throw new BadRequestException('Post0 channel not found.');
           const provider = socialIntegrationList.find(
             (item) => item.identifier === channel.providerIdentifier
@@ -313,7 +355,11 @@ export class Post0ChatGptToolsService {
             org,
             input.channelId
           );
-          if (!channel || !isPost0McpPlatform(channel.providerIdentifier))
+          if (
+            !channel ||
+            !isMcpConnectablePlatform(channel.providerIdentifier) ||
+            channel.providerIdentifier === 'pinterest'
+          )
             throw new BadRequestException('Post0 channel not found.');
           if (channel.disabled)
             throw new BadRequestException('This Post0 channel is disabled.');
@@ -363,6 +409,145 @@ export class Post0ChatGptToolsService {
                       id: makeId(10),
                       delay: 0,
                       image: [{ id: media.id, path: media.path }],
+                    },
+                  ],
+                },
+              ],
+            },
+            'MCP'
+          );
+          return {
+            posts,
+            media: { id: media.id, path: media.path, name: media.name },
+          };
+        },
+      }),
+      createPost0PinterestPin: createTool({
+        id: 'createPost0PinterestPin',
+        description:
+          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Inspect the channel and use its boards tool to get a board ID first.',
+        mcp: {
+          annotations: {
+            title: 'Create Pinterest Pin',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: false,
+            openWorldHint: true,
+          },
+          _meta: {
+            'openai/fileParams': ['file', 'coverFile'],
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z
+          .object({
+            channelId: z.string(),
+            boardId: z.string().regex(/^\d+$/),
+            mediaType: z.enum(['image', 'video']).default('image'),
+            file: pinterestMediaFileSchema,
+            coverFile: imageFileSchema.optional(),
+            title: z.string().min(2).max(100),
+            description: z.string().max(500).default(''),
+            link: z.string().url().optional(),
+            type: z.enum(['draft', 'schedule', 'now']).default('draft'),
+            date: z.string().datetime().optional(),
+          })
+          .superRefine((value, context) => {
+            if (value.mediaType === 'video' && !value.coverFile) {
+              context.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['coverFile'],
+                message: 'A video Pin requires a cover image.',
+              });
+            }
+            if (value.mediaType === 'image' && value.coverFile) {
+              context.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['coverFile'],
+                message: 'Cover images are only used for video Pins.',
+              });
+            }
+          }),
+        outputSchema: z.object({
+          posts: z.array(
+            z.object({ postId: z.string(), integration: z.string() })
+          ),
+          media: z.object({
+            id: z.string(),
+            path: z.string(),
+            name: z.string(),
+          }),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          if (input.type === 'schedule' && !input.date)
+            throw new BadRequestException(
+              'A UTC date is required for a scheduled post.'
+            );
+          const channel = await this.integrationService.getIntegrationById(
+            org,
+            input.channelId
+          );
+          if (
+            !channel ||
+            channel.providerIdentifier !== 'pinterest' ||
+            !isMcpConnectablePlatform(channel.providerIdentifier)
+          )
+            throw new BadRequestException('Pinterest channel not found.');
+          if (channel.disabled)
+            throw new BadRequestException(
+              'This Pinterest channel is disabled.'
+            );
+
+          const providerSettings: AllProvidersSettings = {
+            __type: 'pinterest',
+            board: input.boardId,
+            title: input.title,
+            ...(input.link ? { link: input.link } : {}),
+          } as AllProvidersSettings;
+          const errors = await validate(
+            Object.assign(new PinterestSettingsDto(), providerSettings)
+          );
+          if (errors.length) {
+            throw new BadRequestException({
+              message: 'Invalid Pinterest settings.',
+              errors: errors.map(({ property, constraints }) => ({
+                property,
+                constraints,
+              })),
+            });
+          }
+
+          const media =
+            input.mediaType === 'video'
+              ? await this.fileIngestion.ingestVideo(org, input.file)
+              : await this.fileIngestion.ingestImage(org, input.file);
+          const cover = input.coverFile
+            ? await this.fileIngestion.ingestImage(org, input.coverFile)
+            : undefined;
+          const posts = await this.postsService.createPost(
+            org,
+            {
+              date: input.date || new Date().toISOString(),
+              type: input.type,
+              shortLink: false,
+              tags: [],
+              posts: [
+                {
+                  integration: channel,
+                  group: makeId(10),
+                  settings: providerSettings,
+                  value: [
+                    {
+                      content: contentHtml(input.title, input.description),
+                      id: makeId(10),
+                      delay: 0,
+                      image: [
+                        { id: media.id, path: media.path },
+                        ...(cover ? [{ id: cover.id, path: cover.path }] : []),
+                      ],
                     },
                   ],
                 },

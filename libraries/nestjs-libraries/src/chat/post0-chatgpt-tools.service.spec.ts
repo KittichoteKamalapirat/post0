@@ -8,12 +8,13 @@ describe('Post0ChatGptToolsService', () => {
     null!
   ).tools();
 
-  it('exposes the profile tool and exactly the three reviewed Post0 tools', () => {
+  it('exposes the profile tool, existing tools, and Pinterest image publishing', () => {
     expect(Object.keys(tools)).toEqual([
       'getPost0Profile',
       'listPost0Channels',
       'inspectPost0Channel',
       'createPost0VideoPost',
+      'createPost0PinterestPin',
     ]);
   });
 
@@ -82,6 +83,27 @@ describe('Post0ChatGptToolsService', () => {
     expect(
       (tools.createPost0VideoPost as any).mcp._meta.securitySchemes
     ).toEqual([{ type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] }]);
+    expect(
+      (tools.createPost0PinterestPin as any).mcp._meta.securitySchemes
+    ).toEqual([{ type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] }]);
+  });
+
+  it('requires a numeric board and image file for the Pinterest tool', () => {
+    const tool = tools.createPost0PinterestPin as any;
+    const input = {
+      channelId: 'pinterest-channel',
+      boardId: '123456',
+      file: {
+        download_url: 'https://example.com/pin.png',
+        file_id: 'pin.png',
+      },
+      title: 'My Pin',
+    };
+    expect(tool.inputSchema.parse(input).boardId).toBe('123456');
+    expect(() =>
+      tool.inputSchema.parse({ ...input, boardId: 'My board' })
+    ).toThrow();
+    expect(tool.mcp._meta['openai/fileParams']).toEqual(['file', 'coverFile']);
   });
 
   it('does not let callers override the verified channel provider', () => {
