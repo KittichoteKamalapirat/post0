@@ -303,7 +303,7 @@ export default function PrivacyPage() {
           6. Data from Pinterest
         </h2>
         <p className="mb-3">
-          If you connect a Pinterest Business account after the feature becomes
+          If you connect a Pinterest account after the feature becomes
           available, we will request these permissions through Pinterest
           authorization:
         </p>
@@ -329,8 +329,8 @@ export default function PrivacyPage() {
           We will use Pinterest data to show your connected account, let you
           select a board, publish your Pins, and display analytics. We will
           store the connection credentials, account and board identifiers,
-          published Pin identifiers, and content and analytics needed to provide
-          those features. We will share Pinterest data only as described in
+          published Pin identifiers, and content needed to provide those
+          features. We will share Pinterest data only as described in
           Section 7. You can disconnect the channel to stop new publishing. To
           request deletion of stored connection data, follow Section 11.
         </p>
@@ -434,7 +434,7 @@ export default function PrivacyPage() {
           any time by emailing {CUSTOMER_CONTACT_EMAIL} from your account&apos;s
           email address. We will confirm and complete the deletion within 30
           days. If you used Sign in with Google or connected a Meta-platform or
-          YouTube or Pinterest account, deletion includes the OAuth tokens,
+          YouTube account or Pinterest account, deletion includes the OAuth tokens,
           account metadata, scheduled posts, published-post records, and cached
           analytics associated with those connections.
         </p>
