@@ -375,3 +375,149 @@ test('Pinterest analytics keeps successful production metrics', async () => {
     }
   });
 });
+
+test('Pinterest board creation is dashboard-only', () => {
+  const provider = new PinterestProvider();
+  const manager = new IntegrationManager();
+  assert.equal(manager.isDashboardCallable(provider, 'createBoard'), true);
+  assert.equal(
+    manager
+      .getAllTools()
+      .pinterest.some((tool) => tool.methodName === 'createBoard'),
+    false
+  );
+});
+
+test('Pinterest creates a public board once and returns only its option fields', async () => {
+  await withPinterestEnvironment(async () => {
+    const previousFetch = globalThis.fetch;
+    try {
+      for (const environment of ['production', 'sandbox']) {
+        process.env.PINTEREST_API_ENV = environment;
+        const requests: Array<{ url: string; options?: RequestInit }> = [];
+        globalThis.fetch = (async (url, options) => {
+          requests.push({ url: String(url), options });
+          return new Response(
+            JSON.stringify({
+              id: '123',
+              name: 'Recipes',
+              privacy: 'PUBLIC',
+              owner: { username: 'tester' },
+            }),
+            { status: 201 }
+          );
+        }) as typeof fetch;
+        assert.deepEqual(
+          await new PinterestProvider().createBoard('test-token', {
+            name: '  Recipes  ',
+          }),
+          { id: '123', name: 'Recipes' }
+        );
+        assert.equal(requests.length, 1);
+        assert.equal(
+          requests[0].url,
+          `https://${
+            environment === 'sandbox' ? 'api-sandbox' : 'api'
+          }.pinterest.com/v5/boards`
+        );
+        assert.equal(requests[0].options?.method, 'POST');
+        assert.deepEqual(requests[0].options?.headers, {
+          Authorization: 'Bearer test-token',
+          'Content-Type': 'application/json',
+        });
+        assert.deepEqual(JSON.parse(String(requests[0].options?.body)), {
+          name: 'Recipes',
+          privacy: 'PUBLIC',
+        });
+      }
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+});
+
+test('Pinterest rejects invalid board names before any write', async () => {
+  const previousFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    throw new Error('must not call');
+  }) as typeof fetch;
+  try {
+    for (const input of [
+      undefined,
+      null,
+      {},
+      { name: '' },
+      { name: ' \t ' },
+      { name: 123 },
+      'Recipes',
+    ]) {
+      assert.deepEqual(
+        await new PinterestProvider().createBoard('token', input),
+        { error: 'invalid-name' }
+      );
+    }
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('Pinterest board failures never retry or expose upstream messages', async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    for (const status of [400, 401, 403, 429, 500]) {
+      let calls = 0;
+      globalThis.fetch = (async () => {
+        calls += 1;
+        return new Response(
+          JSON.stringify({ message: 'sensitive upstream details' }),
+          { status }
+        );
+      }) as typeof fetch;
+      assert.deepEqual(
+        await new PinterestProvider().createBoard('token', { name: 'Recipes' }),
+        {
+          error:
+            status === 401 || status === 403
+              ? 'authorization'
+              : 'create-failed',
+        }
+      );
+      assert.equal(calls, 1);
+    }
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      throw new Error('unknown write outcome');
+    }) as typeof fetch;
+    assert.deepEqual(
+      await new PinterestProvider().createBoard('token', { name: 'Recipes' }),
+      { error: 'create-failed' }
+    );
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('Pinterest never returns an unconfirmed board option', async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    for (const body of [
+      { name: 'Recipes' },
+      { id: 'not-an-id', name: 'Recipes' },
+      { id: '123', name: '' },
+    ]) {
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify(body), { status: 201 })) as typeof fetch;
+      assert.deepEqual(
+        await new PinterestProvider().createBoard('token', { name: 'Recipes' }),
+        { error: 'create-failed' }
+      );
+    }
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});

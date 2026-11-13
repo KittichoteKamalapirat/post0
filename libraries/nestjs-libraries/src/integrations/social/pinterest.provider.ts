@@ -24,6 +24,7 @@ import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorato
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { BadRequestException } from '@nestjs/common';
 import { post0CallbackUrl } from './post0-callback-url';
+import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 
 const pinterestApiUrl = (path: string): string => {
   const mode = process.env.PINTEREST_API_ENV || 'production';
@@ -338,6 +339,54 @@ export class PinterestProvider
       bookmark = page.bookmark || undefined;
     } while (bookmark);
     return boards;
+  }
+
+  @DashboardFunction()
+  async createBoard(
+    accessToken: string,
+    input: unknown
+  ): Promise<
+    | { id: string; name: string }
+    | { error: 'invalid-name' | 'authorization' | 'create-failed' }
+  > {
+    if (
+      typeof input !== 'object' ||
+      input === null ||
+      !('name' in input) ||
+      typeof input.name !== 'string' ||
+      !input.name.trim()
+    ) {
+      return { error: 'invalid-name' };
+    }
+
+    try {
+      const response = await fetch(pinterestApiUrl('/boards'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name: input.name.trim(), privacy: 'PUBLIC' }),
+      });
+      if (response.status === 401 || response.status === 403) {
+        return { error: 'authorization' };
+      }
+      if (!response.ok) {
+        return { error: 'create-failed' };
+      }
+      const board = await response.json();
+      if (
+        typeof board?.id !== 'string' ||
+        !/^\d+$/.test(board.id) ||
+        typeof board?.name !== 'string' ||
+        !board.name.trim()
+      ) {
+        return { error: 'create-failed' };
+      }
+      return { id: board.id, name: board.name };
+    } catch {
+      return { error: 'create-failed' };
+    }
   }
 
   private async readPinterestResponse(response: Response): Promise<any> {
