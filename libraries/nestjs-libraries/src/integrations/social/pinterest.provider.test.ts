@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { PinterestProvider } from './pinterest.provider';
 import { IntegrationManager } from '../integration.manager';
 import { BadBody } from '../social.abstract';
+import { HttpException } from '@nestjs/common';
+import { IntegrationService } from '../../database/prisma/integrations/integration.service';
+import { ioRedis } from '../../redis/redis.service';
 
 const withPinterestEnvironment = async (run: () => Promise<void>) => {
   const previous = {
@@ -240,4 +243,135 @@ test('Pinterest reports OAuth and profile failures', async () => {
     if (previousFrontendUrl === undefined) delete process.env.FRONTEND_URL;
     else process.env.FRONTEND_URL = previousFrontendUrl;
   }
+});
+
+test('Pinterest analytics explains the unsupported Sandbox endpoint', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        code: 3022,
+        message: 'This endpoint does not support sandbox requests.',
+      }),
+      { status: 400 }
+    )) as typeof fetch;
+  try {
+    await assert.rejects(
+      new PinterestProvider().analytics('account', 'token', 7),
+      /Pinterest analytics are unavailable in Sandbox/
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('Pinterest analytics failures preserve unavailable and reconnect states through the service', async (t) => {
+  const previousFetch = globalThis.fetch;
+  const channel = {
+    id: 'channel',
+    internalId: 'account',
+    type: 'social',
+    providerIdentifier: 'pinterest',
+    token: 'token',
+    tokenExpiration: new Date(Date.now() + 3600000),
+  };
+  const service = Object.assign(Object.create(IntegrationService.prototype), {
+    getIntegrationById: async () => channel,
+    _integrationManager: {
+      getSocialIntegration: () => new PinterestProvider(),
+    },
+    _refreshIntegrationService: { refresh: t.mock.fn() },
+  }) as IntegrationService;
+  t.mock.method(ioRedis, 'get', async () => null);
+  const cacheWrite = t.mock.method(ioRedis, 'set', async () => 'OK');
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        code: 3022,
+        message: 'This endpoint does not support sandbox requests.',
+      }),
+      { status: 400 }
+    )) as typeof fetch;
+  try {
+    await assert.rejects(
+      service.checkAnalytics({ id: 'org' } as any, 'channel', '7'),
+      (error: unknown) => {
+        assert.ok(error instanceof HttpException);
+        assert.equal(error.getStatus(), 422);
+        assert.deepEqual(error.getResponse(), {
+          code: 'ANALYTICS_UNAVAILABLE',
+          message:
+            'Pinterest analytics are unavailable in Sandbox. Use a production Pinterest connection to view analytics.',
+        });
+        return true;
+      }
+    );
+    assert.equal(cacheWrite.mock.callCount(), 0);
+    assert.equal(
+      (service as any)._refreshIntegrationService.refresh.mock.callCount(),
+      0
+    );
+
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          code: 2,
+          message: 'Authentication failed.',
+        }),
+        { status: 401 }
+      )) as typeof fetch;
+    assert.deepEqual(
+      await service.checkAnalytics({ id: 'org' } as any, 'channel', '7'),
+      []
+    );
+    assert.equal(cacheWrite.mock.callCount(), 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('Pinterest analytics keeps successful production metrics', async () => {
+  await withPinterestEnvironment(async () => {
+    process.env.PINTEREST_API_ENV = 'production';
+    const previousFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      assert.equal(new URL(String(input)).host, 'api.pinterest.com');
+      return new Response(
+        JSON.stringify({
+          all: {
+            daily_metrics: [
+              {
+                date: '2026-11-12',
+                metrics: {
+                  PIN_CLICK_RATE: 0.2,
+                  IMPRESSION: 100,
+                  PIN_CLICK: 20,
+                  ENGAGEMENT: 25,
+                  SAVE: 5,
+                },
+              },
+            ],
+          },
+        }),
+        { status: 200 }
+      );
+    }) as typeof fetch;
+    try {
+      assert.deepEqual(
+        await new PinterestProvider().analytics('account', 'token', 7),
+        [
+          {
+            label: 'Pin click rate',
+            data: [{ date: '2026-11-12', total: 0.2 }],
+          },
+          { label: 'Impressions', data: [{ date: '2026-11-12', total: 100 }] },
+          { label: 'Pin Clicks', data: [{ date: '2026-11-12', total: 20 }] },
+          { label: 'Engagement', data: [{ date: '2026-11-12', total: 25 }] },
+          { label: 'Saves', data: [{ date: '2026-11-12', total: 5 }] },
+        ]
+      );
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
 });
