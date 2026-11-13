@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PinterestProvider } from './pinterest.provider';
 import { IntegrationManager } from '../integration.manager';
+import { BadBody } from '../social.abstract';
 
 const withPinterestEnvironment = async (run: () => Promise<void>) => {
   const previous = {
@@ -60,8 +61,33 @@ test('Pinterest remains hidden and rejects direct OAuth until enabled with crede
       parsed.searchParams.get('scope')?.split(','),
       provider.scopes
     );
-    assert.equal(provider.scopes.includes('boards:write'), false);
+    assert.equal(provider.scopes.includes('boards:write'), true);
   });
+});
+
+test('Pinterest reports a missing publishing scope without refreshing the token', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        code: 3,
+        message:
+          "Your token does not have sufficient permissions to perform this operation. Missing: ['boards:write']",
+      }),
+      { status: 401 }
+    )) as typeof fetch;
+  try {
+    await assert.rejects(
+      new PinterestProvider().fetch('https://api.pinterest.com/v5/pins', {
+        method: 'POST',
+      }),
+      (error: unknown) =>
+        error instanceof BadBody &&
+        /reconnect your Pinterest channel/i.test(error.message)
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
 });
 
 test('Pinterest refresh persists the rotated refresh token', async () => {
