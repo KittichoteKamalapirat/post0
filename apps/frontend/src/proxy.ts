@@ -66,6 +66,8 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname === '/compare' ||
     nextUrl.pathname.startsWith('/compare/') ||
     nextUrl.pathname === '/tools' ||
+    nextUrl.pathname === '/cross-post' ||
+    nextUrl.pathname.startsWith('/cross-post/') ||
     nextUrl.pathname.startsWith('/tools/') ||
     nextUrl.pathname === '/blog' ||
     nextUrl.pathname.startsWith('/blog/') ||

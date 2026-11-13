@@ -6,6 +6,7 @@ import {
 import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
 import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
 import { POST0_TOOLS } from '@gitroom/frontend/components/post0-site/post0-tools';
+import { POST0_CROSS_POSTS } from '@gitroom/frontend/components/post0-site/post0-cross-post';
 import {
   post0BlogUpdatedOn,
   post0LiveBlogPosts,
@@ -40,6 +41,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...POST0_TOOLS.map((tool) => ({
       url: url(`/tools/${tool.slug}`),
       lastModified: tool.updatedOn,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+    ...POST0_CROSS_POSTS.map((item) => ({
+      url: url(`/cross-post/${item.slug}`),
+      lastModified: item.updatedOn,
       changeFrequency: 'monthly' as const,
       priority: 0.8,
     })),
