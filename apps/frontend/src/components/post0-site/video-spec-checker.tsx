@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   POST0_VIDEO_SPECS,
   type Post0VideoSpec,
@@ -22,22 +22,24 @@ const formatBytes = (bytes: number) =>
     ? `${(bytes / 1024 ** 3).toFixed(2)} GB`
     : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 
-const formatSeconds = (seconds: number) => {
-  const total = Math.round(seconds);
+// Round up when the clip is over a limit, so 180.03 s reads "3 min 1 s"
+// instead of a contradictory "Too long: 3 min (max 3 min)".
+const formatSeconds = (seconds: number, round = Math.round) => {
+  const total = round(seconds);
   const m = Math.floor(total / 60);
   const s = total % 60;
   if (!m) return `${s} s`;
   return s ? `${m} min ${s} s` : `${m} min`;
 };
 
-const checkVideo = (info: VideoInfo, spec: Post0VideoSpec): Check[] => {
+export const checkVideo = (info: VideoInfo, spec: Post0VideoSpec): Check[] => {
   const checks: Check[] = [];
   checks.push({
     ok: info.seconds <= spec.maxSeconds,
     label:
       info.seconds <= spec.maxSeconds
         ? `Length ${formatSeconds(info.seconds)} is within ${formatSeconds(spec.maxSeconds)}`
-        : `Too long: ${formatSeconds(info.seconds)} (max ${formatSeconds(spec.maxSeconds)})`,
+        : `Too long: ${formatSeconds(info.seconds, Math.ceil)} (max ${formatSeconds(spec.maxSeconds)})`,
   });
   if (spec.minSeconds) {
     checks.push({
@@ -110,8 +112,12 @@ export const VideoSpecChecker = () => {
   const [info, setInfo] = useState<VideoInfo | null>(null);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
+  // Counts picks, so a slow read of an earlier file can't overwrite the result
+  // of a file picked after it.
+  const latestPick = useRef(0);
 
   const onFile = useCallback(async (file?: File) => {
+    const pick = ++latestPick.current;
     setError('');
     setInfo(null);
     if (!file) return;
@@ -120,8 +126,10 @@ export const VideoSpecChecker = () => {
       return;
     }
     try {
-      setInfo(await readVideo(file));
+      const read = await readVideo(file);
+      if (pick === latestPick.current) setInfo(read);
     } catch {
+      if (pick !== latestPick.current) return;
       setError(
         'Your browser could not read this video. It may use a codec the browser does not support (common with HEVC on Windows). Try exporting as MP4 with H.264.'
       );
@@ -157,7 +165,11 @@ export const VideoSpecChecker = () => {
           type="file"
           accept="video/*"
           className="sr-only"
-          onChange={(event) => onFile(event.target.files?.[0])}
+          onChange={(event) => {
+            onFile(event.target.files?.[0]);
+            // Lets the same file be picked again, e.g. after an error.
+            event.target.value = '';
+          }}
         />
       </label>
 
