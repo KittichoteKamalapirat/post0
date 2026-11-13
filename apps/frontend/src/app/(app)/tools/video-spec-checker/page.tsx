@@ -18,7 +18,11 @@ const title = 'Free Video Spec Checker for TikTok, Reels and Shorts';
 const description =
   'Check if your video meets TikTok, Reels and YouTube Shorts limits for length, size and shape. Free, no signup, and your video never leaves your browser.';
 
-export const metadata: Metadata = post0PageMetadata({ title, description, path });
+export const metadata: Metadata = post0PageMetadata({
+  title,
+  description,
+  path,
+});
 
 const answerText =
   'Drop a video below to see whether it meets TikTok, Instagram Reels and YouTube Shorts limits for length, file size, shape and format. It runs in your browser, so the video is never uploaded.';
@@ -27,7 +31,7 @@ export default function VideoSpecCheckerPage() {
   return (
     <Post0Article
       path={path}
-      section={{ label: 'Free tools', path: '/tools/video-spec-checker' }}
+      section={{ label: 'Free tools', path: '/tools' }}
       title={title}
       description={description}
       answer={<p>{answerText}</p>}

@@ -140,3 +140,108 @@ export const POST0_SAFE_SPEC = {
   length: '3 seconds to 3 minutes',
   size: 'Under 1 GB',
 };
+
+// Areas each app covers with its own interface on a 1080×1920 vertical video,
+// in pixels from each edge. None of the platforms publish these numbers for
+// organic posts, so they are rules of thumb with some margin, measured from
+// the apps on common phones. Used by the safe zone checker and kept in line
+// with the safe zones blog post (the shared area is the largest margin on
+// each edge).
+export const SAFE_ZONES_CHECKED_ON = '2026-11-13';
+
+export type Post0SafeZone = {
+  id: Post0PlatformId;
+  name: string;
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  covers: { top: string; bottom: string; right: string };
+};
+
+export const POST0_SAFE_ZONES: Post0SafeZone[] = [
+  {
+    id: 'tiktok',
+    name: 'TikTok',
+    top: 160,
+    bottom: 450,
+    left: 60,
+    right: 140,
+    covers: {
+      top: 'Following / For You tabs, search',
+      bottom: 'Username, caption, sound',
+      right: 'Profile, like, comment, save, share',
+    },
+  },
+  {
+    id: 'reels',
+    name: 'Instagram Reels',
+    top: 220,
+    bottom: 420,
+    left: 60,
+    right: 120,
+    covers: {
+      top: 'Reels title, camera',
+      bottom: 'Username, caption, audio',
+      right: 'Like, comment, share, more',
+    },
+  },
+  {
+    id: 'shorts',
+    name: 'YouTube Shorts',
+    top: 250,
+    bottom: 400,
+    left: 60,
+    right: 150,
+    covers: {
+      top: 'Search, menu',
+      bottom: 'Channel, title, subscribe, sound',
+      right: 'Like, dislike, comment, share, remix',
+    },
+  },
+];
+
+// The area that clears all three apps.
+export const POST0_SHARED_SAFE_ZONE = {
+  top: Math.max(...POST0_SAFE_ZONES.map((zone) => zone.top)),
+  bottom: Math.max(...POST0_SAFE_ZONES.map((zone) => zone.bottom)),
+  left: Math.max(...POST0_SAFE_ZONES.map((zone) => zone.left)),
+  right: Math.max(...POST0_SAFE_ZONES.map((zone) => zone.right)),
+};
+
+// Numeric caption limits for the caption and hashtag generator. Same sources
+// as the caption rows of POST0_VIDEO_SPECS, plus Instagram's five-hashtag
+// limit (2025) and YouTube's hashtag rules.
+export const CAPTION_LIMITS_CHECKED_ON = '2026-11-13';
+
+export const POST0_CAPTION_LIMITS = {
+  tiktokCaptionChars: 2200,
+  instagramCaptionChars: 2200,
+  instagramHashtags: 5,
+  youtubeTitleChars: 100,
+  youtubeDescriptionBytes: 5000,
+  // YouTube ignores every hashtag on a video that has more than 60.
+  youtubeMaxHashtags: 60,
+  sources: [
+    {
+      label: 'TikTok Content Posting API: direct post reference',
+      url: 'https://developers.tiktok.com/doc/content-posting-api-reference-direct-post',
+    },
+    {
+      label: 'Meta: Instagram Platform content publishing',
+      url: 'https://developers.facebook.com/docs/instagram-platform/content-publishing',
+    },
+    {
+      label: 'BetaNews: Instagram puts a limit on hashtag usage',
+      url: 'https://betanews.com/article/instagram-puts-a-limit-on-hashtag-usage',
+    },
+    {
+      label: 'YouTube Data API: videos resource (title and description limits)',
+      url: 'https://developers.google.com/youtube/v3/docs/videos',
+    },
+    {
+      label: 'YouTube Help: find playlists and videos using hashtags',
+      url: 'https://support.google.com/youtube/answer/6390658',
+    },
+  ],
+};

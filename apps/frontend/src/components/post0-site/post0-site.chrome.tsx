@@ -69,8 +69,8 @@ export const Post0SiteFooter = () => (
         <Link href="/cross-post" className="hover:text-[#151515]">
           Cross-post guides
         </Link>
-        <Link href="/tools/video-spec-checker" className="hover:text-[#151515]">
-          Video spec checker
+        <Link href="/tools" className="hover:text-[#151515]">
+          Free tools
         </Link>
         <Link href="/pricing" className="hover:text-[#151515]">
           Pricing

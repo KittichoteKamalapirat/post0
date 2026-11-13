@@ -151,7 +151,7 @@ export const POST0_PUBLIC_PAGES = [
   { path: '/compare', label: 'Comparisons' },
   { path: '/cross-post', label: 'Cross-posting guides' },
   { path: '/blog', label: 'Blog' },
-  { path: '/tools/video-spec-checker', label: 'Free video spec checker' },
+  { path: '/tools', label: 'Free tools' },
   { path: '/privacy', label: 'Privacy' },
   { path: '/terms', label: 'Terms' },
 ] as const;
