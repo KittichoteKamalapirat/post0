@@ -6,6 +6,7 @@ import {
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { validate } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import {
@@ -282,7 +283,11 @@ export class Post0ChatGptToolsService {
             org,
             input.channelId
           );
-          if (!channel || !isMcpConnectablePlatform(channel.providerIdentifier))
+          if (
+            !channel ||
+            channel.deletedAt ||
+            !isMcpConnectablePlatform(channel.providerIdentifier)
+          )
             throw new BadRequestException('Post0 channel not found.');
           const provider = socialIntegrationList.find(
             (item) => item.identifier === channel.providerIdentifier
@@ -357,6 +362,7 @@ export class Post0ChatGptToolsService {
           );
           if (
             !channel ||
+            channel.deletedAt ||
             !isMcpConnectablePlatform(channel.providerIdentifier) ||
             channel.providerIdentifier === 'pinterest'
           )
@@ -377,7 +383,7 @@ export class Post0ChatGptToolsService {
           } as AllProvidersSettings;
           if (provider.dto) {
             const errors = await validate(
-              Object.assign(new provider.dto(), providerSettings)
+              plainToInstance(provider.dto, providerSettings)
             );
             if (errors.length) {
               throw new BadRequestException({
@@ -492,6 +498,7 @@ export class Post0ChatGptToolsService {
           );
           if (
             !channel ||
+            channel.deletedAt ||
             channel.providerIdentifier !== 'pinterest' ||
             !isMcpConnectablePlatform(channel.providerIdentifier)
           )
@@ -508,7 +515,7 @@ export class Post0ChatGptToolsService {
             ...(input.link ? { link: input.link } : {}),
           } as AllProvidersSettings;
           const errors = await validate(
-            Object.assign(new PinterestSettingsDto(), providerSettings)
+            plainToInstance(PinterestSettingsDto, providerSettings)
           );
           if (errors.length) {
             throw new BadRequestException({

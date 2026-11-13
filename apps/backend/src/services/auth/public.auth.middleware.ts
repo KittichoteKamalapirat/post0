@@ -36,7 +36,10 @@ export class PublicAuthMiddleware implements NestMiddleware {
 
       if (isOAuthApp) {
         const authorization = await this._oauthService.getOrgByOAuthToken(auth);
-        if (!authorization) {
+        // Audience binding: tokens issued for an MCP resource (ChatGPT app,
+        // public MCP URL) only work on that resource, never on the public
+        // API, the same rule start.mcp.ts applies to /mcp and /mcp-oauth.
+        if (!authorization || authorization.resource) {
           res
             .status(HttpStatus.UNAUTHORIZED)
             .json({ msg: 'Invalid OAuth token' });

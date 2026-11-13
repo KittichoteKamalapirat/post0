@@ -50,6 +50,9 @@ const usePinterestBoards = (integrationId: string) => {
   }, [get]);
   return useSWR<BoardOption[]>(['pinterest-boards', integrationId], load, {
     revalidateOnFocus: false,
+    // The field has its own Retry button; don't keep calling Pinterest in the
+    // background while the board list keeps failing (e.g. a revoked token).
+    shouldRetryOnError: false,
   });
 };
 
