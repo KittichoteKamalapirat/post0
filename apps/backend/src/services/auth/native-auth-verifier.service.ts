@@ -109,7 +109,9 @@ export class NativeAuthVerifierService {
       throw new Error('Invalid native identity token');
     }
 
-    if (nonce && !this.matchesAppleNonce(payload.nonce, nonce)) {
+    // The iOS app always sends the raw nonce. Without it, a leaked identity
+    // token could be replayed here while it is still valid.
+    if (!nonce || !this.matchesAppleNonce(payload.nonce, nonce)) {
       throw new Error('Invalid native identity token');
     }
 

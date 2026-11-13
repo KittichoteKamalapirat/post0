@@ -45,23 +45,33 @@ export class GithubProvider extends AuthProviderAbstract {
       })
     ).json();
 
-    const [{ email }] = await (
-      await fetch('https://api.github.com/user/emails', {
-        headers: {
-          Authorization: `token ${access_token}`,
-        },
-      })
-    ).json();
+    const emails: { email: string; primary?: boolean; verified?: boolean }[] =
+      await (
+        await fetch('https://api.github.com/user/emails', {
+          headers: {
+            Authorization: `token ${access_token}`,
+          },
+        })
+      ).json();
+    // Only an address GitHub has verified, preferring the primary one. Anyone
+    // can add an unverified address on GitHub, and User.email is unique, so
+    // taking the first entry let a stranger take someone else's email.
+    const verified = emails.filter((item) => item.verified);
+    const email = (verified.find((item) => item.primary) || verified[0])?.email;
 
     return {
       namespace: AUTH_IDENTITY_NAMESPACES.GITHUB,
       subject: String(data.id),
-      email: {
-        address: email,
-        verified: false,
-        authority: 'non-authoritative' as const,
-        delivery: 'direct' as const,
-      },
+      // No verified address: an existing GitHub identity still signs in, a new
+      // one can't create an account.
+      email: email
+        ? {
+            address: email,
+            verified: false,
+            authority: 'non-authoritative' as const,
+            delivery: 'direct' as const,
+          }
+        : undefined,
     };
   }
 }
