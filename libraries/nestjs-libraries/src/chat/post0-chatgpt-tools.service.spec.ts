@@ -121,4 +121,72 @@ describe('Post0ChatGptToolsService', () => {
       })
     ).toThrow('settings.__type is managed by Post0');
   });
+
+  describe('createPost0VideoPost execute', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1' } } },
+      requestContext: new Map<string, string>(),
+    };
+    const file = {
+      download_url: 'https://files.openai.com/video.mp4',
+      file_id: 'file',
+    };
+    const setup = (channel: Record<string, unknown> | null) => {
+      const integrationService = {
+        getIntegrationById: jest.fn().mockResolvedValue(channel),
+      };
+      const postsService = {
+        createPost: jest
+          .fn()
+          .mockResolvedValue([{ postId: 'post-1', integration: 'channel-1' }]),
+      };
+      const fileIngestion = {
+        ingestVideo: jest
+          .fn()
+          .mockResolvedValue({ id: 'media-1', path: '/v.mp4', name: 'v.mp4' }),
+      };
+      const tool = new Post0ChatGptToolsService(
+        integrationService as any,
+        null!,
+        postsService as any,
+        fileIngestion as any
+      ).tools().createPost0VideoPost as any;
+      return { tool, postsService, fileIngestion };
+    };
+    const youtube = {
+      id: 'channel-1',
+      providerIdentifier: 'youtube',
+      disabled: false,
+      deletedAt: null,
+    };
+
+    it('accepts nested YouTube settings such as tags', async () => {
+      const { tool, postsService } = setup(youtube);
+      await tool.execute(
+        {
+          channelId: 'channel-1',
+          file,
+          title: 'My video',
+          type: 'now',
+          settings: { type: 'public', tags: [{ value: 'a', label: 'a' }] },
+        },
+        context
+      );
+      expect(postsService.createPost).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects a deleted channel before downloading anything', async () => {
+      const { tool, fileIngestion } = setup({
+        ...youtube,
+        deletedAt: new Date(),
+      });
+      await expect(
+        tool.execute(
+          { channelId: 'channel-1', file, title: 'My video', type: 'now' },
+          context
+        )
+      ).rejects.toThrow('Post0 channel not found.');
+      expect(fileIngestion.ingestVideo).not.toHaveBeenCalled();
+    });
+  });
 });
