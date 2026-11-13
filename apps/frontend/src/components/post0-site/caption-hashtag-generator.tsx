@@ -272,7 +272,7 @@ export const CaptionHashtagGenerator = () => {
       </div>
 
       {cleanTopic && (
-        <div className="grid gap-6 md:grid-cols-2" aria-live="polite">
+        <div className="grid gap-6 md:grid-cols-2">
           <div>
             <h3 className="font-semibold text-[#151515]">Caption hooks</h3>
             <p className="mt-1 text-sm text-[#78716c]">

@@ -108,13 +108,12 @@ export const SafeZoneChecker = () => {
 
   return (
     <div>
-      <div role="tablist" className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         {VIEWS.map((item) => (
           <button
             key={item.id}
             type="button"
-            role="tab"
-            aria-selected={item.id === view.id}
+            aria-pressed={item.id === view.id}
             onClick={() => setViewId(item.id)}
             className={`rounded-full border px-4 py-2 text-sm font-semibold ${
               item.id === view.id
@@ -139,14 +138,14 @@ export const SafeZoneChecker = () => {
             setDragging(false);
             onFile(event.dataTransfer.files?.[0]);
           }}
-          className={`relative mx-auto block aspect-[9/16] w-full max-w-[320px] cursor-pointer overflow-hidden rounded-[16px] border-2 ${
+          className={`relative mx-auto block aspect-[9/16] w-full max-w-[320px] cursor-pointer overflow-hidden rounded-[16px] border-2 focus-within:ring-2 focus-within:ring-[#151515] focus-within:ring-offset-2 ${
             dragging ? 'border-[#151515]' : 'border-[#d9d4ca]'
           } bg-[#2a2723]`}
         >
           {media?.kind === 'image' && (
             <img
               src={media.url}
-              alt={media.name}
+              alt="Your video frame"
               className="absolute inset-0 h-full w-full object-cover"
             />
           )}
@@ -203,7 +202,10 @@ export const SafeZoneChecker = () => {
             type="file"
             accept="image/*,video/*"
             className="sr-only"
-            onChange={(event) => onFile(event.target.files?.[0])}
+            onChange={(event) => {
+              onFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
           />
         </label>
 

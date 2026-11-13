@@ -235,11 +235,14 @@ export const BestTimeToPost = () => {
                         title={slot.window.label}
                         className={`rounded-full px-3 py-1 ${
                           slot.end <= now
-                            ? 'bg-[#f4f1ea] text-[#a8a29e] line-through'
+                            ? 'bg-[#f4f1ea] text-[#78716c] line-through'
                             : 'bg-[#f4f1ea] text-[#151515]'
                         }`}
                       >
                         {formatSlot(slot, day)}
+                        {slot.end <= now && (
+                          <span className="sr-only"> (passed)</span>
+                        )}
                       </span>
                     ))}
                   </div>

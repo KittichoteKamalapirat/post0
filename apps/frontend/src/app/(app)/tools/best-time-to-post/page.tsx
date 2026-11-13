@@ -11,7 +11,7 @@ import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0
 import { BestTimeToPost } from '@gitroom/frontend/components/post0-site/best-time-to-post';
 import {
   POST0_POSTING_WINDOWS,
-  POST0_TOOLS,
+  POSTING_WINDOWS_CHECKED_ON,
   type Post0PostingWindow,
 } from '@gitroom/frontend/components/post0-site/post0-tools';
 
@@ -25,10 +25,6 @@ export const metadata: Metadata = post0PageMetadata({
   description,
   path,
 });
-
-const updatedOn =
-  POST0_TOOLS.find((tool) => tool.slug === 'best-time-to-post')?.updatedOn ||
-  '';
 
 const hour = (value: number) =>
   value === 12 ? '12 pm' : value > 12 ? `${value - 12} pm` : `${value} am`;
@@ -52,7 +48,7 @@ export default function BestTimeToPostPage() {
       description={description}
       answer={<p>{answerText}</p>}
       answerText={answerText}
-      updatedOn={updatedOn}
+      updatedOn={POSTING_WINDOWS_CHECKED_ON}
       faq={[
         {
           question: 'What is the best time to post on TikTok today?',
