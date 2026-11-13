@@ -12,6 +12,7 @@ import { PinterestSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/provi
 import FormData from 'form-data';
 import { timer } from '@gitroom/helpers/utils/timer';
 import {
+  AnalyticsUnavailable,
   BadBody,
   RefreshToken,
   SocialAbstract,
@@ -643,22 +644,30 @@ export class PinterestProvider
       .subtract(Math.min(date, 89), 'day')
       .format('YYYY-MM-DD');
 
+    const response = await fetch(
+      pinterestApiUrl(
+        `/user_account/analytics?start_date=${since}&end_date=${until}`
+      ),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+    const body = await response.json();
+    if (response.status === 400 && body.code === 3022) {
+      throw new AnalyticsUnavailable(
+        'Pinterest analytics are unavailable in Sandbox. Use a production Pinterest connection to view analytics.'
+      );
+    }
+    if (!response.ok) {
+      throw new Error('Pinterest analytics request failed');
+    }
     const {
       all: { daily_metrics },
-    } = await (
-      await fetch(
-        pinterestApiUrl(
-          `/user_account/analytics?start_date=${since}&end_date=${until}`
-        ),
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      )
-    ).json();
+    } = body;
 
     return daily_metrics.reduce(
       (acc: any, item: any) => {

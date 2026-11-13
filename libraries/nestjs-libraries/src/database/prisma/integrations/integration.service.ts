@@ -17,6 +17,7 @@ import dayjs from 'dayjs';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import {
+  AnalyticsUnavailable,
   NotEnoughScopes,
   RefreshToken,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
@@ -608,6 +609,12 @@ export class IntegrationService {
         );
         return loadAnalytics;
       } catch (e) {
+        if (e instanceof AnalyticsUnavailable) {
+          throw new HttpException(
+            { code: 'ANALYTICS_UNAVAILABLE', message: e.message },
+            HttpStatus.UNPROCESSABLE_ENTITY
+          );
+        }
         if (e instanceof RefreshToken) {
           return this.checkAnalytics(org, integration, date, true);
         }
