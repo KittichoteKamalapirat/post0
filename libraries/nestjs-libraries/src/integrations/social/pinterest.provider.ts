@@ -332,7 +332,12 @@ export class PinterestProvider
       // An expired access token: let the caller refresh it and call again,
       // like this.fetch does for every other Pinterest request.
       if (response.status === 401) {
-        throw new RefreshToken('pinterest', '{}', '');
+        throw new RefreshToken(
+          this.identifier,
+          '{}',
+          '{}',
+          'Pinterest access token expired'
+        );
       }
       const page = await this.readPinterestResponse(response);
       if (!Array.isArray(page.items)) {
@@ -376,7 +381,12 @@ export class PinterestProvider
       // Pinterest rejects an expired token before writing anything, so the
       // caller can refresh it and call again without a duplicate board.
       if (response.status === 401) {
-        throw new RefreshToken('pinterest', '{}', '');
+        throw new RefreshToken(
+          this.identifier,
+          '{}',
+          '{}',
+          'Pinterest access token expired'
+        );
       }
       if (response.status === 403) {
         return { error: 'authorization' };
