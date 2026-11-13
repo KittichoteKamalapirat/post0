@@ -10,6 +10,7 @@ import {
 } from '@gitroom/frontend/components/post0-site/post0-site.config';
 import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
 import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
+import { POST0_CROSS_POSTS } from '@gitroom/frontend/components/post0-site/post0-cross-post';
 import { post0LiveBlogPosts } from '@gitroom/frontend/components/post0-site/blog/post0-blog';
 
 // /llms.txt (https://llmstxt.org): a plain summary of Post0 for AI assistants
@@ -73,6 +74,12 @@ ${POST0_GUIDES.map(
 
 ${POST0_COMPARISONS.map(
   (item) => `- [Post0 vs ${item.name}](${POST0_SITE.url}/compare/${item.slug}): ${item.answer}`
+).join('\n')}
+
+## Cross-posting guides
+
+${POST0_CROSS_POSTS.map(
+  (item) => `- [${item.title}](${POST0_SITE.url}/cross-post/${item.slug}): ${item.answer}`
 ).join('\n')}
 
 ${(() => {

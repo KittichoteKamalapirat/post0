@@ -66,6 +66,9 @@ export const Post0SiteFooter = () => (
         <Link href="/compare" className="hover:text-[#151515]">
           Compare
         </Link>
+        <Link href="/cross-post" className="hover:text-[#151515]">
+          Cross-post guides
+        </Link>
         <Link href="/tools/video-spec-checker" className="hover:text-[#151515]">
           Video spec checker
         </Link>
