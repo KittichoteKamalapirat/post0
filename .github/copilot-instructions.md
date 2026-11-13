@@ -16,7 +16,7 @@
 - Run all apps in dev mode: `pnpm run dev`
 - Test: `pnpm test` (Jest, coverage enabled)
 - Individual app scripts are in each app's `package.json` (e.g., `pnpm --filter ./apps/backend run dev`).
-- Prisma DB commands: `pnpm run prisma-generate`, `pnpm run prisma-db-push`, `pnpm run prisma-reset`.
+- Prisma DB commands: `pnpm run prisma-generate`, `pnpm run prisma-migrate-create --name <change>` (new migration), `pnpm run prisma-migrate` (apply, runs on boot). See `docs/architecture/database-migrations.md`.
 - Docker: `docker compose -f ./docker-compose.dev.yaml up -d`
 
 ## Conventions & Patterns
