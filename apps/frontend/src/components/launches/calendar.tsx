@@ -1006,7 +1006,7 @@ export const CalendarColumn: FC<{
     });
   }, [integrations, getDate, sets, signature]);
 
-  const addProvider = useAddProvider();
+  const addProvider = useAddProvider(reloadCalendarView);
   return (
     <div
       className={clsx(
