@@ -329,6 +329,11 @@ export class PinterestProvider
           Authorization: `Bearer ${accessToken}`,
         },
       });
+      // An expired access token: let the caller refresh it and call again,
+      // like this.fetch does for every other Pinterest request.
+      if (response.status === 401) {
+        throw new RefreshToken('pinterest', '{}', '');
+      }
       const page = await this.readPinterestResponse(response);
       if (!Array.isArray(page.items)) {
         throw new Error('Pinterest boards response did not include items');
@@ -368,7 +373,12 @@ export class PinterestProvider
         },
         body: JSON.stringify({ name: input.name.trim(), privacy: 'PUBLIC' }),
       });
-      if (response.status === 401 || response.status === 403) {
+      // Pinterest rejects an expired token before writing anything, so the
+      // caller can refresh it and call again without a duplicate board.
+      if (response.status === 401) {
+        throw new RefreshToken('pinterest', '{}', '');
+      }
+      if (response.status === 403) {
         return { error: 'authorization' };
       }
       if (!response.ok) {
@@ -384,7 +394,8 @@ export class PinterestProvider
         return { error: 'create-failed' };
       }
       return { id: board.id, name: board.name };
-    } catch {
+    } catch (err) {
+      if (err instanceof RefreshToken) throw err;
       return { error: 'create-failed' };
     }
   }

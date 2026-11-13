@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PinterestProvider } from './pinterest.provider';
 import { IntegrationManager } from '../integration.manager';
-import { BadBody } from '../social.abstract';
+import { BadBody, RefreshToken } from '../social.abstract';
 import { HttpException } from '@nestjs/common';
 import { IntegrationService } from '../../database/prisma/integrations/integration.service';
 import { ioRedis } from '../../redis/redis.service';
@@ -467,7 +467,7 @@ test('Pinterest rejects invalid board names before any write', async () => {
 test('Pinterest board failures never retry or expose upstream messages', async () => {
   const previousFetch = globalThis.fetch;
   try {
-    for (const status of [400, 401, 403, 429, 500]) {
+    for (const status of [400, 403, 429, 500]) {
       let calls = 0;
       globalThis.fetch = (async () => {
         calls += 1;
@@ -479,10 +479,7 @@ test('Pinterest board failures never retry or expose upstream messages', async (
       assert.deepEqual(
         await new PinterestProvider().createBoard('token', { name: 'Recipes' }),
         {
-          error:
-            status === 401 || status === 403
-              ? 'authorization'
-              : 'create-failed',
+          error: status === 403 ? 'authorization' : 'create-failed',
         }
       );
       assert.equal(calls, 1);
@@ -517,6 +514,27 @@ test('Pinterest never returns an unconfirmed board option', async () => {
         { error: 'create-failed' }
       );
     }
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('Pinterest asks for a token refresh when boards or board creation get a 401', async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ message: 'expired' }), {
+        status: 401,
+      });
+    }) as typeof fetch;
+    await assert.rejects(new PinterestProvider().boards('token'), RefreshToken);
+    await assert.rejects(
+      new PinterestProvider().createBoard('token', { name: 'Recipes' }),
+      RefreshToken
+    );
+    assert.equal(calls, 2);
   } finally {
     globalThis.fetch = previousFetch;
   }
