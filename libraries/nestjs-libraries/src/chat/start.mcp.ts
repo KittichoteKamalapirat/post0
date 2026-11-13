@@ -148,11 +148,13 @@ export const startMcp = async (app: INestApplication) => {
    * - RFC 9728 protected-resource metadata
    * - RFC 8414 path-based authorization-server metadata
    * - Streamable HTTP MCP endpoint that only accepts tokens issued for this
-   *   exact resource with both MCP scopes (audience binding).
+   *   exact resource with both MCP scopes (audience binding), and, when
+   *   `apiKeys` is set, the organization API key as a Bearer token.
    */
   const mountOAuthResource = (
     path: string,
     registration: boolean,
+    apiKeys: boolean,
     mcpServer: MCPServer
   ) => {
     const resource = mcpResourceUrl(path);
@@ -164,7 +166,9 @@ export const startMcp = async (app: INestApplication) => {
     const scopes = [...MCP_SCOPES];
 
     const resolveResourceAuth = async (token: string) => {
-      if (!token.startsWith('pos_')) return null;
+      if (!token.startsWith('pos_')) {
+        return apiKeys ? organizationService.getOrgByApiKey(token) : null;
+      }
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization || authorization.resource !== resource) return null;
       const granted = new Set(
@@ -187,7 +191,9 @@ export const startMcp = async (app: INestApplication) => {
             : {
                 valid: false,
                 error: 'invalid_token',
-                errorDescription: 'Invalid Post0 OAuth token',
+                errorDescription: apiKeys
+                  ? 'Invalid Post0 OAuth token or API key'
+                  : 'Invalid Post0 OAuth token',
               };
         },
       },
@@ -276,10 +282,11 @@ export const startMcp = async (app: INestApplication) => {
   };
 
   // ChatGPT app submission: pre-registered client, no DCR advertised.
-  mountOAuthResource(CHATGPT_MCP_PATH, false, chatGptServer);
+  mountOAuthResource(CHATGPT_MCP_PATH, false, false, chatGptServer);
   // Public MCP URL for Claude, Cursor, VS Code, directories and any other
-  // client that registers itself (RFC 7591).
-  mountOAuthResource(DYNAMIC_MCP_PATH, true, publicServer);
+  // client that registers itself (RFC 7591), or that sends the organization
+  // API key as a Bearer token instead of signing in.
+  mountOAuthResource(DYNAMIC_MCP_PATH, true, true, publicServer);
 
   const oauthMiddleware = createOAuthMiddleware({
     oauth: {
