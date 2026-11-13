@@ -2,7 +2,7 @@
 
 Post0 changes its database with Prisma Migrate. Every boot runs `pnpm run prisma-migrate` (`var/docker/prisma-migrate.sh`), which runs `prisma migrate deploy`: it applies the SQL files in `libraries/nestjs-libraries/src/database/prisma/migrations/` that the database has not run yet, records them in the `_prisma_migrations` table, and does nothing else.
 
-Before November 2026 the boot ran `prisma db push --accept-data-loss`. That compared the database with `schema.prisma` and dropped every table and column it did not know about. On Nov 8, 2026 it took prod down by dropping and re-adding Mastra's columns until `mastra_ai_spans` hit Postgres's 1,600-column limit. Do not bring `--accept-data-loss` back, and do not run `db push` against prod or dev.
+Before November 2026 the boot ran `prisma db push --accept-data-loss`. That compared the database with `schema.prisma` and dropped every table and column it did not know about. On Nov 8, 2026 it took prod down by dropping and re-adding Mastra's columns until `mastra_ai_spans` hit Postgres's 1,600-column limit. Do not bring `--accept-data-loss` back, and do not run `db push` or `prisma-reset` against prod or dev (dev.post0.ai); they are for a local database only.
 
 ## Changing the schema
 
@@ -11,7 +11,7 @@ Before November 2026 the boot ran `prisma db push --accept-data-loss`. That comp
 3. Read the SQL. Prisma writes a `DROP` or a `NOT NULL` column without a default whenever the schema says so, and that runs against every existing row in prod. Edit it by hand if it needs a backfill or a safer order.
 4. Commit `schema.prisma` and the migration folder together. The `migrations` job in `.github/workflows/build.yml` fails when the migrations do not produce exactly `schema.prisma`.
 
-The next deploy applies it. Never edit a migration that is already on `develop` or `main`: databases that ran it will not run it again, so add a new one.
+Give it a timestamp later than every migration already on `develop` (rename the folder after a rebase if needed): `migrate deploy` runs them in name order. The next deploy applies it. Never edit a migration that is already on `develop` or `main`: databases that ran it will not run it again, so add a new one.
 
 ## The baseline
 

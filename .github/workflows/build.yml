@@ -84,10 +84,16 @@ jobs:
           run_install: false
 
       - name: Check migrations match schema.prisma
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: |
           pnpm dlx prisma@6.5.0 migrate diff \
             --from-migrations ./libraries/nestjs-libraries/src/database/prisma/migrations \
             --to-schema-datamodel ./libraries/nestjs-libraries/src/database/prisma/schema.prisma \
             --shadow-database-url postgresql://postgres:postgres@localhost:5432/postgres \
             --exit-code \
-            || { echo "::error::schema.prisma has changes without a migration. Run: pnpm run prisma-migrate-create --name <change>"; exit 1; }
+            || status=$?
+          if [ "${status:-0}" = 2 ]; then
+            echo "::error::schema.prisma has changes without a migration. Run: pnpm run prisma-migrate-create --name <change>"
+          fi
+          exit "${status:-0}"
