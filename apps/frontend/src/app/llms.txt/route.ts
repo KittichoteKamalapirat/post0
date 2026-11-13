@@ -10,6 +10,7 @@ import {
 } from '@gitroom/frontend/components/post0-site/post0-site.config';
 import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
 import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
+import { POST0_TOOLS } from '@gitroom/frontend/components/post0-site/post0-tools';
 import { post0LiveBlogPosts } from '@gitroom/frontend/components/post0-site/blog/post0-blog';
 
 // /llms.txt (https://llmstxt.org): a plain summary of Post0 for AI assistants
@@ -67,6 +68,14 @@ ${POST0_PUBLIC_PAGES.map(
 
 ${POST0_GUIDES.map(
   (guide) => `- [${guide.title}](${POST0_SITE.url}/guides/${guide.slug}): ${guide.summary}`
+).join('\n')}
+
+## Free tools
+
+No signup; everything runs in the browser.
+
+${POST0_TOOLS.map(
+  (tool) => `- [${tool.title}](${POST0_SITE.url}/tools/${tool.slug}): ${tool.summary}`
 ).join('\n')}
 
 ## Comparisons

@@ -5,6 +5,7 @@ import {
 } from '@gitroom/frontend/components/post0-site/post0-site.config';
 import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
 import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
+import { POST0_TOOLS } from '@gitroom/frontend/components/post0-site/post0-tools';
 import {
   post0BlogUpdatedOn,
   post0LiveBlogPosts,
@@ -33,6 +34,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...POST0_COMPARISONS.map((item) => ({
       url: url(`/compare/${item.slug}`),
       lastModified: item.checkedOn,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+    ...POST0_TOOLS.map((tool) => ({
+      url: url(`/tools/${tool.slug}`),
+      lastModified: tool.updatedOn,
       changeFrequency: 'monthly' as const,
       priority: 0.8,
     })),
