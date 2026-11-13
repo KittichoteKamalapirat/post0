@@ -56,7 +56,13 @@ export class PinterestProvider
   identifier = 'pinterest';
   name = 'Pinterest';
   isBetweenSteps = false;
-  scopes = ['boards:read', 'pins:read', 'pins:write', 'user_accounts:read'];
+  scopes = [
+    'boards:read',
+    'boards:write',
+    'pins:read',
+    'pins:write',
+    'user_accounts:read',
+  ];
   override maxConcurrentJob = 10; // Pinterest limits are per user
   maxLength() {
     return 500;
@@ -111,6 +117,13 @@ export class PinterestProvider
         value: string;
       }
     | undefined {
+    if (body.includes('Your token does not have sufficient permissions')) {
+      return {
+        type: 'bad-body' as const,
+        value:
+          'Pinterest needs updated permissions to publish this Pin. Disconnect and reconnect your Pinterest channel in Post0, then try again.',
+      };
+    }
     if (body.indexOf('constraint: maxItems=5') > -1) {
       return {
         type: 'bad-body' as const,
