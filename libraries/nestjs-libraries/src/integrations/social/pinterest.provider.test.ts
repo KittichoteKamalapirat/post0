@@ -9,6 +9,7 @@ const withPinterestEnvironment = async (run: () => Promise<void>) => {
     PINTEREST_ENABLED: process.env.PINTEREST_ENABLED,
     PINTEREST_CLIENT_ID: process.env.PINTEREST_CLIENT_ID,
     PINTEREST_CLIENT_SECRET: process.env.PINTEREST_CLIENT_SECRET,
+    PINTEREST_API_ENV: process.env.PINTEREST_API_ENV,
     FRONTEND_URL: process.env.FRONTEND_URL,
   };
   try {
@@ -95,6 +96,7 @@ test('Pinterest refresh persists the rotated refresh token', async () => {
     process.env.PINTEREST_CLIENT_ID = 'test-id';
     process.env.PINTEREST_CLIENT_SECRET = 'test-secret';
     process.env.FRONTEND_URL = 'https://post0.example';
+    process.env.PINTEREST_API_ENV = 'sandbox';
     const previousFetch = globalThis.fetch;
     const requests: string[] = [];
     globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -117,6 +119,28 @@ test('Pinterest refresh persists the rotated refresh token', async () => {
       assert.equal(result.refreshToken, 'new-refresh');
       assert.equal(result.accessToken, 'new-access');
       assert.equal(requests.length, 2);
+      assert.deepEqual(requests, [
+        'https://api-sandbox.pinterest.com/v5/oauth/token',
+        'https://api-sandbox.pinterest.com/v5/user_account',
+      ]);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+});
+
+test('Pinterest uses production API when no environment is selected', async () => {
+  await withPinterestEnvironment(async () => {
+    delete process.env.PINTEREST_API_ENV;
+    const previousFetch = globalThis.fetch;
+    const requests: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      requests.push(String(input));
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      await new PinterestProvider().boards('test-token');
+      assert.equal(new URL(requests[0]).host, 'api.pinterest.com');
     } finally {
       globalThis.fetch = previousFetch;
     }
@@ -139,6 +163,18 @@ test('Pinterest video requires exactly one video and one image cover', async () 
     await provider.checkValidity([[{ path: 'a.mp4' }, { path: 'cover.jpg' }]]),
     true
   );
+});
+
+test('Pinterest Sandbox explains its video limitation before publishing', async () => {
+  await withPinterestEnvironment(async () => {
+    process.env.PINTEREST_API_ENV = 'sandbox';
+    assert.match(
+      String(
+        await new PinterestProvider().checkValidity([[{ path: 'a.mp4' }]])
+      ),
+      /Sandbox does not support video Pins/
+    );
+  });
 });
 
 test('Pinterest lists boards across bookmarks', async () => {
