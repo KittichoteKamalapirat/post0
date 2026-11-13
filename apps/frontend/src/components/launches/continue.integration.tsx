@@ -10,6 +10,11 @@ import { continueProviderList } from '@gitroom/frontend/components/new-launch/pr
 import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
+import {
+  PINTEREST_OAUTH_CHANNEL,
+  PINTEREST_OAUTH_TAB_KEY,
+  PinterestOAuthMessage,
+} from './pinterest-oauth';
 
 interface TwoStepState {
   integrationId: string;
@@ -200,6 +205,33 @@ export const ContinueIntegration: FC<{
           onboarding,
           pages: pages || [],
           returnURL,
+        });
+        return;
+      }
+
+      if (provider === 'pinterest' && typeof BroadcastChannel !== 'undefined') {
+        const channel = new BroadcastChannel(PINTEREST_OAUTH_CHANNEL);
+        channel.postMessage({
+          type: 'connected',
+          state: String(modifiedParams.state || ''),
+        } satisfies PinterestOAuthMessage);
+        channel.close();
+      }
+
+      let isPinterestTab = false;
+      if (provider === 'pinterest') {
+        try {
+          isPinterestTab =
+            sessionStorage.getItem(PINTEREST_OAUTH_TAB_KEY) === '1';
+          if (isPinterestTab)
+            sessionStorage.removeItem(PINTEREST_OAUTH_TAB_KEY);
+        } catch {
+          // Storage can be unavailable in private browsing modes.
+        }
+      }
+      if (isPinterestTab) {
+        setSuccessState({
+          message: 'Pinterest channel connected. You can close this tab.',
         });
         return;
       }

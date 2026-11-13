@@ -1,7 +1,7 @@
 'use client';
 
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import React, { FC, useCallback, useMemo } from 'react';
+import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Input } from '@gitroom/react/form/input';
 import { FieldValues, FormProvider, useForm } from 'react-hook-form';
@@ -19,6 +19,11 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
 import copy from 'copy-to-clipboard';
 import { capitalize } from 'lodash';
+import {
+  PINTEREST_OAUTH_CHANNEL,
+  PINTEREST_OAUTH_TAB_KEY,
+  PinterestOAuthMessage,
+} from './pinterest-oauth';
 const resolver = classValidatorResolver(ApiKeyDto);
 
 export const useAddProvider = (update?: () => void, invite?: boolean) => {
@@ -378,6 +383,10 @@ const ChromeExtensionWarning: FC<{
   );
 };
 
+type PinterestConnection =
+  | { status: 'idle' }
+  | { status: 'waiting'; states: string[]; tab: Window };
+
 export const AddProviderComponent: FC<{
   social: Array<{
     identifier: string;
@@ -413,6 +422,35 @@ export const AddProviderComponent: FC<{
   const router = useRouter();
   const fetch = useFetch();
   const modal = useModals();
+  const [pinterestConnection, setPinterestConnection] =
+    useState<PinterestConnection>({ status: 'idle' });
+
+  useEffect(() => {
+    if (
+      pinterestConnection.status !== 'waiting' ||
+      typeof BroadcastChannel === 'undefined'
+    ) {
+      return;
+    }
+
+    const channel = new BroadcastChannel(PINTEREST_OAUTH_CHANNEL);
+    channel.onmessage = (event: MessageEvent<PinterestOAuthMessage>) => {
+      if (
+        event.data?.type !== 'connected' ||
+        !pinterestConnection.states.includes(event.data.state)
+      ) {
+        return;
+      }
+      pinterestConnection.tab.close();
+      modal.closeAll();
+      update?.();
+      router.refresh();
+      toaster.show('Pinterest channel connected', 'success');
+      setPinterestConnection({ status: 'idle' });
+    };
+    return () => channel.close();
+  }, [pinterestConnection, modal, router, toaster, update]);
+
   const getSocialLink = useCallback(
     (
         invite: boolean,
@@ -457,7 +495,9 @@ export const AddProviderComponent: FC<{
               >
                 <Web3Providers
                   onComplete={(code, newState) => {
-                    window.location.href = `/integrations/social/${identifier}?code=${encodeURIComponent(code)}&state=${newState}${
+                    window.location.href = `/integrations/social/${identifier}?code=${encodeURIComponent(
+                      code
+                    )}&state=${newState}${
                       onboarding ? '&onboarding=true' : ''
                     }`;
                   }}
@@ -469,6 +509,23 @@ export const AddProviderComponent: FC<{
           return;
         };
         const gotoIntegration = async (externalUrl?: string) => {
+          const isPinterestTab =
+            identifier === 'pinterest' && !isMobile && !invite;
+          const previousTab =
+            pinterestConnection.status === 'waiting' &&
+            !pinterestConnection.tab.closed
+              ? pinterestConnection.tab
+              : null;
+          const pinterestTab = isPinterestTab
+            ? previousTab || window.open('', '_blank')
+            : null;
+          if (pinterestTab && !previousTab) {
+            try {
+              pinterestTab.sessionStorage.setItem(PINTEREST_OAUTH_TAB_KEY, '1');
+            } catch {
+              // The tab can still finish OAuth without closing itself.
+            }
+          }
           // Mobile WebView: reuse the existing `externalUrl` param to
           // carry the `post0://` deep link so the backend redirects
           // back to the iOS/Android app after OAuth completes, instead
@@ -484,12 +541,19 @@ export const AddProviderComponent: FC<{
             .join('&');
           const response = await fetch(
             `/integrations/social/${identifier}${params ? `?${params}` : ''}`
-          );
-          if (response.status === 402) {
+          ).catch(() => null);
+          if (!response) {
+            if (pinterestTab && !previousTab) pinterestTab.close();
+            toaster.show('Could not start channel authorization', 'warning');
             return;
           }
-          const { url, err } = await response.json();
-          if (err) {
+          if (response.status === 402) {
+            if (pinterestTab && !previousTab) pinterestTab.close();
+            return;
+          }
+          const { url, err } = await response.json().catch(() => ({}));
+          if (err || !url) {
+            if (pinterestTab && !previousTab) pinterestTab.close();
             toaster.show(
               t(
                 'could_not_connect_to_platform',
@@ -497,6 +561,37 @@ export const AddProviderComponent: FC<{
               ),
               'warning'
             );
+            return;
+          }
+
+          if (isPinterestTab) {
+            if (!pinterestTab) {
+              window.location.href = url;
+              return;
+            }
+            const state = new URL(url).searchParams.get('state');
+            if (!state) {
+              if (!previousTab) pinterestTab.close();
+              toaster.show(
+                'Could not start Pinterest authorization',
+                'warning'
+              );
+              return;
+            }
+            setPinterestConnection((current) => ({
+              status: 'waiting',
+              states: [
+                ...(current.status === 'waiting' ? current.states : []),
+                state,
+              ],
+              tab: pinterestTab,
+            }));
+            if (pinterestTab.closed) {
+              window.location.href = url;
+              return;
+            }
+            pinterestTab.location.href = url;
+            pinterestTab.focus();
             return;
           }
 
@@ -676,7 +771,7 @@ export const AddProviderComponent: FC<{
         }
         await gotoIntegration();
       },
-    [onboarding]
+    [onboarding, pinterestConnection]
   );
 
   const t = useT();
@@ -769,6 +864,34 @@ export const AddProviderComponent: FC<{
               </div>
             ))}
         </div>
+        {pinterestConnection.status === 'waiting' && (
+          <div className="mt-[20px] rounded-[8px] border border-tableBorder p-[16px] text-textColor">
+            <div className="font-semibold">Connect Pinterest</div>
+            <p className="mt-[8px] text-sm">
+              Finish approving Post0 in the Pinterest tab. If signing in takes
+              you to Pinterest Business Hub instead, come back here to continue.
+            </p>
+            <div className="mt-[12px] flex flex-wrap gap-[8px]">
+              <Button
+                type="button"
+                onClick={getSocialLink(false, 'pinterest', false, false)}
+              >
+                Continue connecting Pinterest
+              </Button>
+              <Button
+                type="button"
+                className="!bg-transparent border border-tableBorder text-textColor"
+                onClick={() => {
+                  update?.();
+                  router.refresh();
+                  modal.closeAll();
+                }}
+              >
+                Back to channels
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
