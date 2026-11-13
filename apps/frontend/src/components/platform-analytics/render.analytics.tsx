@@ -1,4 +1,4 @@
-import { FC, useCallback, useMemo, useState } from 'react';
+import { FC, useCallback, useMemo } from 'react';
 import { Integration } from '@prisma/client';
 import useSWR from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
@@ -12,6 +12,39 @@ interface AnalyticsDataItem {
   average?: boolean;
   percentageChange?: number;
 }
+
+const useAnalytics = (integration: Integration, date: number) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    const response = await fetch(`/analytics/${integration.id}?date=${date}`);
+    const body = await response.json();
+    if (!response.ok) {
+      const unavailable =
+        body?.code === 'ANALYTICS_UNAVAILABLE' &&
+        typeof body.message === 'string';
+      throw Object.assign(
+        new Error(unavailable ? body.message : 'Analytics request failed'),
+        { code: unavailable ? 'ANALYTICS_UNAVAILABLE' : undefined }
+      );
+    }
+    return body;
+  }, [fetch, integration.id, date]);
+
+  return useSWR<AnalyticsDataItem[], Error & { code?: string }>(
+    `/analytics-${integration.id}-${date}`,
+    load,
+    {
+      refreshInterval: 0,
+      refreshWhenHidden: false,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+      refreshWhenOffline: false,
+      revalidateOnMount: true,
+      shouldRetryOnError: (error) => error.code !== 'ANALYTICS_UNAVAILABLE',
+    }
+  );
+};
 
 const TrendIndicator: FC<{ value: number; average?: boolean }> = ({
   value,
@@ -172,27 +205,9 @@ export const RenderAnalytics: FC<{
   date: number;
 }> = (props) => {
   const { integration, date } = props;
-  const [loading, setLoading] = useState(true);
   const fetch = useFetch();
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    const load = (
-      await fetch(`/analytics/${integration.id}?date=${date}`)
-    ).json();
-    setLoading(false);
-    return load;
-  }, [integration, date]);
-
-  const { data } = useSWR(`/analytics-${integration?.id}-${date}`, load, {
-    refreshInterval: 0,
-    refreshWhenHidden: false,
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    revalidateIfStale: false,
-    refreshWhenOffline: false,
-    revalidateOnMount: true,
-  });
+  const { data, error, isLoading } = useAnalytics(integration, date);
+  const t = useT();
 
   const refreshChannel = useCallback(
     (
@@ -214,8 +229,6 @@ export const RenderAnalytics: FC<{
     []
   );
 
-  const t = useT();
-
   const totals = useMemo(() => {
     return data?.map((p: AnalyticsDataItem) => {
       const value =
@@ -228,10 +241,26 @@ export const RenderAnalytics: FC<{
     });
   }, [data]);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center py-[48px]">
         <LoadingComponent />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div
+        role="status"
+        className="py-[48px] px-[24px] text-center text-[15px] text-newTableText bg-newTableHeader border border-newTableBorder rounded-[12px]"
+      >
+        {error.code === 'ANALYTICS_UNAVAILABLE'
+          ? error.message
+          : t(
+              'analytics_load_failed',
+              'Analytics could not be loaded. Try again later.'
+            )}
       </div>
     );
   }
