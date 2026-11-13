@@ -149,6 +149,7 @@ export const POST0_PUBLIC_PAGES = [
   { path: '/faq', label: 'FAQ' },
   { path: '/guides', label: 'Guides' },
   { path: '/compare', label: 'Comparisons' },
+  { path: '/cross-post', label: 'Cross-posting guides' },
   { path: '/blog', label: 'Blog' },
   { path: '/tools/video-spec-checker', label: 'Free video spec checker' },
   { path: '/privacy', label: 'Privacy' },
