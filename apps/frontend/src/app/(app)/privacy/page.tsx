@@ -17,7 +17,7 @@ export const metadata = {
 };
 
 export default function PrivacyPage() {
-  const lastUpdated = 'November 13, 2026';
+  const lastUpdated = 'November 14, 2026';
   return (
     <div className="min-h-screen bg-[#0E0E0E] text-white">
       <header className="px-6 py-5 border-b border-white/10">
