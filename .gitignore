@@ -86,3 +86,6 @@ node_modules/
 /docs/product/
 /docs/marketing/
 /docs/research/
+
+# Node compile cache written during pnpm install
+/node-compile-cache/
