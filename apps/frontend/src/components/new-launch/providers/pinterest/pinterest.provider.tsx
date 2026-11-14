@@ -9,7 +9,6 @@ import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.v
 import { PinterestBoard } from '@gitroom/frontend/components/new-launch/providers/pinterest/pinterest.board';
 import { PinterestSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 import { Input } from '@gitroom/react/form/input';
-import { ColorPicker } from '@gitroom/react/form/color.picker';
 import { PinterestPreview } from '@gitroom/frontend/components/new-launch/providers/pinterest/pinterest.preview';
 const PinterestSettings: FC = () => {
   const { register, control } = useSettings();
@@ -18,12 +17,6 @@ const PinterestSettings: FC = () => {
       <Input label={'Title'} {...register('title')} />
       <Input label={'Link'} {...register('link')} />
       <PinterestBoard {...register('board')} />
-      <ColorPicker
-        label="Select Pin Color"
-        name="dominant_color"
-        enabled={false}
-        canBeCancelled={true}
-      />
     </div>
   );
 };
