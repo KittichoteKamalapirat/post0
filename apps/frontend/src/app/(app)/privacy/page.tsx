@@ -17,7 +17,7 @@ export const metadata = {
 };
 
 export default function PrivacyPage() {
-  const lastUpdated = 'November 12, 2026';
+  const lastUpdated = 'November 14, 2026';
   return (
     <div className="min-h-screen bg-[#0E0E0E] text-white">
       <header className="px-6 py-5 border-b border-white/10">
@@ -317,6 +317,10 @@ export default function PrivacyPage() {
             where to publish a Pin.
           </li>
           <li>
+            <code>boards:write</code> to create public boards you request in
+            Post0 and support publishing Pins to your boards.
+          </li>
+          <li>
             <code>pins:write</code> — to publish the image or video Pins you
             create or schedule to the board you choose.
           </li>
@@ -327,13 +331,14 @@ export default function PrivacyPage() {
         </ul>
         <p className="mb-6">
           We will use Pinterest data to show your connected account, let you
-          select a board, publish your Pins through Post0 or an MCP client you
-          authorize, and display analytics. We will store the connection
-          credentials, account and board identifiers, published Pin identifiers,
-          and content needed to provide those features. We will share Pinterest
-          data only as described in Section 7. You can disconnect the channel to
-          stop new publishing. To request deletion of stored connection data,
-          follow Section 11.
+          create a public board in Post0 at your request or select an existing
+          board, publish your Pins through Post0 or an MCP client you authorize,
+          and display analytics. We will store the connection credentials,
+          account and board identifiers, published Pin identifiers, and content
+          needed to provide those features. We will share Pinterest data only as
+          described in Section 7. You can disconnect the channel to stop new
+          publishing. To request deletion of stored connection data, follow
+          Section 11.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
