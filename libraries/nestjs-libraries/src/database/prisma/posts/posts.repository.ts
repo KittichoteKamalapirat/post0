@@ -158,7 +158,8 @@ export class PostsRepository {
   async getPosts(
     orgId: string,
     query: GetPostsDto,
-    includeFailureDetails = false
+    includeFailureDetails = false,
+    includeMedia = false
   ) {
     // Use the provided start and end dates directly
     const startDate = dayjs.utc(query.startDate).toDate();
@@ -210,6 +211,7 @@ export class PostsRepository {
         group: true,
         creationMethod: true,
         settings: true,
+        image: includeMedia,
         tags: {
           where: {
             tag: {

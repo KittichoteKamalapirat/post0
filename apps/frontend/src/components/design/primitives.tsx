@@ -97,14 +97,18 @@ export const RoundButton: FC<{
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  className?: string;
   children: ReactNode;
-}> = ({ label, onClick, disabled, children }) => (
+}> = ({ label, onClick, disabled, className, children }) => (
   <button
     type="button"
     aria-label={label}
     onClick={onClick}
     disabled={disabled}
-    className="shrink-0 w-[32px] h-[32px] rounded-full bg-white border border-post0-line text-post0-ink flex items-center justify-center outline-none transition-colors hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink disabled:opacity-40 disabled:cursor-not-allowed"
+    className={clsx(
+      'shrink-0 w-[32px] h-[32px] rounded-full bg-white border border-post0-line text-post0-ink flex items-center justify-center outline-none transition-colors hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink disabled:opacity-40 disabled:cursor-not-allowed',
+      className
+    )}
   >
     {children}
   </button>
