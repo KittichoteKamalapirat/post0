@@ -19,15 +19,15 @@ export const metadata = {
 export default function PrivacyPage() {
   const lastUpdated = 'November 14, 2026';
   return (
-    <div className="min-h-screen bg-[#0E0E0E] text-white">
-      <header className="px-6 py-5 border-b border-white/10">
+    <div className="min-h-screen bg-post0-canvas text-post0-ink">
+      <header className="px-6 py-5 border-b border-post0-hair">
         <Link href="/">
           <LogoTextComponent />
         </Link>
       </header>
       <main className="max-w-3xl mx-auto px-6 py-12 leading-relaxed">
         <h1 className="text-3xl font-semibold mb-2">Privacy Policy</h1>
-        <p className="text-sm text-white/60 mb-8">
+        <p className="text-sm text-post0-muted mb-8">
           Last updated: {lastUpdated}
         </p>
 
@@ -262,7 +262,7 @@ export default function PrivacyPage() {
           with the{' '}
           <a
             href="https://developers.google.com/terms/api-services-user-data-policy"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google API Services User Data Policy
           </a>
@@ -276,14 +276,14 @@ export default function PrivacyPage() {
           YouTube channel you agree to be bound by the{' '}
           <a
             href="https://www.youtube.com/t/terms"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             YouTube Terms of Service
           </a>
           , and Google&apos;s handling of your data is described in the{' '}
           <a
             href="https://policies.google.com/privacy"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google Privacy Policy
           </a>
@@ -291,7 +291,7 @@ export default function PrivacyPage() {
           account at any time from the{' '}
           <a
             href="https://security.google.com/settings/security/permissions"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google security settings page
           </a>
@@ -479,8 +479,8 @@ export default function PrivacyPage() {
           {CUSTOMER_LEGAL_NAME}, {CUSTOMER_LEGAL_LOCATION}.
         </p>
 
-        <div className="text-sm text-white/40 border-t border-white/10 pt-6 flex justify-between">
-          <Link href="/terms" className="underline hover:text-white">
+        <div className="text-sm text-post0-muted border-t border-post0-hair pt-6 flex justify-between">
+          <Link href="/terms" className="underline hover:text-post0-accent">
             Terms of Service
           </Link>
           <span>
