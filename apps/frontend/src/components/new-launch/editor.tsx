@@ -442,7 +442,7 @@ export const EditorWrapper: FC<{
           onClick={goBackToGlobal}
         >
           <div className="flex gap-[6px] items-center mobile:hidden">
-            <div className="w-[8px] h-[8px] rounded-full bg-[#FC69FF]" />
+            <div className="w-[8px] h-[8px] rounded-full bg-post0-accent" />
             <div className="text-[14px] font-[600]">
               {t('editing_a_specific_network', 'Editing a Specific Network')}
             </div>
@@ -1125,10 +1125,7 @@ export const Editor: FC<{
                           >
                             <EmojiPicker
                               height={400}
-                              theme={
-                                (localStorage.getItem('mode') as Theme) ||
-                                Theme.DARK
-                              }
+                              theme={Theme.LIGHT}
                               onEmojiClick={(e) => {
                                 addText(e.emoji);
                                 setEmojiPickerOpen(false);

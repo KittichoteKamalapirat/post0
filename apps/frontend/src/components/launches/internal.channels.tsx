@@ -158,7 +158,6 @@ const Plug: FC<{
             onChange={(p) =>
               setValue(`plug--${plug.identifier}--active`, p === 'on')
             }
-            fill={true}
           />
         </div>
       </div>

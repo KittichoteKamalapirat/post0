@@ -1,0 +1,14 @@
+// Post0 rules that markup classes cannot express. Colours come from colors.scss.
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    'Helvetica Neue', Helvetica, Arial, sans-serif !important;
+  letter-spacing: -0.01em;
+
+  // Every app page's top-level panel is a white card on the canvas. The
+  // panels live in each page component (media, plugs, settings, agents,
+  // analytics, billing, third-party, admin), so the shell styles them here.
+  .post0-page > .bg-newBgColorInner {
+    border-radius: 24px;
+    border: 1px solid var(--post0-hair);
+  }
+}
