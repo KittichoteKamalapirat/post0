@@ -5,6 +5,7 @@ enum DomainError: Error, Equatable {
     case invalidVideo
     case emptyPostText
     case invalidYouTubeTitle
+    case invalidPinterestBoard
     case postTextTooLong(provider: Provider, maximum: Int)
     case videoTooLong(provider: Provider, maximumSeconds: Int)
     case unavailableAccount
@@ -146,12 +147,22 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
     case instagram
     case tiktok
     case youtube
+    case facebook
+    case threads
+    case linkedin
+    case x
+    case pinterest
 
     var displayName: String {
         switch self {
         case .instagram: "Instagram"
         case .tiktok: "TikTok"
         case .youtube: "YouTube"
+        case .facebook: "Facebook"
+        case .threads: "Threads"
+        case .linkedin: "LinkedIn"
+        case .x: "X"
+        case .pinterest: "Pinterest"
         }
     }
 
@@ -160,6 +171,11 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
         case .instagram: 2_200
         case .tiktok: 2_000
         case .youtube: 5_000
+        case .facebook: 63_206
+        case .threads: 500
+        case .linkedin: 3_000
+        case .x: 280
+        case .pinterest: 500
         }
     }
 }
@@ -301,16 +317,60 @@ struct YouTubeConfiguration: Equatable, Sendable {
     let madeForKids: Bool
 }
 
+struct FacebookConfiguration: Equatable, Sendable {
+    /// Optional video title. The caption is sent as the video description.
+    let title: String?
+}
+
+enum XReplyAudience: String, CaseIterable, Equatable, Sendable {
+    case everyone
+    case following
+    case mentionedUsers
+    case subscribers
+    case verified
+}
+
+struct XConfiguration: Equatable, Sendable {
+    let whoCanReply: XReplyAudience
+}
+
+struct PinterestBoard: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+
+    init(id: String, name: String) throws {
+        guard !id.isEmpty, id.allSatisfy(\.isNumber) else { throw DomainError.invalidPinterestBoard }
+        self.id = id
+        self.name = name
+    }
+}
+
+struct PinterestConfiguration: Equatable, Sendable {
+    let board: PinterestBoard
+    /// Optional Pin title, up to 100 characters. The caption is sent as the Pin description.
+    let title: String?
+}
+
 enum ProviderConfiguration: Equatable, Sendable {
     case instagram
     case tiktok(TikTokConfiguration)
     case youtube(YouTubeConfiguration)
+    case facebook(FacebookConfiguration)
+    case threads
+    case linkedin
+    case x(XConfiguration)
+    case pinterest(PinterestConfiguration)
 
     var provider: Provider {
         switch self {
         case .instagram: .instagram
         case .tiktok: .tiktok
         case .youtube: .youtube
+        case .facebook: .facebook
+        case .threads: .threads
+        case .linkedin: .linkedin
+        case .x: .x
+        case .pinterest: .pinterest
         }
     }
 }

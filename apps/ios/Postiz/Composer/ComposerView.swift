@@ -8,6 +8,7 @@ struct ComposerView: View {
     @ObservedObject var model: ComposerViewModel
     let onVideoSelected: ComposerViewModel.VideoImportAction
     let onTikTokCapabilities: ComposerViewModel.TikTokCapabilitiesAction
+    let onPinterestBoards: ComposerViewModel.PinterestBoardsAction
     let onPublish: ComposerViewModel.PublishAction
     let onStartNewPost: @MainActor () async -> Void
     let onAddChannel: @MainActor () -> Void
@@ -44,6 +45,9 @@ struct ComposerView: View {
         }
         .task(id: model.selectedTikTokAccounts.map(\.id)) {
             await model.loadSelectedTikTokCapabilities(using: onTikTokCapabilities)
+        }
+        .task(id: model.selectedPinterestAccounts.map(\.id)) {
+            await model.loadSelectedPinterestBoards(using: onPinterestBoards)
         }
     }
 
@@ -159,7 +163,7 @@ struct ComposerView: View {
     private var accountsSection: some View {
         Section {
             if model.accounts.isEmpty {
-                Text("Connect an Instagram, TikTok, or YouTube account to continue.")
+                Text("Connect a channel to continue.")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("noConnectedAccountsMessage")
             }
@@ -250,7 +254,7 @@ struct ComposerView: View {
     private var channelsSection: some View {
         Section {
             ForEach(model.selectedAccounts) { account in
-                if account.provider == .instagram {
+                if !account.provider.hasComposerSettings {
                     channelRow(account)
                         .accessibilityIdentifier("channelRow.\(account.id.rawValue)")
                 } else {
@@ -320,9 +324,100 @@ struct ComposerView: View {
             tiktokSection(for: account)
         case .youtube:
             youtubeSection
-        case .instagram:
+        case .facebook:
+            facebookSection
+        case .x:
+            xSection
+        case .pinterest:
+            pinterestSection(for: account)
+        case .instagram, .threads, .linkedin:
             EmptyView()
         }
+    }
+
+    private var facebookSection: some View {
+        Section {
+            TextField("Video title", text: formBinding(\.facebookTitle), axis: .vertical)
+                .accessibilityIdentifier("facebookTitleField")
+        } header: {
+            Text("Title")
+                .textCase(nil)
+        } footer: {
+            Text("Optional. Your caption is the video description.")
+        }
+        .listRowBackground(cardColor)
+    }
+
+    private var xSection: some View {
+        Section {
+            Picker("Who can reply", selection: formBinding(\.xReplyAudience)) {
+                ForEach(XReplyAudience.allCases, id: \.self) { audience in
+                    Text(audience.composerLabel).tag(audience)
+                }
+            }
+            .accessibilityIdentifier("xReplyAudiencePicker")
+        } footer: {
+            Text("Your caption is the post, up to 280 characters.")
+        }
+        .listRowBackground(cardColor)
+    }
+
+    @ViewBuilder
+    private func pinterestSection(for account: ConnectedAccount) -> some View {
+        Section {
+            switch model.pinterestBoardState(for: account.id) {
+            case .idle, .loading:
+                ProgressView("Loading boards")
+            case .failed:
+                Text("Pinterest boards could not be loaded.")
+                    .foregroundStyle(.secondary)
+                Button("Retry") {
+                    Task { await model.loadPinterestBoards(for: account.id, force: true, using: onPinterestBoards) }
+                }
+                .accessibilityIdentifier("pinterestBoardsRetry.\(account.id.rawValue)")
+            case .loaded(let boards) where boards.isEmpty:
+                Text("This account has no boards. Create one in Pinterest, then retry.")
+                    .foregroundStyle(.secondary)
+                Button("Retry") {
+                    Task { await model.loadPinterestBoards(for: account.id, force: true, using: onPinterestBoards) }
+                }
+            case .loaded(let boards):
+                Picker("Board", selection: pinterestBoardBinding(for: account.id)) {
+                    Text("Choose a board").tag(nil as PinterestBoard?)
+                    ForEach(boards) { board in
+                        Text(board.name).tag(Optional(board))
+                    }
+                }
+                .accessibilityIdentifier("pinterestBoardPicker.\(account.id.rawValue)")
+            }
+        } header: {
+            Text("Your caption is the Pin description.")
+                .textCase(nil)
+        } footer: {
+            Text("Board is required.")
+        }
+        .listRowBackground(cardColor)
+        Section {
+            TextField("Pin title", text: formBinding(\.pinterestTitle), axis: .vertical)
+                .accessibilityIdentifier("pinterestTitleField")
+        } header: {
+            Text("Title")
+                .textCase(nil)
+        } footer: {
+            Text("Optional. Shown in bold above the Pin. \(model.form.pinterestTitle.utf16.count) / \(ComposerFormState.pinterestTitleMaximum)")
+        }
+        .listRowBackground(cardColor)
+    }
+
+    private func pinterestBoardBinding(for accountID: AccountID) -> Binding<PinterestBoard?> {
+        Binding(
+            get: { model.form.pinterestBoardByAccount[accountID] },
+            set: { board in
+                var form = model.form
+                form.pinterestBoardByAccount[accountID] = board
+                model.form = form
+            }
+        )
     }
 
     private func accountImage(_ account: ConnectedAccount) -> some View {
@@ -800,6 +895,8 @@ private struct ComposerChannelDetail<Content: View>: View {
     var body: some View {
         Form { content() }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Post0Design.canvas)
     }
 }
 
@@ -843,6 +940,18 @@ private extension Provider {
         case .instagram: "PlatformInstagram"
         case .tiktok: "PlatformTikTok"
         case .youtube: "PlatformYouTube"
+        case .facebook: "PlatformFacebook"
+        case .threads: "PlatformThreads"
+        case .linkedin: "PlatformLinkedIn"
+        case .x: "PlatformX"
+        case .pinterest: "PlatformPinterest"
+        }
+    }
+
+    var hasComposerSettings: Bool {
+        switch self {
+        case .tiktok, .youtube, .facebook, .x, .pinterest: true
+        case .instagram, .threads, .linkedin: false
         }
     }
 }

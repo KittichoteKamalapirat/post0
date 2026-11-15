@@ -28,6 +28,7 @@ final class AppModel: ObservableObject {
     private var sessionGeneration = 0
     private var sessionScope: String?
     private var fixtureTikTokCapabilities: [AccountID: TikTokCapabilities] = [:]
+    private var fixturePinterestBoards: [AccountID: [PinterestBoard]] = [:]
     private var historyRefreshTask: Task<Void, Never>?
     private var historyRefreshID: UUID?
 
@@ -60,12 +61,20 @@ final class AppModel: ObservableObject {
                 ConnectedAccount(id: try AccountID("fixture-tiktok"), provider: .tiktok,
                                  displayName: "Studio TikTok", availability: .ready),
                 ConnectedAccount(id: try AccountID("fixture-youtube"), provider: .youtube,
-                                 displayName: "Studio YouTube", availability: .ready)
+                                 displayName: "Studio YouTube", availability: .ready),
+                ConnectedAccount(id: try AccountID("fixture-x"), provider: .x,
+                                 displayName: "Studio X", availability: .ready),
+                ConnectedAccount(id: try AccountID("fixture-pinterest"), provider: .pinterest,
+                                 displayName: "Studio Pinterest", availability: .ready)
             ]
             model.accounts = accounts
             var form = ComposerFormState()
             form.setSelected(true, account: accounts[1])
             model.composer = ComposerViewModel(accounts: accounts, form: form)
+            model.fixturePinterestBoards[try AccountID("fixture-pinterest")] = [
+                try PinterestBoard(id: "1001", name: "Recipes"),
+                try PinterestBoard(id: "1002", name: "Behind the scenes")
+            ]
             model.fixtureTikTokCapabilities[try AccountID("fixture-tiktok")] = TikTokCapabilities(
                 creatorNickname: "Test creator",
                 creatorUsername: "test.creator",
@@ -248,6 +257,16 @@ final class AppModel: ObservableObject {
             _ = try? await videos.discard(previous)
         }
         return imported
+    }
+
+    func pinterestBoards(for accountID: AccountID) async throws -> [PinterestBoard] {
+        if let boards = fixturePinterestBoards[accountID] {
+            return boards
+        }
+        let generation = sessionGeneration
+        let boards = try await publishing.pinterestBoards(for: accountID)
+        try ensureCurrentSession(generation)
+        return boards
     }
 
     func tiktokCapabilities(for accountID: AccountID) async throws -> TikTokCapabilities {

@@ -11,6 +11,8 @@ enum ComposerValidationIssue: Error, Equatable {
     case tiktokPrivacyRequired
     case tiktokCommercialIdentityRequired
     case tiktokBrandedContentCannotBePrivate
+    case pinterestBoardRequired
+    case titleTooLong(provider: Provider, maximum: Int)
 
     var message: String {
         switch self {
@@ -34,6 +36,10 @@ enum ComposerValidationIssue: Error, Equatable {
             "Choose Your brand, Branded content, or both for commercial content."
         case .tiktokBrandedContentCannotBePrivate:
             "TikTok branded content cannot use Self only visibility."
+        case .pinterestBoardRequired:
+            "Choose a board for each Pinterest account."
+        case .titleTooLong(let provider, let maximum):
+            "\(provider.displayName) titles can be up to \(maximum) characters."
         }
     }
 }
@@ -56,6 +62,13 @@ struct ComposerFormState: Equatable {
     var youtubeTitleOverride: String?
     var youtubeVisibility: YouTubeVisibility = .private
     var youtubeMadeForKids = false
+    var facebookTitle = ""
+    var xReplyAudience: XReplyAudience = .everyone
+    var pinterestBoardByAccount: [AccountID: PinterestBoard] = [:]
+    var pinterestTitle = ""
+
+    static let facebookTitleMaximum = 255
+    static let pinterestTitleMaximum = 100
 
     func isSelected(_ account: ConnectedAccount) -> Bool {
         selectedAccountIDs.contains(account.id)
@@ -73,6 +86,7 @@ struct ComposerFormState: Equatable {
             }
         } else {
             selectedAccountIDs.remove(account.id)
+            pinterestBoardByAccount.removeValue(forKey: account.id)
         }
     }
 
@@ -137,6 +151,18 @@ struct ComposerFormState: Equatable {
         if selected.contains(where: { $0.provider == .youtube }), youtubeTitle == nil {
             return .youtubeTitleInvalid
         }
+        if selected.contains(where: { $0.provider == .facebook }),
+           facebookTitle.utf16.count > Self.facebookTitleMaximum {
+            return .titleTooLong(provider: .facebook, maximum: Self.facebookTitleMaximum)
+        }
+        if selected.contains(where: { $0.provider == .pinterest }) {
+            if selected.contains(where: { $0.provider == .pinterest && pinterestBoardByAccount[$0.id] == nil }) {
+                return .pinterestBoardRequired
+            }
+            if pinterestTitle.utf16.count > Self.pinterestTitleMaximum {
+                return .titleTooLong(provider: .pinterest, maximum: Self.pinterestTitleMaximum)
+            }
+        }
         for account in selected where account.provider == .tiktok {
             let settings = tiktokSettings(for: account.id)
             guard let privacy = settings.privacy else { return .tiktokPrivacyRequired }
@@ -175,6 +201,38 @@ struct ComposerFormState: Equatable {
         case .youtube:
             guard let title = youtubeTitle else { throw ComposerValidationIssue.youtubeTitleInvalid }
             return .youtube(.init(title: title, visibility: youtubeVisibility, madeForKids: youtubeMadeForKids))
+        case .facebook:
+            return .facebook(.init(title: Self.trimmed(facebookTitle)))
+        case .threads:
+            return .threads
+        case .linkedin:
+            return .linkedin
+        case .x:
+            return .x(.init(whoCanReply: xReplyAudience))
+        case .pinterest:
+            guard let board = pinterestBoardByAccount[account.id] else {
+                throw ComposerValidationIssue.pinterestBoardRequired
+            }
+            return .pinterest(.init(board: board, title: Self.trimmed(pinterestTitle)))
+        }
+    }
+}
+
+extension ComposerFormState {
+    static func trimmed(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+extension XReplyAudience {
+    var composerLabel: String {
+        switch self {
+        case .everyone: "Everyone"
+        case .following: "Accounts you follow"
+        case .mentionedUsers: "Accounts you mention"
+        case .subscribers: "Subscribers"
+        case .verified: "Verified accounts"
         }
     }
 }
