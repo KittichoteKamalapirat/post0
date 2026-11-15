@@ -7,7 +7,7 @@ import { useClickOutside } from '@mantine/hooks';
 import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
 import clsx from 'clsx';
 import { RepeatIcon, DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
-const getList = (t: (key: string, fallback: string) => string) => [
+export const getRepeatList = (t: (key: string, fallback: string) => string) => [
   {
     value: 1,
     label: t('day', 'Day'),
@@ -56,7 +56,7 @@ export const RepeatComponent: FC<{
 }> = (props) => {
   const { repeat } = props;
   const t = useT();
-  const list = getList(t);
+  const list = getRepeatList(t);
   const [isOpen, setIsOpen] = useState(false);
 
   const ref = useClickOutside(() => {

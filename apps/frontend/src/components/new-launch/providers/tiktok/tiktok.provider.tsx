@@ -533,6 +533,23 @@ export default withProvider({
   comments: false,
   CustomPreviewComponent: TiktokPreview,
   dto: TikTokDto,
+  describe: ({ settings, media }) => {
+    if (settings.content_posting_method === 'UPLOAD') {
+      return {
+        format: 'Draft',
+        caption:
+          'Goes to your TikTok drafts. TikTok ignores the caption and settings, and you finish the post in the app.',
+        captionHidden: true,
+      };
+    }
+    if (media.length && !media.some((item) => item.video)) {
+      return {
+        format: 'Photo',
+        caption: 'Your caption is the description. The title is optional.',
+      };
+    }
+    return { format: 'Video', caption: 'Your caption is what viewers see.' };
+  },
   checkValidity: async (items, settings: TikTokDto) => {
     const [firstItems] = items ?? [];
     if ((firstItems?.length ?? 0) === 0) {

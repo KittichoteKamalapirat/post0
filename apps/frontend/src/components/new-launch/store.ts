@@ -3,9 +3,15 @@
 import { create } from 'zustand';
 import dayjs from 'dayjs';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
-import { createRef, RefObject } from 'react';
+import { createContext, createRef, RefObject, useContext } from 'react';
 import { PostComment } from '@gitroom/frontend/components/new-launch/providers/post-comment.enum';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
+
+// The composer edits a channel's own caption in place, without moving `current`
+export const EditingChannelContext = createContext<string | undefined>(
+  undefined
+);
+export const useEditingChannel = () => useContext(EditingChannelContext);
 
 interface Values {
   id: string;
@@ -31,6 +37,13 @@ export interface SelectedIntegrations {
   };
 }
 
+// What a selected channel's settings form holds right now, and the
+// settings it still needs before it can be scheduled.
+export interface ChannelState {
+  settings: Record<string, any>;
+  missing: string[];
+}
+
 interface StoreState {
   editor: undefined | 'none' | 'normal' | 'markdown' | 'html';
   inlineImages: boolean;
@@ -54,6 +67,9 @@ interface StoreState {
   integrations: Integrations[];
   selectedIntegrations: SelectedIntegrations[];
   publishingBlocks: Record<string, string>;
+  channelState: Record<string, ChannelState>;
+  // the channel whose row is open in the composer
+  openChannel: string | null;
   global: Values[];
   internal: Internal[];
   addGlobalValue: (index: number, value: Values[]) => void;
@@ -150,6 +166,8 @@ interface StoreState {
   chars: Record<string, number>;
   setComments: (comments: boolean | 'no-media') => void;
   setPublishingBlock: (integrationId: string, reason: string | null) => void;
+  setChannelState: (integrationId: string, state: ChannelState) => void;
+  setOpenChannel: (integrationId: string | null) => void;
 }
 
 const initialState = {
@@ -172,6 +190,8 @@ const initialState = {
   integrations: [] as Integrations[],
   selectedIntegrations: [] as SelectedIntegrations[],
   publishingBlocks: {} as Record<string, string>,
+  channelState: {} as Record<string, ChannelState>,
+  openChannel: null as string | null,
   global: [] as Values[],
   internal: [] as Internal[],
   chars: {},
@@ -198,6 +218,8 @@ export const useLaunchStore = create<StoreState>()((set) => ({
         );
         const { [existing.integration.id]: _, ...publishingBlocks } =
           state.publishingBlocks;
+        const { [existing.integration.id]: __, ...channelState } =
+          state.channelState;
 
         return {
           ...(existing.integration.id === state.current
@@ -206,6 +228,10 @@ export const useLaunchStore = create<StoreState>()((set) => ({
           loaded: false,
           selectedIntegrations: selectedList,
           publishingBlocks,
+          channelState,
+          ...(state.openChannel === existing.integration.id
+            ? { openChannel: null }
+            : {}),
           ...(selectedList.length === 0
             ? {
                 current: 'global',
@@ -699,6 +725,12 @@ export const useLaunchStore = create<StoreState>()((set) => ({
         },
       };
     }),
+  setChannelState: (integrationId: string, channel: ChannelState) =>
+    set((state) => ({
+      channelState: { ...state.channelState, [integrationId]: channel },
+    })),
+  setOpenChannel: (integrationId: string | null) =>
+    set(() => ({ openChannel: integrationId })),
   setGlobalDelay: (index: number, minutes: number) =>
     set((state) => ({
       global: state.global.map((item, i) =>

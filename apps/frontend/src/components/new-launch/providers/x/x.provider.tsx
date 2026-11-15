@@ -139,6 +139,14 @@ export default withProvider({
   SettingsComponent: SettingsComponent,
   CustomPreviewComponent: undefined,
   dto: XDto,
+  describe: ({ settings }) =>
+    settings.post_type === 'article'
+      ? {
+          format: 'Article',
+          caption:
+            'Your caption is the article body. It needs an article title, and only images are allowed.',
+        }
+      : { format: 'Post', caption: 'Your caption is the post.' },
   maximumCharacters: (settings) => {
     if (settings?.[0]?.value) {
       return 4000;

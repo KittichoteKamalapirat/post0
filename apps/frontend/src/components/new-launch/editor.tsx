@@ -21,8 +21,11 @@ import { SignatureBox } from '@gitroom/frontend/components/signature';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
   SelectedIntegrations,
+  useEditingChannel,
   useLaunchStore,
 } from '@gitroom/frontend/components/new-launch/store';
+import { Providers } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
+import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
 import { useShallow } from 'zustand/react/shallow';
 import { AddPostButton } from '@gitroom/frontend/components/new-launch/add.post.button';
 import { MultiMediaComponent } from '@gitroom/frontend/components/media/media.component';
@@ -150,6 +153,7 @@ export const EditorWrapper: FC<{
   globalFollowUpPolicy: FollowUpPolicy;
 }> = ({ globalFollowUpPolicy }) => {
   const t = useT();
+  const editingChannel = useEditingChannel();
   const {
     setGlobalValueText,
     setInternalValueText,
@@ -174,22 +178,26 @@ export const EditorWrapper: FC<{
     setGlobalDelay,
     internalFromAll,
     totalChars,
-    postComment,
+    postComment: storePostComment,
     dummy,
-    editor,
+    editor: storeEditor,
     inlineImages,
     loadedState,
     setLoadedState,
     selectedIntegration,
     chars,
-    comments,
+    comments: storeComments,
   } = useLaunchStore(
     useShallow((state) => ({
-      internal: state.internal.find((p) => p.integration.id === state.current),
-      internalFromAll: state.integrations.find((p) => p.id === state.current),
+      internal: state.internal.find(
+        (p) => p.integration.id === (editingChannel ?? state.current)
+      ),
+      internalFromAll: state.integrations.find(
+        (p) => p.id === (editingChannel ?? state.current)
+      ),
       global: state.global,
       comments: state.comments,
-      current: state.current,
+      current: editingChannel ?? state.current,
       addRemoveInternal: state.addRemoveInternal,
       dummy: state.dummy,
       setInternalValueText: state.setInternalValueText,
@@ -207,18 +215,35 @@ export const EditorWrapper: FC<{
       setInternalValue: state.setInternalValue,
       setGlobalDelay: state.setGlobalDelay,
       setInternalDelay: state.setInternalDelay,
-      totalChars: state.totalChars,
+      totalChars: editingChannel
+        ? state.chars[editingChannel] || 0
+        : state.totalChars,
       appendInternalValueMedia: state.appendInternalValueMedia,
       appendGlobalValueMedia: state.appendGlobalValueMedia,
       postComment: state.postComment,
       editor: state.editor,
-      inlineImages: state.inlineImages,
+      inlineImages: !editingChannel && state.inlineImages,
       loadedState: state.loaded,
       setLoadedState: state.setLoaded,
       selectedIntegration: state.selectedIntegrations,
       chars: state.chars,
     }))
   );
+
+  // a channel edited in place brings its own editor rules
+  const channelMeta = useMemo(
+    () =>
+      editingChannel
+        ? getProviderSettingsMeta(
+            Providers.find((p) => p.identifier === internalFromAll?.identifier)
+              ?.component
+          )
+        : undefined,
+    [editingChannel, internalFromAll?.identifier]
+  );
+  const comments = channelMeta ? channelMeta.comments : storeComments;
+  const postComment = channelMeta ? channelMeta.postComment : storePostComment;
+  const editor = editingChannel ? internalFromAll?.editor : storeEditor;
 
   const existingData = useExistingData();
   const [loaded, setLoaded] = useState(true);
@@ -281,13 +306,16 @@ export const EditorWrapper: FC<{
     [internal, items]
   );
 
+  // the agent writes the main caption, never a channel's own one
   useCopilotReadable({
     description: 'Current content of posts',
     value: items.map((p) => p.content),
+    available: editingChannel ? 'disabled' : 'enabled',
   });
 
   useCopilotAction({
     name: 'setPosts',
+    available: editingChannel ? 'disabled' : 'enabled',
     description: 'a thread of posts',
     parameters: [
       {
@@ -436,7 +464,7 @@ export const EditorWrapper: FC<{
           />
         )}
       </div>
-      {!!internal && !existingData?.integration && (
+      {!!internal && !existingData?.integration && !editingChannel && (
         <div
           className="mt-[12px] flex gap-[20px] items-center cursor-pointer select-none mobile:mt-0 mobile:w-[40px] mobile:h-[40px] mobile:justify-center mobile:rounded-[8px] mobile:bg-btnSimple"
           onClick={goBackToGlobal}
@@ -470,8 +498,7 @@ export const EditorWrapper: FC<{
         // on phones the toolbar is fixed at the bottom, the posts leave room for it
         'relative flex-col gap-[20px] flex-1 min-w-0 mobile:flex mobile:gap-0 mobile:pb-[64px]',
         (items.length === 1 || !canEdit || !followUpComments) && 'flex',
-        ((!canEdit && !isCreateSet) || !followUpComments) &&
-          'bg-newSettings mobile:bg-transparent rounded-[12px]'
+        !canEdit && !isCreateSet && 'rounded-[12px]'
       )}
     >
       {isCreateSet && current !== 'global' && (
@@ -527,10 +554,8 @@ export const EditorWrapper: FC<{
         <div
           key={g.id}
           className={clsx(
-            'relative flex flex-col gap-[20px] flex-1 bg-newSettings mobile:bg-transparent',
+            'relative flex flex-col gap-[20px] flex-1 bg-white border border-post0-line rounded-[12px] mobile:px-[12px] mobile:py-[10px]',
             index !== last && 'mobile:flex-none',
-            index === 0 && 'rounded-t-[12px]',
-            (index === items.length - 1 || !followUpComments) && 'rounded-b-[12px]',
             !canEdit && !isCreateSet && 'blur-s',
             ((!canEdit && index > 0) || (!followUpComments && index > 0)) && 'hidden'
           )}
@@ -560,6 +585,8 @@ export const EditorWrapper: FC<{
                 totalPosts={global.length}
                 value={g.content}
                 pictures={g.media}
+                // the post's own media is step 1 of the composer
+                hideMedia={index === 0 && !editingChannel}
                 setImages={changeImages(index)}
                 autoComplete={canEdit}
                 validateChars={true}
@@ -577,7 +604,7 @@ export const EditorWrapper: FC<{
                 toolBarEnd={active === index ? postButtons(index) : undefined}
               />
             </div>
-            {followUpComments && (
+            {followUpComments && items.length > 1 && (
               <div
                 className={clsx(
                   // on phones the icons sit in the corner, next to the first line
@@ -638,6 +665,7 @@ export const Editor: FC<{
   value: string;
   num?: number;
   pictures?: any[];
+  hideMedia?: boolean;
   allValues?: any[];
   onChange: (value: string) => void;
   setImages?: (value: any[]) => void;
@@ -1036,6 +1064,7 @@ export const Editor: FC<{
                     label={t('attachments', 'Attachments')}
                     description=""
                     value={props.pictures}
+                    hideMedia={props.hideMedia}
                     dummy={dummy}
                     name="image"
                     channelCheck={true}
@@ -1186,9 +1215,12 @@ export const OnlyEditor = forwardRef<
   const t = useT();
   const fetch = useFetch();
 
+  const editingChannel = useEditingChannel();
   const { internal } = useLaunchStore(
     useShallow((state) => ({
-      internal: state.internal.find((p) => p.integration.id === state.current),
+      internal: state.internal.find(
+        (p) => p.integration.id === (editingChannel ?? state.current)
+      ),
     }))
   );
 

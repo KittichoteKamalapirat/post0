@@ -43,6 +43,10 @@ export default withProvider<LinkedinDto>({
   SettingsComponent: LinkedInSettings,
   CustomPreviewComponent: LinkedinPreview,
   dto: LinkedinDto,
+  describe: ({ settings }) => ({
+    format: settings.post_as_images_carousel ? 'Carousel' : 'Post',
+    caption: 'Your caption is the post.',
+  }),
   maximumCharacters: 3000,
   mediaFit: (media) =>
     media.width / media.height < 0.8

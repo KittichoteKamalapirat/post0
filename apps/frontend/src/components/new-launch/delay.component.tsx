@@ -3,7 +3,10 @@
 import React, { FC, useCallback, useEffect, useState } from 'react';
 import { DelayIcon, DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
 import clsx from 'clsx';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import {
+  useEditingChannel,
+  useLaunchStore,
+} from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useClickOutside } from '@mantine/hooks';
@@ -37,9 +40,10 @@ export const DelayComponent: FC<{
     }
   }, [isOpen, isCustomDelay, currentDelay]);
 
+  const editingChannel = useEditingChannel();
   const { current, setInternalDelay, setGlobalDelay } = useLaunchStore(
     useShallow((state) => ({
-      current: state.current,
+      current: editingChannel ?? state.current,
       setGlobalDelay: state.setGlobalDelay,
       setInternalDelay: state.setInternalDelay,
     }))

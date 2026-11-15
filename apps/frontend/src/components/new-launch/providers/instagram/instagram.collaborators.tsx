@@ -117,6 +117,23 @@ export default withProvider<InstagramDto>({
   SettingsComponent: InstagramCollaborators,
   CustomPreviewComponent: InstagramPreview,
   dto: InstagramDto,
+  describe: ({ settings, media }) => {
+    const story = settings.post_type === 'story';
+    const video = media.length === 1 && media[0].video;
+    const feedFormat =
+      media.length > 1 ? 'Carousel' : video ? 'Reel' : 'Post';
+    return {
+      format: story ? 'Story' : feedFormat,
+      caption: story
+        ? "Stories don't show a caption."
+        : 'Your caption is the caption.',
+      captionHidden: story,
+      formats: [
+        { label: feedFormat, settings: { post_type: 'post' }, active: !story },
+        { label: 'Story', settings: { post_type: 'story' }, active: story },
+      ],
+    };
+  },
   maximumCharacters: 2200,
   comments: 'no-media',
   // https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media

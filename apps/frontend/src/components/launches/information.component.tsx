@@ -1,7 +1,10 @@
 'use client';
 
 import React, { FC, Fragment, useCallback, useMemo } from 'react';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import {
+  useEditingChannel,
+  useLaunchStore,
+} from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import clsx from 'clsx';
 import SafeImage from '@gitroom/react/helpers/safe.image';
@@ -65,14 +68,15 @@ export const InformationComponent: FC<{
   text?: string;
 }> = ({ totalChars, totalAllowedChars, chars, isPicture, text }) => {
   const t = useT();
+  const editingChannel = useEditingChannel();
   const { isGlobal, selectedIntegrations, internal, currentIntegration } =
     useLaunchStore(
       useShallow((state) => ({
-        isGlobal: state.current === 'global',
+        isGlobal: (editingChannel ?? state.current) === 'global',
         selectedIntegrations: state.selectedIntegrations,
         internal: state.internal,
         currentIntegration: state.integrations.find(
-          (p) => p.id === state.current
+          (p) => p.id === (editingChannel ?? state.current)
         ),
       }))
     );
