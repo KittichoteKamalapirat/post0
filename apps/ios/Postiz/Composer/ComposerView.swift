@@ -278,6 +278,7 @@ struct ComposerView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 26, height: 26)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(account.provider.displayName) · \(account.displayName)")
@@ -343,7 +344,7 @@ struct ComposerView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 18, height: 18)
-                .background(cardColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
                 .offset(x: 4, y: 4)
         }
         .frame(width: 48, height: 48, alignment: .topLeading)
