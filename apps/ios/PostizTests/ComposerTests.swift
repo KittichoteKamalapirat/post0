@@ -47,18 +47,41 @@ final class ComposerTests: XCTestCase {
         XCTAssertEqual(form.validationIssue(video: try video(), accounts: [account]), .destinationsRequired)
     }
 
-    func testYouTubeTitleIsDerivedAndValidatedWithoutASecondField() throws {
+    func testYouTubeTitleIsSuggestedFromTheCaptionUntilEdited() throws {
         let youtube = try readyAccount(.youtube, id: "yt")
         var form = ComposerFormState(text: "A")
         form.setSelected(true, account: youtube)
 
-        XCTAssertNil(form.youtubeTitle(accounts: [youtube]))
+        XCTAssertNil(form.youtubeTitle)
         XCTAssertEqual(form.validationIssue(video: try video(), accounts: [youtube]), .youtubeTitleInvalid)
 
         form.text = "  Launch video  \nFull description"
-
-        XCTAssertEqual(form.youtubeTitle(accounts: [youtube]), "Launch video")
+        XCTAssertEqual(form.youtubeTitle?.rawValue, "Launch video")
         XCTAssertNil(form.validationIssue(video: try video(), accounts: [youtube]))
+
+        form.youtubeTitleOverride = "Behind the scenes"
+        form.text = "Something else entirely"
+        XCTAssertEqual(form.youtubeTitle?.rawValue, "Behind the scenes")
+
+        form.youtubeTitleOverride = "A"
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [youtube]), .youtubeTitleInvalid)
+
+        form.youtubeTitleOverride = nil
+        XCTAssertEqual(form.youtubeTitle?.rawValue, "Something else entirely")
+    }
+
+    func testDraftSendsTheEditedYouTubeTitle() throws {
+        let youtube = try readyAccount(.youtube, id: "yt")
+        var form = ComposerFormState(text: "Caption first line\nMore")
+        form.setSelected(true, account: youtube)
+        form.youtubeTitleOverride = "My own title"
+
+        let draft = try form.makeDraft(video: try video(), accounts: [youtube])
+
+        guard case .youtube(let configuration) = draft.destinations.first?.configuration else {
+            return XCTFail("Expected a YouTube destination")
+        }
+        XCTAssertEqual(configuration.title.rawValue, "My own title")
     }
 
     func testTikTokCommercialContentRequiresIdentityAndNonprivateBrandedVisibility() throws {
@@ -142,7 +165,7 @@ final class ComposerTests: XCTestCase {
         )
         XCTAssertEqual(
             draft.destinations[2].configuration,
-            .youtube(.init(visibility: .unlisted, madeForKids: true))
+            .youtube(.init(title: try YouTubeTitle("Launch video"), visibility: .unlisted, madeForKids: true))
         )
     }
 

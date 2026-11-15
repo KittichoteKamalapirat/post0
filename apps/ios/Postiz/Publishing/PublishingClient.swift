@@ -361,7 +361,7 @@ enum PublishingWire {
         case .instagram:
             settings = ["post_type": "post"]
         case .youtube(let value):
-            settings = ["title": try text.youtubeTitle(), "type": value.visibility.rawValue,
+            settings = ["title": value.title.rawValue, "type": value.visibility.rawValue,
                         "selfDeclaredMadeForKids": value.madeForKids ? "yes" : "no"]
         case .tiktok(let value):
             guard !value.brandedContent || value.privacy != .selfOnly,

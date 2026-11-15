@@ -520,6 +520,7 @@ private struct PublicationHistoryRow: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 18, height: 18)
+                    .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
             case .other:
                 Image(systemName: "circle.grid.2x2.fill")
                     .font(.system(size: 16))

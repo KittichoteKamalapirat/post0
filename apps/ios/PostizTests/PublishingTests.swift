@@ -19,7 +19,7 @@ final class PublishingTests: XCTestCase {
         let settings: ProviderConfiguration
         switch provider {
         case .instagram: settings = .instagram
-        case .youtube: settings = .youtube(.init(visibility: .private, madeForKids: false))
+        case .youtube: settings = .youtube(.init(title: try YouTubeTitle("Video title"), visibility: .private, madeForKids: false))
         case .tiktok: settings = .tiktok(.init(privacy: .publicToEveryone, allowComments: true, allowDuet: false,
                                               allowStitch: true, brandedContent: false, yourBrand: true,
                                               discloseCommercialContent: true, aiGenerated: true))

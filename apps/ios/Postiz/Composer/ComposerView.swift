@@ -18,14 +18,11 @@ struct ComposerView: View {
     var body: some View {
         Form {
             introduction
-            accountsSection
             videoSection
+            accountsSection
             textSection
-            ForEach(model.selectedTikTokAccounts) { account in
-                tiktokSection(for: account)
-            }
-            if model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts) {
-                youtubeSection
+            if !model.selectedAccounts.isEmpty {
+                channelsSection
             }
             validationSection
             publicationProgressSection
@@ -68,9 +65,9 @@ struct ComposerView: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Create a post")
+            Text("What are you posting?")
                 .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-            Text("Choose where to share it, then add a video and write your message.")
+            Text("Start with your video. Post0 picks the right format for each channel.")
                 .font(.body)
                 .foregroundStyle(.secondary)
         }
@@ -94,8 +91,7 @@ struct ComposerView: View {
     }
 
     private var videoSection: some View {
-        let pickerTitle = model.video == nil ? "Choose video" : "Replace video"
-        return Section {
+        Section {
             if let video = model.video {
                 LocalVideoPreview(video: video)
                 LabeledContent("Selected", value: video.fileURL.lastPathComponent)
@@ -104,28 +100,42 @@ struct ComposerView: View {
                     "Details",
                     value: "\(Int(video.durationSeconds.rounded())) sec · \(video.pixelWidth)×\(video.pixelHeight)"
                 )
-            }
-            PhotosPicker(selection: $pickerItem, matching: .videos) {
-                HStack(spacing: 12) {
-                    Image(systemName: "video.badge.plus")
-                        .font(.title3)
-                    Text(pickerTitle)
-                        .font(.body.weight(.medium))
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                PhotosPicker(selection: $pickerItem, matching: .videos) {
+                    Label("Replace video", systemImage: "arrow.triangle.2.circlepath")
+                        .frame(minHeight: 44)
                 }
-                .frame(minHeight: 48)
+                .disabled(model.isImportingVideo || model.isPublishing)
+                .accessibilityIdentifier("chooseVideoButton")
+            } else {
+                PhotosPicker(selection: $pickerItem, matching: .videos) {
+                    VStack(spacing: 10) {
+                        Image(systemName: "video.badge.plus")
+                            .font(.system(size: 30, weight: .regular))
+                            .foregroundStyle(.secondary)
+                        Text("Choose a video")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        Text("From your photo library")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 168)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                            .foregroundStyle(Post0Design.border)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isImportingVideo || model.isPublishing)
+                .accessibilityIdentifier("chooseVideoButton")
             }
-            .disabled(model.isImportingVideo || model.isPublishing)
-            .accessibilityIdentifier("chooseVideoButton")
             if model.isImportingVideo {
                 ProgressView("Preparing video")
                     .accessibilityIdentifier("videoImportProgress")
             }
         } header: {
-            stepHeader(2, "Video")
+            stepHeader(1, "Video")
         }
         .listRowBackground(cardColor)
     }
@@ -135,56 +145,184 @@ struct ComposerView: View {
             TextEditor(text: formBinding(\.text))
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 144)
-                .accessibilityLabel("Post text")
-                .accessibilityHint("Used as the Instagram caption, TikTok title, and YouTube description. The first line becomes the YouTube title.")
+                .accessibilityLabel("Caption")
+                .accessibilityHint("Shared by every channel. It is the Instagram and TikTok caption and the YouTube description.")
                 .accessibilityIdentifier("postTextField")
         } header: {
-            stepHeader(3, "Post text")
+            stepHeader(3, "Caption")
         } footer: {
-            Text("Used across platforms. For YouTube, the first nonempty line becomes the title.")
+            Text("Shared by every channel. Step 4 shows where it goes on each one.")
         }
         .listRowBackground(cardColor)
     }
 
     private var accountsSection: some View {
         Section {
-            ForEach(model.accounts) { account in
-                accountRow(account)
-            }
             if model.accounts.isEmpty {
                 Text("Connect an Instagram, TikTok, or YouTube account to continue.")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("noConnectedAccountsMessage")
             }
-            Button(action: onAddChannel) {
-                Label("Add channel", systemImage: "plus")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(model.accounts) { account in
+                        accountAvatar(account)
+                    }
+                    addChannelAvatar
+                }
+                .padding(.vertical, 6)
             }
-            .disabled(model.isPublishing)
-            .accessibilityIdentifier("addChannelButton")
         } header: {
-            stepHeader(1, "Publish to")
+            stepHeader(2, "Post to")
         }
         .listRowBackground(cardColor)
     }
 
-    private func accountRow(_ account: ConnectedAccount) -> some View {
-        Toggle(isOn: accountSelectionBinding(account)) {
-            HStack(spacing: 12) {
+    private func accountAvatar(_ account: ConnectedAccount) -> some View {
+        let isSelected = model.form.isSelected(account)
+        let isAvailable = account.availability == .ready
+        return Button {
+            model.setSelected(!isSelected, account: account)
+        } label: {
+            VStack(spacing: 6) {
                 accountImage(account)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(account.displayName)
-                    if account.availability != .ready {
-                        Text(availabilityText(account.availability))
-                            .font(.caption)
-                            .foregroundStyle(Color.orange)
-                    }
+                    .padding(3)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .stroke(isSelected ? Color.primary : .clear, lineWidth: 2)
+                    )
+                    .saturation(isSelected ? 1 : 0)
+                    .opacity(isSelected || !isAvailable ? 1 : 0.55)
+                Text(account.displayName)
+                    .font(.caption.weight(isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                if !isAvailable {
+                    Text(availabilityText(account.availability))
+                        .font(.caption2)
+                        .foregroundStyle(Color.orange)
+                } else if isSelected, let format = model.formatLabel(for: account.provider) {
+                    Text(format)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 1)
+                        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
                 }
             }
+            .frame(width: 76)
         }
-        .disabled(account.availability != .ready || model.isPublishing)
+        .buttonStyle(.plain)
+        .disabled(!isAvailable || model.isPublishing)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(account.provider.displayName) account \(account.displayName)")
+        .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityHint(availabilityText(account.availability))
+        .accessibilityAddTraits(isSelected ? [.isToggle, .isSelected] : .isToggle)
         .accessibilityIdentifier("accountToggle.\(account.id.rawValue)")
+    }
+
+    private var addChannelAvatar: some View {
+        Button(action: onAddChannel) {
+            VStack(spacing: 6) {
+                Image(systemName: "plus")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 54, height: 54)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                            .foregroundStyle(Post0Design.border)
+                    )
+                Text("Add")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: 76)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isPublishing)
+        .accessibilityLabel("Add channel")
+        .accessibilityIdentifier("addChannelButton")
+    }
+
+    private var channelsSection: some View {
+        Section {
+            ForEach(model.selectedAccounts) { account in
+                if account.provider == .instagram {
+                    channelRow(account)
+                        .accessibilityIdentifier("channelRow.\(account.id.rawValue)")
+                } else {
+                    NavigationLink {
+                        ComposerChannelDetail(model: model) {
+                            channelDetail(for: account)
+                        }
+                        .navigationTitle(account.provider.displayName)
+                        .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        channelRow(account)
+                    }
+                    .accessibilityIdentifier("channelRow.\(account.id.rawValue)")
+                }
+            }
+        } header: {
+            stepHeader(4, "Each channel")
+        }
+        .listRowBackground(cardColor)
+    }
+
+    private func channelRow(_ account: ConnectedAccount) -> some View {
+        HStack(spacing: 12) {
+            Image(account.provider.badgeAssetName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 26, height: 26)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(account.provider.displayName) · \(account.displayName)")
+                    .font(.body.weight(.medium))
+                Text(model.channelSummary(for: account))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            channelReadinessLabel(model.channelReadiness(for: account))
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func channelReadinessLabel(_ readiness: ChannelReadiness) -> some View {
+        switch readiness {
+        case .ready:
+            Text("Ready")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color(red: 0.13, green: 0.48, blue: 0.33))
+        case .loading:
+            ProgressView()
+                .controlSize(.small)
+        case .needsInput(let reason):
+            Text(reason)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Post0Design.accent)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    @ViewBuilder
+    private func channelDetail(for account: ConnectedAccount) -> some View {
+        switch account.provider {
+        case .tiktok:
+            tiktokSection(for: account)
+        case .youtube:
+            youtubeSection
+        case .instagram:
+            EmptyView()
+        }
     }
 
     private func accountImage(_ account: ConnectedAccount) -> some View {
@@ -206,7 +344,7 @@ struct ComposerView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 18, height: 18)
-                .background(cardColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
                 .offset(x: 4, y: 4)
         }
         .frame(width: 48, height: 48, alignment: .topLeading)
@@ -265,10 +403,8 @@ struct ComposerView: View {
                 .accessibilityIdentifier("tiktokCapabilitiesRefresh.\(account.id.rawValue)")
             }
         } header: {
-            stepHeader(
-                4 + (model.selectedTikTokAccounts.firstIndex(where: { $0.id == account.id }) ?? 0),
-                "TikTok · \(account.displayName)"
-            )
+            Text("Your caption is the TikTok caption. TikTok has no separate title for videos.")
+                .textCase(nil)
         }
         .listRowBackground(cardColor)
     }
@@ -372,7 +508,28 @@ struct ComposerView: View {
         .accessibilityIdentifier("tiktokDeclaration")
     }
 
+    @ViewBuilder
     private var youtubeSection: some View {
+        Section {
+            TextField("YouTube title", text: youtubeTitleBinding, axis: .vertical)
+                .accessibilityIdentifier("youtubeTitleField")
+            if model.form.youtubeTitleOverride != nil, model.form.suggestedYouTubeTitle != nil {
+                Button("Use the caption\u{2019}s first line") {
+                    var form = model.form
+                    form.youtubeTitleOverride = nil
+                    model.form = form
+                }
+                .accessibilityIdentifier("youtubeTitleReset")
+            }
+        } header: {
+            Text("Title")
+                .textCase(nil)
+        } footer: {
+            Text(model.form.youtubeTitleOverride == nil
+                ? "Suggested from your caption\u{2019}s first line. Your caption is the description. Required, 2 to 100 characters."
+                : "Your caption is the description. Required, 2 to 100 characters.")
+        }
+        .listRowBackground(cardColor)
         Section {
             Picker("Visibility", selection: youtubeVisibilityBinding) {
                 ForEach([
@@ -386,19 +543,19 @@ struct ComposerView: View {
             .accessibilityIdentifier("youtubeVisibilityPicker")
             Toggle("Made for kids", isOn: formBinding(\.youtubeMadeForKids))
                 .accessibilityIdentifier("youtubeMadeForKidsToggle")
-            LabeledContent("YouTube title") {
-                Text(model.selectedYouTubeTitle ?? "Add a valid first line")
-                    .foregroundStyle(model.selectedYouTubeTitle == nil ? .secondary : .primary)
-                    .multilineTextAlignment(.trailing)
-            }
-            .accessibilityValue(model.selectedYouTubeTitle ?? "Invalid")
-            .accessibilityIdentifier("youtubeDerivedTitle")
-        } header: {
-            stepHeader(4 + model.selectedTikTokAccounts.count, "YouTube details")
-        } footer: {
-            Text("The title is derived from the first nonempty line and cannot be edited separately.")
         }
         .listRowBackground(cardColor)
+    }
+
+    private var youtubeTitleBinding: Binding<String> {
+        Binding(
+            get: { model.form.youtubeTitleText },
+            set: { value in
+                var form = model.form
+                form.youtubeTitleOverride = value
+                model.form = form
+            }
+        )
     }
 
     @ViewBuilder
@@ -533,13 +690,6 @@ struct ComposerView: View {
         )
     }
 
-    private func accountSelectionBinding(_ account: ConnectedAccount) -> Binding<Bool> {
-        Binding(
-            get: { model.form.isSelected(account) },
-            set: { selected in model.setSelected(selected, account: account) }
-        )
-    }
-
     private func tiktokPrivacyBinding(for accountID: AccountID) -> Binding<TikTokPrivacy?> {
         Binding(
             get: { model.form.tiktokSettings(for: accountID).privacy },
@@ -638,6 +788,18 @@ struct ComposerView: View {
         default:
             nil
         }
+    }
+}
+
+/// Observes the model so a pushed channel screen updates as its settings change.
+@MainActor
+private struct ComposerChannelDetail<Content: View>: View {
+    @ObservedObject var model: ComposerViewModel
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        Form { content() }
+            .listStyle(.insetGrouped)
     }
 }
 
