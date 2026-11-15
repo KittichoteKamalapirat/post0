@@ -23,7 +23,7 @@ enum ComposerValidationIssue: Error, Equatable {
         case .unavailableDestination:
             "Reconnect unavailable accounts before publishing."
         case .youtubeTitleInvalid:
-            "The first nonempty line must be a YouTube title of 2 to 100 characters."
+            "Add a YouTube title of 2 to 100 characters."
         case .postTextTooLong(let provider, let maximum):
             "\(provider.displayName) allows up to \(maximum) characters."
         case .videoTooLong(let provider, let maximumSeconds):
@@ -53,6 +53,7 @@ struct ComposerFormState: Equatable {
     var text = ""
     var selectedAccountIDs: Set<AccountID> = []
     var tiktokSettingsByAccount: [AccountID: TikTokComposerSettings] = [:]
+    var youtubeTitleOverride: String?
     var youtubeVisibility: YouTubeVisibility = .private
     var youtubeMadeForKids = false
 
@@ -100,16 +101,17 @@ struct ComposerFormState: Equatable {
         )
     }
 
-    func youtubeTitle(accounts: [ConnectedAccount]) -> String? {
-        guard selectedAccounts(from: accounts).contains(where: { $0.provider == .youtube }),
-              let postText = try? PostText(text) else {
-            return nil
-        }
-        return try? postText.youtubeTitle()
+    /// The caption's first line, used as the YouTube title until the person edits it.
+    var suggestedYouTubeTitle: String? {
+        (try? PostText(text)).flatMap { try? $0.suggestedYouTubeTitle() }?.rawValue
     }
 
-    func hasSelectedAccount(for provider: Provider, accounts: [ConnectedAccount]) -> Bool {
-        selectedAccounts(from: accounts).contains { $0.provider == provider }
+    var youtubeTitleText: String {
+        youtubeTitleOverride ?? suggestedYouTubeTitle ?? ""
+    }
+
+    var youtubeTitle: YouTubeTitle? {
+        try? YouTubeTitle(youtubeTitleText)
     }
 
     func validationIssue(video: LocalVideo?, accounts: [ConnectedAccount]) -> ComposerValidationIssue? {
@@ -132,8 +134,7 @@ struct ComposerFormState: Equatable {
             return .videoTooLong(provider: .instagram, maximumSeconds: 180)
         }
 
-        if selected.contains(where: { $0.provider == .youtube }),
-           (try? postText.youtubeTitle()) == nil {
+        if selected.contains(where: { $0.provider == .youtube }), youtubeTitle == nil {
             return .youtubeTitleInvalid
         }
         for account in selected where account.provider == .tiktok {
@@ -172,7 +173,8 @@ struct ComposerFormState: Equatable {
         case .tiktok:
             return .tiktok(try tiktokConfiguration(for: account.id))
         case .youtube:
-            return .youtube(.init(visibility: youtubeVisibility, madeForKids: youtubeMadeForKids))
+            guard let title = youtubeTitle else { throw ComposerValidationIssue.youtubeTitleInvalid }
+            return .youtube(.init(title: title, visibility: youtubeVisibility, madeForKids: youtubeMadeForKids))
         }
     }
 }
@@ -197,3 +199,4 @@ extension YouTubeVisibility {
         }
     }
 }
+

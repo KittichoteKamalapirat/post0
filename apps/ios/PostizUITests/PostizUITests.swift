@@ -24,19 +24,22 @@ final class PostizUITests: XCTestCase {
         XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
         app.buttons["newPostButton"].tap()
 
-        let instagram = app.switches["accountToggle.fixture-instagram"]
-        XCTAssertTrue(instagram.waitForExistence(timeout: 5))
+        let chooseVideo = app.buttons["chooseVideoButton"]
+        XCTAssertTrue(chooseVideo.waitForExistence(timeout: 5))
+        XCTAssertTrue(chooseVideo.isHittable)
+        let instagram = app.descendants(matching: .any)["accountToggle.fixture-instagram"]
+        scrollTo(instagram, in: app)
         XCTAssertTrue(instagram.isHittable)
-        XCTAssertEqual(instagram.value as? String, "0")
-        instagram.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
-        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: instagram)
+        XCTAssertEqual(instagram.value as? String, "Not selected")
+        instagram.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Selected'"), object: instagram)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
-        XCTAssertTrue(app.switches["accountToggle.fixture-tiktok"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["accountToggle.fixture-tiktok"].exists)
         XCTAssertTrue(app.buttons["addChannelButton"].exists)
         attachScreenshot(named: "authenticated-composer-top")
-        let chooseVideo = app.buttons["chooseVideoButton"]
-        scrollTo(chooseVideo, in: app)
-        XCTAssertTrue(chooseVideo.isHittable)
+        let instagramRow = app.descendants(matching: .any)["channelRow.fixture-instagram"]
+        for _ in 0..<4 where !instagramRow.exists { app.swipeUp() }
+        XCTAssertTrue(instagramRow.waitForExistence(timeout: 5))
         let postText = app.textViews["postTextField"]
         scrollTo(postText, in: app)
         XCTAssertTrue(postText.isHittable)
@@ -68,10 +71,13 @@ final class PostizUITests: XCTestCase {
         XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
         app.buttons["newPostButton"].tap()
 
+        let channelRow = app.descendants(matching: .any)["channelRow.fixture-tiktok"]
+        for _ in 0..<4 where !channelRow.exists { app.swipeUp() }
+        XCTAssertTrue(channelRow.waitForExistence(timeout: 5))
+        scrollTo(channelRow, in: app)
+        attachScreenshot(named: "composer-each-channel")
+        channelRow.tap()
         let privacy = app.descendants(matching: .any)["tiktokPrivacyPicker.fixture-tiktok"]
-        for _ in 0..<3 where !privacy.exists {
-            app.swipeUp()
-        }
         XCTAssertTrue(privacy.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["tiktokCreatorIdentity.fixture-tiktok"].exists)
         XCTAssertTrue(app.staticTexts["tiktokVideoCompatibility.fixture-tiktok"].exists)
@@ -121,11 +127,13 @@ final class PostizUITests: XCTestCase {
         XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
         app.buttons["newPostButton"].tap()
 
-        let account = app.switches["accountToggle.fixture-tiktok"]
+        let account = app.descendants(matching: .any)["accountToggle.fixture-tiktok"]
         XCTAssertTrue(account.waitForExistence(timeout: 5))
-        account.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
-        let deselected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: account)
+        account.tap()
+        let deselected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Not selected'"), object: account)
         XCTAssertEqual(XCTWaiter.wait(for: [deselected], timeout: 5), .completed)
+        for _ in 0..<4 { app.swipeUp() }
+        XCTAssertFalse(app.descendants(matching: .any)["channelRow.fixture-tiktok"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["tiktokCreatorIdentity.fixture-tiktok"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["tiktokCommercialDisclosureToggle.fixture-tiktok"].exists)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Interaction and AI controls")).firstMatch.exists)

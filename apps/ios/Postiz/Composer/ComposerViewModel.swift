@@ -10,6 +10,12 @@ enum TikTokCapabilityLoadState: Equatable {
     case failed
 }
 
+enum ChannelReadiness: Equatable {
+    case ready
+    case loading
+    case needsInput(String)
+}
+
 enum TikTokVideoCompatibility: Equatable {
     case videoRequired
     case loading(durationSeconds: Int)
@@ -95,8 +101,65 @@ final class ComposerViewModel: ObservableObject {
         } && !isImportingVideo && !isPublishing && !hasSubmitted
     }
 
-    var selectedYouTubeTitle: String? {
-        form.youtubeTitle(accounts: accounts)
+    var selectedAccounts: [ConnectedAccount] {
+        accounts.filter { form.selectedAccountIDs.contains($0.id) }
+    }
+
+    /// The format each platform turns the video into. Only the label; nothing to choose on iOS.
+    func formatLabel(for provider: Provider) -> String? {
+        guard let video else { return nil }
+        switch provider {
+        case .instagram:
+            return "Reel"
+        case .tiktok:
+            return "Video"
+        case .youtube:
+            let isShort = video.pixelHeight > video.pixelWidth && video.durationSeconds <= 180
+            return isShort ? "Short" : "Video"
+        }
+    }
+
+    /// What this channel will publish, in the person's words: where the caption goes and the key setting.
+    func channelSummary(for account: ConnectedAccount) -> String {
+        switch account.provider {
+        case .instagram:
+            return "Your caption is the Instagram caption"
+        case .tiktok:
+            let privacy = form.tiktokSettings(for: account.id).privacy?.composerLabel ?? "Audience not chosen"
+            return "Your caption is the TikTok caption · \(privacy)"
+        case .youtube:
+            let title = form.youtubeTitle.map { "Title \u{201C}\($0.rawValue)\u{201D}" } ?? "No title yet"
+            return "\(title) · Your caption is the description · \(form.youtubeVisibility.composerLabel)"
+        }
+    }
+
+    func channelReadiness(for account: ConnectedAccount) -> ChannelReadiness {
+        switch account.provider {
+        case .instagram:
+            if let video, video.durationSeconds > 180 { return .needsInput("Video over 3 min") }
+            return .ready
+        case .youtube:
+            return form.youtubeTitle == nil ? .needsInput("Add a title") : .ready
+        case .tiktok:
+            switch tiktokCapabilityState(for: account.id) {
+            case .idle, .loading:
+                return .loading
+            case .failed:
+                return .needsInput("Settings didn\u{2019}t load")
+            case .loaded:
+                break
+            }
+            if case .overLimit = videoCompatibility(for: account.id) { return .needsInput("Video too long") }
+            let settings = form.tiktokSettings(for: account.id)
+            guard let privacy = settings.privacy else { return .needsInput("Choose who can view") }
+            if settings.discloseCommercialContent && !settings.yourBrand && !settings.brandedContent {
+                return .needsInput("Choose a brand option")
+            }
+            if settings.brandedContent && privacy == .selfOnly {
+                return .needsInput("Change the audience")
+            }
+            return .ready
+        }
     }
 
     func accounts(for provider: Provider) -> [ConnectedAccount] {

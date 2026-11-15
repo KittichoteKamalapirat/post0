@@ -236,7 +236,7 @@ struct PostText: Equatable, Sendable {
         self.value = value
     }
 
-    func youtubeTitle() throws -> String {
+    func suggestedYouTubeTitle() throws -> YouTubeTitle {
         guard let line = value.split(whereSeparator: \.isNewline)
             .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
             .first(where: { !$0.isEmpty }) else {
@@ -249,11 +249,7 @@ struct PostText: Equatable, Sendable {
             utf16Length = nextLength
             return true
         }
-        let title = String(scalars)
-        guard (2...100).contains(title.utf16.count) else {
-            throw DomainError.invalidYouTubeTitle
-        }
-        return title
+        return try YouTubeTitle(String(scalars))
     }
 
     func validate(for provider: Provider) throws {
@@ -287,7 +283,20 @@ enum YouTubeVisibility: String, Equatable, Sendable {
     case `private`
 }
 
+struct YouTubeTitle: Equatable, Sendable {
+    let rawValue: String
+
+    init(_ value: String) throws {
+        let title = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (2...100).contains(title.utf16.count) else {
+            throw DomainError.invalidYouTubeTitle
+        }
+        rawValue = title
+    }
+}
+
 struct YouTubeConfiguration: Equatable, Sendable {
+    let title: YouTubeTitle
     let visibility: YouTubeVisibility
     let madeForKids: Bool
 }
@@ -340,9 +349,6 @@ struct DraftPost: Equatable, Sendable {
         }
         if providers.contains(.instagram), video.durationSeconds > 180 {
             throw DomainError.videoTooLong(provider: .instagram, maximumSeconds: 180)
-        }
-        if providers.contains(.youtube) {
-            _ = try text.youtubeTitle()
         }
         self.video = video
         self.text = text
