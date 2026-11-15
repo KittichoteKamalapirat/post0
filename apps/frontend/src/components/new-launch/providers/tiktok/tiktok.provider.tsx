@@ -533,6 +533,10 @@ export default withProvider({
   comments: false,
   CustomPreviewComponent: TiktokPreview,
   dto: TikTokDto,
+  about: {
+    text: 'Videos and photo posts, or drafts you finish in the app.',
+    kinds: ['Video', 'Images'],
+  },
   describe: ({ settings, media }) => {
     if (settings.content_posting_method === 'UPLOAD') {
       return {

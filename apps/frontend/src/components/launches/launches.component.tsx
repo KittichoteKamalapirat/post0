@@ -396,6 +396,55 @@ export const MenuComponent: FC<
     </div>
   );
 };
+// reconnects a channel whose token stopped working
+export const useRefreshChannel = () => {
+  const fetch = useFetch();
+  const modal = useModals();
+  const router = useRouter();
+  const t = useT();
+  return useCallback(
+    (
+        integration: Integration & {
+          identifier: string;
+          isCustomFields?: boolean;
+          customFields?: any[];
+        }
+      ) =>
+      async () => {
+        // Custom-fields providers (Bluesky, etc.) have no OAuth URL to redirect
+        // to: reconnect by re-entering the credentials, like the menu does.
+        if (integration.isCustomFields) {
+          modal.openModal({
+            title: t('custom_url', 'Custom URL'),
+            withCloseButton: false,
+            classNames: {
+              modal: 'md',
+            },
+            children: (
+              <CustomVariables
+                identifier={integration.identifier}
+                gotoUrl={(url: string) => router.push(url)}
+                variables={integration.customFields || []}
+              />
+            ),
+          });
+          return;
+        }
+
+        const { url } = await (
+          await fetch(
+            `/integrations/social/${integration.identifier}?refresh=${integration.internalId}`,
+            {
+              method: 'GET',
+            }
+          )
+        ).json();
+        window.location.href = url;
+      },
+    []
+  );
+};
+
 export const LaunchesComponent = () => {
   const fetch = useFetch();
   const router = useRouter();
@@ -403,7 +452,6 @@ export const LaunchesComponent = () => {
   const toast = useToaster();
   const fireEvents = useFireEvents();
   const t = useT();
-  const modal = useModals();
   const [reload, setReload] = useState(false);
   const { isLoading, data: integrations, mutate } = useIntegrationList();
 
@@ -481,47 +529,7 @@ export const LaunchesComponent = () => {
     },
     []
   );
-  const refreshChannel = useCallback(
-    (
-        integration: Integration & {
-          identifier: string;
-          isCustomFields?: boolean;
-          customFields?: any[];
-        }
-      ) =>
-      async () => {
-        // Custom-fields providers (Bluesky, etc.) have no OAuth URL to redirect
-        // to: reconnect by re-entering the credentials, like the menu does.
-        if (integration.isCustomFields) {
-          modal.openModal({
-            title: t('custom_url', 'Custom URL'),
-            withCloseButton: false,
-            classNames: {
-              modal: 'md',
-            },
-            children: (
-              <CustomVariables
-                identifier={integration.identifier}
-                gotoUrl={(url: string) => router.push(url)}
-                variables={integration.customFields || []}
-              />
-            ),
-          });
-          return;
-        }
-
-        const { url } = await (
-          await fetch(
-            `/integrations/social/${integration.identifier}?refresh=${integration.internalId}`,
-            {
-              method: 'GET',
-            }
-          )
-        ).json();
-        window.location.href = url;
-      },
-    []
-  );
+  const refreshChannel = useRefreshChannel();
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;

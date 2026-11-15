@@ -139,6 +139,10 @@ export default withProvider({
   SettingsComponent: SettingsComponent,
   CustomPreviewComponent: undefined,
   dto: XDto,
+  about: {
+    text: 'Posts and threads, with video up to 2:20.',
+    kinds: ['Text', 'Video'],
+  },
   describe: ({ settings }) =>
     settings.post_type === 'article'
       ? {

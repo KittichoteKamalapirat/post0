@@ -16,19 +16,17 @@ const social = [
   ['facebook', 'Facebook'],
   ['threads', 'Threads'],
   ['pinterest', 'Pinterest'],
-  ['bluesky', 'Bluesky'],
-  ['reddit', 'Reddit'],
 ].map(([identifier, name]) => ({ identifier, name, isExternal: false, isWeb3: false }));
 
 const channels = [
   ['c1', 'tiktok', 'Maya Bakes'],
   ['c2', 'youtube', 'Maya Bakes TV'],
   ['c3', 'instagram-standalone', 'maya.bakes'],
-  ['c4', 'linkedin', 'Maya Lindqvist'],
+  ['c4', 'linkedin', 'Maya Lindqvist', true],
   ['c5', 'pinterest', 'Maya Bakes'],
-].map(([id, identifier, name]) => ({
+].map(([id, identifier, name, refreshNeeded = false]) => ({
   id, internalId: id, name, identifier, disabled: false, editor: 'normal', stripLinks: false,
-  picture: `/icons/platforms/${identifier}.png`, inBetweenSteps: false, refreshNeeded: false,
+  picture: `/icons/platforms/${identifier}.png`, inBetweenSteps: false, refreshNeeded,
   isCustomFields: false, display: name, type: 'social', time: [{ time: 120 }, { time: 400 }, { time: 700 }],
   changeProfilePicture: false, changeNickName: false, customer: null, additionalSettings: '[]',
 }));
@@ -74,8 +72,34 @@ const weekPosts = () => {
 const routes = {
   'GET /integrations/list': { integrations: channels },
   'GET /posts': () => minifyPosts({ posts: weekPosts() }),
-  'GET /posts/list': () =>
-    minifyPostsList({ posts: weekPosts(), total: 8, page: 0, limit: 100, hasMore: false }),
+  // filters by state and channel like the real list, newest first for published
+  'GET /posts/list': (req) => {
+    const query = new URL(req.url, 'http://fixture').searchParams;
+    const state = query.get('state') || 'all';
+    const only = query.get('integrations')?.split(',');
+    const now = Date.now();
+    let posts = weekPosts().filter(
+      (p) =>
+        (!only || only.includes(p.integration.id)) &&
+        (state === 'all' ||
+          (state === 'published' && p.state === 'PUBLISHED') ||
+          (state === 'draft' && p.state === 'DRAFT') ||
+          (state === 'scheduled' && p.state === 'QUEUE' && new Date(p.publishDate).getTime() > now))
+    );
+    if (state === 'published') posts = posts.reverse();
+    const limit = Number(query.get('limit') || 100);
+    return minifyPostsList({ posts: posts.slice(0, limit), total: posts.length, page: 0, limit, hasMore: posts.length > limit });
+  },
+  'POST /integrations/disable': (body) => {
+    const c = channels.find((x) => x.id === body?.id);
+    if (c) c.disabled = true;
+    return {};
+  },
+  'POST /integrations/enable': (body) => {
+    const c = channels.find((x) => x.id === body?.id);
+    if (c) c.disabled = false;
+    return {};
+  },
   'GET /sets': [],
   'GET /third-party': [],
   'GET /posts/tags': { tags: [recipes] },

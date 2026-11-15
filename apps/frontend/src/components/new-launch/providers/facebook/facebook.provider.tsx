@@ -130,6 +130,10 @@ export default withProvider<FacebookDto>({
   SettingsComponent: FacebookSettings,
   CustomPreviewComponent: FacebookPreview,
   dto: FacebookDto,
+  about: {
+    text: 'Pages you manage, including Reels and Stories.',
+    kinds: ['Video', 'Images', 'Text'],
+  },
   describe: ({ settings, media }) => {
     if (settings.post_type === 'story') {
       return {

@@ -43,6 +43,10 @@ export default withProvider<LinkedinDto>({
   SettingsComponent: LinkedInSettings,
   CustomPreviewComponent: LinkedinPreview,
   dto: LinkedinDto,
+  about: {
+    text: 'Posts on your personal profile, with carousels.',
+    kinds: ['Text', 'Video', 'Images'],
+  },
   describe: ({ settings }) => ({
     format: settings.post_as_images_carousel ? 'Carousel' : 'Post',
     caption: 'Your caption is the post.',
