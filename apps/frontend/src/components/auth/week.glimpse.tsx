@@ -2,21 +2,21 @@ import { FC } from 'react';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 
-// a sample week of poster cards for the sign-in page: platform, and the
-// gradient a cover frame would show. null leaves the day open.
-const week: Array<Array<{ platform: string; tone: string }> | null> = [
+// a sample week of posts for the sign-in page: platform and cover frame.
+// null leaves the day open.
+const week: Array<Array<{ platform: string; cover: string }> | null> = [
   [
-    { platform: 'tiktok', tone: 'from-[#d9b48a] to-[#7a4a2a]' },
-    { platform: 'instagram-standalone', tone: 'from-[#f0d2a8] to-[#b06a3a]' },
+    { platform: 'tiktok', cover: 'latte' },
+    { platform: 'instagram-standalone', cover: 'skincare' },
   ],
-  [{ platform: 'youtube', tone: 'from-[#f3dcb4] to-[#c58a4e]' }],
+  [{ platform: 'youtube', cover: 'dunes' }],
   null,
   [
-    { platform: 'tiktok', tone: 'from-[#cf9a6c] to-[#6d3a1e]' },
-    { platform: 'instagram-standalone', tone: 'from-[#cbb9a3] to-[#5e4a38]' },
+    { platform: 'tiktok', cover: 'cooking' },
+    { platform: 'instagram-standalone', cover: 'coats' },
   ],
-  [{ platform: 'youtube', tone: 'from-[#f1d8ae] to-[#a8713f]' }],
-  [{ platform: 'tiktok', tone: 'from-[#a89480] to-[#3e2f22]' }],
+  [{ platform: 'youtube', cover: 'desk' }],
+  [{ platform: 'tiktok', cover: 'trail' }],
   null,
 ];
 
@@ -57,11 +57,13 @@ export const WeekGlimpse: FC<{ title: string; className?: string }> = ({
                 posts.map((post, i) => (
                   <div
                     key={i}
-                    className={clsx(
-                      'relative aspect-[3/4] rounded-[10px] bg-gradient-to-b',
-                      post.tone
-                    )}
+                    className="relative aspect-[3/4] rounded-[10px] overflow-hidden bg-post0-fill"
                   >
+                    <img
+                      src={`/post0/week/${post.cover}.jpg`}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      alt=""
+                    />
                     <img
                       src={`/icons/platforms/${post.platform}.png`}
                       className="absolute top-[6px] start-[6px] w-[14px] h-[14px] rounded-[4px] shadow-[0_0_0_1.5px_white]"
