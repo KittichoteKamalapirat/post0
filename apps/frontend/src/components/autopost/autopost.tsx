@@ -108,7 +108,6 @@ export const Autopost: FC = () => {
                     <Slider
                       value={p.active ? 'on' : 'off'}
                       onChange={changeActive(p)}
-                      fill={true}
                     />
                   </div>
                 </Fragment>

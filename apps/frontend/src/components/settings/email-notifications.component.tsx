@@ -126,7 +126,6 @@ const EmailNotificationsComponent = () => {
         <Slider
           value={localSettings.sendSuccessEmails ? 'on' : 'off'}
           onChange={handleSuccessEmailsChange}
-          fill={true}
         />
       </div>
       <div className="flex items-center justify-between">
@@ -144,7 +143,6 @@ const EmailNotificationsComponent = () => {
         <Slider
           value={localSettings.sendFailureEmails ? 'on' : 'off'}
           onChange={handleFailureEmailsChange}
-          fill={true}
         />
       </div>
       <div className="flex items-center justify-between">
@@ -162,7 +160,6 @@ const EmailNotificationsComponent = () => {
         <Slider
           value={localSettings.sendStreakEmails ? 'on' : 'off'}
           onChange={handleStreakEmailsChange}
-          fill={true}
         />
       </div>
     </div>

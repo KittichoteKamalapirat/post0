@@ -208,7 +208,6 @@ export const PlugItem: FC<{
               <Slider
                 value={activated ? 'on' : 'off'}
                 onChange={changeActivated}
-                fill={true}
               />
             </div>
           )}
