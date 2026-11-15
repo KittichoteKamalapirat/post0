@@ -27,6 +27,10 @@ export default withProvider({
   SettingsComponent: PinterestSettings,
   CustomPreviewComponent: PinterestPreview,
   dto: PinterestSettingsDto,
+  describe: ({ media }) => ({
+    format: media.some((item) => item.video) ? 'Video Pin' : 'Pin',
+    caption: 'Your caption is the Pin description. The title is optional.',
+  }),
   maximumCharacters: 500,
   mediaFit: (media) => {
     const ratio = media.width / media.height;

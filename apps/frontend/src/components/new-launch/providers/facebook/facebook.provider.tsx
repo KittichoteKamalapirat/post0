@@ -130,6 +130,22 @@ export default withProvider<FacebookDto>({
   SettingsComponent: FacebookSettings,
   CustomPreviewComponent: FacebookPreview,
   dto: FacebookDto,
+  describe: ({ settings, media }) => {
+    if (settings.post_type === 'story') {
+      return {
+        format: 'Story',
+        caption: "Stories don't show a caption.",
+        captionHidden: true,
+      };
+    }
+    if (media.some((item) => item.video)) {
+      return {
+        format: 'Video',
+        caption: 'Your caption is the video description.',
+      };
+    }
+    return { format: 'Post', caption: 'Your caption is the post.' };
+  },
   maximumCharacters: 63206,
   mediaFit: (media) =>
     media.width / media.height < 0.8

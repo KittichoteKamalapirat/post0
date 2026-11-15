@@ -1,4 +1,6 @@
 import { createServer } from 'node:http';
+import { createReadStream, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   minifyPosts,
   minifyPostsList,
@@ -23,12 +25,19 @@ const channels = [
   ['c2', 'youtube', 'Maya Bakes TV'],
   ['c3', 'instagram-standalone', 'maya.bakes'],
   ['c4', 'linkedin', 'Maya Lindqvist'],
+  ['c5', 'pinterest', 'Maya Bakes'],
 ].map(([id, identifier, name]) => ({
   id, internalId: id, name, identifier, disabled: false, editor: 'normal', stripLinks: false,
   picture: `/icons/platforms/${identifier}.png`, inBetweenSteps: false, refreshNeeded: false,
   isCustomFields: false, display: name, type: 'social', time: [{ time: 120 }, { time: 400 }, { time: 700 }],
   changeProfilePicture: false, changeNickName: false, customer: null, additionalSettings: '[]',
 }));
+
+// files for the media library, served from FIXTURE_MEDIA_DIR when it is set
+const mediaDir = process.env.FIXTURE_MEDIA_DIR;
+const media = ['sourdough-morning.mp4', 'photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'photo-4.jpg']
+  .filter((name) => mediaDir && existsSync(join(mediaDir, name)))
+  .map((name, i) => ({ id: `m${i}`, name, path: `http://localhost:${port}/fixture-media/${name}` }));
 
 const recipes = { id: 't1', name: 'Recipes', color: '#e9c46a' };
 
@@ -70,6 +79,32 @@ const routes = {
   'GET /third-party': [],
   'GET /posts/tags': { tags: [recipes] },
   'GET /media/video-options': [],
+  'GET /media': { pages: 1, results: media },
+  // accepts every post, so the composer's save path can be walked through
+  'POST /posts/valid': (body) =>
+    (body?.posts || []).map((post) => {
+      const c = channels.find((x) => x.id === post.integration.id);
+      return { id: c?.id, identifier: c?.identifier, name: c?.name, valid: true, errors: true };
+    }),
+  'POST /posts': (body) => ({ group: body?.posts?.[0]?.group }),
+  'POST /posts/should-shortlink': { ask: false },
+  'POST /integrations/function': (body) =>
+    ({
+      boards: [
+        { id: '101', name: 'Breads' },
+        { id: '102', name: 'Pastry' },
+      ],
+      creatorInfo: {
+        creator_nickname: 'mayabakes',
+        creator_avatar_url: '',
+        privacy_level_options: ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'SELF_ONLY'],
+        can_post: true,
+        max_video_post_duration_sec: 600,
+        comment_disabled: false,
+        duet_disabled: false,
+        stitch_disabled: false,
+      },
+    })[body?.name] ?? {},
   'GET /settings/shortlink': { ask: false },
   'GET /posts/find-slot': () => ({ date: new Date(Date.now() + 86400000).toISOString() }),
   'GET /signatures/default': {},
@@ -98,6 +133,12 @@ const postGroup = (group) => {
 
 createServer((req, res) => {
   const path = req.url.split('?')[0];
+  if (mediaDir && path.startsWith('/fixture-media/')) {
+    const file = join(mediaDir, path.slice('/fixture-media/'.length).replace(/\.\./g, ''));
+    res.setHeader('access-control-allow-origin', '*');
+    res.setHeader('content-type', file.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg');
+    return createReadStream(file).on('error', () => res.end()).pipe(res);
+  }
   const groupMatch = req.method === 'GET' && path.match(/^\/posts\/group\/([^/]+)$/);
   const body = groupMatch
     ? postGroup(groupMatch[1])
@@ -109,5 +150,16 @@ createServer((req, res) => {
   res.setHeader('access-control-allow-methods', 'GET,POST,PUT,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') return res.end();
   res.setHeader('content-type', 'application/json');
-  res.end(JSON.stringify(typeof body === 'function' ? body(req) : body ?? {}));
+  if (typeof body !== 'function') return res.end(JSON.stringify(body ?? {}));
+  let raw = '';
+  req.on('data', (chunk) => (raw += chunk));
+  req.on('end', () => {
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      parsed = undefined;
+    }
+    res.end(JSON.stringify(body(parsed ?? req)));
+  });
 }).listen(port, () => console.log(`fixture backend on :${port}`));

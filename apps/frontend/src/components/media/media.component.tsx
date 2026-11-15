@@ -758,6 +758,8 @@ export const MultiMediaComponent: FC<{
     path: string;
     id: string;
   }>;
+  // the media shows somewhere else, only the tools stay
+  hideMedia?: boolean;
   text: string;
   name: string;
   error?: any;
@@ -803,6 +805,7 @@ export const MultiMediaComponent: FC<{
     mediaNotAvailable,
     insertInContent,
     channelCheck,
+    hideMedia,
   } = props;
   const user = useUser();
   const openMediaViewer = useOpenMediaViewer();
@@ -927,7 +930,7 @@ export const MultiMediaComponent: FC<{
     <>
       <div className="b1 flex flex-col gap-[8px] mobile:gap-[16px] rounded-bl-[8px] select-none w-full">
         <div className="flex flex-wrap items-center gap-[10px] px-[12px] mobile:px-0 mobile:empty:hidden">
-          {!!currentMedia?.length && (
+          {!!currentMedia?.length && !hideMedia && (
             <ReactSortable
               list={currentMedia}
               setList={(value) =>
@@ -964,7 +967,7 @@ export const MultiMediaComponent: FC<{
               ))}
             </ReactSortable>
           )}
-          {mediaSummary}
+          {!hideMedia && mediaSummary}
         </div>
         {/* on phones the info stays with the post, the tools can move to the bottom */}
         {information && (

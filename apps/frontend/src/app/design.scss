@@ -12,3 +12,22 @@ body {
     border: 1px solid var(--post0-hair);
   }
 }
+
+// Channel settings are the providers' own forms, shown inside a composer row.
+// They keep their markup, so the row sizes them down to its scale.
+.post0-compact {
+  font-size: 13px;
+
+  .text-\[14px\],
+  .text-\[15px\],
+  .text-\[16px\] {
+    font-size: 13px;
+  }
+
+  select,
+  .h-\[42px\],
+  .h-\[44px\] {
+    height: 36px;
+    background: #fff;
+  }
+}

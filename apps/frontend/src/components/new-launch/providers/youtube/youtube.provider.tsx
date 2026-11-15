@@ -100,6 +100,17 @@ export default withProvider({
   SettingsComponent: YoutubeSettings,
   CustomPreviewComponent: YoutubePreview,
   dto: YoutubeSettingsDto,
+  describe: ({ media }) => {
+    const [video] = media;
+    const short =
+      !!video?.width &&
+      video.width <= (video.height || 0) &&
+      (video.duration || 0) <= 180;
+    return {
+      format: short ? 'Short' : 'Video',
+      caption: 'Your caption is the description. YouTube also needs a title.',
+    };
+  },
   maximumCharacters: 5000,
   // https://support.google.com/youtube/answer/12779649
   mediaFit: (media) => {

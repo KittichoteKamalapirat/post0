@@ -15,6 +15,7 @@ export default withProvider({
   SettingsComponent: SettingsComponent,
   CustomPreviewComponent: undefined,
   dto: undefined,
+  describe: () => ({ format: 'Post', caption: 'Your caption is the post.' }),
   maximumCharacters: 500,
   // https://developers.facebook.com/docs/threads/overview
   mediaFit: (media) => {
