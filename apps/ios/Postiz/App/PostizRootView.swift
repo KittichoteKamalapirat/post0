@@ -211,6 +211,7 @@ struct PostizRootView: View {
                             model: composer,
                             onVideoSelected: { try await model.importVideo($0) },
                             onTikTokCapabilities: { try await model.tiktokCapabilities(for: $0) },
+                            onPinterestBoards: { try await model.pinterestBoards(for: $0) },
                             onPublish: { draft, update in try await model.publish(draft, update: update) },
                             onStartNewPost: { await model.startNewPost() },
                             onAddChannel: model.beginAccountConnection
@@ -605,6 +606,11 @@ private extension Provider {
         case .instagram: "PlatformInstagram"
         case .tiktok: "PlatformTikTok"
         case .youtube: "PlatformYouTube"
+        case .facebook: "PlatformFacebook"
+        case .threads: "PlatformThreads"
+        case .linkedin: "PlatformLinkedIn"
+        case .x: "PlatformX"
+        case .pinterest: "PlatformPinterest"
         }
     }
 }

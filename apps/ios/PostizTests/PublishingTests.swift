@@ -23,6 +23,11 @@ final class PublishingTests: XCTestCase {
         case .tiktok: settings = .tiktok(.init(privacy: .publicToEveryone, allowComments: true, allowDuet: false,
                                               allowStitch: true, brandedContent: false, yourBrand: true,
                                               discloseCommercialContent: true, aiGenerated: true))
+        case .facebook: settings = .facebook(.init(title: "Morning bake"))
+        case .threads: settings = .threads
+        case .linkedin: settings = .linkedin
+        case .x: settings = .x(.init(whoCanReply: .following))
+        case .pinterest: settings = .pinterest(.init(board: try PinterestBoard(id: "1001", name: "Recipes"), title: nil))
         }
         return try Destination(account: ConnectedAccount(id: AccountID(id), provider: provider,
                                                          displayName: "Test account", availability: .ready),
@@ -39,7 +44,7 @@ final class PublishingTests: XCTestCase {
           {"id":"ig","identifier":"instagram-standalone","name":"Instagram","disabled":false,"inBetweenSteps":false,"refreshNeeded":false,"token":"ignored"},
           {"id":"yt","identifier":"youtube","name":"YouTube","disabled":false,"inBetweenSteps":false,"refreshNeeded":true},
           {"id":"tt","identifier":"tiktok","name":"TikTok","disabled":true,"inBetweenSteps":false,"refreshNeeded":false},
-          {"id":"x","identifier":"x","name":"Other","disabled":false,"inBetweenSteps":false,"refreshNeeded":false}
+          {"id":"rd","identifier":"reddit","name":"Other","disabled":false,"inBetweenSteps":false,"refreshNeeded":false}
         ]}
         """.utf8)
         let accounts = try PublishingWire.accounts(data, configuration: config())
@@ -116,8 +121,31 @@ final class PublishingTests: XCTestCase {
                 XCTAssertEqual(settings["brand_organic_toggle"] as? Bool, true)
                 XCTAssertEqual(settings["disclose"] as? Bool, true)
                 XCTAssertEqual(settings["video_made_with_ai"] as? Bool, true)
+            case .facebook:
+                XCTAssertEqual(settings["post_type"] as? String, "post")
+                XCTAssertEqual(settings["title"] as? String, "Morning bake")
+            case .threads, .linkedin:
+                XCTAssertTrue(settings.isEmpty)
+            case .x:
+                XCTAssertEqual(settings["post_type"] as? String, "post")
+                XCTAssertEqual(settings["who_can_reply_post"] as? String, "following")
+            case .pinterest:
+                XCTAssertEqual(settings["board"] as? String, "1001")
+                XCTAssertNil(settings["title"])
             }
         }
+    }
+
+    func testPinterestBoardsDecodeAndRejectInvalidIDs() throws {
+        let boards = try PublishingWire.pinterestBoards(Data(#"[{"id":"1001","name":"Recipes"}]"#.utf8))
+        XCTAssertEqual(boards.map(\.name), ["Recipes"])
+        XCTAssertThrowsError(try PublishingWire.pinterestBoards(Data(#"[{"id":"Recipes","name":"Recipes"}]"#.utf8)))
+    }
+
+    func testAccountsMapEveryPost0Platform() throws {
+        let identifiers = ["instagram-standalone", "tiktok", "youtube", "facebook", "threads", "linkedin", "x", "pinterest"]
+        XCTAssertEqual(identifiers.compactMap(PublishingWire.provider), [.instagram, .tiktok, .youtube, .facebook, .threads, .linkedin, .x, .pinterest])
+        XCTAssertNil(PublishingWire.provider("reddit"))
     }
 
     func testTikTokRejectsInconsistentDisclosure() throws {

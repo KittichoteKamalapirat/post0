@@ -37,8 +37,24 @@ final class DomainTests: XCTestCase {
             ))
         case .youtube:
             configuration = .youtube(.init(title: try YouTubeTitle("Video title"), visibility: .private, madeForKids: false))
+        case .facebook:
+            configuration = .facebook(.init(title: nil))
+        case .threads:
+            configuration = .threads
+        case .linkedin:
+            configuration = .linkedin
+        case .x:
+            configuration = .x(.init(whoCanReply: .everyone))
+        case .pinterest:
+            configuration = .pinterest(.init(board: try PinterestBoard(id: "1", name: "Board"), title: nil))
         }
         return try Destination(account: account, configuration: configuration)
+    }
+
+    func testPinterestBoardRequiresNumericID() throws {
+        XCTAssertNoThrow(try PinterestBoard(id: "549755885175", name: "Recipes"))
+        XCTAssertThrowsError(try PinterestBoard(id: "", name: "Recipes"))
+        XCTAssertThrowsError(try PinterestBoard(id: "Recipes", name: "Recipes"))
     }
 
     func testYouTubeTitleUsesFirstNonemptyLineAndUTF16Limit() throws {

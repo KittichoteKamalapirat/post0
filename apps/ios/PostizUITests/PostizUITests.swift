@@ -139,6 +139,41 @@ final class PostizUITests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Interaction and AI controls")).firstMatch.exists)
     }
 
+    func testPinterestChannelAsksForABoard() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-postizFixtureAuthenticated"]
+        app.launch()
+        XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
+        app.buttons["newPostButton"].tap()
+
+        let tiktok = app.descendants(matching: .any)["accountToggle.fixture-tiktok"]
+        scrollTo(tiktok, in: app)
+        let pinterest = app.descendants(matching: .any)["accountToggle.fixture-pinterest"]
+        XCTAssertTrue(pinterest.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !pinterest.isHittable { tiktok.swipeLeft() }
+        pinterest.tap()
+        attachScreenshot(named: "composer-more-platforms")
+
+        let row = app.descendants(matching: .any)["channelRow.fixture-pinterest"]
+        for _ in 0..<4 where !row.exists { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Pin description"))
+        attachScreenshot(named: "composer-pinterest-row")
+        row.tap()
+
+        let picker = app.descendants(matching: .any)["pinterestBoardPicker.fixture-pinterest"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        let recipes = app.buttons["Recipes"]
+        XCTAssertTrue(recipes.waitForExistence(timeout: 5))
+        recipes.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pinterestTitleField"].exists)
+        attachScreenshot(named: "pinterest-settings")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Board: Recipes"))
+    }
+
     private func attachScreenshot(named name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

@@ -84,6 +84,41 @@ final class ComposerTests: XCTestCase {
         XCTAssertEqual(configuration.title.rawValue, "My own title")
     }
 
+    func testPinterestNeedsABoardPerAccountAndKeepsTheCaptionAsDescription() throws {
+        let pinterest = try readyAccount(.pinterest, id: "pin")
+        var form = ComposerFormState(text: "Fresh sourdough")
+        form.setSelected(true, account: pinterest)
+
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [pinterest]), .pinterestBoardRequired)
+
+        let board = try PinterestBoard(id: "1001", name: "Recipes")
+        form.pinterestBoardByAccount[pinterest.id] = board
+        XCTAssertNil(form.validationIssue(video: try video(), accounts: [pinterest]))
+
+        form.pinterestTitle = String(repeating: "a", count: 101)
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [pinterest]), .titleTooLong(provider: .pinterest, maximum: 100))
+
+        form.pinterestTitle = "  "
+        let draft = try form.makeDraft(video: try video(), accounts: [pinterest])
+        XCTAssertEqual(draft.destinations.first?.configuration, .pinterest(.init(board: board, title: nil)))
+        XCTAssertEqual(draft.text.value, "Fresh sourdough")
+
+        form.setSelected(false, account: pinterest)
+        XCTAssertNil(form.pinterestBoardByAccount[pinterest.id])
+    }
+
+    func testXUsesTheChosenReplyAudienceAndItsCharacterLimit() throws {
+        let x = try readyAccount(.x, id: "x")
+        var form = ComposerFormState(text: String(repeating: "a", count: 281))
+        form.setSelected(true, account: x)
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [x]), .postTextTooLong(provider: .x, maximum: 280))
+
+        form.text = "Short post"
+        form.xReplyAudience = .verified
+        let draft = try form.makeDraft(video: try video(), accounts: [x])
+        XCTAssertEqual(draft.destinations.first?.configuration, .x(.init(whoCanReply: .verified)))
+    }
+
     func testTikTokCommercialContentRequiresIdentityAndNonprivateBrandedVisibility() throws {
         let tiktok = try readyAccount(.tiktok, id: "tt")
         var form = ComposerFormState(text: "Post")
