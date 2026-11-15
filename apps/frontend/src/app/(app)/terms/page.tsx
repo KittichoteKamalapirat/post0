@@ -19,15 +19,15 @@ export const metadata = {
 export default function TermsPage() {
   const lastUpdated = 'September 3, 2026';
   return (
-    <div className="min-h-screen bg-[#0E0E0E] text-white">
-      <header className="px-6 py-5 border-b border-white/10">
+    <div className="min-h-screen bg-post0-canvas text-post0-ink">
+      <header className="px-6 py-5 border-b border-post0-hair">
         <Link href="/">
           <LogoTextComponent />
         </Link>
       </header>
       <main className="max-w-3xl mx-auto px-6 py-12 leading-relaxed">
         <h1 className="text-3xl font-semibold mb-2">Terms of Service</h1>
-        <p className="text-sm text-white/60 mb-8">Last updated: {lastUpdated}</p>
+        <p className="text-sm text-post0-muted mb-8">Last updated: {lastUpdated}</p>
 
         <p className="mb-6">
           These Terms of Service (&quot;Terms&quot;) govern your access to and
@@ -76,14 +76,14 @@ export default function TermsPage() {
           YouTube channel, you agree to be bound by the{' '}
           <a
             href="https://www.youtube.com/t/terms"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             YouTube Terms of Service
           </a>{' '}
           and acknowledge the{' '}
           <a
             href="https://policies.google.com/privacy"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google Privacy Policy
           </a>
@@ -185,8 +185,8 @@ export default function TermsPage() {
           {CUSTOMER_LEGAL_NAME}, {CUSTOMER_LEGAL_LOCATION}.
         </p>
 
-        <div className="text-sm text-white/40 border-t border-white/10 pt-6 flex justify-between">
-          <Link href="/privacy" className="underline hover:text-white">
+        <div className="text-sm text-post0-muted border-t border-post0-hair pt-6 flex justify-between">
+          <Link href="/privacy" className="underline hover:text-post0-accent">
             Privacy Policy
           </Link>
           <span>
