@@ -15,6 +15,10 @@ export default withProvider({
   SettingsComponent: SettingsComponent,
   CustomPreviewComponent: undefined,
   dto: undefined,
+  about: {
+    text: 'Short text posts, linked to your Instagram.',
+    kinds: ['Text', 'Video'],
+  },
   describe: () => ({ format: 'Post', caption: 'Your caption is the post.' }),
   maximumCharacters: 500,
   // https://developers.facebook.com/docs/threads/overview

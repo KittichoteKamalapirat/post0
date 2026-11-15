@@ -74,6 +74,12 @@ export interface ChannelBrief {
   }>;
 }
 
+export interface ChannelAbout {
+  text: string;
+  // the kinds of posts it takes, like Video or Images
+  kinds: string[];
+}
+
 export type DescribeChannel = (input: {
   settings: Record<string, any>;
   media: MediaInfo[];
@@ -111,6 +117,8 @@ export const withProvider = function <T extends object>(params: {
   // `total` is the number of media items in the post.
   mediaFit?: (media: MediaFitInput, total: number, settings: any) => MediaFit;
   describe?: DescribeChannel;
+  // Post0: what the platform posts, shown on its Connect card
+  about?: ChannelAbout;
 }) {
   const {
     postComment,
@@ -407,6 +415,7 @@ export const withProvider = function <T extends object>(params: {
     maximumCharacters,
     mediaFit: params.mediaFit,
     describe: params.describe,
+    about: params.about,
   };
 
   return Wrapped;
@@ -428,6 +437,7 @@ export const getProviderSettingsMeta = (component: unknown) => {
           settings: any
         ) => MediaFit;
         describe?: DescribeChannel;
+        about?: ChannelAbout;
       }
     | undefined;
 };

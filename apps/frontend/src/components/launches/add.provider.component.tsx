@@ -24,6 +24,7 @@ import {
   PINTEREST_OAUTH_TAB_KEY,
   PinterestOAuthMessage,
 } from './pinterest-oauth';
+import type { ChannelAbout } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
 const resolver = classValidatorResolver(ApiKeyDto);
 
 export const useAddProvider = (update?: () => void, invite?: boolean) => {
@@ -415,8 +416,12 @@ export const AddProviderComponent: FC<{
   update?: () => void;
   onboarding?: boolean;
   isMobile?: boolean;
+  // the channels page shows each platform as a card with a Connect button,
+  // described by `about`
+  cards?: boolean;
+  about?: (identifier: string) => ChannelAbout | undefined;
 }> = (props) => {
-  const { update, social, article, onboarding, isMobile } = props;
+  const { update, social, article, onboarding, isMobile, cards } = props;
   const { isGeneral, extensionId } = useVariables();
   const toaster = useToaster();
   const router = useRouter();
@@ -781,13 +786,66 @@ export const AddProviderComponent: FC<{
       <div className="flex flex-col">
         <div
           className={clsx(
-            isMobile && 'gap-[20px] flex flex-col',
-            !isMobile &&
-              'grid grid-cols-5 gap-[10px] justify-items-center justify-center mobile:!grid-cols-3',
-            isMobile ? {} : onboarding ? 'grid-cols-9' : 'grid-cols-5'
+            cards
+              ? 'grid grid-cols-3 gap-[12px] tablet:grid-cols-2 mobile:!grid-cols-1'
+              : isMobile
+              ? 'gap-[20px] flex flex-col'
+              : clsx(
+                  'grid gap-[10px] justify-items-center justify-center mobile:!grid-cols-3',
+                  onboarding ? 'grid-cols-9' : 'grid-cols-5'
+                )
           )}
         >
-          {social
+          {cards &&
+            social.map((item) => {
+              const about = props.about?.(item.identifier);
+              return (
+                <div
+                  key={item.identifier}
+                  className="bg-white border border-post0-line rounded-[20px] p-[16px] flex flex-col gap-[10px] text-post0-ink"
+                >
+                  <div className="flex items-center gap-[10px] text-[15px] font-[600]">
+                    <img
+                      src={`/icons/platforms/${item.identifier}.png`}
+                      className="w-[32px] h-[32px] rounded-[8px]"
+                      alt=""
+                    />
+                    {item.name}
+                  </div>
+                  {!!about && (
+                    <div className="text-[13px] text-post0-muted">
+                      {about.text}
+                    </div>
+                  )}
+                  <div className="mt-auto flex items-center gap-[6px] pt-[4px]">
+                    {about?.kinds.map((kind) => (
+                      <span
+                        key={kind}
+                        className="h-[22px] px-[9px] rounded-full bg-post0-fill text-[11.5px] text-post0-muted flex items-center"
+                      >
+                        {kind}
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={getSocialLink(
+                        false,
+                        item.identifier,
+                        item.isExternal,
+                        item.isWeb3,
+                        item.isChromeExtension,
+                        item.customFields
+                      )}
+                      className="ms-auto h-[32px] px-[16px] rounded-full bg-post0-ink text-white text-[13px] font-[600] hover:opacity-90"
+                    >
+                      {t('connect', 'Connect')}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          {!cards &&
+            social
             .filter((item) => {
               if (!props.invite) {
                 return true;

@@ -100,6 +100,10 @@ export default withProvider({
   SettingsComponent: YoutubeSettings,
   CustomPreviewComponent: YoutubePreview,
   dto: YoutubeSettingsDto,
+  about: {
+    text: 'Shorts and videos on your channel.',
+    kinds: ['Video'],
+  },
   describe: ({ media }) => {
     const [video] = media;
     const short =

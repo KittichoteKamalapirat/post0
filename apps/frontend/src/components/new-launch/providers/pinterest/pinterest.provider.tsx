@@ -27,6 +27,10 @@ export default withProvider({
   SettingsComponent: PinterestSettings,
   CustomPreviewComponent: PinterestPreview,
   dto: PinterestSettingsDto,
+  about: {
+    text: 'Video and image Pins on your boards.',
+    kinds: ['Video', 'Images'],
+  },
   describe: ({ media }) => ({
     format: media.some((item) => item.video) ? 'Video Pin' : 'Pin',
     caption: 'Your caption is the Pin description. The title is optional.',

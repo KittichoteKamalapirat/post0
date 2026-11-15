@@ -117,6 +117,10 @@ export default withProvider<InstagramDto>({
   SettingsComponent: InstagramCollaborators,
   CustomPreviewComponent: InstagramPreview,
   dto: InstagramDto,
+  about: {
+    text: 'Reels, posts and Stories on a Business or Creator account.',
+    kinds: ['Video', 'Images'],
+  },
   describe: ({ settings, media }) => {
     const story = settings.post_type === 'story';
     const video = media.length === 1 && media[0].video;
