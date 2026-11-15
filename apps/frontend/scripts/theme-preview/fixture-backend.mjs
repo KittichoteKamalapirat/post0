@@ -51,18 +51,19 @@ const weekPosts = () => {
     return d.toISOString();
   };
   return [
-    [0, 1, 'c1', 'Sourdough in 60 seconds', 'PUBLISHED', recipes],
-    [0, 3, 'c3', 'Morning bake, golden crust', 'PUBLISHED'],
-    [1, 2, 'c2', 'Full croissant lamination tutorial', 'PUBLISHED'],
+    [0, 1, 'c1', 'Sourdough in 60 seconds', 'PUBLISHED', recipes, 0],
+    [0, 3, 'c3', 'Morning bake, golden crust', 'PUBLISHED', null, 1],
+    [1, 2, 'c2', 'Full croissant lamination tutorial', 'PUBLISHED', null, 2],
     [2, 1, 'c4', 'What running a bakery taught me about shipping', 'QUEUE'],
-    [3, 2, 'c1', 'Cinnamon buns, the slow way', 'QUEUE', recipes],
-    [3, 4, 'c3', 'Behind the counter', 'QUEUE'],
-    [4, 1, 'c2', 'Weekend bread box Q&A', 'QUEUE'],
-    [5, 3, 'c1', 'Rye starter check-in', 'QUEUE'],
-  ].map(([day, hour, channel, content, state, tag], i) => {
+    [3, 2, 'c1', 'Cinnamon buns, the slow way', 'QUEUE', recipes, 3],
+    [3, 4, 'c3', 'Behind the counter', 'QUEUE', null, 4],
+    [4, 1, 'c2', 'Weekend bread box Q&A', 'QUEUE', null, 0],
+    [5, 3, 'c1', 'Rye starter check-in', 'QUEUE', null, 0],
+  ].map(([day, hour, channel, content, state, tag, file], i) => {
     const c = channels.find((x) => x.id === channel);
     return {
       id: `p${i}`, content: `<p>${content}</p>`, publishDate: at(day, hour), releaseURL: null,
+      image: JSON.stringify(media[file] ? [media[file]] : []),
       releaseId: state === 'PUBLISHED' ? `r${i}` : null,
       state, intervalInDays: null, group: `g${i}`, creationMethod: 'WEB', tags: tag ? [{ tag }] : [],
       integration: { id: c.id, providerIdentifier: c.identifier, name: c.name, picture: c.picture },
@@ -127,7 +128,7 @@ const postGroup = (group) => {
     integration: post.integration.id,
     integrationPicture: post.integration.picture,
     settings: {},
-    posts: [{ ...post, image: [], delay: 0, settings: '{}' }],
+    posts: [{ ...post, image: JSON.parse(post.image), delay: 0, settings: '{}' }],
   };
 };
 

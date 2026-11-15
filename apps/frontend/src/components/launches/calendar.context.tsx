@@ -13,6 +13,7 @@ import {
 } from 'react';
 import dayjs from 'dayjs';
 import useSWR from 'swr';
+import { countBy } from 'lodash';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Post, Integration, Tags } from '@prisma/client';
 import { useSearchParams } from 'next/navigation';
@@ -100,6 +101,17 @@ export const CalendarContext = createContext({
     /** empty **/
   },
   currentHour: newDayjs().startOf('hour'),
+  // the post shown in the week inspector
+  selected: null as string | null,
+  setSelected: (id: string | null) => {
+    /** empty **/
+  },
+  search: '',
+  setSearch: (search: string) => {
+    /** empty **/
+  },
+  // posts in view per channel, before the channel filter
+  channelCounts: {} as Record<string, number>,
 });
 
 export interface Integrations {
@@ -330,6 +342,7 @@ export const CalendarWeekProvider: FC<{
     }) => {
       setDisplaySaved(newFilters.display);
       setFilters(newFilters);
+      setSelected(null);
       setInternalData([]);
 
       // Reset page when switching to list view
@@ -348,12 +361,19 @@ export const CalendarWeekProvider: FC<{
     []
   );
 
-  const filterByChannels = useCallback(
-    (list: any[]) =>
-      selectedChannels
-        ? list.filter((p) => selectedChannels.includes(p.integration.id))
-        : list,
-    [selectedChannels]
+  const [selected, setSelected] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+
+  const filterPosts = useCallback(
+    (list: any[]) => {
+      const query = search.trim().toLowerCase();
+      return list.filter(
+        (p) =>
+          (!selectedChannels || selectedChannels.includes(p.integration.id)) &&
+          (!query || (p.content || '').toLowerCase().includes(query))
+      );
+    },
+    [selectedChannels, search]
   );
 
   const posts = useMemo(() => calendarData?.posts || [], [calendarData?.posts]);
@@ -409,13 +429,18 @@ export const CalendarWeekProvider: FC<{
     [internalData]
   );
 
+  const channelCounts = useMemo(
+    () => countBy(internalData, (post: any) => post.integration.id),
+    [internalData]
+  );
+
   return (
     <CalendarContext.Provider
       value={{
         trendings,
         reloadCalendarView,
         ...filters,
-        posts: calendarIsLoading ? [] : filterByChannels(internalData),
+        posts: calendarIsLoading ? [] : filterPosts(internalData),
         postDates,
         loading,
         integrations,
@@ -435,6 +460,11 @@ export const CalendarWeekProvider: FC<{
         selectedChannels,
         setSelectedChannels,
         currentHour,
+        selected,
+        setSelected,
+        search,
+        setSearch,
+        channelCounts,
       }}
     >
       {children}

@@ -88,6 +88,11 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
         <div className="px-[8px] pt-[4px] pb-[16px]">
           <Brand name={CUSTOMER_BRAND_NAME} />
         </div>
+        {/* a page's own sidebar content, such as the calendar's lists */}
+        <div
+          id="app-shell-nav"
+          className="flex flex-col gap-[2px] empty:hidden"
+        />
         <SectionLabel className="px-[10px] pt-[14px] pb-[6px]">
           Workspace
         </SectionLabel>
