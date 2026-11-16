@@ -308,12 +308,18 @@ export const MenuComponent: FC<
       : continueIntegration(integration)
     : () => setSelectedChannels(active ? null : [integration.id]);
 
+  // the account's handle, when the platform gives one that isn't the name
+  const handle = integration.display?.replace(/^@/, '');
+  const showHandle =
+    !!handle && handle.toLowerCase() !== integration.name.toLowerCase();
+  const count = channelCounts[integration.id] || 0;
+
   return (
     <div
       // @ts-ignore
       ref={dragPreview}
       className={clsx(
-        'group/profile relative h-[32px] flex items-center gap-[10px] ps-[10px] pe-[6px] rounded-[8px] text-[14px] transition-colors',
+        'group/profile relative min-h-[44px] flex items-center gap-[10px] ps-[8px] pe-[6px] py-[5px] rounded-[8px] text-[14px] transition-colors',
         active ? 'bg-post0-fill-strong font-[600]' : 'hover:bg-post0-hover'
       )}
     >
@@ -349,25 +355,51 @@ export const MenuComponent: FC<
       >
         <span className="relative shrink-0">
           <ImageWithFallback
-            fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
+            fallbackSrc="/no-picture.jpg"
+            src={integration.picture || '/no-picture.jpg'}
+            className="rounded-full w-[32px] h-[32px] object-cover"
+            alt={integration.name}
+            width={32}
+            height={32}
+          />
+          {/* the ring takes the row's colour so the badge reads as cut out */}
+          <img
             src={`/icons/platforms/${integration.identifier}.png`}
-            className="rounded-[5px]"
+            className={clsx(
+              'absolute -bottom-[2px] -end-[4px] w-[15px] h-[15px] rounded-[4px] ring-2 transition-colors',
+              active
+                ? 'ring-post0-fill-strong'
+                : 'ring-post0-canvas group-hover/profile:ring-post0-hover'
+            )}
             alt={integration.identifier}
-            width={18}
-            height={18}
           />
           {needsFix && (
-            <span className="absolute -top-[4px] -end-[4px] w-[11px] h-[11px] rounded-full bg-post0-accent text-white text-[8px] font-[700] flex items-center justify-center">
+            <span className="absolute -top-[3px] -end-[3px] w-[13px] h-[13px] rounded-full bg-post0-accent text-white text-[9px] font-[700] flex items-center justify-center">
               !
             </span>
           )}
         </span>
-        <span className="flex-1 min-w-0 truncate">{integration.name}</span>
+        <span className="flex-1 min-w-0 flex flex-col leading-[1.25]">
+          <span className="truncate">{integration.name}</span>
+          {showHandle && (
+            <span className="truncate text-[12px] font-[400] text-post0-muted">
+              @{handle}
+            </span>
+          )}
+        </span>
       </div>
-      {/* the list view loads pages of posts, not a range to count */}
-      {display !== 'list' && (
-        <span className="text-[12px] text-post0-muted tabular-nums group-hover/profile:invisible">
-          {channelCounts[integration.id] || 0}
+      {/* posts on the calendar range in view; the list view loads pages, not a range */}
+      {display !== 'list' && count > 0 && (
+        <span
+          data-tooltip-id="tooltip"
+          data-tooltip-content={t(
+            'channel_posts_in_view',
+            '{{count}} posts in this calendar view',
+            { count }
+          )}
+          className="text-[12px] text-post0-muted tabular-nums group-hover/profile:invisible"
+        >
+          {count}
         </span>
       )}
       <div className="absolute end-[4px] top-0 h-full flex items-center gap-[2px] opacity-0 group-hover/profile:opacity-100 focus-within:opacity-100 [&_svg]:w-[18px] [&_svg]:h-[18px]">
