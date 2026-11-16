@@ -21,7 +21,6 @@ import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/for
 import { ForgotPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot.password.dto';
 import { ResendActivationDto } from '@gitroom/nestjs-libraries/dtos/auth/resend-activation.dto';
 import { ApiTags } from '@nestjs/swagger';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
@@ -90,7 +89,6 @@ export class AuthController {
       }
 
       response.cookie('auth', jwt, {
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,
@@ -107,7 +105,6 @@ export class AuthController {
 
       if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
         response.cookie('showorg', addedOrg.organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? {
                 secure: true,
@@ -125,7 +122,6 @@ export class AuthController {
 
       if (organizationId) {
         response.cookie('showorg', organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? { secure: true, httpOnly: true, sameSite: 'none' as const }
             : {}),
@@ -168,7 +164,6 @@ export class AuthController {
       );
 
       response.cookie('auth', jwt, {
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,
@@ -185,7 +180,6 @@ export class AuthController {
 
       if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
         response.cookie('showorg', addedOrg.organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? {
                 secure: true,
@@ -203,7 +197,6 @@ export class AuthController {
 
       if (organizationId) {
         response.cookie('showorg', organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? { secure: true, httpOnly: true, sameSite: 'none' as const }
             : {}),
@@ -237,7 +230,6 @@ export class AuthController {
       );
 
       response.cookie('auth', jwt, {
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,
@@ -254,7 +246,6 @@ export class AuthController {
 
       if (organizationId) {
         response.cookie('showorg', organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? { secure: true, httpOnly: true, sameSite: 'none' as const }
             : {}),
@@ -290,7 +281,6 @@ export class AuthController {
     }
     const { jwt } = await this._authService.createPost0Guest(ip, userAgent);
     response.cookie('auth', jwt, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? { secure: true, httpOnly: true, sameSite: 'none' as const }
         : {}),
@@ -343,7 +333,6 @@ export class AuthController {
   ) {
     const state = `login-${makeSecureId(16)}`;
     response.cookie('oauth_state', state, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -372,7 +361,6 @@ export class AuthController {
     }
 
     response.cookie('auth', activate, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -487,7 +475,6 @@ export class AuthController {
     }
 
     response.cookie('auth', jwt, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -507,7 +494,6 @@ export class AuthController {
     // NOT_SECURED setup, which can't set cross-site cookies, still works.
     if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
       response.cookie('showorg', addedOrg.organizationId, {
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,

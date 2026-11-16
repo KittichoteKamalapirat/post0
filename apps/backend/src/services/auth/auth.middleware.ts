@@ -9,19 +9,34 @@ import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/excep
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
 
+const SESSION_COOKIES = ['auth', 'showorg', 'impersonate'];
+
+// Session cookies are host-only, so post0.ai and dev.post0.ai keep separate
+// sessions. Older builds scoped them to the parent domain (".post0.ai"), where
+// one environment's cookie overwrote the other's; browsers still hold those,
+// so expire both scopes.
+export const clearSessionCookies = (res: Response, names = SESSION_COOKIES) => {
+  const legacyDomain = getCookieUrlFromDomain(process.env.FRONTEND_URL!);
+  for (const name of names) {
+    for (const domain of [undefined, legacyDomain]) {
+      res.cookie(name, '', {
+        domain,
+        ...(!process.env.NOT_SECURED
+          ? {
+              secure: true,
+              httpOnly: true,
+              sameSite: 'none',
+            }
+          : {}),
+        expires: new Date(0),
+        maxAge: -1,
+      });
+    }
+  }
+};
+
 export const removeAuth = (res: Response) => {
-  res.cookie('auth', '', {
-    domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-    ...(!process.env.NOT_SECURED
-      ? {
-          secure: true,
-          httpOnly: true,
-          sameSite: 'none',
-        }
-      : {}),
-    expires: new Date(0),
-    maxAge: -1,
-  });
+  clearSessionCookies(res, ['auth']);
   res.header('logout', 'true');
 };
 

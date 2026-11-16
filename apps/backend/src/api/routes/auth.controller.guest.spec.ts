@@ -17,7 +17,7 @@ describe('Post0 guest onboarding routes', () => {
     return response;
   };
 
-  it('creates a guest session and sets the production auth cookie', async () => {
+  it('creates a guest session and sets a host-only auth cookie', async () => {
     const auth = {
       getPost0GuestFromCookie: jest.fn().mockResolvedValue(undefined),
       createPost0Guest: jest.fn().mockResolvedValue({ jwt: 'guest-session' }),
@@ -29,8 +29,10 @@ describe('Post0 guest onboarding routes', () => {
 
     expect(auth.createPost0Guest).toHaveBeenCalledTimes(1);
     expect(response.cookie).toHaveBeenCalledWith('auth', 'guest-session', expect.objectContaining({
-      domain: '.post0.ai', secure: true, httpOnly: true, sameSite: 'none',
+      secure: true, httpOnly: true, sameSite: 'none',
     }));
+    // host-only, so dev.post0.ai never receives the production session
+    expect(response.cookie.mock.calls[0][2]).not.toHaveProperty('domain');
     expect(response.status).toHaveBeenCalledWith(201);
     expect(response.json).toHaveBeenCalledWith({ guest: true });
   });
