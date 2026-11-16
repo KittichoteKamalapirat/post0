@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
 import acceptLanguage from 'accept-language';
 import {
@@ -8,6 +7,7 @@ import {
   headerName,
   languages,
 } from '@gitroom/react/translation/i18n.config';
+import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 import { getLogoutLoginUrl } from '@gitroom/frontend/lib/oauth-account-switch';
 acceptLanguage.languages(languages);
 
@@ -107,8 +107,19 @@ export async function proxy(request: NextRequest) {
             }
           : {}),
         maxAge: -1,
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       });
+    }
+    // Older builds scoped session cookies to the parent domain (".post0.ai");
+    // expire that copy too. Appended raw after the loop: cookies.set keys by
+    // name and rewrites every Set-Cookie header on each call.
+    const legacyDomain = getCookieUrlFromDomain(process.env.FRONTEND_URL!);
+    for (const cookie of ['auth', 'showorg', 'impersonate']) {
+      response.headers.append(
+        'Set-Cookie',
+        `${cookie}=; Path=/; Domain=${legacyDomain}; Max-Age=0${
+          process.env.NOT_SECURED ? '' : '; Secure; HttpOnly'
+        }`
+      );
     }
     return response;
   }
@@ -153,7 +164,6 @@ export async function proxy(request: NextRequest) {
               secure: true,
               httpOnly: true,
               sameSite: false,
-              domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
             }
           : {}),
         expires: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
@@ -183,7 +193,6 @@ export async function proxy(request: NextRequest) {
                 secure: true,
                 httpOnly: true,
                 sameSite: false,
-                domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
               }
             : {}),
           expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
