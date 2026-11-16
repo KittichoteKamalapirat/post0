@@ -77,20 +77,27 @@ jobs:
   redeploy-railway:
     needs: build-container
     runs-on: ubuntu-latest
-    # Only auto-deploy real pushes to main / tags, not manual re-runs of old shas.
-    # Pushes to develop only build the :develop image; production is never redeployed for them.
-    if: github.event_name == 'push' && github.ref != 'refs/heads/develop'
+    # Only auto-deploy real pushes, not manual re-runs of old shas.
+    # main / tags redeploy production; develop redeploys the develop environment (dev.post0.ai).
+    if: github.event_name == 'push'
     steps:
       - name: Trigger Railway redeploy
         env:
-          # Project token (scoped to one project + environment). Add it under
-          # repo Settings > Secrets and variables > Actions.
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          # Project tokens are scoped to one project + environment, so develop gets its own.
+          # Add them under repo Settings > Secrets and variables > Actions.
+          PRODUCTION_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          DEVELOP_TOKEN: ${{ secrets.RAILWAY_DEVELOP_TOKEN }}
           # Service name as shown in the Railway dashboard.
           RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE_NAME }}
         run: |
+          # Never fall back to the production token for a develop push.
+          if [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
+            export RAILWAY_TOKEN="$DEVELOP_TOKEN"
+          else
+            export RAILWAY_TOKEN="$PRODUCTION_TOKEN"
+          fi
           if [[ -z "$RAILWAY_TOKEN" || -z "$RAILWAY_SERVICE" ]]; then
-            echo "::notice::RAILWAY_TOKEN or RAILWAY_SERVICE_NAME is not set; redeploy the source image in Railway."
+            echo "::notice::Railway token for this branch or RAILWAY_SERVICE_NAME is not set; redeploy the source image in Railway."
             exit 0
           fi
           npm i -g @railway/cli
