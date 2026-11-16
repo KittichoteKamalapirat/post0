@@ -78,27 +78,32 @@ jobs:
     needs: build-container
     runs-on: ubuntu-latest
     # Only auto-deploy real pushes, not manual re-runs of old shas.
-    # main / tags redeploy production; develop redeploys the develop environment (dev.post0.ai).
+    # develop redeploys dev.post0.ai; main and tags redeploy production.
     if: github.event_name == 'push'
+    # Each GitHub environment holds its own RAILWAY_TOKEN, a Railway project token
+    # scoped to the Railway environment of the same name.
+    environment: ${{ github.ref == 'refs/heads/develop' && 'develop' || 'production' }}
     steps:
       - name: Trigger Railway redeploy
         env:
-          # Project tokens are scoped to one project + environment, so develop gets its own.
-          # Add them under repo Settings > Secrets and variables > Actions.
-          PRODUCTION_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          DEVELOP_TOKEN: ${{ secrets.RAILWAY_DEVELOP_TOKEN }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           # Service name as shown in the Railway dashboard.
           RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE_NAME }}
+          TARGET_ENVIRONMENT: ${{ github.ref == 'refs/heads/develop' && 'develop' || 'production' }}
         run: |
-          # Never fall back to the production token for a develop push.
-          if [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
-            export RAILWAY_TOKEN="$DEVELOP_TOKEN"
-          else
-            export RAILWAY_TOKEN="$PRODUCTION_TOKEN"
-          fi
           if [[ -z "$RAILWAY_TOKEN" || -z "$RAILWAY_SERVICE" ]]; then
-            echo "::notice::Railway token for this branch or RAILWAY_SERVICE_NAME is not set; redeploy the source image in Railway."
+            echo "::notice::RAILWAY_TOKEN or RAILWAY_SERVICE_NAME is not set; redeploy the source image in Railway."
             exit 0
+          fi
+          # A missing environment secret silently falls back to a repository secret
+          # of the same name, so confirm the token deploys the environment we expect.
+          TOKEN_ENVIRONMENT=$(curl -sS https://backboard.railway.com/graphql/v2 \
+            -H "Project-Access-Token: $RAILWAY_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"query":"{ projectToken { environment { name } } }"}' \
+            | jq -r '.data.projectToken.environment.name // empty')
+          if [[ "$TOKEN_ENVIRONMENT" != "$TARGET_ENVIRONMENT" ]]; then
+            echo "::error::RAILWAY_TOKEN deploys Railway environment '${TOKEN_ENVIRONMENT:-unknown}', expected '$TARGET_ENVIRONMENT'. Set it in the '$TARGET_ENVIRONMENT' GitHub environment."
+            exit 1
           fi
           npm i -g @railway/cli
           railway redeploy --service "$RAILWAY_SERVICE" --yes
