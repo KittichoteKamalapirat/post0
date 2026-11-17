@@ -77,7 +77,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
         !settings.brand_organic_toggle &&
         !settings.brand_content_toggle
       ) {
-        return 'Choose Your brand, Branded content, or both before publishing commercial content.';
+        return 'You need to indicate if your content promotes yourself, a third party, or both.';
       }
       if (
         settings.brand_content_toggle &&
