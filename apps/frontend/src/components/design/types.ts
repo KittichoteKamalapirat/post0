@@ -8,7 +8,6 @@ export interface AppShellUtilities {
   organization: ReactNode;
   invoices: ReactNode;
   language: ReactNode;
-  extension: ReactNode;
   feedback: ReactNode;
   notifications: ReactNode;
 }

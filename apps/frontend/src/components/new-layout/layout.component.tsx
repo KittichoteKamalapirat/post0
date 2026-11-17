@@ -24,7 +24,6 @@ import { AnnouncementBanner } from '@gitroom/frontend/components/layout/announce
 import { Title } from '@gitroom/frontend/components/layout/title';
 import { AppShell } from '@gitroom/frontend/components/design/app.shell';
 import { LanguageComponent } from '@gitroom/frontend/components/layout/language.component';
-import { ChromeExtensionComponent } from '@gitroom/frontend/components/layout/chrome.extension.component';
 import NotificationComponent from '@gitroom/frontend/components/notifications/notification.component';
 import { OrganizationSelector } from '@gitroom/frontend/components/layout/organization.selector';
 import { InvoicesComponent } from '@gitroom/frontend/components/layout/invoices.component';
@@ -99,7 +98,6 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                       organization: <OrganizationSelector />,
                       invoices: <InvoicesComponent />,
                       language: <LanguageComponent />,
-                      extension: <ChromeExtensionComponent />,
                       feedback: <AttachToFeedbackIcon />,
                       notifications: <NotificationComponent />,
                     }}

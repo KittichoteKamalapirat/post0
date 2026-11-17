@@ -23,6 +23,9 @@ export const POST0_SITE = {
   // Set to the public App Store URL once the iPhone app is live. While null,
   // pages show no App Store badge and never claim the app can be downloaded.
   appStoreUrl: null as string | null,
+  // Post0 is a fork of Postiz under the AGPL-3.0, which asks hosted services to
+  // offer their source code to users.
+  sourceCodeUrl: 'https://github.com/KittichoteKamalapirat/post0',
   // Update when any fact on the pricing or FAQ page changes.
   factsCheckedOn: '2026-11-06',
 } as const;

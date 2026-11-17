@@ -62,9 +62,17 @@ export default async function Auth(
             href="/"
             className="flex items-center gap-[10px] text-textColor"
           >
-            <div className="w-[44px]">
+            <div className="w-[44px] dark:hidden">
               <SafeImage
-                src={'/postiz.svg'}
+                src={'/logo.svg'}
+                width={44}
+                height={44}
+                alt={`${CUSTOMER_BRAND_NAME} logo`}
+              />
+            </div>
+            <div className="hidden w-[44px] dark:block">
+              <SafeImage
+                src={'/logo-white.svg'}
                 width={44}
                 height={44}
                 alt={`${CUSTOMER_BRAND_NAME} logo`}
