@@ -428,7 +428,6 @@ const TikTokSettings: FC<{
           <Slider
             value={disclose ? 'on' : 'off'}
             onChange={changeDisclose}
-            fill={true}
           />
           <div>
             {t('label_disclose_video_content', 'Disclose video content')}
