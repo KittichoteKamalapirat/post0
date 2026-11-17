@@ -3,11 +3,10 @@
 import React, { FC, useCallback } from 'react';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
 export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
   const fetch = useFetch();
-  const { isGeneral } = useVariables();
   const t = useT();
 
   const logout = useCallback(async () => {
@@ -44,7 +43,7 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
             data-tooltip-id="tooltip"
             data-tooltip-content={`
             ${t('logout_from', 'Logout from')}${' '}
-            ${isGeneral ? ' Post0' : ' Gitroom'}
+            ${CUSTOMER_BRAND_NAME}
             `}
           >
             <path
@@ -54,8 +53,7 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
           </svg>
         ) : (
           <span className="text-red-400">
-            {t('logout_from', 'Logout from')}
-            {isGeneral ? ' Post0' : ' Gitroom'}
+            {t('logout_from', 'Logout from')} {CUSTOMER_BRAND_NAME}
           </span>
         )}
       </div>
