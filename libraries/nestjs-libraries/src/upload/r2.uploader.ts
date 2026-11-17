@@ -32,18 +32,24 @@ const ALLOWED_EXT_TO_MIME: Record<string, string> = {
   '.mp4': 'video/mp4',
 };
 
-// Multipart uploads go through the normalizer, so they may also carry
-// QuickTime, which it turns into an mp4; simple uploads never do
-function multipartExtToMime(): Record<string, string> {
-  return {
-    ...ALLOWED_EXT_TO_MIME,
-    ...(UploadFactory.processorEnabled() ? { '.mov': 'video/quicktime' } : {}),
-  };
+// Multipart uploads may also carry QuickTime (what an iPhone records);
+// simple uploads never do
+const MULTIPART_EXT_TO_MIME: Record<string, string> = {
+  ...ALLOWED_EXT_TO_MIME,
+  '.mov': 'video/quicktime',
+};
+
+// The normalizer turns a .mov into an mp4. Without it nothing does, and
+// everything downstream tells a video by its .mp4 path, so the object is
+// stored as an mp4: both are the same ISO BMFF family, and the platforms
+// read the container, not the name.
+function storedExtension(ext: string): string {
+  return ext === '.mov' && !UploadFactory.processorEnabled() ? '.mp4' : ext;
 }
 
 function normalizeExtension(filename: string): string | null {
   const ext = path.extname(filename || '').toLowerCase();
-  return multipartExtToMime()[ext] ? ext : null;
+  return MULTIPART_EXT_TO_MIME[ext] ? ext : null;
 }
 
 const {
@@ -61,6 +67,9 @@ const R2 = new S3Client({
     accessKeyId: CLOUDFLARE_ACCESS_KEY!,
     secretAccessKey: CLOUDFLARE_SECRET_ACCESS_KEY!,
   },
+  // keeps checksum parameters out of the presigned part URLs: the browser
+  // sends the bytes, so a checksum the SDK computed for an empty body is wrong
+  requestChecksumCalculation: 'WHEN_REQUIRED',
 });
 
 // Function to generate a random string
@@ -143,8 +152,9 @@ export async function createMultipartUpload(
   if (!safeExt) {
     return res.status(400).json({ message: 'Unsupported file type.' });
   }
-  const safeContentType = multipartExtToMime()[safeExt];
-  const key = newMediaKey(safeExt, orgId);
+  const storedExt = storedExtension(safeExt);
+  const safeContentType = MULTIPART_EXT_TO_MIME[storedExt];
+  const key = newMediaKey(storedExt, orgId);
 
   try {
     const params = {
@@ -237,7 +247,7 @@ export async function completeMultipartUpload(req: Request, res: Response) {
       );
       return res.status(400).json({ message: 'Unsupported file type.' });
     }
-    const expectedMime = multipartExtToMime()[safeExt];
+    const expectedMime = MULTIPART_EXT_TO_MIME[safeExt];
 
     const head = await R2.send(
       new GetObjectCommand({
@@ -256,11 +266,10 @@ export async function completeMultipartUpload(req: Request, res: Response) {
 
     // .mov and .mp4 are the same ISO BMFF family: a .mov with an ISO brand
     // sniffs as video/mp4 and a QuickTime-brand file is often named .mp4.
-    // The normalizer reads both and always writes an mp4, so accept both
-    // for either extension whenever it is on; without it .mp4 stays strict.
+    // The normalizer reads both and always writes an mp4, and without it a
+    // .mov is stored as an mp4, so accept both for either extension.
     const acceptedMimes =
-      UploadFactory.processorEnabled() &&
-      (safeExt === '.mov' || safeExt === '.mp4')
+      safeExt === '.mov' || safeExt === '.mp4'
         ? ['video/quicktime', 'video/mp4']
         : [expectedMime];
     if (!detected || !acceptedMimes.includes(detected.mime)) {
