@@ -976,6 +976,16 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     );
   }
 
+  // TIKTOK_VIDEO_SOURCE=PULL_FROM_URL makes TikTok fetch the video itself
+  // instead of receiving the bytes. TikTok only fetches from a domain that is
+  // a verified URL property of the app, so FILE_UPLOAD stays the default.
+  private pullsVideoFromUrl(path: string) {
+    return (
+      process.env.TIKTOK_VIDEO_SOURCE === 'PULL_FROM_URL' &&
+      path?.indexOf('http') === 0
+    );
+  }
+
   private buildTikokSourceInfoBody(
     firstPost: PostDetails<TikTokDto>,
     videoSize?: number
@@ -995,6 +1005,15 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           source: 'PULL_FROM_URL',
           photo_cover_index: 0,
           photo_images: firstPost.media?.map((p) => p.path),
+        },
+      };
+    }
+
+    if (this.pullsVideoFromUrl(firstPost?.media?.[0]?.path!)) {
+      return {
+        source_info: {
+          source: 'PULL_FROM_URL',
+          video_url: firstPost?.media?.[0]?.path!,
         },
       };
     }
@@ -1023,10 +1042,11 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
 
     // For videos we only need the total size up front (HEAD / statSync) so we
     // can init the upload; the bytes themselves are streamed later, never fully
-    // loaded into memory.
-    const videoSize = isPhoto
-      ? undefined
-      : await this.mediaSize(videoPath, 'tiktok-error-upload');
+    // loaded into memory. A pulled video has no upload, so no size either.
+    const videoSize =
+      isPhoto || this.pullsVideoFromUrl(videoPath)
+        ? undefined
+        : await this.mediaSize(videoPath, 'tiktok-error-upload');
 
     const {
       data: { publish_id, upload_url },
