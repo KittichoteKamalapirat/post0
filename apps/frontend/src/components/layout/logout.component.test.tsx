@@ -15,10 +15,6 @@ vi.mock('@gitroom/helpers/utils/custom.fetch', () => ({
   useFetch: () => fetchMock,
 }));
 
-vi.mock('@gitroom/react/helpers/variable.context', () => ({
-  useVariables: () => ({ isGeneral: true, isSecured: false }),
-}));
-
 vi.mock('@gitroom/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));

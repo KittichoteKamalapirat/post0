@@ -2,13 +2,12 @@
 
 import { FC, ReactNode, useCallback, useState } from 'react';
 import clsx from 'clsx';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
+import { POST0_SITE } from '@gitroom/frontend/components/post0-site/post0-site.config';
 import DeleteAccountComponent from '@gitroom/frontend/components/settings/delete-account.component';
 const useFaqList = () => {
-  const { isGeneral } = useVariables();
   const user = useUser();
   const t = useT();
   return [
@@ -29,24 +28,19 @@ const useFaqList = () => {
     {
       title: t(
         'faq_can_i_trust_postiz_gitroom',
-        `Can I trust ${isGeneral ? CUSTOMER_BRAND_NAME : 'Gitroom'}?`
+        `Can I trust ${CUSTOMER_BRAND_NAME}?`
       ),
       description: t(
         'faq_postiz_gitroom_is_proudly_open_source',
-        `${
-          isGeneral ? CUSTOMER_BRAND_NAME : 'Gitroom'
-        } is proudly open-source! We believe in an ethical and transparent culture, meaning that ${
-          isGeneral ? CUSTOMER_BRAND_NAME : 'Gitroom'
-        } will live forever. You can check out the entire code or use it for personal projects. To view the open-source repository, <a href="https://github.com/gitroomhq/postiz-app" target="_blank" style="text-decoration: underline;">click here</a>.`
+        `${CUSTOMER_BRAND_NAME} is proudly open-source! We believe in an ethical and transparent culture, meaning that ${CUSTOMER_BRAND_NAME} will live forever. You can check out the entire code or use it for personal projects. To view the open-source repository, <a href="{{url}}" target="_blank" style="text-decoration: underline;">click here</a>.`,
+        { url: POST0_SITE.sourceCodeUrl, interpolation: { escapeValue: false } }
       ),
     },
     {
       title: t('faq_what_are_channels', 'What are channels?'),
       description: t(
         'faq_postiz_gitroom_allows_you_to_schedule_posts',
-        `${
-          isGeneral ? CUSTOMER_BRAND_NAME : 'Gitroom'
-        } allows you to schedule your posts between different channels.
+        `${CUSTOMER_BRAND_NAME} allows you to schedule your posts between different channels.
 A channel is a publishing platform where you can schedule your posts.
 For example, you can schedule your posts on X, Facebook, Instagram, TikTok, YouTube, Reddit, Linkedin, Dribbble, Threads and Pinterest.`
       ),
@@ -67,9 +61,7 @@ For example, you can schedule your posts on X, Facebook, Instagram, TikTok, YouT
             ),
             description: t(
               'faq_delete_account_description',
-              `If you don't want to continue using ${
-                isGeneral ? 'Postiz' : 'Gitroom'
-              }, you can delete your account, including all your organizations, channels and posts. This action cannot be undone.`
+              `If you don't want to continue using ${CUSTOMER_BRAND_NAME}, you can delete your account, including all your organizations, channels and posts. This action cannot be undone.`
             ),
             content: <DeleteAccountComponent isLink={true} />,
           },

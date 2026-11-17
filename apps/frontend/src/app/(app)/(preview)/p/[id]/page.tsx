@@ -64,7 +64,7 @@ export default async function Auth(
           >
             <div className="w-[44px]">
               <SafeImage
-                src={'/postiz.svg'}
+                src={'/logo.svg'}
                 width={44}
                 height={44}
                 alt={`${CUSTOMER_BRAND_NAME} logo`}
