@@ -67,6 +67,9 @@ const R2 = new S3Client({
     accessKeyId: CLOUDFLARE_ACCESS_KEY!,
     secretAccessKey: CLOUDFLARE_SECRET_ACCESS_KEY!,
   },
+  // keeps checksum parameters out of the presigned part URLs: the browser
+  // sends the bytes, so a checksum the SDK computed for an empty body is wrong
+  requestChecksumCalculation: 'WHEN_REQUIRED',
 });
 
 // Function to generate a random string
