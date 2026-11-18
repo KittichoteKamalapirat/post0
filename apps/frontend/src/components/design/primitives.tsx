@@ -21,7 +21,8 @@ export const SectionLabel: FC<{ children: ReactNode; className?: string }> = ({
 
 export const Brand: FC<{ name: string }> = ({ name }) => (
   <div className="flex items-center gap-[8px] text-[11px] font-[700] tracking-[0.14em] uppercase text-post0-ink">
-    <img src="/post0/logo.svg" alt="" className="w-[22px] h-[22px] rounded-[7px]" />
+    <img src="/logo.svg" alt="" className="w-[22px] h-[22px] dark:hidden" />
+    <img src="/logo-white.svg" alt="" className="hidden w-[22px] h-[22px] dark:block" />
     {name}
   </div>
 );
