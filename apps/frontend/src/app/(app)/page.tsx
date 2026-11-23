@@ -45,7 +45,21 @@ const channels = [
     detail: 'Schedule videos and shorts from the same content calendar.',
     icon: '/post0/social/youtube.svg',
   },
+  {
+    name: 'Facebook Pages',
+    detail: 'Publish videos and posts to the Facebook Pages you manage.',
+    icon: '/post0/social/facebook.svg',
+  },
+  {
+    name: 'Threads',
+    detail: 'Share the same video with a caption sized for Threads.',
+    icon: '/post0/social/threads.svg',
+  },
 ];
+
+const otherPlatforms = POST0_EXTRA_PLATFORMS.filter(
+  (platform) => !channels.some((channel) => channel.name === platform)
+);
 
 const features = [
   {
@@ -244,7 +258,7 @@ export default function Post0PublicHome() {
             ))}
           </div>
           <p className="mt-6 text-[#625f58]">
-            The same video can also go to {joinWithAnd(POST0_EXTRA_PLATFORMS)}.
+            The same video can also go to {joinWithAnd(otherPlatforms)}.
           </p>
         </div>
       </section>
