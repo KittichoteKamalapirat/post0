@@ -477,7 +477,111 @@ export class IntegrationService {
   }
 
   async deleteChannel(org: string, id: string) {
-    return this._integrationRepository.deleteChannel(org, id);
+    const integration = await this._integrationRepository.getIntegrationById(
+      org,
+      id
+    );
+    const deleted = await this._integrationRepository.deleteChannel(org, id);
+    await this.removeStoredPicture(integration?.picture);
+    return deleted;
+  }
+
+  // Erase what channels disconnected before erase-on-disconnect still hold
+  async eraseDeletedChannels() {
+    const channels =
+      await this._integrationRepository.getDeletedChannelsWithData();
+
+    for (const channel of channels) {
+      try {
+        await this._integrationRepository.eraseDeletedChannel(channel.id);
+        await this.removeStoredPicture(channel.picture);
+      } catch (err) {
+        console.log('Failed to erase deleted channel:', channel.id, err);
+      }
+    }
+
+    return channels.length;
+  }
+
+  getChannelsForInformationRefresh() {
+    return this._integrationRepository.getChannelsForInformationRefresh(
+      this._integrationManager.getChannelInformationProviders()
+    );
+  }
+
+  async refreshChannelInformation(org: string, id: string) {
+    const integration = await this._integrationRepository.getIntegrationById(
+      org,
+      id
+    );
+
+    if (
+      !integration ||
+      integration.deletedAt ||
+      integration.inBetweenSteps ||
+      integration.refreshNeeded
+    ) {
+      return false;
+    }
+
+    const provider = this._integrationManager.getSocialIntegration(
+      integration.providerIdentifier
+    );
+
+    if (!provider?.channelInformation) {
+      return false;
+    }
+
+    let accessToken = integration.token;
+    if (dayjs(integration.tokenExpiration).isBefore(dayjs())) {
+      const data = await this._refreshIntegrationService.refresh(integration);
+      if (!data || !data.accessToken) {
+        return false;
+      }
+      accessToken = data.accessToken;
+    }
+
+    const information = await provider.channelInformation(
+      accessToken,
+      integration.internalId
+    );
+
+    const picture = information.picture
+      ? await this.storage.uploadSimple(information.picture).catch((err) => {
+          console.log('Failed to upload profile picture:', information.picture, err);
+          return undefined;
+        })
+      : undefined;
+
+    await this._integrationRepository.updateChannelInformation(id, {
+      name: information.name,
+      ...(picture ? { picture } : {}),
+    });
+
+    if (picture) {
+      await this.removeStoredPicture(integration.picture);
+    }
+
+    return true;
+  }
+
+  // Remove an avatar copy we stored, unless another channel row still uses it
+  private async removeStoredPicture(picture?: string | null) {
+    if (
+      !picture ||
+      !process.env.CLOUDFLARE_BUCKET_URL ||
+      !picture.startsWith(process.env.CLOUDFLARE_BUCKET_URL)
+    ) {
+      return;
+    }
+
+    if (await this._integrationRepository.countPictureUsage(picture)) {
+      return;
+    }
+
+    await this.storage.removeFile(picture).catch((err) => {
+      console.log('Failed to remove profile picture:', picture, err);
+    });
   }
 
   async disableIntegrations(org: string, totalChannels: number) {

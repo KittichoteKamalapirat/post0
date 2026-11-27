@@ -8,6 +8,19 @@ import { IntegrationTimeDto } from '@post0/nestjs-libraries/dtos/integrations/in
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { PlugDto } from '@post0/nestjs-libraries/dtos/plugs/plug.dto';
 
+// What a disconnected channel keeps: its ids (so reconnecting restores it and
+// its post history) and settings. Tokens and channel details are erased.
+const erasedChannelData: Prisma.IntegrationUpdateInput = {
+  name: 'Disconnected channel',
+  customName: null,
+  picture: null,
+  profile: null,
+  token: '',
+  refreshToken: null,
+  tokenExpiration: null,
+  customInstanceDetails: null,
+};
+
 @Injectable()
 export class IntegrationRepository {
   private storage = UploadFactory.createStorage();
@@ -357,11 +370,11 @@ export class IntegrationRepository {
         where: { id: org },
         select: { post0Guest: true },
       });
+      const existing = await transaction.integration.findUnique({
+        where: { organizationId_internalId: { organizationId: org, internalId } },
+        select: { id: true, deletedAt: true },
+      });
       if (organization?.post0Guest) {
-        const existing = await transaction.integration.findUnique({
-          where: { organizationId_internalId: { organizationId: org, internalId } },
-          select: { id: true, deletedAt: true },
-        });
         if (!existing || existing.deletedAt) {
           const connected = await transaction.integration.count({
             where: { organizationId: org, deletedAt: null },
@@ -412,6 +425,8 @@ export class IntegrationRepository {
               }
             : {}),
           ...(picture ? { picture } : {}),
+          // a disconnected channel had its name erased, take the fresh one
+          ...(existing?.deletedAt ? { name } : {}),
           profile: username,
           providerIdentifier: provider,
           token,
@@ -444,6 +459,7 @@ export class IntegrationRepository {
               not: upsert.id,
             },
             rootInternalId: rootId,
+            deletedAt: null,
           },
           data: {
             token,
@@ -855,7 +871,87 @@ export class IntegrationRepository {
         organizationId: org,
       },
       data: {
+        ...erasedChannelData,
         deletedAt: new Date(),
+      },
+    });
+  }
+
+  // Channels disconnected before their data was erased on disconnect
+  getDeletedChannelsWithData() {
+    return this._integration.model.integration.findMany({
+      where: {
+        deletedAt: {
+          not: null,
+        },
+        OR: [
+          { token: { not: '' } },
+          { refreshToken: { not: null } },
+          { picture: { not: null } },
+          { profile: { not: null } },
+          { customInstanceDetails: { not: null } },
+        ],
+      },
+      select: {
+        id: true,
+        picture: true,
+      },
+    });
+  }
+
+  eraseDeletedChannel(id: string) {
+    return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
+      where: {
+        id,
+        deletedAt: {
+          not: null,
+        },
+      },
+      data: erasedChannelData,
+    });
+  }
+
+  getChannelsForInformationRefresh(providers: string[]) {
+    return this._integration.model.integration.findMany({
+      where: {
+        providerIdentifier: {
+          in: providers,
+        },
+        type: 'social',
+        deletedAt: null,
+        inBetweenSteps: false,
+        refreshNeeded: false,
+      },
+      select: {
+        id: true,
+        organizationId: true,
+      },
+    });
+  }
+
+  updateChannelInformation(
+    id: string,
+    data: { name: string; picture?: string }
+  ) {
+    return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
+      where: {
+        id,
+        deletedAt: null,
+      },
+      data,
+    });
+  }
+
+  countPictureUsage(picture: string) {
+    return this._integration.model.integration.count({
+      where: {
+        picture,
       },
     });
   }

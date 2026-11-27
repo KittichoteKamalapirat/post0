@@ -200,6 +200,11 @@ export class IntegrationManager {
   getAllowedSocialsIntegrations() {
     return socialIntegrationList.map((p) => p.identifier);
   }
+  getChannelInformationProviders() {
+    return socialIntegrationList
+      .filter((p) => !!p.channelInformation)
+      .map((p) => p.identifier);
+  }
   getSocialIntegration(integration: string): SocialProvider {
     return socialIntegrationList.find((i) => i.identifier === integration)!;
   }
