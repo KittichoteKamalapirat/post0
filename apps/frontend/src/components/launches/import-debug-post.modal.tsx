@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { FC, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -229,10 +230,11 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
                     <div className="text-[13px] text-textColor">
                       {integration.name}
                     </div>
-                    <img
-                      src={`/icons/platforms/${integration.identifier}.png`}
-                      className="w-[14px] h-[14px] rounded-[4px] ml-auto"
-                      alt={integration.identifier}
+                    <PlatformIcon
+                      identifier={integration.identifier}
+                      size={14}
+                      className="ml-auto"
+                      tileClassName="rounded-[4px]"
                     />
                   </div>
                 ))}

@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
@@ -792,10 +793,10 @@ export const AddProviderComponent: FC<{
                   className="bg-white border border-post0-line rounded-[20px] p-[16px] flex flex-col gap-[10px] text-post0-ink"
                 >
                   <div className="flex items-center gap-[10px] text-[15px] font-[600]">
-                    <img
-                      src={`/icons/platforms/${item.identifier}.png`}
-                      className="w-[32px] h-[32px] rounded-[8px]"
-                      alt=""
+                    <PlatformIcon
+                      identifier={item.identifier}
+                      size={32}
+                      tileClassName="rounded-[8px]"
                     />
                     {item.name}
                   </div>
@@ -870,18 +871,13 @@ export const AddProviderComponent: FC<{
                 )}
               >
                 <div>
-                  {item.identifier === 'youtube' ? (
-                    <img src={`/icons/platforms/youtube.svg`} />
-                  ) : (
-                    <img
-                      className={clsx(
-                        'w-[32px] h-[32px]',
-                        item.identifier !== 'google_my_business' &&
-                          'rounded-full'
-                      )}
-                      src={`/icons/platforms/${item.identifier}.png`}
-                    />
-                  )}
+                  <PlatformIcon
+                    identifier={item.identifier}
+                    size={32}
+                    tileClassName={clsx(
+                      item.identifier !== 'google_my_business' && 'rounded-full'
+                    )}
+                  />
                 </div>
                 <div
                   className={clsx(

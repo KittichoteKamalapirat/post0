@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
@@ -187,12 +188,11 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
                     width={28}
                     height={28}
                   />
-                  <SafeImage
-                    src={`/icons/platforms/${integration.identifier}.png`}
-                    className="rounded-full absolute -bottom-[3px] -end-[3px] border border-fifth"
-                    alt={integration.identifier}
-                    width={14}
-                    height={14}
+                  <PlatformIcon
+                    identifier={integration.identifier}
+                    size={14}
+                    className="absolute -bottom-[3px] -end-[3px]"
+                    tileClassName="rounded-full border border-fifth"
                   />
                 </div>
                 <span className="text-[13px]">{integration.name}</span>

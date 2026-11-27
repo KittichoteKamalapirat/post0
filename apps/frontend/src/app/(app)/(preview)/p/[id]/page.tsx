@@ -1,4 +1,5 @@
 import { internalFetch } from '@post0/helpers/utils/internal.fetch';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { sanitizePostContent } from '@post0/helpers/utils/sanitize.post.content';
 export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
@@ -116,13 +117,12 @@ export default async function Auth(
                           src={post[0].integration.picture}
                         />
                       </div>
-                      <div className="absolute -end-[5px] -bottom-[5px] w-[24px] h-[24px] z-[20]">
-                        <img
-                          className="w-full h-full bg-newBgColor aspect-square rounded-full"
-                          alt={post[0].integration.providerIdentifier}
-                          src={`/icons/platforms/${post[0].integration.providerIdentifier}.png`}
-                        />
-                      </div>
+                      <PlatformIcon
+                        identifier={post[0].integration.providerIdentifier}
+                        size={24}
+                        className="absolute -end-[5px] -bottom-[5px] z-[20]"
+                        tileClassName="bg-newBgColor aspect-square rounded-full"
+                      />
                     </div>
                   </div>
                   <div className="flex-1 flex flex-col gap-[8px] min-w-0">

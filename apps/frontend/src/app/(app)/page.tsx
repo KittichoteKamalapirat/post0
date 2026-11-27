@@ -201,7 +201,7 @@ export default function Post0PublicHome() {
                         alt={`${channel} logo`}
                         width={24}
                         height={24}
-                        className="h-6 w-6"
+                        className="h-6 w-auto max-w-9"
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-[#151515]">
@@ -244,7 +244,7 @@ export default function Post0PublicHome() {
                     alt={`${channel.name} logo`}
                     width={36}
                     height={36}
-                    className="h-9 w-9"
+                    className="h-auto max-h-9 w-auto max-w-9"
                   />
                 </div>
                 <h3 className="mt-5 text-xl font-semibold text-[#151515]">

@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import {
   AddProviderButton,
   CustomVariables,
@@ -349,29 +350,33 @@ export const MenuComponent: FC<
             }
           : {})}
         className={clsx(
-          'flex-1 min-w-0 h-full flex items-center gap-[10px] cursor-pointer',
-          integration.disabled && 'opacity-50'
+          'flex-1 min-w-0 h-full flex items-center gap-[10px] cursor-pointer'
         )}
       >
         <span className="relative shrink-0">
           <ImageWithFallback
             fallbackSrc="/no-picture.jpg"
             src={integration.picture || '/no-picture.jpg'}
-            className="rounded-full w-[32px] h-[32px] object-cover"
+            className={clsx(
+              'rounded-full w-[32px] h-[32px] object-cover',
+              integration.disabled && 'opacity-50'
+            )}
             alt={integration.name}
             width={32}
             height={32}
           />
-          {/* the ring takes the row's colour so the badge reads as cut out */}
-          <img
-            src={`/icons/platforms/${integration.identifier}.png`}
-            className={clsx(
-              'absolute -bottom-[2px] -end-[4px] w-[15px] h-[15px] rounded-[4px] ring-2 transition-colors',
+          {/* the ring takes the row's colour so the badge reads as cut out;
+              a paused channel fades its avatar and name, never the badge */}
+          <PlatformIcon
+            identifier={integration.identifier}
+            size={15}
+            className="absolute -bottom-[2px] -end-[6px]"
+            tileClassName={clsx(
+              'rounded-[4px] ring-2 transition-colors',
               active
                 ? 'ring-post0-fill-strong'
                 : 'ring-post0-canvas group-hover/profile:ring-post0-hover'
             )}
-            alt={integration.identifier}
           />
           {needsFix && (
             <span className="absolute -top-[3px] -end-[3px] w-[13px] h-[13px] rounded-full bg-post0-accent text-white text-[9px] font-[700] flex items-center justify-center">
@@ -379,7 +384,12 @@ export const MenuComponent: FC<
             </span>
           )}
         </span>
-        <span className="flex-1 min-w-0 flex flex-col leading-[1.25]">
+        <span
+          className={clsx(
+            'flex-1 min-w-0 flex flex-col leading-[1.25]',
+            integration.disabled && 'opacity-50'
+          )}
+        >
           <span className="truncate">{integration.name}</span>
           {showHandle && (
             <span className="truncate text-[12px] font-[400] text-post0-muted">

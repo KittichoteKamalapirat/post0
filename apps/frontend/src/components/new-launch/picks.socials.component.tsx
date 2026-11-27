@@ -1,7 +1,7 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { FC } from 'react';
-import SafeImage from '@post0/react/helpers/safe.image';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
@@ -9,19 +9,12 @@ import { Check } from '@post0/frontend/components/launches/tags.component';
 import { Integrations } from '@post0/frontend/components/launches/calendar.context';
 
 export const PlatformBadge: FC<{ integration: Integrations }> = ({ integration }) => {
-  return integration.identifier === 'youtube' ? (
-    <img
-      src="/icons/platforms/youtube.svg"
-      className="absolute z-10 bottom-0 -end-[5px] min-w-[16px]"
-      width={16}
-    />
-  ) : (
-    <SafeImage
-      src={`/icons/platforms/${integration.identifier}.png`}
-      className="rounded-[4px] absolute z-10 bottom-0 -end-[5px] min-w-[16px] min-h-[16px]"
-      alt={integration.identifier}
-      width={16}
-      height={16}
+  return (
+    <PlatformIcon
+      identifier={integration.identifier}
+      size={16}
+      className="absolute z-10 bottom-0 -end-[5px]"
+      tileClassName="rounded-[4px] min-w-[16px] min-h-[16px]"
     />
   );
 };
