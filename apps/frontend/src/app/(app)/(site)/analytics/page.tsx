@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
-import { PlatformAnalytics } from '@gitroom/frontend/components/platform-analytics/platform.analytics';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
+import { PlatformAnalytics } from '@post0/frontend/components/platform-analytics/platform.analytics';
+import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 export const metadata: Metadata = {
   title: brandedTitle('Analytics'),
   description: '',

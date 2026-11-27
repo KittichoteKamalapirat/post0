@@ -3,20 +3,20 @@ import {
   PostDetails,
   PostResponse,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { SocialAbstract } from '@post0/nestjs-libraries/integrations/social.abstract';
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { WordpressDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/wordpress.dto';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
+import { WordpressDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/wordpress.dto';
 import slugify from 'slugify';
 // import FormData from 'form-data';
-import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
-import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { Tool } from '@post0/nestjs-libraries/integrations/tool.decorator';
+import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
+import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { string } from 'yup';
 
-const WORDPRESS_USER_AGENT = 'Postiz/1.0 (+https://postiz.com)';
+const WORDPRESS_USER_AGENT = 'Post0/1.0 (+https://post0.ai)';
 
 @Rules(
   'WordPress publishes the content as an article: pictures go inside the content as <img src="..."> where they should appear, the src must be a picture from the media library (upload it with uploadFromUrlTool first), attachments are not published, the cover picture is the main_image setting'

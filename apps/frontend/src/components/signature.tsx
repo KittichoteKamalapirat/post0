@@ -1,6 +1,6 @@
 import { FC, useCallback } from 'react';
-import { SignaturesComponent } from '@gitroom/frontend/components/settings/signatures.component';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { SignaturesComponent } from '@post0/frontend/components/settings/signatures.component';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
 export const SignatureBox: FC<{
   editor: any;
 }> = ({ editor }) => {

@@ -5,12 +5,12 @@ import {
   sleep,
   continueAsNew,
 } from '@temporalio/workflow';
-import { EmailActivity } from '@gitroom/orchestrator/activities/email.activity';
+import { EmailActivity } from '@post0/orchestrator/activities/email.activity';
 import {
   SendEmail,
   sendEmailSignal,
-} from '@gitroom/orchestrator/signals/send.email.signal';
-import { emailQueues } from '@gitroom/nestjs-libraries/temporal/email.queues';
+} from '@post0/orchestrator/signals/send.email.signal';
+import { emailQueues } from '@post0/nestjs-libraries/temporal/email.queues';
 
 const { sendEmail } = proxyActivities<EmailActivity>({
   startToCloseTimeout: '10 minute',

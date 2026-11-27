@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      - name: Check for upstream branding
+        run: node scripts/upstream-brand.mjs
+
       - name: Install pnpm
         uses: pnpm/action-setup@v2
         with:

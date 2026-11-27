@@ -1,33 +1,33 @@
-import { LINKEDIN_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/linkedin-api-version';
-import { linkedinOAuthCredentials } from '@gitroom/nestjs-libraries/integrations/social/linkedin-oauth-config';
-import { post0CallbackUrl } from '@gitroom/nestjs-libraries/integrations/social/post0-callback-url';
+import { LINKEDIN_API_VERSION } from '@post0/nestjs-libraries/integrations/social/linkedin-api-version';
+import { linkedinOAuthCredentials } from '@post0/nestjs-libraries/integrations/social/linkedin-oauth-config';
+import { post0CallbackUrl } from '@post0/nestjs-libraries/integrations/social/post0-callback-url';
 import {
   AuthTokenDetails,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import sharp from 'sharp';
 import { lookup } from 'mime-types';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { timer } from '@gitroom/helpers/utils/timer';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
+import { timer } from '@post0/helpers/utils/timer';
 import {
   BadBody,
   RefreshToken,
   SocialAbstract,
   ValidityMedia,
-} from '@gitroom/nestjs-libraries/integrations/social.abstract';
+} from '@post0/nestjs-libraries/integrations/social.abstract';
 import { Integration } from '@prisma/client';
-import { PostPlug } from '@gitroom/helpers/decorators/post.plug';
-import { LinkedinDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/linkedin.dto';
+import { PostPlug } from '@post0/helpers/decorators/post.plug';
+import { LinkedinDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/linkedin.dto';
 import imageToPDF from 'image-to-pdf';
 import { Readable } from 'stream';
-import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
-import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
+import { Tool } from '@post0/nestjs-libraries/integrations/tool.decorator';
+import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 
 // Travels through the workflow history between postPending, checkPostStatus
 // and finalizePost - keep it small JSON (media urns and the post content, never

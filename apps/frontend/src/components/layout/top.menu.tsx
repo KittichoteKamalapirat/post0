@@ -1,10 +1,10 @@
 'use client';
 
 import { FC, ReactNode } from 'react';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { MenuItem } from '@gitroom/frontend/components/new-layout/menu-item';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { MenuItem } from '@post0/frontend/components/new-layout/menu-item';
 
 interface MenuItemInterface {
   name: string;

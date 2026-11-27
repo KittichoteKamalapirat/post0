@@ -1,4 +1,4 @@
-import { post0ChatGptOAuthMetadata } from '@gitroom/frontend/lib/post0-chatgpt-oauth-metadata';
+import { post0ChatGptOAuthMetadata } from '@post0/frontend/lib/post0-chatgpt-oauth-metadata';
 
 export const dynamic = 'force-dynamic';
 

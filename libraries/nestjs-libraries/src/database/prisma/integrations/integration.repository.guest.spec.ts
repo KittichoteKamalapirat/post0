@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { IntegrationRepository } from './integration.repository';
 
-jest.mock('@gitroom/nestjs-libraries/upload/upload.factory', () => ({
+jest.mock('@post0/nestjs-libraries/upload/upload.factory', () => ({
   UploadFactory: { createStorage: () => ({}) },
 }));
 

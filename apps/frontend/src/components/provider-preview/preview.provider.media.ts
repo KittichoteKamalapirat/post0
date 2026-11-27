@@ -1,4 +1,4 @@
-import type { IntegrationContextType } from '@gitroom/frontend/components/launches/helpers/use.integration';
+import type { IntegrationContextType } from '@post0/frontend/components/launches/helpers/use.integration';
 
 export type ProviderPreviewMedia = {
   path: string;

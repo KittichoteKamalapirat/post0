@@ -5,12 +5,12 @@ import {
   PaymentPlatform,
   PaymentProvider,
   PaymentProviderAbstract,
-} from '@gitroom/nestjs-libraries/services/payment/payment.provider.interface';
-import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
-import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
-import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
+} from '@post0/nestjs-libraries/services/payment/payment.provider.interface';
+import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 
-import { REVENUECAT_PROVIDER } from '@gitroom/nestjs-libraries/services/payment/payment.providers';
+import { REVENUECAT_PROVIDER } from '@post0/nestjs-libraries/services/payment/payment.providers';
 
 interface RevenueCatSubscription {
   expires_date: string | null;
@@ -26,8 +26,8 @@ interface RevenueCatSubscription {
 // RevenueCat is the source of truth for App Store / Google Play subscriptions.
 // The webhook and the app only tell us *which* subscriber to re-check; we always
 // load the subscriber from the API instead of trusting the event payload.
-// app_user_id === Postiz organization id (the app calls Purchases.logIn(orgId)).
-// Product ids end with <tier>.<period> or <tier>_<period>, e.g. com.postiz.mob.pro.yearly
+// app_user_id === Post0 organization id (the app calls Purchases.logIn(orgId)).
+// Product ids end with <tier>.<period> or <tier>_<period>, e.g. com.post0.mob.pro.yearly
 @PaymentProvider({ provider: REVENUECAT_PROVIDER })
 export class RevenueCatProvider extends PaymentProviderAbstract {
   platform: PaymentPlatform = 'mobile';

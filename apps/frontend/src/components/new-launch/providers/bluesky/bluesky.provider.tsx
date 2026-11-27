@@ -3,8 +3,8 @@
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { ThreadFinisher } from '@gitroom/frontend/components/new-launch/finisher/thread.finisher';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { ThreadFinisher } from '@post0/frontend/components/new-launch/finisher/thread.finisher';
 
 const SettingsComponent = () => {
   return <ThreadFinisher />;

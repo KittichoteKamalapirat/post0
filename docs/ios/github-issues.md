@@ -23,15 +23,15 @@ Acceptance criteria:
 - Tests cover Unicode title derivation and every publication transition.
 - Wire DTOs do not appear in the domain module.
 
-## 3. Authenticate with Postiz and preserve the session
+## 3. Authenticate with Post0 and preserve the session
 
-Host the first-party Postiz login flow and use one durable WebKit cookie store for the session. Perform native authenticated requests through the session boundary without putting credentials in URLs or logs.
+Host the first-party Post0 login flow and use one durable WebKit cookie store for the session. Perform native authenticated requests through the session boundary without putting credentials in URLs or logs.
 
 Acceptance criteria:
 
 - Relaunch restores a valid session.
 - Expired sessions return to sign-in.
-- Logout clears Postiz cookies and cancels in-flight authenticated work.
+- Logout clears Post0 cookies and cancels in-flight authenticated work.
 - Tests cover HttpOnly cookies, `showorg`, expiry, domain/path matching, and cookie rotation.
 
 ## 4. List and connect publishing accounts
@@ -88,7 +88,7 @@ Acceptance criteria:
 - Instagram receives shared text as caption.
 - TikTok direct video receives shared text as its title and caption.
 - YouTube receives shared text as description and the derived title in settings.
-- A receipt displays accepted or processing until Postiz reports a terminal state.
+- A receipt displays accepted or processing until Post0 reports a terminal state.
 - A lost response displays outcome unknown and does not automatically resubmit.
 - The app never calls a status endpoint that returns provider credential fields.
 

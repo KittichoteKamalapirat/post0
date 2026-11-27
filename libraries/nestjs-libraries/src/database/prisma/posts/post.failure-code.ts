@@ -1,4 +1,4 @@
-import type { PublicPostFailureCode } from '@gitroom/nestjs-libraries/integrations/public.post.failure';
+import type { PublicPostFailureCode } from '@post0/nestjs-libraries/integrations/public.post.failure';
 
 type PostWithFailure = {
   state: string;

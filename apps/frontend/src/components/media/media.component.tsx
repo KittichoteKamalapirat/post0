@@ -11,30 +11,30 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Button } from '@gitroom/react/form/button';
+import { Button } from '@post0/react/form/button';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
 import { Media } from '@prisma/client';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
 import EventEmitter from 'events';
-import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useToaster } from '@post0/react/toaster/toaster';
 import clsx from 'clsx';
-import { VideoFrame } from '@gitroom/react/helpers/video.frame';
-import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
+import { VideoFrame } from '@post0/react/helpers/video.frame';
+import { useUppyUploader } from '@post0/frontend/components/media/new.uploader';
 import dynamic from 'next/dynamic';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { AiImage } from '@gitroom/frontend/components/launches/ai.image';
-import { DropFiles } from '@gitroom/frontend/components/layout/drop.files';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { ThirdPartyMedia } from '@gitroom/frontend/components/third-parties/third-party.media';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { AiImage } from '@post0/frontend/components/launches/ai.image';
+import { DropFiles } from '@post0/frontend/components/layout/drop.files';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { ThirdPartyMedia } from '@post0/frontend/components/third-parties/third-party.media';
 import { ReactSortable } from 'react-sortablejs';
-import { MediaComponentInner } from '@gitroom/frontend/components/launches/helpers/media.settings.component';
-import { AiVideo } from '@gitroom/frontend/components/launches/ai.video';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { ThirdPartyMediaLibrary } from '@gitroom/frontend/components/third-parties/third-party.media-library';
+import { MediaComponentInner } from '@post0/frontend/components/launches/helpers/media.settings.component';
+import { AiVideo } from '@post0/frontend/components/launches/ai.video';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { ThirdPartyMediaLibrary } from '@post0/frontend/components/third-parties/third-party.media-library';
 import { Dashboard } from '@uppy/react';
 import {
   ChevronLeftIcon,
@@ -49,13 +49,13 @@ import {
   VerticalDividerIcon,
   NoMediaIcon,
   TrashIcon,
-} from '@gitroom/frontend/components/ui/icons';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+} from '@post0/frontend/components/ui/icons';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import { useDebounce } from 'use-debounce';
 const Polonto = dynamic(
-  () => import('@gitroom/frontend/components/launches/polonto')
+  () => import('@post0/frontend/components/launches/polonto')
 );
 const showModalEmitter = new EventEmitter();
 // on phones the media library takes the whole screen

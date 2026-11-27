@@ -1,16 +1,16 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { OAuthRepository } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.repository';
-import { CreateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/create-oauth-app.dto';
-import { UpdateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/update-oauth-app.dto';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { AuthService } from '@gitroom/helpers/auth/auth.service';
-import { RegisterClientDto } from '@gitroom/nestjs-libraries/dtos/oauth/register-client.dto';
+import { OAuthRepository } from '@post0/nestjs-libraries/database/prisma/oauth/oauth.repository';
+import { CreateOAuthAppDto } from '@post0/nestjs-libraries/dtos/oauth/create-oauth-app.dto';
+import { UpdateOAuthAppDto } from '@post0/nestjs-libraries/dtos/oauth/update-oauth-app.dto';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
+import { AuthService } from '@post0/helpers/auth/auth.service';
+import { RegisterClientDto } from '@post0/nestjs-libraries/dtos/oauth/register-client.dto';
 import {
   CHATGPT_MCP_PATH,
   DYNAMIC_MCP_PATH,
   MCP_SCOPES,
   mcpResourceUrl,
-} from '@gitroom/nestjs-libraries/chat/mcp.resources';
+} from '@post0/nestjs-libraries/chat/mcp.resources';
 import { createHash, timingSafeEqual } from 'crypto';
 
 type AuthorizationRequest = {

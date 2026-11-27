@@ -1,5 +1,5 @@
 import React from 'react';
-import { MobileIntegration } from '@gitroom/frontend/components/new-layout/mobile.integration';
+import { MobileIntegration } from '@post0/frontend/components/new-layout/mobile.integration';
 
 export default async function Page() {
   return <MobileIntegration />;

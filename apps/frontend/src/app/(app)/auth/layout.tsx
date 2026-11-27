@@ -1,19 +1,19 @@
-import { getT } from '@gitroom/react/translation/get.translation.service.backend';
+import { getT } from '@post0/react/translation/get.translation.service.backend';
 
 export const dynamic = 'force-dynamic';
 import { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import loadDynamic from 'next/dynamic';
-import { TestimonialComponent } from '@gitroom/frontend/components/auth/testimonial.component';
-import { AttributionComponent } from '@gitroom/frontend/components/auth/attribution.component';
-import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
-import { MantineWrapper } from '@gitroom/react/helpers/mantine.wrapper';
-import { Toaster } from '@gitroom/react/toaster/toaster';
+import { TestimonialComponent } from '@post0/frontend/components/auth/testimonial.component';
+import { AttributionComponent } from '@post0/frontend/components/auth/attribution.component';
+import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
+import { MantineWrapper } from '@post0/react/helpers/mantine.wrapper';
+import { Toaster } from '@post0/react/toaster/toaster';
 import {
   CUSTOMER_BRAND_NAME,
   CUSTOMER_LEGAL_NAME,
-} from '@gitroom/helpers/configuration/brand.config';
+} from '@post0/helpers/configuration/brand.config';
 // Sign-in pages have no search value; keep them out of the index.
 export const metadata: Metadata = { robots: { index: false, follow: true } };
 const ReturnUrlComponent = loadDynamic(() => import('./return.url.component'));

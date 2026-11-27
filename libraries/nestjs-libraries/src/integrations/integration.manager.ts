@@ -1,20 +1,20 @@
 import 'reflect-metadata';
 
 import { Injectable } from '@nestjs/common';
-import { SocialProvider } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { YoutubeProvider } from '@gitroom/nestjs-libraries/integrations/social/youtube.provider';
-import { TiktokProvider } from '@gitroom/nestjs-libraries/integrations/social/tiktok.provider';
-import { InstagramStandaloneProvider } from '@gitroom/nestjs-libraries/integrations/social/instagram.standalone.provider';
-import { FacebookProvider } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
-import { ThreadsProvider } from '@gitroom/nestjs-libraries/integrations/social/threads.provider';
-import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
-import { XProvider } from '@gitroom/nestjs-libraries/integrations/social/x.provider';
-import { PinterestProvider } from '@gitroom/nestjs-libraries/integrations/social/pinterest.provider';
-import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import { SocialProvider } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { YoutubeProvider } from '@post0/nestjs-libraries/integrations/social/youtube.provider';
+import { TiktokProvider } from '@post0/nestjs-libraries/integrations/social/tiktok.provider';
+import { InstagramStandaloneProvider } from '@post0/nestjs-libraries/integrations/social/instagram.standalone.provider';
+import { FacebookProvider } from '@post0/nestjs-libraries/integrations/social/facebook.provider';
+import { ThreadsProvider } from '@post0/nestjs-libraries/integrations/social/threads.provider';
+import { LinkedinProvider } from '@post0/nestjs-libraries/integrations/social/linkedin.provider';
+import { XProvider } from '@post0/nestjs-libraries/integrations/social/x.provider';
+import { PinterestProvider } from '@post0/nestjs-libraries/integrations/social/pinterest.provider';
+import { SocialAbstract } from '@post0/nestjs-libraries/integrations/social.abstract';
 import {
   POST0_PLATFORM_IDENTIFIERS,
   Post0PlatformIdentifier,
-} from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
+} from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 
 const post0Providers: Record<
   Post0PlatformIdentifier,

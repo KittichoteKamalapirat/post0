@@ -4,10 +4,10 @@ import React, { FC, useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import clsx from 'clsx';
 import { capitalize } from 'lodash';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { Select } from '@gitroom/react/form/select';
-import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { Select } from '@post0/react/form/select';
+import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
 
 interface Invoice {
   id: string;

@@ -4,18 +4,18 @@ import { FC, RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import {
   SelectedIntegrations,
   useLaunchStore,
-} from '@gitroom/frontend/components/new-launch/store';
+} from '@post0/frontend/components/new-launch/store';
 import clsx from 'clsx';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import SafeImage from '@post0/react/helpers/safe.image';
 import { useShallow } from 'zustand/react/shallow';
-import { GlobalIcon } from '@gitroom/frontend/components/ui/icons';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
-import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
+import { GlobalIcon } from '@post0/frontend/components/ui/icons';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { Integrations } from '@post0/frontend/components/launches/calendar.context';
+import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
 import {
   useDecisionModal,
   useModals,
-} from '@gitroom/frontend/components/layout/new-modal';
+} from '@post0/frontend/components/layout/new-modal';
 
 export function useHasScroll(ref: RefObject<HTMLElement | null>): boolean {
   const [hasHorizontalScroll, setHasHorizontalScroll] = useState(false);

@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
-import { BillingComponent } from '@gitroom/frontend/components/billing/billing.component';
+import { BillingComponent } from '@post0/frontend/components/billing/billing.component';
 import { Metadata } from 'next';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
+import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 export const metadata: Metadata = {
   title: brandedTitle('Billing'),
   description: '',

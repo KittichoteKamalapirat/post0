@@ -1,4 +1,4 @@
-import type { Post0Faq } from '@gitroom/frontend/components/post0-site/post0-site.config';
+import type { Post0Faq } from '@post0/frontend/components/post0-site/post0-site.config';
 
 // Competitor facts for /compare pages. Every number here must come from the
 // competitor's own pricing page, with the date it was checked. Be fair: list

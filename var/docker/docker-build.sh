@@ -2,6 +2,6 @@
 
 set -o xtrace
 
-docker rmi localhost/postiz || true
-docker build --target dist -t localhost/postiz -f Dockerfile.dev .
-docker build --target devcontainer -t localhost/postiz-devcontainer -f Dockerfile.dev .
+docker rmi localhost/post0 || true
+docker build --target dist -t localhost/post0 -f Dockerfile.dev .
+docker build --target devcontainer -t localhost/post0-devcontainer -f Dockerfile.dev .

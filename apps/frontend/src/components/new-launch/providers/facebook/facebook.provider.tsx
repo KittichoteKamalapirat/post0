@@ -3,18 +3,18 @@
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import {
   FacebookDto,
   FACEBOOK_PRESETS,
-} from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/facebook.dto';
-import { getPresetBackground } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.background';
-import { Input } from '@gitroom/react/form/input';
-import { Select } from '@gitroom/react/form/select';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { FacebookPreview } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.preview';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+} from '@post0/nestjs-libraries/dtos/posts/providers-settings/facebook.dto';
+import { getPresetBackground } from '@post0/frontend/components/new-launch/providers/facebook/facebook.background';
+import { Input } from '@post0/react/form/input';
+import { Select } from '@post0/react/form/select';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { FacebookPreview } from '@post0/frontend/components/new-launch/providers/facebook/facebook.preview';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useEffect } from 'react';
 
 const postType = [

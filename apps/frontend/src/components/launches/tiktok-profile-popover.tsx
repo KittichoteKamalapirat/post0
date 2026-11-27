@@ -1,7 +1,7 @@
 'use client';
 
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import copy from 'copy-to-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

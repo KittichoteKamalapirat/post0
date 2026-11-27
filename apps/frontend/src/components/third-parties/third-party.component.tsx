@@ -1,13 +1,13 @@
 'use client';
 
-import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { ThirdPartyListComponent } from '@gitroom/frontend/components/third-parties/third-party.list.component';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { ThirdPartyListComponent } from '@post0/frontend/components/third-parties/third-party.list.component';
 import React, { FC, useCallback, useState } from 'react';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 
 export const ThirdPartyMenuComponent: FC<{
   reload: () => void;

@@ -2,13 +2,13 @@
 
 import { FC } from 'react';
 import clsx from 'clsx';
-import SafeImage from '@gitroom/react/helpers/safe.image';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import SafeImage from '@post0/react/helpers/safe.image';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
-import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import { Check } from '@gitroom/frontend/components/launches/tags.component';
-import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
+import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
+import { Check } from '@post0/frontend/components/launches/tags.component';
+import { Integrations } from '@post0/frontend/components/launches/calendar.context';
 
 const PlatformBadge: FC<{ integration: Integrations }> = ({ integration }) => {
   return integration.identifier === 'youtube' ? (

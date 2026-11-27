@@ -3,7 +3,7 @@ require 'digest'
 require 'xcodeproj'
 
 root = File.expand_path('..', __dir__)
-project_path = File.join(root, 'Postiz.xcodeproj')
+project_path = File.join(root, 'Post0.xcodeproj')
 project = Xcodeproj::Project.new(project_path)
 project.build_configurations.each do |configuration|
   configuration.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '17.0'
@@ -23,10 +23,10 @@ def add_sources(project, target, root, folder)
 end
 
 def add_resources(project, target, root)
-  postiz_group = project.main_group.groups.find { |group| group.display_name == 'Postiz' }
-  resources_group = postiz_group.new_group('Resources', 'Resources')
+  post0_group = project.main_group.groups.find { |group| group.display_name == 'Post0' }
+  resources_group = post0_group.new_group('Resources', 'Resources')
 
-  Dir.glob(File.join(root, 'Postiz', 'Resources', '*')).sort.each do |path|
+  Dir.glob(File.join(root, 'Post0', 'Resources', '*')).sort.each do |path|
     next if File.basename(path) == 'Info.plist' || File.basename(path).end_with?('.entitlements')
 
     file_reference = resources_group.new_file(File.basename(path))
@@ -34,10 +34,10 @@ def add_resources(project, target, root)
   end
 end
 
-app = project.new_target(:application, 'Postiz', :ios, '17.0')
+app = project.new_target(:application, 'Post0', :ios, '17.0')
 app.product_reference.name = 'Post0.app'
-unit = project.new_target(:unit_test_bundle, 'PostizTests', :ios, '17.0')
-ui = project.new_target(:ui_test_bundle, 'PostizUITests', :ios, '17.0')
+unit = project.new_target(:unit_test_bundle, 'Post0Tests', :ios, '17.0')
+ui = project.new_target(:ui_test_bundle, 'Post0UITests', :ios, '17.0')
 
 [[app, 'com.kittishane.post0'], [unit, 'com.kittishane.post0.tests'], [ui, 'com.kittishane.post0.uitests']].each do |target, identifier|
   target.build_configurations.each do |configuration|
@@ -53,10 +53,10 @@ end
 app.build_configurations.each do |configuration|
   settings = configuration.build_settings
   settings['GENERATE_INFOPLIST_FILE'] = 'NO'
-  settings['INFOPLIST_FILE'] = 'Postiz/Resources/Info.plist'
+  settings['INFOPLIST_FILE'] = 'Post0/Resources/Info.plist'
   settings['PRODUCT_NAME'] = 'Post0'
-  settings['PRODUCT_MODULE_NAME'] = 'Postiz'
-  settings['CODE_SIGN_ENTITLEMENTS'] = 'Postiz/Resources/Post0.entitlements'
+  settings['PRODUCT_MODULE_NAME'] = 'Post0'
+  settings['CODE_SIGN_ENTITLEMENTS'] = 'Post0/Resources/Post0.entitlements'
   settings['CODE_SIGN_STYLE'] = 'Automatic'
   settings['DEVELOPMENT_TEAM'] = '2G97CBB7LF'
   settings['GOOGLE_IOS_CLIENT_ID'] = '505093554934-us6sdb18h2ecsr85mn3mfj5hvu2bp4ne.apps.googleusercontent.com'
@@ -69,16 +69,16 @@ unit.build_configurations.each do |configuration|
   configuration.build_settings['BUNDLE_LOADER'] = '$(TEST_HOST)'
 end
 ui.build_configurations.each do |configuration|
-  configuration.build_settings['TEST_TARGET_NAME'] = 'Postiz'
+  configuration.build_settings['TEST_TARGET_NAME'] = 'Post0'
 end
 unit.add_dependency(app)
 ui.add_dependency(app)
 unit_dependency = unit.dependencies.last
 ui_dependency = ui.dependencies.last
 
-add_sources(project, app, root, 'Postiz')
-add_sources(project, unit, root, 'PostizTests')
-add_sources(project, ui, root, 'PostizUITests')
+add_sources(project, app, root, 'Post0')
+add_sources(project, unit, root, 'Post0Tests')
+add_sources(project, ui, root, 'Post0UITests')
 add_resources(project, app, root)
 
 google_package = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
@@ -103,16 +103,16 @@ project.save
 project_file = File.join(project_path, 'project.pbxproj')
 contents = File.read(project_file)
 stable_uuids = {
-  unit_dependency.uuid => 'PostizTests dependency',
-  unit_dependency.target_proxy.uuid => 'PostizTests target proxy',
-  ui_dependency.uuid => 'PostizUITests dependency',
-  ui_dependency.target_proxy.uuid => 'PostizUITests target proxy'
+  unit_dependency.uuid => 'Post0Tests dependency',
+  unit_dependency.target_proxy.uuid => 'Post0Tests target proxy',
+  ui_dependency.uuid => 'Post0UITests dependency',
+  ui_dependency.target_proxy.uuid => 'Post0UITests target proxy'
 }
 stable_uuids.each_key.with_index do |generated, index|
-  contents.gsub!(generated, "POSTIZUUIDPLACEHOLDER#{index}")
+  contents.gsub!(generated, "POST0UUIDPLACEHOLDER#{index}")
 end
 stable_uuids.each_value.with_index do |name, index|
-  contents.gsub!("POSTIZUUIDPLACEHOLDER#{index}", Digest::SHA256.hexdigest(name).upcase[0, 24])
+  contents.gsub!("POST0UUIDPLACEHOLDER#{index}", Digest::SHA256.hexdigest(name).upcase[0, 24])
 end
 contents.sub!(%r{(/\* Begin PBXContainerItemProxy section \*/\n)(.*?)(/\* End PBXContainerItemProxy section \*/)}m) do
   header = Regexp.last_match(1)
@@ -135,4 +135,4 @@ scheme.add_build_target(app)
 scheme.set_launch_target(app)
 scheme.add_test_target(unit)
 scheme.add_test_target(ui)
-scheme.save_as(project_path, 'Postiz', true)
+scheme.save_as(project_path, 'Post0', true)
