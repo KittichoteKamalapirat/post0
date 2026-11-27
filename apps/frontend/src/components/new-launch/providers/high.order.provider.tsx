@@ -11,31 +11,31 @@ import React, {
 import { useForm, useWatch, FormProvider } from 'react-hook-form';
 import { IsOptional } from 'class-validator';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { GeneralPreviewComponent } from '@gitroom/frontend/components/launches/general.preview.component';
-import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { GeneralPreviewComponent } from '@post0/frontend/components/launches/general.preview.component';
+import { IntegrationContext } from '@post0/frontend/components/launches/helpers/use.integration';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { InternalChannels } from '@gitroom/frontend/components/launches/internal.channels';
+import { InternalChannels } from '@post0/frontend/components/launches/internal.channels';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
-import SafeImage from '@gitroom/react/helpers/safe.image';
-import type { FollowUpCapability } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+import SafeImage from '@post0/react/helpers/safe.image';
+import type { FollowUpCapability } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 import {
   normalizeFollowUpCapability,
   projectFollowUpValues,
-} from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
-import { useMediaSettingsValues } from '@gitroom/frontend/components/new-launch/media.settings.section';
+} from '@post0/frontend/components/new-launch/providers/follow-up-policy';
+import { useMediaSettingsValues } from '@post0/frontend/components/new-launch/media.settings.section';
 
 class Empty {
   @IsOptional()
   empty: string;
 }
 
-export { PostComment } from '@gitroom/frontend/components/new-launch/providers/post-comment.enum';
-import { PostComment } from '@gitroom/frontend/components/new-launch/providers/post-comment.enum';
+export { PostComment } from '@post0/frontend/components/new-launch/providers/post-comment.enum';
+import { PostComment } from '@post0/frontend/components/new-launch/providers/post-comment.enum';
 
 interface CharacterCondition {
   format: 'no-pictures' | 'with-pictures';

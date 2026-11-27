@@ -1,23 +1,23 @@
-import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
-import { sanitizePostContent } from '@gitroom/helpers/utils/sanitize.post.content';
+import { internalFetch } from '@post0/helpers/utils/internal.fetch';
+import { sanitizePostContent } from '@post0/helpers/utils/sanitize.post.content';
 export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import SafeImage from '@post0/react/helpers/safe.image';
 import Link from 'next/link';
-import { CommentsComponents } from '@gitroom/frontend/components/preview/comments.components';
-import { PreviewCommentsProvider } from '@gitroom/frontend/components/preview/preview.comments.context';
-import { PostContentClient } from '@gitroom/frontend/components/preview/post.content.client';
+import { CommentsComponents } from '@post0/frontend/components/preview/comments.components';
+import { PreviewCommentsProvider } from '@post0/frontend/components/preview/preview.comments.context';
+import { PostContentClient } from '@post0/frontend/components/preview/post.content.client';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
-import { CopyClient } from '@gitroom/frontend/components/preview/copy.client';
-import { getT } from '@gitroom/react/translation/get.translation.service.backend';
-import { RenderPreviewDateClient } from '@gitroom/frontend/components/preview/render.preview.date.client';
-import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
+import { VideoOrImage } from '@post0/react/helpers/video.or.image';
+import { CopyClient } from '@post0/frontend/components/preview/copy.client';
+import { getT } from '@post0/react/translation/get.translation.service.backend';
+import { RenderPreviewDateClient } from '@post0/frontend/components/preview/render.preview.date.client';
+import { CreationMethodBadge } from '@post0/frontend/components/launches/creation.method.badge';
 import {
   brandedTitle,
   CUSTOMER_BRAND_NAME,
-} from '@gitroom/helpers/configuration/brand.config';
+} from '@post0/helpers/configuration/brand.config';
 
 dayjs.extend(utc);
 export const metadata: Metadata = {

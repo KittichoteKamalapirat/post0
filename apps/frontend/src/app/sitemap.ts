@@ -2,13 +2,13 @@ import type { MetadataRoute } from 'next';
 import {
   POST0_PUBLIC_PAGES,
   POST0_SITE,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
+} from '@post0/frontend/components/post0-site/post0-site.config';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
 import {
   post0BlogUpdatedOn,
   post0LiveBlogPosts,
-} from '@gitroom/frontend/components/post0-site/blog/post0-blog';
+} from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 // Regenerated hourly so scheduled blog posts join the sitemap once they go
 // live.

@@ -19,8 +19,8 @@ fi
 
 xcodebuild \
   -quiet \
-  -project "$ios_root/Postiz.xcodeproj" \
-  -scheme Postiz \
+  -project "$ios_root/Post0.xcodeproj" \
+  -scheme Post0 \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$derived_data" \
   build

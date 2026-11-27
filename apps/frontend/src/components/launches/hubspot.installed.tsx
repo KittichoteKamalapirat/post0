@@ -2,10 +2,10 @@
 
 import { FC, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useDecisionModal } from '@gitroom/frontend/components/layout/new-modal';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useDecisionModal } from '@post0/frontend/components/layout/new-modal';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
-// /oauth/hubspot/callback sends people here after they install the Postiz
+// /oauth/hubspot/callback sends people here after they install the Post0
 // app in HubSpot, and the calendar alone doesn't say what just happened
 export const HubspotInstalled: FC = () => {
   const installed = useSearchParams().get('hubspot') === 'installed';

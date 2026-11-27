@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import {
   POST0_VIDEO_SPECS,
   type Post0VideoSpec,
-} from '@gitroom/frontend/components/post0-site/post0-video-specs';
+} from '@post0/frontend/components/post0-site/post0-video-specs';
 
 type VideoInfo = {
   name: string;

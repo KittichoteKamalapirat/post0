@@ -1,12 +1,12 @@
 import {
   AgentToolInterface,
-} from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
+} from '@post0/nestjs-libraries/chat/agent.tool.interface';
 import { createTool } from '@mastra/core/tools';
 import { Injectable } from '@nestjs/common';
-import { getValidationSchemas } from '@gitroom/nestjs-libraries/chat/validation.schemas.helper';
-import { VideoManager } from '@gitroom/nestjs-libraries/videos/video.manager';
+import { getValidationSchemas } from '@post0/nestjs-libraries/chat/validation.schemas.helper';
+import { VideoManager } from '@post0/nestjs-libraries/videos/video.manager';
 import z from 'zod';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import { checkAuth } from '@post0/nestjs-libraries/chat/auth.context';
 
 @Injectable()
 export class GenerateVideoOptionsTool implements AgentToolInterface {

@@ -1,9 +1,9 @@
 import { FC } from 'react';
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
-import { textSlicer } from '@gitroom/helpers/utils/count.length';
-import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
+import { textSlicer } from '@post0/helpers/utils/count.length';
+import { VideoOrImage } from '@post0/react/helpers/video.or.image';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
 
 export const PinterestPreview: FC<{
   maximumCharacters?: number;

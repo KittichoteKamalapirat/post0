@@ -8,8 +8,6 @@ Post0 ([post0.ai](https://post0.ai)) takes the security of its users' accounts a
 - The hosted service at post0.ai, including its API, MCP server and OAuth endpoints
 - The Post0 iOS app and the Post0 plugins in `plugins/`
 
-Post0 is a fork of [Postiz](https://github.com/gitroomhq/postiz-app). If a vulnerability is in code shared with upstream Postiz, please also report it to the Postiz maintainers through their [security policy](https://github.com/gitroomhq/postiz-app/blob/main/SECURITY.md).
-
 Out of scope: third-party dependencies (unless Post0's own use of them is exploitable), self-hosted instances you configure yourself, denial-of-service or brute-force testing, social engineering, and missing hardening with no demonstrated impact.
 
 ## Supported versions

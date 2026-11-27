@@ -9,35 +9,35 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AddEditModalProps } from '@gitroom/frontend/components/new-launch/add.edit.modal';
+import { AddEditModalProps } from '@post0/frontend/components/new-launch/add.edit.modal';
 import clsx from 'clsx';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { PicksSocialsComponent } from '@gitroom/frontend/components/new-launch/picks.socials.component';
-import { EditorWrapper } from '@gitroom/frontend/components/new-launch/editor';
-import { SelectCurrent } from '@gitroom/frontend/components/new-launch/select.current';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { PicksSocialsComponent } from '@post0/frontend/components/new-launch/picks.socials.component';
+import { EditorWrapper } from '@post0/frontend/components/new-launch/editor';
+import { SelectCurrent } from '@post0/frontend/components/new-launch/select.current';
 import {
   Providers,
   ShowAllProviders,
-} from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
-import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+} from '@post0/frontend/components/new-launch/providers/show.all.providers';
+import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import {
   DatePicker,
   DatePickerPanel,
-} from '@gitroom/frontend/components/launches/helpers/date.picker';
+} from '@post0/frontend/components/launches/helpers/date.picker';
 import { useShallow } from 'zustand/react/shallow';
-import { RepeatComponent } from '@gitroom/frontend/components/launches/repeat.component';
-import { TagsComponent } from '@gitroom/frontend/components/launches/tags.component';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { RepeatComponent } from '@post0/frontend/components/launches/repeat.component';
+import { TagsComponent } from '@post0/frontend/components/launches/tags.component';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
 import { capitalize } from 'lodash';
-import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
+import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
 import { CopilotPopup } from '@copilotkit/react-ui';
-import { DummyCodeComponent } from '@gitroom/frontend/components/new-launch/dummy.code.component';
-import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
+import { DummyCodeComponent } from '@post0/frontend/components/new-launch/dummy.code.component';
+import { CreationMethodBadge } from '@post0/frontend/components/launches/creation.method.badge';
 import {
   SettingsIcon,
   SettingsOutlineIcon,
@@ -49,28 +49,28 @@ import {
   EyeIcon,
   TagIcon,
   RepeatIcon,
-} from '@gitroom/frontend/components/ui/icons';
+} from '@post0/frontend/components/ui/icons';
 import {
   MobileTopBar,
   MobileTopBarAction,
-} from '@gitroom/frontend/components/new-launch/mobile.top.bar';
+} from '@post0/frontend/components/new-launch/mobile.top.bar';
 import {
   BottomSheet,
   BottomSheetButton,
   BottomSheetHeader,
   BottomSheetRow,
-} from '@gitroom/frontend/components/ui/bottom.sheet.component';
-import { useHasScroll } from '@gitroom/frontend/components/ui/is.scroll.hook';
-import { useShortlinkPreference } from '@gitroom/frontend/components/settings/shortlink-preference.component';
+} from '@post0/frontend/components/ui/bottom.sheet.component';
+import { useHasScroll } from '@post0/frontend/components/ui/is.scroll.hook';
+import { useShortlinkPreference } from '@post0/frontend/components/settings/shortlink-preference.component';
 import dayjs from 'dayjs';
-import { Button } from '@gitroom/react/form/button';
-import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { deriveFollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+import { Button } from '@post0/react/form/button';
+import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { deriveFollowUpPolicy } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 import { useClickOutside } from '@mantine/hooks';
 import {
   MediaSettingsSection,
   useMediaSettingsValues,
-} from '@gitroom/frontend/components/new-launch/media.settings.section';
+} from '@post0/frontend/components/new-launch/media.settings.section';
 
 export const ManageModal: FC<AddEditModalProps> = (props) => {
   const t = useT();

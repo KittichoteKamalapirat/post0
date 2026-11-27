@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ProviderIdentity } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+import { ProviderIdentity } from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 export abstract class AuthProviderAbstract {
   abstract generateLink(query?: any): Promise<string> | string;

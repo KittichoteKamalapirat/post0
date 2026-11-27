@@ -3,14 +3,14 @@ import 'reflect-metadata';
 import { FC, MutableRefObject, useEffect, useMemo } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { Providers } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
-import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
+import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import {
   IntegrationContext,
   type IntegrationContextType,
-} from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
-import { mapProviderPreviewPosts } from '@gitroom/frontend/components/provider-preview/preview.provider.media';
+} from '@post0/frontend/components/launches/helpers/use.integration';
+import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
+import { mapProviderPreviewPosts } from '@post0/frontend/components/provider-preview/preview.provider.media';
 
 type MockIntegration = IntegrationContextType['integration'];
 

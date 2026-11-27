@@ -4,17 +4,17 @@ import { FC } from 'react';
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { DevToSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/dev.to.settings.dto';
-import { Input } from '@gitroom/react/form/input';
-import { MediaComponent } from '@gitroom/frontend/components/media/media.component';
-import { SelectOrganization } from '@gitroom/frontend/components/new-launch/providers/devto/select.organization';
-import { DevtoTags } from '@gitroom/frontend/components/new-launch/providers/devto/devto.tags';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { DevToSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/dev.to.settings.dto';
+import { Input } from '@post0/react/form/input';
+import { MediaComponent } from '@post0/frontend/components/media/media.component';
+import { SelectOrganization } from '@post0/frontend/components/new-launch/providers/devto/select.organization';
+import { DevtoTags } from '@post0/frontend/components/new-launch/providers/devto/devto.tags';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
 import clsx from 'clsx';
-import { Canonical } from '@gitroom/react/form/canonical';
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { Canonical } from '@post0/react/form/canonical';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
 
 const DevtoSettings: FC = () => {
   const form = useSettings();

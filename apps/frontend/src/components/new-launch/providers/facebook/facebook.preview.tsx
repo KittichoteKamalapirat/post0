@@ -1,13 +1,13 @@
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
-import { textSlicer } from '@gitroom/helpers/utils/count.length';
-import { FACEBOOK_PRESET_MAX_CHARS } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/facebook.dto';
-import { getPresetBackground } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.background';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
+import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
+import { textSlicer } from '@post0/helpers/utils/count.length';
+import { FACEBOOK_PRESET_MAX_CHARS } from '@post0/nestjs-libraries/dtos/posts/providers-settings/facebook.dto';
+import { getPresetBackground } from '@post0/frontend/components/new-launch/providers/facebook/facebook.background';
 import { FC } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
+import { VideoOrImage } from '@post0/react/helpers/video.or.image';
 
 const Icons = () => {
   return (

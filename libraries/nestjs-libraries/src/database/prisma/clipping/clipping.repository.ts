@@ -1,7 +1,7 @@
 import {
   PrismaRepository,
   PrismaTransaction,
-} from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
+} from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 
 @Injectable()

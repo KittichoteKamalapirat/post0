@@ -13,7 +13,7 @@ import {
 } from 'react';
 import dayjs from 'dayjs';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { Post, Integration, Tags } from '@prisma/client';
 import { useSearchParams } from 'next/navigation';
 import isoWeek from 'dayjs/plugin/isoWeek';
@@ -23,13 +23,13 @@ import useCookie from 'react-use-cookie';
 import {
   fromUtc,
   newDayjs,
-} from '@gitroom/frontend/components/layout/set.timezone';
-import { timer } from '@gitroom/helpers/utils/timer';
+} from '@post0/frontend/components/layout/set.timezone';
+import { timer } from '@post0/helpers/utils/timer';
 import {
   expandPostsList,
   expandPosts,
-} from '@gitroom/helpers/utils/posts.list.minify';
-import { getPublicationRefreshInterval } from '@gitroom/frontend/components/launches/publication-status';
+} from '@post0/helpers/utils/posts.list.minify';
+import { getPublicationRefreshInterval } from '@post0/frontend/components/launches/publication-status';
 extend(isoWeek);
 extend(weekOfYear);
 

@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
-import { Agent } from '@gitroom/frontend/components/agents/agent';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
+import { Agent } from '@post0/frontend/components/agents/agent';
+import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 export const metadata: Metadata = {
   title: brandedTitle('- Agent'),
   description: 'agents',

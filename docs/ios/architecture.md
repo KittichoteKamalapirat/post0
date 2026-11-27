@@ -2,17 +2,17 @@
 
 ## Problem
 
-The app must provide a native SwiftUI flow for Postiz authentication, account connection, one MP4 video, one shared text value, required provider settings, immediate publication, and per-account results. Postiz already owns provider tokens, OAuth state, publishing workflows, and provider-specific settings UI. The iOS app must reuse those boundaries without receiving platform credentials or duplicating changing TikTok rules.
+The app must provide a native SwiftUI flow for Post0 authentication, account connection, one MP4 video, one shared text value, required provider settings, immediate publication, and per-account results. Post0 already owns provider tokens, OAuth state, publishing workflows, and provider-specific settings UI. The iOS app must reuse those boundaries without receiving platform credentials or duplicating changing TikTok rules.
 
 ## Caller view
 
-SwiftUI edits a draft and sends one immutable snapshot to the publishing boundary. The view never constructs Postiz JSON, synchronizes cookies, handles provider tokens, or interprets arbitrary settings dictionaries.
+SwiftUI edits a draft and sends one immutable snapshot to the publishing boundary. The view never constructs Post0 JSON, synchronizes cookies, handles provider tokens, or interprets arbitrary settings dictionaries.
 
 ```swift
 let services = AppServices.live(configuration: configuration)
 let model = ComposerModel(services: services)
 
-PostizRootView(model: model)
+Post0RootView(model: model)
     .task { await model.restoreSession() }
     .onOpenURL { url in Task { await model.receiveCallback(url) } }
 ```
@@ -35,16 +35,16 @@ Transport response types and provider settings JSON remain private to their adap
 ## Module ownership
 
 ```text
-apps/ios/Postiz/
+apps/ios/Post0/
   App/            composition, configuration, URL routing, root navigation
   Domain/         value types, validation, mappings, publication reducer
   Session/        cookie ownership, login, WebKit presentation, callback policy
-  Publishing/     Postiz DTOs, upload, submission, safe status reconciliation
+  Publishing/     Post0 DTOs, upload, submission, safe status reconciliation
   Video/          PhotosPicker import, file ownership, AVFoundation inspection
   Composer/       observable model and SwiftUI screens
   Resources/      configuration and localizable strings
-apps/ios/PostizTests/
-apps/ios/PostizUITests/
+apps/ios/Post0Tests/
+apps/ios/Post0UITests/
 apps/ios/scripts/
 ```
 
@@ -52,11 +52,11 @@ These folders remain in one app target. A package split is not justified until a
 
 ## Session and OAuth
 
-A persistent `WKWebsiteDataStore` is the single durable cookie owner. Native requests use a controlled session adapter that reads applicable Postiz cookies through `WKHTTPCookieStore` and applies response cookie changes before the next authenticated exchange. Cookies and JWTs never enter URLs, JavaScript globals, logs, `UserDefaults`, or domain state.
+A persistent `WKWebsiteDataStore` is the single durable cookie owner. Native requests use a controlled session adapter that reads applicable Post0 cookies through `WKHTTPCookieStore` and applies response cookie changes before the next authenticated exchange. Cookies and JWTs never enter URLs, JavaScript globals, logs, `UserDefaults`, or domain state.
 
 Post0 signs users in natively with Sign in with Apple or Google Sign-In. The app sends only the provider identity token (and Apple's one-use nonce) to `POST /auth/native`; the backend verifies issuer, signature, audience, expiry, and nonce before issuing the same HttpOnly Post0 session cookie used by the web app. Email login remains available in a trusted first-party WebView as a fallback. Account connection opens provider authorization in `ASWebAuthenticationSession` and returns through `post0://integrations`; the callback only prompts an authoritative account refresh.
 
-A one-use PKCE mobile session exchange remains a fallback if future external Postiz sign-in cannot reuse the cookie-backed flow. It is not part of the first implementation.
+A one-use PKCE mobile session exchange remains a fallback if future external Post0 sign-in cannot reuse the cookie-backed flow. It is not part of the first implementation.
 
 ## Provider settings
 
@@ -70,7 +70,7 @@ The video importer copies the PhotosPicker file into app-owned storage and valid
 
 The server currently buffers the uploaded file. The client therefore enforces a conservative size limit until a real backend capacity test proves a higher limit or a direct multipart storage path replaces the buffered endpoint.
 
-The uploader reuses one successful media receipt across all selected destinations. It submits one destination per request. A successful `POST /posts` response means Postiz accepted the workflow. It does not mean that the provider published the video.
+The uploader reuses one successful media receipt across all selected destinations. It submits one destination per request. A successful `POST /posts` response means Post0 accepted the workflow. It does not mean that the provider published the video.
 
 The app reconciles known post IDs through the safe, date-bounded calendar response. Each accepted ID is stored immediately and keyed by post ID, so interrupted batches and multiple unresolved posts for one account survive relaunch. Foreground activation and an explicit refresh action retry slow publications. Records remain unresolved when an integration is temporarily absent. It must not call the detailed post response because that response currently includes the full integration relation and may expose provider credentials. If calendar reconciliation proves insufficient, the backend must add an organization-scoped status projection containing only post ID, integration ID, state, a safe result URL, and a sanitized failure category.
 
@@ -102,4 +102,4 @@ The earlier installed app completed Google's browser flow but failed before any 
 
 The cookie-session design was selected as the base because it fits the existing backend and keeps one owner for session, upload receipts, and publication attempts. The hybrid candidate contributed the required media-context bridge patch, read-only YouTube title, settings invalidation, strict receipt parsing, and explicit server-buffering limit. The native-first candidate contributed the validated `ReadyPost` concept and the optional PKCE session exchange fallback.
 
-The design rejects token-bearing URLs, a client-generated Postiz group as an idempotency key, a public upload-configure-publish pipeline, and polling the credential-bearing detailed post response.
+The design rejects token-bearing URLs, a client-generated Post0 group as an idempotency key, a public upload-configure-publish pipeline, and polling the credential-bearing detailed post response.

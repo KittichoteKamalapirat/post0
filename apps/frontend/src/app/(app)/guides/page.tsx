@@ -3,10 +3,10 @@ import type { Metadata } from 'next';
 import {
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
-import { post0LiveBlogPosts } from '@gitroom/frontend/components/post0-site/blog/post0-blog';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 // The blog list below changes as scheduled posts go live.
 export const dynamic = 'force-dynamic';

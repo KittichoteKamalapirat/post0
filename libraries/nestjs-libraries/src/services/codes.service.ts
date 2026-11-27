@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { AuthService } from '@post0/helpers/auth/auth.service';
 
 @Injectable()
 export class CodesService {

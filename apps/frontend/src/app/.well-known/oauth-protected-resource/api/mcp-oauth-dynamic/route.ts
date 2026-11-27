@@ -1,4 +1,4 @@
-import { post0McpMetadataRoute } from '@gitroom/frontend/lib/post0-chatgpt-oauth-metadata';
+import { post0McpMetadataRoute } from '@post0/frontend/lib/post0-chatgpt-oauth-metadata';
 
 export const dynamic = 'force-dynamic';
 

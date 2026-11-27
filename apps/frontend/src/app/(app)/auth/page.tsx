@@ -1,11 +1,11 @@
-import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
+import { internalFetch } from '@post0/helpers/utils/internal.fetch';
 export const dynamic = 'force-dynamic';
-import { Register } from '@gitroom/frontend/components/auth/register';
+import { Register } from '@post0/frontend/components/auth/register';
 import { Metadata } from 'next';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
+import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 import Link from 'next/link';
-import { getT } from '@gitroom/react/translation/get.translation.service.backend';
-import { LoginWithOidc } from '@gitroom/frontend/components/auth/login.with.oidc';
+import { getT } from '@post0/react/translation/get.translation.service.backend';
+import { LoginWithOidc } from '@post0/frontend/components/auth/login.with.oidc';
 export const metadata: Metadata = {
   title: brandedTitle('Register'),
   description: '',

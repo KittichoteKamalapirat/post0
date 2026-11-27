@@ -1,12 +1,12 @@
-import { PrismaRepository, PrismaService } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
+import { PrismaRepository, PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import dayjs from 'dayjs';
 import { Integration, Prisma } from '@prisma/client';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { IntegrationTimeDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.time.dto';
-import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
-import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { IntegrationTimeDto } from '@post0/nestjs-libraries/dtos/integrations/integration.time.dto';
+import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
+import { PlugDto } from '@post0/nestjs-libraries/dtos/plugs/plug.dto';
 
 @Injectable()
 export class IntegrationRepository {

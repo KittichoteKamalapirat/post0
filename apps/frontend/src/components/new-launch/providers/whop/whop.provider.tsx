@@ -3,12 +3,12 @@
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { WhopDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/whop.dto';
-import { Input } from '@gitroom/react/form/input';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { WhopCompanySelect } from '@gitroom/frontend/components/new-launch/providers/whop/whop.company.select';
-import { WhopExperienceSelect } from '@gitroom/frontend/components/new-launch/providers/whop/whop.experience.select';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { WhopDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/whop.dto';
+import { Input } from '@post0/react/form/input';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { WhopCompanySelect } from '@post0/frontend/components/new-launch/providers/whop/whop.company.select';
+import { WhopExperienceSelect } from '@post0/frontend/components/new-launch/providers/whop/whop.experience.select';
 import { FC, useState } from 'react';
 
 const WhopSettings: FC = () => {

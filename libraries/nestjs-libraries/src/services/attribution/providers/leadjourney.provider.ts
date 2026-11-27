@@ -2,8 +2,8 @@ import {
   AttributionLead,
   AttributionProvider,
   AttributionProviderAbstract,
-} from '@gitroom/nestjs-libraries/services/attribution/attribution.provider.interface';
-import { timer } from '@gitroom/helpers/utils/timer';
+} from '@post0/nestjs-libraries/services/attribution/attribution.provider.interface';
+import { timer } from '@post0/helpers/utils/timer';
 
 // LeadJourney rejects the whole lead (422) when click_id isn't a UUID
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

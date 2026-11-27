@@ -1,8 +1,8 @@
-import { initializeSentry } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
+import { initializeSentry } from '@post0/nestjs-libraries/sentry/initialize.sentry';
 initializeSentry('backend', true);
 import compression from 'compression';
 
-import { loadSwagger } from '@gitroom/helpers/swagger/load.swagger';
+import { loadSwagger } from '@post0/helpers/swagger/load.swagger';
 import { json } from 'express';
 import { Runtime } from '@temporalio/worker';
 Runtime.install({ shutdownSignals: [] });
@@ -14,11 +14,11 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 
-import { SubscriptionExceptionFilter } from '@gitroom/backend/services/auth/permissions/subscription.exception';
-import { PostValidationExceptionFilter } from '@gitroom/backend/api/routes/posts.validation.exception';
-import { HttpExceptionFilter } from '@gitroom/nestjs-libraries/services/exception.filter';
-import { ConfigurationChecker } from '@gitroom/helpers/configuration/configuration.checker';
-import { startMcp } from '@gitroom/nestjs-libraries/chat/start.mcp';
+import { SubscriptionExceptionFilter } from '@post0/backend/services/auth/permissions/subscription.exception';
+import { PostValidationExceptionFilter } from '@post0/backend/api/routes/posts.validation.exception';
+import { HttpExceptionFilter } from '@post0/nestjs-libraries/services/exception.filter';
+import { ConfigurationChecker } from '@post0/helpers/configuration/configuration.checker';
+import { startMcp } from '@post0/nestjs-libraries/chat/start.mcp';
 
 async function start() {
   const app = await NestFactory.create(AppModule, {
@@ -31,8 +31,8 @@ async function start() {
         'auth',
         'showorg',
         'impersonate',
-        'x-postiz-org',
-        'x-postiz-include-deleted',
+        'x-post0-org',
+        'x-post0-include-deleted',
         'x-copilotkit-runtime-client-gql-version',
       ],
       exposedHeaders: [

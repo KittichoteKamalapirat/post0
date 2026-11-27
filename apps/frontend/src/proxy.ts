@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
-import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
+import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
+import { internalFetch } from '@post0/helpers/utils/internal.fetch';
 import acceptLanguage from 'accept-language';
 import {
   cookieName,
   headerName,
   languages,
-} from '@gitroom/react/translation/i18n.config';
-import { getLogoutLoginUrl } from '@gitroom/frontend/lib/oauth-account-switch';
+} from '@post0/react/translation/i18n.config';
+import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
 acceptLanguage.languages(languages);
 
 export async function proxy(request: NextRequest) {
@@ -126,7 +126,7 @@ export async function proxy(request: NextRequest) {
       ? ''
       : (url.indexOf('?') > -1 ? '&' : '?') +
         `provider=${(findIndex === 'settings'
-          ? process.env.POSTIZ_GENERIC_OAUTH
+          ? process.env.POST0_GENERIC_OAUTH
             ? 'generic'
             : 'github'
           : findIndex

@@ -1,10 +1,10 @@
-# Authentication: how Post0 differs from upstream Postiz
+# Authentication: how Post0 differs from upstream
 
-Read this before changing sign-in, tokens or OAuth, and before syncing with upstream (`gitroomhq/postiz-app`). Post0 changed how authentication works, so upstream code about users and sign-in often can't be copied as it is.
+Read this before changing sign-in, tokens or OAuth, and before syncing with upstream. Post0 changed how authentication works, so upstream code about users and sign-in often can't be copied as it is.
 
 ## Sign-in identities
 
-| | Upstream Postiz | Post0 |
+| | Upstream | Post0 |
 | --- | --- | --- |
 | Where a sign-in method is stored | `User.providerName` + `User.providerId` (one per user) | `AuthIdentity` rows (`provider`, `namespace`, `subject`), many per user |
 | Sign-in methods per user | One | Several: email, Google, Apple, GitHub, Farcaster, wallet, iOS native sign-in |

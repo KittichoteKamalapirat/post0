@@ -1,8 +1,8 @@
 import React, { FC, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { Button } from '@gitroom/react/form/button';
+import { ModalWrapperComponent } from '@post0/frontend/components/new-launch/modal.wrapper.component';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Button } from '@post0/react/form/button';
 
 export const PreConditionComponentModal: FC = () => {
   const modal = useModals();

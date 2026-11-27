@@ -3,8 +3,8 @@
 import {
   testimonials1,
   testimonials2,
-} from '@gitroom/react/helpers/testomonials';
-import { Testimonial } from '@gitroom/frontend/components/auth/testimonial';
+} from '@post0/react/helpers/testomonials';
+import { Testimonial } from '@post0/frontend/components/auth/testimonial';
 
 export const TestimonialComponent = () => {
   return (

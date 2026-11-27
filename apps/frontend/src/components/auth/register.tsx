@@ -1,32 +1,32 @@
 'use client';
 
 import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import Link from 'next/link';
-import { Button } from '@gitroom/react/form/button';
-import { Input } from '@gitroom/react/form/input';
+import { Button } from '@post0/react/form/button';
+import { Input } from '@post0/react/form/input';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { GithubProvider } from '@gitroom/frontend/components/auth/providers/github.provider';
+import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { GithubProvider } from '@post0/frontend/components/auth/providers/github.provider';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import clsx from 'clsx';
-import { GoogleProvider } from '@gitroom/frontend/components/auth/providers/google.provider';
-import { AppleProvider } from '@gitroom/frontend/components/auth/providers/apple.provider';
-import { OauthProvider } from '@gitroom/frontend/components/auth/providers/oauth.provider';
-import { useFireEvents } from '@gitroom/helpers/utils/use.fire.events';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useTrack } from '@gitroom/react/helpers/use.track';
-import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
-import { FarcasterProvider } from '@gitroom/frontend/components/auth/providers/farcaster.provider';
+import { GoogleProvider } from '@post0/frontend/components/auth/providers/google.provider';
+import { AppleProvider } from '@post0/frontend/components/auth/providers/apple.provider';
+import { OauthProvider } from '@post0/frontend/components/auth/providers/oauth.provider';
+import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useTrack } from '@post0/react/helpers/use.track';
+import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
+import { FarcasterProvider } from '@post0/frontend/components/auth/providers/farcaster.provider';
 import dynamic from 'next/dynamic';
-import { WalletUiProvider } from '@gitroom/frontend/components/auth/providers/placeholder/wallet.ui.provider';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { WalletUiProvider } from '@post0/frontend/components/auth/providers/placeholder/wallet.ui.provider';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
-import { useAttribution } from '@gitroom/frontend/components/auth/attribution.component';
+import { useAttribution } from '@post0/frontend/components/auth/attribution.component';
 const WalletProvider = dynamic(
-  () => import('@gitroom/frontend/components/auth/providers/wallet.provider'),
+  () => import('@post0/frontend/components/auth/providers/wallet.provider'),
   {
     ssr: false,
     loading: () => <WalletUiProvider />,

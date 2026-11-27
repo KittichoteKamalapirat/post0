@@ -6,14 +6,14 @@ import {
   Post0Article,
   Table,
   UL,
-} from '@gitroom/frontend/components/post0-site/post0-article';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-article';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 import {
   POST0_SAFE_SPEC,
   POST0_VIDEO_SPECS,
   VIDEO_SPECS_CHECKED_ON,
-} from '@gitroom/frontend/components/post0-site/post0-video-specs';
+} from '@post0/frontend/components/post0-site/post0-video-specs';
 
 const guide = POST0_GUIDES.find(
   (item) => item.slug === 'tiktok-reels-shorts-video-specs'

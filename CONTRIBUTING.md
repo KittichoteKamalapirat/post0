@@ -7,8 +7,6 @@ Thanks for your interest in Post0! Bug reports, fixes, docs improvements and ide
 - **Small changes** (typos, small bug fixes, dependency bumps): open a pull request directly.
 - **Larger changes** (new features, new providers, behavior changes): open an issue first so we can agree on the approach before you spend time on it.
 
-Post0 is a fork of [Postiz](https://github.com/gitroomhq/postiz-app). If your fix applies to code shared with upstream, consider contributing it to Postiz as well so everyone benefits.
-
 ## Development setup
 
 Post0 is a pnpm monorepo:
@@ -26,7 +24,7 @@ docker compose -f docker-compose.dev.yaml up -d
 pnpm dev
 ```
 
-Use pnpm only, and run linting from the repository root. The upstream [Postiz developer guide](https://docs.postiz.com/developer-guide) is still a good reference for the overall architecture.
+Use pnpm only, and run linting from the repository root.
 
 ## Pull requests
 

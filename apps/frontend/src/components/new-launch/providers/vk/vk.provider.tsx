@@ -3,7 +3,7 @@
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
 export default withProvider({
   postComment: PostComment.POST,
   minimumCharacters: [],

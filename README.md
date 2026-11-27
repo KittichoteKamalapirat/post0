@@ -11,8 +11,6 @@
   <a href="https://post0.ai/pricing">Pricing</a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#run-it-yourself">Run it yourself</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#built-on-postiz">Built on Postiz</a>
 </p>
 
 <br>
@@ -78,19 +76,13 @@ The web app runs on `http://localhost:4200` and the API on `http://localhost:300
 
 <br>
 
-## Built on Postiz
-
-Post0 is a fork of [Postiz](https://github.com/gitroomhq/postiz-app), the open-source social media scheduler built by [Gitroom](https://github.com/gitroomhq) and its contributors. Most of the scheduling engine, the provider integrations and the workflow layer come from their work. We keep in sync with upstream and are grateful for it.
-
-Post0 is an independent project. It is not affiliated with or endorsed by Postiz or Gitroom.
-
 ## Maintainers
 
 Operators of the post0.ai deployment should read the [Railway deployment runbook](docs/operations/railway-ghcr.md).
 
 ## License
 
-Post0 is released under the [GNU AGPL v3.0](LICENSE), the same license as Postiz. If you run a modified version as a network service, the AGPL asks you to share your source with its users.
+Post0 is released under the [GNU AGPL v3.0](LICENSE). If you run a modified version as a network service, the AGPL asks you to share your source with its users.
 
 <br>
 

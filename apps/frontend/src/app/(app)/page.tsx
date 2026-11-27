@@ -5,20 +5,20 @@ import {
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
   POST0_EXTRA_PLATFORMS,
   POST0_FAQ,
   POST0_SITE,
   joinWithAnd,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
+} from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   post0Graph,
   post0OrganizationSchema,
   post0PageMetadata,
   post0SoftwareSchema,
   post0WebsiteSchema,
-} from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
   // TikTok review requires the homepage <title> to match the app name exactly.

@@ -1,5 +1,5 @@
-import { post0ShareImageResponse } from '@gitroom/frontend/components/post0-site/post0-share-image';
-import { findLivePost0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog';
+import { post0ShareImageResponse } from '@post0/frontend/components/post0-site/post0-share-image';
+import { findLivePost0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 // Share image for each blog post at /og/<slug>.png. Like the post itself, it
 // 404s until the post's publish time. Allowlisted for signed-out visitors in

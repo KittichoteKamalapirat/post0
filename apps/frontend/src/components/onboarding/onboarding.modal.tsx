@@ -1,16 +1,16 @@
 'use client';
 
 import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { orderBy } from 'lodash';
 import clsx from 'clsx';
-import SafeImage from '@gitroom/react/helpers/safe.image';
-import { AddProviderComponent } from '@gitroom/frontend/components/launches/add.provider.component';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
+import SafeImage from '@post0/react/helpers/safe.image';
+import { AddProviderComponent } from '@post0/frontend/components/launches/add.provider.component';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { useVariables } from '@post0/react/helpers/variable.context';
 import {
   AnyMcpClient,
   CopyButton,
@@ -18,8 +18,8 @@ import {
   McpAuth,
   McpClient,
   mcpClients,
-} from '@gitroom/frontend/components/public-api/public.component';
-import { McpClientIcon } from '@gitroom/frontend/components/public-api/mcp.client.icons';
+} from '@post0/frontend/components/public-api/public.component';
+import { McpClientIcon } from '@post0/frontend/components/public-api/mcp.client.icons';
 
 interface OnboardingModalProps {
   onClose: () => void;

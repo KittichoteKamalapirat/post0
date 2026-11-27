@@ -5,34 +5,34 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.repository';
-import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { IntegrationRepository } from '@post0/nestjs-libraries/database/prisma/integrations/integration.repository';
+import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
 import {
   AnalyticsData,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import { Integration, Organization } from '@prisma/client';
-import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
+import { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
 import dayjs from 'dayjs';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import { timer } from '@post0/helpers/utils/timer';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import {
   NotEnoughScopes,
   RefreshToken,
-} from '@gitroom/nestjs-libraries/integrations/social.abstract';
-import { IntegrationTimeDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.time.dto';
-import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
-import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
+} from '@post0/nestjs-libraries/integrations/social.abstract';
+import { IntegrationTimeDto } from '@post0/nestjs-libraries/dtos/integrations/integration.time.dto';
+import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
+import { PlugDto } from '@post0/nestjs-libraries/dtos/plugs/plug.dto';
 import { difference, uniq } from 'lodash';
 import utc from 'dayjs/plugin/utc';
-import { AutopostRepository } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.repository';
-import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
-import { TiktokProvider } from '@gitroom/nestjs-libraries/integrations/social/tiktok.provider';
+import { AutopostRepository } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.repository';
+import { RefreshIntegrationService } from '@post0/nestjs-libraries/integrations/refresh.integration.service';
+import { TiktokProvider } from '@post0/nestjs-libraries/integrations/social/tiktok.provider';
 import { TemporalService } from 'nestjs-temporal-core';
 import {
   isPost0Platform,
   requirePost0Platform,
-} from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
+} from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 
 dayjs.extend(utc);
 

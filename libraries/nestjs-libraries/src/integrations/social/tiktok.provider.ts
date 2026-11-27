@@ -5,9 +5,9 @@ import {
   PostDetails,
   PostResponse,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import dayjs from 'dayjs';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import {
   BadBody,
   NotEnoughScopes,
@@ -16,17 +16,17 @@ import {
   SocialAbstract,
   ValidityMedia,
   rangeReadFailure,
-} from '@gitroom/nestjs-libraries/integrations/social.abstract';
-import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { setHeartbeatDetails } from '@gitroom/nestjs-libraries/temporal/temporal.heartbeat';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+} from '@post0/nestjs-libraries/integrations/social.abstract';
+import { TikTokDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
+import { timer } from '@post0/helpers/utils/timer';
+import { setHeartbeatDetails } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
 import { createReadStream } from 'fs';
-import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { Integration } from '@prisma/client';
-import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import type { PublicPostFailureCode } from '@gitroom/nestjs-libraries/integrations/public.post.failure';
-import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
+import type { PublicPostFailureCode } from '@post0/nestjs-libraries/integrations/public.post.failure';
+import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 
 @Rules(
   [

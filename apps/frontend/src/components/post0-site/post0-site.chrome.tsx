@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { POST0_SITE } from '@gitroom/frontend/components/post0-site/post0-site.config';
+import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 
 const navLinks = [
   { href: '/guides', label: 'Guides' },

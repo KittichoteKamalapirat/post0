@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
-import { AdminErrorsComponent } from '@gitroom/frontend/components/admin/admin-errors.component';
+import { AdminErrorsComponent } from '@post0/frontend/components/admin/admin-errors.component';
 import { Metadata } from 'next';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
+import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 
 export const metadata: Metadata = {
   title: brandedTitle('Admin Errors'),

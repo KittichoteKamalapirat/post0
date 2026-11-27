@@ -4,25 +4,25 @@ import { FC, useEffect, useMemo, useState } from 'react';
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { Select } from '@gitroom/react/form/select';
-import { Checkbox } from '@gitroom/react/form/checkbox';
-import { Slider } from '@gitroom/react/form/slider';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { TikTokDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { Select } from '@post0/react/form/select';
+import { Checkbox } from '@post0/react/form/checkbox';
+import { Slider } from '@post0/react/form/slider';
 import clsx from 'clsx';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { Input } from '@gitroom/react/form/input';
-import { TiktokPreview } from '@gitroom/frontend/components/new-launch/providers/tiktok/tiktok.preview';
-import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { Input } from '@post0/react/form/input';
+import { TiktokPreview } from '@post0/frontend/components/new-launch/providers/tiktok/tiktok.preview';
+import { useCustomProviderFunction } from '@post0/frontend/components/launches/helpers/use.custom.provider.function';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import {
   getTikTokDisclosureLabel,
   getTikTokPublishingBlock,
   TIKTOK_DISCLOSURE_REQUIRED_MESSAGE,
-} from '@gitroom/frontend/components/new-launch/providers/tiktok/tiktok-publishing-block';
-import { readVideoDuration } from '@gitroom/frontend/components/new-launch/video-duration';
+} from '@post0/frontend/components/new-launch/providers/tiktok/tiktok-publishing-block';
+import { readVideoDuration } from '@post0/frontend/components/new-launch/video-duration';
 
 type TikTokPrivacyLevel =
   | 'PUBLIC_TO_EVERYONE'

@@ -1,6 +1,6 @@
 'use client';
 
-import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
+import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
 
 export const Logo = () => {
   return (
