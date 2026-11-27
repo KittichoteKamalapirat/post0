@@ -167,13 +167,16 @@ const ChannelRow: FC<{
 
   return (
     <div className="min-h-[63px] px-[18px] py-[10px] flex items-center gap-[16px] mobile:flex-wrap mobile:gap-y-[8px] text-[13px]">
-      {/* a paused channel's icon keeps its brand colours: the Paused label
-          already says it */}
+      {/* a paused channel fades square tiles only: official icons keep their
+          brand colours, and the Paused label already says it */}
       <div className="w-[36px] flex justify-center shrink-0">
         <PlatformIcon
           identifier={integration.identifier}
           size={36}
-          tileClassName="rounded-[10px]"
+          tileClassName={clsx(
+            'rounded-[10px]',
+            integration.disabled && 'opacity-50'
+          )}
         />
       </div>
       <div className="w-[220px] min-w-0 mobile:flex-1">

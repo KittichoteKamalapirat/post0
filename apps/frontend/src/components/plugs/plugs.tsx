@@ -67,6 +67,10 @@ export const Plugs = () => {
   const currentIntegration = useMemo(() => {
     return sortedIntegrations[current];
   }, [current, sortedIntegrations]);
+  const fadeClass = (integration: (typeof sortedIntegrations)[number]) =>
+    currentIntegration.id !== integration.id
+      ? 'opacity-40 group-hover/plug:opacity-100'
+      : integration.disabled && 'opacity-50';
   const currentIntegrationPlug = useMemo(() => {
     const plug = plugList?.plugs?.find(
       (f: any) => f?.identifier === currentIntegration?.identifier
@@ -134,16 +138,13 @@ export const Plugs = () => {
                   setCurrent(index);
                 }}
                 className={clsx(
-                  'flex gap-[8px] items-center px-[12px] py-[8px] rounded-[8px] hover:bg-boxHover cursor-pointer',
-                  currentIntegration.id === integration.id
-                    ? 'bg-boxHover'
-                    : 'opacity-40 hover:opacity-100'
+                  'group/plug flex gap-[8px] items-center px-[12px] py-[8px] rounded-[8px] hover:bg-boxHover cursor-pointer',
+                  currentIntegration.id === integration.id && 'bg-boxHover'
                 )}
               >
                 <div
                   className={clsx(
-                    'relative rounded-full flex justify-center items-center',
-                    integration.disabled && 'opacity-50'
+                    'relative rounded-full flex justify-center items-center'
                   )}
                 >
                   {(integration.inBetweenSteps ||
@@ -155,10 +156,15 @@ export const Plugs = () => {
                       <div className="bg-primary/60 w-[36px] h-[36px] start-0 top-0 absolute rounded-full z-[199]" />
                     </div>
                   )}
+                  {/* the fade sits on the avatar and name only: the platform
+                      icon keeps its brand colours */}
                   <ImageWithFallback
                     fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
                     src={integration.picture}
-                    className="rounded-[8px]"
+                    className={clsx(
+                      'rounded-[8px] transition-opacity',
+                      fadeClass(integration)
+                    )}
                     alt={integration.identifier}
                     width={36}
                     height={36}
@@ -172,8 +178,8 @@ export const Plugs = () => {
                 </div>
                 <div
                   className={clsx(
-                    'max-w-[160px] whitespace-nowrap text-ellipsis overflow-hidden',
-                    integration.disabled && 'opacity-50'
+                    'max-w-[160px] whitespace-nowrap text-ellipsis overflow-hidden transition-opacity',
+                    fadeClass(integration)
                   )}
                 >
                   {integration.name}
