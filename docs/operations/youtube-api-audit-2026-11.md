@@ -131,3 +131,13 @@ Keep these pages consistent with the answers above. A reviewer compares them.
 ## Status
 
 - 2026-11-09: submitted. Waiting for Google's email reply (usually a few weeks).
+- 2026-11-25: Google asked for demo credentials (test account with a connected channel). Sent.
+- 2026-11-26: ToS Violations Report V.1, reply due within 7 business days (about 2026-12-08):
+  1. III.D.1c, multiple project numbers: only 505093554934 is used (prod and dev share the OAuth client).
+  2. III.E.4a-g, refresh and delete API data: fixed in PR #62. Disconnect erases tokens, name and avatar.
+     A weekly `channelInformationWorkflow` refreshes YouTube channel name and avatar and erases older
+     disconnected rows. Analytics are only cached for 1 hour in Redis.
+  3. and 4. III.F.2a, branding: fixed in PR #61. The official icon, unaltered, at least 20px tall,
+     everywhere including the homepage.
+  The reply draft is in project files at `youtube-audit/reply-tos-violations-v1.md`. Send it only after
+  both PRs are live on post0.ai.
