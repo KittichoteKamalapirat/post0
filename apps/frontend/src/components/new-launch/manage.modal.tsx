@@ -8,31 +8,31 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AddEditModalProps } from '@gitroom/frontend/components/new-launch/add.edit.modal';
+import { AddEditModalProps } from '@post0/frontend/components/new-launch/add.edit.modal';
 import clsx from 'clsx';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   Providers,
   ShowAllProviders,
-} from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
-import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+} from '@post0/frontend/components/new-launch/providers/show.all.providers';
+import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
 import { capitalize } from 'lodash';
-import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
+import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
 import { CopilotPopup } from '@copilotkit/react-ui';
-import { DummyCodeComponent } from '@gitroom/frontend/components/new-launch/dummy.code.component';
-import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
-import { useShortlinkPreference } from '@gitroom/frontend/components/settings/shortlink-preference.component';
+import { DummyCodeComponent } from '@post0/frontend/components/new-launch/dummy.code.component';
+import { CreationMethodBadge } from '@post0/frontend/components/launches/creation.method.badge';
+import { useShortlinkPreference } from '@post0/frontend/components/settings/shortlink-preference.component';
 import dayjs from 'dayjs';
-import { Button } from '@gitroom/react/form/button';
-import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { deriveFollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+import { Button } from '@post0/react/form/button';
+import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { deriveFollowUpPolicy } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 import {
   CaptionStep,
   ChannelsStep,
@@ -41,13 +41,13 @@ import {
   readLastChannels,
   saveLastChannels,
   WhenStep,
-} from '@gitroom/frontend/components/new-launch/composer.steps';
+} from '@post0/frontend/components/new-launch/composer.steps';
 import {
   ComposerRail,
   leftCount,
   usePreflight,
-} from '@gitroom/frontend/components/new-launch/composer.rail';
-import { PostStart } from '@gitroom/frontend/components/new-launch/post.start';
+} from '@post0/frontend/components/new-launch/composer.rail';
+import { PostStart } from '@post0/frontend/components/new-launch/post.start';
 
 export const ManageModal: FC<AddEditModalProps> = (props) => {
   const t = useT();

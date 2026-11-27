@@ -1,7 +1,7 @@
 import {
   BadBody,
   NotEnoughScopes,
-} from '@gitroom/nestjs-libraries/integrations/social.abstract';
+} from '@post0/nestjs-libraries/integrations/social.abstract';
 import { TiktokProvider } from './tiktok.provider';
 
 describe('TiktokProvider creator info', () => {

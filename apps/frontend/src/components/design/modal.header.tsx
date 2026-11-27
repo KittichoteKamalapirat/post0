@@ -1,11 +1,11 @@
 'use client';
 
 import { FC } from 'react';
-import { ModalHeaderProps } from '@gitroom/frontend/components/design/types';
+import { ModalHeaderProps } from '@post0/frontend/components/design/types';
 import {
   CloseGlyph,
   RoundButton,
-} from '@gitroom/frontend/components/design/primitives';
+} from '@post0/frontend/components/design/primitives';
 
 export const ModalHeader: FC<ModalHeaderProps> = ({
   title,

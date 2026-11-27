@@ -2,13 +2,13 @@
 
 import { EventEmitter } from 'events';
 import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
-import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { MediaBox } from '@gitroom/frontend/components/media/media.component';
+import { TopTitle } from '@post0/frontend/components/launches/helpers/top.title.component';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { MediaBox } from '@post0/frontend/components/media/media.component';
 const postUrlEmitter = new EventEmitter();
 
 export const MediaSettingsLayout = () => {

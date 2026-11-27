@@ -1,8 +1,8 @@
 import {
   AuthProvider,
   AuthProviderAbstract,
-} from '@gitroom/backend/services/auth/providers.interface';
-import { AUTH_IDENTITY_NAMESPACES } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+} from '@post0/backend/services/auth/providers.interface';
+import { AUTH_IDENTITY_NAMESPACES } from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 @AuthProvider({ provider: 'GITHUB' })
 export class GithubProvider extends AuthProviderAbstract {

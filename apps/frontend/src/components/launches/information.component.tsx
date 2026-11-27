@@ -4,14 +4,14 @@ import React, { FC, Fragment, useCallback, useMemo } from 'react';
 import {
   useEditingChannel,
   useLaunchStore,
-} from '@gitroom/frontend/components/new-launch/store';
+} from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import clsx from 'clsx';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import SafeImage from '@post0/react/helpers/safe.image';
 import { capitalize } from 'lodash';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { hasLinks } from '@gitroom/helpers/utils/strip.links';
-import { countLength } from '@gitroom/helpers/utils/count.length';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { hasLinks } from '@post0/helpers/utils/strip.links';
+import { countLength } from '@post0/helpers/utils/count.length';
 
 const Valid: FC = () => {
   return (

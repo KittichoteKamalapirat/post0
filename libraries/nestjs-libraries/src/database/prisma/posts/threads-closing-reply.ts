@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
-import type { Post } from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
-import { sanitizePostContent } from '@gitroom/helpers/utils/sanitize.post.content';
-import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
+import type { Post } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
+import { sanitizePostContent } from '@post0/helpers/utils/sanitize.post.content';
+import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
 
 type ClosingReplySettings = {
   active_thread_finisher?: boolean;

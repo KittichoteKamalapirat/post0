@@ -7,12 +7,12 @@ import {
   POST0_PUBLIC_PAGES,
   POST0_SITE,
   joinWithAnd,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
-import { POST0_TOOLS } from '@gitroom/frontend/components/post0-site/post0-tools';
-import { POST0_CROSS_POSTS } from '@gitroom/frontend/components/post0-site/post0-cross-post';
-import { post0LiveBlogPosts } from '@gitroom/frontend/components/post0-site/blog/post0-blog';
+} from '@post0/frontend/components/post0-site/post0-site.config';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
+import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
+import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 // /llms.txt (https://llmstxt.org): a plain summary of Post0 for AI assistants
 // and answer engines. Built from the same config as the website so the facts

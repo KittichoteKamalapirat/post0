@@ -3,10 +3,10 @@ import {
   PostDetails,
   PostResponse,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
-import { MoltbookDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/moltbook.dto';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
+import { SocialAbstract } from '@post0/nestjs-libraries/integrations/social.abstract';
+import { MoltbookDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/moltbook.dto';
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
 

@@ -12,26 +12,26 @@ import React, {
 import { useForm, useWatch, FormProvider } from 'react-hook-form';
 import { IsOptional } from 'class-validator';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { IntegrationContext } from '@post0/frontend/components/launches/helpers/use.integration';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { InternalChannels } from '@gitroom/frontend/components/launches/internal.channels';
+import { InternalChannels } from '@post0/frontend/components/launches/internal.channels';
 import { createPortal } from 'react-dom';
-import type { FollowUpCapability } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+import type { FollowUpCapability } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 import {
   normalizeFollowUpCapability,
   projectFollowUpValues,
-} from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+} from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 
 class Empty {
   @IsOptional()
   empty: string;
 }
 
-export { PostComment } from '@gitroom/frontend/components/new-launch/providers/post-comment.enum';
-import { PostComment } from '@gitroom/frontend/components/new-launch/providers/post-comment.enum';
+export { PostComment } from '@post0/frontend/components/new-launch/providers/post-comment.enum';
+import { PostComment } from '@post0/frontend/components/new-launch/providers/post-comment.enum';
 
 interface CharacterCondition {
   format: 'no-pictures' | 'with-pictures';

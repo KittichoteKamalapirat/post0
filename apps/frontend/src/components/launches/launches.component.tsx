@@ -3,38 +3,38 @@
 import {
   AddProviderButton,
   CustomVariables,
-} from '@gitroom/frontend/components/launches/add.provider.component';
+} from '@post0/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { groupBy, orderBy } from 'lodash';
 import {
   CalendarWeekProvider,
   useCalendar,
-} from '@gitroom/frontend/components/launches/calendar.context';
-import { CalendarNav } from '@gitroom/frontend/components/launches/calendar.nav';
-import { Filters } from '@gitroom/frontend/components/launches/filters';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+} from '@post0/frontend/components/launches/calendar.context';
+import { CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
+import { Filters } from '@post0/frontend/components/launches/filters';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import clsx from 'clsx';
 import { useUser } from '../layout/user.context';
-import { Menu } from '@gitroom/frontend/components/launches/menu/menu';
+import { Menu } from '@post0/frontend/components/launches/menu/menu';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Integration } from '@prisma/client';
-import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useFireEvents } from '@gitroom/helpers/utils/use.fire.events';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
 import { Calendar } from './calendar';
 import { useDrag, useDrop } from 'react-dnd';
-import { DNDProvider } from '@gitroom/frontend/components/launches/helpers/dnd.provider';
-import { NewPost } from '@gitroom/frontend/components/launches/new.post';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
-import { Onboarding } from '@gitroom/frontend/components/onboarding/onboarding';
+import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
+import { NewPost } from '@post0/frontend/components/launches/new.post';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
+import { Onboarding } from '@post0/frontend/components/onboarding/onboarding';
 import { TikTokProfilePopover } from './tiktok-profile-popover';
-import { ChannelsAfterPayment } from '@gitroom/frontend/components/layout/check.payment';
-import { HubspotInstalled } from '@gitroom/frontend/components/launches/hubspot.installed';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { Input } from '@gitroom/react/form/input';
-import { Button } from '@gitroom/react/form/button';
+import { ChannelsAfterPayment } from '@post0/frontend/components/layout/check.payment';
+import { HubspotInstalled } from '@post0/frontend/components/launches/hubspot.installed';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Input } from '@post0/react/form/input';
+import { Button } from '@post0/react/form/button';
 
 export const SVGLine = () => {
   return (

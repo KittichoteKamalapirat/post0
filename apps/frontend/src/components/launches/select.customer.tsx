@@ -2,14 +2,14 @@
 
 import { uniqBy } from 'lodash';
 import React, { FC, useCallback, useMemo, useRef, useState } from 'react';
-import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { Integrations } from '@post0/frontend/components/launches/calendar.context';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import clsx from 'clsx';
 import { useClickOutside } from '@mantine/hooks';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { UserIcon, DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
+import { UserIcon, DropdownArrowIcon } from '@post0/frontend/components/ui/icons';
 
 export const SelectCustomer: FC<{
   onChange: (value: string) => void;

@@ -1,10 +1,10 @@
 'use client';
 
 import React, { FC, useCallback } from 'react';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
 export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
   const fetch = useFetch();
   const t = useT();

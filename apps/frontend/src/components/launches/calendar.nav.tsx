@@ -3,23 +3,23 @@
 import { FC, ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { expandPostsList } from '@gitroom/helpers/utils/posts.list.minify';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { expandPostsList } from '@post0/helpers/utils/posts.list.minify';
 import {
   ListStateFilter,
   useCalendar,
-} from '@gitroom/frontend/components/launches/calendar.context';
-import { NewPost } from '@gitroom/frontend/components/launches/new.post';
-import { useAddProvider } from '@gitroom/frontend/components/launches/add.provider.component';
+} from '@post0/frontend/components/launches/calendar.context';
+import { NewPost } from '@post0/frontend/components/launches/new.post';
+import { useAddProvider } from '@post0/frontend/components/launches/add.provider.component';
 import {
   ListRow,
   SectionLabel,
-} from '@gitroom/frontend/components/design/primitives';
-import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { GeneratorComponent } from '@gitroom/frontend/components/launches/generator/generator';
+} from '@post0/frontend/components/design/primitives';
+import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { GeneratorComponent } from '@post0/frontend/components/launches/generator/generator';
 
 // how many posts a list holds, from the first page of that list
 const useListTotal = (state: ListStateFilter, customer: string | null) => {

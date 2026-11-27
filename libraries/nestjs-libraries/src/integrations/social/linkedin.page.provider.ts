@@ -1,21 +1,21 @@
-import { LINKEDIN_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/linkedin-api-version';
-import { linkedinOAuthCredentials } from '@gitroom/nestjs-libraries/integrations/social/linkedin-oauth-config';
-import { post0CallbackUrl } from '@gitroom/nestjs-libraries/integrations/social/post0-callback-url';
+import { LINKEDIN_API_VERSION } from '@post0/nestjs-libraries/integrations/social/linkedin-api-version';
+import { linkedinOAuthCredentials } from '@post0/nestjs-libraries/integrations/social/linkedin-oauth-config';
+import { post0CallbackUrl } from '@post0/nestjs-libraries/integrations/social/post0-callback-url';
 import {
   AnalyticsData,
   AuthTokenDetails,
   PostDetails,
   PostResponse,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
+import { LinkedinProvider } from '@post0/nestjs-libraries/integrations/social/linkedin.provider';
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
-import { Plug } from '@gitroom/helpers/decorators/plug.decorator';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { Plug } from '@post0/helpers/decorators/plug.decorator';
+import { timer } from '@post0/helpers/utils/timer';
+import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
+import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 
 @Rules(
   'LinkedIn can have maximum one attachment when selecting video, when choosing a carousel on LinkedIn minimum amount of attachment must be two, and only pictures, if uploading a video, LinkedIn can have only one attachment'

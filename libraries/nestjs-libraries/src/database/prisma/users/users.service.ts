@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
+import { UsersRepository } from '@post0/nestjs-libraries/database/prisma/users/users.repository';
 import { Role } from '@prisma/client';
-import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
-import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
-import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
-import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
-import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.repository';
-import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
+import { UserDetailDto } from '@post0/nestjs-libraries/dtos/users/user.details.dto';
+import { EmailNotificationsDto } from '@post0/nestjs-libraries/dtos/users/email-notifications.dto';
+import { TimezoneDto } from '@post0/nestjs-libraries/dtos/users/timezone.dto';
+import { OrganizationRepository } from '@post0/nestjs-libraries/database/prisma/organizations/organization.repository';
+import { IntegrationRepository } from '@post0/nestjs-libraries/database/prisma/integrations/integration.repository';
+import { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
 
 @Injectable()
 export class UsersService {

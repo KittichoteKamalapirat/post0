@@ -5,25 +5,25 @@ import clsx from 'clsx';
 import useSWR from 'swr';
 import { orderBy } from 'lodash';
 import { useRouter } from 'next/navigation';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { expandPostsList } from '@gitroom/helpers/utils/posts.list.minify';
-import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
-import { CalendarWeekProvider } from '@gitroom/frontend/components/launches/calendar.context';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { expandPostsList } from '@post0/helpers/utils/posts.list.minify';
+import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
+import { CalendarWeekProvider } from '@post0/frontend/components/launches/calendar.context';
 import {
   AddProviderComponent,
   useAddProvider,
-} from '@gitroom/frontend/components/launches/add.provider.component';
-import { useRefreshChannel } from '@gitroom/frontend/components/launches/launches.component';
-import { Menu } from '@gitroom/frontend/components/launches/menu/menu';
-import { Providers } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
-import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
-import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
-import { SectionLabel } from '@gitroom/frontend/components/design/primitives';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+} from '@post0/frontend/components/launches/add.provider.component';
+import { useRefreshChannel } from '@post0/frontend/components/launches/launches.component';
+import { Menu } from '@post0/frontend/components/launches/menu/menu';
+import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
+import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
+import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
+import { SectionLabel } from '@post0/frontend/components/design/primitives';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 interface Platform {
   identifier: string;

@@ -4,10 +4,10 @@ import {
   NotFoundException,
   ValidationPipe,
 } from '@nestjs/common';
-import { PostsRepository } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.repository';
-import { CreatePostDto } from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
+import { PostsRepository } from '@post0/nestjs-libraries/database/prisma/posts/posts.repository';
+import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 import dayjs from 'dayjs';
-import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
 import {
   Integration,
   Post,
@@ -16,27 +16,27 @@ import {
   CreationMethod,
   State,
 } from '@prisma/client';
-import { GetPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.dto';
-import { GetPostsListDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.list.dto';
+import { GetPostsDto } from '@post0/nestjs-libraries/dtos/posts/get.posts.dto';
+import { GetPostsListDto } from '@post0/nestjs-libraries/dtos/posts/get.posts.list.dto';
 import { groupBy, shuffle, uniqBy } from 'lodash';
 import { v4 as uuidv4 } from 'uuid';
-import { CreateGeneratedPostsDto } from '@gitroom/nestjs-libraries/dtos/generator/create.generated.posts.dto';
-import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { CreateGeneratedPostsDto } from '@post0/nestjs-libraries/dtos/generator/create.generated.posts.dto';
+import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import utc from 'dayjs/plugin/utc';
-import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
-import { ShortLinkService } from '@gitroom/nestjs-libraries/short-linking/short.link.service';
-import { CreateTagDto } from '@gitroom/nestjs-libraries/dtos/posts/create.tag.dto';
+import { MediaService } from '@post0/nestjs-libraries/database/prisma/media/media.service';
+import { ShortLinkService } from '@post0/nestjs-libraries/short-linking/short.link.service';
+import { CreateTagDto } from '@post0/nestjs-libraries/dtos/posts/create.tag.dto';
 import {
   minifyPostsList,
   minifyPosts,
-} from '@gitroom/helpers/utils/posts.list.minify';
-import { getSsrfSafeAxios } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+} from '@post0/helpers/utils/posts.list.minify';
+import { getSsrfSafeAxios } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import sharp from 'sharp';
-import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
+import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { Readable } from 'stream';
 import { resolve, sep } from 'path';
-import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
+import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
 dayjs.extend(utc);
 import * as Sentry from '@sentry/nestjs';
 import { TemporalService } from 'nestjs-temporal-core';
@@ -44,28 +44,28 @@ import { TypedSearchAttributes } from '@temporalio/common';
 import {
   organizationId,
   postId as postIdSearchParam,
-} from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
+} from '@post0/nestjs-libraries/temporal/temporal.search.attribute';
 import {
   AnalyticsData,
   PostPublication,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
-import { RefreshToken } from '@gitroom/nestjs-libraries/integrations/social.abstract';
-import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { stripLinks } from '@gitroom/helpers/utils/strip.links';
-import { projectPostFailure } from '@gitroom/nestjs-libraries/database/prisma/posts/post.failure-code';
-import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
-import { Post0BatchRepository } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.repository';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { timer } from '@post0/helpers/utils/timer';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
+import { RefreshToken } from '@post0/nestjs-libraries/integrations/social.abstract';
+import { RefreshIntegrationService } from '@post0/nestjs-libraries/integrations/refresh.integration.service';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
+import { stripLinks } from '@post0/helpers/utils/strip.links';
+import { projectPostFailure } from '@post0/nestjs-libraries/database/prisma/posts/post.failure-code';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
+import { Post0BatchRepository } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.repository';
 import { ForbiddenException, HttpException } from '@nestjs/common';
 import { materializeThreadsClosingReply } from './threads-closing-reply';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
-import { postContentPlainText } from '@gitroom/helpers/utils/sanitize.post.content';
-import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
-import { countLength } from '@gitroom/helpers/utils/count.length';
+import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
+import { postContentPlainText } from '@post0/helpers/utils/sanitize.post.content';
+import { CreatePublicCommentDto } from '@post0/nestjs-libraries/dtos/comments/add.comment.dto';
+import { countLength } from '@post0/helpers/utils/count.length';
 
 type PostWithConditionals = Post & {
   integration?: Integration;

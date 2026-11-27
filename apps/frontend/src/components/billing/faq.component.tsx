@@ -2,11 +2,11 @@
 
 import { FC, ReactNode, useCallback, useState } from 'react';
 import clsx from 'clsx';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
-import { POST0_SITE } from '@gitroom/frontend/components/post0-site/post0-site.config';
-import DeleteAccountComponent from '@gitroom/frontend/components/settings/delete-account.component';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
+import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
+import DeleteAccountComponent from '@post0/frontend/components/settings/delete-account.component';
 const useFaqList = () => {
   const user = useUser();
   const t = useT();
@@ -15,11 +15,11 @@ const useFaqList = () => {
       ? [
           {
             title: t(
-              'faq_am_i_going_to_be_charged_by_postiz',
+              'faq_am_i_going_to_be_charged_by_post0',
               `Am I going to be charged by ${CUSTOMER_BRAND_NAME}?`
             ),
             description: t(
-              'faq_to_confirm_credit_card_information_postiz_will_hold',
+              'faq_to_confirm_credit_card_information_post0_will_hold',
               `To confirm credit card information ${CUSTOMER_BRAND_NAME} will hold $2 and release it immediately, you can cancel your subscription anytime from settings without talking to a person`
             ),
           },
@@ -27,11 +27,11 @@ const useFaqList = () => {
       : []),
     {
       title: t(
-        'faq_can_i_trust_postiz_gitroom',
+        'faq_can_i_trust_post0',
         `Can I trust ${CUSTOMER_BRAND_NAME}?`
       ),
       description: t(
-        'faq_postiz_gitroom_is_proudly_open_source',
+        'faq_post0_is_proudly_open_source',
         `${CUSTOMER_BRAND_NAME} is proudly open-source! We believe in an ethical and transparent culture, meaning that ${CUSTOMER_BRAND_NAME} will live forever. You can check out the entire code or use it for personal projects. To view the open-source repository, <a href="{{url}}" target="_blank" style="text-decoration: underline;">click here</a>.`,
         { url: POST0_SITE.sourceCodeUrl, interpolation: { escapeValue: false } }
       ),
@@ -39,7 +39,7 @@ const useFaqList = () => {
     {
       title: t('faq_what_are_channels', 'What are channels?'),
       description: t(
-        'faq_postiz_gitroom_allows_you_to_schedule_posts',
+        'faq_post0_allows_you_to_schedule_posts',
         `${CUSTOMER_BRAND_NAME} allows you to schedule your posts between different channels.
 A channel is a publishing platform where you can schedule your posts.
 For example, you can schedule your posts on X, Facebook, Instagram, TikTok, YouTube, Reddit, Linkedin, Dribbble, Threads and Pinterest.`

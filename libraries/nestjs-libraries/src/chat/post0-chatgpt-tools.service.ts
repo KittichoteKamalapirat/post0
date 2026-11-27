@@ -7,19 +7,19 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
-import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
+import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
+import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
 import {
   IntegrationManager,
   socialIntegrationList,
-} from '@gitroom/nestjs-libraries/integrations/integration.manager';
-import { getValidationSchemas } from '@gitroom/nestjs-libraries/chat/validation.schemas.helper';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
-import { isPost0Platform } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
-import { OpenAiFileIngestionService } from '@gitroom/nestjs-libraries/chat/openai-file-ingestion.service';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { AllProvidersSettings } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
-import { PinterestSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
+} from '@post0/nestjs-libraries/integrations/integration.manager';
+import { getValidationSchemas } from '@post0/nestjs-libraries/chat/validation.schemas.helper';
+import { checkAuth } from '@post0/nestjs-libraries/chat/auth.context';
+import { isPost0Platform } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
+import { OpenAiFileIngestionService } from '@post0/nestjs-libraries/chat/openai-file-ingestion.service';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { AllProvidersSettings } from '@post0/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
+import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 
 export const openAiFileParameterSchema = z
   .object({

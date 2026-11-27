@@ -3,7 +3,7 @@
 import { FC, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 
 const getAttribution = (): Record<string, string> => {
   try {

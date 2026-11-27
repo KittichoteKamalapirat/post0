@@ -1,5 +1,5 @@
 import { IsDefined, IsString, IsUrl, ValidateIf, Validate } from 'class-validator';
-import { ValidUrlExtension, ValidUrlPath } from '@gitroom/helpers/utils/valid.url.path';
+import { ValidUrlExtension, ValidUrlPath } from '@post0/helpers/utils/valid.url.path';
 
 export class MediaDto {
   @IsString()

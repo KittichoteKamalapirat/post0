@@ -5,7 +5,7 @@ import {
   POST0_FAQ,
   POST0_PRO_PLANS,
   POST0_SITE,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
+} from '@post0/frontend/components/post0-site/post0-site.config';
 
 const organizationId = `${POST0_SITE.url}/#organization`;
 

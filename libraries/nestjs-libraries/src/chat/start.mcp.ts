@@ -1,15 +1,15 @@
 import { INestApplication } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
-import { LoadToolsService } from '@gitroom/nestjs-libraries/chat/load.tools.service';
+import { MastraService } from '@post0/nestjs-libraries/chat/mastra.service';
+import { LoadToolsService } from '@post0/nestjs-libraries/chat/load.tools.service';
 import { MCPServer } from '@mastra/mcp';
-import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
-import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.service';
+import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { OAuthService } from '@post0/nestjs-libraries/database/prisma/oauth/oauth.service';
 import { runWithContext } from './async.storage';
 import { createOAuthMiddleware } from './oauth-middleware';
-import { UPLOAD_WIDGET_URI, uploadWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/upload.widget';
-import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/clipping.widget';
-import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
+import { UPLOAD_WIDGET_URI, uploadWidgetHtml } from '@post0/nestjs-libraries/chat/ui/upload.widget';
+import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@post0/nestjs-libraries/chat/ui/clipping.widget';
+import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { Post0ChatGptToolsService } from './post0-chatgpt-tools.service';
 import {
   CHATGPT_MCP_PATH,
@@ -61,7 +61,7 @@ export const startMcp = async (app: INestApplication) => {
   };
 
   const mastra = await mastraService.mastra();
-  const agent = mastra.getAgent('postiz');
+  const agent = mastra.getAgent('post0');
   const agentTools = await agent.listTools();
   const tools = {
     ...agentTools,
@@ -116,7 +116,7 @@ export const startMcp = async (app: INestApplication) => {
     name: 'Post0 MCP',
     version: '1.0.0',
     tools,
-    agents: { postiz: agent },
+    agents: { post0: agent },
     appResources,
   };
 

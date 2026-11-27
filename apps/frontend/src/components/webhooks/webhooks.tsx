@@ -1,21 +1,21 @@
 'use client';
 
 import React, { FC, Fragment, useCallback, useState } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { Button } from '@gitroom/react/form/button';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { Input } from '@gitroom/react/form/input';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { Button } from '@post0/react/form/button';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Input } from '@post0/react/form/input';
 import { FormProvider, useForm } from 'react-hook-form';
 import { array, object, string } from 'yup';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { Select } from '@gitroom/react/form/select';
-import { PickPlatforms } from '@gitroom/frontend/components/launches/helpers/pick.platform.component';
-import { useToaster } from '@gitroom/react/toaster/toaster';
+import { Select } from '@post0/react/form/select';
+import { PickPlatforms } from '@post0/frontend/components/launches/helpers/pick.platform.component';
+import { useToaster } from '@post0/react/toaster/toaster';
 import clsx from 'clsx';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 export const Webhooks: FC = () => {
   const fetch = useFetch();
@@ -65,7 +65,7 @@ export const Webhooks: FC = () => {
       </h3>
       <div className="text-customColor18 mt-[4px]">
         {t(
-          'webhooks_are_a_way_to_get_notified_when_something_happens_in_postiz_via_an_http_request',
+          'webhooks_are_a_way_to_get_notified_when_something_happens_in_post0_via_an_http_request',
           'Webhooks are a way to get notified when something happens in Post0 via\n        an HTTP request.'
         )}
       </div>
@@ -216,7 +216,7 @@ export const AddOrEditWebhook: FC<{
               id: 'cm6s4uyou0001i2r47pxix6z1',
               name: 'test',
               providerIdentifier: 'instagram',
-              picture: 'https://uploads.gitroom.com/F6LSCD8wrrQ.jpeg',
+              picture: 'https://post0.ai/no-picture.jpg',
               type: 'social',
             },
           },
@@ -230,7 +230,7 @@ export const AddOrEditWebhook: FC<{
               id: 'cm6s4uyou0001i2r47pxix6z1',
               name: 'test2',
               providerIdentifier: 'facebook',
-              picture: 'https://uploads.gitroom.com/F6LSCD8wrrQ.jpeg',
+              picture: 'https://post0.ai/no-picture.jpg',
               type: 'social',
             },
           },

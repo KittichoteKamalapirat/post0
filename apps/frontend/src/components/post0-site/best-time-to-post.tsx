@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   POST0_POSTING_WINDOWS,
   type Post0PostingWindow,
-} from '@gitroom/frontend/components/post0-site/post0-tools';
+} from '@post0/frontend/components/post0-site/post0-tools';
 
 const MINUTE = 60000;
 const HOUR = 3600000;

@@ -15,8 +15,8 @@ import {
   InputProps,
   UserMessageProps,
 } from '@copilotkit/react-ui';
-import { Input } from '@gitroom/frontend/components/agents/agent.input';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { Input } from '@post0/frontend/components/agents/agent.input';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
 import {
   CopilotKit,
   useCopilotAction,
@@ -25,22 +25,22 @@ import {
 import {
   MediaPortal,
   PropertiesContext,
-} from '@gitroom/frontend/components/agents/agent';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
+} from '@post0/frontend/components/agents/agent';
+import { useVariables } from '@post0/react/helpers/variable.context';
 import { useParams } from 'next/navigation';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import {
   Message as CopilotMessage,
   TextMessage,
 } from '@copilotkit/runtime-client-gql';
-import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
+import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
 import dayjs from 'dayjs';
-import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { ExistingDataContextProvider } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
+import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { ExistingDataContextProvider } from '@post0/frontend/components/launches/helpers/use.existing.data';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
+import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
 
 export const AgentChat: FC = () => {
   const { backendUrl } = useVariables();
@@ -55,7 +55,7 @@ export const AgentChat: FC = () => {
       runtimeUrl={backendUrl + '/copilot/agent'}
       useSingleEndpoint={true}
       showDevConsole={false}
-      agent="postiz"
+      agent="post0"
       properties={{
         integrations: properties,
       }}

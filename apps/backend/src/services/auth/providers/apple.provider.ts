@@ -3,11 +3,11 @@ import { createPublicKey } from 'crypto';
 import {
   AuthProvider,
   AuthProviderAbstract,
-} from '@gitroom/backend/services/auth/providers.interface';
+} from '@post0/backend/services/auth/providers.interface';
 import {
   AUTH_IDENTITY_NAMESPACES,
   appleEmailEvidence,
-} from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+} from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 const getConfig = () => {
   const { APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY } =

@@ -1,10 +1,10 @@
 'use client';
 
 import { ReactNode, useCallback } from 'react';
-import { FetchWrapperComponent } from '@gitroom/helpers/utils/custom.fetch';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useReturnUrl } from '@gitroom/frontend/app/(app)/auth/return.url.component';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { FetchWrapperComponent } from '@post0/helpers/utils/custom.fetch';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useReturnUrl } from '@post0/frontend/app/(app)/auth/return.url.component';
+import { useVariables } from '@post0/react/helpers/variable.context';
 export default function LayoutContext(params: { children: ReactNode }) {
   if (params?.children) {
     // eslint-disable-next-line react/no-children-prop

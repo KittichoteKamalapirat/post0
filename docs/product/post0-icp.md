@@ -33,7 +33,7 @@ Pains, in their words:
 | Operators running many accounts on the same platform (faceless or theme pages, account farms) | A Post0 batch allows one account per platform and at most three destinations. This is Post Bridge's core buyer. | Multi-account-per-platform batches and higher destination limits |
 | Agencies and social teams | Approvals, client workspaces, inboxes and reporting serve a different buyer | A team plan |
 | Text-first posters (threads, LinkedIn essays) | Post0 is built around one video per batch | Text and image batches |
-| Developers wanting a posting API | Postiz and Post Bridge sell this | Public API positioning |
+| Developers wanting a posting API | Post0 and Post Bridge sell this | Public API positioning |
 
 ## How this shapes copy
 

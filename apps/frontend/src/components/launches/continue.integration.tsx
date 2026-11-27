@@ -3,13 +3,13 @@
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { HttpStatusCode } from 'axios';
 import { useRouter } from 'next/navigation';
-import { Redirect } from '@gitroom/frontend/components/layout/redirect';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { continueProviderList } from '@gitroom/frontend/components/new-launch/providers/continue-provider/list';
-import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { Redirect } from '@post0/frontend/components/layout/redirect';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { continueProviderList } from '@post0/frontend/components/new-launch/providers/continue-provider/list';
+import { IntegrationContext } from '@post0/frontend/components/launches/helpers/use.integration';
+import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
+import { useVariables } from '@post0/react/helpers/variable.context';
 import {
   PINTEREST_OAUTH_CHANNEL,
   PINTEREST_OAUTH_TAB_KEY,

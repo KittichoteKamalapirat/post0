@@ -11,25 +11,25 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ThrottlerRealIpGuard } from '@gitroom/nestjs-libraries/throttler/throttler.provider';
+import { ThrottlerRealIpGuard } from '@post0/nestjs-libraries/throttler/throttler.provider';
 import { Response, Request } from 'express';
 
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
-import { AuthService } from '@gitroom/backend/services/auth/auth.service';
-import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
-import { ForgotPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot.password.dto';
-import { ResendActivationDto } from '@gitroom/nestjs-libraries/dtos/auth/resend-activation.dto';
+import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { LoginUserDto } from '@post0/nestjs-libraries/dtos/auth/login.user.dto';
+import { AuthService } from '@post0/backend/services/auth/auth.service';
+import { ForgotReturnPasswordDto } from '@post0/nestjs-libraries/dtos/auth/forgot-return.password.dto';
+import { ForgotPasswordDto } from '@post0/nestjs-libraries/dtos/auth/forgot.password.dto';
+import { ResendActivationDto } from '@post0/nestjs-libraries/dtos/auth/resend-activation.dto';
 import { ApiTags } from '@nestjs/swagger';
-import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
+import { EmailService } from '@post0/nestjs-libraries/services/email.service';
 import { RealIP } from 'nestjs-real-ip';
-import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
+import { UserAgent } from '@post0/nestjs-libraries/user/user.agent';
 import { Provider } from '@prisma/client';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import * as Sentry from '@sentry/nestjs';
-import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
-import { FarcasterProvider } from '@gitroom/nestjs-libraries/integrations/social/farcaster.provider';
-import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
+import { NativeAuthDto } from '@post0/nestjs-libraries/dtos/auth/native-auth.dto';
+import { FarcasterProvider } from '@post0/nestjs-libraries/integrations/social/farcaster.provider';
+import { AttributionService } from '@post0/nestjs-libraries/services/attribution/attribution.service';
 
 @ApiTags('Auth')
 @Controller('/auth')

@@ -2,19 +2,19 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 // @ts-ignore
 import Uppy, { BasePlugin, UploadResult, UppyFile } from '@uppy/core';
 // @ts-ignore
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import {
   getUppyUploadPlugin,
   WaitForMediaProcessing,
-} from '@gitroom/react/helpers/uppy.upload';
+} from '@post0/react/helpers/uppy.upload';
 import { Dashboard, FileInput, ProgressBar } from '@uppy/react';
 
 // Uppy styles
-import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { useVariables } from '@post0/react/helpers/variable.context';
 import Compressor from '@uppy/compressor';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { uniqBy } from 'lodash';
 
 export class CompressionWrapper<M = any, B = any> extends Compressor<any, any> {

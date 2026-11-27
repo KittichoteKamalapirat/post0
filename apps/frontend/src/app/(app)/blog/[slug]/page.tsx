@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Post0Article } from '@gitroom/frontend/components/post0-site/post0-article';
+import { Post0Article } from '@post0/frontend/components/post0-site/post0-article';
 import {
   findLivePost0BlogPost,
   post0BlogImagePath,
   post0BlogPublishedOn,
   post0BlogUpdatedOn,
-} from '@gitroom/frontend/components/post0-site/blog/post0-blog';
-import { Post0Markdown } from '@gitroom/frontend/components/post0-site/blog/post0-markdown';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/blog/post0-blog';
+import { Post0Markdown } from '@post0/frontend/components/post0-site/blog/post0-markdown';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 // Rendered per request so scheduled posts appear once their time passes.
 export const dynamic = 'force-dynamic';

@@ -7,12 +7,12 @@ import {
   Post0Article,
   Table,
   UL,
-} from '@gitroom/frontend/components/post0-site/post0-article';
+} from '@post0/frontend/components/post0-site/post0-article';
 import {
   POST0_COMPARISONS,
   findPost0Comparison,
-} from '@gitroom/frontend/components/post0-site/post0-comparisons';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-comparisons';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 type Params = { params: Promise<{ slug: string }> };
 

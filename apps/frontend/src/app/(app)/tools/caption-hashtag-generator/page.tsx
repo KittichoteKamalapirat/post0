@@ -5,13 +5,13 @@ import {
   P,
   Post0Article,
   Table,
-} from '@gitroom/frontend/components/post0-site/post0-article';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
-import { CaptionHashtagGenerator } from '@gitroom/frontend/components/post0-site/caption-hashtag-generator';
+} from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { CaptionHashtagGenerator } from '@post0/frontend/components/post0-site/caption-hashtag-generator';
 import {
   CAPTION_LIMITS_CHECKED_ON,
   POST0_CAPTION_LIMITS,
-} from '@gitroom/frontend/components/post0-site/post0-video-specs';
+} from '@post0/frontend/components/post0-site/post0-video-specs';
 
 const path = '/tools/caption-hashtag-generator';
 const title = 'Free Caption and Hashtag Generator for TikTok, Reels and Shorts';

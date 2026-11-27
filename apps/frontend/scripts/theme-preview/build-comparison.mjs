@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { shots } from './shots.mjs';
 
 const columns = [
-  { theme: 'before', dir: 'before/', label: 'Before', note: 'Original Postiz' },
+  { theme: 'before', dir: 'before/', label: 'Before', note: 'Original Post0' },
   { theme: 'after', dir: '', label: 'After', note: 'Post0, matching the iOS app' },
 ];
 
@@ -14,7 +14,7 @@ const image = (file) =>
 const stepLabel = (step) =>
   typeof step === 'string' ? step : step.name || `type "${step.type}"`;
 
-// Shots added after the original Postiz capture have no before image.
+// Shots added after the original Post0 capture have no before image.
 const figure = (shot, c) => {
   const file = `${c.dir}${shot.name}.png`;
   const body = existsSync(new URL(`./out/${file}`, import.meta.url))

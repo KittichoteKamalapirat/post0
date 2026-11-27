@@ -8,34 +8,34 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
+import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
-import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
-import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
-import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
+import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
+import { PaymentService } from '@post0/nestjs-libraries/services/payment/payment.service';
 import { Response, Request } from 'express';
-import { AuthService } from '@gitroom/backend/services/auth/auth.service';
-import { AuthService as AuthChecker } from '@gitroom/helpers/auth/auth.service';
-import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
-import { CheckPolicies } from '@gitroom/backend/services/auth/permissions/permissions.ability';
-import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
+import { AuthService } from '@post0/backend/services/auth/auth.service';
+import { AuthService as AuthChecker } from '@post0/helpers/auth/auth.service';
+import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { CheckPolicies } from '@post0/backend/services/auth/permissions/permissions.ability';
+import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { ApiTags } from '@nestjs/swagger';
-import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
-import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
-import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
-import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
-import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
-import { clearSessionCookies } from '@gitroom/backend/services/auth/auth.middleware';
+import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/users.service';
+import { UserDetailDto } from '@post0/nestjs-libraries/dtos/users/user.details.dto';
+import { EmailNotificationsDto } from '@post0/nestjs-libraries/dtos/users/email-notifications.dto';
+import { TimezoneDto } from '@post0/nestjs-libraries/dtos/users/timezone.dto';
+import { HttpForbiddenException } from '@post0/nestjs-libraries/services/exception.filter';
+import { clearSessionCookies } from '@post0/backend/services/auth/auth.middleware';
 import { RealIP } from 'nestjs-real-ip';
-import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
-import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
-import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
-import { applyTrackCookies } from '@gitroom/nestjs-libraries/track/track.cookies';
+import { UserAgent } from '@post0/nestjs-libraries/user/user.agent';
+import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
+import { TrackService } from '@post0/nestjs-libraries/track/track.service';
+import { applyTrackCookies } from '@post0/nestjs-libraries/track/track.cookies';
 import {
   AuthorizationActions,
   Sections,
-} from '@gitroom/backend/services/auth/permissions/permission.exception.class';
+} from '@post0/backend/services/auth/permissions/permission.exception.class';
 
 @ApiTags('User')
 @Controller('/user')

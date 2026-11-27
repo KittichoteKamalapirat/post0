@@ -12,29 +12,29 @@ import React, {
   useImperativeHandle,
 } from 'react';
 import clsx from 'clsx';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import EmojiPicker from 'emoji-picker-react';
 import { Theme } from 'emoji-picker-react';
-import { BoldText } from '@gitroom/frontend/components/new-launch/bold.text';
-import { UText } from '@gitroom/frontend/components/new-launch/u.text';
-import { SignatureBox } from '@gitroom/frontend/components/signature';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { BoldText } from '@post0/frontend/components/new-launch/bold.text';
+import { UText } from '@post0/frontend/components/new-launch/u.text';
+import { SignatureBox } from '@post0/frontend/components/signature';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   SelectedIntegrations,
   useEditingChannel,
   useLaunchStore,
-} from '@gitroom/frontend/components/new-launch/store';
-import { Providers } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
-import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+} from '@post0/frontend/components/new-launch/store';
+import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
+import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import { useShallow } from 'zustand/react/shallow';
-import { AddPostButton } from '@gitroom/frontend/components/new-launch/add.post.button';
-import { MultiMediaComponent } from '@gitroom/frontend/components/media/media.component';
-import { UpDownArrow } from '@gitroom/frontend/components/launches/up.down.arrow';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
+import { AddPostButton } from '@post0/frontend/components/new-launch/add.post.button';
+import { MultiMediaComponent } from '@post0/frontend/components/media/media.component';
+import { UpDownArrow } from '@post0/frontend/components/launches/up.down.arrow';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
 import { useCopilotAction, useCopilotReadable } from '@copilotkit/react-core';
 import { useDropzone } from 'react-dropzone';
-import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
+import { useUppyUploader } from '@post0/frontend/components/media/new.uploader';
 import { Dashboard } from '@uppy/react';
 import Link from '@tiptap/extension-link';
 import {
@@ -49,20 +49,20 @@ import Bold from '@tiptap/extension-bold';
 import Text from '@tiptap/extension-text';
 import Paragraph from '@tiptap/extension-paragraph';
 import Underline from '@tiptap/extension-underline';
-import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
+import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
 import { History } from '@tiptap/extension-history';
 import { BulletList, ListItem } from '@tiptap/extension-list';
-import { Bullets } from '@gitroom/frontend/components/new-launch/bullets.component';
+import { Bullets } from '@post0/frontend/components/new-launch/bullets.component';
 import Heading from '@tiptap/extension-heading';
 import { Fragment, Slice } from '@tiptap/pm/model';
-import { HeadingComponent } from '@gitroom/frontend/components/new-launch/heading.component';
+import { HeadingComponent } from '@post0/frontend/components/new-launch/heading.component';
 import Mention from '@tiptap/extension-mention';
-import { suggestion } from '@gitroom/frontend/components/new-launch/mention.component';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { AComponent } from '@gitroom/frontend/components/new-launch/a.component';
+import { suggestion } from '@post0/frontend/components/new-launch/mention.component';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { AComponent } from '@post0/frontend/components/new-launch/a.component';
 import { Dropcursor, Placeholder, TrailingNode } from '@tiptap/extensions';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { InformationComponent } from '@gitroom/frontend/components/launches/information.component';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { InformationComponent } from '@post0/frontend/components/launches/information.component';
 import {
   LockIcon,
   ConnectionLineIcon,
@@ -70,10 +70,10 @@ import {
   TrashIcon,
   EmojiIcon,
   DelayIcon,
-} from '@gitroom/frontend/components/ui/icons';
-import { DelayComponent } from '@gitroom/frontend/components/new-launch/delay.component';
-import type { FollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
-import { MediaCompatibilitySummary } from '@gitroom/frontend/components/new-launch/media-compatibility-summary';
+} from '@post0/frontend/components/ui/icons';
+import { DelayComponent } from '@post0/frontend/components/new-launch/delay.component';
+import type { FollowUpPolicy } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
+import { MediaCompatibilitySummary } from '@post0/frontend/components/new-launch/media-compatibility-summary';
 
 const MAX_UPLOAD_SIZE = 1024 * 1024 * 1024; // 1 GB
 

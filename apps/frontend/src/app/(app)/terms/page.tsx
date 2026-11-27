@@ -3,9 +3,9 @@ import {
   CUSTOMER_CONTACT_EMAIL,
   CUSTOMER_LEGAL_LOCATION,
   CUSTOMER_LEGAL_NAME,
-} from '@gitroom/helpers/configuration/brand.config';
+} from '@post0/helpers/configuration/brand.config';
 import Link from 'next/link';
-import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
+import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
 
 export const dynamic = 'force-dynamic';
 

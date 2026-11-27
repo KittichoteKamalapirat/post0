@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { AuthService } from '@post0/helpers/auth/auth.service';
 import { OAuthService } from './oauth.service';
 
 describe('OAuthService static authorization-code flow', () => {

@@ -3,15 +3,15 @@
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { ThreadFinisher } from '@gitroom/frontend/components/new-launch/finisher/thread.finisher';
-import { Select } from '@gitroom/react/form/select';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { XDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/x.dto';
-import { Input } from '@gitroom/react/form/input';
-import { Checkbox } from '@gitroom/react/form/checkbox';
-import { MediaComponent } from '@gitroom/frontend/components/media/media.component';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { ThreadFinisher } from '@post0/frontend/components/new-launch/finisher/thread.finisher';
+import { Select } from '@post0/react/form/select';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { XDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/x.dto';
+import { Input } from '@post0/react/form/input';
+import { Checkbox } from '@post0/react/form/checkbox';
+import { MediaComponent } from '@post0/frontend/components/media/media.component';
 
 const whoCanReply = [
   {

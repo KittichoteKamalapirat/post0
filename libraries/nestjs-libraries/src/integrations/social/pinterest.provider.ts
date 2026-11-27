@@ -5,26 +5,26 @@ import {
   PostDetails,
   PostResponse,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import { Integration } from '@prisma/client';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { PinterestSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
+import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 import FormData from 'form-data';
-import { timer } from '@gitroom/helpers/utils/timer';
+import { timer } from '@post0/helpers/utils/timer';
 import {
   AnalyticsUnavailable,
   BadBody,
   RefreshToken,
   SocialAbstract,
   ValidityMedia,
-} from '@gitroom/nestjs-libraries/integrations/social.abstract';
+} from '@post0/nestjs-libraries/integrations/social.abstract';
 import dayjs from 'dayjs';
-import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
-import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import { Tool } from '@post0/nestjs-libraries/integrations/tool.decorator';
+import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
 import { BadRequestException } from '@nestjs/common';
 import { post0CallbackUrl } from './post0-callback-url';
-import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 
 const pinterestApiUrl = (path: string): string => {
   const mode = process.env.PINTEREST_API_ENV || 'production';

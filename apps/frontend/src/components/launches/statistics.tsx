@@ -1,12 +1,12 @@
 import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { ChartSocial } from '@gitroom/frontend/components/analytics/chart-social';
-import { Select } from '@gitroom/react/form/select';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { MissingReleaseModal } from '@gitroom/frontend/components/launches/missing-release.modal';
-import type { PostPublication } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { ChartSocial } from '@post0/frontend/components/analytics/chart-social';
+import { Select } from '@post0/react/form/select';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
+import { MissingReleaseModal } from '@post0/frontend/components/launches/missing-release.modal';
+import type { PostPublication } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 
 interface AnalyticsData {
   label: string;

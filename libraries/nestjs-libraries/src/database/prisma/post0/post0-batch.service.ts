@@ -5,9 +5,9 @@ import {
 import { createHash } from 'crypto';
 import { Post0BatchRepository } from './post0-batch.repository';
 import { Post0AccessService } from './post0-access.service';
-import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
-import { CreatePostDto } from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
-import { isPost0Platform } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
+import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
+import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
+import { isPost0Platform } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { Prisma } from '@prisma/client';
 
 @Injectable()

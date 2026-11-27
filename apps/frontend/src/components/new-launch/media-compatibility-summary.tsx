@@ -2,13 +2,13 @@
 
 import { FC, useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import type { SelectedIntegrations } from '@gitroom/frontend/components/new-launch/store';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import type { SelectedIntegrations } from '@post0/frontend/components/new-launch/store';
 import {
   formatVideoDuration,
   readVideoDuration,
-} from '@gitroom/frontend/components/new-launch/video-duration';
+} from '@post0/frontend/components/new-launch/video-duration';
 
 type DurationState =
   | { status: 'loading' }

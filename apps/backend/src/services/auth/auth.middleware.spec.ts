@@ -1,7 +1,7 @@
-jest.mock('@gitroom/nestjs-libraries/database/prisma/organizations/organization.service', () => ({}));
-jest.mock('@gitroom/nestjs-libraries/database/prisma/users/users.service', () => ({}));
-jest.mock('@gitroom/nestjs-libraries/chat/mastra.service', () => ({}));
-jest.mock('@gitroom/nestjs-libraries/sentry/initialize.sentry', () => ({}));
+jest.mock('@post0/nestjs-libraries/database/prisma/organizations/organization.service', () => ({}));
+jest.mock('@post0/nestjs-libraries/database/prisma/users/users.service', () => ({}));
+jest.mock('@post0/nestjs-libraries/chat/mastra.service', () => ({}));
+jest.mock('@post0/nestjs-libraries/sentry/initialize.sentry', () => ({}));
 
 import { clearSessionCookies, removeAuth } from './auth.middleware';
 

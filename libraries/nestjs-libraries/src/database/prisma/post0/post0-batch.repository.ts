@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, HttpException, Injectable } from '@nestjs/common';
 import { Prisma, Post0Batch, Post } from '@prisma/client';
-import { PrismaService } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
-import { CreatePostDto } from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
+import { PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
+import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 
 export type Post0BatchWithPosts = Post0Batch & { posts: Post[] };
 

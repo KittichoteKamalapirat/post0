@@ -11,13 +11,13 @@ given read-only access to pull the image.
    `KittichoteKamalapirat/post0` repository and publishes it as
    `ghcr.io/kittichotekamalapirat/post0:latest` (plus a short-SHA tag).
 3. When `RAILWAY_TOKEN` is valid, the workflow's `redeploy-railway` job asks
-   Railway to redeploy the Postiz service.
+   Railway to redeploy the Post0 service.
 4. Railway authenticates to GHCR with its saved registry credential and pulls
    the new private image.
 
-Do not point the Railway source at `ghcr.io/opunsosu/postiz-app:latest` or
-`ghcr.io/kittichotekamalapirat/postiz-app:latest`. Those are previous image
-locations and will deploy stale application code.
+Do not point the Railway source at any other image. Earlier image locations
+under `ghcr.io/opunsosu/` and older names under `ghcr.io/kittichotekamalapirat/`
+are stale and will deploy old application code.
 
 ## Current configuration
 
@@ -42,7 +42,7 @@ finish and use Railway's **Redeploy source image** action.
 
 ### Railway
 
-Open the production Postiz service, then go to **Settings → Source**.
+Open the production Post0 service, then go to **Settings → Source**.
 
 - Source image: `ghcr.io/kittichotekamalapirat/post0:latest`
 - Registry credentials: a GitHub personal access token (classic) with only the
@@ -61,7 +61,7 @@ Perform these steps while signed in to the `KittichoteKamalapirat` GitHub accoun
    Tokens (classic)**.
 2. Generate a token with the `read:packages` scope only. Match the expiration to
    the current owner-approved credential policy.
-3. In Railway, open **Postiz → Settings → Source → Registry Credentials**.
+3. In Railway, open **Post0 → Settings → Source → Registry Credentials**.
 4. Add or replace the value in **GitHub Access Token**, then save it.
 5. Apply the staged Railway changes and deploy.
 6. Wait until the new `ghcr.io/kittichotekamalapirat/post0:latest` deployment is marked

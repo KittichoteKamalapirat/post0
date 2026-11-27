@@ -2,8 +2,8 @@
 
 import { FC, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
 import useSWR from 'swr';
 
 type OAuthAppInfo = {

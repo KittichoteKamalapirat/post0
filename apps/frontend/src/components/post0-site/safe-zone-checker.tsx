@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   POST0_SAFE_ZONES,
   POST0_SHARED_SAFE_ZONE,
-} from '@gitroom/frontend/components/post0-site/post0-video-specs';
+} from '@post0/frontend/components/post0-site/post0-video-specs';
 
 const WIDTH = 1080;
 const HEIGHT = 1920;

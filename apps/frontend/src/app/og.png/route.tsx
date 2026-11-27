@@ -1,4 +1,4 @@
-import { post0ShareImageResponse } from '@gitroom/frontend/components/post0-site/post0-share-image';
+import { post0ShareImageResponse } from '@post0/frontend/components/post0-site/post0-share-image';
 
 // Default share image for post0.ai pages, served at /og.png. post0PageMetadata
 // points every marketing page at it. A route with a file extension skips the

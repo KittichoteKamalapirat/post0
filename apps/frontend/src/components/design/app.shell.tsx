@@ -3,15 +3,15 @@
 import { FC, ReactNode, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { usePathname } from 'next/navigation';
-import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
-import { useVisibleMenu } from '@gitroom/frontend/components/layout/top.menu';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { AppShellProps } from '@gitroom/frontend/components/design/types';
+import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
+import { useVisibleMenu } from '@post0/frontend/components/layout/top.menu';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { AppShellProps } from '@post0/frontend/components/design/types';
 import {
   Brand,
   ListRow,
   SectionLabel,
-} from '@gitroom/frontend/components/design/primitives';
+} from '@post0/frontend/components/design/primitives';
 
 type NavItem = ReturnType<typeof useVisibleMenu>['primary'][number];
 

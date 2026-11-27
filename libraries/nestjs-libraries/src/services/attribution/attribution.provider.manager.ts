@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { AttributionProviderAbstract } from '@gitroom/nestjs-libraries/services/attribution/attribution.provider.interface';
+import { AttributionProviderAbstract } from '@post0/nestjs-libraries/services/attribution/attribution.provider.interface';
 
 @Injectable()
 export class AttributionProviderManager {
