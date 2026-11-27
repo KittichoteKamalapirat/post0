@@ -3,9 +3,9 @@
 import React, { FC, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useShallow } from 'zustand/react/shallow';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
-import { Providers } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
-import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
+import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
+import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import {
   captionText,
   isVideo,
@@ -14,10 +14,10 @@ import {
   useComposerChannel,
   useMainValues,
   useMediaInfo,
-} from '@gitroom/frontend/components/new-launch/composer.steps';
-import { formatVideoDuration } from '@gitroom/frontend/components/new-launch/video-duration';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+} from '@post0/frontend/components/new-launch/composer.steps';
+import { formatVideoDuration } from '@post0/frontend/components/new-launch/video-duration';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 export interface Check {
   label: string;

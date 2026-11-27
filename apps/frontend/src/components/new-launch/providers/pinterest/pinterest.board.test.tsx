@@ -17,16 +17,16 @@ const { fetchMock, context } = vi.hoisted(() => ({
   context: { integration: { id: 'channel-1' } },
 }));
 
-vi.mock('@gitroom/helpers/utils/custom.fetch', () => ({
+vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => fetchMock,
 }));
 vi.mock(
-  '@gitroom/frontend/components/launches/helpers/use.integration',
+  '@post0/frontend/components/launches/helpers/use.integration',
   () => ({
     useIntegration: () => context,
   })
 );
-vi.mock('@gitroom/react/translation/get.transation.service.client', () => ({
+vi.mock('@post0/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));
 

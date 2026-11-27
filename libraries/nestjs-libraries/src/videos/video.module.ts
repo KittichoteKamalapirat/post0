@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
-import { ImagesSlides } from '@gitroom/nestjs-libraries/videos/images-slides/images.slides';
-import { VideoManager } from '@gitroom/nestjs-libraries/videos/video.manager';
-import { Seedance } from '@gitroom/nestjs-libraries/videos/seedance/seedance';
+import { ImagesSlides } from '@post0/nestjs-libraries/videos/images-slides/images.slides';
+import { VideoManager } from '@post0/nestjs-libraries/videos/video.manager';
+import { Seedance } from '@post0/nestjs-libraries/videos/seedance/seedance';
 
 @Global()
 @Module({

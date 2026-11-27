@@ -1,12 +1,12 @@
 import {
   AuthProvider,
   AuthProviderAbstract,
-} from '@gitroom/backend/services/auth/providers.interface';
+} from '@post0/backend/services/auth/providers.interface';
 import { randomBytes } from 'crypto';
-import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import bs58 from 'bs58';
 import nacl from 'tweetnacl';
-import { AUTH_IDENTITY_NAMESPACES } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+import { AUTH_IDENTITY_NAMESPACES } from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 function hexToUint8Array(hex) {
   if (hex.startsWith('0x')) {

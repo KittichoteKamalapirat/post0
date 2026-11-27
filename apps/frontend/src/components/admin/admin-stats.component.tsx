@@ -2,10 +2,10 @@
 
 import React, { FC, useCallback, useState } from 'react';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { Button } from '@gitroom/react/form/button';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { Button } from '@post0/react/form/button';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 
 interface PerSocial {
   provider: string;

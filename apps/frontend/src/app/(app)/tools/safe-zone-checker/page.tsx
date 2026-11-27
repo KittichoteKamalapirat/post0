@@ -5,13 +5,13 @@ import {
   OL,
   P,
   Post0Article,
-} from '@gitroom/frontend/components/post0-site/post0-article';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
-import { SafeZoneChecker } from '@gitroom/frontend/components/post0-site/safe-zone-checker';
+} from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { SafeZoneChecker } from '@post0/frontend/components/post0-site/safe-zone-checker';
 import {
   POST0_SHARED_SAFE_ZONE,
   SAFE_ZONES_CHECKED_ON,
-} from '@gitroom/frontend/components/post0-site/post0-video-specs';
+} from '@post0/frontend/components/post0-site/post0-video-specs';
 
 const path = '/tools/safe-zone-checker';
 const title = 'TikTok, Reels and Shorts Safe Zone Checker and Template';

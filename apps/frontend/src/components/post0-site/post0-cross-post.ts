@@ -1,5 +1,5 @@
-import type { Post0Faq } from '@gitroom/frontend/components/post0-site/post0-site.config';
-import type { Post0PlatformId } from '@gitroom/frontend/components/post0-site/post0-video-specs';
+import type { Post0Faq } from '@post0/frontend/components/post0-site/post0-site.config';
+import type { Post0PlatformId } from '@post0/frontend/components/post0-site/post0-video-specs';
 
 // /cross-post/<from>-to-<to> pages: how to get a video from one platform onto
 // another. Limits in the "what changes" table come from post0-video-specs.ts,

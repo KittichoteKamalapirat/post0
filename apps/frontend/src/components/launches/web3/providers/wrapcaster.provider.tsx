@@ -1,10 +1,10 @@
 'use client';
 
 import React, { FC, useState, useCallback } from 'react';
-import { Web3ProviderInterface } from '@gitroom/frontend/components/launches/web3/web3.provider.interface';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { FarcasterApproval } from '@gitroom/frontend/components/auth/providers/farcaster.provider';
+import { Web3ProviderInterface } from '@post0/frontend/components/launches/web3/web3.provider.interface';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { FarcasterApproval } from '@post0/frontend/components/auth/providers/farcaster.provider';
 export const WrapcasterProvider: FC<Web3ProviderInterface> = (props) => {
   const [_, state] = props.nonce.split('||');
   const modal = useModals();

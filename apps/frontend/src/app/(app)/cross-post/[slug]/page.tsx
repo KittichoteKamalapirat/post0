@@ -8,18 +8,18 @@ import {
   Post0Article,
   Table,
   UL,
-} from '@gitroom/frontend/components/post0-site/post0-article';
+} from '@post0/frontend/components/post0-site/post0-article';
 import {
   POST0_CROSS_POSTS,
   POST0_CROSS_POST_SOURCES,
   findPost0CrossPost,
-} from '@gitroom/frontend/components/post0-site/post0-cross-post';
+} from '@post0/frontend/components/post0-site/post0-cross-post';
 import {
   POST0_VIDEO_SPECS,
   VIDEO_SPECS_CHECKED_ON,
   type Post0PlatformId,
-} from '@gitroom/frontend/components/post0-site/post0-video-specs';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-video-specs';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 type Params = { params: Promise<{ slug: string }> };
 

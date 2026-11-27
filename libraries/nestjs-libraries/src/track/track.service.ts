@@ -1,8 +1,8 @@
-import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
+import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import { User } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
+import { META_GRAPH_API_VERSION } from '@post0/nestjs-libraries/integrations/social/facebook.provider';
 
 // The Conversions API is called directly instead of through
 // facebook-nodejs-business-sdk: the SDK registers a process wide

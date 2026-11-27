@@ -4,21 +4,21 @@ Research date: 2026-10-03 (Asia/Bangkok)
 
 ## Executive conclusion
 
-Yes. Postiz can be offered as a public ChatGPT plugin backed by a remote Model Context Protocol (MCP) server. A user can attach a video, select one or more connected Instagram, TikTok, or YouTube channels, supply or generate copy, review platform-specific settings, and then ask Postiz to publish immediately or schedule the post.
+Yes. Post0 can be offered as a public ChatGPT plugin backed by a remote Model Context Protocol (MCP) server. A user can attach a video, select one or more connected Instagram, TikTok, or YouTube channels, supply or generate copy, review platform-specific settings, and then ask Post0 to publish immediately or schedule the post.
 
-This is not a greenfield integration. The repository already starts an HTTP MCP server, advertises OAuth discovery endpoints, resolves bearer tokens to Postiz organizations, and exposes a scheduling tool. The social providers already implement the relevant platform OAuth scopes and publishing paths. The work is primarily a productized, reviewable ChatGPT surface around those capabilities, plus security and UX hardening.
+This is not a greenfield integration. The repository already starts an HTTP MCP server, advertises OAuth discovery endpoints, resolves bearer tokens to Post0 organizations, and exposes a scheduling tool. The social providers already implement the relevant platform OAuth scopes and publishing paths. The work is primarily a productized, reviewable ChatGPT surface around those capabilities, plus security and UX hardening.
 
 The recommended public product name is **a ChatGPT plugin powered by a remote MCP server**, with an optional **MCP App UI** for video selection, preview, privacy options, and final consent. OpenAI's current developer documentation uses “plugin” for the distributable package and directory listing; the plugin may contain an MCP connection, skills, or both. MCP Apps is the cross-host UI standard used by an optional embedded interface. [OpenAI: ChatGPT plugins](https://developers.openai.com/chatgpt), [OpenAI: MCP server and UI quickstart](https://developers.openai.com/plugins/build/app-quickstart), [OpenAI: plugin packaging](https://developers.openai.com/plugins/build/plugins)
 
 ## Recommended user experience
 
-1. The user installs the Postiz plugin and links their Postiz account through OAuth.
-2. A read-only `list_channels` tool shows the Instagram, TikTok, and YouTube channels already connected to that Postiz organization.
-3. The user attaches a video in ChatGPT or selects it in an optional Postiz MCP App UI.
-4. An `upload_media` tool accepts the ChatGPT file parameter, immediately copies the file from its temporary download URL into Postiz-controlled storage, validates it, and returns an opaque Postiz asset ID.
+1. The user installs the Post0 plugin and links their Post0 account through OAuth.
+2. A read-only `list_channels` tool shows the Instagram, TikTok, and YouTube channels already connected to that Post0 organization.
+3. The user attaches a video in ChatGPT or selects it in an optional Post0 MCP App UI.
+4. An `upload_media` tool accepts the ChatGPT file parameter, immediately copies the file from its temporary download URL into Post0-controlled storage, validates it, and returns an opaque Post0 asset ID.
 5. A `prepare_post` tool returns a preview and the exact required settings for each selected platform. It does not publish.
 6. The user reviews the destination accounts, title/caption/description, privacy, scheduling time, and TikTok-specific controls. The UI obtains explicit consent.
-7. A separate `publish_post` or `schedule_post` tool performs the external write. It returns a Postiz job/post ID and per-platform status.
+7. A separate `publish_post` or `schedule_post` tool performs the external write. It returns a Post0 job/post ID and per-platform status.
 8. A read-only `get_publish_status` tool reports processing, moderation, success, or a platform error.
 
 This separation is important. Publishing is externally visible and difficult to reverse, while video processing is asynchronous on all three platforms. A draft/preview step makes the final action understandable and sharply limits accidental posting.
@@ -35,7 +35,7 @@ This separation is important. Publishing is externally visible and difficult to 
 
 1. `schedulePostTool` advertises `destructiveHint: false` even though it can publish immediately, schedule external posts, and enqueue work. OpenAI explicitly classifies public posting and other irreversible external effects as destructive/open-world behavior. The publishing tool should be `readOnlyHint: false`, `destructiveHint: true`, and `openWorldHint: true`; its UI should expect approval-gated arguments. The current instruction to retry errors without asking again should not apply to a consequential publish action. [OpenAI: remote MCP review requirements](https://developers.openai.com/plugins/deploy/app-review), [OpenAI: build an MCP server](https://developers.openai.com/plugins/build/mcp-server)
 2. The current MCP OAuth surface is close but should not be assumed ChatGPT-compliant without testing. OpenAI requires OAuth 2.1/MCP discovery, PKCE S256, resource-parameter propagation, supported token authentication metadata, and per-request issuer/audience/expiry/scope validation. The repository advertises S256 but its current authorization and token DTO/service do not carry or verify `code_challenge`, `code_verifier`, `resource`, audience, expiry, or scopes. Its metadata also does not advertise a client-registration method or `token_endpoint_auth_methods_supported`. Use CIMD (preferred), DCR, or a correctly registered predefined ChatGPT client, then run the full flow in developer mode. [OpenAI: plugin authentication](https://developers.openai.com/plugins/build/auth)
-3. `/mcp/:id` embeds a Postiz API key in the URL. It may remain useful for local clients but should not be the public ChatGPT connection. Public ChatGPT should use `/mcp-oauth` and OAuth bearer tokens; never expose Postiz or social-platform credentials in tool arguments, URLs, metadata, or results.
+3. `/mcp/:id` embeds a Post0 API key in the URL. It may remain useful for local clients but should not be the public ChatGPT connection. Public ChatGPT should use `/mcp-oauth` and OAuth bearer tokens; never expose Post0 or social-platform credentials in tool arguments, URLs, metadata, or results.
 4. No populated local runtime environment file was found at the standard repository paths checked. `.env.example` contains empty `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `TIKTOK_CLIENT_ID`, and `TIKTOK_CLIENT_SECRET` placeholders. Before implementation/testing, confirm the deployment has every client ID/secret, exact redirect URI, required scope, verified media domain, and live/approved platform configuration. Do not commit credentials or tokens.
 
 ## ChatGPT / OpenAI requirements
@@ -44,13 +44,13 @@ This separation is important. Publishing is externally visible and difficult to 
 
 For public submission, the server must use MCP Streamable HTTP at a stable, publicly reachable HTTPS URL (normally `/mcp`), preserve authorization boundaries, and remain reachable for review and domain verification. A local or temporary tunnel is sufficient for developer-mode testing but not public submission. OpenAI also recommends production logging/metrics, rate limits, secret management, rollback/versioning, and backward-compatible tool schemas. [OpenAI: build an MCP server](https://developers.openai.com/plugins/build/mcp-server)
 
-Postiz should expose focused tools rather than one overloaded agent tool. Suggested contract:
+Post0 should expose focused tools rather than one overloaded agent tool. Suggested contract:
 
 | Tool | Mutation | Key behavior |
 | --- | --- | --- |
-| `get_profile` | Read-only | Stable opaque Postiz identity; mark `_meta["openai/profile"]: true` for multi-account clarity |
-| `list_channels` | Read-only | Only channels accessible to the authenticated Postiz organization |
-| `upload_media` | Write, not public | File parameter → validated Postiz asset ID; safe retry via idempotency key |
+| `get_profile` | Read-only | Stable opaque Post0 identity; mark `_meta["openai/profile"]: true` for multi-account clarity |
+| `list_channels` | Read-only | Only channels accessible to the authenticated Post0 organization |
+| `upload_media` | Write, not public | File parameter → validated Post0 asset ID; safe retry via idempotency key |
 | `prepare_post` | Draft/write | Normalize copy and return per-platform validation/preview; no social publish |
 | `publish_post` | Destructive/open-world | Exact targets and settings; require confirmation; idempotency key prevents duplicates |
 | `schedule_post` | Destructive/open-world | Same safeguards; return scheduled job IDs |
@@ -60,7 +60,7 @@ Every request must be authorized server-side from the bearer token. Tool inputs 
 
 ### OAuth and account linking
 
-The ChatGPT link should authenticate the user's **Postiz account/organization**. Postiz remains the authorization broker and stores the previously granted Instagram, TikTok, and Google tokens server-side. ChatGPT should never receive those downstream platform tokens.
+The ChatGPT link should authenticate the user's **Post0 account/organization**. Post0 remains the authorization broker and stores the previously granted Instagram, TikTok, and Google tokens server-side. ChatGPT should never receive those downstream platform tokens.
 
 For the public connection, implement the current MCP OAuth contract:
 
@@ -90,9 +90,9 @@ Approval-gated tool UI must tolerate absent initial `toolInput`; ChatGPT provide
 
 ChatGPT plugins can declare top-level file inputs with `_meta["openai/fileParams"]`. Each file object must declare `download_url`, `file_id`, `mime_type`, and `file_name`, with only `download_url` and `file_id` required. An MCP App UI can also use `window.openai.uploadFile`, `selectFiles`, and `getFileDownloadUrl`; the file library is optional and must be feature-detected. OpenAI added non-image support to `uploadFile` on 2026-03-09. [OpenAI: plugin UI/file reference](https://developers.openai.com/plugins/reference), [OpenAI: plugin changelog](https://developers.openai.com/plugins/changelog)
 
-The official plugin reference does not promise a video-specific maximum size or universal video availability for every account/surface. Treat the supplied download URL as temporary: fetch it promptly, stream into Postiz storage, validate MIME by content rather than trusting the filename, reject unsupported codecs/sizes before publishing, and remove temporary media under a documented retention policy. Prototype realistic large videos early. Provide a fallback that opens the normal Postiz upload flow if a ChatGPT surface cannot supply the video.
+The official plugin reference does not promise a video-specific maximum size or universal video availability for every account/surface. Treat the supplied download URL as temporary: fetch it promptly, stream into Post0 storage, validate MIME by content rather than trusting the filename, reject unsupported codecs/sizes before publishing, and remove temporary media under a documented retention policy. Prototype realistic large videos early. Provide a fallback that opens the normal Post0 upload flow if a ChatGPT surface cannot supply the video.
 
-Do not pass the temporary ChatGPT URL directly to Instagram/TikTok. Meta and TikTok may fetch later, after that URL has expired. First persist the media and, where needed, expose a short-lived signed URL from a Postiz-controlled, verified domain for the platform's fetch window.
+Do not pass the temporary ChatGPT URL directly to Instagram/TikTok. Meta and TikTok may fetch later, after that URL has expired. First persist the media and, where needed, expose a short-lived signed URL from a Post0-controlled, verified domain for the platform's fetch window.
 
 ### Submission and distribution
 
@@ -133,7 +133,7 @@ The repository owner reports that the relevant production API submissions were a
 
 - Harden `/mcp-oauth` to the current OAuth 2.1/MCP contract and connect it in ChatGPT developer mode.
 - Replace the broad scheduling tool for this use case with the focused tools listed above.
-- Implement one native file parameter and stream an attached MP4 into Postiz media storage.
+- Implement one native file parameter and stream an attached MP4 into Post0 media storage.
 - Support one connected YouTube channel first; it has the cleanest title/description mapping and resumable upload API.
 - Add preview + explicit confirmation, idempotency keys, and status polling.
 
@@ -142,7 +142,7 @@ The repository owner reports that the relevant production API submissions were a
 - Add Instagram caption mapping and async container status.
 - Add the full TikTok creator-info-driven consent form; do not launch TikTok through a text-only shortcut that omits its mandatory controls.
 - Add multi-platform validation before confirmation, showing any incompatible duration/codec/size or privacy combination.
-- Add signed media URLs on a verified Postiz domain and a media retention/deletion policy.
+- Add signed media URLs on a verified Post0 domain and a media retention/deletion policy.
 
 ### Phase 3 — review and public launch
 
@@ -153,6 +153,6 @@ The repository owner reports that the relevant production API submissions were a
 
 ## Go/no-go assessment
 
-**Go**, with a constrained first release. The strongest initial version is “upload one video, preview per-platform metadata, and publish/schedule to already connected Postiz channels.” Do not make “one conversational command silently posts everywhere” the product promise. OpenAI, TikTok, and YouTube all require a visible authorization boundary and meaningful final user control, and platform processing is asynchronous.
+**Go**, with a constrained first release. The strongest initial version is “upload one video, preview per-platform metadata, and publish/schedule to already connected Post0 channels.” Do not make “one conversational command silently posts everywhere” the product promise. OpenAI, TikTok, and YouTube all require a visible authorization boundary and meaningful final user control, and platform processing is asynchronous.
 
 The largest technical unknown is not whether the social APIs can publish—they already can—but how reliably each supported ChatGPT surface hands off realistic video sizes. Build and test that transfer path before investing in directory polish. The largest review risk is TikTok UX compliance. The largest current repository gap is the mismatch between a consequential posting tool and its `destructiveHint: false` annotation, followed by the incomplete PKCE/resource-aware OAuth exchange.

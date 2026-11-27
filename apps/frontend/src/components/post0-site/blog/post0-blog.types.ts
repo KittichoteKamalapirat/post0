@@ -1,4 +1,4 @@
-import type { Post0Faq } from '@gitroom/frontend/components/post0-site/post0-site.config';
+import type { Post0Faq } from '@post0/frontend/components/post0-site/post0-site.config';
 
 // One blog post. Posts are scheduled: a post is hidden everywhere (404, not in
 // the blog index, sitemap or /llms.txt) until `publishAt` has passed, so a

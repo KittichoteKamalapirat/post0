@@ -3,19 +3,19 @@ import {
   PostDetails,
   PostResponse,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import {
   BadBody,
   SocialAbstract,
-} from '@gitroom/nestjs-libraries/integrations/social.abstract';
-import { tags } from '@gitroom/nestjs-libraries/integrations/social/hashnode.tags';
+} from '@post0/nestjs-libraries/integrations/social.abstract';
+import { tags } from '@post0/nestjs-libraries/integrations/social/hashnode.tags';
 import { jsonToGraphQLQuery } from 'json-to-graphql-query';
-import { HashnodeSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/hashnode.settings.dto';
+import { HashnodeSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/hashnode.settings.dto';
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
-import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
+import { Tool } from '@post0/nestjs-libraries/integrations/tool.decorator';
+import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 
 export class HashnodeProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 3; // Hashnode has lenient publishing limits

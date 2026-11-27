@@ -1,5 +1,5 @@
-import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog.types';
-import { POST0_BLOG_POSTS } from '@gitroom/frontend/components/post0-site/blog/posts';
+import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog.types';
+import { POST0_BLOG_POSTS } from '@post0/frontend/components/post0-site/blog/posts';
 
 export type { Post0BlogPost };
 

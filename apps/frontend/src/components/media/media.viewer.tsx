@@ -11,25 +11,25 @@ import React, {
 import clsx from 'clsx';
 import { useShallow } from 'zustand/react/shallow';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { AiImageModal } from '@gitroom/frontend/components/launches/ai.image';
-import { MediaComponentInner } from '@gitroom/frontend/components/launches/helpers/media.settings.component';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { AiImageModal } from '@post0/frontend/components/launches/ai.image';
+import { MediaComponentInner } from '@post0/frontend/components/launches/helpers/media.settings.component';
 import type {
   MediaFit,
   MediaFitInput,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   TrashIcon,
-} from '@gitroom/frontend/components/ui/icons';
+} from '@post0/frontend/components/ui/icons';
 
 export type ViewerMedia = {
   id: string;
@@ -99,10 +99,10 @@ const useMediaFitChannels = (enabled: boolean) => {
     let active = true;
     Promise.all([
       import(
-        '@gitroom/frontend/components/new-launch/providers/show.all.providers'
+        '@post0/frontend/components/new-launch/providers/show.all.providers'
       ),
       import(
-        '@gitroom/frontend/components/new-launch/providers/high.order.provider'
+        '@post0/frontend/components/new-launch/providers/high.order.provider'
       ),
     ]).then(([{ Providers }, { getProviderSettingsMeta }]) => {
       if (active) {
@@ -322,7 +322,7 @@ export const MediaViewer: FC<{
     const id = media.id;
     // loaded on demand, media.component imports this file
     const { MediaBox } = await import(
-      '@gitroom/frontend/components/media/media.component'
+      '@post0/frontend/components/media/media.component'
     );
     openChild({
       title: t('media_library', 'Media Library'),

@@ -2,14 +2,14 @@
 
 import React, { FC, useCallback, useState } from 'react';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { Button } from '@gitroom/react/form/button';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { TrashIcon } from '@gitroom/frontend/components/ui/icons';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { Button } from '@post0/react/form/button';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { setCookie } from '@post0/frontend/components/layout/layout.context';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { TrashIcon } from '@post0/frontend/components/ui/icons';
 
 interface DeleteAccountInfo {
   hasSubscription: boolean;

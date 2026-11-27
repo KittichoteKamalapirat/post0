@@ -5,7 +5,7 @@ import { ValidationPipe } from '@nestjs/common';
 import {
   CreatePostDto,
   Post,
-} from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
+} from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 import { PostsService } from './posts.service';
 
 test('saving through the validated API persists a closing reply in the normal thread chain without duplicating edits', async () => {

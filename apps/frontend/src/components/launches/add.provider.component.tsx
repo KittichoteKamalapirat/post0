@@ -1,21 +1,21 @@
 'use client';
 
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { Input } from '@gitroom/react/form/input';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { Input } from '@post0/react/form/input';
 import { FieldValues, FormProvider, useForm } from 'react-hook-form';
-import { Button } from '@gitroom/react/form/button';
+import { Button } from '@post0/react/form/button';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { ApiKeyDto } from '@gitroom/nestjs-libraries/dtos/integrations/api.key.dto';
+import { ApiKeyDto } from '@post0/nestjs-libraries/dtos/integrations/api.key.dto';
 import { useRouter } from 'next/navigation';
-import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useToaster } from '@gitroom/react/toaster/toaster';
+import { TopTitle } from '@post0/frontend/components/launches/helpers/top.title.component';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useToaster } from '@post0/react/toaster/toaster';
 import { object, string } from 'yup';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { web3List } from '@gitroom/frontend/components/launches/web3/web3.list';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { web3List } from '@post0/frontend/components/launches/web3/web3.list';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import clsx from 'clsx';
 import copy from 'copy-to-clipboard';
 import { capitalize } from 'lodash';
@@ -24,7 +24,7 @@ import {
   PINTEREST_OAUTH_TAB_KEY,
   PinterestOAuthMessage,
 } from './pinterest-oauth';
-import type { ChannelAbout } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+import type { ChannelAbout } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 const resolver = classValidatorResolver(ApiKeyDto);
 
 export const useAddProvider = (update?: () => void, invite?: boolean) => {

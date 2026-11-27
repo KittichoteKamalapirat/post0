@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { randomInt } from 'crypto';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 
 const DAY = 1000 * 60 * 60 * 24;
 
@@ -17,8 +17,8 @@ const cookieOptions = (expiresInDays: number, httpOnly: boolean) => ({
   expires: new Date(Date.now() + DAY * expiresInDays),
 });
 
-// Sets the visitor cookies on the root domain, so postiz.com and
-// platform.postiz.com share them, and returns the ids for the Conversions API.
+// Sets the visitor cookies on the root domain, so post0.ai and its
+// subdomains share them, and returns the ids for the Conversions API.
 //
 // _fbc / _fbp are written by the server in Meta's own format instead of
 // waiting for the pixel: when an adblocker kills the pixel nothing else would

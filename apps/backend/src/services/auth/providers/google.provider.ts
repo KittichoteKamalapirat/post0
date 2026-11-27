@@ -3,11 +3,11 @@ import { HttpException } from '@nestjs/common';
 import {
   AuthProvider,
   AuthProviderAbstract,
-} from '@gitroom/backend/services/auth/providers.interface';
+} from '@post0/backend/services/auth/providers.interface';
 import {
   AUTH_IDENTITY_NAMESPACES,
   googleEmailEvidence,
-} from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+} from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 const defaultRedirect = () =>
   `${process.env.FRONTEND_URL}/integrations/social/youtube`;

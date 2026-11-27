@@ -4,12 +4,12 @@ import { useState, useCallback } from 'react';
 import { useSWRConfig } from 'swr';
 import { useUser } from '../layout/user.context';
 import copy from 'copy-to-clipboard';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useDecisionModal } from '@gitroom/frontend/components/layout/new-modal';
-import { McpClientIcon } from '@gitroom/frontend/components/public-api/mcp.client.icons';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useDecisionModal } from '@post0/frontend/components/layout/new-modal';
+import { McpClientIcon } from '@post0/frontend/components/public-api/mcp.client.icons';
 import clsx from 'clsx';
 
 // Remote clients can't set headers, they get a URL to paste (hint = where)
@@ -298,7 +298,7 @@ const McpSection = ({
           </div>
           <div className="text-[13px] text-customColor18 mt-[2px]">
             {t(
-              'connect_your_mcp_client_to_postiz_to_schedule_your_posts_faster',
+              'connect_your_mcp_client_to_post0_to_schedule_your_posts_faster',
               'Connect Post0 MCP server to your client (Http streaming) to schedule your posts faster.'
             )}
           </div>
@@ -477,7 +477,7 @@ const PublicApiContent = () => {
             </div>
             <div className="text-[13px] text-customColor18 mt-[2px]">
               {t(
-                'use_postiz_api_to_integrate_with_your_tools',
+                'use_post0_api_to_integrate_with_your_tools',
                 'Use Post0 API to integrate with your tools.'
               )}
             </div>

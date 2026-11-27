@@ -2,10 +2,10 @@
 
 import { create } from 'zustand';
 import dayjs from 'dayjs';
-import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
+import { Integrations } from '@post0/frontend/components/launches/calendar.context';
 import { createContext, createRef, RefObject, useContext } from 'react';
-import { PostComment } from '@gitroom/frontend/components/new-launch/providers/post-comment.enum';
-import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
+import { PostComment } from '@post0/frontend/components/new-launch/providers/post-comment.enum';
+import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
 
 // The composer edits a channel's own caption in place, without moving `current`
 export const EditingChannelContext = createContext<string | undefined>(

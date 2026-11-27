@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
-import { ForgotReturn } from '@gitroom/frontend/components/auth/forgot-return';
+import { ForgotReturn } from '@post0/frontend/components/auth/forgot-return';
 import { Metadata } from 'next';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
+import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 export const metadata: Metadata = {
   title: brandedTitle('Forgot Password'),
   description: '',

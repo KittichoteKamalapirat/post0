@@ -8,7 +8,7 @@ Research date: 2026-11-06 (OpenSEO / DataForSEO, US market). Full write-up with 
 | --- | ---: | ---: | --- |
 | post0.ai | 6 (all brand noise, best #30) | 0 | none |
 | buffer.com | ~61,300 | not checked | Glossary, best-time-to-post data studies, size guides |
-| postiz.com | ~7,700 | not checked | ~125 free tools, ~220 comparison pages, agent pages |
+| post0.ai | ~7,700 | not checked | ~125 free tools, ~220 comparison pages, agent pages |
 | post-bridge.com | ~4,650 | 542 | Free tools, creator-question blog posts, MCP directory links |
 | shortsync.app | ~715 | not checked | Video cross-posting how-tos cited in AI Overviews |
 
@@ -27,7 +27,7 @@ Avoid: self-scored comparison tables, inconsistent facts across pages, off-topic
 1. **Foundation** (done in this PR): sitemap, robots Sitemap line, `llms.txt`, JSON-LD, Open Graph, pricing and FAQ pages, one source of truth for site facts.
 2. **Niche content hub**: cornerstone "post one video to TikTok, Instagram and YouTube at the same time", platform spec guides (Reels size 5,400/mo KD 6; Shorts length 2,400/mo KD 7; TikTok size 1,600/mo KD 9), scheduling how-tos, 6 curated `/cross-post/<from>-to-<to>` pages.
 3. **Free tools**: video spec checker, safe-zone overlay, caption + hashtag generator, best time to post.
-4. **Comparisons**: vs Post Bridge, Buffer, Postiz, Repurpose.io, ShortSync, Later.
+4. **Comparisons**: vs Post Bridge, Buffer, Post0, Repurpose.io, ShortSync, Later.
 5. **Links and AI visibility**: MCP directories, `/chatgpt` and `/claude` pages, Product Hunt, AlternativeTo, Reddit answers, roundup outreach.
 
 ## Rules for every public page

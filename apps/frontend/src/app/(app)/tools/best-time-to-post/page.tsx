@@ -6,14 +6,14 @@ import {
   P,
   Post0Article,
   Table,
-} from '@gitroom/frontend/components/post0-site/post0-article';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
-import { BestTimeToPost } from '@gitroom/frontend/components/post0-site/best-time-to-post';
+} from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { BestTimeToPost } from '@post0/frontend/components/post0-site/best-time-to-post';
 import {
   POST0_POSTING_WINDOWS,
   POSTING_WINDOWS_CHECKED_ON,
   type Post0PostingWindow,
-} from '@gitroom/frontend/components/post0-site/post0-tools';
+} from '@post0/frontend/components/post0-site/post0-tools';
 
 const path = '/tools/best-time-to-post';
 const title = 'Best Time to Post on TikTok, Instagram and YouTube Today';

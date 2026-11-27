@@ -2,20 +2,20 @@
 
 import React, { FC, useCallback, useRef } from 'react';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import {
   Chip,
   isVideo,
   useMediaUpload,
   useOpenMediaLibrary,
-} from '@gitroom/frontend/components/new-launch/composer.steps';
-import { DropFiles } from '@gitroom/frontend/components/layout/drop.files';
-import { SectionLabel } from '@gitroom/frontend/components/design/primitives';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { VideoFrame } from '@gitroom/react/helpers/video.frame';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { CUSTOMER_BRAND_NAME } from '@gitroom/helpers/configuration/brand.config';
+} from '@post0/frontend/components/new-launch/composer.steps';
+import { DropFiles } from '@post0/frontend/components/layout/drop.files';
+import { SectionLabel } from '@post0/frontend/components/design/primitives';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
+import { VideoFrame } from '@post0/react/helpers/video.frame';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
 
 type Media = { id: string; path: string };
 

@@ -7,7 +7,7 @@ Research checked 2026-10-27. USD before tax unless noted. Prices change; recheck
 | Product | Current entry offer | Relevant scope |
 | --- | --- | --- |
 | [Post Bridge](https://www.post-bridge.com/) | $39/month billed monthly; yearly toggle says two months free, but the annual amount was not directly displayed in the checked page | 15 accounts, unlimited posts, scheduling, API/MCP, seven-day trial |
-| [Postiz](https://postiz.com/pricing) | $29/month, or $23/month equivalent billed annually | Five channels, unlimited posts, API/MCP, seven-day trial |
+| [Post0](https://post0.ai/pricing) | $29/month, or $23/month equivalent billed annually | Five channels, unlimited posts, API/MCP, seven-day trial |
 | [Buffer](https://support.buffer.com/en-us/articles/buffer-pricing-and-features-6pJrOPuzIt) | $6/channel/month, or $5/channel/month billed annually; three channels cost $18/month or $180/year | Free plan has three channels and ten queued posts per channel; Essentials removes the queue cap |
 | [Later](https://later.com/pricing-v3/) | Starter $18.75/month equivalent billed annually | One social set, eight profiles (one per network), 30 posts per profile, 14-day trial |
 | [Planoly](https://www.planoly.com/pricing) | Starter $14/month on the page's monthly selection | One social set, unlimited uploads, 14-day trial; mobile free plan allows ten uploads/month |

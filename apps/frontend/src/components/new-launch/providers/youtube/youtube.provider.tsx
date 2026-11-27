@@ -4,15 +4,15 @@ import { FC } from 'react';
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { YoutubeSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/youtube.settings.dto';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { Input } from '@gitroom/react/form/input';
-import { MediumTags } from '@gitroom/frontend/components/new-launch/providers/medium/medium.tags';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { YoutubeSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/youtube.settings.dto';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { Input } from '@post0/react/form/input';
+import { MediumTags } from '@post0/frontend/components/new-launch/providers/medium/medium.tags';
 import { useWatch } from 'react-hook-form';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { Select } from '@gitroom/react/form/select';
-import { YoutubePreview } from '@gitroom/frontend/components/new-launch/providers/youtube/youtube.preview';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { Select } from '@post0/react/form/select';
+import { YoutubePreview } from '@post0/frontend/components/new-launch/providers/youtube/youtube.preview';
 const type = [
   {
     label: 'Public',

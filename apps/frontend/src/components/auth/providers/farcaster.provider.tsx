@@ -1,14 +1,14 @@
 'use client';
 
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { Button } from '@gitroom/react/form/button';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { timer } from '@post0/helpers/utils/timer';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Button } from '@post0/react/form/button';
 import copy from 'copy-to-clipboard';
-import Loading from '@gitroom/frontend/components/layout/loading';
+import Loading from '@post0/frontend/components/layout/loading';
 export const FarcasterProvider = () => {
   const fetch = useFetch();
   const modal = useModals();

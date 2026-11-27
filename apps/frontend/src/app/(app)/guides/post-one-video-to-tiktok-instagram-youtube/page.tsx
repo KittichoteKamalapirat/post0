@@ -8,10 +8,10 @@ import {
   Post0Article,
   Table,
   UL,
-} from '@gitroom/frontend/components/post0-site/post0-article';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
-import { POST0_SAFE_SPEC } from '@gitroom/frontend/components/post0-site/post0-video-specs';
+} from '@post0/frontend/components/post0-site/post0-article';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { POST0_SAFE_SPEC } from '@post0/frontend/components/post0-site/post0-video-specs';
 
 const guide = POST0_GUIDES.find(
   (item) => item.slug === 'post-one-video-to-tiktok-instagram-youtube'

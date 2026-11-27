@@ -5,7 +5,7 @@
  * __validateProviderPreview__, or __getProviderMaxCharacters__ after the
  * bridge mounts.
  */
-import { InBridge } from '@gitroom/frontend/app/(provider)/provider/[p]/in-bridge';
+import { InBridge } from '@post0/frontend/app/(provider)/provider/[p]/in-bridge';
 
 export default async function Page({
   params,

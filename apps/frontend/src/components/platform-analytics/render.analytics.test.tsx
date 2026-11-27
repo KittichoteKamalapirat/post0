@@ -6,16 +6,16 @@ import { RenderAnalytics } from './render.analytics';
 
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
 
-vi.mock('@gitroom/helpers/utils/custom.fetch', () => ({
+vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => fetchMock,
 }));
-vi.mock('@gitroom/frontend/components/analytics/chart-social', () => ({
+vi.mock('@post0/frontend/components/analytics/chart-social', () => ({
   ChartSocial: () => <div>Chart</div>,
 }));
-vi.mock('@gitroom/frontend/components/layout/loading', () => ({
+vi.mock('@post0/frontend/components/layout/loading', () => ({
   LoadingComponent: () => <div>Loading analytics</div>,
 }));
-vi.mock('@gitroom/react/translation/get.transation.service.client', () => ({
+vi.mock('@post0/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));
 

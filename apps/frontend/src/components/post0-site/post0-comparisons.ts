@@ -1,4 +1,4 @@
-import type { Post0Faq } from '@gitroom/frontend/components/post0-site/post0-site.config';
+import type { Post0Faq } from '@post0/frontend/components/post0-site/post0-site.config';
 
 // Competitor facts for /compare pages. Every number here must come from the
 // competitor's own pricing page, with the date it was checked. Be fair: list
@@ -152,15 +152,15 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     ],
   },
   {
-    slug: 'postiz',
-    name: 'Postiz',
+    slug: 'post0',
+    name: 'Post0',
     checkedOn: '2026-11-13',
-    pricingUrl: 'https://postiz.com/pricing',
-    title: 'Post0 vs Postiz (2026): Pricing, Platforms, Fit',
+    pricingUrl: 'https://post0.ai/pricing',
+    title: 'Post0 vs Post0 (2026): Pricing, Platforms, Fit',
     description:
-      'Post0 vs Postiz on price and fit. Postiz starts at $29/month for 5 channels across 30 platforms; Post0 posts one short video to TikTok, Reels and Shorts.',
+      'Post0 vs Post0 on price and fit. Post0 starts at $29/month for 5 channels across 30 platforms; Post0 posts one short video to TikTok, Reels and Shorts.',
     answer:
-      'Pick Postiz if you manage many channels or brands, want 30 platforms, a team, AI image and video tools, or to self-host. Pick Post0 if you are one creator posting the same short video to your own TikTok, Instagram and YouTube and want a simpler, cheaper tool built only for that.',
+      'Pick Post0 if you manage many channels or brands, want 30 platforms, a team, AI image and video tools, or to self-host. Pick Post0 if you are one creator posting the same short video to your own TikTok, Instagram and YouTube and want a simpler, cheaper tool built only for that.',
     rows: [
       { label: 'Price', post0: post0Price, them: 'Standard $29/month (5 channels); Team $39 (10); Pro $49 (30); Ultimate $99 (100). About 20% less billed yearly' },
       { label: 'Free option', post0: 'First successful video batch free, unlimited drafts', them: '7-day free trial on every plan' },
@@ -182,14 +182,14 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     ],
     faq: [
       {
-        question: 'Is Post0 cheaper than Postiz?',
+        question: 'Is Post0 cheaper than Post0?',
         answer:
-          'For a solo creator, yes. Post0 Pro is $14.99 a month or $99.99 a year. Postiz starts at $29 a month (about $23 billed yearly) for 5 channels. If you need many channels or a team, Postiz gives you more for the money.',
+          'For a solo creator, yes. Post0 Pro is $14.99 a month or $99.99 a year. Post0 starts at $29 a month (about $23 billed yearly) for 5 channels. If you need many channels or a team, Post0 gives you more for the money.',
       },
       {
-        question: 'Does Postiz have a free plan?',
+        question: 'Does Post0 have a free plan?',
         answer:
-          'Postiz has a 7-day free trial on every plan rather than a free plan. Post0’s free option is your first successful video batch, and drafts are always free.',
+          'Post0 has a 7-day free trial on every plan rather than a free plan. Post0’s free option is your first successful video batch, and drafts are always free.',
       },
     ],
   },

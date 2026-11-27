@@ -3,12 +3,12 @@
 import React, { FC, useCallback, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import copy from 'copy-to-clipboard';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { Button } from '@gitroom/react/form/button';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Button } from '@post0/react/form/button';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 
 interface ErrorRow {
   id: string;

@@ -1,37 +1,37 @@
 import {
   AuthProvider,
   AuthProviderAbstract,
-} from '@gitroom/backend/services/auth/providers.interface';
+} from '@post0/backend/services/auth/providers.interface';
 
 @AuthProvider({ provider: 'GENERIC' })
 export class OauthProvider extends AuthProviderAbstract {
   private getConfig() {
     const {
-      POSTIZ_OAUTH_AUTH_URL,
-      POSTIZ_OAUTH_CLIENT_ID,
-      POSTIZ_OAUTH_CLIENT_SECRET,
-      POSTIZ_OAUTH_TOKEN_URL,
-      POSTIZ_OAUTH_USERINFO_URL,
+      POST0_OAUTH_AUTH_URL,
+      POST0_OAUTH_CLIENT_ID,
+      POST0_OAUTH_CLIENT_SECRET,
+      POST0_OAUTH_TOKEN_URL,
+      POST0_OAUTH_USERINFO_URL,
       FRONTEND_URL,
     } = process.env;
 
     if (
-      !POSTIZ_OAUTH_USERINFO_URL ||
-      !POSTIZ_OAUTH_TOKEN_URL ||
-      !POSTIZ_OAUTH_CLIENT_ID ||
-      !POSTIZ_OAUTH_CLIENT_SECRET ||
-      !POSTIZ_OAUTH_AUTH_URL ||
+      !POST0_OAUTH_USERINFO_URL ||
+      !POST0_OAUTH_TOKEN_URL ||
+      !POST0_OAUTH_CLIENT_ID ||
+      !POST0_OAUTH_CLIENT_SECRET ||
+      !POST0_OAUTH_AUTH_URL ||
       !FRONTEND_URL
     ) {
-      throw new Error('POSTIZ_OAUTH environment variables are not set');
+      throw new Error('POST0_OAUTH environment variables are not set');
     }
 
     return {
-      authUrl: POSTIZ_OAUTH_AUTH_URL,
-      clientId: POSTIZ_OAUTH_CLIENT_ID,
-      clientSecret: POSTIZ_OAUTH_CLIENT_SECRET,
-      tokenUrl: POSTIZ_OAUTH_TOKEN_URL,
-      userInfoUrl: POSTIZ_OAUTH_USERINFO_URL,
+      authUrl: POST0_OAUTH_AUTH_URL,
+      clientId: POST0_OAUTH_CLIENT_ID,
+      clientSecret: POST0_OAUTH_CLIENT_SECRET,
+      tokenUrl: POST0_OAUTH_TOKEN_URL,
+      userInfoUrl: POST0_OAUTH_USERINFO_URL,
       frontendUrl: FRONTEND_URL,
     };
   }
@@ -91,7 +91,7 @@ export class OauthProvider extends AuthProviderAbstract {
 
     const { email, sub } = await response.json();
     return {
-      namespace: process.env.POSTIZ_OAUTH_ISSUER || new URL(userInfoUrl).origin,
+      namespace: process.env.POST0_OAUTH_ISSUER || new URL(userInfoUrl).origin,
       subject: String(sub),
       email: email
         ? {

@@ -15,52 +15,52 @@ import useSWR from 'swr';
 import { capitalize } from 'lodash';
 import { useShallow } from 'zustand/react/shallow';
 import { useClickOutside } from '@mantine/hooks';
-import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
+import { Integrations } from '@post0/frontend/components/launches/calendar.context';
 import {
   EditingChannelContext,
   useLaunchStore,
-} from '@gitroom/frontend/components/new-launch/store';
-import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
-import { Providers } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
+} from '@post0/frontend/components/new-launch/store';
+import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
+import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
 import {
   ChannelBrief,
   getProviderSettingsMeta,
   MediaInfo,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import {
   PlatformBadge,
   useAvailableIntegrations,
-} from '@gitroom/frontend/components/new-launch/picks.socials.component';
-import { EditorWrapper } from '@gitroom/frontend/components/new-launch/editor';
-import type { FollowUpPolicy } from '@gitroom/frontend/components/new-launch/providers/follow-up-policy';
+} from '@post0/frontend/components/new-launch/picks.socials.component';
+import { EditorWrapper } from '@post0/frontend/components/new-launch/editor';
+import type { FollowUpPolicy } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 import {
   formatVideoDuration,
   readMediaInfo,
-} from '@gitroom/frontend/components/new-launch/video-duration';
+} from '@post0/frontend/components/new-launch/video-duration';
 import {
   mediaLibrarySize,
   MediaBox,
-} from '@gitroom/frontend/components/media/media.component';
-import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
-import { DropFiles } from '@gitroom/frontend/components/layout/drop.files';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { VideoFrame } from '@gitroom/react/helpers/video.frame';
-import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import { MediaComponentInner } from '@gitroom/frontend/components/launches/helpers/media.settings.component';
-import { DatePickerPanel } from '@gitroom/frontend/components/launches/helpers/date.picker';
+} from '@post0/frontend/components/media/media.component';
+import { useUppyUploader } from '@post0/frontend/components/media/new.uploader';
+import { DropFiles } from '@post0/frontend/components/layout/drop.files';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
+import { VideoFrame } from '@post0/react/helpers/video.frame';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
+import { MediaComponentInner } from '@post0/frontend/components/launches/helpers/media.settings.component';
+import { DatePickerPanel } from '@post0/frontend/components/launches/helpers/date.picker';
 import {
   getRepeatList,
   RepeatComponent,
-} from '@gitroom/frontend/components/launches/repeat.component';
-import { TagsComponent } from '@gitroom/frontend/components/launches/tags.component';
+} from '@post0/frontend/components/launches/repeat.component';
+import { TagsComponent } from '@post0/frontend/components/launches/tags.component';
 import {
   getTimezone,
   newDayjs,
-} from '@gitroom/frontend/components/layout/set.timezone';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
+} from '@post0/frontend/components/layout/set.timezone';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
 
 type Media = { id: string; path: string; thumbnail?: string };
 export const NO_MEDIA: Media[] = [];

@@ -1,8 +1,8 @@
 'use client';
 
 import React, { FC } from 'react';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { PostComment } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { PostComment } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 export const AddPostButton: FC<{
   onClick: () => void;
   num: number;

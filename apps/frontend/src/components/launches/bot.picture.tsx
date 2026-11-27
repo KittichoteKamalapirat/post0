@@ -1,15 +1,15 @@
 'use client';
 
-import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
+import { TopTitle } from '@post0/frontend/components/launches/helpers/top.title.component';
 import React, { FC, FormEventHandler, useCallback, useState } from 'react';
-import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { Input } from '@gitroom/react/form/input';
-import { Button } from '@gitroom/react/form/button';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { showMediaBox } from '@gitroom/frontend/components/media/media.component';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { Integrations } from '@post0/frontend/components/launches/calendar.context';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Input } from '@post0/react/form/input';
+import { Button } from '@post0/react/form/button';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { showMediaBox } from '@post0/frontend/components/media/media.component';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 export const BotPicture: FC<{
   integration: Integrations;
   canChangeProfilePicture: boolean;

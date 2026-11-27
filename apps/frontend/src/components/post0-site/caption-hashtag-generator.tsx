@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { POST0_CAPTION_LIMITS } from '@gitroom/frontend/components/post0-site/post0-video-specs';
+import { POST0_CAPTION_LIMITS } from '@post0/frontend/components/post0-site/post0-video-specs';
 
 type VideoType = {
   id: string;

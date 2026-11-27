@@ -5,13 +5,13 @@ import {
   P,
   Post0Article,
   UL,
-} from '@gitroom/frontend/components/post0-site/post0-article';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
-import { VideoSpecChecker } from '@gitroom/frontend/components/post0-site/video-spec-checker';
+} from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { VideoSpecChecker } from '@post0/frontend/components/post0-site/video-spec-checker';
 import {
   POST0_VIDEO_SPECS,
   VIDEO_SPECS_CHECKED_ON,
-} from '@gitroom/frontend/components/post0-site/post0-video-specs';
+} from '@post0/frontend/components/post0-site/post0-video-specs';
 
 const path = '/tools/video-spec-checker';
 const title = 'Free Video Spec Checker for TikTok, Reels and Shorts';

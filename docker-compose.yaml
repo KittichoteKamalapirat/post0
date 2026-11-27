@@ -1,7 +1,7 @@
 services:
-  postiz:
-    image: ghcr.io/gitroomhq/postiz-app:latest
-    container_name: postiz
+  post0:
+    image: ghcr.io/kittichotekamalapirat/post0:latest
+    container_name: post0
     restart: always
     environment:
       # === Required Settings
@@ -9,8 +9,8 @@ services:
       FRONTEND_URL: 'http://localhost:4007'
       NEXT_PUBLIC_BACKEND_URL: 'http://localhost:4007/api'
       JWT_SECRET: 'random string that is unique to every install - just type random characters here!'
-      DATABASE_URL: 'postgresql://postiz-user:postiz-password@postiz-postgres:5432/postiz-db-local'
-      REDIS_URL: 'redis://postiz-redis:6379'
+      DATABASE_URL: 'postgresql://post0-user:post0-password@post0-postgres:5432/post0-db-local'
+      REDIS_URL: 'redis://post0-redis:6379'
       BACKEND_INTERNAL_URL: 'http://localhost:3000'
       TEMPORAL_ADDRESS: 'temporal:7233'
       IS_GENERAL: 'true'
@@ -75,16 +75,16 @@ services:
       MASTODON_CLIENT_SECRET: ''
 
       # === OAuth & Authentik Settings
-      # NEXT_PUBLIC_POSTIZ_OAUTH_DISPLAY_NAME: 'Authentik'
-      # NEXT_PUBLIC_POSTIZ_OAUTH_LOGO_URL: 'https://raw.githubusercontent.com/walkxcode/dashboard-icons/master/png/authentik.png'
-      # POSTIZ_GENERIC_OAUTH: 'false'
-      # POSTIZ_OAUTH_URL: 'https://auth.example.com'
-      # POSTIZ_OAUTH_AUTH_URL: 'https://auth.example.com/application/o/authorize'
-      # POSTIZ_OAUTH_TOKEN_URL: 'https://auth.example.com/application/o/token'
-      # POSTIZ_OAUTH_USERINFO_URL: 'https://authentik.example.com/application/o/userinfo'
-      # POSTIZ_OAUTH_CLIENT_ID: ''
-      # POSTIZ_OAUTH_CLIENT_SECRET: ''
-      # POSTIZ_OAUTH_SCOPE: "openid profile email"  # Optional: uncomment to override default scope
+      # NEXT_PUBLIC_POST0_OAUTH_DISPLAY_NAME: 'Authentik'
+      # NEXT_PUBLIC_POST0_OAUTH_LOGO_URL: 'https://raw.githubusercontent.com/walkxcode/dashboard-icons/master/png/authentik.png'
+      # POST0_GENERIC_OAUTH: 'false'
+      # POST0_OAUTH_URL: 'https://auth.example.com'
+      # POST0_OAUTH_AUTH_URL: 'https://auth.example.com/application/o/authorize'
+      # POST0_OAUTH_TOKEN_URL: 'https://auth.example.com/application/o/token'
+      # POST0_OAUTH_USERINFO_URL: 'https://authentik.example.com/application/o/userinfo'
+      # POST0_OAUTH_CLIENT_ID: ''
+      # POST0_OAUTH_CLIENT_SECRET: ''
+      # POST0_OAUTH_SCOPE: "openid profile email"  # Optional: uncomment to override default scope
 
       # === Sentry
 
@@ -122,39 +122,39 @@ services:
       # LINK_DRIP_SHORT_LINK_DOMAIN: "dripl.ink"
 
     volumes:
-      - postiz-config:/config/
-      - postiz-uploads:/uploads/
+      - post0-config:/config/
+      - post0-uploads:/uploads/
     ports:
       - '4007:5000'
     networks:
-      - postiz-network
+      - post0-network
       - temporal-network
     depends_on:
-      postiz-postgres:
+      post0-postgres:
         condition: service_healthy
-      postiz-redis:
+      post0-redis:
         condition: service_healthy
 
-  postiz-postgres:
+  post0-postgres:
     image: postgres:17-alpine
-    container_name: postiz-postgres
+    container_name: post0-postgres
     restart: always
     environment:
-      POSTGRES_PASSWORD: postiz-password
-      POSTGRES_USER: postiz-user
-      POSTGRES_DB: postiz-db-local
+      POSTGRES_PASSWORD: post0-password
+      POSTGRES_USER: post0-user
+      POSTGRES_DB: post0-db-local
     volumes:
       - postgres-volume:/var/lib/postgresql/data
     networks:
-      - postiz-network
+      - post0-network
     healthcheck:
-      test: pg_isready -U postiz-user -d postiz-db-local
+      test: pg_isready -U post0-user -d post0-db-local
       interval: 10s
       timeout: 3s
       retries: 3
-  postiz-redis:
+  post0-redis:
     image: redis:7.2
-    container_name: postiz-redis
+    container_name: post0-redis
     restart: always
     healthcheck:
       test: redis-cli ping
@@ -162,9 +162,9 @@ services:
       timeout: 3s
       retries: 3
     volumes:
-      - postiz-redis-data:/data
+      - post0-redis-data:/data
     networks:
-      - postiz-network
+      - post0-network
 
   # For Application Monitoring / Debugging
   spotlight:
@@ -174,7 +174,7 @@ services:
       - 8969:8969/tcp
     image: ghcr.io/getsentry/spotlight:latest
     networks:
-      - postiz-network
+      - post0-network
 
   # -----------------------
   # Temporal Stack
@@ -264,17 +264,17 @@ volumes:
   postgres-volume:
     external: false
 
-  postiz-redis-data:
+  post0-redis-data:
     external: false
 
-  postiz-config:
+  post0-config:
     external: false
 
-  postiz-uploads:
+  post0-uploads:
     external: false
 
 networks:
-  postiz-network:
+  post0-network:
     external: false
   temporal-network:
     driver: bridge

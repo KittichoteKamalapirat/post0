@@ -4,24 +4,24 @@ import {
   useCalendar,
   useNow,
   ListStateFilter,
-} from '@gitroom/frontend/components/launches/calendar.context';
+} from '@post0/frontend/components/launches/calendar.context';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import { FC, useCallback, useMemo, useState } from 'react';
 import { sortBy } from 'lodash';
-import { SelectCustomer } from '@gitroom/frontend/components/launches/select.customer';
-import { SelectChannels } from '@gitroom/frontend/components/launches/select.channels';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
+import { SelectChannels } from '@post0/frontend/components/launches/select.channels';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import i18next from 'i18next';
 import {
   getTimezone,
   newDayjs,
-} from '@gitroom/frontend/components/layout/set.timezone';
-import { RoundButton } from '@gitroom/frontend/components/design/primitives';
-import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
-import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
-import { BottomSheet } from '@gitroom/frontend/components/ui/bottom.sheet.component';
-import { FilterIcon } from '@gitroom/frontend/components/ui/icons';
+} from '@post0/frontend/components/layout/set.timezone';
+import { RoundButton } from '@post0/frontend/components/design/primitives';
+import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
+import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
+import { BottomSheet } from '@post0/frontend/components/ui/bottom.sheet.component';
+import { FilterIcon } from '@post0/frontend/components/ui/icons';
 
 // Helper function to get start and end dates based on display type
 function getDateRange(

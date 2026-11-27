@@ -1,7 +1,7 @@
-import { SettingsPopup } from '@gitroom/frontend/components/layout/settings.component';
+import { SettingsPopup } from '@post0/frontend/components/layout/settings.component';
 export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
-import { brandedTitle } from '@gitroom/helpers/configuration/brand.config';
+import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 export const metadata: Metadata = {
   title: brandedTitle('Settings'),
   description: '',

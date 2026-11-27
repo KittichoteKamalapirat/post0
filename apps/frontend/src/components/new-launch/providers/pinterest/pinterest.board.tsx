@@ -2,13 +2,13 @@
 
 import { FC, useCallback, useEffect, useId, useRef, useState } from 'react';
 import useSWR from 'swr';
-import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { Select } from '@gitroom/react/form/select';
-import { Input } from '@gitroom/react/form/input';
-import { Button } from '@gitroom/react/form/button';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useCustomProviderFunction } from '@post0/frontend/components/launches/helpers/use.custom.provider.function';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { Select } from '@post0/react/form/select';
+import { Input } from '@post0/react/form/input';
+import { Button } from '@post0/react/form/button';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 interface BoardOption {
   id: string;

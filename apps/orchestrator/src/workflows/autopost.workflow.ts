@@ -5,7 +5,7 @@ import {
   sleep,
   workflowInfo,
 } from '@temporalio/workflow';
-import { AutopostActivity } from '@gitroom/orchestrator/activities/autopost.activity';
+import { AutopostActivity } from '@post0/orchestrator/activities/autopost.activity';
 
 const { autoPost } = proxyActivities<AutopostActivity>({
   startToCloseTimeout: '10 minute',

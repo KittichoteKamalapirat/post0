@@ -1,11 +1,11 @@
 'use client';
 
 import { FC, useCallback } from 'react';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { BillingHistory } from '@gitroom/frontend/components/billing/billing.history.component';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { BillingHistory } from '@post0/frontend/components/billing/billing.history.component';
 
 export const InvoicesComponent: FC = () => {
   const { billingEnabled, isGeneral } = useVariables();

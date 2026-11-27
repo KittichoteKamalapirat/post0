@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { ModalHeader } from '@gitroom/frontend/components/design/modal.header';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { ModalHeader } from '@post0/frontend/components/design/modal.header';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { useShallow } from 'zustand/react/shallow';
 import React, {
   createContext,
@@ -12,7 +12,7 @@ import React, {
   useEffect,
   useMemo,
 } from 'react';
-import { Button } from '@gitroom/react/form/button';
+import { Button } from '@post0/react/form/button';
 import { useHotkeys } from 'react-hotkeys-hook';
 import clsx from 'clsx';
 import { EventEmitter } from 'events';

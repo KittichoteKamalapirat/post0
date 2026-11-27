@@ -3,9 +3,9 @@ import type { Metadata } from 'next';
 import {
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
-import { POST0_CROSS_POSTS } from '@gitroom/frontend/components/post0-site/post0-cross-post';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
+import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Cross-Post Videos Between TikTok, Reels and Shorts',

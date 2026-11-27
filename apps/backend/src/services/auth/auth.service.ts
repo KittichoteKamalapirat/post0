@@ -1,25 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { Provider, User } from '@prisma/client';
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
-import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
-import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
-import { AuthService as AuthChecker } from '@gitroom/helpers/auth/auth.service';
-import { AuthProviderManager } from '@gitroom/backend/services/auth/providers/providers.manager';
+import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { LoginUserDto } from '@post0/nestjs-libraries/dtos/auth/login.user.dto';
+import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/users.service';
+import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { AuthService as AuthChecker } from '@post0/helpers/auth/auth.service';
+import { AuthProviderManager } from '@post0/backend/services/auth/providers/providers.manager';
 import dayjs from 'dayjs';
-import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
-import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
-import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
-import { NativeAuthVerifierService } from '@gitroom/backend/services/auth/native-auth-verifier.service';
-import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
-import { AuthIdentityService } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
+import { ForgotReturnPasswordDto } from '@post0/nestjs-libraries/dtos/auth/forgot-return.password.dto';
+import { EmailService } from '@post0/nestjs-libraries/services/email.service';
+import { NewsletterService } from '@post0/nestjs-libraries/newsletter/newsletter.service';
+import { NativeAuthVerifierService } from '@post0/backend/services/auth/native-auth-verifier.service';
+import { NativeAuthDto } from '@post0/nestjs-libraries/dtos/auth/native-auth.dto';
+import { AuthIdentityService } from '@post0/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
 import {
   ExternalAccountCreation,
   ExternalIdentity,
   ExternalIdentityProvider,
   normalizeEmail,
-} from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
-import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
+} from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
+import { AttributionService } from '@post0/nestjs-libraries/services/attribution/attribution.service';
 
 @Injectable()
 export class AuthService {

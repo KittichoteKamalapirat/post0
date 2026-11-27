@@ -2,7 +2,7 @@ import {
   CAPTION_LIMITS_CHECKED_ON,
   SAFE_ZONES_CHECKED_ON,
   VIDEO_SPECS_CHECKED_ON,
-} from '@gitroom/frontend/components/post0-site/post0-video-specs';
+} from '@post0/frontend/components/post0-site/post0-video-specs';
 
 // Index of /tools pages. Each tool is its own page under
 // src/app/(app)/tools/<slug>/page.tsx; list it here so the tools index, the
