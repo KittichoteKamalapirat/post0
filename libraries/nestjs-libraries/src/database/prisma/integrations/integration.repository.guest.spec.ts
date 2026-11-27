@@ -87,3 +87,19 @@ describe('guest channel limit at integration write', () => {
     expect(connected).toBe(3);
   });
 });
+
+describe('disconnected channel data', () => {
+  it('takes the fresh name when a disconnected channel is connected again', async () => {
+    const { connect, transaction } = makeRepository({ id: 'existing', deletedAt: new Date() }, 0);
+    transaction.organization.findUnique.mockResolvedValue({ post0Guest: false });
+    await connect();
+    expect(transaction.integration.upsert.mock.calls[0][0].update.name).toBe('Channel');
+  });
+
+  it('leaves the name of a live channel alone on reconnect', async () => {
+    const { connect, transaction } = makeRepository({ id: 'existing', deletedAt: null }, 0);
+    transaction.organization.findUnique.mockResolvedValue({ post0Guest: false });
+    await connect();
+    expect(transaction.integration.upsert.mock.calls[0][0].update.name).toBeUndefined();
+  });
+});

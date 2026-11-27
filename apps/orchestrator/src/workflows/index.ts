@@ -16,6 +16,7 @@ export * from './digest.email.workflow';
 export * from './missing.post.workflow';
 export * from './send.email.workflow';
 export * from './refresh.token.workflow';
+export * from './channel.information.workflow';
 export * from './streak.workflow';
 export * from './generate.video.workflow';
 export * from './process.media.workflow';
