@@ -1,10 +1,10 @@
 import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
 import clsx from 'clsx';
 import { VideoOrImage } from '@post0/react/helpers/video.or.image';
 import { FC } from 'react';
 import { textSlicer } from '@post0/helpers/utils/count.length';
-import SafeImage from '@post0/react/helpers/safe.image';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
 
@@ -73,12 +73,11 @@ export const GeneralPreviewComponent: FC<{
                 />
 
                 {current !== 'global' && (
-                  <SafeImage
-                    src={`/icons/platforms/${integration?.identifier}.png`}
-                    className="min-w-[20px] min-h-[20px] rounded-full absolute z-10 -bottom-[5px] -end-[5px] border border-fifth"
-                    alt={integration.identifier}
-                    width={20}
-                    height={20}
+                  <PlatformIcon
+                    identifier={integration?.identifier}
+                    size={20}
+                    className="absolute z-10 -bottom-[5px] -end-[5px]"
+                    tileClassName="min-w-[20px] min-h-[20px] rounded-full border border-fifth"
                   />
                 )}
               </div>

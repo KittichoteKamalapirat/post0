@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
   Fragment,
@@ -1147,7 +1148,7 @@ export const CalendarColumn: FC<{
               )}
               {display === 'day' && (
                 <div
-                  className={`w-full h-full rounded-[10px] py-[10px] flex-wrap hover:border hover:border-seventh flex justify-center items-center gap-[20px] mobile:gap-[12px] opacity-30 grayscale hover:grayscale-0 hover:opacity-100`}
+                  className={`group/slot w-full h-full rounded-[10px] py-[10px] flex-wrap hover:border hover:border-seventh flex justify-center items-center gap-[20px] mobile:gap-[12px]`}
                 >
                   {integrations.map((selectedIntegrations) => (
                     <div
@@ -1163,26 +1164,18 @@ export const CalendarColumn: FC<{
                           src={
                             selectedIntegrations.picture || '/no-picture.jpg'
                           }
-                          className="rounded-[8px]"
+                          className="rounded-[8px] opacity-30 grayscale transition-all duration-500 group-hover/slot:grayscale-0 group-hover/slot:opacity-100"
                           alt={selectedIntegrations.identifier}
                           width={32}
                           height={32}
                         />
-                        {selectedIntegrations.identifier === 'youtube' ? (
-                          <img
-                            src="/icons/platforms/youtube.svg"
-                            className="absolute z-10 -bottom-[5px] -end-[5px]"
-                            width={20}
-                          />
-                        ) : (
-                          <SafeImage
-                            src={`/icons/platforms/${selectedIntegrations.identifier}.png`}
-                            className="rounded-[8px] absolute z-10 -bottom-[5px] -end-[5px] border border-fifth"
-                            alt={selectedIntegrations.identifier}
-                            width={20}
-                            height={20}
-                          />
-                        )}
+                        {/* the hint fades the avatars only, the platform icon stays unaltered */}
+                        <PlatformIcon
+                          identifier={selectedIntegrations.identifier}
+                          size={20}
+                          className="absolute z-10 -bottom-[5px] -end-[5px]"
+                          tileClassName="rounded-[8px] border border-fifth"
+                        />
                       </div>
                     </div>
                   ))}
@@ -1425,16 +1418,19 @@ const CalendarItem: FC<{
             'mobile:p-[4px] mobile:rounded-[10px] mobile:justify-center'
         )}
       >
-        <div
-          className={clsx('relative min-w-[20px]', isBeforeNow && 'grayscale')}
-        >
+        {/* a past post greys its avatar, the platform icon stays unaltered */}
+        <div className="flex items-start gap-[2px] shrink-0">
           <img
-            className="w-[20px] h-[20px] rounded-[8px]"
+            className={clsx(
+              'w-[20px] h-[20px] rounded-[8px]',
+              isBeforeNow && 'grayscale'
+            )}
             src={post.integration.picture! || '/no-picture.jpg'}
           />
-          <img
-            className="w-[12px] h-[12px] rounded-[8px] absolute z-10 top-[10px] end-0 border border-fifth"
-            src={`/icons/platforms/${post.integration?.providerIdentifier}.png`}
+          <PlatformIcon
+            identifier={post.integration?.providerIdentifier}
+            size={12}
+            tileClassName="w-[12px] h-[12px] rounded-[8px] border border-fifth mt-[8px]"
           />
         </div>
         <div

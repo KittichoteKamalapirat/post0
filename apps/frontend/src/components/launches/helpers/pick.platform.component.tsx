@@ -1,4 +1,5 @@
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { Integrations } from '@post0/frontend/components/launches/calendar.context';
 import { useMoveToIntegrationListener } from '@post0/frontend/components/launches/helpers/use.move.to.integration';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
@@ -236,36 +237,29 @@ export const PickPlatforms: FC<{
                       <div
                         onClick={addPlatform(integration)}
                         className={clsx(
-                          'cursor-pointer relative w-[34px] h-[34px] rounded-full flex justify-center items-center bg-fifth filter transition-all duration-500',
-                          selectedAccounts.findIndex(
-                            (p) => p.id === integration.id
-                          ) === -1
-                            ? 'opacity-40'
-                            : ''
+                          'cursor-pointer relative w-[34px] h-[34px] rounded-full flex justify-center items-center bg-fifth filter transition-all duration-500'
                         )}
                       >
+                        {/* an unpicked channel fades its avatar only: the
+                            platform badge keeps its brand colours */}
                         <SafeImage
                           src={integration.picture || '/no-picture.jpg'}
-                          className="rounded-full"
+                          className={clsx(
+                            'rounded-full transition-opacity',
+                            selectedAccounts.findIndex(
+                              (p) => p.id === integration.id
+                            ) === -1 && 'opacity-40'
+                          )}
                           alt={integration.identifier}
                           width={32}
                           height={32}
                         />
-                        {integration.identifier === 'youtube' ? (
-                          <img
-                            src="/icons/platforms/youtube.svg"
-                            className="absolute z-10 bottom-0 -end-[5px]"
-                            width={20}
-                          />
-                        ) : (
-                          <SafeImage
-                            src={`/icons/platforms/${integration.identifier}.png`}
-                            className="rounded-full absolute z-10 -bottom-[5px] -end-[5px] border border-fifth"
-                            alt={integration.identifier}
-                            width={20}
-                            height={20}
-                          />
-                        )}
+                        <PlatformIcon
+                          identifier={integration.identifier}
+                          size={20}
+                          className="absolute z-10 -bottom-[5px] -end-[5px]"
+                          tileClassName="rounded-full border border-fifth"
+                        />
                       </div>
                     </div>
                   ) : (
@@ -290,12 +284,11 @@ export const PickPlatforms: FC<{
                               width={24}
                               height={24}
                             />
-                            <SafeImage
-                              src={`/icons/platforms/${integration.identifier}.png`}
-                              className="rounded-full absolute z-10 -bottom-[5px] -end-[5px] border border-fifth"
-                              alt={integration.identifier}
-                              width={15}
-                              height={15}
+                            <PlatformIcon
+                              identifier={integration.identifier}
+                              size={15}
+                              className="absolute z-10 -bottom-[5px] -end-[5px]"
+                              tileClassName="rounded-full border border-fifth"
                             />
                           </div>
                           <div>
