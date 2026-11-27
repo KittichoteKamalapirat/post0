@@ -237,7 +237,7 @@ export const PickPlatforms: FC<{
                       <div
                         onClick={addPlatform(integration)}
                         className={clsx(
-                          'cursor-pointer relative w-[34px] h-[34px] rounded-full flex justify-center items-center bg-fifth filter transition-all duration-500'
+                          'cursor-pointer relative w-[44px] h-[44px] rounded-full flex justify-center items-center bg-fifth filter transition-all duration-500'
                         )}
                       >
                         {/* an unpicked channel fades its avatar only: the
@@ -251,13 +251,13 @@ export const PickPlatforms: FC<{
                             ) === -1 && 'opacity-40'
                           )}
                           alt={integration.identifier}
-                          width={32}
-                          height={32}
+                          width={44}
+                          height={44}
                         />
                         <PlatformIcon
                           identifier={integration.identifier}
                           size={20}
-                          className="absolute z-10 -bottom-[5px] -end-[5px]"
+                          className="absolute z-10 -bottom-[4px] -end-[8px]"
                           tileClassName="rounded-full border border-fifth"
                         />
                       </div>
@@ -267,7 +267,7 @@ export const PickPlatforms: FC<{
                       <div
                         onClick={addPlatform(integration)}
                         className={clsx(
-                          'cursor-pointer rounded-[50px] w-[200px] relative h-[40px] flex justify-center items-center bg-fifth filter transition-all duration-500',
+                          'cursor-pointer rounded-[50px] w-[200px] relative h-[48px] flex justify-center items-center bg-fifth filter transition-all duration-500',
                           selectedAccounts.findIndex(
                             (p) => p.id === integration.id
                           ) === -1
@@ -281,13 +281,13 @@ export const PickPlatforms: FC<{
                               src={integration.picture || '/no-picture.jpg'}
                               className="rounded-full"
                               alt={integration.identifier}
-                              width={24}
-                              height={24}
+                              width={32}
+                              height={32}
                             />
                             <PlatformIcon
                               identifier={integration.identifier}
-                              size={15}
-                              className="absolute z-10 -bottom-[5px] -end-[5px]"
+                              size={20}
+                              className="absolute z-10 -bottom-[4px] -end-[8px]"
                               tileClassName="rounded-full border border-fifth"
                             />
                           </div>

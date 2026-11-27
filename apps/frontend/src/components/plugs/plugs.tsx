@@ -153,7 +153,7 @@ export const Plugs = () => {
                       <div className="bg-red-500 w-[15px] h-[15px] rounded-full start-0 -top-[5px] absolute z-[200] text-[10px] flex justify-center items-center">
                         !
                       </div>
-                      <div className="bg-primary/60 w-[36px] h-[36px] start-0 top-0 absolute rounded-full z-[199]" />
+                      <div className="bg-primary/60 w-[44px] h-[44px] start-0 top-0 absolute rounded-full z-[199]" />
                     </div>
                   )}
                   {/* the fade sits on the avatar and name only: the platform
@@ -166,13 +166,13 @@ export const Plugs = () => {
                       fadeClass(integration)
                     )}
                     alt={integration.identifier}
-                    width={36}
-                    height={36}
+                    width={44}
+                    height={44}
                   />
                   <PlatformIcon
                     identifier={integration.identifier}
                     size={20}
-                    className="absolute z-10 bottom-[-5px] -end-[7px]"
+                    className="absolute z-10 -bottom-[4px] -end-[8px]"
                     tileClassName="rounded-[8px] border border-fifth"
                   />
                 </div>

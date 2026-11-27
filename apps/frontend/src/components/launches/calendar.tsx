@@ -1142,7 +1142,7 @@ export const CalendarColumn: FC<{
                     >
                       <div
                         className={clsx(
-                          'relative w-[34px] h-[34px] rounded-[8px] flex justify-center items-center filter transition-all duration-500'
+                          'relative w-[44px] h-[44px] rounded-[8px] flex justify-center items-center filter transition-all duration-500'
                         )}
                       >
                         <SafeImage
@@ -1151,14 +1151,14 @@ export const CalendarColumn: FC<{
                           }
                           className="rounded-[8px] transition-all opacity-30 grayscale group-hover/slot:grayscale-0 group-hover/slot:opacity-100"
                           alt={selectedIntegrations.identifier}
-                          width={32}
-                          height={32}
+                          width={44}
+                          height={44}
                         />
                         <PlatformIcon
                           identifier={selectedIntegrations.identifier}
                           size={20}
-                          className="absolute z-10 -bottom-[5px] -end-[5px]"
-                          tileClassName="rounded-[8px] border border-fifth"
+                          className="absolute z-10 -bottom-[4px] -end-[8px]"
+                          tileClassName="rounded-[6px] border border-fifth"
                         />
                       </div>
                     </div>
@@ -1404,19 +1404,19 @@ const CalendarItem: FC<{
       >
         {/* past posts grey out the avatar only: the platform icon keeps its
             brand colours, and sits beside the avatar so a wide icon fits */}
-        <div className="flex items-end min-w-[20px] shrink-0">
+        <div className="relative shrink-0 w-[36px] h-[36px] me-[6px]">
           <img
             className={clsx(
-              'w-[20px] h-[20px] rounded-[8px]',
+              'w-[36px] h-[36px] rounded-full object-cover',
               isBeforeNow && 'grayscale'
             )}
             src={post.integration.picture! || '/no-picture.jpg'}
           />
           <PlatformIcon
             identifier={post.integration?.providerIdentifier}
-            size={12}
-            className="relative z-10 -ms-[6px] -mb-[2px]"
-            tileClassName="rounded-[8px] border border-fifth"
+            size={20}
+            className="absolute z-10 -bottom-[4px] -end-[8px]"
+            tileClassName="rounded-[6px] border border-fifth"
           />
         </div>
         <div
@@ -1723,7 +1723,7 @@ export const CalendarInspector: FC = () => {
         <Fact label={t('channel', 'Channel')}>
           <PlatformIcon
             identifier={post.integration.providerIdentifier}
-            size={16}
+            size={20}
             tileClassName="rounded-[4px]"
           />
           <span className="truncate">{post.integration.name}</span>

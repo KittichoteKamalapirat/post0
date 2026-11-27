@@ -180,18 +180,18 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
                 key={integration.id}
                 className="flex items-center gap-[8px] bg-customColor47/30 rounded-[8px] px-[12px] py-[8px]"
               >
-                <div className="relative w-[28px] h-[28px]">
+                <div className="relative w-[44px] h-[44px] me-[4px]">
                   <SafeImage
                     src={integration.picture}
                     className="rounded-full"
                     alt={integration.identifier}
-                    width={28}
-                    height={28}
+                    width={44}
+                    height={44}
                   />
                   <PlatformIcon
                     identifier={integration.identifier}
-                    size={14}
-                    className="absolute -bottom-[3px] -end-[3px]"
+                    size={20}
+                    className="absolute -bottom-[4px] -end-[8px]"
                     tileClassName="rounded-full border border-fifth"
                   />
                 </div>

@@ -243,7 +243,7 @@ const Tab: FC<{ id: string; on: boolean; onClick: () => void }> = ({
     >
       <PlatformIcon
         identifier={channel.integration.identifier}
-        size={14}
+        size={20}
         tileClassName="rounded-[4px]"
       />
       {channel.brief.format}
