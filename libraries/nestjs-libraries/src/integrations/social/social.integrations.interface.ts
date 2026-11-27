@@ -260,6 +260,12 @@ export interface SocialProvider
     accessToken: string,
     data: any
   ): Promise<FetchPageInformationResult>;
+  // Current name and avatar of a connected channel, used to keep stored
+  // channel data fresh (YouTube API policy: refresh at least every 30 days)
+  channelInformation?(
+    accessToken: string,
+    internalId: string
+  ): Promise<{ name: string; picture: string }>;
   readPublishedPost?(
     accessToken: string,
     postId: string
