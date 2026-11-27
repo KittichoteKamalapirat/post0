@@ -410,6 +410,14 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
+  async channelInformation(accessToken: string, internalId: string) {
+    const information = await this.fetchPageInformation(accessToken, {
+      id: internalId,
+    });
+
+    return { name: information.name, picture: information.picture };
+  }
+
   async reConnect(
     id: string,
     requiredId: string,

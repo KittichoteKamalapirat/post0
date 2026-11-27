@@ -1,11 +1,11 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import {
   AddProviderButton,
   CustomVariables,
 } from '@post0/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
-import SafeImage from '@post0/react/helpers/safe.image';
 import { capitalize, groupBy, orderBy } from 'lodash';
 import { CalendarWeekProvider } from '@post0/frontend/components/launches/calendar.context';
 import { Filters } from '@post0/frontend/components/launches/filters';
@@ -374,12 +374,8 @@ export const MenuComponent: FC<
         integration.refreshNeeded && 'cursor-pointer'
       )}
     >
-      <div
-        className={clsx(
-          'relative gap-[6px] flex justify-center items-center',
-          integration.disabled && 'opacity-50'
-        )}
-      >
+      {/* a paused channel fades its avatar and name, never the platform icon */}
+      <div className="relative gap-[6px] flex justify-center items-center">
         <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
           <SVGLine />
         </div>
@@ -401,26 +397,20 @@ export const MenuComponent: FC<
         <ImageWithFallback
           fallbackSrc={'/no-picture.jpg'}
           src={integration.picture || '/no-picture.jpg'}
-          className="rounded-[8px] min-w-[36px] min-h-[36px]"
+          className={clsx(
+            'rounded-[8px] min-w-[36px] min-h-[36px]',
+            integration.disabled && 'opacity-50'
+          )}
           alt={integration.identifier}
           width={36}
           height={36}
         />
-        {integration.identifier === 'youtube' ? (
-          <img
-            src="/icons/platforms/youtube.svg"
-            className="absolute z-10 bottom-[5px] -end-[5px]"
-            width={20}
-          />
-        ) : (
-          <SafeImage
-            src={`/icons/platforms/${integration.identifier}.png`}
-            className="rounded-[8px] absolute z-10 bottom-[5px] -end-[5px] border border-fifth"
-            alt={integration.identifier}
-            width={18.41}
-            height={18.41}
-          />
-        )}
+        <PlatformIcon
+          identifier={integration.identifier}
+          size={18.41}
+          className="absolute z-10 bottom-[5px] -end-[5px]"
+          tileClassName="rounded-[8px] border border-fifth"
+        />
       </div>
       <div
         // @ts-ignore

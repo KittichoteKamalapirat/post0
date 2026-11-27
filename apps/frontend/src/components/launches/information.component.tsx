@@ -1,10 +1,10 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, { FC, Fragment, useCallback, useMemo } from 'react';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import clsx from 'clsx';
-import SafeImage from '@post0/react/helpers/safe.image';
 import { capitalize } from 'lodash';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { hasLinks } from '@post0/helpers/utils/strip.links';
@@ -264,12 +264,10 @@ export const InformationComponent: FC<{
               {selectedIntegrations.map((p, index) => (
                 <Fragment key={p.integration.id}>
                   <div>
-                    <SafeImage
-                      src={`/icons/platforms/${p.integration.identifier}.png`}
-                      alt={p.integration.name}
-                      className="rounded-[4px] w-[16px] h-[16px] min-w-[16px] min-h-[16px]"
-                      width={16}
-                      height={16}
+                    <PlatformIcon
+                      identifier={p.integration.identifier}
+                      size={16}
+                      tileClassName="rounded-[4px] w-[16px] h-[16px] min-w-[16px] min-h-[16px]"
                     />
                   </div>
                   <div

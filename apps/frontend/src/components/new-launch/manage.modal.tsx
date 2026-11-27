@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
   ReactNode,
@@ -192,10 +193,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     return (
       <div className="flex items-center gap-[10px]">
         <div className="relative mobile:hidden">
-          <img
-            src={`/icons/platforms/${currentIntegration.identifier}.png`}
-            className="w-[20px] h-[20px] rounded-[4px]"
-            alt={currentIntegration.identifier}
+          <PlatformIcon
+            identifier={currentIntegration.identifier}
+            size={20}
+            tileClassName="w-[20px] h-[20px] rounded-[4px]"
           />
           <SettingsIcon
             size={15}

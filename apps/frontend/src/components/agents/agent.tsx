@@ -14,7 +14,7 @@ import useSWR from 'swr';
 import { orderBy } from 'lodash';
 import { SVGLine } from '@post0/frontend/components/launches/launches.component';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
-import SafeImage from '@post0/react/helpers/safe.image';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useWaitForClass } from '@post0/helpers/utils/use.wait.for.class';
 import { MultiMediaComponent } from '@post0/frontend/components/media/media.component';
@@ -104,6 +104,11 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
     );
   }, [data]);
 
+  const fadeClass = (integration: (typeof sortedIntegrations)[number]) =>
+    !selected.some((p) => p.id === integration.id)
+      ? 'opacity-20 group-hover/profile:opacity-100'
+      : integration.disabled && 'opacity-50';
+
   return (
     <div
       className={clsx(
@@ -147,14 +152,12 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
               onClick={setIntegration(integration)}
               key={integration.id}
               className={clsx(
-                'flex gap-[12px] items-center group/profile justify-center hover:bg-boxHover rounded-e-[8px] hover:opacity-100 cursor-pointer mobile:shrink-0',
-                !selected.some((p) => p.id === integration.id) && 'opacity-20'
+                'flex gap-[12px] items-center group/profile justify-center hover:bg-boxHover rounded-e-[8px] cursor-pointer mobile:shrink-0'
               )}
             >
               <div
                 className={clsx(
-                  'relative rounded-full flex justify-center items-center gap-[6px]',
-                  integration.disabled && 'opacity-50'
+                  'relative rounded-full flex justify-center items-center gap-[6px]'
                 )}
               >
                 {(integration.inBetweenSteps || integration.refreshNeeded) && (
@@ -168,26 +171,30 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
                 <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
                   <SVGLine />
                 </div>
+                {/* the fade sits on the avatar and name only: the platform
+                    icon keeps its brand colours */}
                 <ImageWithFallback
                   fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
                   src={integration.picture}
-                  className="rounded-[8px]"
+                  className={clsx(
+                    'rounded-[8px] transition-opacity',
+                    fadeClass(integration)
+                  )}
                   alt={integration.identifier}
                   width={36}
                   height={36}
                 />
-                <SafeImage
-                  src={`/icons/platforms/${integration.identifier}.png`}
-                  className="rounded-[8px] absolute z-10 bottom-[5px] -end-[5px] border border-fifth"
-                  alt={integration.identifier}
-                  width={18.41}
-                  height={18.41}
+                <PlatformIcon
+                  identifier={integration.identifier}
+                  size={20}
+                  className="absolute z-10 bottom-[3px] -end-[7px]"
+                  tileClassName="rounded-[8px] border border-fifth"
                 />
               </div>
               <div
                 className={clsx(
-                  'flex-1 whitespace-nowrap text-ellipsis overflow-hidden group-[.sidebar]:hidden mobile:hidden',
-                  integration.disabled && 'opacity-50'
+                  'flex-1 whitespace-nowrap text-ellipsis overflow-hidden group-[.sidebar]:hidden mobile:hidden transition-opacity',
+                  fadeClass(integration)
                 )}
               >
                 {integration.name}

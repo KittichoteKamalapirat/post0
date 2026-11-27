@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
   forwardRef,
@@ -360,12 +361,11 @@ export const withProvider = function <T extends object>(params: {
                           className="min-w-[42px] min-h-[42px] w-[42px] h-[42px] rounded-full"
                           src={selectedIntegration?.integration.picture}
                         />
-                        <SafeImage
-                          alt={selectedIntegration?.integration.identifier}
-                          width={16}
-                          height={16}
-                          className="rounded-[16px] min-w-[16px] min-h-[16px] w-[16px] h-[16px] absolute bottom-0 end-0"
-                          src={`/icons/platforms/${selectedIntegration?.integration.identifier}.png`}
+                        <PlatformIcon
+                          identifier={selectedIntegration?.integration.identifier!}
+                          size={16}
+                          className="absolute bottom-0 end-0"
+                          tileClassName="rounded-[16px] min-w-[16px] min-h-[16px] w-[16px] h-[16px]"
                         />
                       </div>
                       <div className="text-[20px]">

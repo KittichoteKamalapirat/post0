@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { FC, useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { hasExtension } from '@post0/helpers/utils/has.extension';
@@ -169,11 +170,10 @@ export const MediaCompatibilitySummary: FC<{
                   : 'border-newColColor bg-newBgColorInner'
               )}
             >
-              <img
-                aria-hidden="true"
-                alt=""
-                className="h-[13px] w-[13px] rounded-full"
-                src={`/icons/platforms/${integration.identifier}.png`}
+              <PlatformIcon
+                identifier={integration.identifier}
+                size={13}
+                tileClassName="rounded-full"
               />
               <span className="font-[600]">
                 {integration.display || integration.identifier}

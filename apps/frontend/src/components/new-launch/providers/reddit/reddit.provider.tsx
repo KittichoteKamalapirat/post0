@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { FC, useCallback } from 'react';
 import {
   PostComment,
@@ -127,12 +128,11 @@ const RedditPreview: FC = (props) => {
                         alt="x"
                         className="rounded-full w-full h-full relative z-[2]"
                       />
-                      <SafeImage
-                        width={24}
-                        height={24}
-                        src={`/icons/platforms/${integration?.identifier!}.png`}
-                        alt="x"
-                        className="rounded-full absolute -end-[5px] -bottom-[5px] z-[2]"
+                      <PlatformIcon
+                        identifier={integration?.identifier!}
+                        size={24}
+                        className="absolute -end-[5px] -bottom-[5px] z-[2]"
+                        tileClassName="rounded-full"
                       />
                     </div>
                     <div className="flex-1 flex flex-col leading-[16px] w-full pe-[64px] pb-[8px] rounded-[8px]">
