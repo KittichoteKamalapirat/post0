@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, { FC, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useShallow } from 'zustand/react/shallow';
@@ -240,10 +241,10 @@ const Tab: FC<{ id: string; on: boolean; onClick: () => void }> = ({
           : 'text-post0-muted hover:text-post0-ink'
       )}
     >
-      <img
-        src={`/icons/platforms/${channel.integration.identifier}.png`}
-        className="w-[14px] h-[14px] rounded-[4px]"
-        alt=""
+      <PlatformIcon
+        identifier={channel.integration.identifier}
+        size={14}
+        tileClassName="rounded-[4px]"
       />
       {channel.brief.format}
     </button>

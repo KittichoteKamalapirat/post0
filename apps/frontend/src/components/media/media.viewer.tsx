@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
   useCallback,
@@ -543,10 +544,10 @@ export const MediaViewer: FC<{
                       : 'bg-white/[0.08]'
                   )}
                 >
-                  <img
-                    src={`/icons/platforms/${p.integration.identifier}.png`}
-                    className="w-[24px] h-[24px] rounded-full"
-                    alt=""
+                  <PlatformIcon
+                    identifier={p.integration.identifier}
+                    size={24}
+                    tileClassName="rounded-full"
                   />
                   <span className="max-w-[120px] truncate">
                     {p.integration.name}

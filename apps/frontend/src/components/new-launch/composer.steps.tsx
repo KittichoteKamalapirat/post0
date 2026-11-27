@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
   ReactNode,
@@ -600,13 +601,18 @@ const Avatar: FC<{
     <div
       className={clsx(
         'relative w-[52px] h-[52px] rounded-full flex items-center justify-center bg-post0-fill transition-all',
-        on ? 'shadow-[0_0_0_2px_var(--post0-ink)]' : 'grayscale opacity-[0.55]'
+        on && 'shadow-[0_0_0_2px_var(--post0-ink)]'
       )}
     >
+      {/* an unpicked channel greys its avatar only: the platform badge keeps
+          its brand colours */}
       <ImageWithFallback
         fallbackSrc="/no-picture.jpg"
         src={integration.picture || '/no-picture.jpg'}
-        className="rounded-full w-[44px] h-[44px] object-cover"
+        className={clsx(
+          'rounded-full w-[44px] h-[44px] object-cover transition-all',
+          !on && 'grayscale opacity-[0.55]'
+        )}
         alt={integration.name}
         width={44}
         height={44}
@@ -756,10 +762,10 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
             : 'hover:bg-post0-hover group-last/row:rounded-b-[19px]'
         )}
       >
-        <img
-          src={`/icons/platforms/${integration.identifier}.png`}
-          className="w-[22px] h-[22px] rounded-[6px]"
-          alt=""
+        <PlatformIcon
+          identifier={integration.identifier}
+          size={22}
+          tileClassName="rounded-[6px]"
         />
         <div className="min-w-0">
           <b className="block font-[600] text-[13.5px] truncate">

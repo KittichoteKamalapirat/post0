@@ -1,5 +1,6 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import useSWR from 'swr';
@@ -166,14 +167,15 @@ const ChannelRow: FC<{
 
   return (
     <div className="min-h-[63px] px-[18px] py-[10px] flex items-center gap-[16px] mobile:flex-wrap mobile:gap-y-[8px] text-[13px]">
-      <img
-        src={`/icons/platforms/${integration.identifier}.png`}
-        className={clsx(
-          'w-[36px] h-[36px] rounded-[10px] shrink-0',
-          integration.disabled && 'opacity-50'
-        )}
-        alt=""
-      />
+      {/* a paused channel's icon keeps its brand colours: the Paused label
+          already says it */}
+      <div className="w-[36px] flex justify-center shrink-0">
+        <PlatformIcon
+          identifier={integration.identifier}
+          size={36}
+          tileClassName="rounded-[10px]"
+        />
+      </div>
       <div className="w-[220px] min-w-0 mobile:flex-1">
         <div className="text-[14px] font-[600] truncate">
           {integration.name}

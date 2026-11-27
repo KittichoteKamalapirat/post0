@@ -1,11 +1,11 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import useSWR from 'swr';
 import { useCallback, useMemo, useState } from 'react';
 import { capitalize, orderBy } from 'lodash';
 import clsx from 'clsx';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
-import SafeImage from '@post0/react/helpers/safe.image';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { Select } from '@post0/react/form/select';
 import { Button } from '@post0/react/form/button';
@@ -163,12 +163,11 @@ export const Plugs = () => {
                     width={36}
                     height={36}
                   />
-                  <SafeImage
-                    src={`/icons/platforms/${integration.identifier}.png`}
-                    className="rounded-[8px] absolute z-10 bottom-[-5px] -end-[5px] border border-fifth"
-                    alt={integration.identifier}
-                    width={18.41}
-                    height={18.41}
+                  <PlatformIcon
+                    identifier={integration.identifier}
+                    size={20}
+                    className="absolute z-10 bottom-[-5px] -end-[7px]"
+                    tileClassName="rounded-[8px] border border-fifth"
                   />
                 </div>
                 <div

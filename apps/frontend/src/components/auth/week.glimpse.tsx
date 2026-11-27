@@ -1,4 +1,5 @@
 import { FC } from 'react';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 
@@ -64,10 +65,11 @@ export const WeekGlimpse: FC<{ title: string; className?: string }> = ({
                       className="absolute inset-0 w-full h-full object-cover"
                       alt=""
                     />
-                    <img
-                      src={`/icons/platforms/${post.platform}.png`}
-                      className="absolute top-[6px] start-[6px] w-[14px] h-[14px] rounded-[4px] shadow-[0_0_0_1.5px_white]"
-                      alt=""
+                    <PlatformIcon
+                      identifier={post.platform}
+                      size={14}
+                      className="absolute top-[6px] start-[6px]"
+                      tileClassName="rounded-[4px] shadow-[0_0_0_1.5px_white]"
                     />
                   </div>
                 ))
