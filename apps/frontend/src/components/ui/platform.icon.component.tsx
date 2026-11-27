@@ -7,6 +7,12 @@ import clsx from 'clsx';
 // unaltered: no crop, border, tint or fade, and never shorter than the
 // minimum height. Every other platform uses its square tile from
 // /icons/platforms/<identifier>.png.
+//
+// YouTube: required by the YouTube API Services branding rules (III.F.2a,
+// "never smaller than 20dp"). Google flagged Post0 for this in its Nov 2026
+// API audit, and breaking it can cost us YouTube API access. Do not lower
+// minHeight, swap the svg, or render the YouTube icon any other way. If it
+// looks too big next to an avatar, make the avatar bigger instead.
 const officialIcons: Record<
   string,
   { src: string; minHeight: number; aspectRatio: number }

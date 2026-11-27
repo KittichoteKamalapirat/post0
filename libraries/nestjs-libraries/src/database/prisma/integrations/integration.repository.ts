@@ -10,6 +10,8 @@ import { PlugDto } from '@post0/nestjs-libraries/dtos/plugs/plug.dto';
 
 // What a disconnected channel keeps: its ids (so reconnecting restores it and
 // its post history) and settings. Tokens and channel details are erased.
+// Required by the YouTube API Services data rules (III.E.4): don't keep tokens,
+// names or avatars of disconnected channels. See channelInformationWorkflow.
 const erasedChannelData: Prisma.IntegrationUpdateInput = {
   name: 'Disconnected channel',
   customName: null,
