@@ -3,6 +3,9 @@
 import { FC, ReactNode, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { usePathname } from 'next/navigation';
+import { useClickOutside } from '@mantine/hooks';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useLogout } from '@post0/frontend/components/layout/logout.component';
 import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
 import { useVisibleMenu } from '@post0/frontend/components/layout/top.menu';
 import { useUser } from '@post0/frontend/components/layout/user.context';
@@ -42,25 +45,134 @@ const Utility: FC<{ children: ReactNode }> = ({ children }) => (
   </div>
 );
 
+// The account row at the foot of the sidebar opens a menu above it with
+// the person's email, Settings and Log out.
 const Me: FC = () => {
   const user = useUser();
+  const t = useT();
+  const logout = useLogout();
+  const [open, setOpen] = useState(false);
+  const ref = useClickOutside(() => setOpen(false));
+  const pathname = usePathname();
   const name = user?.name || user?.email || '';
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
   return (
-    <div className="mt-auto flex items-center gap-[10px] p-[10px]">
-      <div className="w-[28px] h-[28px] shrink-0 rounded-full bg-post0-fill-strong text-post0-ink flex items-center justify-center text-[12px] font-[600] uppercase">
-        {name.slice(0, 1)}
-      </div>
-      <div className="min-w-0 text-[14px] leading-[1.25]">
-        <div className="truncate">{name}</div>
-        {user?.name && user?.email && (
-          <div className="truncate text-[12px] text-post0-muted">
-            {user.email}
+    <div ref={ref} className="relative mt-auto pt-[8px]">
+      {open && (
+        <div
+          role="menu"
+          className="absolute z-[20] bottom-[calc(100%+4px)] start-0 end-0 bg-white border border-post0-line rounded-[12px] p-[4px] flex flex-col shadow-[0_8px_24px_rgba(36,43,46,0.12)]"
+        >
+          <div className="px-[10px] pt-[8px] pb-[10px] mb-[4px] border-b border-post0-hair text-[13px] leading-[1.3]">
+            <div className="truncate font-[600]">{name}</div>
+            {user?.email && user.email !== name && (
+              <div className="truncate text-[12px] text-post0-muted">
+                {user.email}
+              </div>
+            )}
           </div>
+          <ListRow
+            icon={<SettingsIcon />}
+            label={t('settings', 'Settings')}
+            href="/settings"
+          />
+          <div className="h-px bg-post0-hair my-[4px]" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              logout();
+            }}
+            className="w-full h-[32px] flex items-center gap-[10px] px-[10px] rounded-[8px] text-[14px] text-start text-post0-accent hover:bg-post0-hover outline-none focus-visible:ring-2 focus-visible:ring-post0-ink [&_svg]:w-[16px] [&_svg]:h-[16px]"
+          >
+            <span className="w-[18px] h-[18px] shrink-0 flex items-center justify-center">
+              <LogoutIcon />
+            </span>
+            {t('logout', 'Log out')}
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={clsx(
+          'w-full flex items-center gap-[10px] p-[10px] rounded-[10px] text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink',
+          open ? 'bg-post0-fill' : 'hover:bg-post0-fill'
         )}
-      </div>
+      >
+        <div className="w-[28px] h-[28px] shrink-0 rounded-full bg-post0-fill-strong text-post0-ink flex items-center justify-center text-[12px] font-[600] uppercase">
+          {name.slice(0, 1)}
+        </div>
+        <div className="flex-1 min-w-0 text-[14px] leading-[1.25]">
+          <div className="truncate">{name}</div>
+          {user?.name && user?.email && (
+            <div className="truncate text-[12px] text-post0-muted">
+              {user.email}
+            </div>
+          )}
+        </div>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          className="shrink-0 text-post0-muted"
+        >
+          <path
+            d="M8 10L12 6L16 10M8 14L12 18L16 14"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
     </div>
   );
 };
+
+const SettingsIcon: FC = () => (
+  <svg viewBox="0 0 24 24" fill="none">
+    <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
+    <path
+      d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+      stroke="currentColor"
+      strokeWidth="1.7"
+    />
+  </svg>
+);
+
+const LogoutIcon: FC = () => (
+  <svg viewBox="0 0 24 24" fill="none">
+    <path
+      d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
   const pathname = usePathname();
