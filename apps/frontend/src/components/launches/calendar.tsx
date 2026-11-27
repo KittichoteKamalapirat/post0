@@ -1157,7 +1157,7 @@ export const CalendarColumn: FC<{
                     >
                       <div
                         className={clsx(
-                          'relative w-[34px] h-[34px] rounded-[8px] flex justify-center items-center filter transition-all duration-500'
+                          'relative w-[44px] h-[44px] rounded-[8px] flex justify-center items-center filter transition-all duration-500'
                         )}
                       >
                         <SafeImage
@@ -1166,15 +1166,15 @@ export const CalendarColumn: FC<{
                           }
                           className="rounded-[8px] opacity-30 grayscale transition-all duration-500 group-hover/slot:grayscale-0 group-hover/slot:opacity-100"
                           alt={selectedIntegrations.identifier}
-                          width={32}
-                          height={32}
+                          width={44}
+                          height={44}
                         />
                         {/* the hint fades the avatars only, the platform icon stays unaltered */}
                         <PlatformIcon
                           identifier={selectedIntegrations.identifier}
                           size={20}
-                          className="absolute z-10 -bottom-[5px] -end-[5px]"
-                          tileClassName="rounded-[8px] border border-fifth"
+                          className="absolute z-10 -bottom-[4px] -end-[8px]"
+                          tileClassName="rounded-[6px] border border-fifth"
                         />
                       </div>
                     </div>
@@ -1419,18 +1419,19 @@ const CalendarItem: FC<{
         )}
       >
         {/* a past post greys its avatar, the platform icon stays unaltered */}
-        <div className="flex items-start gap-[2px] shrink-0">
+        <div className="relative shrink-0 w-[36px] h-[36px] me-[6px]">
           <img
             className={clsx(
-              'w-[20px] h-[20px] rounded-[8px]',
+              'w-[36px] h-[36px] rounded-[8px]',
               isBeforeNow && 'grayscale'
             )}
             src={post.integration.picture! || '/no-picture.jpg'}
           />
           <PlatformIcon
             identifier={post.integration?.providerIdentifier}
-            size={12}
-            tileClassName="w-[12px] h-[12px] rounded-[8px] border border-fifth mt-[8px]"
+            size={20}
+            className="absolute z-10 -bottom-[4px] -end-[8px]"
+            tileClassName="rounded-[6px] border border-fifth"
           />
         </div>
         <div

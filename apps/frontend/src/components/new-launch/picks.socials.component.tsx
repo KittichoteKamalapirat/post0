@@ -14,9 +14,9 @@ const PlatformBadge: FC<{ integration: Integrations }> = ({ integration }) => {
   return (
     <PlatformIcon
       identifier={integration.identifier}
-      size={16}
-      className="absolute z-10 bottom-0 -end-[5px]"
-      tileClassName="rounded-[4px] min-w-[16px] min-h-[16px]"
+      size={20}
+      className="absolute z-10 -bottom-[4px] -end-[8px]"
+      tileClassName="rounded-[6px] border border-fifth"
     />
   );
 };
@@ -36,10 +36,10 @@ export const IntegrationListRow: FC<{
         <ImageWithFallback
           fallbackSrc="/no-picture.jpg"
           src={integration.picture || '/no-picture.jpg'}
-          className="rounded-[8px] min-w-[40px] min-h-[40px]"
+          className="rounded-[8px] min-w-[44px] min-h-[44px]"
           alt={integration.identifier}
-          width={40}
-          height={40}
+          width={44}
+          height={44}
         />
         <PlatformBadge integration={integration} />
       </div>

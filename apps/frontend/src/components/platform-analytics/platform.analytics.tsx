@@ -261,13 +261,13 @@ export const PlatformAnalytics = () => {
                       fadeClass(integration)
                     )}
                     alt={integration.identifier}
-                    width={36}
-                    height={36}
+                    width={44}
+                    height={44}
                   />
                   <PlatformIcon
                     identifier={integration.identifier}
                     size={20}
-                    className="absolute z-10 bottom-[3px] -end-[7px]"
+                    className="absolute z-10 -bottom-[4px] -end-[8px]"
                     tileClassName="rounded-[8px] border border-fifth"
                   />
                 </div>

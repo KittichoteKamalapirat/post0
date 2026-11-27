@@ -363,9 +363,9 @@ export const withProvider = function <T extends object>(params: {
                         />
                         <PlatformIcon
                           identifier={selectedIntegration?.integration.identifier!}
-                          size={16}
-                          className="absolute bottom-0 end-0"
-                          tileClassName="rounded-[16px] min-w-[16px] min-h-[16px] w-[16px] h-[16px]"
+                          size={20}
+                          className="absolute -bottom-[4px] -end-[8px]"
+                          tileClassName="rounded-[6px] border border-fifth"
                         />
                       </div>
                       <div className="text-[20px]">
