@@ -381,7 +381,7 @@ export const MenuComponent: FC<
         </div>
         {(integration.inBetweenSteps || integration.refreshNeeded) && (
           <div
-            className="absolute start-0 top-0 w-[39px] h-[46px] cursor-pointer"
+            className="absolute start-0 top-0 w-[44px] h-[44px] cursor-pointer"
             onClick={
               integration.refreshNeeded
                 ? refreshChannel(integration)
@@ -391,24 +391,24 @@ export const MenuComponent: FC<
             <div className="bg-red-500 w-[15px] h-[15px] rounded-full start-[5px] top-[5px] absolute z-[200] text-[10px] flex justify-center items-center">
               !
             </div>
-            <div className="bg-primary/60 w-[39px] h-[46px] start-0 top-0 absolute rounded-full z-[199]" />
+            <div className="bg-primary/60 w-[44px] h-[44px] start-0 top-0 absolute rounded-[8px] z-[199]" />
           </div>
         )}
         <ImageWithFallback
           fallbackSrc={'/no-picture.jpg'}
           src={integration.picture || '/no-picture.jpg'}
           className={clsx(
-            'rounded-[8px] min-w-[36px] min-h-[36px]',
+            'rounded-[8px] min-w-[44px] min-h-[44px]',
             integration.disabled && 'opacity-50'
           )}
           alt={integration.identifier}
-          width={36}
-          height={36}
+          width={44}
+          height={44}
         />
         <PlatformIcon
           identifier={integration.identifier}
-          size={18.41}
-          className="absolute z-10 bottom-[5px] -end-[5px]"
+          size={20}
+          className="absolute z-10 -bottom-[4px] -end-[8px]"
           tileClassName="rounded-[8px] border border-fifth"
         />
       </div>

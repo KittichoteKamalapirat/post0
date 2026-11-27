@@ -232,7 +232,7 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
                     </div>
                     <PlatformIcon
                       identifier={integration.identifier}
-                      size={14}
+                      size={20}
                       className="ml-auto"
                       tileClassName="rounded-[4px]"
                     />

@@ -132,7 +132,7 @@ export const SelectCurrent: FC = () => {
               }}
               key={integration.id}
               className={clsx(
-                'border mobile:border-[1.5px] cursor-pointer relative flex gap-[8px] w-[40px] h-[40px] mobile:w-[44px] mobile:h-[44px] mobile:shrink-0 rounded-[8px] items-center bg-newBgLineColor mobile:bg-newSettings justify-center',
+                'border mobile:border-[1.5px] cursor-pointer relative flex gap-[8px] w-[56px] h-[56px] mobile:w-[56px] mobile:h-[56px] mobile:shrink-0 rounded-[8px] items-center bg-newBgLineColor mobile:bg-newSettings justify-center',
                 current === integration.id
                   ? 'border-[#FC69FF] text-[#FC69FF]'
                   : 'border-transparent'
@@ -161,10 +161,10 @@ export const SelectCurrent: FC = () => {
               >
                 <SafeImage
                   src={integration.picture || '/no-picture.jpg'}
-                  className="rounded-full min-w-[26px]"
+                  className="rounded-full min-w-[44px]"
                   alt={integration.identifier}
-                  width={26}
-                  height={26}
+                  width={44}
+                  height={44}
                   onError={(e) => {
                     e.currentTarget.src = '/no-picture.jpg';
                     e.currentTarget.srcset = '/no-picture.jpg';
@@ -172,9 +172,9 @@ export const SelectCurrent: FC = () => {
                 />
                 <PlatformIcon
                   identifier={integration.identifier}
-                  size={12}
-                  className="absolute z-10 bottom-[2px] end-[2px]"
-                  tileClassName="min-w-[12px] min-h-[12px] rounded-[3px] !bottom-[6px] !end-[6px]"
+                  size={20}
+                  className="absolute z-10 bottom-0 -end-[4px]"
+                  tileClassName="rounded-[6px] border border-fifth"
                 />
               </div>
             </div>
