@@ -358,21 +358,21 @@ export const MenuComponent: FC<
             fallbackSrc="/no-picture.jpg"
             src={integration.picture || '/no-picture.jpg'}
             className={clsx(
-              'rounded-full w-[32px] h-[32px] object-cover',
+              'rounded-full w-[44px] h-[44px] object-cover',
               integration.disabled && 'opacity-50'
             )}
             alt={integration.name}
-            width={32}
-            height={32}
+            width={44}
+            height={44}
           />
           {/* the ring takes the row's colour so the badge reads as cut out;
               a paused channel fades its avatar and name, never the badge */}
           <PlatformIcon
             identifier={integration.identifier}
-            size={15}
-            className="absolute -bottom-[2px] -end-[6px]"
+            size={20}
+            className="absolute -bottom-[4px] -end-[8px]"
             tileClassName={clsx(
-              'rounded-[4px] ring-2 transition-colors',
+              'rounded-[6px] ring-2 transition-colors',
               active
                 ? 'ring-post0-fill-strong'
                 : 'ring-post0-canvas group-hover/profile:ring-post0-hover'

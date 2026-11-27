@@ -764,7 +764,7 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
       >
         <PlatformIcon
           identifier={integration.identifier}
-          size={22}
+          size={20}
           tileClassName="rounded-[6px]"
         />
         <div className="min-w-0">

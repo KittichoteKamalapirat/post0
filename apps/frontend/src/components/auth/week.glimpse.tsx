@@ -67,7 +67,7 @@ export const WeekGlimpse: FC<{ title: string; className?: string }> = ({
                     />
                     <PlatformIcon
                       identifier={post.platform}
-                      size={14}
+                      size={20}
                       className="absolute top-[6px] start-[6px]"
                       tileClassName="rounded-[4px] shadow-[0_0_0_1.5px_white]"
                     />
