@@ -9,7 +9,7 @@ import {
 // Single source of truth for facts shown on the public Post0 website, in
 // JSON-LD and in /llms.txt. Search engines and AI assistants penalize or
 // repeat contradictions, so change a fact here instead of retyping it on a
-// page. Audience and tone: docs/product/post0-icp.md.
+// page.
 
 export const POST0_SITE = {
   name: CUSTOMER_BRAND_NAME,
@@ -57,7 +57,7 @@ export type Post0Plan = {
   note: string;
 };
 
-// US prices of the App Store subscriptions in docs/product/post0-store-setup.md.
+// US prices of the App Store subscriptions.
 export const POST0_PRO_PLANS: Post0Plan[] = [
   {
     id: 'monthly',

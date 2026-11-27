@@ -22,8 +22,7 @@ import {
 
 export const metadata: Metadata = post0PageMetadata({
   // TikTok review requires the homepage <title> to match the app name exactly.
-  // Once review no longer needs it, change it to the plan in
-  // docs/marketing/seo-aeo-plan.md ("Homepage title constraint").
+  // Once review no longer needs it, switch to a keyword-led title.
   title: 'Post0',
   description: POST0_SITE.description,
   path: '/',
