@@ -61,6 +61,12 @@ export class ThrottlerRealIpGuard extends ThrottlerGuard {
   protected override async getTracker(
     req: Record<string, any>
   ): Promise<string> {
+    // the client can prepend to x-forwarded-for, the proxy sets x-real-ip
+    const clientIp = req.headers?.['x-real-ip'];
+    if (typeof clientIp === 'string' && clientIp) {
+      return clientIp;
+    }
+
     const forwarded = String(req.headers?.['x-forwarded-for'] || '');
     return forwarded.split(',')[0].trim() || req.ip;
   }
