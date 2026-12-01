@@ -205,7 +205,9 @@ export class Post0ChatGptToolsService {
       listPost0Channels: createTool({
         id: 'listPost0Channels',
         description:
-          'List the Instagram, TikTok, and YouTube channels connected to the user’s Post0 account.',
+          variant === 'chatgpt'
+            ? 'List the Instagram, TikTok, and YouTube channels connected to the user’s Post0 account.'
+            : 'List every social channel connected to the user’s Post0 account, such as TikTok, Instagram, YouTube, Facebook, Threads, LinkedIn, X, and Pinterest.',
         mcp: {
           annotations: {
             title: 'List Post0 channels',
@@ -310,7 +312,9 @@ export class Post0ChatGptToolsService {
       createPost0VideoPost: createTool({
         id: 'createPost0VideoPost',
         description:
-          'Create a Post0 video draft, scheduled post, or immediate post for one connected Instagram, TikTok, or YouTube channel. Inspect the channel first and provide its required settings.',
+          variant === 'chatgpt'
+            ? 'Create a Post0 video draft, scheduled post, or immediate post for one connected Instagram, TikTok, or YouTube channel. Inspect the channel first and provide its required settings.'
+            : 'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings.',
         mcp: {
           annotations: {
             title: 'Create Post0 video post',
