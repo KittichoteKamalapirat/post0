@@ -25,7 +25,6 @@ import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useDubClickId } from '@post0/frontend/components/layout/dubAnalytics';
 import useCookie from 'react-use-cookie';
 import { LogoutComponent } from '@post0/frontend/components/layout/logout.component';
-import { DeveloperIconComponent } from '@post0/frontend/components/developer/developer.icon.component';
 import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
 import { InvoicesComponent } from '@post0/frontend/components/layout/invoices.component';
 
@@ -164,7 +163,6 @@ export const FirstBillingComponent = () => {
             <LanguageComponent />
             <div className="w-[1px] h-[20px] bg-blockSeparator" />
             <AttachToFeedbackIcon />
-            <DeveloperIconComponent />
             {/*<NotificationComponent />*/}
             <div className="hover:text-newTextColor">
               {user?.tier.current === 'FREE' && (
