@@ -37,7 +37,6 @@ import { LanguageComponent } from '@post0/frontend/components/layout/language.co
 import NotificationComponent from '@post0/frontend/components/notifications/notification.component';
 import { OrganizationSelector } from '@post0/frontend/components/layout/organization.selector';
 import { InvoicesComponent } from '@post0/frontend/components/layout/invoices.component';
-import { StreakComponent } from '@post0/frontend/components/layout/streak.component';
 import { PreConditionComponent } from '@post0/frontend/components/layout/pre-condition.component';
 import { AttachToFeedbackIcon } from '@post0/frontend/components/new-layout/sentry.feedback.component';
 import { FirstBillingComponent } from '@post0/frontend/components/billing/first.billing.component';
@@ -167,8 +166,6 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                           <Title />
                         </div>
                         <div className="flex gap-[20px] mobile:gap-[14px] mobile:items-center text-textItemBlur">
-                          <StreakComponent />
-                          <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
                           <OrganizationSelector />
                           <InvoicesComponent />
                           <div className="hover:text-newTextColor">

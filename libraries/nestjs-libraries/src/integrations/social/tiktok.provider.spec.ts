@@ -83,6 +83,26 @@ describe('TiktokProvider creator info', () => {
     );
   });
 
+  it('reports can_post false when TikTok says the creator cannot post now', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {},
+          error: {
+            code: 'spam_risk_too_many_posts',
+            message: 'The user has reached the daily post limit.',
+            log_id: 'log-id',
+          },
+        }),
+        { status: 200 }
+      )
+    );
+
+    await expect(
+      new TiktokProvider().creatorInfo('access-token')
+    ).resolves.toEqual({ can_post: false, privacy_level_options: [] });
+  });
+
   it('rejects a non-ok TikTok response', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(
@@ -189,5 +209,65 @@ describe('TiktokProvider authentication', () => {
         message: 'TikTok authorization failed: Authorization code is expired.',
       })
     );
+  });
+});
+
+describe('TiktokProvider publish-time creator check', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const directPost = (privacy_level: string) =>
+    ({
+      id: 'post-id',
+      message: 'caption',
+      media: [{ path: 'https://media.post0.ai/video.mp4' }],
+      settings: {
+        content_posting_method: 'DIRECT_POST',
+        privacy_level,
+      },
+    }) as any;
+
+  const mockCreatorInfo = (body: object) =>
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+
+  it('stops a scheduled post when the creator can no longer post', async () => {
+    mockCreatorInfo({
+      data: {},
+      error: { code: 'spam_risk_too_many_posts', message: '', log_id: 'x' },
+    });
+
+    await expect(
+      new TiktokProvider().postPending(
+        'id',
+        'access-token',
+        [directPost('SELF_ONLY')],
+        {} as any
+      )
+    ).rejects.toMatchObject({
+      message:
+        'TikTok says this account cannot publish another post right now. Please try again later.',
+    });
+  });
+
+  it('stops a scheduled post whose audience is no longer offered', async () => {
+    mockCreatorInfo({
+      data: {
+        creator_nickname: 'Creator',
+        privacy_level_options: ['FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
+      },
+      error: { code: 'ok', message: '', log_id: 'x' },
+    });
+
+    await expect(
+      new TiktokProvider().postPending(
+        'id',
+        'access-token',
+        [directPost('PUBLIC_TO_EVERYONE')],
+        {} as any
+      )
+    ).rejects.toBeInstanceOf(BadBody);
   });
 });
