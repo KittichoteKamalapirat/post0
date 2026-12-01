@@ -38,12 +38,12 @@ export type RemoteMcpClient = keyof typeof remoteMcpClients;
 export type McpClient = (typeof mcpClients)[number];
 export type AnyMcpClient = RemoteMcpClient | McpClient;
 
+// Both use the same URL and the same Post0 tools:
 // oauth: no API key, the client registers itself (DCR) and the user signs in to Post0
-// apikey: the organization API key, as a Bearer header (or inside the URL for remote clients)
+// apikey: the organization API key as a Bearer header, for clients that can set headers
 export type McpAuth = 'oauth' | 'apikey';
 
-export const getMcpOauthUrl = (mcpBase: string) =>
-  `${mcpBase}/mcp-oauth-dynamic`;
+export const getMcpUrl = (mcpBase: string) => `${mcpBase}/mcp-oauth-dynamic`;
 
 export const isRemoteMcpClient = (client: string): client is RemoteMcpClient =>
   client in remoteMcpClients;
@@ -54,79 +54,79 @@ export const getMcpConfig = (
   mcpBase: string,
   apiKey: string
 ): { config: string; hint: string } => {
+  // Remote connectors can't send headers, they always sign in
   if (isRemoteMcpClient(client)) {
     return {
-      config:
-        auth === 'oauth' ? getMcpOauthUrl(mcpBase) : `${mcpBase}/mcp/${apiKey}`,
+      config: getMcpUrl(mcpBase),
       hint: remoteMcpClients[client],
     };
   }
 
-  const oauthUrl = getMcpOauthUrl(mcpBase);
-  const urlBase = `${mcpBase}/mcp`;
+  const url = getMcpUrl(mcpBase);
   const bearer = `Bearer ${apiKey}`;
 
   const json = (obj: object) => JSON.stringify(obj, null, 2);
 
-  if (auth === 'oauth') {
+  // NanoClaw has no headers flag, it signs in like the remote connectors
+  if (auth === 'oauth' || client === 'NanoClaw') {
     switch (client) {
       case 'Claude Code':
         return {
-          config: `claude mcp add post0 --transport http "${oauthUrl}"`,
+          config: `claude mcp add post0 --transport http "${url}"`,
           hint: 'Run this command in your terminal.',
         };
       case 'Cursor':
         return {
-          config: json({ mcpServers: { post0: { url: oauthUrl } } }),
+          config: json({ mcpServers: { post0: { url } } }),
           hint: 'Add to .cursor/mcp.json in your project root.',
         };
       case 'VS Code / Copilot':
         return {
           config: json({
-            servers: { post0: { type: 'http', url: oauthUrl } },
+            servers: { post0: { type: 'http', url: url } },
           }),
           hint: 'Add to .vscode/mcp.json in your project root.',
         };
       case 'Windsurf':
         return {
           config: json({
-            mcpServers: { post0: { serverUrl: oauthUrl } },
+            mcpServers: { post0: { serverUrl: url } },
           }),
           hint: 'Add to ~/.codeium/windsurf/mcp_config.json',
         };
       case 'Amp':
         return {
-          config: `amp mcp add post0 ${oauthUrl}`,
+          config: `amp mcp add post0 ${url}`,
           hint: 'Run this command in your terminal.',
         };
       case 'Codex':
         return {
-          config: `# ~/.codex/config.toml\n\n[mcp_servers.post0]\nurl = "${oauthUrl}"`,
+          config: `# ~/.codex/config.toml\n\n[mcp_servers.post0]\nurl = "${url}"`,
           hint: 'Add to ~/.codex/config.toml, then run: codex mcp login post0',
         };
       case 'Gemini CLI':
         return {
-          config: json({ mcpServers: { post0: { url: oauthUrl } } }),
+          config: json({ mcpServers: { post0: { url } } }),
           hint: 'Add to ~/.gemini/settings.json',
         };
       case 'Warp':
         return {
-          config: json({ post0: { url: oauthUrl } }),
+          config: json({ post0: { url } }),
           hint: 'Settings > MCP Servers > + Add, then paste this config.',
         };
       case 'Hermes':
         return {
-          config: `# ~/.hermes/config.yaml\n\nmcp_servers:\n  post0:\n    url: "${oauthUrl}"\n    auth: oauth`,
+          config: `# ~/.hermes/config.yaml\n\nmcp_servers:\n  post0:\n    url: "${url}"\n    auth: oauth`,
           hint: 'Add to ~/.hermes/config.yaml, then run /reload-mcp in the chat.',
         };
       case 'OpenClaw':
         return {
-          config: `openclaw mcp add post0 --url ${oauthUrl} --transport streamable-http --auth oauth && openclaw mcp login post0`,
+          config: `openclaw mcp add post0 --url ${url} --transport streamable-http --auth oauth && openclaw mcp login post0`,
           hint: 'Run this command in your terminal.',
         };
       case 'NanoClaw':
         return {
-          config: `ncl groups config add-mcp-server --id <group-id> --name post0 --url ${oauthUrl}`,
+          config: `ncl groups config add-mcp-server --id <group-id> --name post0 --url ${url}`,
           hint: 'Run this in your terminal, replace <group-id> with the agent group that should get Post0.',
         };
     }
@@ -135,14 +135,14 @@ export const getMcpConfig = (
   switch (client) {
     case 'Claude Code':
       return {
-        config: `claude mcp add --transport http post0 ${urlBase} --header "Authorization: ${bearer}"`,
+        config: `claude mcp add --transport http post0 ${url} --header "Authorization: ${bearer}"`,
         hint: 'Run this command in your terminal.',
       };
     case 'Cursor':
       return {
         config: json({
           mcpServers: {
-            post0: { url: urlBase, headers: { Authorization: bearer } },
+            post0: { url, headers: { Authorization: bearer } },
           },
         }),
         hint: 'Add to .cursor/mcp.json in your project root.',
@@ -153,7 +153,7 @@ export const getMcpConfig = (
           servers: {
             post0: {
               type: 'http',
-              url: urlBase,
+              url,
               headers: { Authorization: bearer },
             },
           },
@@ -165,7 +165,7 @@ export const getMcpConfig = (
         config: json({
           mcpServers: {
             post0: {
-              serverUrl: urlBase,
+              serverUrl: url,
               headers: { Authorization: bearer },
             },
           },
@@ -176,21 +176,21 @@ export const getMcpConfig = (
       return {
         config: json({
           'amp.mcpServers': {
-            post0: { url: urlBase, headers: { Authorization: bearer } },
+            post0: { url, headers: { Authorization: bearer } },
           },
         }),
         hint: 'Add to your Amp settings.json',
       };
     case 'Codex':
       return {
-        config: `# ~/.codex/config.toml\n\n[mcp_servers.post0]\nurl = "${urlBase}"\nhttp_headers = { "Authorization" = "${bearer}" }`,
+        config: `# ~/.codex/config.toml\n\n[mcp_servers.post0]\nurl = "${url}"\nhttp_headers = { "Authorization" = "${bearer}" }`,
         hint: 'Add to ~/.codex/config.toml',
       };
     case 'Gemini CLI':
       return {
         config: json({
           mcpServers: {
-            post0: { url: urlBase, headers: { Authorization: bearer } },
+            post0: { url, headers: { Authorization: bearer } },
           },
         }),
         hint: 'Add to ~/.gemini/settings.json',
@@ -198,13 +198,13 @@ export const getMcpConfig = (
     case 'Warp':
       return {
         config: json({
-          post0: { url: urlBase, headers: { Authorization: bearer } },
+          post0: { url, headers: { Authorization: bearer } },
         }),
         hint: 'Settings > MCP Servers > + Add, then paste this config.',
       };
     case 'Hermes':
       return {
-        config: `# ~/.hermes/config.yaml\n\nmcp_servers:\n  post0:\n    url: "${urlBase}"\n    headers:\n      Authorization: "${bearer}"`,
+        config: `# ~/.hermes/config.yaml\n\nmcp_servers:\n  post0:\n    url: "${url}"\n    headers:\n      Authorization: "${bearer}"`,
         hint: 'Add to ~/.hermes/config.yaml, then run /reload-mcp in the chat.',
       };
     case 'OpenClaw':
@@ -213,7 +213,7 @@ export const getMcpConfig = (
           mcp: {
             servers: {
               post0: {
-                url: urlBase,
+                url,
                 transport: 'streamable-http',
                 headers: { Authorization: bearer },
               },
@@ -221,12 +221,6 @@ export const getMcpConfig = (
           },
         }),
         hint: 'Add to ~/.openclaw/openclaw.json',
-      };
-    case 'NanoClaw':
-      // No headers flag, the key travels inside the URL like remote clients
-      return {
-        config: `ncl groups config add-mcp-server --id <group-id> --name post0 --url ${mcpBase}/mcp/${apiKey}`,
-        hint: 'Run this in your terminal, replace <group-id> with the agent group that should get Post0.',
       };
   }
 };
@@ -285,7 +279,7 @@ const McpSection = ({
     user.publicApi
   );
 
-  const baseUrl = auth === 'oauth' ? getMcpOauthUrl(mcpBase) : `${mcpBase}/mcp`;
+  const mcpUrl = getMcpUrl(mcpBase);
 
   const maskedConfig =
     revealed || auth === 'oauth'
@@ -309,30 +303,32 @@ const McpSection = ({
         </div>
       </div>
       <div className="p-[20px] mobile:p-[14px] flex flex-col gap-[16px]">
-        <div className="flex flex-col gap-[6px]">
-          <div className="text-[13px] font-[600] text-customColor18">
-            {t('auth_method', 'Authentication')}
+        {!isRemoteMcpClient(activeClient) && (
+          <div className="flex flex-col gap-[6px]">
+            <div className="text-[13px] font-[600] text-customColor18">
+              {t('auth_method', 'Authentication')}
+            </div>
+            <div className="flex flex-wrap gap-[6px]">
+              {(['oauth', 'apikey'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={clsx(
+                    'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
+                    auth === m
+                      ? 'bg-[#612BD3] text-white'
+                      : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                  )}
+                  onClick={() => setAuth(m)}
+                >
+                  {m === 'oauth'
+                    ? t('sign_in_no_api_key', 'Sign in with Post0 (no API key)')
+                    : t('api_key', 'API Key')}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-[6px]">
-            {(['oauth', 'apikey'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={clsx(
-                  'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
-                  auth === m
-                    ? 'bg-[#612BD3] text-white'
-                    : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
-                )}
-                onClick={() => setAuth(m)}
-              >
-                {m === 'oauth'
-                  ? t('sign_in_no_api_key', 'Sign in with Post0 (no API key)')
-                  : t('api_key', 'API Key')}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
         <div className="flex flex-col gap-[6px]">
           <div className="text-[13px] font-[600] text-customColor18">
             {t('mcp_client', 'Client')}
@@ -359,7 +355,7 @@ const McpSection = ({
         <div className="flex flex-col gap-[8px]">
           <div className="text-[12px] text-customColor18 font-[500]">
             {hint}
-            {auth === 'oauth' &&
+            {(auth === 'oauth' || isRemoteMcpClient(activeClient)) &&
               ` ${t(
                 'oauth_sign_in_hint',
                 'Your agent will open a browser window to sign in to Post0.'
@@ -369,7 +365,7 @@ const McpSection = ({
             {maskedConfig}
           </pre>
           <div className="flex flex-wrap gap-[8px]">
-            {auth === 'apikey' && (
+            {auth === 'apikey' && !isRemoteMcpClient(activeClient) && (
               <button
                 type="button"
                 onClick={() => setRevealed(!revealed)}
@@ -403,7 +399,7 @@ const McpSection = ({
             )}
             <CopyButton text={config} label={t('copy', 'Copy')} />
             {!isRemoteMcpClient(activeClient) && (
-              <CopyButton text={baseUrl} label={t('copy_url', 'Copy URL')} />
+              <CopyButton text={mcpUrl} label={t('copy_url', 'Copy URL')} />
             )}
           </div>
         </div>

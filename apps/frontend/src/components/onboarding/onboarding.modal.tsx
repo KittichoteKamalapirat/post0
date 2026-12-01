@@ -16,6 +16,7 @@ import {
   AnyMcpClient,
   CopyButton,
   getMcpConfig,
+  isRemoteMcpClient,
   McpAuth,
   McpClient,
   mcpClients,
@@ -297,6 +298,8 @@ const OnboardingStep2: FC<{ onBack: () => void; onFinish: () => void }> = ({
           '*'.repeat(apiKey.length)
         );
 
+  const remote = agent !== apiTab && isRemoteMcpClient(agent);
+
   const maskedApiKey = revealed ? apiKey : '*'.repeat(apiKey.length);
 
   const apiSection = (
@@ -344,34 +347,36 @@ const OnboardingStep2: FC<{ onBack: () => void; onFinish: () => void }> = ({
         </div>
       </div>
       <div className="p-[20px] flex flex-col gap-[16px] flex-1">
-        <div className="flex flex-col gap-[6px]">
-          <div className="text-[13px] font-[600] text-customColor18">
-            {t('auth_method', 'Authentication')}
+        {!remote && (
+          <div className="flex flex-col gap-[6px]">
+            <div className="text-[13px] font-[600] text-customColor18">
+              {t('auth_method', 'Authentication')}
+            </div>
+            <div className="flex gap-[6px]">
+              {(['oauth', 'apikey'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={clsx(
+                    'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
+                    auth === m
+                      ? 'bg-[#612BD3] text-white'
+                      : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                  )}
+                  onClick={() => setAuth(m)}
+                >
+                  {m === 'oauth'
+                    ? t('sign_in_no_api_key', 'Sign in with Post0 (no API key)')
+                    : t('api_key', 'API Key')}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex gap-[6px]">
-            {(['oauth', 'apikey'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={clsx(
-                  'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
-                  auth === m
-                    ? 'bg-[#612BD3] text-white'
-                    : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
-                )}
-                onClick={() => setAuth(m)}
-              >
-                {m === 'oauth'
-                  ? t('sign_in_no_api_key', 'Sign in with Post0 (no API key)')
-                  : t('api_key', 'API Key')}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
         <div className="flex flex-col gap-[8px]">
           <div className="text-[12px] text-customColor18 font-[500]">
             {hint}
-            {auth === 'oauth' &&
+            {(auth === 'oauth' || remote) &&
               ` ${t(
                 'oauth_sign_in_hint',
                 'Your agent will open a browser window to sign in to Post0.'
@@ -381,7 +386,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onFinish: () => void }> = ({
             {maskedConfig}
           </pre>
           <div className="flex gap-[8px]">
-            {auth === 'apikey' && (
+            {auth === 'apikey' && !remote && (
               <button
                 type="button"
                 onClick={() => setRevealed(!revealed)}
