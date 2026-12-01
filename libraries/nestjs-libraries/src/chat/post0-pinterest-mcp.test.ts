@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Post0ChatGptToolsService } from './post0-chatgpt-tools.service';
+import { Post0McpToolsService } from './post0-mcp-tools.service';
 
 const input = {
   channelId: 'pin-channel',
@@ -36,7 +36,7 @@ async function withPinterestEnabled(run: () => Promise<void>) {
 test('Pinterest MCP image tool creates a draft with the selected board', async () => {
   await withPinterestEnabled(async () => {
     const calls: any[] = [];
-    const service = new Post0ChatGptToolsService(
+    const service = new Post0McpToolsService(
       {
         getIntegrationById: async () => ({
           id: 'pin-channel',
@@ -75,7 +75,7 @@ test('Pinterest MCP image tool creates a draft with the selected board', async (
 });
 
 test('Pinterest MCP tool requires a numeric board and does not accept video tool routing', async () => {
-  const service = new Post0ChatGptToolsService(
+  const service = new Post0McpToolsService(
     {
       getIntegrationById: async () => ({
         id: 'pin-channel',
@@ -120,7 +120,7 @@ test('Pinterest MCP tool requires a numeric board and does not accept video tool
 test('Pinterest MCP video Pin includes the required cover image', async () => {
   await withPinterestEnabled(async () => {
     const calls: any[] = [];
-    const service = new Post0ChatGptToolsService(
+    const service = new Post0McpToolsService(
       {
         getIntegrationById: async () => ({
           id: 'pin-channel',
