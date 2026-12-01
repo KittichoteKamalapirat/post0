@@ -4,7 +4,6 @@ import { ReactNode } from 'react';
 // navigation) stays in the caller and arrives through props.
 
 export interface AppShellUtilities {
-  streak: ReactNode;
   organization: ReactNode;
   invoices: ReactNode;
   language: ReactNode;

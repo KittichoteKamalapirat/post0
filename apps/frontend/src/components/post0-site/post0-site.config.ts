@@ -23,9 +23,6 @@ export const POST0_SITE = {
   // Set to the public App Store URL once the iPhone app is live. While null,
   // pages show no App Store badge and never claim the app can be downloaded.
   appStoreUrl: null as string | null,
-  // Post0 is licensed under the AGPL-3.0, which asks hosted services to offer
-  // their source code to users.
-  sourceCodeUrl: 'https://github.com/KittichoteKamalapirat/post0',
   // Update when any fact on the pricing or FAQ page changes.
   factsCheckedOn: '2026-11-06',
 } as const;
@@ -44,8 +41,7 @@ export const POST0_EXTRA_PLATFORMS = [
 ] as const;
 
 export const POST0_LIMITS = {
-  destinationsPerBatch: 3,
-  accountsPerPlatformPerBatch: 1,
+  destinationsPerBatch: 10,
 } as const;
 
 export type Post0Plan = {
@@ -109,7 +105,7 @@ export const POST0_FAQ: Post0Faq[] = [
   },
   {
     question: 'Can I connect several accounts on the same platform?',
-    answer: `Post0 is built for one creator posting to their own accounts. Each batch goes to one account per platform and up to ${POST0_LIMITS.destinationsPerBatch} destinations. If you run many accounts on the same platform, a tool built for account managers will fit better.`,
+    answer: `Yes. Connect as many accounts as you need, including several on the same platform, and choose which ones each post goes to. A single video batch goes to up to ${POST0_LIMITS.destinationsPerBatch} destinations, with each account used once.`,
   },
   {
     question: 'How much does Post0 cost?',

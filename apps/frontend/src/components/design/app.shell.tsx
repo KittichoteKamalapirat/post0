@@ -37,8 +37,8 @@ const NavRows: FC<{ items: NavItem[]; pathname: string }> = ({
   </>
 );
 
-// A header utility; collapses when the utility renders nothing (streak,
-// invoices and feedback are often empty).
+// A header utility; collapses when the utility renders nothing (invoices
+// and feedback are often empty).
 const Utility: FC<{ children: ReactNode }> = ({ children }) => (
   <div className="empty:hidden relative h-[32px] min-w-[32px] px-[7px] rounded-full bg-white border border-post0-line flex items-center justify-center text-post0-muted hover:text-post0-ink transition-colors [&_svg]:max-w-[18px] [&_svg]:max-h-[18px]">
     {children}
@@ -232,7 +232,6 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
             {title}
           </div>
           <div className="flex items-center gap-[8px]">
-            <Utility>{utilities.streak}</Utility>
             <Utility>{utilities.organization}</Utility>
             <Utility>{utilities.invoices}</Utility>
             <Utility>{utilities.feedback}</Utility>

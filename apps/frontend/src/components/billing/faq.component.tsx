@@ -5,7 +5,6 @@ import clsx from 'clsx';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
-import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import DeleteAccountComponent from '@post0/frontend/components/settings/delete-account.component';
 const useFaqList = () => {
   const user = useUser();
@@ -25,17 +24,6 @@ const useFaqList = () => {
           },
         ]
       : []),
-    {
-      title: t(
-        'faq_can_i_trust_post0',
-        `Can I trust ${CUSTOMER_BRAND_NAME}?`
-      ),
-      description: t(
-        'faq_post0_is_proudly_open_source',
-        `${CUSTOMER_BRAND_NAME} is proudly open-source! We believe in an ethical and transparent culture, meaning that ${CUSTOMER_BRAND_NAME} will live forever. You can check out the entire code or use it for personal projects. To view the open-source repository, <a href="{{url}}" target="_blank" style="text-decoration: underline;">click here</a>.`,
-        { url: POST0_SITE.sourceCodeUrl, interpolation: { escapeValue: false } }
-      ),
-    },
     {
       title: t('faq_what_are_channels', 'What are channels?'),
       description: t(
