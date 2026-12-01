@@ -137,7 +137,7 @@ function isMcpConnectablePlatform(identifier: string): boolean {
 }
 
 @Injectable()
-export class Post0ChatGptToolsService {
+export class Post0McpToolsService {
   constructor(
     private readonly integrationService: IntegrationService,
     private readonly integrationManager: IntegrationManager,

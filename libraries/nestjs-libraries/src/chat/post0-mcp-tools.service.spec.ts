@@ -1,7 +1,7 @@
-import { Post0ChatGptToolsService } from './post0-chatgpt-tools.service';
+import { Post0McpToolsService } from './post0-mcp-tools.service';
 
-describe('Post0ChatGptToolsService', () => {
-  const tools = new Post0ChatGptToolsService(
+describe('Post0McpToolsService', () => {
+  const tools = new Post0McpToolsService(
     null!,
     null!,
     null!,
@@ -57,7 +57,7 @@ describe('Post0ChatGptToolsService', () => {
   });
 
   it('gives non-ChatGPT clients the same tools with a described video link', () => {
-    const publicTools = new Post0ChatGptToolsService(
+    const publicTools = new Post0McpToolsService(
       null!,
       null!,
       null!,
@@ -80,7 +80,7 @@ describe('Post0ChatGptToolsService', () => {
   });
 
   it('describes every connectable channel to public clients, keeping the reviewed ChatGPT wording', () => {
-    const publicTools = new Post0ChatGptToolsService(
+    const publicTools = new Post0McpToolsService(
       null!,
       null!,
       null!,
