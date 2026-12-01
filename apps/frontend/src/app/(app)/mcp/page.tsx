@@ -59,11 +59,7 @@ const SETUP: { client: string; steps: string[]; code?: string }[] = [
       'Add the server below to ~/.cursor/mcp.json (or .cursor/mcp.json in a project).',
       'Open Cursor Settings, then MCP, and choose Connect next to post0 to sign in.',
     ],
-    code: JSON.stringify(
-      { mcpServers: { post0: { url: MCP_URL } } },
-      null,
-      2
-    ),
+    code: JSON.stringify({ mcpServers: { post0: { url: MCP_URL } } }, null, 2),
   },
   {
     client: 'Any other MCP client',
@@ -94,15 +90,26 @@ const TOOLS: { name: string; description: string }[] = [
       'Creates a draft, a scheduled post or an immediate post with one video on one channel (not Pinterest).',
   },
   {
+    name: 'createPost0PhotoPost',
+    description:
+      'Creates a photo post or carousel of up to 35 images, in order, on one channel. On TikTok, the "UPLOAD" posting method sends the slideshow to your TikTok inbox as a draft instead of publishing it.',
+  },
+  {
     name: 'createPost0PinterestPin',
     description:
       'Creates an image or video Pin on a Pinterest board, as a draft, scheduled or right away.',
   },
+  {
+    name: 'createPost0UploadUrl',
+    description:
+      'Gives the assistant a temporary upload link for a file on your computer, so tools like Codex and Claude Code can post local images and videos. The link expires after 3 hours.',
+  },
 ];
 
 const LIMITS = [
-  'Media must be a public https link the assistant can pass to Post0. Files on your computer are not uploaded directly.',
-  'One video per post. Photo carousels are not available through MCP yet.',
+  'Media is a public https link, or a local file the assistant uploads with createPost0UploadUrl. Images are JPEG, PNG or WebP up to 10 MB, and videos are MP4 up to 1 GB.',
+  'A post has one video or up to 35 images.',
+  'The photo and upload tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
   'Channels are connected in the Post0 app, not through MCP.',
   'The assistant can only reach the workspace you signed in to. You can see and revoke connected apps in Settings, Apps.',
 ];
