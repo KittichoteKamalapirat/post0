@@ -5,9 +5,12 @@ import {
 } from './post0-batch.service';
 
 // The real PostsService pulls in the whole posting stack; these tests pass a stub instead.
-jest.mock('@post0/nestjs-libraries/database/prisma/posts/posts.service', () => ({
-  PostsService: class {},
-}));
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/posts/posts.service',
+  () => ({
+    PostsService: class {},
+  })
+);
 
 describe('Post0BatchService.create', () => {
   const video = { id: 'media-1', path: 'https://media.post0.ai/video.mp4' };
@@ -89,10 +92,20 @@ describe('Post0BatchService.create', () => {
       ) as any;
 
     await expect(
-      service.create('org-1', 'user-1', 'idempotency-key-2', many(POST0_MAX_DESTINATIONS_PER_BATCH))
+      service.create(
+        'org-1',
+        'user-1',
+        'idempotency-key-2',
+        many(POST0_MAX_DESTINATIONS_PER_BATCH)
+      )
     ).resolves.toHaveLength(POST0_MAX_DESTINATIONS_PER_BATCH);
     await expect(
-      service.create('org-1', 'user-1', 'idempotency-key-3', many(POST0_MAX_DESTINATIONS_PER_BATCH + 1))
+      service.create(
+        'org-1',
+        'user-1',
+        'idempotency-key-3',
+        many(POST0_MAX_DESTINATIONS_PER_BATCH + 1)
+      )
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(repository.create).toHaveBeenCalledTimes(1);
   });
