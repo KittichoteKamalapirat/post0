@@ -28,6 +28,13 @@ import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator'
 import type { PublicPostFailureCode } from '@post0/nestjs-libraries/integrations/public.post.failure';
 import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 
+// creator_info error codes that mean "the creator can't post right now".
+const TIKTOK_CANNOT_POST_NOW_CODES = [
+  'spam_risk_too_many_posts',
+  'spam_risk_user_banned_from_posting',
+  'reached_active_user_cap',
+];
+
 @Rules(
   [
     'TikTok can have one video or one picture or multiple pictures, it cannot be without an attachment.',
@@ -521,6 +528,16 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       )
     ).json();
 
+    // TikTok answers "this creator can't post right now" with an error code,
+    // not a field, so report it as can_post=false instead of a failed lookup.
+    if (TIKTOK_CANNOT_POST_NOW_CODES.includes(response?.error?.code)) {
+      return {
+        ...response.data,
+        can_post: false,
+        privacy_level_options: response.data?.privacy_level_options || [],
+      };
+    }
+
     if (response?.error?.code && response.error.code !== 'ok') {
       throw new BadBody(
         'tiktok-creator-info',
@@ -538,6 +555,43 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           : true,
       privacy_level_options: response.data?.privacy_level_options || [],
     };
+  }
+
+  // A scheduled post can go out long after it was composed, so ask TikTok
+  // again right before publishing: the creator may have hit the posting cap or
+  // changed account privacy since. A failed lookup does not block the post;
+  // TikTok's own init call still validates it.
+  private async assertCreatorCanStillPost(
+    accessToken: string,
+    settings: TikTokDto
+  ) {
+    let creator: Awaited<ReturnType<TiktokProvider['creatorInfo']>>;
+    try {
+      creator = await this.creatorInfo(accessToken);
+    } catch {
+      return;
+    }
+
+    if (!creator.can_post) {
+      throw new BadBody(
+        'tiktok-cannot-post',
+        JSON.stringify(creator),
+        Buffer.from(JSON.stringify(creator)),
+        'TikTok says this account cannot publish another post right now. Please try again later.'
+      );
+    }
+
+    if (
+      creator.privacy_level_options.length &&
+      !creator.privacy_level_options.includes(settings.privacy_level)
+    ) {
+      throw new BadBody(
+        'tiktok-privacy-option-changed',
+        JSON.stringify(creator),
+        Buffer.from(JSON.stringify(creator)),
+        'The audience chosen for this post is no longer available on this TikTok account. Edit the post and choose who can see it again.'
+      );
+    }
   }
 
   async maxVideoLength(accessToken: string) {
@@ -1020,6 +1074,10 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     const [firstPost] = postDetails;
     const isPhoto = !hasExtension(firstPost?.media?.[0]?.path, 'mp4');
     const videoPath = firstPost?.media?.[0]?.path!;
+
+    if (this.contentPostingMethod(firstPost) === 'DIRECT_POST') {
+      await this.assertCreatorCanStillPost(accessToken, firstPost.settings);
+    }
 
     // For videos we only need the total size up front (HEAD / statSync) so we
     // can init the upload; the bytes themselves are streamed later, never fully

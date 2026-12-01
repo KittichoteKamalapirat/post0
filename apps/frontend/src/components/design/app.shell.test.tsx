@@ -42,7 +42,6 @@ const renderShell = () =>
     <AppShell
       title="Calendar"
       utilities={{
-        streak: null,
         organization: null,
         invoices: null,
         language: null,

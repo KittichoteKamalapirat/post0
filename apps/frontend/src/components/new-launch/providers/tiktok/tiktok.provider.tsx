@@ -114,13 +114,18 @@ const TikTokSettings: FC<{
       .then((data: TikTokCreatorInfo) => {
         if (!active) return;
         if (
-          !data?.creator_nickname ||
-          !Array.isArray(data.privacy_level_options) ||
-          typeof data.can_post !== 'boolean'
+          !Array.isArray(data?.privacy_level_options) ||
+          typeof data.can_post !== 'boolean' ||
+          (data.can_post && !data.creator_nickname)
         ) {
           throw new Error('Invalid TikTok creator information');
         }
-        setCreatorInfo(data);
+        // When TikTok says the creator can't post right now it sends no
+        // profile, so name the account from the connected channel instead.
+        setCreatorInfo({
+          ...data,
+          creator_nickname: data.creator_nickname || integration.name,
+        });
         setIntegrationRuntime(integration.id, {
           videoDuration: {
             status: 'ready',
@@ -175,7 +180,7 @@ const TikTokSettings: FC<{
     if (!hasMedia || !isVideo || !isUploadMode) return null;
     return t(
       'tiktok_restriction_upload_video',
-      'TikTok restriction: For upload-only video, TikTok does not accept a title or message. The content will default to "#Post0" and you can edit it inside the TikTok app before publishing.'
+      'TikTok restriction: For upload-only video, TikTok does not accept a caption from other apps. You add the caption in the TikTok app before publishing.'
     );
   }, [hasMedia, isUploadMode, isVideo, t]);
 
