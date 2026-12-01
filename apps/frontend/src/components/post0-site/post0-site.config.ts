@@ -150,6 +150,7 @@ export const POST0_PUBLIC_PAGES = [
   { path: '/', label: 'Home' },
   { path: '/pricing', label: 'Pricing' },
   { path: '/faq', label: 'FAQ' },
+  { path: '/mcp', label: 'MCP for AI assistants' },
   { path: '/guides', label: 'Guides' },
   { path: '/compare', label: 'Comparisons' },
   { path: '/blog', label: 'Blog' },

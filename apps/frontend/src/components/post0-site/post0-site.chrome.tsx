@@ -75,6 +75,9 @@ export const Post0SiteFooter = () => (
         <Link href="/faq" className="hover:text-[#151515]">
           FAQ
         </Link>
+        <Link href="/mcp" className="hover:text-[#151515]">
+          MCP
+        </Link>
         <Link href="/privacy" className="hover:text-[#151515]">
           Privacy
         </Link>
