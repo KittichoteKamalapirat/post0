@@ -59,11 +59,7 @@ const SETUP: { client: string; steps: string[]; code?: string }[] = [
       'Add the server below to ~/.cursor/mcp.json (or .cursor/mcp.json in a project).',
       'Open Cursor Settings, then MCP, and choose Connect next to post0 to sign in.',
     ],
-    code: JSON.stringify(
-      { mcpServers: { post0: { url: MCP_URL } } },
-      null,
-      2
-    ),
+    code: JSON.stringify({ mcpServers: { post0: { url: MCP_URL } } }, null, 2),
   },
   {
     client: 'Any other MCP client',
