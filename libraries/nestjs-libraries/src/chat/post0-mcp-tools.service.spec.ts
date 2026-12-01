@@ -80,7 +80,7 @@ describe('Post0McpToolsService', () => {
   });
 
   it('describes every connectable channel to public clients, keeping the reviewed ChatGPT wording', () => {
-    const publicTools = new Post0ChatGptToolsService(
+    const publicTools = new Post0McpToolsService(
       null!,
       null!,
       null!,
