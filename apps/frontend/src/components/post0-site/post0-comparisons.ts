@@ -65,7 +65,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       {
         question: 'Can Post0 post to several TikTok accounts like Post Bridge?',
         answer:
-          'You can connect several TikTok accounts to Post0 and choose which one each post goes to. A single Post0 batch goes to one account per platform, while Post Bridge can send one post to several accounts on the same platform at once.',
+          'Yes. You can connect several TikTok accounts to Post0 and send one post to several of them in the same batch, with each account used once.',
       },
     ],
   },

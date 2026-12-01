@@ -41,8 +41,7 @@ export const POST0_EXTRA_PLATFORMS = [
 ] as const;
 
 export const POST0_LIMITS = {
-  destinationsPerBatch: 3,
-  accountsPerPlatformPerBatch: 1,
+  destinationsPerBatch: 10,
 } as const;
 
 export type Post0Plan = {
@@ -106,7 +105,7 @@ export const POST0_FAQ: Post0Faq[] = [
   },
   {
     question: 'Can I connect several accounts on the same platform?',
-    answer: `Yes. Connect as many accounts as you need, including several on the same platform, and choose which ones each post goes to. A single video batch goes to up to ${POST0_LIMITS.destinationsPerBatch} destinations, one account per platform.`,
+    answer: `Yes. Connect as many accounts as you need, including several on the same platform, and choose which ones each post goes to. A single video batch goes to up to ${POST0_LIMITS.destinationsPerBatch} destinations, with each account used once.`,
   },
   {
     question: 'How much does Post0 cost?',
