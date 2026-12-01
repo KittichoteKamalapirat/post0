@@ -36,8 +36,9 @@ const redirectHost = (redirectUri: string) => {
 export class OAuthController {
   constructor(private _oauthService: OAuthService) {}
 
-  // RFC 7591 Dynamic Client Registration for the public MCP endpoint
-  // (/mcp-oauth-dynamic). Rate limited per IP by ThrottlerBehindProxyGuard.
+  // RFC 7591 Dynamic Client Registration for both MCP endpoints
+  // (/mcp-oauth-dynamic and /mcp-oauth-chatgpt). Rate limited per IP by
+  // ThrottlerBehindProxyGuard.
   @Post('/register')
   @HttpCode(201)
   async register(@Body() body: RegisterClientDto) {

@@ -368,7 +368,7 @@ describe('OAuthService dynamic client registration (public MCP URL)', () => {
     );
   });
 
-  it('binds dynamic clients to their registered redirects and the public resource only', async () => {
+  it('binds dynamic clients to their registered redirects and the two MCP resources', async () => {
     const request = {
       redirectUri: claudeCallback,
       codeChallenge: challenge,
@@ -385,10 +385,18 @@ describe('OAuthService dynamic client registration (public MCP URL)', () => {
       service.validateAuthorizationRequest('pcd_client', request)
     ).resolves.toBeDefined();
 
-    await expectOAuthError(
+    // the ChatGPT app registers itself too
+    await expect(
       service.validateAuthorizationRequest('pcd_client', {
         ...request,
         resource: chatGptResource,
+      })
+    ).resolves.toBeDefined();
+
+    await expectOAuthError(
+      service.validateAuthorizationRequest('pcd_client', {
+        ...request,
+        resource: 'https://post0.ai/api/mcp',
       }),
       'Invalid MCP resource'
     );

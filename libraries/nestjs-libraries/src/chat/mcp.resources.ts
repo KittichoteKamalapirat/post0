@@ -4,10 +4,13 @@
  * Each path is its own RFC 9728 protected resource and RFC 8414 path-based
  * issuer, so a token minted for one can never be replayed against another.
  *
- * - /mcp-oauth-chatgpt: the ChatGPT app, which uses a pre-registered client.
+ * - /mcp-oauth-chatgpt: the ChatGPT app (file-attachment tool schema).
  * - /mcp-oauth-dynamic: the public MCP URL for every other client (Claude,
- *   Cursor, VS Code, directories). Clients register themselves through
- *   RFC 7591 Dynamic Client Registration at /oauth/register.
+ *   Cursor, VS Code, directories).
+ *
+ * Clients of both register themselves through RFC 7591 Dynamic Client
+ * Registration at /oauth/register; a client pre-registered for the ChatGPT
+ * app still works there.
  */
 export const CHATGPT_MCP_PATH = '/mcp-oauth-chatgpt';
 export const DYNAMIC_MCP_PATH = '/mcp-oauth-dynamic';
