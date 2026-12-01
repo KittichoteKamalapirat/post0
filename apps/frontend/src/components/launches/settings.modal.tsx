@@ -1,11 +1,11 @@
-import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
+import { TopTitle } from '@post0/frontend/components/launches/helpers/top.title.component';
 import React, { FC, useCallback, useState } from 'react';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
 import { Integration } from '@prisma/client';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { Button } from '@gitroom/react/form/button';
-import { Slider } from '@gitroom/react/form/slider';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { Button } from '@post0/react/form/button';
+import { Slider } from '@post0/react/form/slider';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 export const Element: FC<{
   setting: any;
@@ -23,7 +23,6 @@ export const Element: FC<{
           setValue(!value);
           onChange(!value);
         }}
-        fill={true}
       />
     </div>
   );

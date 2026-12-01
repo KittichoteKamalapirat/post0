@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Post } from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
+import type { Post } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 import { materializeThreadsClosingReply } from './threads-closing-reply';
 
 function post(

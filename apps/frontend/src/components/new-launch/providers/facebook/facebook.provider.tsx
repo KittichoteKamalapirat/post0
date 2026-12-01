@@ -3,18 +3,18 @@
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import {
   FacebookDto,
   FACEBOOK_PRESETS,
-} from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/facebook.dto';
-import { getPresetBackground } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.background';
-import { Input } from '@gitroom/react/form/input';
-import { Select } from '@gitroom/react/form/select';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { FacebookPreview } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.preview';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+} from '@post0/nestjs-libraries/dtos/posts/providers-settings/facebook.dto';
+import { getPresetBackground } from '@post0/frontend/components/new-launch/providers/facebook/facebook.background';
+import { Input } from '@post0/react/form/input';
+import { Select } from '@post0/react/form/select';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { FacebookPreview } from '@post0/frontend/components/new-launch/providers/facebook/facebook.preview';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useEffect } from 'react';
 
 const postType = [
@@ -130,6 +130,26 @@ export default withProvider<FacebookDto>({
   SettingsComponent: FacebookSettings,
   CustomPreviewComponent: FacebookPreview,
   dto: FacebookDto,
+  about: {
+    text: 'Pages you manage, including Reels and Stories.',
+    kinds: ['Video', 'Images', 'Text'],
+  },
+  describe: ({ settings, media }) => {
+    if (settings.post_type === 'story') {
+      return {
+        format: 'Story',
+        caption: "Stories don't show a caption.",
+        captionHidden: true,
+      };
+    }
+    if (media.some((item) => item.video)) {
+      return {
+        format: 'Video',
+        caption: 'Your caption is the video description.',
+      };
+    }
+    return { format: 'Post', caption: 'Your caption is the post.' };
+  },
   maximumCharacters: 63206,
   mediaFit: (media) =>
     media.width / media.height < 0.8

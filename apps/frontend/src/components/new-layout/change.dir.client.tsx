@@ -4,7 +4,7 @@ import dynamicLoad from 'next/dynamic';
 
 const ChangeDirComponent = dynamicLoad(
   () =>
-    import('@gitroom/frontend/components/new-layout/change.dir').then(
+    import('@post0/frontend/components/new-layout/change.dir').then(
       (mod) => mod.ChangeDir
     ),
   {

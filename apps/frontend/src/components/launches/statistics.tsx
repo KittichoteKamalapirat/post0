@@ -1,12 +1,12 @@
 import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { ChartSocial } from '@gitroom/frontend/components/analytics/chart-social';
-import { Select } from '@gitroom/react/form/select';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { MissingReleaseModal } from '@gitroom/frontend/components/launches/missing-release.modal';
-import type { PostPublication } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { ChartSocial } from '@post0/frontend/components/analytics/chart-social';
+import { Select } from '@post0/react/form/select';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
+import { MissingReleaseModal } from '@post0/frontend/components/launches/missing-release.modal';
+import type { PostPublication } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 
 interface AnalyticsData {
   label: string;
@@ -130,7 +130,7 @@ export const StatisticsModal: FC<{
                 href={publishedUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-[8px] bg-[#612bd3] px-[14px] py-[9px] text-[14px] font-medium text-white"
+                className="rounded-[8px] bg-btnPrimary px-[14px] py-[9px] text-[14px] font-medium text-white"
               >
                 {publication.provider === 'facebook'
                   ? t('open_on_facebook', 'Open on Facebook')
@@ -216,12 +216,12 @@ export const StatisticsModal: FC<{
                     const color = colorVariants[index % colorVariants.length];
                     return (
                       <div key={`analytics-${index}`} className="group">
-                        <div className="flex flex-col h-full bg-newTableHeader border border-newTableBorder rounded-[12px] overflow-hidden transition-all duration-200 hover:border-[#612bd3]/50">
+                        <div className="flex flex-col h-full bg-newTableHeader border border-newTableBorder rounded-[12px] overflow-hidden transition-all duration-200 hover:border-post0-ink/50">
                           <div className="flex items-center justify-between px-[16px] pt-[14px] pb-[8px]">
                             <div className="flex items-center gap-[10px]">
                               <div
                                 className={`w-[8px] h-[8px] rounded-full ${
-                                  color === 'purple' ? 'bg-[#612bd3]' : ''
+                                  color === 'purple' ? 'bg-btnPrimary' : ''
                                 } ${color === 'green' ? 'bg-[#32d583]' : ''} ${
                                   color === 'blue' ? 'bg-[#1d9bf0]' : ''
                                 }`}

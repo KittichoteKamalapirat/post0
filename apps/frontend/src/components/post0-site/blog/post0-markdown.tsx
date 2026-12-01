@@ -7,7 +7,7 @@ import {
   P,
   Table,
   UL,
-} from '@gitroom/frontend/components/post0-site/post0-article';
+} from '@post0/frontend/components/post0-site/post0-article';
 
 // Renders the small Markdown subset blog posts are written in, using the same
 // building blocks as the guides:
@@ -98,6 +98,8 @@ export const Post0Markdown = ({ source }: { source: string }) => {
         .filter((l) => !/^\|[\s|:-]+\|$/.test(l))
         .map(cells);
       const [head, ...body] = rows;
+      // A block of only separator rows has no header; skip it, don't crash the page.
+      if (!head) continue;
       blocks.push(
         <Table
           key={key}

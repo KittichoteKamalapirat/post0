@@ -14,9 +14,9 @@ import mime from 'mime-types';
 import { getExtension } from 'mime';
 import { IUploadProvider, UploadedStream } from './upload.interface';
 import axios from 'axios';
-import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
-import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
-import { parseDataUrl } from '@gitroom/nestjs-libraries/upload/data.url';
+import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
+import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { parseDataUrl } from '@post0/nestjs-libraries/upload/data.url';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { fileTypeFromBuffer } = require('file-type');
 
@@ -209,15 +209,25 @@ class CloudflareStorage implements IUploadProvider {
     );
   }
 
-  async signUploadUrl(fileName: string, contentType: string) {
+  async signUploadUrl(
+    fileName: string,
+    contentType: string,
+    contentLength?: number
+  ) {
     return getSignedUrl(
       this._client,
       new PutObjectCommand({
         Bucket: this._bucketName,
         Key: fileName,
         ContentType: contentType,
+        ...(contentLength ? { ContentLength: contentLength } : {}),
       }),
-      { expiresIn: 3 * 3600 }
+      {
+        expiresIn: 3 * 3600,
+        ...(contentLength
+          ? { signableHeaders: new Set(['content-type', 'content-length']) }
+          : {}),
+      }
     );
   }
 

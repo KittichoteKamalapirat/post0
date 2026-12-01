@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
-import { PostActivity } from '@gitroom/orchestrator/activities/post.activity';
-import { getTemporalModule } from '@gitroom/nestjs-libraries/temporal/temporal.module';
-import { DatabaseModule } from '@gitroom/nestjs-libraries/database/prisma/database.module';
-import { AutopostActivity } from '@gitroom/orchestrator/activities/autopost.activity';
-import { EmailActivity } from '@gitroom/orchestrator/activities/email.activity';
-import { IntegrationsActivity } from '@gitroom/orchestrator/activities/integrations.activity';
-import { VideoActivity } from '@gitroom/orchestrator/activities/video.activity';
-import { MediaActivity } from '@gitroom/orchestrator/activities/media.activity';
-import { ClippingActivity } from '@gitroom/orchestrator/activities/clipping.activity';
-import { VideoModule } from '@gitroom/nestjs-libraries/videos/video.module';
-import { HealthController } from '@gitroom/orchestrator/health.controller';
+import { PostActivity } from '@post0/orchestrator/activities/post.activity';
+import { getTemporalModule } from '@post0/nestjs-libraries/temporal/temporal.module';
+import { DatabaseModule } from '@post0/nestjs-libraries/database/prisma/database.module';
+import { AutopostActivity } from '@post0/orchestrator/activities/autopost.activity';
+import { EmailActivity } from '@post0/orchestrator/activities/email.activity';
+import { IntegrationsActivity } from '@post0/orchestrator/activities/integrations.activity';
+import { VideoActivity } from '@post0/orchestrator/activities/video.activity';
+import { MediaActivity } from '@post0/orchestrator/activities/media.activity';
+import { ClippingActivity } from '@post0/orchestrator/activities/clipping.activity';
+import { VideoModule } from '@post0/nestjs-libraries/videos/video.module';
+import { HealthController } from '@post0/orchestrator/health.controller';
 
 const activities = [
   PostActivity,

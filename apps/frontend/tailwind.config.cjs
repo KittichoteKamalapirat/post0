@@ -74,6 +74,23 @@ module.exports = {
         customColor55: 'var(--color-custom55)',
         modalCustom: 'var(--color-modalCustom)',
 
+        post0: {
+          ink: 'var(--post0-ink)',
+          muted: 'var(--post0-muted)',
+          accent: 'var(--post0-accent)',
+          canvas: 'var(--post0-canvas)',
+          line: 'var(--post0-line)',
+          hair: 'var(--post0-hair)',
+          'hair-strong': 'var(--post0-hair-strong)',
+          fill: 'var(--post0-fill)',
+          'fill-strong': 'var(--post0-fill-strong)',
+          tint: 'var(--post0-tint)',
+          hover: 'var(--post0-row-hover)',
+          placeholder: 'var(--post0-placeholder)',
+          chevron: 'var(--post0-chevron)',
+          green: 'var(--post0-green)',
+          amber: 'var(--post0-amber)',
+        },
         newBgColor: 'var(--new-bgColor)',
         newBackdrop: 'var(--new-back-drop)',
         newSep: 'var(--new-sep)',
@@ -116,10 +133,6 @@ module.exports = {
       },
       gridTemplateColumns: {
         13: 'repeat(13, minmax(0, 1fr));',
-      },
-      backgroundImage: {
-        loginBox: 'url(/auth/login-box.png)',
-        loginBg: 'url(/auth/bg-login.png)',
       },
       fontFamily: {
         sans: ['Helvetica Neue'],

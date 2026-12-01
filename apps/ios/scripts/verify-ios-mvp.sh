@@ -2,11 +2,11 @@
 set -euo pipefail
 
 ios_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-project="$ios_root/Postiz.xcodeproj"
-derived_data="$(mktemp -d "${TMPDIR:-/tmp}/postiz-ios-mvp-derived-data.XXXXXX")"
+project="$ios_root/Post0.xcodeproj"
+derived_data="$(mktemp -d "${TMPDIR:-/tmp}/post0-ios-mvp-derived-data.XXXXXX")"
 trap 'rm -rf -- "$derived_data"' EXIT
 
-if ! xcodebuild -quiet -project "$project" -scheme Postiz -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO build; then
+if ! xcodebuild -quiet -project "$project" -scheme Post0 -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO build; then
   echo 'NOT VERIFIED: generic iOS Simulator build failed.' >&2
   exit 1
 fi
@@ -28,8 +28,8 @@ if ! plutil -convert json -o - "$app_plist" | ruby -rjson -e '
     "Google iOS client" => [plist["GIDClientID"], "505093554934-us6sdb18h2ecsr85mn3mfj5hvu2bp4ne.apps.googleusercontent.com"],
     "Google server client" => [plist["GIDServerClientID"], "505093554934-alkd3pekt0ss6lbg7o9s37tff30quhm8.apps.googleusercontent.com"],
     "Google callback scheme" => [schemes.include?(google_scheme) ? google_scheme : nil, google_scheme],
-    "API URL" => [plist["PostizAPIURL"], "https://post0.ai/api"],
-    "frontend URL" => [plist["PostizFrontendURL"], "https://post0.ai"]
+    "API URL" => [plist["Post0APIURL"], "https://post0.ai/api"],
+    "frontend URL" => [plist["Post0FrontendURL"], "https://post0.ai"]
   }
 
   if JSON.generate(plist).include?("$(")
@@ -58,7 +58,7 @@ if [[ -z "$simulator_id" ]]; then
   exit 2
 fi
 
-if ! xcodebuild -quiet -project "$project" -scheme Postiz -destination "platform=iOS Simulator,id=$simulator_id" -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO test; then
+if ! xcodebuild -quiet -project "$project" -scheme Post0 -destination "platform=iOS Simulator,id=$simulator_id" -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO test; then
   echo 'NOT VERIFIED: unit or UI tests failed.' >&2
   exit 1
 fi

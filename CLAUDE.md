@@ -1,4 +1,4 @@
-This project is Postiz, a tool to schedule social media and chat posts to 28+ channels.
+This project is Post0, a tool to schedule social media and chat posts to 28+ channels.
 You can add posts to the calendar, they will be added into a workflow and posted at the right time.
 You can find things like:
 - Schedule posts
@@ -61,6 +61,7 @@ const useCommunity = () => {
 - Use only pnpm.
 - Never use RAW SQL queries, always use Prisma.
 - The system is in production with many users, if you want to change something, you need to be sure that you are not breaking anything for existing users and a migration might be needed
+- Every `schema.prisma` change needs a migration in the same PR: run `pnpm run prisma-migrate-create --name <change>` and review the SQL. Boot runs `prisma migrate deploy`, never `db push`. See docs/architecture/database-migrations.md.
 - Whenever you generate a PR, PR description, or similar, **always** follow the PR Template (.github/PULL_REQUEST_TEMPLATE.md)
 - Every PR description **must** contain a `# QA` section with real, numbered steps a reviewer can follow to verify the change (setup, action, expected result), written so they can be run without asking the author anything. This is not optional and applies to humans and agents alike, including one-line fixes. The section is extracted verbatim and shown on the review board, so:
   - Use the exact heading `# QA` (`# Testing`, `# Test plan`, `# How to test`, `# How to verify`, `# Verification`, `# Steps to test` and `# Manual testing` are also recognised, but prefer `# QA`). The whole heading must match, so something like `## Testing philosophy` is not picked up.
@@ -78,3 +79,4 @@ const useCommunity = () => {
 - Never silently change the meaning or format of a value persisted in an existing DB column; that affects every reader and all historical rows, so ask first. 
 - Never return a raw Prisma row from a model that holds credentials (`Integration`, `User` and similar) in a controller response. Repository writes on those models must use a `select` with only the fields the caller needs (like `setTimes` with `select: { id: true }`), or the controller returns nothing. This applies even where nearby code looks different.
 - Be extra careful with code invoked by webhooks of external systems (Stripe, RevenueCat and other payment providers), including everything they call down the stack (e.g. `SubscriptionService.createOrUpdateSubscription`, `modifySubscription`, `deleteSubscription`). That code must not throw exceptions: never add a `throw`, and wrap any call that can fail (DB, provider API) so a failure is caught and logged instead of propagating. A webhook that throws leaves billing state half-applied for a paying customer.
+- YouTube API compliance (Google audited Post0 in Nov 2026 for project 505093554934; breaking these can cost us YouTube API access): always render platform icons through `PlatformIcon` (apps/frontend/src/components/ui/platform.icon.component.tsx). Never shrink the YouTube icon below 20px tall, crop, recolor, fade or replace it; if it looks too big, enlarge the avatar around it. Don't remove or weaken `channelInformationWorkflow` (refreshes channel details at least every 30 days and erases disconnected channels' data) or the erasure in `deleteChannel`. Don't store YouTube analytics or video statistics in the database. Details: docs/operations/youtube-api-audit-2026-11.md.

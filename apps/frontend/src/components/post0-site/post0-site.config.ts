@@ -4,12 +4,12 @@ import {
   CUSTOMER_CONTACT_EMAIL,
   CUSTOMER_LEGAL_LOCATION,
   CUSTOMER_LEGAL_NAME,
-} from '@gitroom/helpers/configuration/brand.config';
+} from '@post0/helpers/configuration/brand.config';
 
 // Single source of truth for facts shown on the public Post0 website, in
 // JSON-LD and in /llms.txt. Search engines and AI assistants penalize or
 // repeat contradictions, so change a fact here instead of retyping it on a
-// page. Audience and tone: docs/product/post0-icp.md.
+// page.
 
 export const POST0_SITE = {
   name: CUSTOMER_BRAND_NAME,
@@ -41,8 +41,7 @@ export const POST0_EXTRA_PLATFORMS = [
 ] as const;
 
 export const POST0_LIMITS = {
-  destinationsPerBatch: 3,
-  accountsPerPlatformPerBatch: 1,
+  destinationsPerBatch: 10,
 } as const;
 
 export type Post0Plan = {
@@ -54,7 +53,7 @@ export type Post0Plan = {
   note: string;
 };
 
-// US prices of the App Store subscriptions in docs/product/post0-store-setup.md.
+// US prices of the App Store subscriptions.
 export const POST0_PRO_PLANS: Post0Plan[] = [
   {
     id: 'monthly',
@@ -106,7 +105,7 @@ export const POST0_FAQ: Post0Faq[] = [
   },
   {
     question: 'Can I connect several accounts on the same platform?',
-    answer: `Post0 is built for one creator posting to their own accounts. Each batch goes to one account per platform and up to ${POST0_LIMITS.destinationsPerBatch} destinations. If you run many accounts on the same platform, a tool built for account managers will fit better.`,
+    answer: `Yes. Connect as many accounts as you need, including several on the same platform, and choose which ones each post goes to. A single video batch goes to up to ${POST0_LIMITS.destinationsPerBatch} destinations, with each account used once.`,
   },
   {
     question: 'How much does Post0 cost?',
@@ -147,10 +146,12 @@ export const POST0_PUBLIC_PAGES = [
   { path: '/', label: 'Home' },
   { path: '/pricing', label: 'Pricing' },
   { path: '/faq', label: 'FAQ' },
+  { path: '/mcp', label: 'MCP for AI assistants' },
   { path: '/guides', label: 'Guides' },
   { path: '/compare', label: 'Comparisons' },
+  { path: '/cross-post', label: 'Cross-posting guides' },
   { path: '/blog', label: 'Blog' },
-  { path: '/tools/video-spec-checker', label: 'Free video spec checker' },
+  { path: '/tools', label: 'Free tools' },
   { path: '/privacy', label: 'Privacy' },
   { path: '/terms', label: 'Terms' },
 ] as const;

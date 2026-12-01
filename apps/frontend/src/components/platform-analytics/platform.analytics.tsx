@@ -4,19 +4,19 @@ import useSWR from 'swr';
 import { useCallback, useMemo, useState } from 'react';
 import { capitalize, orderBy } from 'lodash';
 import clsx from 'clsx';
-import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import SafeImage from '@gitroom/react/helpers/safe.image';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { RenderAnalytics } from '@gitroom/frontend/components/platform-analytics/render.analytics';
-import { Select } from '@gitroom/react/form/select';
-import { Button } from '@gitroom/react/form/button';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { RenderAnalytics } from '@post0/frontend/components/platform-analytics/render.analytics';
+import { Select } from '@post0/react/form/select';
+import { Button } from '@post0/react/form/button';
 import { useRouter } from 'next/navigation';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useVariables } from '@post0/react/helpers/variable.context';
 import useCookie from 'react-use-cookie';
-import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { SVGLine } from '@post0/frontend/components/launches/launches.component';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 const allowedIntegrations = [
   'facebook',
   'instagram',
@@ -71,6 +71,10 @@ export const PlatformAnalytics = () => {
   const currentIntegration = useMemo(() => {
     return sortedIntegrations[current];
   }, [current, sortedIntegrations]);
+  const fadeClass = (integration: (typeof sortedIntegrations)[number]) =>
+    currentIntegration.id !== integration.id
+      ? 'opacity-20 group-hover/profile:opacity-100'
+      : integration.disabled && 'opacity-50';
   const options = useMemo(() => {
     if (!currentIntegration) {
       return [];
@@ -227,14 +231,12 @@ export const PlatformAnalytics = () => {
                 }}
                 className={clsx(
                   'flex gap-[12px] items-center group/profile justify-center hover:bg-boxHover rounded-e-[8px] mobile:shrink-0',
-                  currentIntegration.id !== integration.id &&
-                    'opacity-20 hover:opacity-100 cursor-pointer'
+                  currentIntegration.id !== integration.id && 'cursor-pointer'
                 )}
               >
                 <div
                   className={clsx(
-                    'relative rounded-full flex justify-center items-center gap-[6px]',
-                    integration.disabled && 'opacity-50'
+                    'relative rounded-full flex justify-center items-center gap-[6px]'
                   )}
                 >
                   {(integration.inBetweenSteps ||
@@ -249,26 +251,30 @@ export const PlatformAnalytics = () => {
                   <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
                     <SVGLine />
                   </div>
+                  {/* the fade sits on the avatar and name only: the platform
+                      icon keeps its brand colours */}
                   <ImageWithFallback
                     fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
                     src={integration.picture}
-                    className="rounded-[8px]"
+                    className={clsx(
+                      'rounded-[8px] transition-opacity',
+                      fadeClass(integration)
+                    )}
                     alt={integration.identifier}
-                    width={36}
-                    height={36}
+                    width={44}
+                    height={44}
                   />
-                  <SafeImage
-                    src={`/icons/platforms/${integration.identifier}.png`}
-                    className="rounded-[8px] absolute z-10 bottom-[5px] -end-[5px] border border-fifth"
-                    alt={integration.identifier}
-                    width={18.41}
-                    height={18.41}
+                  <PlatformIcon
+                    identifier={integration.identifier}
+                    size={20}
+                    className="absolute z-10 -bottom-[4px] -end-[8px]"
+                    tileClassName="rounded-[8px] border border-fifth"
                   />
                 </div>
                 <div
                   className={clsx(
-                    'flex-1 min-w-0 overflow-hidden group-[.sidebar]:hidden mobile:hidden',
-                    integration.disabled && 'opacity-50'
+                    'flex-1 min-w-0 overflow-hidden group-[.sidebar]:hidden mobile:hidden transition-opacity',
+                    fadeClass(integration)
                   )}
                 >
                   <div className="whitespace-nowrap text-ellipsis overflow-hidden">

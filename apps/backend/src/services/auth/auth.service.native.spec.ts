@@ -1,8 +1,8 @@
 import { Provider } from '@prisma/client';
-import { AuthService as TokenService } from '@gitroom/helpers/auth/auth.service';
+import { AuthService as TokenService } from '@post0/helpers/auth/auth.service';
 import { AuthService } from './auth.service';
-import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
-import { AUTH_IDENTITY_NAMESPACES } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+import { NewsletterService } from '@post0/nestjs-libraries/newsletter/newsletter.service';
+import { AUTH_IDENTITY_NAMESPACES } from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 describe('AuthService native authentication', () => {
   beforeEach(() => {

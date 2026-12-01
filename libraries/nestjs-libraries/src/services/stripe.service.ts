@@ -1,24 +1,24 @@
 import Stripe from 'stripe';
 import { BadRequestException } from '@nestjs/common';
 import { Organization, User } from '@prisma/client';
-import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
-import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { BillingSubscribeDto } from '@gitroom/nestjs-libraries/dtos/billing/billing.subscribe.dto';
+import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { BillingSubscribeDto } from '@post0/nestjs-libraries/dtos/billing/billing.subscribe.dto';
 import { groupBy } from 'lodash';
-import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
-import { AuthService } from '@gitroom/helpers/auth/auth.service';
-import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
-import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
-import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
+import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
+import { AuthService } from '@post0/helpers/auth/auth.service';
+import { TrackService } from '@post0/nestjs-libraries/track/track.service';
+import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/users.service';
+import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import {
   PaymentInvoice,
   PaymentPlatform,
   PaymentProvider,
   PaymentProviderAbstract,
-} from '@gitroom/nestjs-libraries/services/payment/payment.provider.interface';
+} from '@post0/nestjs-libraries/services/payment/payment.provider.interface';
 
-import { STRIPE_PROVIDER } from '@gitroom/nestjs-libraries/services/payment/payment.providers';
+import { STRIPE_PROVIDER } from '@post0/nestjs-libraries/services/payment/payment.providers';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_nothing');
 
@@ -54,7 +54,7 @@ export class StripeService extends PaymentProviderAbstract {
     if (
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
-      event?.data?.object?.metadata?.service !== 'gitroom' &&
+      event?.data?.object?.metadata?.service !== 'post0' &&
       event.type !== 'invoice.payment_succeeded'
     ) {
       return { ok: true };
@@ -301,7 +301,7 @@ export class StripeService extends PaymentProviderAbstract {
       [...emailByCustomer].map(([customerId, email]) =>
         stripe.customers
           .update(customerId, {
-            email: email.indexOf('@') > -1 ? email : `${email}@postiz.com`,
+            email: email.indexOf('@') > -1 ? email : `${email}@post0.ai`,
           })
           .catch(() => {})
       )
@@ -318,7 +318,7 @@ export class StripeService extends PaymentProviderAbstract {
       email:
         users.users[0].user.email.indexOf('@') > -1
           ? users.users[0].user.email
-          : `${users.users[0].user.email}@postiz.com`,
+          : `${users.users[0].user.email}@post0.ai`,
       name: organization.name,
     });
     await this._subscriptionService.updateCustomerId(
@@ -481,7 +481,7 @@ export class StripeService extends PaymentProviderAbstract {
       for (const s of subscriptions) {
         const updated = await stripe.subscriptions.update(s.id, {
           cancel_at_period_end: false,
-          metadata: { service: 'gitroom', id },
+          metadata: { service: 'post0', id },
         });
         cancel_at = cancel_at || updated.cancel_at;
       }
@@ -521,7 +521,7 @@ export class StripeService extends PaymentProviderAbstract {
     for (const s of subscriptions) {
       const updated = await stripe.subscriptions.update(s.id, {
         cancel_at_period_end: true,
-        metadata: { service: 'gitroom', id },
+        metadata: { service: 'post0', id },
       });
       if (updated.cancel_at && (!cancel_at || updated.cancel_at < cancel_at)) {
         cancel_at = updated.cancel_at;
@@ -644,7 +644,7 @@ export class StripeService extends PaymentProviderAbstract {
         email:
           user.email.indexOf('@') > -1
             ? user.email
-            : `${user.email}@postiz.com`,
+            : `${user.email}@post0.ai`,
         ...(body.dub
           ? {
               metadata: {
@@ -673,7 +673,7 @@ export class StripeService extends PaymentProviderAbstract {
       subscription_data: {
         ...(allowTrial ? { trial_period_days: 7 } : {}),
         metadata: {
-          service: 'gitroom',
+          service: 'post0',
           ...body,
           userId,
           uniqueId,
@@ -734,7 +734,7 @@ export class StripeService extends PaymentProviderAbstract {
       subscription_data: {
         ...(allowTrial ? { trial_period_days: 7 } : {}),
         metadata: {
-          service: 'gitroom',
+          service: 'post0',
           ...body,
           userId,
           uniqueId,
@@ -1129,7 +1129,7 @@ export class StripeService extends PaymentProviderAbstract {
       await stripe.subscriptions.update(currentUserSubscription.data[0].id, {
         cancel_at_period_end: false,
         metadata: {
-          service: 'gitroom',
+          service: 'post0',
           ...body,
           userId,
           id,
@@ -1187,7 +1187,7 @@ export class StripeService extends PaymentProviderAbstract {
         typeof subscriptionId === 'string' ? subscriptionId : subscriptionId.id
       );
       if (
-        subscription.metadata?.service !== 'gitroom' ||
+        subscription.metadata?.service !== 'post0' ||
         !subscription.metadata?.userId
       ) {
         return;
@@ -1493,7 +1493,7 @@ export class StripeService extends PaymentProviderAbstract {
       ...(body.months === 1
         ? { duration: 'once' }
         : { duration: 'repeating', duration_in_months: body.months }),
-      metadata: { service: 'gitroom', organizationId },
+      metadata: { service: 'post0', organizationId },
     });
 
     await stripe.subscriptions.update(stripeSubscription.id, {

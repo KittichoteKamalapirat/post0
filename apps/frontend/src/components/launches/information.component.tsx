@@ -1,14 +1,17 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, { FC, Fragment, useCallback, useMemo } from 'react';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import {
+  useEditingChannel,
+  useLaunchStore,
+} from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import clsx from 'clsx';
-import SafeImage from '@gitroom/react/helpers/safe.image';
 import { capitalize } from 'lodash';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { hasLinks } from '@gitroom/helpers/utils/strip.links';
-import { countLength } from '@gitroom/helpers/utils/count.length';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { hasLinks } from '@post0/helpers/utils/strip.links';
+import { countLength } from '@post0/helpers/utils/count.length';
 
 const Valid: FC = () => {
   return (
@@ -65,14 +68,15 @@ export const InformationComponent: FC<{
   text?: string;
 }> = ({ totalChars, totalAllowedChars, chars, isPicture, text }) => {
   const t = useT();
+  const editingChannel = useEditingChannel();
   const { isGlobal, selectedIntegrations, internal, currentIntegration } =
     useLaunchStore(
       useShallow((state) => ({
-        isGlobal: state.current === 'global',
+        isGlobal: (editingChannel ?? state.current) === 'global',
         selectedIntegrations: state.selectedIntegrations,
         internal: state.internal,
         currentIntegration: state.integrations.find(
-          (p) => p.id === state.current
+          (p) => p.id === (editingChannel ?? state.current)
         ),
       }))
     );
@@ -264,12 +268,10 @@ export const InformationComponent: FC<{
               {selectedIntegrations.map((p, index) => (
                 <Fragment key={p.integration.id}>
                   <div>
-                    <SafeImage
-                      src={`/icons/platforms/${p.integration.identifier}.png`}
-                      alt={p.integration.name}
-                      className="rounded-[4px] w-[16px] h-[16px] min-w-[16px] min-h-[16px]"
-                      width={16}
-                      height={16}
+                    <PlatformIcon
+                      identifier={p.integration.identifier}
+                      size={20}
+                      tileClassName="rounded-[4px] min-w-[20px] min-h-[20px]"
                     />
                   </div>
                   <div

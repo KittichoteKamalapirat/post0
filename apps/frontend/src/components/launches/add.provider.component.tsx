@@ -1,24 +1,31 @@
 'use client';
 
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import React, { FC, useCallback, useMemo } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { Input } from '@gitroom/react/form/input';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { Input } from '@post0/react/form/input';
 import { FieldValues, FormProvider, useForm } from 'react-hook-form';
-import { Button } from '@gitroom/react/form/button';
+import { Button } from '@post0/react/form/button';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { ApiKeyDto } from '@gitroom/nestjs-libraries/dtos/integrations/api.key.dto';
+import { ApiKeyDto } from '@post0/nestjs-libraries/dtos/integrations/api.key.dto';
 import { useRouter } from 'next/navigation';
-import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useToaster } from '@gitroom/react/toaster/toaster';
+import { TopTitle } from '@post0/frontend/components/launches/helpers/top.title.component';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useToaster } from '@post0/react/toaster/toaster';
 import { object, string } from 'yup';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { web3List } from '@gitroom/frontend/components/launches/web3/web3.list';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { web3List } from '@post0/frontend/components/launches/web3/web3.list';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import clsx from 'clsx';
 import copy from 'copy-to-clipboard';
 import { capitalize } from 'lodash';
+import {
+  PINTEREST_OAUTH_CHANNEL,
+  PINTEREST_OAUTH_TAB_KEY,
+  PinterestOAuthMessage,
+} from './pinterest-oauth';
+import type { ChannelAbout } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 const resolver = classValidatorResolver(ApiKeyDto);
 
 export const useAddProvider = (update?: () => void, invite?: boolean) => {
@@ -288,19 +295,6 @@ const ExtensionNotFound: FC = () => {
       <div className="flex gap-[10px]">
         <Button
           type="button"
-          className="flex-1"
-          onClick={() => {
-            window.open(
-              'https://chromewebstore.google.com/detail/postiz/cidhffagahknaeodkplfbcpfeielnkjl?hl=en',
-              '_blank'
-            );
-            modals.closeCurrent();
-          }}
-        >
-          {t('install_extension', 'Install Extension')}
-        </Button>
-        <Button
-          type="button"
           className="flex-1 !bg-transparent border border-tableBorder text-textColor"
           onClick={() => modals.closeCurrent()}
         >
@@ -378,6 +372,10 @@ const ChromeExtensionWarning: FC<{
   );
 };
 
+type PinterestConnection =
+  | { status: 'idle' }
+  | { status: 'waiting'; states: string[]; tab: Window };
+
 export const AddProviderComponent: FC<{
   social: Array<{
     identifier: string;
@@ -406,13 +404,46 @@ export const AddProviderComponent: FC<{
   update?: () => void;
   onboarding?: boolean;
   isMobile?: boolean;
+  // the channels page shows each platform as a card with a Connect button,
+  // described by `about`
+  cards?: boolean;
+  about?: (identifier: string) => ChannelAbout | undefined;
 }> = (props) => {
-  const { update, social, article, onboarding, isMobile } = props;
+  const { update, social, article, onboarding, isMobile, cards } = props;
   const { isGeneral, extensionId } = useVariables();
   const toaster = useToaster();
   const router = useRouter();
   const fetch = useFetch();
   const modal = useModals();
+  const [pinterestConnection, setPinterestConnection] =
+    useState<PinterestConnection>({ status: 'idle' });
+
+  useEffect(() => {
+    if (
+      pinterestConnection.status !== 'waiting' ||
+      typeof BroadcastChannel === 'undefined'
+    ) {
+      return;
+    }
+
+    const channel = new BroadcastChannel(PINTEREST_OAUTH_CHANNEL);
+    channel.onmessage = (event: MessageEvent<PinterestOAuthMessage>) => {
+      if (
+        event.data?.type !== 'connected' ||
+        !pinterestConnection.states.includes(event.data.state)
+      ) {
+        return;
+      }
+      pinterestConnection.tab.close();
+      modal.closeAll();
+      update?.();
+      router.refresh();
+      toaster.show('Pinterest channel connected', 'success');
+      setPinterestConnection({ status: 'idle' });
+    };
+    return () => channel.close();
+  }, [pinterestConnection, modal, router, toaster, update]);
+
   const getSocialLink = useCallback(
     (
         invite: boolean,
@@ -457,7 +488,9 @@ export const AddProviderComponent: FC<{
               >
                 <Web3Providers
                   onComplete={(code, newState) => {
-                    window.location.href = `/integrations/social/${identifier}?code=${encodeURIComponent(code)}&state=${newState}${
+                    window.location.href = `/integrations/social/${identifier}?code=${encodeURIComponent(
+                      code
+                    )}&state=${newState}${
                       onboarding ? '&onboarding=true' : ''
                     }`;
                   }}
@@ -469,6 +502,23 @@ export const AddProviderComponent: FC<{
           return;
         };
         const gotoIntegration = async (externalUrl?: string) => {
+          const isPinterestTab =
+            identifier === 'pinterest' && !isMobile && !invite;
+          const previousTab =
+            pinterestConnection.status === 'waiting' &&
+            !pinterestConnection.tab.closed
+              ? pinterestConnection.tab
+              : null;
+          const pinterestTab = isPinterestTab
+            ? previousTab || window.open('', '_blank')
+            : null;
+          if (pinterestTab && !previousTab) {
+            try {
+              pinterestTab.sessionStorage.setItem(PINTEREST_OAUTH_TAB_KEY, '1');
+            } catch {
+              // The tab can still finish OAuth without closing itself.
+            }
+          }
           // Mobile WebView: reuse the existing `externalUrl` param to
           // carry the `post0://` deep link so the backend redirects
           // back to the iOS/Android app after OAuth completes, instead
@@ -484,12 +534,19 @@ export const AddProviderComponent: FC<{
             .join('&');
           const response = await fetch(
             `/integrations/social/${identifier}${params ? `?${params}` : ''}`
-          );
-          if (response.status === 402) {
+          ).catch(() => null);
+          if (!response) {
+            if (pinterestTab && !previousTab) pinterestTab.close();
+            toaster.show('Could not start channel authorization', 'warning');
             return;
           }
-          const { url, err } = await response.json();
-          if (err) {
+          if (response.status === 402) {
+            if (pinterestTab && !previousTab) pinterestTab.close();
+            return;
+          }
+          const { url, err } = await response.json().catch(() => ({}));
+          if (err || !url) {
+            if (pinterestTab && !previousTab) pinterestTab.close();
             toaster.show(
               t(
                 'could_not_connect_to_platform',
@@ -497,6 +554,37 @@ export const AddProviderComponent: FC<{
               ),
               'warning'
             );
+            return;
+          }
+
+          if (isPinterestTab) {
+            if (!pinterestTab) {
+              window.location.href = url;
+              return;
+            }
+            const state = new URL(url).searchParams.get('state');
+            if (!state) {
+              if (!previousTab) pinterestTab.close();
+              toaster.show(
+                'Could not start Pinterest authorization',
+                'warning'
+              );
+              return;
+            }
+            setPinterestConnection((current) => ({
+              status: 'waiting',
+              states: [
+                ...(current.status === 'waiting' ? current.states : []),
+                state,
+              ],
+              tab: pinterestTab,
+            }));
+            if (pinterestTab.closed) {
+              window.location.href = url;
+              return;
+            }
+            pinterestTab.location.href = url;
+            pinterestTab.focus();
             return;
           }
 
@@ -676,7 +764,7 @@ export const AddProviderComponent: FC<{
         }
         await gotoIntegration();
       },
-    [onboarding]
+    [onboarding, pinterestConnection]
   );
 
   const t = useT();
@@ -686,13 +774,66 @@ export const AddProviderComponent: FC<{
       <div className="flex flex-col">
         <div
           className={clsx(
-            isMobile && 'gap-[20px] flex flex-col',
-            !isMobile &&
-              'grid grid-cols-5 gap-[10px] justify-items-center justify-center mobile:!grid-cols-3',
-            isMobile ? {} : onboarding ? 'grid-cols-9' : 'grid-cols-5'
+            cards
+              ? 'grid grid-cols-3 gap-[12px] tablet:grid-cols-2 mobile:!grid-cols-1'
+              : isMobile
+              ? 'gap-[20px] flex flex-col'
+              : clsx(
+                  'grid gap-[10px] justify-items-center justify-center mobile:!grid-cols-3',
+                  onboarding ? 'grid-cols-9' : 'grid-cols-5'
+                )
           )}
         >
-          {social
+          {cards &&
+            social.map((item) => {
+              const about = props.about?.(item.identifier);
+              return (
+                <div
+                  key={item.identifier}
+                  className="bg-white border border-post0-line rounded-[20px] p-[16px] flex flex-col gap-[10px] text-post0-ink"
+                >
+                  <div className="flex items-center gap-[10px] text-[15px] font-[600]">
+                    <PlatformIcon
+                      identifier={item.identifier}
+                      size={32}
+                      tileClassName="rounded-[8px]"
+                    />
+                    {item.name}
+                  </div>
+                  {!!about && (
+                    <div className="text-[13px] text-post0-muted">
+                      {about.text}
+                    </div>
+                  )}
+                  <div className="mt-auto flex items-center gap-[6px] pt-[4px]">
+                    {about?.kinds.map((kind) => (
+                      <span
+                        key={kind}
+                        className="h-[22px] px-[9px] rounded-full bg-post0-fill text-[11.5px] text-post0-muted flex items-center"
+                      >
+                        {kind}
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={getSocialLink(
+                        false,
+                        item.identifier,
+                        item.isExternal,
+                        item.isWeb3,
+                        item.isChromeExtension,
+                        item.customFields
+                      )}
+                      className="ms-auto h-[32px] px-[16px] rounded-full bg-post0-ink text-white text-[13px] font-[600] hover:opacity-90"
+                    >
+                      {t('connect', 'Connect')}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          {!cards &&
+            social
             .filter((item) => {
               if (!props.invite) {
                 return true;
@@ -730,18 +871,13 @@ export const AddProviderComponent: FC<{
                 )}
               >
                 <div>
-                  {item.identifier === 'youtube' ? (
-                    <img src={`/icons/platforms/youtube.svg`} />
-                  ) : (
-                    <img
-                      className={clsx(
-                        'w-[32px] h-[32px]',
-                        item.identifier !== 'google_my_business' &&
-                          'rounded-full'
-                      )}
-                      src={`/icons/platforms/${item.identifier}.png`}
-                    />
-                  )}
+                  <PlatformIcon
+                    identifier={item.identifier}
+                    size={32}
+                    tileClassName={clsx(
+                      item.identifier !== 'google_my_business' && 'rounded-full'
+                    )}
+                  />
                 </div>
                 <div
                   className={clsx(
@@ -769,6 +905,34 @@ export const AddProviderComponent: FC<{
               </div>
             ))}
         </div>
+        {pinterestConnection.status === 'waiting' && (
+          <div className="mt-[20px] rounded-[8px] border border-tableBorder p-[16px] text-textColor">
+            <div className="font-semibold">Connect Pinterest</div>
+            <p className="mt-[8px] text-sm">
+              Finish approving Post0 in the Pinterest tab. If signing in takes
+              you to Pinterest Business Hub instead, come back here to continue.
+            </p>
+            <div className="mt-[12px] flex flex-wrap gap-[8px]">
+              <Button
+                type="button"
+                onClick={getSocialLink(false, 'pinterest', false, false)}
+              >
+                Continue connecting Pinterest
+              </Button>
+              <Button
+                type="button"
+                className="!bg-transparent border border-tableBorder text-textColor"
+                onClick={() => {
+                  update?.();
+                  router.refresh();
+                  modal.closeAll();
+                }}
+              >
+                Back to channels
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

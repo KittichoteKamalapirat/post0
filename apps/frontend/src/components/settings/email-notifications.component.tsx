@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { Slider } from '@gitroom/react/form/slider';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { Slider } from '@post0/react/form/slider';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 interface EmailNotifications {
   sendSuccessEmails: boolean;
@@ -126,7 +126,6 @@ const EmailNotificationsComponent = () => {
         <Slider
           value={localSettings.sendSuccessEmails ? 'on' : 'off'}
           onChange={handleSuccessEmailsChange}
-          fill={true}
         />
       </div>
       <div className="flex items-center justify-between">
@@ -144,7 +143,6 @@ const EmailNotificationsComponent = () => {
         <Slider
           value={localSettings.sendFailureEmails ? 'on' : 'off'}
           onChange={handleFailureEmailsChange}
-          fill={true}
         />
       </div>
       <div className="flex items-center justify-between">
@@ -162,7 +160,6 @@ const EmailNotificationsComponent = () => {
         <Slider
           value={localSettings.sendStreakEmails ? 'on' : 'off'}
           onChange={handleStreakEmailsChange}
-          fill={true}
         />
       </div>
     </div>

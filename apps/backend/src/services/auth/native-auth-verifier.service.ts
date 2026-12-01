@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { createHash, createPublicKey, timingSafeEqual } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import jwt, { JwtHeader, JwtPayload, SigningKeyCallback } from 'jsonwebtoken';
-import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
+import { NativeAuthDto } from '@post0/nestjs-libraries/dtos/auth/native-auth.dto';
 import {
   appleEmailEvidence,
   AUTH_IDENTITY_NAMESPACES,
   ExternalIdentity,
   googleEmailEvidence,
-} from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
+} from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 import { Provider } from '@prisma/client';
 
 type VerifiedNativeIdentity = ExternalIdentity;
@@ -109,7 +109,9 @@ export class NativeAuthVerifierService {
       throw new Error('Invalid native identity token');
     }
 
-    if (nonce && !this.matchesAppleNonce(payload.nonce, nonce)) {
+    // The iOS app always sends the raw nonce. Without it, a leaked identity
+    // token could be replayed here while it is still valid.
+    if (!nonce || !this.matchesAppleNonce(payload.nonce, nonce)) {
       throw new Error('Invalid native identity token');
     }
 

@@ -3,13 +3,13 @@
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { Checkbox } from '@gitroom/react/form/checkbox';
-import { Input } from '@gitroom/react/form/input';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { LinkedinDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/linkedin.dto';
-import { LinkedinPreview } from '@gitroom/frontend/components/new-launch/providers/linkedin/linkedin.preview';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { Checkbox } from '@post0/react/form/checkbox';
+import { Input } from '@post0/react/form/input';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { LinkedinDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/linkedin.dto';
+import { LinkedinPreview } from '@post0/frontend/components/new-launch/providers/linkedin/linkedin.preview';
 
 const LinkedInSettings = () => {
   const t = useT();
@@ -43,6 +43,14 @@ export default withProvider<LinkedinDto>({
   SettingsComponent: LinkedInSettings,
   CustomPreviewComponent: LinkedinPreview,
   dto: LinkedinDto,
+  about: {
+    text: 'Posts on your personal profile, with carousels.',
+    kinds: ['Text', 'Video', 'Images'],
+  },
+  describe: ({ settings }) => ({
+    format: settings.post_as_images_carousel ? 'Carousel' : 'Post',
+    caption: 'Your caption is the post.',
+  }),
   maximumCharacters: 3000,
   mediaFit: (media) =>
     media.width / media.height < 0.8

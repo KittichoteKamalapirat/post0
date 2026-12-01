@@ -1,10 +1,10 @@
 export const dynamic = 'force-dynamic';
-import { AdminStatsComponent } from '@gitroom/frontend/components/admin/admin-stats.component';
+import { AdminStatsComponent } from '@post0/frontend/components/admin/admin-stats.component';
 import { Metadata } from 'next';
-import { isGeneralServerSide } from '@gitroom/helpers/utils/is.general.server.side';
+import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 
 export const metadata: Metadata = {
-  title: `${isGeneralServerSide() ? 'Postiz' : 'Gitroom'} Admin Stats`,
+  title: brandedTitle('Admin Stats'),
   description: '',
 };
 

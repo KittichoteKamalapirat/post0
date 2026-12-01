@@ -3,14 +3,14 @@ import type { Metadata } from 'next';
 import {
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
-import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
+import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Post0 Alternatives and Comparisons',
   description:
-    'Honest comparisons of Post0 with Post Bridge, Buffer and Repurpose.io: pricing, accounts, platforms, and who each tool is best for.',
+    'Honest comparisons of Post0 with Post0, Post Bridge, Buffer, Later, ShortSync and Repurpose.io: pricing, accounts, platforms and who each fits.',
   path: '/compare',
 });
 

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 export const GithubProvider = () => {
   const fetch = useFetch();
   const t = useT();
@@ -11,7 +11,7 @@ export const GithubProvider = () => {
   return (
     <div
       onClick={gotoLogin}
-      className={`cursor-pointer bg-white h-[44px] rounded-[4px] flex justify-center items-center text-customColor16 gap-[4px]`}
+      className="cursor-pointer w-full h-[46px] rounded-full bg-white border border-post0-hair-strong flex justify-center items-center gap-[10px] text-[14.5px] font-[600] text-post0-ink hover:bg-post0-hover transition-colors"
     >
       <div>
         <svg

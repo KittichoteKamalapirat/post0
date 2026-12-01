@@ -1,4 +1,4 @@
-import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog.types';
+import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog.types';
 
 export const instagramReelsVsTiktok: Post0BlogPost = {
   slug: 'instagram-reels-vs-tiktok',
@@ -36,7 +36,7 @@ export const instagramReelsVsTiktok: Post0BlogPost = {
 
 ## Why not both?
 
-The same 1080×1920 video under 3 minutes fits both platforms. What changes is the caption: lead with the hook on TikTok, and use the first line on Instagram to make the point before “more”. Post the original file, not a TikTok download, so there is no watermark on Instagram; see [how to repost a TikTok without the watermark](/blog/post-tiktok-without-watermark).
+The same 1080×1920 video under 3 minutes fits both platforms. What changes is the caption: lead with the hook on TikTok, and use the first line on Instagram to make the point before “more”. Post the original file, not a TikTok download, so there is no watermark on Instagram; see [how to keep a clean video file](/blog/post-tiktok-without-watermark).
 
 Doing it twice by hand takes time, which is what cross-posting apps solve. See [how to post one video to TikTok, Instagram and YouTube](/guides/post-one-video-to-tiktok-instagram-youtube).
 `,

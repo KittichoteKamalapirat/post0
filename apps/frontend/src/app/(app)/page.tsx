@@ -5,25 +5,24 @@ import {
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
   POST0_EXTRA_PLATFORMS,
   POST0_FAQ,
   POST0_SITE,
   joinWithAnd,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
+} from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   post0Graph,
   post0OrganizationSchema,
   post0PageMetadata,
   post0SoftwareSchema,
   post0WebsiteSchema,
-} from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
   // TikTok review requires the homepage <title> to match the app name exactly.
-  // Once review no longer needs it, change it to the plan in
-  // docs/marketing/seo-aeo-plan.md ("Homepage title constraint").
+  // Once review no longer needs it, switch to a keyword-led title.
   title: 'Post0',
   description: POST0_SITE.description,
   path: '/',
@@ -45,7 +44,21 @@ const channels = [
     detail: 'Schedule videos and shorts from the same content calendar.',
     icon: '/post0/social/youtube.svg',
   },
+  {
+    name: 'Facebook Pages',
+    detail: 'Publish videos and posts to the Facebook Pages you manage.',
+    icon: '/post0/social/facebook.svg',
+  },
+  {
+    name: 'Threads',
+    detail: 'Share the same video with a caption sized for Threads.',
+    icon: '/post0/social/threads.svg',
+  },
 ];
+
+const otherPlatforms = POST0_EXTRA_PLATFORMS.filter(
+  (platform) => !channels.some((channel) => channel.name === platform)
+);
 
 const features = [
   {
@@ -188,7 +201,7 @@ export default function Post0PublicHome() {
                         alt={`${channel} logo`}
                         width={24}
                         height={24}
-                        className="h-6 w-6"
+                        className="h-6 w-auto max-w-9"
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-[#151515]">
@@ -231,7 +244,7 @@ export default function Post0PublicHome() {
                     alt={`${channel.name} logo`}
                     width={36}
                     height={36}
-                    className="h-9 w-9"
+                    className="h-auto max-h-9 w-auto max-w-9"
                   />
                 </div>
                 <h3 className="mt-5 text-xl font-semibold text-[#151515]">
@@ -244,7 +257,7 @@ export default function Post0PublicHome() {
             ))}
           </div>
           <p className="mt-6 text-[#625f58]">
-            The same video can also go to {joinWithAnd(POST0_EXTRA_PLATFORMS)}.
+            The same video can also go to {joinWithAnd(otherPlatforms)}.
           </p>
         </div>
       </section>
@@ -279,24 +292,24 @@ export default function Post0PublicHome() {
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[0.9fr_1.1fr] md:items-center">
           <div>
             <p className="text-sm font-semibold uppercase text-[#a7f3d0]">
-              App access
+              How it works
             </p>
             <h2 className="mt-3 text-3xl font-bold leading-tight md:text-5xl">
-              Move from public information into the app when you are ready.
+              From one video to every channel in a few minutes.
             </h2>
             <p className="mt-5 leading-8 text-[#d6d3d1]">
-              Start on this public website to understand the product, then sign
-              in to connect channels, authorize TikTok, and prepare content in
-              the actual Post0 workspace.
+              Connect your accounts once, then every new video takes the same
+              four steps. You stay in control of the caption, the audience and
+              the time it goes out.
             </p>
           </div>
           <div className="rounded-[8px] border border-white/15 bg-white/8 p-5">
             <div className="grid gap-3">
               {[
-                ['1', 'Open website', 'Start at post0.ai'],
-                ['2', 'Sign in', 'Enter the real app using your account.'],
-                ['3', 'Connect TikTok', 'Authorize the requested TikTok scopes.'],
-                ['4', 'Create post', 'Prepare content and schedule publishing.'],
+                ['1', 'Connect your accounts', 'Sign in to TikTok, Instagram and YouTube with their official login.'],
+                ['2', 'Pick your video', 'Upload it once and write your caption.'],
+                ['3', 'Check each channel', 'Choose who can see it and the settings each platform asks for.'],
+                ['4', 'Post or schedule', 'Publish now or pick a time, then see the result on every channel.'],
               ].map(([step, title, detail]) => (
                 <div
                   key={title}

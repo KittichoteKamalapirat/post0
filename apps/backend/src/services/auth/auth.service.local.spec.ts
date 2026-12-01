@@ -1,6 +1,6 @@
 import { Provider } from '@prisma/client';
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
+import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { LoginUserDto } from '@post0/nestjs-libraries/dtos/auth/login.user.dto';
 import { AuthService } from './auth.service';
 
 describe('AuthService local authentication', () => {

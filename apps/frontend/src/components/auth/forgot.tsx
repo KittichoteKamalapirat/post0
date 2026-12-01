@@ -1,14 +1,14 @@
 'use client';
 
 import { useForm, SubmitHandler, FormProvider } from 'react-hook-form';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import Link from 'next/link';
-import { Button } from '@gitroom/react/form/button';
-import { Input } from '@gitroom/react/form/input';
+import { Button } from '@post0/react/form/button';
+import { Input } from '@post0/react/form/input';
 import { useMemo, useState } from 'react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { ForgotPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot.password.dto';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { ForgotPasswordDto } from '@post0/nestjs-libraries/dtos/auth/forgot.password.dto';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 type Inputs = {
   email: string;
 };
@@ -57,7 +57,7 @@ export function Forgot() {
               </div>
               <div className="text-center mt-6">
                 <div className="w-full flex">
-                  <Button type="submit" className="flex-1 !h-[52px] !rounded-[10px]" loading={loading}>
+                  <Button type="submit" className="flex-1 !h-[52px]" loading={loading}>
                     {t(
                       'send_password_reset_email',
                       'Send Password Reset Email'

@@ -1,20 +1,20 @@
 'use client';
 import 'reflect-metadata';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import dayjs from 'dayjs';
 import { FC, useEffect } from 'react';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { ManageModal } from '@gitroom/frontend/components/new-launch/manage.modal';
-import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { ManageModal } from '@post0/frontend/components/new-launch/manage.modal';
+import { Integrations } from '@post0/frontend/components/launches/calendar.context';
 import { useShallow } from 'zustand/react/shallow';
-import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
+import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
 import {
   fromUtc,
   newDayjs,
-} from '@gitroom/frontend/components/layout/set.timezone';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+} from '@post0/frontend/components/layout/set.timezone';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Post } from '@prisma/client';
 
 export interface AddEditModalProps {

@@ -1,12 +1,12 @@
 'use client';
 
-import { Slider } from '@gitroom/react/form/slider';
+import { Slider } from '@post0/react/form/slider';
 import clsx from 'clsx';
-import { Editor } from '@gitroom/frontend/components/new-launch/editor';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+import { Editor } from '@post0/frontend/components/new-launch/editor';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 
 export const ThreadFinisher = ({
   savedAsReply = false,
@@ -42,7 +42,6 @@ export const ThreadFinisher = ({
           <Slider
             value={slider ? 'on' : 'off'}
             onChange={(p) => setValue('active_thread_finisher', p === 'on')}
-            fill={true}
           />
         </div>
       </div>

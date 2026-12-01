@@ -1,20 +1,20 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import useSWR from 'swr';
 import { useCallback, useMemo, useState } from 'react';
 import { capitalize, orderBy } from 'lodash';
 import clsx from 'clsx';
-import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
-import SafeImage from '@gitroom/react/helpers/safe.image';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { Select } from '@gitroom/react/form/select';
-import { Button } from '@gitroom/react/form/button';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { Select } from '@post0/react/form/select';
+import { Button } from '@post0/react/form/button';
 import { useRouter } from 'next/navigation';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { PlugsContext } from '@gitroom/frontend/components/plugs/plugs.context';
-import { Plug } from '@gitroom/frontend/components/plugs/plug';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { PlugsContext } from '@post0/frontend/components/plugs/plugs.context';
+import { Plug } from '@post0/frontend/components/plugs/plug';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 export const Plugs = () => {
   const fetch = useFetch();
   const router = useRouter();
@@ -67,6 +67,10 @@ export const Plugs = () => {
   const currentIntegration = useMemo(() => {
     return sortedIntegrations[current];
   }, [current, sortedIntegrations]);
+  const fadeClass = (integration: (typeof sortedIntegrations)[number]) =>
+    currentIntegration.id !== integration.id
+      ? 'opacity-40 group-hover/plug:opacity-100'
+      : integration.disabled && 'opacity-50';
   const currentIntegrationPlug = useMemo(() => {
     const plug = plugList?.plugs?.find(
       (f: any) => f?.identifier === currentIntegration?.identifier
@@ -134,16 +138,13 @@ export const Plugs = () => {
                   setCurrent(index);
                 }}
                 className={clsx(
-                  'flex gap-[8px] items-center px-[12px] py-[8px] rounded-[8px] hover:bg-boxHover cursor-pointer',
-                  currentIntegration.id === integration.id
-                    ? 'bg-boxHover'
-                    : 'opacity-40 hover:opacity-100'
+                  'group/plug flex gap-[8px] items-center px-[12px] py-[8px] rounded-[8px] hover:bg-boxHover cursor-pointer',
+                  currentIntegration.id === integration.id && 'bg-boxHover'
                 )}
               >
                 <div
                   className={clsx(
-                    'relative rounded-full flex justify-center items-center',
-                    integration.disabled && 'opacity-50'
+                    'relative rounded-full flex justify-center items-center'
                   )}
                 >
                   {(integration.inBetweenSteps ||
@@ -152,29 +153,33 @@ export const Plugs = () => {
                       <div className="bg-red-500 w-[15px] h-[15px] rounded-full start-0 -top-[5px] absolute z-[200] text-[10px] flex justify-center items-center">
                         !
                       </div>
-                      <div className="bg-primary/60 w-[36px] h-[36px] start-0 top-0 absolute rounded-full z-[199]" />
+                      <div className="bg-primary/60 w-[44px] h-[44px] start-0 top-0 absolute rounded-full z-[199]" />
                     </div>
                   )}
+                  {/* the fade sits on the avatar and name only: the platform
+                      icon keeps its brand colours */}
                   <ImageWithFallback
                     fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
                     src={integration.picture}
-                    className="rounded-[8px]"
+                    className={clsx(
+                      'rounded-[8px] transition-opacity',
+                      fadeClass(integration)
+                    )}
                     alt={integration.identifier}
-                    width={36}
-                    height={36}
+                    width={44}
+                    height={44}
                   />
-                  <SafeImage
-                    src={`/icons/platforms/${integration.identifier}.png`}
-                    className="rounded-[8px] absolute z-10 bottom-[-5px] -end-[5px] border border-fifth"
-                    alt={integration.identifier}
-                    width={18.41}
-                    height={18.41}
+                  <PlatformIcon
+                    identifier={integration.identifier}
+                    size={20}
+                    className="absolute z-10 -bottom-[4px] -end-[8px]"
+                    tileClassName="rounded-[8px] border border-fifth"
                   />
                 </div>
                 <div
                   className={clsx(
-                    'max-w-[160px] whitespace-nowrap text-ellipsis overflow-hidden',
-                    integration.disabled && 'opacity-50'
+                    'max-w-[160px] whitespace-nowrap text-ellipsis overflow-hidden transition-opacity',
+                    fadeClass(integration)
                   )}
                 >
                   {integration.name}

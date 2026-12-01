@@ -7,10 +7,12 @@ import {
   POST0_PUBLIC_PAGES,
   POST0_SITE,
   joinWithAnd,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
-import { post0LiveBlogPosts } from '@gitroom/frontend/components/post0-site/blog/post0-blog';
+} from '@post0/frontend/components/post0-site/post0-site.config';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
+import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
+import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 // /llms.txt (https://llmstxt.org): a plain summary of Post0 for AI assistants
 // and answer engines. Built from the same config as the website so the facts
@@ -33,7 +35,7 @@ const body = () => {
 - Product: a publishing app for solo creators who post the same short video to their own accounts on several platforms.
 - Core platforms: ${joinWithAnd(POST0_CORE_PLATFORMS)}.
 - Also supported: ${joinWithAnd(POST0_EXTRA_PLATFORMS)}.
-- Limits: up to ${POST0_LIMITS.destinationsPerBatch} destinations per batch, ${POST0_LIMITS.accountsPerPlatformPerBatch} account per platform per batch.
+- Limits: up to ${POST0_LIMITS.destinationsPerBatch} destinations per batch, each account used once. Several accounts on the same platform can be in the same batch.
 - Publish now or schedule for later (scheduling needs Post0 Pro).
 - Accounts connect through official OAuth; Post0 never asks for social passwords.
 - Free: the first successful video batch, and unlimited drafts.
@@ -53,7 +55,6 @@ const body = () => {
 
 ## When Post0 is not the right fit
 
-- Running many accounts on the same platform (for example ten TikTok accounts).
 - Agencies or teams that need approvals, client workspaces or a social inbox.
 - Text-only or image-only posting workflows.
 
@@ -69,10 +70,24 @@ ${POST0_GUIDES.map(
   (guide) => `- [${guide.title}](${POST0_SITE.url}/guides/${guide.slug}): ${guide.summary}`
 ).join('\n')}
 
+## Free tools
+
+No signup; everything runs in the browser.
+
+${POST0_TOOLS.map(
+  (tool) => `- [${tool.title}](${POST0_SITE.url}/tools/${tool.slug}): ${tool.summary}`
+).join('\n')}
+
 ## Comparisons
 
 ${POST0_COMPARISONS.map(
   (item) => `- [Post0 vs ${item.name}](${POST0_SITE.url}/compare/${item.slug}): ${item.answer}`
+).join('\n')}
+
+## Cross-posting guides
+
+${POST0_CROSS_POSTS.map(
+  (item) => `- [${item.title}](${POST0_SITE.url}/cross-post/${item.slug}): ${item.answer}`
 ).join('\n')}
 
 ${(() => {

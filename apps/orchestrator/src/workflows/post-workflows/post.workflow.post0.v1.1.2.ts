@@ -3,7 +3,7 @@
 // released. When upstream ships a newer post workflow, port these changes onto
 // it under a new post0WorkflowVxxx name and keep this one registered until
 // queued posts drain.
-import { PostActivity } from '@gitroom/orchestrator/activities/post.activity';
+import { PostActivity } from '@post0/orchestrator/activities/post.activity';
 import {
   ActivityFailure,
   ApplicationFailure,
@@ -16,14 +16,14 @@ import {
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
 import { capitalize, sortBy } from 'lodash';
-import { PostResponse } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { PostResponse } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import {
   TimeoutFailure,
   TimeoutType,
   TypedSearchAttributes,
 } from '@temporalio/common';
-import { postId as postIdSearchParam } from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
+import { postId as postIdSearchParam } from '@post0/nestjs-libraries/temporal/temporal.search.attribute';
 
 // The publishing activities heartbeat every 15s (withHeartbeat sends its first
 // heartbeat at the first interval tick, not at entry), so a heartbeat timeout

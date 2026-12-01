@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
+import { PrismaRepository } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 
 @Injectable()
 export class OAuthRepository {
@@ -198,6 +198,8 @@ export class OAuthRepository {
         resource: data.resource,
         scope: data.scope,
         accessToken: null,
+        accessTokenExpiresAt: null,
+        refreshToken: null,
         revokedAt: null,
       },
     });
@@ -222,7 +224,11 @@ export class OAuthRepository {
   consumeAuthorizationCode(
     id: string,
     encryptedCode: string,
-    encryptedToken: string
+    tokens: {
+      accessToken: string;
+      accessTokenExpiresAt: Date | null;
+      refreshToken: string | null;
+    }
   ) {
     return this._oauthAuth.model.oAuthAuthorization.updateMany({
       where: {
@@ -231,7 +237,7 @@ export class OAuthRepository {
         revokedAt: null,
       },
       data: {
-        accessToken: encryptedToken,
+        ...tokens,
         authorizationCode: null,
         codeExpiresAt: null,
         codeChallenge: null,
@@ -241,11 +247,53 @@ export class OAuthRepository {
     });
   }
 
+  findByRefreshToken(encryptedRefreshToken: string) {
+    return this._oauthAuth.model.oAuthAuthorization.findFirst({
+      where: {
+        refreshToken: encryptedRefreshToken,
+        revokedAt: null,
+      },
+      include: {
+        organization: {
+          select: {
+            paymentId: true,
+          },
+        },
+      },
+    });
+  }
+
+  // Rotation: only the caller holding the current refresh token wins, so a
+  // replayed or raced refresh token gets count 0
+  rotateTokens(
+    id: string,
+    encryptedRefreshToken: string,
+    tokens: {
+      accessToken: string;
+      accessTokenExpiresAt: Date | null;
+      refreshToken: string | null;
+    }
+  ) {
+    return this._oauthAuth.model.oAuthAuthorization.updateMany({
+      where: {
+        id,
+        refreshToken: encryptedRefreshToken,
+        revokedAt: null,
+      },
+      data: tokens,
+    });
+  }
+
   findByAccessToken(encryptedToken: string) {
     return this._oauthAuth.model.oAuthAuthorization.findFirst({
       where: {
         accessToken: encryptedToken,
         revokedAt: null,
+        // null: a token issued before access tokens expired
+        OR: [
+          { accessTokenExpiresAt: null },
+          { accessTokenExpiresAt: { gt: new Date() } },
+        ],
       },
       include: {
         oauthApp: {

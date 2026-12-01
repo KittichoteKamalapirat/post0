@@ -3,19 +3,19 @@ import dayjs from 'dayjs';
 import clsx from 'clsx';
 import { Calendar, TimeInput } from '@mantine/dates';
 import { useClickOutside } from '@mantine/hooks';
-import { Button } from '@gitroom/react/form/button';
+import { Button } from '@post0/react/form/button';
 import { isUSCitizen } from './isuscitizen.utils';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   newDayjs,
   toPickerDate,
-} from '@gitroom/frontend/components/layout/set.timezone';
+} from '@post0/frontend/components/layout/set.timezone';
 import {
   CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DropdownArrowIcon,
-} from '@gitroom/frontend/components/ui/icons';
+} from '@post0/frontend/components/ui/icons';
 
 // one part of the time in the mobile sheet, typed or stepped with the arrows
 const TimeField: FC<{
@@ -158,7 +158,7 @@ export const DatePickerPanel: FC<{
                   : modifiers.outside
                   ? '!text-newTextColor/20 !font-[400]'
                   : dayjs(day).isSame(toPickerDate(newDayjs()), 'day')
-                  ? '!text-[#FC69FF] !font-[600]'
+                  ? '!text-post0-accent !font-[600]'
                   : '!text-textItemBlur !font-[400]'
               )
             }

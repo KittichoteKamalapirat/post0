@@ -4,15 +4,15 @@ import {
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
   POST0_SITE,
   type Post0Faq,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
+} from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   post0Graph,
   post0OrganizationSchema,
-} from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export type Post0ArticleProps = {
   path: string;

@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { POST0_SITE } from '@gitroom/frontend/components/post0-site/post0-site.config';
+import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 
 const navLinks = [
   { href: '/guides', label: 'Guides' },
@@ -66,14 +66,20 @@ export const Post0SiteFooter = () => (
         <Link href="/compare" className="hover:text-[#151515]">
           Compare
         </Link>
-        <Link href="/tools/video-spec-checker" className="hover:text-[#151515]">
-          Video spec checker
+        <Link href="/cross-post" className="hover:text-[#151515]">
+          Cross-post guides
+        </Link>
+        <Link href="/tools" className="hover:text-[#151515]">
+          Free tools
         </Link>
         <Link href="/pricing" className="hover:text-[#151515]">
           Pricing
         </Link>
         <Link href="/faq" className="hover:text-[#151515]">
           FAQ
+        </Link>
+        <Link href="/mcp" className="hover:text-[#151515]">
+          MCP
         </Link>
         <Link href="/privacy" className="hover:text-[#151515]">
           Privacy

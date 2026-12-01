@@ -6,25 +6,25 @@ import {
   PostResponse,
   PublishedPostReadback,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import dayjs from 'dayjs';
 import {
   BadBody,
   SocialAbstract,
   ValidityMedia,
-} from '@gitroom/nestjs-libraries/integrations/social.abstract';
+} from '@post0/nestjs-libraries/integrations/social.abstract';
 import {
   FacebookDto,
   FACEBOOK_PRESET_MAX_CHARS,
-} from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/facebook.dto';
-import { DribbbleDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/dribbble.dto';
+} from '@post0/nestjs-libraries/dtos/posts/providers-settings/facebook.dto';
+import { DribbbleDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/dribbble.dto';
 import { Integration } from '@prisma/client';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import { post0CallbackUrl } from '@gitroom/nestjs-libraries/integrations/social/post0-callback-url';
-import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
+import { timer } from '@post0/helpers/utils/timer';
+import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
+import { post0CallbackUrl } from '@post0/nestjs-libraries/integrations/social/post0-callback-url';
+import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 
 // Shared with the other Meta providers (upstream value)
 export const META_GRAPH_API_VERSION = 'v25.0';
@@ -96,7 +96,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
       return {
         type: 'refresh-token' as const,
         value:
-          'Postiz is not authorized to publish as this page, please reconnect the channel',
+          'Post0 is not authorized to publish as this page, please reconnect the channel',
       };
     }
 

@@ -10,29 +10,29 @@ import React, {
   useState,
 } from 'react';
 import { useClickOutside } from '@mantine/hooks';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { TimeTable } from '@gitroom/frontend/components/launches/time.table';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { TimeTable } from '@post0/frontend/components/launches/time.table';
 import {
   Integrations,
   useCalendar,
-} from '@gitroom/frontend/components/launches/calendar.context';
-import { BotPicture } from '@gitroom/frontend/components/launches/bot.picture';
-import { CustomerModal } from '@gitroom/frontend/components/launches/customer.modal';
+} from '@post0/frontend/components/launches/calendar.context';
+import { BotPicture } from '@post0/frontend/components/launches/bot.picture';
+import { CustomerModal } from '@post0/frontend/components/launches/customer.modal';
 import { Integration } from '@prisma/client';
-import { SettingsModal } from '@gitroom/frontend/components/launches/settings.modal';
-import { CustomVariables } from '@gitroom/frontend/components/launches/add.provider.component';
+import { SettingsModal } from '@post0/frontend/components/launches/settings.modal';
+import { CustomVariables } from '@post0/frontend/components/launches/add.provider.component';
 import { useRouter } from 'next/navigation';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
-import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
-import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
+import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
+import { ModalWrapperComponent } from '@post0/frontend/components/new-launch/modal.wrapper.component';
 import copy from 'copy-to-clipboard';
-import { Input } from '@gitroom/react/form/input';
-import { Button } from '@gitroom/react/form/button';
+import { Input } from '@post0/react/form/input';
+import { Button } from '@post0/react/form/button';
 
 const RenameChannelModal: FC<{
   name: string;

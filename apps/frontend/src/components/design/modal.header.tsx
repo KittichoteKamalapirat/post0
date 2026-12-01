@@ -1,0 +1,25 @@
+'use client';
+
+import { FC } from 'react';
+import { ModalHeaderProps } from '@post0/frontend/components/design/types';
+import {
+  CloseGlyph,
+  RoundButton,
+} from '@post0/frontend/components/design/primitives';
+
+export const ModalHeader: FC<ModalHeaderProps> = ({
+  title,
+  showClose,
+  onClose,
+}) => (
+  <div className="flex items-start gap-[16px]">
+    <div className="flex-1 min-w-0 pt-[2px] text-[24px] leading-[1.2] font-[700] tracking-[-0.025em] text-post0-ink">
+      {title}
+    </div>
+    {showClose && (
+      <RoundButton label="Close" onClick={onClose}>
+        <CloseGlyph />
+      </RoundButton>
+    )}
+  </div>
+);

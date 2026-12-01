@@ -1,7 +1,7 @@
 'use client';
 
 import { FC } from 'react';
-import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
+import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
 export const UtcToLocalDateRender: FC<{
   date: string;
   format: string;

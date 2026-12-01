@@ -1,10 +1,7 @@
 'use client';
 
 import React, { FC, ReactNode, useEffect } from 'react';
-import {
-  ChevronRightIcon,
-  CloseIcon,
-} from '@gitroom/frontend/components/ui/icons';
+import { CloseIcon } from '@post0/frontend/components/ui/icons';
 
 export const BottomSheetHeader: FC<{
   title: ReactNode;
@@ -73,23 +70,6 @@ export const BottomSheet: FC<{
         </div>
         {button && <BottomSheetButton {...button} />}
       </div>
-    </div>
-  );
-};
-
-export const BottomSheetRow: FC<{
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-}> = ({ icon, label, onClick }) => {
-  return (
-    <div
-      onClick={onClick}
-      className="flex items-center gap-[12px] py-[8px] cursor-pointer select-none"
-    >
-      <div className="text-[#A3A3A3]">{icon}</div>
-      <div className="flex-1 text-[15px] font-[600]">{label}</div>
-      <ChevronRightIcon size={20} className="text-[#A3A3A3] rtl:rotate-180" />
     </div>
   );
 };

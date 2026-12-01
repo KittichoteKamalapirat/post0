@@ -1,25 +1,26 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { FC, useCallback } from 'react';
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
-import { Subreddit } from '@gitroom/frontend/components/new-launch/providers/reddit/subreddit';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
+import { Subreddit } from '@post0/frontend/components/new-launch/providers/reddit/subreddit';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
 import { useFieldArray, useWatch } from 'react-hook-form';
-import { Button } from '@gitroom/react/form/button';
+import { Button } from '@post0/react/form/button';
 import {
   RedditSettingsDto,
   RedditSettingsValueDto,
-} from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/reddit.dto';
+} from '@post0/nestjs-libraries/dtos/posts/providers-settings/reddit.dto';
 import clsx from 'clsx';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import SafeImage from '@gitroom/react/helpers/safe.image';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useFormatting } from '@gitroom/frontend/components/launches/helpers/use.formatting';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import SafeImage from '@post0/react/helpers/safe.image';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useFormatting } from '@post0/frontend/components/launches/helpers/use.formatting';
 const RenderRedditComponent: FC<{
   type: string;
   images?: Array<{
@@ -127,12 +128,11 @@ const RedditPreview: FC = (props) => {
                         alt="x"
                         className="rounded-full w-full h-full relative z-[2]"
                       />
-                      <SafeImage
-                        width={24}
-                        height={24}
-                        src={`/icons/platforms/${integration?.identifier!}.png`}
-                        alt="x"
-                        className="rounded-full absolute -end-[5px] -bottom-[5px] z-[2]"
+                      <PlatformIcon
+                        identifier={integration?.identifier!}
+                        size={20}
+                        className="absolute -end-[8px] -bottom-[4px] z-[2]"
+                        tileClassName="rounded-full"
                       />
                     </div>
                     <div className="flex-1 flex flex-col leading-[16px] w-full pe-[64px] pb-[8px] rounded-[8px]">

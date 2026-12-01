@@ -1,10 +1,10 @@
-import { videoWrapper } from '@gitroom/frontend/components/videos/video.wrapper';
+import { videoWrapper } from '@post0/frontend/components/videos/video.wrapper';
 import { FC, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
-import { useVideo } from '@gitroom/frontend/components/videos/video.context.wrapper';
-import { Textarea } from '@gitroom/react/form/textarea';
-import { MultiMediaComponent } from '@gitroom/frontend/components/media/media.component';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import { useVideo } from '@post0/frontend/components/videos/video.context.wrapper';
+import { Textarea } from '@post0/react/form/textarea';
+import { MultiMediaComponent } from '@post0/frontend/components/media/media.component';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
 
 export interface Voice {
   id: string;

@@ -1,29 +1,27 @@
-import { SentryComponent } from '@gitroom/frontend/components/layout/sentry.component';
+import { SentryComponent } from '@post0/frontend/components/layout/sentry.component';
 
 export const dynamic = 'force-dynamic';
 import '../global.scss';
 import 'react-tooltip/dist/react-tooltip.css';
 import '@copilotkit/react-ui/styles.css';
-import LayoutContext from '@gitroom/frontend/components/layout/layout.context';
+import LayoutContext from '@post0/frontend/components/layout/layout.context';
 import { ReactNode } from 'react';
-import { jakartaSans } from '@gitroom/frontend/fonts/plus-jakarta-sans/plus.jakarta.sans.font';
 import PlausibleProvider from 'next-plausible';
-import clsx from 'clsx';
-import { VariableContextComponent } from '@gitroom/react/helpers/variable.context';
+import { VariableContextComponent } from '@post0/react/helpers/variable.context';
 import { Fragment } from 'react';
-import UtmSaver from '@gitroom/helpers/utils/utm.saver';
-import { DubAnalytics } from '@gitroom/frontend/components/layout/dubAnalytics';
-import { FacebookComponent } from '@gitroom/frontend/components/layout/facebook.component';
-import { GoogleTagManagerComponent } from '@gitroom/frontend/components/layout/gtm.component';
+import UtmSaver from '@post0/helpers/utils/utm.saver';
+import { DubAnalytics } from '@post0/frontend/components/layout/dubAnalytics';
+import { FacebookComponent } from '@post0/frontend/components/layout/facebook.component';
+import { GoogleTagManagerComponent } from '@post0/frontend/components/layout/gtm.component';
 import { cookies } from 'next/headers';
 import {
   cookieName,
   fallbackLng,
-} from '@gitroom/react/translation/i18n.config';
-import { HtmlComponent } from '@gitroom/frontend/components/layout/html.component';
+} from '@post0/react/translation/i18n.config';
+import { HtmlComponent } from '@post0/frontend/components/layout/html.component';
 import Script from 'next/script';
-import { ChangeDirClient } from '@gitroom/frontend/components/new-layout/change.dir.client';
-import { CUSTOMER_BRAND_DOMAIN } from '@gitroom/helpers/configuration/brand.config';
+import { ChangeDirClient } from '@post0/frontend/components/new-layout/change.dir.client';
+import { CUSTOMER_BRAND_DOMAIN } from '@post0/helpers/configuration/brand.config';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
@@ -45,9 +43,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         )}
       </head>
       <ChangeDirClient />
-      <body
-        className={clsx(jakartaSans.className, 'dark text-primary !bg-primary')}
-      >
+      <body className="text-primary !bg-primary">
         <VariableContextComponent
           storageProvider={
             process.env.STORAGE_PROVIDER! as 'local' | 'cloudflare'
@@ -61,9 +57,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           discordUrl={process.env.NEXT_PUBLIC_DISCORD_SUPPORT!}
           frontEndUrl={process.env.FRONTEND_URL!}
           isGeneral={!!process.env.IS_GENERAL}
-          genericOauth={!!process.env.POSTIZ_GENERIC_OAUTH}
-          oauthLogoUrl={process.env.NEXT_PUBLIC_POSTIZ_OAUTH_LOGO_URL!}
-          oauthDisplayName={process.env.NEXT_PUBLIC_POSTIZ_OAUTH_DISPLAY_NAME!}
+          genericOauth={!!process.env.POST0_GENERIC_OAUTH}
+          oauthLogoUrl={process.env.NEXT_PUBLIC_POST0_OAUTH_LOGO_URL!}
+          oauthDisplayName={process.env.NEXT_PUBLIC_POST0_OAUTH_DISPLAY_NAME!}
           uploadDirectory={process.env.NEXT_PUBLIC_UPLOAD_STATIC_DIRECTORY!}
           cloudflareUrl={process.env.CLOUDFLARE_BUCKET_URL || ''}
           mainUrl={process.env.MAIN_URL || ''}
@@ -102,9 +98,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <FacebookComponent />
             <GoogleTagManagerComponent gtmId={process.env.NEXT_PUBLIC_GTM_ID} />
             <Plausible
-              domain={
-                !!process.env.IS_GENERAL ? CUSTOMER_BRAND_DOMAIN : 'gitroom.com'
-              }
+              domain={CUSTOMER_BRAND_DOMAIN}
             >
               <LayoutContext>
                 <UtmSaver />

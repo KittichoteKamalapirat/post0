@@ -1,10 +1,10 @@
 import { HttpStatus, Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { Organization } from '@prisma/client';
-import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
-import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.service';
-import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
-import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
+import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { OAuthService } from '@post0/nestjs-libraries/database/prisma/oauth/oauth.service';
+import { HttpForbiddenException } from '@post0/nestjs-libraries/services/exception.filter';
+import { setSentryUserContext } from '@post0/nestjs-libraries/sentry/initialize.sentry';
 
 @Injectable()
 export class PublicAuthMiddleware implements NestMiddleware {
@@ -36,7 +36,10 @@ export class PublicAuthMiddleware implements NestMiddleware {
 
       if (isOAuthApp) {
         const authorization = await this._oauthService.getOrgByOAuthToken(auth);
-        if (!authorization) {
+        // Audience binding: tokens issued for an MCP resource (ChatGPT app,
+        // public MCP URL) only work on that resource, never on the public
+        // API, the same rule start.mcp.ts applies to /mcp and /mcp-oauth.
+        if (!authorization || authorization.resource) {
           res
             .status(HttpStatus.UNAUTHORIZED)
             .json({ msg: 'Invalid OAuth token' });
@@ -66,13 +69,13 @@ export class PublicAuthMiddleware implements NestMiddleware {
 
       this.setOrg(req, org);
       const includeDeleted =
-        (req.headers['x-postiz-include-deleted'] as string)?.trim() === 'true';
+        (req.headers['x-post0-include-deleted'] as string)?.trim() === 'true';
       // @ts-ignore
       req.authOrgId = org.id;
       // @ts-ignore
       req.includeDeleted = includeDeleted;
 
-      const overrideOrgId = (req.headers['x-postiz-org'] as string)?.trim();
+      const overrideOrgId = (req.headers['x-post0-org'] as string)?.trim();
 
       if (overrideOrgId) {
         if (

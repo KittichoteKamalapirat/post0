@@ -4,13 +4,12 @@ import { FC } from 'react';
 import {
   PostComment,
   withProvider,
-} from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
-import { PinterestBoard } from '@gitroom/frontend/components/new-launch/providers/pinterest/pinterest.board';
-import { PinterestSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
-import { Input } from '@gitroom/react/form/input';
-import { ColorPicker } from '@gitroom/react/form/color.picker';
-import { PinterestPreview } from '@gitroom/frontend/components/new-launch/providers/pinterest/pinterest.preview';
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
+import { PinterestBoard } from '@post0/frontend/components/new-launch/providers/pinterest/pinterest.board';
+import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
+import { Input } from '@post0/react/form/input';
+import { PinterestPreview } from '@post0/frontend/components/new-launch/providers/pinterest/pinterest.preview';
 const PinterestSettings: FC = () => {
   const { register, control } = useSettings();
   return (
@@ -18,12 +17,6 @@ const PinterestSettings: FC = () => {
       <Input label={'Title'} {...register('title')} />
       <Input label={'Link'} {...register('link')} />
       <PinterestBoard {...register('board')} />
-      <ColorPicker
-        label="Select Pin Color"
-        name="dominant_color"
-        enabled={false}
-        canBeCancelled={true}
-      />
     </div>
   );
 };
@@ -34,6 +27,14 @@ export default withProvider({
   SettingsComponent: PinterestSettings,
   CustomPreviewComponent: PinterestPreview,
   dto: PinterestSettingsDto,
+  about: {
+    text: 'Video and image Pins on your boards.',
+    kinds: ['Video', 'Images'],
+  },
+  describe: ({ media }) => ({
+    format: media.some((item) => item.video) ? 'Video Pin' : 'Pin',
+    caption: 'Your caption is the Pin description. The title is optional.',
+  }),
   maximumCharacters: 500,
   mediaFit: (media) => {
     const ratio = media.width / media.height;

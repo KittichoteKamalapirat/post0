@@ -26,14 +26,14 @@
     "strict": true,
     "paths": {
       "@langchain/langgraph/prebuilt": ["node_modules/@langchain/langgraph/dist/prebuilt/index.d.ts"],
-      "@gitroom/backend/*": ["apps/backend/src/*"],
-      "@gitroom/frontend/*": ["apps/frontend/src/*"],
-      "@gitroom/helpers/*": ["libraries/helpers/src/*"],
-      "@gitroom/nestjs-libraries/*": ["libraries/nestjs-libraries/src/*"],
-      "@gitroom/react/*": ["libraries/react-shared-libraries/src/*"],
-      "@gitroom/plugins/*": ["libraries/plugins/src/*"],
-      "@gitroom/orchestrator/*": ["apps/orchestrator/src/*"],
-      "@gitroom/extension/*": ["apps/extension/src/*"]
+      "@post0/backend/*": ["apps/backend/src/*"],
+      "@post0/frontend/*": ["apps/frontend/src/*"],
+      "@post0/helpers/*": ["libraries/helpers/src/*"],
+      "@post0/nestjs-libraries/*": ["libraries/nestjs-libraries/src/*"],
+      "@post0/react/*": ["libraries/react-shared-libraries/src/*"],
+      "@post0/plugins/*": ["libraries/plugins/src/*"],
+      "@post0/orchestrator/*": ["apps/orchestrator/src/*"],
+      "@post0/extension/*": ["apps/extension/src/*"]
     }
   },
   "exclude": ["node_modules", "tmp"]

@@ -2,7 +2,7 @@
 
 ## Definition of done
 
-The native iOS MVP is complete when a user can authenticate with Postiz, connect an Instagram, TikTok, or YouTube account, select an MP4 video, enter one shared post text value, satisfy required provider settings, upload the file with visible progress, and publish immediately. The app must report each destination's result without exposing platform credentials.
+The native iOS MVP is complete when a user can authenticate with Post0, connect an Instagram, TikTok, or YouTube account, select an MP4 video, enter one shared post text value, satisfy required provider settings, upload the file with visible progress, and publish immediately. The app must report each destination's result without exposing platform credentials.
 
 The repository must also contain passing unit tests for domain mapping and transport parsing, deterministic UI tests for the primary flow and error states, and a repeatable verification command. Real platform verification remains open until valid test accounts and credentials are available.
 
@@ -16,7 +16,7 @@ Known external blockers are invalid GitHub CLI authentication and unavailable pr
 
 The app will organize state around these domain concepts:
 
-- `ConnectedAccount` identifies a Postiz integration and its provider.
+- `ConnectedAccount` identifies a Post0 integration and its provider.
 - `LocalVideo` owns a sandboxed file URL plus validated metadata.
 - `PostText` stores the shared user text after validation.
 - `ProviderConfiguration` represents only settings required by the selected provider.
@@ -29,7 +29,7 @@ Network response types remain private to the networking module. Boundary parsers
 
 1. Create a clean SwiftUI project with unit and UI test targets.
 2. Add deterministic fixtures and a single verification command.
-3. Implement Postiz authentication and session-cookie persistence.
+3. Implement Post0 authentication and session-cookie persistence.
 4. Load connected accounts and host the existing provider connection pages.
 5. Import videos with `PhotosPicker`, copy them into app storage, and validate metadata.
 6. Upload from a file URL with progress and cancellation.
@@ -46,12 +46,12 @@ Architecture candidates may work in separate temporary directories. Implementati
 
 ## Reversible defaults
 
-- The customer-facing app name is `Post0`, its bundle identifier is `com.kittishane.post0`, and `Postiz` remains only an internal upstream/codebase name where renaming would add risk without changing the product.
+- The customer-facing app name is `Post0`, its bundle identifier is `com.kittishane.post0`.
 - The deployment target is iOS 17 unless an imported API requires a newer version.
 - The first release publishes immediately and does not schedule posts.
 - The composer has one field labeled `Post text`.
 - YouTube derives its title from the first non-empty line and limits it to 100 UTF-16 code units, matching the backend contract.
-- First comments are omitted because the current Postiz providers support them only for Instagram.
+- First comments are omitted because the current Post0 providers support them only for Instagram.
 - SwiftUI owns the first-release settings forms. TikTok settings are checked against live account permissions before upload.
 
 ## Completion status

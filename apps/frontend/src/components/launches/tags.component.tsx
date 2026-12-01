@@ -2,23 +2,23 @@
 
 import { FC, useCallback, useMemo, useState } from 'react';
 import { ReactTags } from 'react-tag-autocomplete';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { Input } from '@gitroom/react/form/input';
-import { ColorPicker } from '@gitroom/react/form/color.picker';
-import { Button } from '@gitroom/react/form/button';
+import { Input } from '@post0/react/form/input';
+import { ColorPicker } from '@post0/react/form/color.picker';
+import { Button } from '@post0/react/form/button';
 import { uniqBy } from 'lodash';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useClickOutside } from '@mantine/hooks';
 import clsx from 'clsx';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
 import {
   TagIcon,
   DropdownArrowIcon,
   PlusIcon,
   CheckmarkIcon,
   PencilIcon,
-} from '@gitroom/frontend/components/ui/icons';
+} from '@post0/frontend/components/ui/icons';
 
 export const TagsComponent: FC<{
   name: string;
@@ -273,7 +273,7 @@ export const TagsComponentInner: FC<{
       ref={ref}
       className={clsx(
         'border rounded-[8px] justify-center flex items-center relative h-[44px] text-[15px] font-[600] select-none',
-        isOpen ? 'border-[#612BD3]' : 'border-newTextColor/10'
+        isOpen ? 'border-post0-ink' : 'border-newTextColor/10'
       )}
     >
       <div
@@ -342,7 +342,7 @@ export const TagsComponentInner: FC<{
           ))}
           <div
             onClick={addTag}
-            className="cursor-pointer gap-[8px] flex w-full h-[34px] rounded-[8px] mt-[12px] px-[16px] justify-center items-center bg-[#612BD3] text-white"
+            className="cursor-pointer gap-[8px] flex w-full h-[34px] rounded-[8px] mt-[12px] px-[16px] justify-center items-center bg-btnPrimary text-white"
           >
             <div>
               <PlusIcon />
@@ -366,7 +366,7 @@ export const Check: FC<{
       onClick={() => onChange(!value)}
       className={clsx(
         'text-[10px] font-[500] text-center flex border border-btnSimple rounded-[6px] min-w-[20px] min-h-[20px] w-[20px] h-[20px] justify-center items-center',
-        value && 'bg-[#612BD3]'
+        value && 'bg-btnPrimary'
       )}
     >
       {value ? <CheckmarkIcon className="text-white" /> : ''}

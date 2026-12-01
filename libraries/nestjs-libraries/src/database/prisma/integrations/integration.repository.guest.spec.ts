@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { IntegrationRepository } from './integration.repository';
 
-jest.mock('@gitroom/nestjs-libraries/upload/upload.factory', () => ({
+jest.mock('@post0/nestjs-libraries/upload/upload.factory', () => ({
   UploadFactory: { createStorage: () => ({}) },
 }));
 
@@ -85,5 +85,21 @@ describe('guest channel limit at integration write', () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
     expect(connected).toBe(3);
+  });
+});
+
+describe('disconnected channel data', () => {
+  it('takes the fresh name when a disconnected channel is connected again', async () => {
+    const { connect, transaction } = makeRepository({ id: 'existing', deletedAt: new Date() }, 0);
+    transaction.organization.findUnique.mockResolvedValue({ post0Guest: false });
+    await connect();
+    expect(transaction.integration.upsert.mock.calls[0][0].update.name).toBe('Channel');
+  });
+
+  it('leaves the name of a live channel alone on reconnect', async () => {
+    const { connect, transaction } = makeRepository({ id: 'existing', deletedAt: null }, 0);
+    transaction.organization.findUnique.mockResolvedValue({ post0Guest: false });
+    await connect();
+    expect(transaction.integration.upsert.mock.calls[0][0].update.name).toBeUndefined();
   });
 });

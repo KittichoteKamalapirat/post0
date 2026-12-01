@@ -7,19 +7,15 @@ const { fetchMock } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
 }));
 
-vi.mock('@gitroom/react/helpers/delete.dialog', () => ({
+vi.mock('@post0/react/helpers/delete.dialog', () => ({
   deleteDialog: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('@gitroom/helpers/utils/custom.fetch', () => ({
+vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => fetchMock,
 }));
 
-vi.mock('@gitroom/react/helpers/variable.context', () => ({
-  useVariables: () => ({ isGeneral: true, isSecured: false }),
-}));
-
-vi.mock('@gitroom/react/translation/get.transation.service.client', () => ({
+vi.mock('@post0/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));
 

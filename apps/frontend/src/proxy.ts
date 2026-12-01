@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
-import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
+import { internalFetch } from '@post0/helpers/utils/internal.fetch';
 import acceptLanguage from 'accept-language';
 import {
   cookieName,
   headerName,
   languages,
-} from '@gitroom/react/translation/i18n.config';
-import { getLogoutLoginUrl } from '@gitroom/frontend/lib/oauth-account-switch';
+} from '@post0/react/translation/i18n.config';
+import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
+import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
 acceptLanguage.languages(languages);
 
 export async function proxy(request: NextRequest) {
@@ -61,10 +61,14 @@ export async function proxy(request: NextRequest) {
     // Public marketing pages, also listed in src/app/sitemap.ts.
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||
+    nextUrl.pathname === '/mcp' ||
     nextUrl.pathname === '/guides' ||
     nextUrl.pathname.startsWith('/guides/') ||
     nextUrl.pathname === '/compare' ||
     nextUrl.pathname.startsWith('/compare/') ||
+    nextUrl.pathname === '/tools' ||
+    nextUrl.pathname === '/cross-post' ||
+    nextUrl.pathname.startsWith('/cross-post/') ||
     nextUrl.pathname.startsWith('/tools/') ||
     nextUrl.pathname === '/blog' ||
     nextUrl.pathname.startsWith('/blog/') ||
@@ -104,8 +108,19 @@ export async function proxy(request: NextRequest) {
             }
           : {}),
         maxAge: -1,
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       });
+    }
+    // Older builds scoped session cookies to the parent domain (".post0.ai");
+    // expire that copy too. Appended raw after the loop: cookies.set keys by
+    // name and rewrites every Set-Cookie header on each call.
+    const legacyDomain = getCookieUrlFromDomain(process.env.FRONTEND_URL!);
+    for (const cookie of ['auth', 'showorg', 'impersonate']) {
+      response.headers.append(
+        'Set-Cookie',
+        `${cookie}=; Path=/; Domain=${legacyDomain}; Max-Age=0${
+          process.env.NOT_SECURED ? '' : '; Secure; HttpOnly'
+        }`
+      );
     }
     return response;
   }
@@ -126,7 +141,7 @@ export async function proxy(request: NextRequest) {
       ? ''
       : (url.indexOf('?') > -1 ? '&' : '?') +
         `provider=${(findIndex === 'settings'
-          ? process.env.POSTIZ_GENERIC_OAUTH
+          ? process.env.POST0_GENERIC_OAUTH
             ? 'generic'
             : 'github'
           : findIndex
@@ -150,7 +165,6 @@ export async function proxy(request: NextRequest) {
               secure: true,
               httpOnly: true,
               sameSite: false,
-              domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
             }
           : {}),
         expires: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
@@ -180,7 +194,6 @@ export async function proxy(request: NextRequest) {
                 secure: true,
                 httpOnly: true,
                 sameSite: false,
-                domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
               }
             : {}),
           expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),

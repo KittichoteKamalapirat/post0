@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AuthService } from '@gitroom/helpers/auth/auth.service';
-import { PrismaService } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { AuthService } from '@post0/helpers/auth/auth.service';
+import { PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import {
   AccountResolution,
   ExternalAccountCreation,

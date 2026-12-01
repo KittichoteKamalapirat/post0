@@ -11,26 +11,25 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ThrottlerRealIpGuard } from '@gitroom/nestjs-libraries/throttler/throttler.provider';
+import { ThrottlerRealIpGuard } from '@post0/nestjs-libraries/throttler/throttler.provider';
 import { Response, Request } from 'express';
 
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { LoginUserDto } from '@gitroom/nestjs-libraries/dtos/auth/login.user.dto';
-import { AuthService } from '@gitroom/backend/services/auth/auth.service';
-import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
-import { ForgotPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot.password.dto';
-import { ResendActivationDto } from '@gitroom/nestjs-libraries/dtos/auth/resend-activation.dto';
+import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { LoginUserDto } from '@post0/nestjs-libraries/dtos/auth/login.user.dto';
+import { AuthService } from '@post0/backend/services/auth/auth.service';
+import { ForgotReturnPasswordDto } from '@post0/nestjs-libraries/dtos/auth/forgot-return.password.dto';
+import { ForgotPasswordDto } from '@post0/nestjs-libraries/dtos/auth/forgot.password.dto';
+import { ResendActivationDto } from '@post0/nestjs-libraries/dtos/auth/resend-activation.dto';
 import { ApiTags } from '@nestjs/swagger';
-import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
-import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
+import { EmailService } from '@post0/nestjs-libraries/services/email.service';
 import { RealIP } from 'nestjs-real-ip';
-import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
+import { UserAgent } from '@post0/nestjs-libraries/user/user.agent';
 import { Provider } from '@prisma/client';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import * as Sentry from '@sentry/nestjs';
-import { NativeAuthDto } from '@gitroom/nestjs-libraries/dtos/auth/native-auth.dto';
-import { FarcasterProvider } from '@gitroom/nestjs-libraries/integrations/social/farcaster.provider';
-import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
+import { NativeAuthDto } from '@post0/nestjs-libraries/dtos/auth/native-auth.dto';
+import { FarcasterProvider } from '@post0/nestjs-libraries/integrations/social/farcaster.provider';
+import { AttributionService } from '@post0/nestjs-libraries/services/attribution/attribution.service';
 
 @ApiTags('Auth')
 @Controller('/auth')
@@ -58,6 +57,8 @@ export class AuthController {
     };
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 10, ttl: 3600000 } })
   @Post('/register')
   async register(
     @Req() req: Request,
@@ -90,7 +91,6 @@ export class AuthController {
       }
 
       response.cookie('auth', jwt, {
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,
@@ -107,7 +107,6 @@ export class AuthController {
 
       if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
         response.cookie('showorg', addedOrg.organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? {
                 secure: true,
@@ -125,7 +124,6 @@ export class AuthController {
 
       if (organizationId) {
         response.cookie('showorg', organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? { secure: true, httpOnly: true, sameSite: 'none' as const }
             : {}),
@@ -145,6 +143,8 @@ export class AuthController {
     }
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 20, ttl: 900000 } })
   @Post('/login')
   async login(
     @Req() req: Request,
@@ -168,7 +168,6 @@ export class AuthController {
       );
 
       response.cookie('auth', jwt, {
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,
@@ -185,7 +184,6 @@ export class AuthController {
 
       if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
         response.cookie('showorg', addedOrg.organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? {
                 secure: true,
@@ -203,7 +201,6 @@ export class AuthController {
 
       if (organizationId) {
         response.cookie('showorg', organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? { secure: true, httpOnly: true, sameSite: 'none' as const }
             : {}),
@@ -220,6 +217,8 @@ export class AuthController {
     }
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 30, ttl: 900000 } })
   @Post('/native')
   async native(
     @Req() request: Request,
@@ -237,7 +236,6 @@ export class AuthController {
       );
 
       response.cookie('auth', jwt, {
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,
@@ -254,7 +252,6 @@ export class AuthController {
 
       if (organizationId) {
         response.cookie('showorg', organizationId, {
-          domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
           ...(!process.env.NOT_SECURED
             ? { secure: true, httpOnly: true, sameSite: 'none' as const }
             : {}),
@@ -290,7 +287,6 @@ export class AuthController {
     }
     const { jwt } = await this._authService.createPost0Guest(ip, userAgent);
     response.cookie('auth', jwt, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? { secure: true, httpOnly: true, sameSite: 'none' as const }
         : {}),
@@ -300,6 +296,8 @@ export class AuthController {
     response.status(201).json({ guest: true });
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 5, ttl: 3600000 } })
   @Post('/forgot')
   async forgot(@Body() body: ForgotPasswordDto) {
     try {
@@ -314,6 +312,8 @@ export class AuthController {
     }
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 10, ttl: 900000 } })
   @Post('/forgot-return')
   async forgotReturn(@Body() body: ForgotReturnPasswordDto) {
     const reset = await this._authService.forgotReturn(body);
@@ -343,7 +343,6 @@ export class AuthController {
   ) {
     const state = `login-${makeSecureId(16)}`;
     response.cookie('oauth_state', state, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -357,6 +356,8 @@ export class AuthController {
     return this._authService.oauthLink(provider, { ...query, state });
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 20, ttl: 900000 } })
   @Post('/activate')
   async activate(
     @Body('code') code: string,
@@ -372,7 +373,6 @@ export class AuthController {
     }
 
     response.cookie('auth', activate, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -392,6 +392,8 @@ export class AuthController {
     return response.status(200).json({ can: true });
   }
 
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 5, ttl: 3600000 } })
   @Post('/resend-activation')
   async resendActivation(@Body() body: ResendActivationDto) {
     try {
@@ -487,7 +489,6 @@ export class AuthController {
     }
 
     response.cookie('auth', jwt, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -507,7 +508,6 @@ export class AuthController {
     // NOT_SECURED setup, which can't set cross-site cookies, still works.
     if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
       response.cookie('showorg', addedOrg.organizationId, {
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,

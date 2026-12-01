@@ -3,13 +3,14 @@ import type { Metadata } from 'next';
 import {
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
   post0BlogPublishedOn,
   post0LiveBlogPosts,
-} from '@gitroom/frontend/components/post0-site/blog/post0-blog';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/blog/post0-blog';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,11 +28,11 @@ const startHere = [
     label: 'Guide',
     title: guide.title,
   })),
-  {
-    href: '/tools/video-spec-checker',
+  ...POST0_TOOLS.map((tool) => ({
+    href: `/tools/${tool.slug}`,
     label: 'Free tool',
-    title: 'Check if your video fits TikTok, Reels and Shorts',
-  },
+    title: tool.title,
+  })),
   {
     href: '/compare',
     label: 'Compare',

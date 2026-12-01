@@ -1,32 +1,31 @@
 'use client';
 
 import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import Link from 'next/link';
-import { Button } from '@gitroom/react/form/button';
-import { Input } from '@gitroom/react/form/input';
+import { Button } from '@post0/react/form/button';
+import { Input } from '@post0/react/form/input';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { GithubProvider } from '@gitroom/frontend/components/auth/providers/github.provider';
+import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { GithubProvider } from '@post0/frontend/components/auth/providers/github.provider';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import clsx from 'clsx';
-import { GoogleProvider } from '@gitroom/frontend/components/auth/providers/google.provider';
-import { AppleProvider } from '@gitroom/frontend/components/auth/providers/apple.provider';
-import { OauthProvider } from '@gitroom/frontend/components/auth/providers/oauth.provider';
-import { useFireEvents } from '@gitroom/helpers/utils/use.fire.events';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useTrack } from '@gitroom/react/helpers/use.track';
-import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
-import { FarcasterProvider } from '@gitroom/frontend/components/auth/providers/farcaster.provider';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
+import { GoogleProvider } from '@post0/frontend/components/auth/providers/google.provider';
+import { AppleProvider } from '@post0/frontend/components/auth/providers/apple.provider';
+import { OauthProvider } from '@post0/frontend/components/auth/providers/oauth.provider';
+import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useTrack } from '@post0/react/helpers/use.track';
+import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
+import { FarcasterProvider } from '@post0/frontend/components/auth/providers/farcaster.provider';
 import dynamic from 'next/dynamic';
-import { WalletUiProvider } from '@gitroom/frontend/components/auth/providers/placeholder/wallet.ui.provider';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { WalletUiProvider } from '@post0/frontend/components/auth/providers/placeholder/wallet.ui.provider';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
-import { useAttribution } from '@gitroom/frontend/components/auth/attribution.component';
+import { useAttribution } from '@post0/frontend/components/auth/attribution.component';
 const WalletProvider = dynamic(
-  () => import('@gitroom/frontend/components/auth/providers/wallet.provider'),
+  () => import('@post0/frontend/components/auth/providers/wallet.provider'),
   {
     ssr: false,
     loading: () => <WalletUiProvider />,
@@ -160,20 +159,21 @@ export function RegisterAfter({
     <FormProvider {...form}>
       <form className="flex-1 flex" onSubmit={form.handleSubmit(onSubmit)}>
         <div className="flex flex-col flex-1">
-          <div>
-            <h1 className="text-[40px] font-[500] -tracking-[0.8px] text-start cursor-pointer">
-              {t('sign_up', 'Sign Up')}
-            </h1>
-          </div>
-          <div className="text-[14px] mt-[32px] mb-[12px]">
-            {t('continue_with', 'Continue With')}
-          </div>
+          <h1 className="text-[26px] font-[700] tracking-[-0.02em]">
+            {t('create_your_account', 'Create your account')}
+          </h1>
+          <p className="mt-[6px] mb-[24px] text-[14px] text-post0-muted">
+            {t(
+              'start_posting_everywhere',
+              'Post one video everywhere, starting today.'
+            )}
+          </p>
           <div className="flex flex-col text-[14px]">
             {!isAfterProvider &&
               (!isGeneral ? (
                 <GithubProvider />
               ) : (
-                <div className="gap-[8px] flex">
+                <div className="flex flex-col gap-[10px]">
                   {genericOauth && isGeneral ? (
                     <OauthProvider />
                   ) : (
@@ -185,13 +185,10 @@ export function RegisterAfter({
                 </div>
               ))}
             {!isAfterProvider && (
-              <div className="h-[20px] mb-[24px] mt-[24px] relative">
-                <div className="absolute w-full h-[1px] bg-fifth top-[50%] -translate-y-[50%]" />
-                <div
-                  className={`absolute z-[1] justify-center items-center w-full start-0 -top-[4px] flex`}
-                >
-                  <div className="px-[16px]">{t('or', 'or')}</div>
-                </div>
+              <div className="my-[20px] flex items-center gap-[12px] text-[12px] text-post0-muted">
+                <div className="flex-1 h-[1px] bg-post0-hair" />
+                {t('or', 'or')}
+                <div className="flex-1 h-[1px] bg-post0-hair" />
               </div>
             )}
             <div className="flex flex-col gap-[12px]">
@@ -224,7 +221,7 @@ export function RegisterAfter({
                   placeholder={t('label_company', 'Company')}
                 />
               </div>
-              <div className={clsx('text-[12px]')}>
+              <div className="text-[12px] text-post0-muted">
                 {t(
                   'by_registering_you_agree_to_our',
                   'By registering you agree to our'
@@ -254,18 +251,18 @@ export function RegisterAfter({
                 <div className="w-full flex">
                   <Button
                     type="submit"
-                    className="flex-1 rounded-[10px] !h-[52px]"
+                    className="flex-1 rounded-full !h-[46px]"
                     loading={loading}
                   >
                     {t('create_account', 'Create Account')}
                   </Button>
                 </div>
-                <p className="mt-4 text-sm">
+                <p className="mt-[16px] text-[13px] text-post0-muted">
                   {t('already_have_an_account', 'Already Have An Account?')}
                   &nbsp;
                   <Link
                     href="/auth/login"
-                    className="underline  cursor-pointer"
+                    className="font-[600] text-post0-ink"
                   >
                     {t('sign_in', 'Sign In')}
                   </Link>

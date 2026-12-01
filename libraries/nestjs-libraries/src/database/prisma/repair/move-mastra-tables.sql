@@ -1,4 +1,4 @@
--- Runs before `prisma db push` on every boot. It does nothing once the move is done.
+-- Runs before `prisma migrate deploy` on every boot. It does nothing once the move is done.
 --
 -- Mastra (@mastra/pg) creates and alters its own tables at runtime. While they
 -- lived in "public", `prisma db push --accept-data-loss` treated every table and
@@ -8,8 +8,8 @@
 --
 -- Mastra now uses its own "mastra" schema, which Prisma does not manage. This
 -- moves existing tables and their rows there, so chat history survives. It must
--- run before db push, which would otherwise drop the public tables now that
--- they are gone from schema.prisma.
+-- run before migrations, whose one-time baseline step (db push) would otherwise
+-- refuse to boot over public tables that are gone from schema.prisma.
 --
 -- Mastra names indexes and constraints after the schema and creates them with
 -- IF NOT EXISTS, so the old names would leave duplicates behind (and a second

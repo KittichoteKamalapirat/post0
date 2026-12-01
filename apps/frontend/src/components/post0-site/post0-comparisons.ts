@@ -1,4 +1,4 @@
-import type { Post0Faq } from '@gitroom/frontend/components/post0-site/post0-site.config';
+import type { Post0Faq } from '@post0/frontend/components/post0-site/post0-site.config';
 
 // Competitor facts for /compare pages. Every number here must come from the
 // competitor's own pricing page, with the date it was checked. Be fair: list
@@ -65,7 +65,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       {
         question: 'Can Post0 post to several TikTok accounts like Post Bridge?',
         answer:
-          'No. Each Post0 batch goes to one account per platform. Post Bridge lets you spread 15 accounts across platforms, including several on one platform.',
+          'Yes. You can connect several TikTok accounts to Post0 and send one post to several of them in the same batch, with each account used once.',
       },
     ],
   },
@@ -148,6 +148,130 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
         question: 'Is there a cheaper alternative to Repurpose.io?',
         answer:
           'For one creator posting a few videos a week, Post0 Pro costs $14.99 a month or $99.99 a year, compared with $35 a month for Repurpose.io Starter.',
+      },
+    ],
+  },
+  {
+    slug: 'post0',
+    name: 'Post0',
+    checkedOn: '2026-11-13',
+    pricingUrl: 'https://post0.ai/pricing',
+    title: 'Post0 vs Post0 (2026): Pricing, Platforms, Fit',
+    description:
+      'Post0 vs Post0 on price and fit. Post0 starts at $29/month for 5 channels across 30 platforms; Post0 posts one short video to TikTok, Reels and Shorts.',
+    answer:
+      'Pick Post0 if you manage many channels or brands, want 30 platforms, a team, AI image and video tools, or to self-host. Pick Post0 if you are one creator posting the same short video to your own TikTok, Instagram and YouTube and want a simpler, cheaper tool built only for that.',
+    rows: [
+      { label: 'Price', post0: post0Price, them: 'Standard $29/month (5 channels); Team $39 (10); Pro $49 (30); Ultimate $99 (100). About 20% less billed yearly' },
+      { label: 'Free option', post0: 'First successful video batch free, unlimited drafts', them: '7-day free trial on every plan' },
+      { label: 'Accounts', post0: 'Your own accounts, one per platform in each batch', them: '5 to 100 channels depending on plan' },
+      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'About 30, including Bluesky, Pinterest, Reddit, Discord, Telegram, Mastodon, WordPress and Medium' },
+      { label: 'Built around', post0: 'One short video to several platforms, with each platform’s settings checked', them: 'A calendar and AI agent for scheduling all kinds of posts across many channels' },
+      { label: 'Teams', post0: 'Solo creators', them: 'Unlimited team members from the Team plan up' },
+      { label: 'AI assistants', post0: 'MCP server for ChatGPT and other MCP clients', them: 'MCP server, CLI and API on every plan' },
+    ],
+    theyAreBetterFor: [
+      'Agencies and brands running many channels, with team members.',
+      'Platforms Post0 does not cover, such as Bluesky, Pinterest, Reddit or Discord.',
+      'Self-hosting on your own server, or built-in AI image and video generation.',
+    ],
+    post0IsBetterFor: [
+      'A solo creator posting the same short video to TikTok, Reels and Shorts.',
+      'A short flow that only asks what each video platform needs, instead of a full social media dashboard.',
+      'Paying $14.99 a month instead of $29 when you only post to a few of your own accounts.',
+    ],
+    faq: [
+      {
+        question: 'Is Post0 cheaper than Post0?',
+        answer:
+          'For a solo creator, yes. Post0 Pro is $14.99 a month or $99.99 a year. Post0 starts at $29 a month (about $23 billed yearly) for 5 channels. If you need many channels or a team, Post0 gives you more for the money.',
+      },
+      {
+        question: 'Does Post0 have a free plan?',
+        answer:
+          'Post0 has a 7-day free trial on every plan rather than a free plan. Post0’s free option is your first successful video batch, and drafts are always free.',
+      },
+    ],
+  },
+  {
+    slug: 'shortsync',
+    name: 'ShortSync',
+    checkedOn: '2026-11-13',
+    pricingUrl: 'https://www.shortsync.app/pricing',
+    title: 'Post0 vs ShortSync (2026): Short Video Cross-Posting',
+    description:
+      'Post0 vs ShortSync for short video. ShortSync has a free plan with 5 uploads a month and 17 platforms; Post0 is $14.99/month for TikTok, Reels and Shorts.',
+    answer:
+      'Pick ShortSync if you want a free plan, 17 platforms, automatic reposting from a source account, or an inbox and DM automation. Pick Post0 if you mainly post to TikTok, Instagram and YouTube and want each platform’s settings checked before every post, for a little less a month.',
+    rows: [
+      { label: 'Price', post0: post0Price, them: 'Free; Creator $19.99/month; Team $59.99/month (20% off billed yearly)' },
+      { label: 'Free option', post0: 'First successful video batch free, unlimited drafts', them: 'Free plan with 5 uploads a month, no card needed' },
+      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: '17, including Snapchat, Pinterest, Reddit, Bluesky, Mastodon and Google Business Profile' },
+      { label: 'How posting works', post0: 'You pick the video and review each platform before it posts', them: 'Upload or bulk upload and schedule, or repost new posts from a source account automatically' },
+      { label: 'Apps', post0: 'Web; iPhone app launching soon', them: 'Web, Android app; iOS app in beta on TestFlight' },
+      { label: 'Extras', post0: 'Per-platform results for every post', them: 'Analytics, inbox, AI writing, DM automation (+$12/month on Creator)' },
+    ],
+    theyAreBetterFor: [
+      'Trying it free for longer: 5 uploads every month on the free plan.',
+      'Snapchat, Pinterest, Reddit and other platforms Post0 does not cover.',
+      'Automatic reposting, bulk uploads, a social inbox and DM automation.',
+    ],
+    post0IsBetterFor: [
+      'Creators who want to review TikTok, Instagram and YouTube settings for each video before it goes out.',
+      'A tool built for one job, posting short video, instead of 17 platforms and an inbox.',
+      'A slightly lower price: $14.99 a month or $99.99 a year vs $19.99 a month.',
+    ],
+    faq: [
+      {
+        question: 'Is ShortSync free?',
+        answer:
+          'ShortSync has a free plan with 5 uploads a month. Its Creator plan is $19.99 a month for unlimited uploads. Post0’s free option is your first successful video batch; Pro is $14.99 a month.',
+      },
+      {
+        question: 'Does Post0 repost automatically like ShortSync?',
+        answer:
+          'No. Post0 publishes the video you choose to the platforms you choose, now or at a set time. If you want new posts on one account copied to others automatically, ShortSync’s repurposing feature does that.',
+      },
+    ],
+  },
+  {
+    slug: 'later',
+    name: 'Later',
+    checkedOn: '2026-11-13',
+    pricingUrl: 'https://later.com/pricing/',
+    title: 'Post0 vs Later (2026): Pricing and Video Posting',
+    description:
+      'Post0 vs Later for creators. Later starts at $18.75/month billed yearly with a 30-post limit per profile; Post0 posts one video to TikTok, Reels and Shorts.',
+    answer:
+      'Pick Later if you want a visual planner for Instagram and other networks, Pinterest or Snapchat, team seats, and Instagram analytics. Pick Post0 if your job is getting one short video onto TikTok, Instagram Reels and YouTube Shorts with each platform’s settings handled, without monthly post limits.',
+    rows: [
+      { label: 'Price', post0: post0Price, them: 'Billed yearly: Starter $18.75/month; Growth $37.50/month; Scale $82.50/month' },
+      { label: 'Free option', post0: 'First successful video batch free, unlimited drafts', them: '14-day free trial' },
+      { label: 'Post limits', post0: 'Unlimited batches on Pro', them: 'Starter 30 posts per profile a month; Growth 180; Scale unlimited' },
+      { label: 'Accounts', post0: 'Your own accounts, one per platform in each batch', them: 'Starter: 1 social set (one profile per platform); Growth 2; Scale 6' },
+      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'Instagram, Facebook, Threads, Pinterest, TikTok, LinkedIn, YouTube, Snapchat' },
+      { label: 'Built around', post0: 'One short video to several platforms', them: 'A visual planner and analytics for all post types, Instagram first' },
+    ],
+    theyAreBetterFor: [
+      'Planning an Instagram grid visually, with analytics history.',
+      'Pinterest and Snapchat, and teams of 2 to 4 people.',
+      'Image and carousel posts as well as video.',
+    ],
+    post0IsBetterFor: [
+      'Posting one short video to TikTok, Reels and Shorts in one step.',
+      'No monthly post limit: Later Starter stops at 30 posts per profile.',
+      'Posting to X, which Later does not support.',
+    ],
+    faq: [
+      {
+        question: 'How much does Later cost?',
+        answer:
+          'Billed yearly, Later Starter is $18.75 a month, Growth $37.50 and Scale $82.50, with a 14-day free trial. Post0 Pro is $14.99 a month or $99.99 a year.',
+      },
+      {
+        question: 'Is Later good for TikTok and YouTube Shorts?',
+        answer:
+          'Later schedules to TikTok and YouTube, but it is built around a visual planner for many post types. If you mainly post the same short video to TikTok, Reels and Shorts, Post0 is built for exactly that.',
       },
     ],
   },

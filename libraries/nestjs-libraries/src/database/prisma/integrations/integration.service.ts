@@ -5,34 +5,35 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.repository';
-import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { IntegrationRepository } from '@post0/nestjs-libraries/database/prisma/integrations/integration.repository';
+import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
 import {
   AnalyticsData,
   SocialProvider,
-} from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
+} from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import { Integration, Organization } from '@prisma/client';
-import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
+import { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
 import dayjs from 'dayjs';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import { timer } from '@post0/helpers/utils/timer';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import {
+  AnalyticsUnavailable,
   NotEnoughScopes,
   RefreshToken,
-} from '@gitroom/nestjs-libraries/integrations/social.abstract';
-import { IntegrationTimeDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.time.dto';
-import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
-import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
+} from '@post0/nestjs-libraries/integrations/social.abstract';
+import { IntegrationTimeDto } from '@post0/nestjs-libraries/dtos/integrations/integration.time.dto';
+import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
+import { PlugDto } from '@post0/nestjs-libraries/dtos/plugs/plug.dto';
 import { difference, uniq } from 'lodash';
 import utc from 'dayjs/plugin/utc';
-import { AutopostRepository } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.repository';
-import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
-import { TiktokProvider } from '@gitroom/nestjs-libraries/integrations/social/tiktok.provider';
+import { AutopostRepository } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.repository';
+import { RefreshIntegrationService } from '@post0/nestjs-libraries/integrations/refresh.integration.service';
+import { TiktokProvider } from '@post0/nestjs-libraries/integrations/social/tiktok.provider';
 import { TemporalService } from 'nestjs-temporal-core';
 import {
   isPost0Platform,
   requirePost0Platform,
-} from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
+} from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 
 dayjs.extend(utc);
 
@@ -477,7 +478,111 @@ export class IntegrationService {
   }
 
   async deleteChannel(org: string, id: string) {
-    return this._integrationRepository.deleteChannel(org, id);
+    const integration = await this._integrationRepository.getIntegrationById(
+      org,
+      id
+    );
+    const deleted = await this._integrationRepository.deleteChannel(org, id);
+    await this.removeStoredPicture(integration?.picture);
+    return deleted;
+  }
+
+  // Erase what channels disconnected before erase-on-disconnect still hold
+  async eraseDeletedChannels() {
+    const channels =
+      await this._integrationRepository.getDeletedChannelsWithData();
+
+    for (const channel of channels) {
+      try {
+        await this._integrationRepository.eraseDeletedChannel(channel.id);
+        await this.removeStoredPicture(channel.picture);
+      } catch (err) {
+        console.log('Failed to erase deleted channel:', channel.id, err);
+      }
+    }
+
+    return channels.length;
+  }
+
+  getChannelsForInformationRefresh() {
+    return this._integrationRepository.getChannelsForInformationRefresh(
+      this._integrationManager.getChannelInformationProviders()
+    );
+  }
+
+  async refreshChannelInformation(org: string, id: string) {
+    const integration = await this._integrationRepository.getIntegrationById(
+      org,
+      id
+    );
+
+    if (
+      !integration ||
+      integration.deletedAt ||
+      integration.inBetweenSteps ||
+      integration.refreshNeeded
+    ) {
+      return false;
+    }
+
+    const provider = this._integrationManager.getSocialIntegration(
+      integration.providerIdentifier
+    );
+
+    if (!provider?.channelInformation) {
+      return false;
+    }
+
+    let accessToken = integration.token;
+    if (dayjs(integration.tokenExpiration).isBefore(dayjs())) {
+      const data = await this._refreshIntegrationService.refresh(integration);
+      if (!data || !data.accessToken) {
+        return false;
+      }
+      accessToken = data.accessToken;
+    }
+
+    const information = await provider.channelInformation(
+      accessToken,
+      integration.internalId
+    );
+
+    const picture = information.picture
+      ? await this.storage.uploadSimple(information.picture).catch((err) => {
+          console.log('Failed to upload profile picture:', information.picture, err);
+          return undefined;
+        })
+      : undefined;
+
+    await this._integrationRepository.updateChannelInformation(id, {
+      name: information.name,
+      ...(picture ? { picture } : {}),
+    });
+
+    if (picture) {
+      await this.removeStoredPicture(integration.picture);
+    }
+
+    return true;
+  }
+
+  // Remove an avatar copy we stored, unless another channel row still uses it
+  private async removeStoredPicture(picture?: string | null) {
+    if (
+      !picture ||
+      !process.env.CLOUDFLARE_BUCKET_URL ||
+      !picture.startsWith(process.env.CLOUDFLARE_BUCKET_URL)
+    ) {
+      return;
+    }
+
+    if (await this._integrationRepository.countPictureUsage(picture)) {
+      return;
+    }
+
+    await this.storage.removeFile(picture).catch((err) => {
+      console.log('Failed to remove profile picture:', picture, err);
+    });
   }
 
   async disableIntegrations(org: string, totalChannels: number) {
@@ -608,6 +713,12 @@ export class IntegrationService {
         );
         return loadAnalytics;
       } catch (e) {
+        if (e instanceof AnalyticsUnavailable) {
+          throw new HttpException(
+            { code: 'ANALYTICS_UNAVAILABLE', message: e.message },
+            HttpStatus.UNPROCESSABLE_ENTITY
+          );
+        }
         if (e instanceof RefreshToken) {
           return this.checkAnalytics(org, integration, date, true);
         }

@@ -1,4 +1,4 @@
-import { MediaDto } from '@gitroom/nestjs-libraries/dtos/media/media.dto';
+import { MediaDto } from '@post0/nestjs-libraries/dtos/media/media.dto';
 import {
   IsOptional,
   IsString,

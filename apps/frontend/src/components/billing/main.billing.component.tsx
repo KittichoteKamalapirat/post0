@@ -1,37 +1,37 @@
 'use client';
 
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
-import { Button } from '@gitroom/react/form/button';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { Button } from '@post0/react/form/button';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { Subscription } from '@prisma/client';
 import { useDebouncedCallback } from 'use-debounce';
-import ReactLoading from '@gitroom/frontend/components/layout/loading';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useToaster } from '@gitroom/react/toaster/toaster';
+import ReactLoading from '@post0/frontend/components/layout/loading';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useToaster } from '@post0/react/toaster/toaster';
 import clsx from 'clsx';
 import { capitalize } from 'lodash';
-import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
-import { FAQComponent } from '@gitroom/frontend/components/billing/faq.component';
-import { useBillingFeatures } from '@gitroom/frontend/components/billing/first.billing.component';
-import { BillingHistory } from '@gitroom/frontend/components/billing/billing.history.component';
+import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
+import { FAQComponent } from '@post0/frontend/components/billing/faq.component';
+import { useBillingFeatures } from '@post0/frontend/components/billing/first.billing.component';
+import { BillingHistory } from '@post0/frontend/components/billing/billing.history.component';
 import useSWR, { useSWRConfig } from 'swr';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
+import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { Textarea } from '@gitroom/react/form/textarea';
-import { useFireEvents } from '@gitroom/helpers/utils/use.fire.events';
-import { useUtmUrl } from '@gitroom/helpers/utils/utm.saver';
-import { useTrack } from '@gitroom/react/helpers/use.track';
-import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { FinishTrial } from '@gitroom/frontend/components/billing/finish.trial';
-import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { useDubClickId } from '@gitroom/frontend/components/layout/dubAnalytics';
-import { LogoutComponent } from '@gitroom/frontend/components/layout/logout.component';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Textarea } from '@post0/react/form/textarea';
+import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
+import { useUtmUrl } from '@post0/helpers/utils/utm.saver';
+import { useTrack } from '@post0/react/helpers/use.track';
+import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { FinishTrial } from '@post0/frontend/components/billing/finish.trial';
+import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
+import { timer } from '@post0/helpers/utils/timer';
+import { useDubClickId } from '@post0/frontend/components/layout/dubAnalytics';
+import { LogoutComponent } from '@post0/frontend/components/layout/logout.component';
 import useCookie from 'react-use-cookie';
-import { usePaymentAction } from '@gitroom/frontend/components/billing/use.payment.action';
+import { usePaymentAction } from '@post0/frontend/components/billing/use.payment.action';
 
 type SubscriptionWithPlatform = Subscription & {
   platform?: 'web' | 'mobile';
@@ -154,7 +154,7 @@ const BillingCycle: FC<{
 
   return (
     <div className="flex items-center gap-[16px] rounded-[12px] border border-newTableBorder bg-newBgColorInner shadow-previewShadow px-[24px] py-[20px] mobile:flex-col mobile:items-stretch mobile:p-[16px]">
-      <div className="w-[48px] h-[48px] rounded-full bg-[#612bd3]/10 text-[#612bd3] flex items-center justify-center shrink-0 mobile:hidden">
+      <div className="w-[48px] h-[48px] rounded-full bg-btnPrimary/10 text-post0-ink flex items-center justify-center shrink-0 mobile:hidden">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="24"
@@ -972,7 +972,7 @@ export const MainBillingComponent: FC<{
       )}
       {!!subscription?.id && (
         <div className="flex items-center gap-[16px] rounded-[12px] border border-newTableBorder bg-newBgColorInner shadow-previewShadow px-[24px] py-[20px] mobile:flex-col mobile:items-stretch mobile:p-[16px]">
-          <div className="w-[48px] h-[48px] rounded-full bg-[#612bd3]/10 text-[#612bd3] flex items-center justify-center shrink-0 mobile:hidden">
+          <div className="w-[48px] h-[48px] rounded-full bg-btnPrimary/10 text-post0-ink flex items-center justify-center shrink-0 mobile:hidden">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="24"

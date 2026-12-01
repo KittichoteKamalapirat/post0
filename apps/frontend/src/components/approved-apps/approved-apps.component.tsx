@@ -1,13 +1,13 @@
 'use client';
 
 import { FC, Fragment, useCallback } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { Button } from '@gitroom/react/form/button';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { getTimezone } from '@gitroom/frontend/components/layout/set.timezone';
+import { Button } from '@post0/react/form/button';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { getTimezone } from '@post0/frontend/components/layout/set.timezone';
 
 const useApprovedApps = () => {
   const fetch = useFetch();

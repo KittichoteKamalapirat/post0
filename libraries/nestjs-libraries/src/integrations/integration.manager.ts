@@ -1,19 +1,20 @@
 import 'reflect-metadata';
 
 import { Injectable } from '@nestjs/common';
-import { SocialProvider } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
-import { YoutubeProvider } from '@gitroom/nestjs-libraries/integrations/social/youtube.provider';
-import { TiktokProvider } from '@gitroom/nestjs-libraries/integrations/social/tiktok.provider';
-import { InstagramStandaloneProvider } from '@gitroom/nestjs-libraries/integrations/social/instagram.standalone.provider';
-import { FacebookProvider } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
-import { ThreadsProvider } from '@gitroom/nestjs-libraries/integrations/social/threads.provider';
-import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
-import { XProvider } from '@gitroom/nestjs-libraries/integrations/social/x.provider';
-import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import { SocialProvider } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { YoutubeProvider } from '@post0/nestjs-libraries/integrations/social/youtube.provider';
+import { TiktokProvider } from '@post0/nestjs-libraries/integrations/social/tiktok.provider';
+import { InstagramStandaloneProvider } from '@post0/nestjs-libraries/integrations/social/instagram.standalone.provider';
+import { FacebookProvider } from '@post0/nestjs-libraries/integrations/social/facebook.provider';
+import { ThreadsProvider } from '@post0/nestjs-libraries/integrations/social/threads.provider';
+import { LinkedinProvider } from '@post0/nestjs-libraries/integrations/social/linkedin.provider';
+import { XProvider } from '@post0/nestjs-libraries/integrations/social/x.provider';
+import { PinterestProvider } from '@post0/nestjs-libraries/integrations/social/pinterest.provider';
+import { SocialAbstract } from '@post0/nestjs-libraries/integrations/social.abstract';
 import {
   POST0_PLATFORM_IDENTIFIERS,
   Post0PlatformIdentifier,
-} from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
+} from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 
 const post0Providers: Record<
   Post0PlatformIdentifier,
@@ -26,6 +27,7 @@ const post0Providers: Record<
   threads: new ThreadsProvider(),
   linkedin: new LinkedinProvider(),
   x: new XProvider(),
+  pinterest: new PinterestProvider(),
 };
 
 export const socialIntegrationList = POST0_PLATFORM_IDENTIFIERS.map(
@@ -83,7 +85,9 @@ export class IntegrationManager {
     return {
       social: await Promise.all(
         socialIntegrationList
-          .filter((p) => !this.isHiddenProvider(p.identifier))
+          .filter(
+            (p) => p.isConnectable() && !this.isHiddenProvider(p.identifier)
+          )
           .map(async (p) => ({
             name: p.name,
             identifier: p.identifier,
@@ -195,6 +199,11 @@ export class IntegrationManager {
 
   getAllowedSocialsIntegrations() {
     return socialIntegrationList.map((p) => p.identifier);
+  }
+  getChannelInformationProviders() {
+    return socialIntegrationList
+      .filter((p) => !!p.channelInformation)
+      .map((p) => p.identifier);
   }
   getSocialIntegration(integration: string): SocialProvider {
     return socialIntegrationList.find((i) => i.identifier === integration)!;

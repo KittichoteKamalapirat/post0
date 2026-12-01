@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { AuthService } from '@gitroom/helpers/auth/auth.service';
+import { AuthService } from '@post0/helpers/auth/auth.service';
 import { OAuthService } from './oauth.service';
 
 describe('OAuthService static authorization-code flow', () => {
@@ -33,6 +33,8 @@ describe('OAuthService static authorization-code flow', () => {
     createAuthorization: jest.Mock;
     findByCode: jest.Mock;
     consumeAuthorizationCode: jest.Mock;
+    findByRefreshToken: jest.Mock;
+    rotateTokens: jest.Mock;
   };
   let service: OAuthService;
 
@@ -45,6 +47,8 @@ describe('OAuthService static authorization-code flow', () => {
       createAuthorization: jest.fn().mockResolvedValue({}),
       findByCode: jest.fn().mockResolvedValue(authorization),
       consumeAuthorizationCode: jest.fn().mockResolvedValue({ count: 1 }),
+      findByRefreshToken: jest.fn().mockResolvedValue(authorization),
+      rotateTokens: jest.fn().mockResolvedValue({ count: 1 }),
     };
     service = new OAuthService(repository as any);
   });
@@ -150,6 +154,109 @@ describe('OAuthService static authorization-code flow', () => {
       })
     );
     expect(repository.consumeAuthorizationCode).toHaveBeenCalledTimes(1);
+    // Pre-registered apps keep their long-lived token
+    const [, , stored] = repository.consumeAuthorizationCode.mock.calls[0];
+    expect(stored).toEqual(
+      expect.objectContaining({
+        accessTokenExpiresAt: null,
+        refreshToken: null,
+      })
+    );
+  });
+
+  it('gives self-registered clients an expiring token and a refresh token', async () => {
+    repository.getAppByClientId.mockResolvedValue({ ...app, dynamic: true });
+    await expect(
+      service.exchangeCodeForToken(
+        'authorization-code',
+        app.clientId,
+        'client-secret',
+        verifier,
+        redirectUri,
+        resource,
+        scope
+      )
+    ).resolves.toEqual(
+      expect.objectContaining({
+        access_token: expect.stringMatching(/^pos_/),
+        refresh_token: expect.stringMatching(/^por_/),
+        expires_in: 3600,
+      })
+    );
+    const [, , stored] = repository.consumeAuthorizationCode.mock.calls[0];
+    expect(stored.accessTokenExpiresAt.getTime()).toBeGreaterThan(
+      Date.now() + 3500_000
+    );
+    expect(stored.accessToken).not.toMatch(/^pos_/);
+    expect(stored.refreshToken).not.toMatch(/^por_/);
+  });
+
+  it('rotates the refresh token and issues a new access token', async () => {
+    repository.getAppByClientId.mockResolvedValue({ ...app, dynamic: true });
+    const result = await service.refreshAccessToken(
+      'por_old',
+      app.clientId,
+      'client-secret',
+      resource
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        access_token: expect.stringMatching(/^pos_/),
+        refresh_token: expect.stringMatching(/^por_/),
+        expires_in: 3600,
+        resource,
+      })
+    );
+    expect(result.refresh_token).not.toBe('por_old');
+    expect(repository.findByRefreshToken).toHaveBeenCalledWith(
+      AuthService.fixedEncryption('por_old')
+    );
+    expect(repository.rotateTokens).toHaveBeenCalledWith(
+      'authorization',
+      AuthService.fixedEncryption('por_old'),
+      expect.objectContaining({ accessTokenExpiresAt: expect.any(Date) })
+    );
+  });
+
+  it('rejects a replayed, foreign or mismatched refresh token', async () => {
+    repository.getAppByClientId.mockResolvedValue({ ...app, dynamic: true });
+    repository.rotateTokens.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      service.refreshAccessToken(
+        'por_old',
+        app.clientId,
+        'client-secret',
+        undefined
+      )
+    ).rejects.toThrow(HttpException);
+
+    repository.findByRefreshToken.mockResolvedValueOnce({
+      ...authorization,
+      oauthAppId: 'another-app',
+    });
+    await expect(
+      service.refreshAccessToken(
+        'por_old',
+        app.clientId,
+        'client-secret',
+        undefined
+      )
+    ).rejects.toThrow(HttpException);
+
+    await expect(
+      service.refreshAccessToken(
+        'por_old',
+        app.clientId,
+        'client-secret',
+        'https://post0.ai/api/mcp'
+      )
+    ).rejects.toThrow(HttpException);
+
+    await expect(
+      service.refreshAccessToken('por_old', app.clientId, 'wrong', undefined)
+    ).rejects.toThrow(HttpException);
+    expect(repository.rotateTokens).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a wrong verifier or redirect before consuming the code', async () => {
@@ -282,7 +389,7 @@ describe('OAuthService dynamic client registration (public MCP URL)', () => {
         client_id: expect.stringMatching(/^pcd_/),
         token_endpoint_auth_method: 'none',
         redirect_uris: [claudeCallback],
-        grant_types: ['authorization_code'],
+        grant_types: ['authorization_code', 'refresh_token'],
       })
     );
     expect(result).not.toHaveProperty('client_secret');
@@ -362,13 +469,30 @@ describe('OAuthService dynamic client registration (public MCP URL)', () => {
     await expectOAuthError(
       service.registerDynamicClient({
         redirect_uris: [claudeCallback],
+        grant_types: ['refresh_token'],
+      }),
+      'authorization_code'
+    );
+    await expect(
+      service.registerDynamicClient({
+        redirect_uris: [claudeCallback],
+        grant_types: ['authorization_code', 'refresh_token'],
+      })
+    ).resolves.toEqual(
+      expect.objectContaining({
+        grant_types: ['authorization_code', 'refresh_token'],
+      })
+    );
+    await expectOAuthError(
+      service.registerDynamicClient({
+        redirect_uris: [claudeCallback],
         token_endpoint_auth_method: 'private_key_jwt',
       }),
       'not supported'
     );
   });
 
-  it('binds dynamic clients to their registered redirects and the public resource only', async () => {
+  it('binds dynamic clients to their registered redirects and the two MCP resources', async () => {
     const request = {
       redirectUri: claudeCallback,
       codeChallenge: challenge,
@@ -385,10 +509,18 @@ describe('OAuthService dynamic client registration (public MCP URL)', () => {
       service.validateAuthorizationRequest('pcd_client', request)
     ).resolves.toBeDefined();
 
-    await expectOAuthError(
+    // the ChatGPT app registers itself too
+    await expect(
       service.validateAuthorizationRequest('pcd_client', {
         ...request,
         resource: chatGptResource,
+      })
+    ).resolves.toBeDefined();
+
+    await expectOAuthError(
+      service.validateAuthorizationRequest('pcd_client', {
+        ...request,
+        resource: 'https://post0.ai/api/mcp',
       }),
       'Invalid MCP resource'
     );

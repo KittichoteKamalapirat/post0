@@ -3,10 +3,11 @@ import type { Metadata } from 'next';
 import {
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { post0PageMetadata } from '@gitroom/frontend/components/post0-site/post0-site.schema';
-import { post0LiveBlogPosts } from '@gitroom/frontend/components/post0-site/blog/post0-blog';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 // The blog list below changes as scheduled posts go live.
 export const dynamic = 'force-dynamic';
@@ -47,14 +48,18 @@ export default function Post0GuidesIndex() {
 
           <h2 className="mt-14 text-2xl font-semibold">Free tools</h2>
           <p className="mt-3 leading-7 text-[#625f58]">
-            The{' '}
-            <Link href="/tools/video-spec-checker" className="underline">
-              video spec checker
-            </Link>{' '}
-            reads a file in your browser and tells you whether it meets the
-            length, size and shape limits of TikTok, Instagram Reels and YouTube
-            Shorts before you post. Nothing is uploaded.
+            Free, no signup, and they run in your browser.
           </p>
+          <ul className="mt-6 grid gap-3">
+            {POST0_TOOLS.map((tool) => (
+              <li key={tool.slug}>
+                <Link href={`/tools/${tool.slug}`} className="font-medium underline">
+                  {tool.title}
+                </Link>
+                <p className="mt-1 leading-7 text-[#625f58]">{tool.summary}</p>
+              </li>
+            ))}
+          </ul>
 
           <h2 className="mt-14 text-2xl font-semibold">Comparing tools</h2>
           <p className="mt-3 leading-7 text-[#625f58]">

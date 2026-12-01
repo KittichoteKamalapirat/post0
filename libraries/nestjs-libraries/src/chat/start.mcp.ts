@@ -1,16 +1,16 @@
 import { INestApplication } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
-import { LoadToolsService } from '@gitroom/nestjs-libraries/chat/load.tools.service';
+import { MastraService } from '@post0/nestjs-libraries/chat/mastra.service';
+import { LoadToolsService } from '@post0/nestjs-libraries/chat/load.tools.service';
 import { MCPServer } from '@mastra/mcp';
-import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
-import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.service';
+import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { OAuthService } from '@post0/nestjs-libraries/database/prisma/oauth/oauth.service';
 import { runWithContext } from './async.storage';
 import { createOAuthMiddleware } from './oauth-middleware';
-import { UPLOAD_WIDGET_URI, uploadWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/upload.widget';
-import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/clipping.widget';
-import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
-import { Post0ChatGptToolsService } from './post0-chatgpt-tools.service';
+import { UPLOAD_WIDGET_URI, uploadWidgetHtml } from '@post0/nestjs-libraries/chat/ui/upload.widget';
+import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@post0/nestjs-libraries/chat/ui/clipping.widget';
+import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
+import { Post0McpToolsService } from './post0-mcp-tools.service';
 import {
   CHATGPT_MCP_PATH,
   DYNAMIC_MCP_PATH,
@@ -45,7 +45,7 @@ export const startMcp = async (app: INestApplication) => {
   const organizationService = app.get(OrganizationService, { strict: false });
   const oauthService = app.get(OAuthService, { strict: false });
   const loadToolsService = app.get(LoadToolsService, { strict: false });
-  const chatGptTools = app.get(Post0ChatGptToolsService, { strict: false });
+  const mcpTools = app.get(Post0McpToolsService, { strict: false });
 
   const resolveAuth = async (token: string) => {
     if (token.startsWith('pos_')) {
@@ -61,7 +61,7 @@ export const startMcp = async (app: INestApplication) => {
   };
 
   const mastra = await mastraService.mastra();
-  const agent = mastra.getAgent('postiz');
+  const agent = mastra.getAgent('post0');
   const agentTools = await agent.listTools();
   const tools = {
     ...agentTools,
@@ -116,7 +116,7 @@ export const startMcp = async (app: INestApplication) => {
     name: 'Post0 MCP',
     version: '1.0.0',
     tools,
-    agents: { postiz: agent },
+    agents: { post0: agent },
     appResources,
   };
 
@@ -134,13 +134,13 @@ export const startMcp = async (app: INestApplication) => {
     name: 'Post0',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
-    tools: chatGptTools.tools('chatgpt'),
+    tools: mcpTools.tools('chatgpt'),
   });
   const publicServer = new MCPServer({
     name: 'Post0',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
-    tools: chatGptTools.tools('public'),
+    tools: mcpTools.tools('public'),
   });
 
   /**
@@ -148,11 +148,13 @@ export const startMcp = async (app: INestApplication) => {
    * - RFC 9728 protected-resource metadata
    * - RFC 8414 path-based authorization-server metadata
    * - Streamable HTTP MCP endpoint that only accepts tokens issued for this
-   *   exact resource with both MCP scopes (audience binding).
+   *   exact resource with both MCP scopes (audience binding), and, when
+   *   `apiKeys` is set, the organization API key as a Bearer token.
    */
   const mountOAuthResource = (
     path: string,
     registration: boolean,
+    apiKeys: boolean,
     mcpServer: MCPServer
   ) => {
     const resource = mcpResourceUrl(path);
@@ -164,7 +166,9 @@ export const startMcp = async (app: INestApplication) => {
     const scopes = [...MCP_SCOPES];
 
     const resolveResourceAuth = async (token: string) => {
-      if (!token.startsWith('pos_')) return null;
+      if (!token.startsWith('pos_')) {
+        return apiKeys ? organizationService.getOrgByApiKey(token) : null;
+      }
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization || authorization.resource !== resource) return null;
       const granted = new Set(
@@ -187,7 +191,9 @@ export const startMcp = async (app: INestApplication) => {
             : {
                 valid: false,
                 error: 'invalid_token',
-                errorDescription: 'Invalid Post0 OAuth token',
+                errorDescription: apiKeys
+                  ? 'Invalid Post0 OAuth token or API key'
+                  : 'Invalid Post0 OAuth token',
               };
         },
       },
@@ -225,7 +231,7 @@ export const startMcp = async (app: INestApplication) => {
           registration_endpoint: `${tokenBackendBase}/oauth/register`,
         }),
         response_types_supported: ['code'],
-        grant_types_supported: ['authorization_code'],
+        grant_types_supported: ['authorization_code', 'refresh_token'],
         token_endpoint_auth_methods_supported: registration
           ? ['client_secret_basic', 'client_secret_post', 'none']
           : ['client_secret_basic', 'client_secret_post'],
@@ -275,11 +281,13 @@ export const startMcp = async (app: INestApplication) => {
     });
   };
 
-  // ChatGPT app submission: pre-registered client, no DCR advertised.
-  mountOAuthResource(CHATGPT_MCP_PATH, false, chatGptServer);
+  // ChatGPT app: registers itself (RFC 7591) like every other client, so no
+  // OAuth app has to be created by hand. Pre-registered clients keep working.
+  mountOAuthResource(CHATGPT_MCP_PATH, true, false, chatGptServer);
   // Public MCP URL for Claude, Cursor, VS Code, directories and any other
-  // client that registers itself (RFC 7591).
-  mountOAuthResource(DYNAMIC_MCP_PATH, true, publicServer);
+  // client that registers itself (RFC 7591), or that sends the organization
+  // API key as a Bearer token instead of signing in.
+  mountOAuthResource(DYNAMIC_MCP_PATH, true, true, publicServer);
 
   const oauthMiddleware = createOAuthMiddleware({
     oauth: {
@@ -357,7 +365,7 @@ export const startMcp = async (app: INestApplication) => {
           process.env.NEXT_PUBLIC_BACKEND_URL
         }/oauth/token`,
         response_types_supported: ['code'],
-        grant_types_supported: ['authorization_code'],
+        grant_types_supported: ['authorization_code', 'refresh_token'],
         code_challenge_methods_supported: ['S256'],
         scopes_supported: ['mcp:read', 'mcp:write'],
       });

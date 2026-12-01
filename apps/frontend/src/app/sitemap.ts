@@ -2,13 +2,15 @@ import type { MetadataRoute } from 'next';
 import {
   POST0_PUBLIC_PAGES,
   POST0_SITE,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
-import { POST0_GUIDES } from '@gitroom/frontend/components/post0-site/post0-guides';
-import { POST0_COMPARISONS } from '@gitroom/frontend/components/post0-site/post0-comparisons';
+} from '@post0/frontend/components/post0-site/post0-site.config';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
+import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import {
   post0BlogUpdatedOn,
   post0LiveBlogPosts,
-} from '@gitroom/frontend/components/post0-site/blog/post0-blog';
+} from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 // Regenerated hourly so scheduled blog posts join the sitemap once they go
 // live.
@@ -33,6 +35,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...POST0_COMPARISONS.map((item) => ({
       url: url(`/compare/${item.slug}`),
       lastModified: item.checkedOn,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+    ...POST0_TOOLS.map((tool) => ({
+      url: url(`/tools/${tool.slug}`),
+      lastModified: tool.updatedOn,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+    ...POST0_CROSS_POSTS.map((item) => ({
+      url: url(`/cross-post/${item.slug}`),
+      lastModified: item.updatedOn,
       changeFrequency: 'monthly' as const,
       priority: 0.8,
     })),

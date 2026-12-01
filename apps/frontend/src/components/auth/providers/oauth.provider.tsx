@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback } from 'react';
-import SafeImage from '@gitroom/react/helpers/safe.image';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import SafeImage from '@post0/react/helpers/safe.image';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 export const OauthProvider = () => {
   const fetch = useFetch();
   const { oauthLogoUrl, oauthDisplayName } = useVariables();
@@ -26,7 +26,7 @@ export const OauthProvider = () => {
   return (
     <div
       onClick={gotoLogin}
-      className={`cursor-pointer flex-1 bg-white h-[44px] rounded-[4px] flex justify-center items-center text-customColor16 gap-[4px]`}
+      className="cursor-pointer w-full h-[46px] rounded-full bg-white border border-post0-hair-strong flex justify-center items-center gap-[10px] text-[14.5px] font-[600] text-post0-ink hover:bg-post0-hover transition-colors"
     >
       <div>
         <SafeImage

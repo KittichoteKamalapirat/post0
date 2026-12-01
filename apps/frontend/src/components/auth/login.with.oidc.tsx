@@ -1,8 +1,8 @@
 'use client';
 
-import { OauthProvider } from '@gitroom/frontend/components/auth/providers/oauth.provider';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { OauthProvider } from '@post0/frontend/components/auth/providers/oauth.provider';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useVariables } from '@post0/react/helpers/variable.context';
 
 export const LoginWithOidc = () => {
   const { isGeneral, genericOauth } = useVariables();

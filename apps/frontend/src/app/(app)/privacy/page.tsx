@@ -3,9 +3,9 @@ import {
   CUSTOMER_CONTACT_EMAIL,
   CUSTOMER_LEGAL_LOCATION,
   CUSTOMER_LEGAL_NAME,
-} from '@gitroom/helpers/configuration/brand.config';
+} from '@post0/helpers/configuration/brand.config';
 import Link from 'next/link';
-import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
+import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,21 +13,21 @@ export const metadata = {
   // Lead with the exact app name so the browser-tab title matches it (TikTok review).
   title: `${CUSTOMER_BRAND_NAME} — Privacy Policy`,
   description:
-    'How Post0 collects, uses, stores and deletes your data, including the TikTok, Instagram, Facebook, Threads and YouTube account data you connect.',
+    'How Post0 collects, uses, stores and deletes your data, including data from connected social accounts and planned Pinterest connections.',
 };
 
 export default function PrivacyPage() {
-  const lastUpdated = 'November 7, 2026';
+  const lastUpdated = 'November 14, 2026';
   return (
-    <div className="min-h-screen bg-[#0E0E0E] text-white">
-      <header className="px-6 py-5 border-b border-white/10">
+    <div className="min-h-screen bg-post0-canvas text-post0-ink">
+      <header className="px-6 py-5 border-b border-post0-hair">
         <Link href="/">
           <LogoTextComponent />
         </Link>
       </header>
       <main className="max-w-3xl mx-auto px-6 py-12 leading-relaxed">
         <h1 className="text-3xl font-semibold mb-2">Privacy Policy</h1>
-        <p className="text-sm text-white/60 mb-8">
+        <p className="text-sm text-post0-muted mb-8">
           Last updated: {lastUpdated}
         </p>
 
@@ -52,11 +52,12 @@ export default function PrivacyPage() {
         <p className="mb-3">
           <strong>Connected social accounts.</strong> When you connect a
           third-party social account (such as Instagram, Facebook, Threads,
-          TikTok, or YouTube) to the Service, we receive an OAuth access token
-          and, where provided, a refresh token from that provider, together with
-          basic account metadata such as the account ID, username, display name,
-          and profile picture URL. We store these so we can publish content and
-          read analytics on your behalf as described in your authorization.
+          TikTok, YouTube, or Pinterest when available) to the Service, we
+          receive an OAuth access token and, where provided, a refresh token
+          from that provider, together with basic account metadata such as the
+          account ID, username, display name, and profile picture URL. We store
+          these so we can publish content and read analytics on your behalf as
+          described in your authorization.
         </p>
         <p className="mb-3">
           <strong>Content you create.</strong> We store the posts, captions,
@@ -167,9 +168,9 @@ export default function PrivacyPage() {
           publish the content you create, and confirm published posts. We do not
           use Meta data for advertising or model training. We share it only with
           service providers that operate Post0 on our behalf, as described in
-          Section 6, or when required by law. Disconnecting a channel stops new
+          Section 7, or when required by law. Disconnecting a channel stops new
           publishing through that connection. To request deletion of the stored
-          connection data, contact us as described in Section 10.
+          connection data, contact us as described in Section 11.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">4. Data from TikTok</h2>
@@ -212,7 +213,7 @@ export default function PrivacyPage() {
           our behalf or as required by law, and we do not use it for advertising
           or model training. Disconnecting a TikTok channel stops new publishing
           through that connection. To request deletion of the stored connection
-          data, contact us as described in Section 10.
+          data, contact us as described in Section 11.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
@@ -261,28 +262,28 @@ export default function PrivacyPage() {
           with the{' '}
           <a
             href="https://developers.google.com/terms/api-services-user-data-policy"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google API Services User Data Policy
           </a>
           , including its Limited Use requirements. Disconnecting a YouTube
           channel stops new publishing through that connection. To request
           deletion of the stored connection data, contact us as described in
-          Section 10.
+          Section 11.
         </p>
         <p className="mb-6">
           {CUSTOMER_BRAND_NAME} uses YouTube API Services. By connecting a
           YouTube channel you agree to be bound by the{' '}
           <a
             href="https://www.youtube.com/t/terms"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             YouTube Terms of Service
           </a>
           , and Google&apos;s handling of your data is described in the{' '}
           <a
             href="https://policies.google.com/privacy"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google Privacy Policy
           </a>
@@ -290,16 +291,58 @@ export default function PrivacyPage() {
           account at any time from the{' '}
           <a
             href="https://security.google.com/settings/security/permissions"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google security settings page
           </a>
           . To have your stored YouTube data deleted, follow the steps in
-          Section 10.
+          Section 11.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
-          6. Sharing and Disclosure
+          6. Data from Pinterest
+        </h2>
+        <p className="mb-3">
+          If you connect a Pinterest account after the feature becomes
+          available, we will request these permissions through Pinterest
+          authorization:
+        </p>
+        <ul className="list-disc ml-6 mb-3 space-y-1">
+          <li>
+            <code>user_accounts:read</code> — to identify your connected
+            Pinterest account and display account analytics to you.
+          </li>
+          <li>
+            <code>boards:read</code> — to list your boards so you can choose
+            where to publish a Pin.
+          </li>
+          <li>
+            <code>boards:write</code> to create public boards you request in
+            Post0 and support publishing Pins to your boards.
+          </li>
+          <li>
+            <code>pins:write</code> — to publish the image or video Pins you
+            create or schedule to the board you choose.
+          </li>
+          <li>
+            <code>pins:read</code> — to read your published Pins and display
+            their performance data to you.
+          </li>
+        </ul>
+        <p className="mb-6">
+          We will use Pinterest data to show your connected account, let you
+          create a public board in Post0 at your request or select an existing
+          board, publish your Pins through Post0 or an MCP client you authorize,
+          and display analytics. We will store the connection credentials,
+          account and board identifiers, published Pin identifiers, and content
+          needed to provide those features. We will share Pinterest data only as
+          described in Section 7. You can disconnect the channel to stop new
+          publishing. To request deletion of stored connection data, follow
+          Section 11.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          7. Sharing and Disclosure
         </h2>
         <p className="mb-3">
           We share information only in the following limited cases:
@@ -331,7 +374,7 @@ export default function PrivacyPage() {
         </ul>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
-          7. Data Security and Protection
+          8. Data Security and Protection
         </h2>
         <p className="mb-3">
           We use reasonable technical and organizational safeguards designed to
@@ -372,17 +415,17 @@ export default function PrivacyPage() {
           {CUSTOMER_CONTACT_EMAIL}.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">8. Data Retention</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">9. Data Retention</h2>
         <p className="mb-6">
           We retain your account information and content for as long as your
           account is active. Disconnecting a social channel removes it from your
           active connections, but may leave connection records and publishing
           history in our systems. You can request deletion of that data as
-          described in Section 10. We may retain information when required to
+          described in Section 11. We may retain information when required to
           comply with legal obligations or resolve disputes.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">9. Your Rights</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">10. Your Rights</h2>
         <p className="mb-6">
           Depending on your jurisdiction, you may have the right to access,
           correct, delete, or export your personal information, and to object to
@@ -391,25 +434,25 @@ export default function PrivacyPage() {
           account.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">10. Data Deletion</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">11. Data Deletion</h2>
         <p className="mb-6">
           You can request deletion of all data associated with your account at
           any time by emailing {CUSTOMER_CONTACT_EMAIL} from your account&apos;s
           email address. We will confirm and complete the deletion within 30
           days. If you used Sign in with Google or connected a Meta-platform or
-          YouTube account, deletion includes the OAuth tokens, account metadata,
-          scheduled posts, published-post records, and cached analytics
-          associated with those connections.
+          YouTube account or Pinterest account, deletion includes the OAuth
+          tokens, account metadata, scheduled posts, published-post records, and
+          cached analytics associated with those connections.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">11. Cookies</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">12. Cookies</h2>
         <p className="mb-6">
           We use a small number of essential cookies to keep you signed in and
           to remember your language preference. We do not use advertising
           cookies.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">12. Children</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">13. Children</h2>
         <p className="mb-6">
           The Service is not directed to children under the age of 13 (or the
           minimum age of digital consent in your jurisdiction). We do not
@@ -419,7 +462,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
-          13. Changes to this Policy
+          14. Changes to this Policy
         </h2>
         <p className="mb-6">
           We may update this Privacy Policy from time to time. If we make a
@@ -428,7 +471,7 @@ export default function PrivacyPage() {
           most recent revision.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">14. Contact</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">15. Contact</h2>
         <p className="mb-12">
           Questions about this Privacy Policy or your data? Email{' '}
           {CUSTOMER_CONTACT_EMAIL}.
@@ -436,8 +479,8 @@ export default function PrivacyPage() {
           {CUSTOMER_LEGAL_NAME}, {CUSTOMER_LEGAL_LOCATION}.
         </p>
 
-        <div className="text-sm text-white/40 border-t border-white/10 pt-6 flex justify-between">
-          <Link href="/terms" className="underline hover:text-white">
+        <div className="text-sm text-post0-muted border-t border-post0-hair pt-6 flex justify-between">
+          <Link href="/terms" className="underline hover:text-post0-accent">
             Terms of Service
           </Link>
           <span>

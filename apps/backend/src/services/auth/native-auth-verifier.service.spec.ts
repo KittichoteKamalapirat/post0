@@ -227,6 +227,43 @@ describe('NativeAuthVerifierService', () => {
     ).rejects.toThrow('Invalid native identity token');
   });
 
+  it('rejects an Apple token when the request leaves out the nonce', async () => {
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+    });
+    const kid = 'apple-key';
+    const jwk = publicKey.export({ format: 'jwk' });
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          keys: [{ ...jwk, kid, alg: 'RS256', use: 'sig' }],
+        }),
+        { status: 200 }
+      )
+    );
+    const token = jwt.sign(
+      {
+        sub: 'apple-user',
+        nonce: createHash('sha256').update('expected').digest('hex'),
+      },
+      privateKey,
+      {
+        algorithm: 'RS256',
+        keyid: kid,
+        issuer: 'https://appleid.apple.com',
+        audience: 'com.kittishane.post0',
+        expiresIn: '5m',
+      }
+    );
+
+    await expect(
+      new NativeAuthVerifierService().verify({
+        provider: 'APPLE',
+        identityToken: token,
+      })
+    ).rejects.toThrow('Invalid native identity token');
+  });
+
   it.each([
     {
       name: 'wrong audience',

@@ -1,15 +1,16 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { EventEmitter } from 'events';
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
-import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
+import { TopTitle } from '@post0/frontend/components/launches/helpers/top.title.component';
 import dayjs from 'dayjs';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import removeMd from 'remove-markdown';
 import clsx from 'clsx';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
 const postUrlEmitter = new EventEmitter();
 export const ShowPostSelector = () => {
   const [showPostSelector, setShowPostSelector] = useState(false);
@@ -178,13 +179,11 @@ export const PostSelector: FC<{
                               src={p.integration.picture}
                               className="w-[32px] h-[32px] rounded-full"
                             />
-                            <img
-                              className="w-[20px] h-[20px] rounded-full absolute z-10 -bottom-[5px] -end-[5px] border border-fifth"
-                              src={
-                                `/icons/platforms/` +
-                                p?.integration?.providerIdentifier +
-                                '.png'
-                              }
+                            <PlatformIcon
+                              identifier={p?.integration?.providerIdentifier}
+                              size={20}
+                              className="absolute z-10 -bottom-[5px] -end-[5px]"
+                              tileClassName="rounded-full border border-fifth"
                             />
                           </div>
                           <div>{p.integration.name}</div>

@@ -4,12 +4,12 @@ import React, { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { uniqBy } from 'lodash';
 import { useClickOutside } from '@mantine/hooks';
-import { useCalendar } from '@gitroom/frontend/components/launches/calendar.context';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { Checkbox } from '@gitroom/react/form/checkbox';
-import { FilterIcon } from '@gitroom/frontend/components/ui/icons';
-import { Check } from '@gitroom/frontend/components/launches/tags.component';
-import { IntegrationListRow } from '@gitroom/frontend/components/new-launch/picks.socials.component';
+import { useCalendar } from '@post0/frontend/components/launches/calendar.context';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { Checkbox } from '@post0/react/form/checkbox';
+import { FilterIcon } from '@post0/frontend/components/ui/icons';
+import { Check } from '@post0/frontend/components/launches/tags.component';
+import { IntegrationListRow } from '@post0/frontend/components/new-launch/picks.socials.component';
 
 export const SelectChannels: FC<{
   list?: boolean;
@@ -103,7 +103,7 @@ export const SelectChannels: FC<{
         onClick={openClose}
         className={clsx(
           'relative z-[20] cursor-pointer h-[42px] rounded-[8px] px-[12px] border flex items-center',
-          open || !allSelected ? 'border-[#612BD3]' : 'border-newColColor'
+          open || !allSelected ? 'border-post0-ink' : 'border-newColColor'
         )}
       >
         <FilterIcon />

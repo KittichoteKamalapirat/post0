@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { POST0_SITE } from '@gitroom/frontend/components/post0-site/post0-site.config';
+import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 
 // 1200×630 share image (Open Graph and X cards) in the site's style. Used by
 // /og.png (site default) and /og/<slug>.png (one per blog post).

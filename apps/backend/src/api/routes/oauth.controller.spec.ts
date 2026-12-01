@@ -45,6 +45,37 @@ describe('OAuthController', () => {
     ).toBe(200);
   });
 
+  it('routes the refresh_token grant to token rotation', async () => {
+    const refreshAccessToken = jest.fn().mockResolvedValue({
+      access_token: 'pos_new',
+      refresh_token: 'por_new',
+    });
+    const exchangeCodeForToken = jest.fn();
+    const controller = new OAuthController({
+      refreshAccessToken,
+      exchangeCodeForToken,
+    } as any);
+
+    await controller.token({
+      grant_type: 'refresh_token',
+      refresh_token: 'por_old',
+      client_id: 'public-client',
+      resource,
+    });
+
+    expect(refreshAccessToken).toHaveBeenCalledWith(
+      'por_old',
+      'public-client',
+      undefined,
+      resource,
+      undefined
+    );
+    expect(exchangeCodeForToken).not.toHaveBeenCalled();
+    await expect(
+      controller.token({ grant_type: 'password', client_id: 'public-client' })
+    ).rejects.toThrow();
+  });
+
   it('preserves state and the exact redirect on approval', async () => {
     const validateAuthorizationRequest = jest.fn().mockResolvedValue({
       id: 'oauth-app',

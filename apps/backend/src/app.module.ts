@@ -1,22 +1,22 @@
 import { Global, Module } from '@nestjs/common';
-import { DatabaseModule } from '@gitroom/nestjs-libraries/database/prisma/database.module';
-import { ApiModule } from '@gitroom/backend/api/api.module';
+import { DatabaseModule } from '@post0/nestjs-libraries/database/prisma/database.module';
+import { ApiModule } from '@post0/backend/api/api.module';
 import { APP_GUARD } from '@nestjs/core';
-import { PoliciesGuard } from '@gitroom/backend/services/auth/permissions/permissions.guard';
-import { PublicApiModule } from '@gitroom/backend/public-api/public.api.module';
-import { ThrottlerBehindProxyGuard } from '@gitroom/nestjs-libraries/throttler/throttler.provider';
+import { PoliciesGuard } from '@post0/backend/services/auth/permissions/permissions.guard';
+import { PublicApiModule } from '@post0/backend/public-api/public.api.module';
+import { ThrottlerBehindProxyGuard } from '@post0/nestjs-libraries/throttler/throttler.provider';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { AgentModule } from '@gitroom/nestjs-libraries/agent/agent.module';
-import { ThirdPartyModule } from '@gitroom/nestjs-libraries/3rdparties/thirdparty.module';
-import { VideoModule } from '@gitroom/nestjs-libraries/videos/video.module';
+import { AgentModule } from '@post0/nestjs-libraries/agent/agent.module';
+import { ThirdPartyModule } from '@post0/nestjs-libraries/3rdparties/thirdparty.module';
+import { VideoModule } from '@post0/nestjs-libraries/videos/video.module';
 import { SentryModule } from '@sentry/nestjs/setup';
-import { FILTER } from '@gitroom/nestjs-libraries/sentry/sentry.exception';
-import { ChatModule } from '@gitroom/nestjs-libraries/chat/chat.module';
-import { getTemporalModule } from '@gitroom/nestjs-libraries/temporal/temporal.module';
-import { TemporalRegisterMissingSearchAttributesModule } from '@gitroom/nestjs-libraries/temporal/temporal.register';
-import { InfiniteWorkflowRegisterModule } from '@gitroom/nestjs-libraries/temporal/infinite.workflow.register';
+import { FILTER } from '@post0/nestjs-libraries/sentry/sentry.exception';
+import { ChatModule } from '@post0/nestjs-libraries/chat/chat.module';
+import { getTemporalModule } from '@post0/nestjs-libraries/temporal/temporal.module';
+import { TemporalRegisterMissingSearchAttributesModule } from '@post0/nestjs-libraries/temporal/temporal.register';
+import { InfiniteWorkflowRegisterModule } from '@post0/nestjs-libraries/temporal/infinite.workflow.register';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
-import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 
 @Global()
 @Module({

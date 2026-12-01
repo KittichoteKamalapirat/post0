@@ -1,14 +1,14 @@
 'use client';
 
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { timer } from '@gitroom/helpers/utils/timer';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { Button } from '@gitroom/react/form/button';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { timer } from '@post0/helpers/utils/timer';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Button } from '@post0/react/form/button';
 import copy from 'copy-to-clipboard';
-import Loading from '@gitroom/frontend/components/layout/loading';
+import Loading from '@post0/frontend/components/layout/loading';
 export const FarcasterProvider = () => {
   const fetch = useFetch();
   const modal = useModals();
@@ -32,7 +32,7 @@ export const FarcasterProvider = () => {
   return (
     <div
       onClick={open}
-      className={`cursor-pointer bg-white h-[52px] flex-1 rounded-[10px] flex justify-center items-center text-[#0E0E0E] gap-[5px]`}
+      className="cursor-pointer w-full h-[46px] rounded-full bg-white border border-post0-hair-strong flex justify-center items-center gap-[10px] text-[14.5px] font-[600] text-post0-ink hover:bg-post0-hover transition-colors"
     >
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -57,7 +57,7 @@ export const FarcasterProvider = () => {
         </clipPath>
       </defs>
     </svg>
-      <div className="block xs:hidden">{t('farcaster', 'Farcaster')}</div>
+      <div>{t('continue_with_farcaster', 'Continue with Farcaster')}</div>
     </div>
   );
 };
@@ -190,7 +190,7 @@ export const FarcasterApproval: FC<{
       <div className="max-w-[400px]">
         {t(
           'farcaster_scan_instructions',
-          'Scan the QR code with your phone, or copy the link and open it on your phone, then approve Postiz in the Farcaster app.'
+          'Scan the QR code with your phone, or copy the link and open it on your phone, then approve Post0 in the Farcaster app.'
         )}
       </div>
       <Button onClick={copyLink}>

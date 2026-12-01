@@ -1,9 +1,9 @@
 import { Body, Controller, Headers, Post } from '@nestjs/common';
 import { Organization, User } from '@prisma/client';
-import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
-import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
-import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.service';
-import { CreatePostDto } from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
+import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
+import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
+import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
+import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 
 @Controller('/post0/video-batches')
 export class Post0BatchesController {

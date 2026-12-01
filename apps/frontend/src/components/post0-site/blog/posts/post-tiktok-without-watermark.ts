@@ -1,11 +1,11 @@
-import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog.types';
+import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog.types';
 
 export const postTiktokWithoutWatermark: Post0BlogPost = {
   slug: 'post-tiktok-without-watermark',
-  title: 'How to Repost a TikTok Without the Watermark',
+  title: 'How to Keep a Clean Video File for Reels and Shorts',
   description:
-    'To get a TikTok onto Reels and Shorts without the watermark, post your original file, not a download. Here is how to keep a clean file every time.',
-  keyword: 'remove tiktok watermark',
+    'To post the same video to TikTok, Reels and Shorts, upload your original file to each one instead of a download. Here is how to keep a clean file every time.',
+  keyword: 'clean video file for reels and shorts',
   publishAt: '2026-11-09T14:00:00Z',
   answer:
     'Do not remove the watermark; avoid it. Post your original video file to Instagram and YouTube instead of the copy you download from TikTok. If you like editing inside TikTok, move your edits to a separate editor so you always keep a clean file.',

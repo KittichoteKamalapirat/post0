@@ -1,13 +1,13 @@
 'use client';
 
 import { FC, useMemo, useState } from 'react';
-import { Select } from '@gitroom/react/form/select';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { Select } from '@post0/react/form/select';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useClickOutside } from '@mantine/hooks';
-import { isUSCitizen } from '@gitroom/frontend/components/launches/helpers/isuscitizen.utils';
+import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
 import clsx from 'clsx';
-import { RepeatIcon, DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
-const getList = (t: (key: string, fallback: string) => string) => [
+import { RepeatIcon, DropdownArrowIcon } from '@post0/frontend/components/ui/icons';
+export const getRepeatList = (t: (key: string, fallback: string) => string) => [
   {
     value: 1,
     label: t('day', 'Day'),
@@ -56,7 +56,7 @@ export const RepeatComponent: FC<{
 }> = (props) => {
   const { repeat } = props;
   const t = useT();
-  const list = getList(t);
+  const list = getRepeatList(t);
   const [isOpen, setIsOpen] = useState(false);
 
   const ref = useClickOutside(() => {
@@ -95,11 +95,11 @@ export const RepeatComponent: FC<{
               <div
                 className={clsx(
                   'w-[24px] h-[24px] rounded-full border-[1.5px] flex justify-center items-center',
-                  selected ? 'border-[#FC69FF]' : 'border-newTextColor/20'
+                  selected ? 'border-post0-accent' : 'border-newTextColor/20'
                 )}
               >
                 {selected && (
-                  <div className="w-[12px] h-[12px] rounded-full bg-[#FC69FF]" />
+                  <div className="w-[12px] h-[12px] rounded-full bg-post0-accent" />
                 )}
               </div>
             </div>
@@ -114,7 +114,7 @@ export const RepeatComponent: FC<{
       ref={ref}
       className={clsx(
         'border rounded-[8px] justify-center flex items-center relative h-[44px] text-[15px] font-[600] select-none',
-        isOpen ? 'border-[#612BD3]' : 'border-newTextColor/10',
+        isOpen ? 'border-post0-ink' : 'border-newTextColor/10',
       )}
     >
       <div

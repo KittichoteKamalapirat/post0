@@ -1,11 +1,12 @@
 'use client';
 
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { FC, useCallback, useMemo, useState } from 'react';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useToaster } from '@gitroom/react/toaster/toaster';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { Button } from '@gitroom/react/form/button';
-import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useToaster } from '@post0/react/toaster/toaster';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { Button } from '@post0/react/form/button';
+import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
 import { useSWRConfig } from 'swr';
 import clsx from 'clsx';
 
@@ -229,10 +230,11 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
                     <div className="text-[13px] text-textColor">
                       {integration.name}
                     </div>
-                    <img
-                      src={`/icons/platforms/${integration.identifier}.png`}
-                      className="w-[14px] h-[14px] rounded-[4px] ml-auto"
-                      alt={integration.identifier}
+                    <PlatformIcon
+                      identifier={integration.identifier}
+                      size={20}
+                      className="ml-auto"
+                      tileClassName="rounded-[4px]"
                     />
                   </div>
                 ))}

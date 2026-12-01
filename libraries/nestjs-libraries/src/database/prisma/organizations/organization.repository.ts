@@ -1,11 +1,11 @@
-import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
+import { PrismaRepository } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
-import { AuthService } from '@gitroom/helpers/auth/auth.service';
-import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { normalizeEmail } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/external-identity';
-import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
+import { AuthService } from '@post0/helpers/auth/auth.service';
+import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.user.dto';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { normalizeEmail } from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 
 @Injectable()
 export class OrganizationRepository {
@@ -68,7 +68,7 @@ export class OrganizationRepository {
                 email: normalizeEmail(
                   email
                     ? email.split('@').join(`+${saasName}@`)
-                    : `${saasName}+` + makeId(10) + '@postiz.com'
+                    : `${saasName}+` + makeId(10) + '@post0.ai'
                 ),
                 name: name ? `${name}###${id}` : `Unnamed User###${id}`,
                 password: AuthService.hashPassword(makeSecureId(500)),
@@ -86,6 +86,8 @@ export class OrganizationRepository {
       where: {
         apiKey: api,
         deletedAt: null,
+        // guest workspaces have no public API or MCP access
+        post0Guest: false,
       },
       include: {
         subscription: {

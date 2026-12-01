@@ -34,3 +34,35 @@ export const formatVideoDuration = (durationSeconds: number) => {
 
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 };
+
+// what the composer needs to know about one media item, read by the browser
+export const readMediaInfo = (
+  url: string,
+  video: boolean
+): Promise<{ width: number; height: number; duration?: number }> =>
+  new Promise((resolve, reject) => {
+    if (!video) {
+      const image = new Image();
+      image.onload = () =>
+        resolve({ width: image.naturalWidth, height: image.naturalHeight });
+      image.onerror = () => reject(new Error('Failed to load image.'));
+      image.src = url;
+      return;
+    }
+
+    const element = document.createElement('video');
+    element.preload = 'metadata';
+    element.onloadedmetadata = () => {
+      resolve({
+        width: element.videoWidth,
+        height: element.videoHeight,
+        duration: Number.isFinite(element.duration)
+          ? element.duration
+          : undefined,
+      });
+      element.removeAttribute('src');
+      element.load();
+    };
+    element.onerror = () => reject(new Error('Failed to load video metadata.'));
+    element.src = url;
+  });

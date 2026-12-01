@@ -835,27 +835,31 @@ model OAuthApp {
 }
 
 model OAuthAuthorization {
-  id                  String       @id @default(uuid())
-  oauthAppId          String
-  userId              String
-  organizationId      String
-  accessToken         String?
-  authorizationCode   String?
-  codeExpiresAt       DateTime?
-  codeChallenge       String?
-  codeChallengeMethod String?
-  redirectUri         String?
-  resource            String?
-  scope               String?
-  revokedAt           DateTime?
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
-  oauthApp            OAuthApp     @relation(fields: [oauthAppId], references: [id])
-  user                User         @relation(fields: [userId], references: [id])
-  organization        Organization @relation(fields: [organizationId], references: [id])
+  id                   String       @id @default(uuid())
+  oauthAppId           String
+  userId               String
+  organizationId       String
+  accessToken          String?
+  // null: issued before tokens expired, keeps working until revoked
+  accessTokenExpiresAt DateTime?
+  refreshToken         String?
+  authorizationCode    String?
+  codeExpiresAt        DateTime?
+  codeChallenge        String?
+  codeChallengeMethod  String?
+  redirectUri          String?
+  resource             String?
+  scope                String?
+  revokedAt            DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  oauthApp             OAuthApp     @relation(fields: [oauthAppId], references: [id])
+  user                 User         @relation(fields: [userId], references: [id])
+  organization         Organization @relation(fields: [organizationId], references: [id])
 
   @@unique([oauthAppId, userId, organizationId])
   @@index([accessToken])
+  @@index([refreshToken])
   @@index([authorizationCode])
   @@index([oauthAppId])
   @@index([userId])

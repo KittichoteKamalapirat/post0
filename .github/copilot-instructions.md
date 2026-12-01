@@ -1,5 +1,5 @@
 
-# Copilot Coding Agent Instructions for Postiz
+# Copilot Coding Agent Instructions for Post0
 
 ## Project Architecture
 - Monorepo managed by NX, with apps in `apps/` and shared code in `libraries/`.
@@ -16,7 +16,7 @@
 - Run all apps in dev mode: `pnpm run dev`
 - Test: `pnpm test` (Jest, coverage enabled)
 - Individual app scripts are in each app's `package.json` (e.g., `pnpm --filter ./apps/backend run dev`).
-- Prisma DB commands: `pnpm run prisma-generate`, `pnpm run prisma-db-push`, `pnpm run prisma-reset`.
+- Prisma DB commands: `pnpm run prisma-generate`, `pnpm run prisma-migrate-create --name <change>` (new migration), `pnpm run prisma-migrate` (apply, runs on boot). See `docs/architecture/database-migrations.md`.
 - Docker: `docker compose -f ./docker-compose.dev.yaml up -d`
 
 ## Conventions & Patterns
@@ -29,7 +29,7 @@
 
 ## Integration Points
 - External APIs: Social media (Instagram, Facebook), Make.com, N8N, Resend, Stripe, etc.
-- SDK (`apps/sdk`) provides programmatic access to Postiz features.
+- SDK (`apps/sdk`) provides programmatic access to Post0 features.
 - Extension (`apps/extension`) is built with Vite, React, TypeScript, and Tailwind CSS.
 
 ## Key Files & Directories
@@ -41,11 +41,6 @@
 - `pnpm-workspace.yaml` — Workspace package management
 - `README.md` — General project overview
 - `libraries/nestjs-libraries/src/database/prisma/schema.prisma` — Database schema
-
-## Documentation
-- Main docs: https://docs.postiz.com/
-- Developer guide: https://docs.postiz.com/developer-guide
-- Public API: https://docs.postiz.com/public-api
 
 ---
 

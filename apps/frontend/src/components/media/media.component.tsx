@@ -11,29 +11,29 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Button } from '@gitroom/react/form/button';
+import { Button } from '@post0/react/form/button';
 import useSWR from 'swr';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { hasExtension } from '@post0/helpers/utils/has.extension';
 import { Media } from '@prisma/client';
-import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
-import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
+import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
+import { useSettings } from '@post0/frontend/components/launches/helpers/use.values';
 import EventEmitter from 'events';
-import { useToaster } from '@gitroom/react/toaster/toaster';
+import { useToaster } from '@post0/react/toaster/toaster';
 import clsx from 'clsx';
-import { VideoFrame } from '@gitroom/react/helpers/video.frame';
-import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
+import { VideoFrame } from '@post0/react/helpers/video.frame';
+import { useUppyUploader } from '@post0/frontend/components/media/new.uploader';
 import dynamic from 'next/dynamic';
-import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { AiImage } from '@gitroom/frontend/components/launches/ai.image';
-import { DropFiles } from '@gitroom/frontend/components/layout/drop.files';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { ThirdPartyMedia } from '@gitroom/frontend/components/third-parties/third-party.media';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { AiImage } from '@post0/frontend/components/launches/ai.image';
+import { DropFiles } from '@post0/frontend/components/layout/drop.files';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { ThirdPartyMedia } from '@post0/frontend/components/third-parties/third-party.media';
 import { ReactSortable } from 'react-sortablejs';
-import { AiVideo } from '@gitroom/frontend/components/launches/ai.video';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { ThirdPartyMediaLibrary } from '@gitroom/frontend/components/third-parties/third-party.media-library';
+import { AiVideo } from '@post0/frontend/components/launches/ai.video';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { ThirdPartyMediaLibrary } from '@post0/frontend/components/third-parties/third-party.media-library';
 import { Dashboard } from '@uppy/react';
 import {
   ChevronLeftIcon,
@@ -47,14 +47,14 @@ import {
   VerticalDividerIcon,
   NoMediaIcon,
   TrashIcon,
-} from '@gitroom/frontend/components/ui/icons';
-import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
+} from '@post0/frontend/components/ui/icons';
+import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import { useDebounce } from 'use-debounce';
-import { useOpenMediaViewer } from '@gitroom/frontend/components/media/media.viewer';
+import { useOpenMediaViewer } from '@post0/frontend/components/media/media.viewer';
 const Polonto = dynamic(
-  () => import('@gitroom/frontend/components/launches/polonto')
+  () => import('@post0/frontend/components/launches/polonto')
 );
 const showModalEmitter = new EventEmitter();
 // on phones the media library takes the whole screen
@@ -758,6 +758,8 @@ export const MultiMediaComponent: FC<{
     path: string;
     id: string;
   }>;
+  // the media shows somewhere else, only the tools stay
+  hideMedia?: boolean;
   text: string;
   name: string;
   error?: any;
@@ -803,6 +805,7 @@ export const MultiMediaComponent: FC<{
     mediaNotAvailable,
     insertInContent,
     channelCheck,
+    hideMedia,
   } = props;
   const user = useUser();
   const openMediaViewer = useOpenMediaViewer();
@@ -927,7 +930,7 @@ export const MultiMediaComponent: FC<{
     <>
       <div className="b1 flex flex-col gap-[8px] mobile:gap-[16px] rounded-bl-[8px] select-none w-full">
         <div className="flex flex-wrap items-center gap-[10px] px-[12px] mobile:px-0 mobile:empty:hidden">
-          {!!currentMedia?.length && (
+          {!!currentMedia?.length && !hideMedia && (
             <ReactSortable
               list={currentMedia}
               setList={(value) =>
@@ -964,7 +967,7 @@ export const MultiMediaComponent: FC<{
               ))}
             </ReactSortable>
           )}
-          {mediaSummary}
+          {!hideMedia && mediaSummary}
         </div>
         {/* on phones the info stays with the post, the tools can move to the bottom */}
         {information && (

@@ -4,17 +4,17 @@ import {
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
-} from '@gitroom/frontend/components/post0-site/post0-site.chrome';
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
   POST0_FAQ,
   POST0_SITE,
-} from '@gitroom/frontend/components/post0-site/post0-site.config';
+} from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   post0FaqSchema,
   post0Graph,
   post0OrganizationSchema,
   post0PageMetadata,
-} from '@gitroom/frontend/components/post0-site/post0-site.schema';
+} from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Post0 FAQ: Posting One Video to TikTok, Reels and Shorts',

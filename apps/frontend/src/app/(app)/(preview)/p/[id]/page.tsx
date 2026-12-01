@@ -1,23 +1,24 @@
-import { internalFetch } from '@gitroom/helpers/utils/internal.fetch';
-import { sanitizePostContent } from '@gitroom/helpers/utils/sanitize.post.content';
+import { internalFetch } from '@post0/helpers/utils/internal.fetch';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
+import { sanitizePostContent } from '@post0/helpers/utils/sanitize.post.content';
 export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import SafeImage from '@post0/react/helpers/safe.image';
 import Link from 'next/link';
-import { CommentsComponents } from '@gitroom/frontend/components/preview/comments.components';
-import { PreviewCommentsProvider } from '@gitroom/frontend/components/preview/preview.comments.context';
-import { PostContentClient } from '@gitroom/frontend/components/preview/post.content.client';
+import { CommentsComponents } from '@post0/frontend/components/preview/comments.components';
+import { PreviewCommentsProvider } from '@post0/frontend/components/preview/preview.comments.context';
+import { PostContentClient } from '@post0/frontend/components/preview/post.content.client';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
-import { CopyClient } from '@gitroom/frontend/components/preview/copy.client';
-import { getT } from '@gitroom/react/translation/get.translation.service.backend';
-import { RenderPreviewDateClient } from '@gitroom/frontend/components/preview/render.preview.date.client';
-import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
+import { VideoOrImage } from '@post0/react/helpers/video.or.image';
+import { CopyClient } from '@post0/frontend/components/preview/copy.client';
+import { getT } from '@post0/react/translation/get.translation.service.backend';
+import { RenderPreviewDateClient } from '@post0/frontend/components/preview/render.preview.date.client';
+import { CreationMethodBadge } from '@post0/frontend/components/launches/creation.method.badge';
 import {
   brandedTitle,
   CUSTOMER_BRAND_NAME,
-} from '@gitroom/helpers/configuration/brand.config';
+} from '@post0/helpers/configuration/brand.config';
 
 dayjs.extend(utc);
 export const metadata: Metadata = {
@@ -62,9 +63,17 @@ export default async function Auth(
             href="/"
             className="flex items-center gap-[10px] text-textColor"
           >
-            <div className="w-[44px]">
+            <div className="w-[44px] dark:hidden">
               <SafeImage
-                src={'/postiz.svg'}
+                src={'/logo.svg'}
+                width={44}
+                height={44}
+                alt={`${CUSTOMER_BRAND_NAME} logo`}
+              />
+            </div>
+            <div className="hidden w-[44px] dark:block">
+              <SafeImage
+                src={'/logo-white.svg'}
                 width={44}
                 height={44}
                 alt={`${CUSTOMER_BRAND_NAME} logo`}
@@ -108,13 +117,12 @@ export default async function Auth(
                           src={post[0].integration.picture}
                         />
                       </div>
-                      <div className="absolute -end-[5px] -bottom-[5px] w-[24px] h-[24px] z-[20]">
-                        <img
-                          className="w-full h-full bg-newBgColor aspect-square rounded-full"
-                          alt={post[0].integration.providerIdentifier}
-                          src={`/icons/platforms/${post[0].integration.providerIdentifier}.png`}
-                        />
-                      </div>
+                      <PlatformIcon
+                        identifier={post[0].integration.providerIdentifier}
+                        size={20}
+                        className="absolute -end-[8px] -bottom-[4px] z-[20]"
+                        tileClassName="bg-newBgColor aspect-square rounded-full"
+                      />
                     </div>
                   </div>
                   <div className="flex-1 flex flex-col gap-[8px] min-w-0">

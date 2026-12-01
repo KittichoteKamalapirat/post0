@@ -1,4 +1,4 @@
-import { ShortLinking } from '@gitroom/nestjs-libraries/short-linking/short-linking.interface';
+import { ShortLinking } from '@post0/nestjs-libraries/short-linking/short-linking.interface';
 
 const options = {
   headers: {

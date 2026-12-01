@@ -35,8 +35,7 @@ export class PinterestSettingsDto {
     message: 'Board is required',
   })
   @Matches(/^\d+$/, {
-    message:
-      'Board must be the numeric board id (use the boards list of the channel to find it), not the board name',
+    message: 'Select a board.',
   })
   @JSONSchema({
     description:

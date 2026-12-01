@@ -100,7 +100,7 @@
     "YouTube"
   ],
   "homepage": "https://post0.ai",
-  "repository": "https://github.com/opunsosu/postiz-app",
+  "repository": "https://github.com/KittichoteKamalapirat/post0",
   "license": "AGPL-3.0",
   "mcpServers": "./.mcp.json",
   "apps": "./.app.json"

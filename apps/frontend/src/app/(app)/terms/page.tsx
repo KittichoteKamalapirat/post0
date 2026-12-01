@@ -3,9 +3,9 @@ import {
   CUSTOMER_CONTACT_EMAIL,
   CUSTOMER_LEGAL_LOCATION,
   CUSTOMER_LEGAL_NAME,
-} from '@gitroom/helpers/configuration/brand.config';
+} from '@post0/helpers/configuration/brand.config';
 import Link from 'next/link';
-import { LogoTextComponent } from '@gitroom/frontend/components/ui/logo-text.component';
+import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,17 +17,17 @@ export const metadata = {
 };
 
 export default function TermsPage() {
-  const lastUpdated = 'September 3, 2026';
+  const lastUpdated = 'December 1, 2026';
   return (
-    <div className="min-h-screen bg-[#0E0E0E] text-white">
-      <header className="px-6 py-5 border-b border-white/10">
+    <div className="min-h-screen bg-post0-canvas text-post0-ink">
+      <header className="px-6 py-5 border-b border-post0-hair">
         <Link href="/">
           <LogoTextComponent />
         </Link>
       </header>
       <main className="max-w-3xl mx-auto px-6 py-12 leading-relaxed">
         <h1 className="text-3xl font-semibold mb-2">Terms of Service</h1>
-        <p className="text-sm text-white/60 mb-8">Last updated: {lastUpdated}</p>
+        <p className="text-sm text-post0-muted mb-8">Last updated: {lastUpdated}</p>
 
         <p className="mb-6">
           These Terms of Service (&quot;Terms&quot;) govern your access to and
@@ -67,7 +67,8 @@ export default function TermsPage() {
           perform the actions described on the authorization screen of that
           third-party provider. You remain bound by the terms of service and
           policies of each third-party provider (for example, Instagram&apos;s
-          Platform Terms and YouTube&apos;s API Services Terms), and you are
+          Platform Terms, TikTok&apos;s Terms of Service and YouTube&apos;s API
+          Services Terms), and you are
           solely responsible for the content you publish through those
           accounts.
         </p>
@@ -76,16 +77,47 @@ export default function TermsPage() {
           YouTube channel, you agree to be bound by the{' '}
           <a
             href="https://www.youtube.com/t/terms"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             YouTube Terms of Service
           </a>{' '}
           and acknowledge the{' '}
           <a
             href="https://policies.google.com/privacy"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google Privacy Policy
+          </a>
+          .
+        </p>
+        <p className="mb-6">
+          If you connect a TikTok account, you agree to be bound by the{' '}
+          <a
+            href="https://www.tiktok.com/legal/page/global/terms-of-service/en"
+            className="underline hover:text-white"
+          >
+            TikTok Terms of Service
+          </a>{' '}
+          and the{' '}
+          <a
+            href="https://www.tiktok.com/community-guidelines/en"
+            className="underline hover:text-white"
+          >
+            TikTok Community Guidelines
+          </a>
+          . Content you publish to TikTok is also subject to TikTok&apos;s{' '}
+          <a
+            href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en"
+            className="underline hover:text-white"
+          >
+            Music Usage Confirmation
+          </a>{' '}
+          and, for branded content, its{' '}
+          <a
+            href="https://www.tiktok.com/legal/page/global/bc-policy/en"
+            className="underline hover:text-white"
+          >
+            Branded Content Policy
           </a>
           .
         </p>
@@ -180,13 +212,16 @@ export default function TermsPage() {
 
         <h2 className="text-xl font-semibold mt-8 mb-3">11. Contact</h2>
         <p className="mb-12">
-          Questions about these Terms? Email {CUSTOMER_CONTACT_EMAIL}.
+          Questions about these Terms? Email {CUSTOMER_CONTACT_EMAIL}. To
+          request a copy of the Service&apos;s source code, which is licensed
+          under the GNU Affero General Public License v3.0, email the same
+          address.
           <br />
           {CUSTOMER_LEGAL_NAME}, {CUSTOMER_LEGAL_LOCATION}.
         </p>
 
-        <div className="text-sm text-white/40 border-t border-white/10 pt-6 flex justify-between">
-          <Link href="/privacy" className="underline hover:text-white">
+        <div className="text-sm text-post0-muted border-t border-post0-hair pt-6 flex justify-between">
+          <Link href="/privacy" className="underline hover:text-post0-accent">
             Privacy Policy
           </Link>
           <span>

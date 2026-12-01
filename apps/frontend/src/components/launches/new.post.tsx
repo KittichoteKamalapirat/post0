@@ -1,12 +1,12 @@
 import React, { useCallback } from 'react';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
-import { useCalendar } from '@gitroom/frontend/components/launches/calendar.context';
-import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { SetSelectionModal } from '@gitroom/frontend/components/launches/calendar';
-import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
-import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
+import { useCalendar } from '@post0/frontend/components/launches/calendar.context';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { SetSelectionModal } from '@post0/frontend/components/launches/calendar';
+import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
+import { ModalWrapperComponent } from '@post0/frontend/components/new-launch/modal.wrapper.component';
 
 export const NewPost = () => {
   const fetch = useFetch();
@@ -76,28 +76,12 @@ export const NewPost = () => {
   }, [integrations, sets]);
   return (
     <button
+      type="button"
       onClick={createAPost}
-      className="text-white flex-1 pt-[12px] pb-[14px] ps-[16px] pe-[20px] group-[.sidebar]:p-0 min-h-[44px] max-h-[44px] rounded-md bg-btnPrimary flex justify-center items-center gap-[5px] outline-none"
+      className="w-full h-[40px] px-[16px] rounded-full bg-post0-ink text-white text-[14px] font-[600] flex justify-center items-center gap-[6px] outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2"
     >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="21"
-        height="20"
-        viewBox="0 0 21 20"
-        fill="none"
-        className="min-w-[21px] min-h-[20px]"
-      >
-        <path
-          d="M10.5001 4.16699V15.8337M4.66675 10.0003H16.3334"
-          stroke="white"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <div className="flex-1 text-start text-[14px] group-[.sidebar]:hidden">
-        {t('create_new_post', 'Create Post')}
-      </div>
+      <span className="text-[17px] leading-none">+</span>
+      {t('new_post', 'New post')}
     </button>
   );
 };

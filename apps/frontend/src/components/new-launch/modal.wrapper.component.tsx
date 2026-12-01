@@ -1,7 +1,7 @@
 import { FC, ReactNode, useEffect, useRef } from 'react';
-import { useModals } from '@gitroom/frontend/components/layout/new-modal';
-import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
-import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 export const ModalWrapperComponent: FC<{
   title: string;
