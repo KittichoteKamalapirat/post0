@@ -10,7 +10,6 @@ import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dt
 import { isPost0Platform } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { Prisma } from '@prisma/client';
 
-// One video can go to several accounts, including more than one on the same platform.
 export const POST0_MAX_DESTINATIONS_PER_BATCH = 10;
 
 @Injectable()

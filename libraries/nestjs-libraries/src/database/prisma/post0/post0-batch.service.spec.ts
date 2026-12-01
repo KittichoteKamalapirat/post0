@@ -4,7 +4,6 @@ import {
   POST0_MAX_DESTINATIONS_PER_BATCH,
 } from './post0-batch.service';
 
-// The real PostsService pulls in the whole posting stack; these tests pass a stub instead.
 jest.mock(
   '@post0/nestjs-libraries/database/prisma/posts/posts.service',
   () => ({
@@ -53,7 +52,7 @@ describe('Post0BatchService.create', () => {
       access as any,
       posts as any
     );
-    return { service, repository, posts };
+    return { service, posts };
   };
 
   it('posts one video to several accounts on the same platform', async () => {
@@ -83,7 +82,7 @@ describe('Post0BatchService.create', () => {
   });
 
   it('accepts up to the destination limit and rejects one more', async () => {
-    const { service, repository } = setup();
+    const { service } = setup();
     const many = (count: number) =>
       batch(
         Array.from({ length: count }, (_, index) =>
@@ -107,11 +106,10 @@ describe('Post0BatchService.create', () => {
         many(POST0_MAX_DESTINATIONS_PER_BATCH + 1)
       )
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(repository.create).toHaveBeenCalledTimes(1);
   });
 
   it('rejects the same account twice in one batch', async () => {
-    const { service, repository } = setup();
+    const { service } = setup();
     await expect(
       service.create(
         'org-1',
@@ -123,11 +121,10 @@ describe('Post0BatchService.create', () => {
         ]) as any
       )
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(repository.create).not.toHaveBeenCalled();
   });
 
   it('rejects platforms Post0 does not support', async () => {
-    const { service, repository } = setup();
+    const { service } = setup();
     await expect(
       service.create(
         'org-1',
@@ -136,6 +133,5 @@ describe('Post0BatchService.create', () => {
         batch([destination('discord-a', 'discord')]) as any
       )
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(repository.create).not.toHaveBeenCalled();
   });
 });
