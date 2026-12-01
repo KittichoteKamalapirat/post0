@@ -17,8 +17,8 @@ type AuthorizationRequest = {
   redirectUri: string;
   codeChallenge: string;
   codeChallengeMethod: 'S256';
-  // RFC 8707. Optional for dynamic clients, which can only ever target the
-  // public MCP resource; required for pre-registered apps.
+  // RFC 8707. Optional for dynamic clients, which default to the public MCP
+  // resource; required for pre-registered apps.
   resource?: string;
   scope?: string;
 };
@@ -216,10 +216,11 @@ export class OAuthService {
         HttpStatus.BAD_REQUEST
       );
     }
-    const expectedResource = this.resourceForApp(app);
+    const requestedResource =
+      request.resource || (app.dynamic ? this.dynamicResource() : undefined);
     if (
-      (request.resource || (app.dynamic ? expectedResource : undefined)) !==
-      expectedResource
+      !requestedResource ||
+      !this.resourcesForApp(app).includes(requestedResource)
     ) {
       throw new HttpException(
         {
@@ -457,10 +458,13 @@ export class OAuthService {
     return this.backendResource(DYNAMIC_MCP_PATH);
   }
 
-  // Dynamic clients can only reach the public MCP resource; pre-registered
-  // apps keep the ChatGPT resource they were issued for
-  private resourceForApp(app: Pick<ClientApp, 'dynamic'>) {
-    return app.dynamic ? this.dynamicResource() : this.chatGptResource();
+  // Dynamic clients register through either MCP resource (the public URL or
+  // the ChatGPT app) and pick one with the RFC 8707 resource parameter;
+  // pre-registered apps keep the ChatGPT resource they were issued for
+  private resourcesForApp(app: Pick<ClientApp, 'dynamic'>) {
+    return app.dynamic
+      ? [this.dynamicResource(), this.chatGptResource()]
+      : [this.chatGptResource()];
   }
 
   private registeredRedirectUris(
@@ -537,7 +541,8 @@ export class OAuthService {
   }
 
   /**
-   * RFC 7591 Dynamic Client Registration for the public MCP endpoint.
+   * RFC 7591 Dynamic Client Registration for the public MCP endpoint and the
+   * ChatGPT app.
    * Registered clients have no organization: they only gain access once a
    * signed-in user approves them on the consent screen.
    */

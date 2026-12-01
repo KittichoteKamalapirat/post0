@@ -275,8 +275,9 @@ export const startMcp = async (app: INestApplication) => {
     });
   };
 
-  // ChatGPT app submission: pre-registered client, no DCR advertised.
-  mountOAuthResource(CHATGPT_MCP_PATH, false, chatGptServer);
+  // ChatGPT app: registers itself (RFC 7591) like every other client, so no
+  // OAuth app has to be created by hand. Pre-registered clients keep working.
+  mountOAuthResource(CHATGPT_MCP_PATH, true, chatGptServer);
   // Public MCP URL for Claude, Cursor, VS Code, directories and any other
   // client that registers itself (RFC 7591).
   mountOAuthResource(DYNAMIC_MCP_PATH, true, publicServer);
