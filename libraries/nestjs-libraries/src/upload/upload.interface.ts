@@ -20,10 +20,15 @@ export interface IUploadProvider {
     orgId?: string
   ): Promise<UploadedStream>;
   removeFile(filePath: string): Promise<void>;
-  // Presigned URLs handed to the media processor, which has no storage
-  // credentials; only cloud storage can mint them
+  // Presigned URLs handed to the media processor (or an MCP client), which
+  // has no storage credentials; only cloud storage can mint them. With a
+  // contentLength the upload must have exactly that size and type
   signDownloadUrl?(fileName: string): Promise<string>;
-  signUploadUrl?(fileName: string, contentType: string): Promise<string>;
+  signUploadUrl?(
+    fileName: string,
+    contentType: string,
+    contentLength?: number
+  ): Promise<string>;
   // Public URL of a key the media processor wrote through a presigned upload
   publicUrl?(fileName: string): string;
   // Small text files (a transcript) exchanged with the media processor under a
