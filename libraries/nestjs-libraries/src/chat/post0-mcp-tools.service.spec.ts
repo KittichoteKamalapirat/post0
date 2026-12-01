@@ -1,12 +1,7 @@
 import { Post0McpToolsService } from './post0-mcp-tools.service';
 
 describe('Post0McpToolsService', () => {
-  const tools = new Post0McpToolsService(
-    null!,
-    null!,
-    null!,
-    null!
-  ).tools();
+  const tools = new Post0McpToolsService(null!, null!, null!, null!).tools();
 
   it('exposes the profile tool, existing tools, and Pinterest image publishing', () => {
     expect(Object.keys(tools)).toEqual([
@@ -56,14 +51,18 @@ describe('Post0McpToolsService', () => {
     expect(tool.mcp.annotations.destructiveHint).toBe(true);
   });
 
-  it('gives non-ChatGPT clients the same tools with a described video link', () => {
+  it('gives non-ChatGPT clients the same tools plus uploads, with a described video link', () => {
     const publicTools = new Post0McpToolsService(
       null!,
       null!,
       null!,
       null!
     ).tools('public');
-    expect(Object.keys(publicTools)).toEqual(Object.keys(tools));
+    expect(Object.keys(publicTools)).toEqual([
+      ...Object.keys(tools),
+      'createPost0UploadUrl',
+      'createPost0PhotoPost',
+    ]);
 
     const file = (publicTools.createPost0VideoPost as any).inputSchema[
       '~standard'
@@ -140,5 +139,167 @@ describe('Post0McpToolsService', () => {
         settings: { __type: 'linkedin' },
       })
     ).toThrow('settings.__type is managed by Post0');
+  });
+
+  describe('public photo posts and uploads', () => {
+    const channel = {
+      id: 'tt',
+      providerIdentifier: 'tiktok',
+      disabled: false,
+    };
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org' } } },
+      requestContext: new Map(),
+    };
+    const setup = (validation: Record<string, unknown> = {}) => {
+      const integrationService = {
+        getIntegrationById: jest.fn().mockResolvedValue(channel),
+      };
+      const postsService = {
+        validatePosts: jest.fn().mockResolvedValue([
+          {
+            valid: true,
+            errors: true,
+            tooLong: false,
+            emptyContent: false,
+            ...validation,
+          },
+        ]),
+        createPost: jest
+          .fn()
+          .mockResolvedValue([{ postId: 'p1', integration: 'tt' }]),
+      };
+      let n = 0;
+      const fileIngestion = {
+        ingestImage: jest.fn().mockImplementation(async () => {
+          n += 1;
+          return { id: `m${n}`, path: `https://media/${n}.jpg`, name: `${n}` };
+        }),
+        createUploadUrl: jest.fn().mockResolvedValue({ uploadUrl: 'u' }),
+      };
+      const service = new Post0McpToolsService(
+        integrationService as any,
+        null!,
+        postsService as any,
+        fileIngestion as any
+      );
+      return { service, postsService, fileIngestion };
+    };
+    const tiktokUpload = {
+      content_posting_method: 'UPLOAD',
+      duet: false,
+      stitch: false,
+      comment: false,
+      autoAddMusic: 'no',
+      brand_content_toggle: false,
+      brand_organic_toggle: false,
+      disclose: false,
+    };
+    const images = [1, 2, 3].map((i) => ({
+      download_url: `https://example.com/${i}.jpg`,
+      file_id: `${i}.jpg`,
+    }));
+
+    it('only adds the upload and photo tools to the public variant', () => {
+      const { service } = setup();
+      expect(Object.keys(service.tools('chatgpt'))).not.toContain(
+        'createPost0PhotoPost'
+      );
+      expect(Object.keys(service.tools('public'))).toEqual(
+        expect.arrayContaining(['createPost0UploadUrl', 'createPost0PhotoPost'])
+      );
+    });
+
+    it('creates one post with every image in slide order', async () => {
+      const { service, postsService } = setup();
+      const tool = service.tools('public').createPost0PhotoPost as any;
+      const result = await tool.execute(
+        tool.inputSchema.parse({
+          channelId: 'tt',
+          images,
+          description: 'Caption',
+          type: 'now',
+          settings: tiktokUpload,
+        }),
+        context
+      );
+
+      const [, body] = postsService.createPost.mock.calls[0];
+      expect(body.type).toBe('now');
+      expect(body.posts[0].settings).toMatchObject({
+        __type: 'tiktok',
+        content_posting_method: 'UPLOAD',
+      });
+      expect(body.posts[0].value[0].image.map((i: any) => i.id)).toEqual([
+        'm1',
+        'm2',
+        'm3',
+      ]);
+      expect(result.media).toHaveLength(3);
+    });
+
+    it('refuses a post the channel rules reject', async () => {
+      const { service, postsService } = setup({
+        errors: 'Images too large',
+      });
+      const tool = service.tools('public').createPost0PhotoPost as any;
+      await expect(
+        tool.execute(
+          tool.inputSchema.parse({
+            channelId: 'tt',
+            images,
+            type: 'now',
+            settings: tiktokUpload,
+          }),
+          context
+        )
+      ).rejects.toThrow('Images too large');
+      expect(postsService.createPost).not.toHaveBeenCalled();
+    });
+
+    it('checks the channel settings before downloading any image', async () => {
+      const { service, fileIngestion } = setup();
+      const tool = service.tools('public').createPost0PhotoPost as any;
+      await expect(
+        tool.execute(
+          tool.inputSchema.parse({
+            channelId: 'tt',
+            images,
+            type: 'now',
+            settings: { content_posting_method: 'UPLOAD' },
+          }),
+          context
+        )
+      ).rejects.toThrow('Invalid channel settings.');
+      expect(fileIngestion.ingestImage).not.toHaveBeenCalled();
+    });
+
+    it('caps a carousel at 35 images', () => {
+      const { service } = setup();
+      const tool = service.tools('public').createPost0PhotoPost as any;
+      expect(() =>
+        tool.inputSchema.parse({
+          channelId: 'tt',
+          images: Array.from({ length: 36 }, () => images[0]),
+        })
+      ).toThrow();
+    });
+
+    it('signs an upload for the caller organization', async () => {
+      const { service, fileIngestion } = setup();
+      const tool = service.tools('public').createPost0UploadUrl as any;
+      await tool.execute(
+        tool.inputSchema.parse({ mimeType: 'image/jpeg', size: 1000 }),
+        context
+      );
+      expect(fileIngestion.createUploadUrl).toHaveBeenCalledWith(
+        'org',
+        'image/jpeg',
+        1000
+      );
+      expect(() =>
+        tool.inputSchema.parse({ mimeType: 'image/gif', size: 1000 })
+      ).toThrow();
+    });
   });
 });

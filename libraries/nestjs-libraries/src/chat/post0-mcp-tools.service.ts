@@ -15,7 +15,10 @@ import {
 import { getValidationSchemas } from '@post0/nestjs-libraries/chat/validation.schemas.helper';
 import { checkAuth } from '@post0/nestjs-libraries/chat/auth.context';
 import { isPost0Platform } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
-import { OpenAiFileIngestionService } from '@post0/nestjs-libraries/chat/openai-file-ingestion.service';
+import {
+  MCP_UPLOAD_MIME_TYPES,
+  OpenAiFileIngestionService,
+} from '@post0/nestjs-libraries/chat/openai-file-ingestion.service';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@post0/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
 import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
@@ -562,6 +565,211 @@ export class Post0McpToolsService {
           return {
             posts,
             media: { id: media.id, path: media.path, name: media.name },
+          };
+        },
+      }),
+      // Not on the reviewed ChatGPT app: its schema stays as submitted
+      ...(variant === 'public' ? this.publicOnlyTools() : {}),
+    };
+  }
+
+  private publicOnlyTools() {
+    return {
+      createPost0UploadUrl: createTool({
+        id: 'createPost0UploadUrl',
+        description:
+          'Get a temporary upload link for a local image or video. PUT the file bytes to uploadUrl with the returned headers (for example: curl -X PUT -H "Content-Type: image/jpeg" --data-binary @slide1.jpg "<uploadUrl>"), then pass fileUrl as download_url to createPost0PhotoPost, createPost0VideoPost or createPost0PinterestPin. The link expires after 3 hours and only accepts a file of exactly the declared type and size.',
+        mcp: {
+          annotations: {
+            title: 'Get Post0 upload link',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          mimeType: z
+            .enum(MCP_UPLOAD_MIME_TYPES)
+            .describe('image/jpeg, image/png, image/webp or video/mp4.'),
+          size: z
+            .number()
+            .int()
+            .positive()
+            .describe(
+              'Exact file size in bytes (images up to 10 MB, videos up to 1 GB).'
+            ),
+        }),
+        outputSchema: z.object({
+          uploadUrl: z.string(),
+          method: z.literal('PUT'),
+          headers: z.record(z.string()),
+          fileUrl: z.string(),
+          expiresAt: z.string(),
+        }),
+        execute: async (input, context) =>
+          this.fileIngestion.createUploadUrl(
+            organizationId(input, context),
+            input.mimeType,
+            input.size
+          ),
+      }),
+      createPost0PhotoPost: createTool({
+        id: 'createPost0PhotoPost',
+        description:
+          'Create a Post0 photo post (a single image or a photo carousel / slideshow, in order) as a draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it.',
+        mcp: {
+          annotations: {
+            title: 'Create Post0 photo post',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: false,
+            openWorldHint: true,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          channelId: z.string(),
+          images: z
+            .array(publicImageParameterSchema)
+            .min(1)
+            .max(35)
+            .describe('The images in slide order.'),
+          title: z
+            .string()
+            .max(100)
+            .default('')
+            .describe('Optional first line of the caption.'),
+          description: z.string().default('').describe('The caption.'),
+          type: z.enum(['draft', 'schedule', 'now']).default('draft'),
+          date: z.string().datetime().optional(),
+          settings: settingsSchema,
+        }),
+        outputSchema: z.object({
+          posts: z.array(
+            z.object({ postId: z.string(), integration: z.string() })
+          ),
+          media: z.array(
+            z.object({ id: z.string(), path: z.string(), name: z.string() })
+          ),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          if (input.type === 'schedule' && !input.date)
+            throw new BadRequestException(
+              'A UTC date is required for a scheduled post.'
+            );
+          const channel = await this.integrationService.getIntegrationById(
+            org,
+            input.channelId
+          );
+          if (
+            !channel ||
+            !isMcpConnectablePlatform(channel.providerIdentifier) ||
+            channel.providerIdentifier === 'pinterest'
+          )
+            throw new BadRequestException('Post0 channel not found.');
+          if (channel.disabled)
+            throw new BadRequestException('This Post0 channel is disabled.');
+
+          const providerSettings = {
+            ...input.settings,
+            __type: channel.providerIdentifier,
+          } as AllProvidersSettings;
+          const content = contentHtml(input.title, input.description);
+
+          // Settings first, so a bad request doesn't leave images behind
+          const provider = socialIntegrationList.find(
+            (item) => item.identifier === channel.providerIdentifier
+          )!;
+          if (input.type !== 'draft' && provider.dto) {
+            const errors = await validate(
+              Object.assign(new provider.dto(), providerSettings)
+            );
+            if (errors.length) {
+              throw new BadRequestException({
+                message: 'Invalid channel settings.',
+                errors: errors.map(({ property, constraints }) => ({
+                  property,
+                  constraints,
+                })),
+              });
+            }
+          }
+
+          const media = [];
+          for (const image of input.images) {
+            media.push(await this.fileIngestion.ingestImage(org, image));
+          }
+          const images = media.map(({ id, path }) => ({ id, path }));
+
+          // Same server-side checks as the dashboard and public API: the
+          // channel's settings DTO, its media rules and the caption length.
+          // Like integrationSchedulePostTool, a Post0 draft can be incomplete
+          const [validation] = await this.postsService.validatePosts(org, [
+            {
+              integration: { id: channel.id },
+              settings: providerSettings,
+              value: [{ content, image: images }],
+            },
+          ]);
+          if (input.type !== 'draft') {
+            if (!validation.valid) {
+              throw new BadRequestException(
+                `${validation.name}: ${
+                  validation.settingsError || 'Please fix your settings'
+                }`
+              );
+            }
+            if (validation.errors !== true) {
+              throw new BadRequestException(
+                `${validation.name}: ${validation.errors}`
+              );
+            }
+            if (validation.tooLong) {
+              throw new BadRequestException(
+                `${validation.name}: The maximum characters is ${validation.maximumCharacters}`
+              );
+            }
+          }
+
+          const posts = await this.postsService.createPost(
+            org,
+            {
+              date: input.date || new Date().toISOString(),
+              type: input.type,
+              shortLink: false,
+              tags: [],
+              posts: [
+                {
+                  integration: channel,
+                  group: makeId(10),
+                  settings: providerSettings,
+                  value: [
+                    {
+                      content,
+                      id: makeId(10),
+                      delay: 0,
+                      image: images,
+                    },
+                  ],
+                },
+              ],
+            },
+            'MCP'
+          );
+          return {
+            posts,
+            media: media.map(({ id, path, name }) => ({ id, path, name })),
           };
         },
       }),
