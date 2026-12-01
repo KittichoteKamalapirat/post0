@@ -226,8 +226,8 @@ export class OAuthRepository {
     encryptedCode: string,
     tokens: {
       accessToken: string;
-      accessTokenExpiresAt: Date;
-      refreshToken: string;
+      accessTokenExpiresAt: Date | null;
+      refreshToken: string | null;
     }
   ) {
     return this._oauthAuth.model.oAuthAuthorization.updateMany({
@@ -270,8 +270,8 @@ export class OAuthRepository {
     encryptedRefreshToken: string,
     tokens: {
       accessToken: string;
-      accessTokenExpiresAt: Date;
-      refreshToken: string;
+      accessTokenExpiresAt: Date | null;
+      refreshToken: string | null;
     }
   ) {
     return this._oauthAuth.model.oAuthAuthorization.updateMany({

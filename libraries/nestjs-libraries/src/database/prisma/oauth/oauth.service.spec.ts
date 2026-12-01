@@ -151,11 +151,38 @@ describe('OAuthService static authorization-code flow', () => {
         scope: 'mcp:read mcp:write',
         resource,
         access_token: expect.stringMatching(/^pos_/),
+      })
+    );
+    expect(repository.consumeAuthorizationCode).toHaveBeenCalledTimes(1);
+    // Pre-registered apps keep their long-lived token
+    const [, , stored] = repository.consumeAuthorizationCode.mock.calls[0];
+    expect(stored).toEqual(
+      expect.objectContaining({
+        accessTokenExpiresAt: null,
+        refreshToken: null,
+      })
+    );
+  });
+
+  it('gives self-registered clients an expiring token and a refresh token', async () => {
+    repository.getAppByClientId.mockResolvedValue({ ...app, dynamic: true });
+    await expect(
+      service.exchangeCodeForToken(
+        'authorization-code',
+        app.clientId,
+        'client-secret',
+        verifier,
+        redirectUri,
+        resource,
+        scope
+      )
+    ).resolves.toEqual(
+      expect.objectContaining({
+        access_token: expect.stringMatching(/^pos_/),
         refresh_token: expect.stringMatching(/^por_/),
         expires_in: 3600,
       })
     );
-    expect(repository.consumeAuthorizationCode).toHaveBeenCalledTimes(1);
     const [, , stored] = repository.consumeAuthorizationCode.mock.calls[0];
     expect(stored.accessTokenExpiresAt.getTime()).toBeGreaterThan(
       Date.now() + 3500_000
@@ -165,6 +192,7 @@ describe('OAuthService static authorization-code flow', () => {
   });
 
   it('rotates the refresh token and issues a new access token', async () => {
+    repository.getAppByClientId.mockResolvedValue({ ...app, dynamic: true });
     const result = await service.refreshAccessToken(
       'por_old',
       app.clientId,
@@ -192,6 +220,7 @@ describe('OAuthService static authorization-code flow', () => {
   });
 
   it('rejects a replayed, foreign or mismatched refresh token', async () => {
+    repository.getAppByClientId.mockResolvedValue({ ...app, dynamic: true });
     repository.rotateTokens.mockResolvedValueOnce({ count: 0 });
     await expect(
       service.refreshAccessToken(
