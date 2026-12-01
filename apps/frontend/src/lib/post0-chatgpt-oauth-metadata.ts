@@ -10,7 +10,8 @@ const MCP_SCOPES = ['mcp:read', 'mcp:write'];
  * backend so it is reachable at the origin root (RFC 8414 / RFC 9728
  * path insertion: /.well-known/<type>/api/<mcp path>).
  *
- * - chatgpt: the ChatGPT app, pre-registered client, no DCR.
+ * - chatgpt: the ChatGPT app; it self-registers (RFC 7591), and a
+ *   pre-registered client still works.
  * - dynamic: the public MCP URL; clients self-register (RFC 7591).
  */
 export type Post0McpResource = 'chatgpt' | 'dynamic';
@@ -38,7 +39,6 @@ export function post0McpOAuthMetadata(kind: Post0McpResource) {
     ).toString();
 
   const resource = backendPath(resourcePaths[kind], publicBackend);
-  const registration = kind === 'dynamic';
 
   return {
     authorizationServer: {
@@ -48,14 +48,14 @@ export function post0McpOAuthMetadata(kind: Post0McpResource) {
         frontend.origin
       ).toString(),
       token_endpoint: backendPath('oauth/token', tokenBackend),
-      ...(registration && {
-        registration_endpoint: backendPath('oauth/register', tokenBackend),
-      }),
+      registration_endpoint: backendPath('oauth/register', tokenBackend),
       response_types_supported: ['code'],
       grant_types_supported: ['authorization_code'],
-      token_endpoint_auth_methods_supported: registration
-        ? ['client_secret_basic', 'client_secret_post', 'none']
-        : ['client_secret_basic', 'client_secret_post'],
+      token_endpoint_auth_methods_supported: [
+        'client_secret_basic',
+        'client_secret_post',
+        'none',
+      ],
       code_challenge_methods_supported: ['S256'],
       scopes_supported: MCP_SCOPES,
     },
