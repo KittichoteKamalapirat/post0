@@ -50,7 +50,7 @@ export function post0McpOAuthMetadata(kind: Post0McpResource) {
       token_endpoint: backendPath('oauth/token', tokenBackend),
       registration_endpoint: backendPath('oauth/register', tokenBackend),
       response_types_supported: ['code'],
-      grant_types_supported: ['authorization_code'],
+      grant_types_supported: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_methods_supported: [
         'client_secret_basic',
         'client_secret_post',

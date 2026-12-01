@@ -80,7 +80,10 @@ export class OAuthController {
     @Body() body: TokenExchangeDto,
     @Headers('authorization') authorization?: string
   ) {
-    if (body.grant_type !== 'authorization_code') {
+    if (
+      body.grant_type !== 'authorization_code' &&
+      body.grant_type !== 'refresh_token'
+    ) {
       throw new HttpException(
         { error: 'unsupported_grant_type' },
         HttpStatus.BAD_REQUEST
@@ -96,6 +99,28 @@ export class OAuthController {
       );
     }
 
+    if (body.grant_type === 'refresh_token') {
+      if (!body.refresh_token) {
+        throw new HttpException(
+          { error: 'invalid_request' },
+          HttpStatus.BAD_REQUEST
+        );
+      }
+      return this._oauthService.refreshAccessToken(
+        body.refresh_token,
+        clientId,
+        basic?.clientSecret || body.client_secret,
+        body.resource,
+        body.scope
+      );
+    }
+
+    if (!body.code || !body.code_verifier || !body.redirect_uri) {
+      throw new HttpException(
+        { error: 'invalid_request' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
     return this._oauthService.exchangeCodeForToken(
       body.code,
       clientId,
