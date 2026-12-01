@@ -4,6 +4,7 @@ import { MediaService } from '@post0/nestjs-libraries/database/prisma/media/medi
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { newMediaKey } from '@post0/nestjs-libraries/upload/media.key';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { fromBuffer } = require('file-type');
@@ -19,6 +20,16 @@ const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const TYPE_SNIFF_BYTES = 4100;
 const PINTEREST_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const UPLOAD_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'video/mp4': 'mp4',
+};
+export const MCP_UPLOAD_MIME_TYPES = Object.keys(UPLOAD_EXTENSIONS) as [
+  string,
+  ...string[]
+];
 
 @Injectable()
 export class OpenAiFileIngestionService {
@@ -32,6 +43,45 @@ export class OpenAiFileIngestionService {
 
   async ingestImage(organizationId: string, file: OpenAiFileParameter) {
     return this.ingestFile(organizationId, file, 'image');
+  }
+
+  // A presigned PUT for an MCP client that has the file locally (Codex,
+  // Claude Code, a cron job). The signature pins the type and exact size, and
+  // the returned fileUrl goes back through ingestImage / ingestVideo like any
+  // other link, so the same type sniffing and limits apply
+  async createUploadUrl(
+    organizationId: string,
+    mimeType: string,
+    size: number
+  ) {
+    const extension = UPLOAD_EXTENSIONS[mimeType];
+    if (!extension) {
+      throw new BadRequestException(
+        'Only JPEG, PNG, WebP or MP4 files can be uploaded.'
+      );
+    }
+    const maxBytes =
+      mimeType === 'video/mp4' ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+    if (!Number.isInteger(size) || size <= 0 || size > maxBytes) {
+      throw new BadRequestException(
+        mimeType === 'video/mp4'
+          ? 'Videos must be between 1 byte and 1 GB.'
+          : 'Images must be between 1 byte and 10 MB.'
+      );
+    }
+    if (!this.storage.signUploadUrl || !this.storage.publicUrl) {
+      throw new BadRequestException(
+        'Direct uploads need cloud storage. Pass a public HTTPS link instead.'
+      );
+    }
+    const key = newMediaKey(extension, organizationId);
+    return {
+      uploadUrl: await this.storage.signUploadUrl(key, mimeType, size),
+      method: 'PUT' as const,
+      headers: { 'Content-Type': mimeType, 'Content-Length': String(size) },
+      fileUrl: this.storage.publicUrl(key),
+      expiresAt: new Date(Date.now() + 3 * 3600 * 1000).toISOString(),
+    };
   }
 
   private async ingestFile(

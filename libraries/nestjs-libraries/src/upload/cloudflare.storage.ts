@@ -209,15 +209,25 @@ class CloudflareStorage implements IUploadProvider {
     );
   }
 
-  async signUploadUrl(fileName: string, contentType: string) {
+  async signUploadUrl(
+    fileName: string,
+    contentType: string,
+    contentLength?: number
+  ) {
     return getSignedUrl(
       this._client,
       new PutObjectCommand({
         Bucket: this._bucketName,
         Key: fileName,
         ContentType: contentType,
+        ...(contentLength ? { ContentLength: contentLength } : {}),
       }),
-      { expiresIn: 3 * 3600 }
+      {
+        expiresIn: 3 * 3600,
+        ...(contentLength
+          ? { signableHeaders: new Set(['content-type', 'content-length']) }
+          : {}),
+      }
     );
   }
 
