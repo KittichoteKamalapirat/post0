@@ -78,7 +78,8 @@ const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 // Registration happens before consent, so abandoned flows leave orphan
 // clients behind. Unused registrations older than this are pruned.
 const STALE_DYNAMIC_CLIENT_MS = 30 * 24 * 60 * 60 * 1000;
-// Access tokens are short-lived; clients renew them with the refresh token
+// Access tokens of self-registered clients are short-lived; they renew them
+// with the refresh token
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 
 const isVerifiedHost = (host: string, domains: string[]) =>
@@ -286,7 +287,7 @@ export class OAuthService {
 
     this.verifyCodeGrant(auth, codeVerifier, redirectUri, resource, scope);
 
-    const tokens = this.newTokens();
+    const tokens = this.newTokens(app);
     const consumed = await this._oauthRepository.consumeAuthorizationCode(
       auth.id,
       encryptedCode,
@@ -338,7 +339,7 @@ export class OAuthService {
       );
     }
 
-    const tokens = this.newTokens();
+    const tokens = this.newTokens(app);
     const rotated = await this._oauthRepository.rotateTokens(
       auth.id,
       encryptedRefreshToken,
@@ -390,8 +391,21 @@ export class OAuthService {
     return app;
   }
 
-  private newTokens() {
+  // Self-registered (MCP) clients get short-lived access tokens with a
+  // rotating refresh token. Pre-registered apps keep the long-lived token the
+  // developer docs promise ("works everywhere an API key does")
+  private newTokens(app: Pick<ClientApp, 'dynamic'>) {
     const accessToken = 'pos_' + makeSecureId(40);
+    if (!app.dynamic) {
+      return {
+        accessToken,
+        stored: {
+          accessToken: AuthService.fixedEncryption(accessToken),
+          accessTokenExpiresAt: null,
+          refreshToken: null,
+        },
+      };
+    }
     const refreshToken = 'por_' + makeSecureId(40);
     return {
       accessToken,
@@ -413,15 +427,19 @@ export class OAuthService {
       scope: string | null;
       resource: string | null;
     },
-    tokens: { accessToken: string; refreshToken: string }
+    tokens: { accessToken: string; refreshToken?: string }
   ) {
     return {
       id: auth.organizationId,
       cus: auth.organization.paymentId,
       access_token: tokens.accessToken,
       token_type: 'bearer',
-      expires_in: ACCESS_TOKEN_TTL_SECONDS,
-      refresh_token: tokens.refreshToken,
+      ...(tokens.refreshToken
+        ? {
+            expires_in: ACCESS_TOKEN_TTL_SECONDS,
+            refresh_token: tokens.refreshToken,
+          }
+        : {}),
       scope: auth.scope,
       resource: auth.resource,
     };
