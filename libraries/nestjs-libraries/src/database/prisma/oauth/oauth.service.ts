@@ -78,6 +78,8 @@ const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 // Registration happens before consent, so abandoned flows leave orphan
 // clients behind. Unused registrations older than this are pruned.
 const STALE_DYNAMIC_CLIENT_MS = 30 * 24 * 60 * 60 * 1000;
+// Access tokens are short-lived; clients renew them with the refresh token
+const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 
 const isVerifiedHost = (host: string, domains: string[]) =>
   domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
@@ -271,6 +273,91 @@ export class OAuthService {
     resource: string | undefined,
     scope?: string
   ) {
+    const app = await this.authenticateClient(clientId, clientSecret);
+
+    const encryptedCode = AuthService.fixedEncryption(code);
+    const auth = await this._oauthRepository.findByCode(encryptedCode);
+    if (!auth || auth.oauthAppId !== app.id) {
+      throw new HttpException(
+        { error: 'invalid_grant' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    this.verifyCodeGrant(auth, codeVerifier, redirectUri, resource, scope);
+
+    const tokens = this.newTokens();
+    const consumed = await this._oauthRepository.consumeAuthorizationCode(
+      auth.id,
+      encryptedCode,
+      tokens.stored
+    );
+    if (consumed.count !== 1) {
+      throw new HttpException(
+        {
+          error: 'invalid_grant',
+          error_description: 'Authorization code has already been used',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    return this.tokenResponse(auth, tokens);
+  }
+
+  // RFC 6749 section 6 with OAuth 2.1 rotation: every refresh returns a new
+  // refresh token and the old one stops working
+  async refreshAccessToken(
+    refreshToken: string,
+    clientId: string,
+    clientSecret: string | undefined,
+    resource: string | undefined,
+    scope?: string
+  ) {
+    const app = await this.authenticateClient(clientId, clientSecret);
+    const encryptedRefreshToken = AuthService.fixedEncryption(refreshToken);
+    const auth = await this._oauthRepository.findByRefreshToken(
+      encryptedRefreshToken
+    );
+    if (!auth || auth.oauthAppId !== app.id) {
+      throw new HttpException(
+        { error: 'invalid_grant' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (resource && resource !== auth.resource) {
+      throw new HttpException(
+        { error: 'invalid_target' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (scope && this.normalizeScope(scope) !== auth.scope) {
+      throw new HttpException(
+        { error: 'invalid_scope' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const tokens = this.newTokens();
+    const rotated = await this._oauthRepository.rotateTokens(
+      auth.id,
+      encryptedRefreshToken,
+      tokens.stored
+    );
+    if (rotated.count !== 1) {
+      throw new HttpException(
+        { error: 'invalid_grant' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    return this.tokenResponse(auth, tokens);
+  }
+
+  private async authenticateClient(
+    clientId: string,
+    clientSecret: string | undefined
+  ) {
     const app = await this._oauthRepository.getAppByClientId(clientId);
     if (!app) {
       throw new HttpException(
@@ -280,8 +367,8 @@ export class OAuthService {
     }
 
     // Public clients (DCR with token_endpoint_auth_method "none") prove
-    // possession through PKCE alone, which verifyCodeGrant always enforces.
-    // Every other client must present its secret.
+    // possession through PKCE (code grant) or the single-use rotating
+    // refresh token. Every other client must present its secret.
     if (!this.isPublicClient(app)) {
       const expected = app.clientSecret ? Buffer.from(app.clientSecret) : null;
       const actual = clientSecret
@@ -300,39 +387,41 @@ export class OAuthService {
       }
     }
 
-    const encryptedCode = AuthService.fixedEncryption(code);
-    const auth = await this._oauthRepository.findByCode(encryptedCode);
-    if (!auth || auth.oauthAppId !== app.id) {
-      throw new HttpException(
-        { error: 'invalid_grant' },
-        HttpStatus.BAD_REQUEST
-      );
-    }
+    return app;
+  }
 
-    this.verifyCodeGrant(auth, codeVerifier, redirectUri, resource, scope);
+  private newTokens() {
+    const accessToken = 'pos_' + makeSecureId(40);
+    const refreshToken = 'por_' + makeSecureId(40);
+    return {
+      accessToken,
+      refreshToken,
+      stored: {
+        accessToken: AuthService.fixedEncryption(accessToken),
+        accessTokenExpiresAt: new Date(
+          Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000
+        ),
+        refreshToken: AuthService.fixedEncryption(refreshToken),
+      },
+    };
+  }
 
-    const token = 'pos_' + makeSecureId(40);
-    const encryptedToken = AuthService.fixedEncryption(token);
-    const consumed = await this._oauthRepository.consumeAuthorizationCode(
-      auth.id,
-      encryptedCode,
-      encryptedToken
-    );
-    if (consumed.count !== 1) {
-      throw new HttpException(
-        {
-          error: 'invalid_grant',
-          error_description: 'Authorization code has already been used',
-        },
-        HttpStatus.BAD_REQUEST
-      );
-    }
-
+  private tokenResponse(
+    auth: {
+      organizationId: string;
+      organization: { paymentId: string | null };
+      scope: string | null;
+      resource: string | null;
+    },
+    tokens: { accessToken: string; refreshToken: string }
+  ) {
     return {
       id: auth.organizationId,
       cus: auth.organization.paymentId,
-      access_token: token,
+      access_token: tokens.accessToken,
       token_type: 'bearer',
+      expires_in: ACCESS_TOKEN_TTL_SECONDS,
+      refresh_token: tokens.refreshToken,
       scope: auth.scope,
       resource: auth.resource,
     };
@@ -557,11 +646,14 @@ export class OAuthService {
 
     if (
       dto.grant_types?.length &&
-      !dto.grant_types.includes('authorization_code')
+      (!dto.grant_types.includes('authorization_code') ||
+        dto.grant_types.some(
+          (grant) => !['authorization_code', 'refresh_token'].includes(grant)
+        ))
     ) {
       throw oauthError(
         'invalid_client_metadata',
-        'Only the authorization_code grant type is supported'
+        'Only the authorization_code and refresh_token grant types are supported'
       );
     }
     if (dto.response_types?.length && !dto.response_types.includes('code')) {
@@ -620,7 +712,7 @@ export class OAuthService {
       client_name: app.name,
       redirect_uris: redirectUris,
       token_endpoint_auth_method: tokenEndpointAuthMethod,
-      grant_types: ['authorization_code'],
+      grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       scope: mcpScopes.join(' '),
     };
