@@ -578,7 +578,7 @@ export class Post0McpToolsService {
       createPost0UploadUrl: createTool({
         id: 'createPost0UploadUrl',
         description:
-          'Get a one-time upload link for a local image or video. PUT the file bytes to uploadUrl with the returned headers (for example: curl -X PUT -H "Content-Type: image/jpeg" --data-binary @slide1.jpg "<uploadUrl>"), then pass fileUrl as download_url to createPost0PhotoPost, createPost0VideoPost or createPost0PinterestPin. The link expires after 3 hours and only accepts a file of exactly the declared type and size.',
+          'Get a temporary upload link for a local image or video. PUT the file bytes to uploadUrl with the returned headers (for example: curl -X PUT -H "Content-Type: image/jpeg" --data-binary @slide1.jpg "<uploadUrl>"), then pass fileUrl as download_url to createPost0PhotoPost, createPost0VideoPost or createPost0PinterestPin. The link expires after 3 hours and only accepts a file of exactly the declared type and size.',
         mcp: {
           annotations: {
             title: 'Get Post0 upload link',
@@ -687,6 +687,25 @@ export class Post0McpToolsService {
           } as AllProvidersSettings;
           const content = contentHtml(input.title, input.description);
 
+          // Settings first, so a bad request doesn't leave images behind
+          const provider = socialIntegrationList.find(
+            (item) => item.identifier === channel.providerIdentifier
+          )!;
+          if (input.type !== 'draft' && provider.dto) {
+            const errors = await validate(
+              Object.assign(new provider.dto(), providerSettings)
+            );
+            if (errors.length) {
+              throw new BadRequestException({
+                message: 'Invalid channel settings.',
+                errors: errors.map(({ property, constraints }) => ({
+                  property,
+                  constraints,
+                })),
+              });
+            }
+          }
+
           const media = [];
           for (const image of input.images) {
             media.push(await this.fileIngestion.ingestImage(org, image));
@@ -703,17 +722,25 @@ export class Post0McpToolsService {
               value: [{ content, image: images }],
             },
           ]);
-          const problem =
-            input.type === 'draft'
-              ? ''
-              : !validation.valid
-              ? validation.settingsError || 'Invalid channel settings.'
-              : validation.errors !== true
-              ? validation.errors
-              : validation.tooLong
-              ? 'The caption is too long for this channel.'
-              : '';
-          if (problem) throw new BadRequestException(problem);
+          if (input.type !== 'draft') {
+            if (!validation.valid) {
+              throw new BadRequestException(
+                `${validation.name}: ${
+                  validation.settingsError || 'Please fix your settings'
+                }`
+              );
+            }
+            if (validation.errors !== true) {
+              throw new BadRequestException(
+                `${validation.name}: ${validation.errors}`
+              );
+            }
+            if (validation.tooLong) {
+              throw new BadRequestException(
+                `${validation.name}: The maximum characters is ${validation.maximumCharacters}`
+              );
+            }
+          }
 
           const posts = await this.postsService.createPost(
             org,

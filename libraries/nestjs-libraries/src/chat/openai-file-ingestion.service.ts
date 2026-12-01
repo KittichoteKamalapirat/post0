@@ -4,7 +4,11 @@ import { MediaService } from '@post0/nestjs-libraries/database/prisma/media/medi
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
-import { newMediaKey } from '@post0/nestjs-libraries/upload/media.key';
+import {
+  keyBelongsToOrg,
+  mediaKeyFromUrl,
+  newMediaKey,
+} from '@post0/nestjs-libraries/upload/media.key';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { fromBuffer } = require('file-type');
@@ -172,8 +176,9 @@ export class OpenAiFileIngestionService {
       detected.mime,
       detected.ext
     );
+    let media;
     try {
-      return await this.mediaService.saveFile(
+      media = await this.mediaService.saveFile(
         organizationId,
         uploaded.filename,
         uploaded.path,
@@ -183,5 +188,17 @@ export class OpenAiFileIngestionService {
       await this.storage.removeFile(uploaded.path).catch(() => undefined);
       throw error;
     }
+    await this.removeDirectUpload(organizationId, file.download_url);
+    return media;
+  }
+
+  // A file sent through createUploadUrl has now been copied into the media
+  // library, so its staging object is dropped instead of staying public
+  private async removeDirectUpload(organizationId: string, url: string) {
+    const prefix = this.storage.publicUrl?.('');
+    if (!prefix || !url.startsWith(prefix)) return;
+    const key = mediaKeyFromUrl(url);
+    if (!keyBelongsToOrg(key, organizationId)) return;
+    await this.storage.removeFile(key).catch(() => undefined);
   }
 }

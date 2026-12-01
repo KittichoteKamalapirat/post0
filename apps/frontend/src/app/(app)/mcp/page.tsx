@@ -102,7 +102,7 @@ const TOOLS: { name: string; description: string }[] = [
   {
     name: 'createPost0UploadUrl',
     description:
-      'Gives the assistant a one-time upload link for a file on your computer, so tools like Codex and Claude Code can post local images and videos. The link expires after 3 hours.',
+      'Gives the assistant a temporary upload link for a file on your computer, so tools like Codex and Claude Code can post local images and videos. The link expires after 3 hours.',
   },
 ];
 

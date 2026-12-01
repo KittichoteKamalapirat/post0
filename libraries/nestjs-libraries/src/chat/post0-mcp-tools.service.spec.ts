@@ -185,6 +185,16 @@ describe('Post0McpToolsService', () => {
       );
       return { service, postsService, fileIngestion };
     };
+    const tiktokUpload = {
+      content_posting_method: 'UPLOAD',
+      duet: false,
+      stitch: false,
+      comment: false,
+      autoAddMusic: 'no',
+      brand_content_toggle: false,
+      brand_organic_toggle: false,
+      disclose: false,
+    };
     const images = [1, 2, 3].map((i) => ({
       download_url: `https://example.com/${i}.jpg`,
       file_id: `${i}.jpg`,
@@ -209,7 +219,7 @@ describe('Post0McpToolsService', () => {
           images,
           description: 'Caption',
           type: 'now',
-          settings: { content_posting_method: 'UPLOAD' },
+          settings: tiktokUpload,
         }),
         context
       );
@@ -235,11 +245,33 @@ describe('Post0McpToolsService', () => {
       const tool = service.tools('public').createPost0PhotoPost as any;
       await expect(
         tool.execute(
-          tool.inputSchema.parse({ channelId: 'tt', images, type: 'now' }),
+          tool.inputSchema.parse({
+            channelId: 'tt',
+            images,
+            type: 'now',
+            settings: tiktokUpload,
+          }),
           context
         )
       ).rejects.toThrow('Images too large');
       expect(postsService.createPost).not.toHaveBeenCalled();
+    });
+
+    it('checks the channel settings before downloading any image', async () => {
+      const { service, fileIngestion } = setup();
+      const tool = service.tools('public').createPost0PhotoPost as any;
+      await expect(
+        tool.execute(
+          tool.inputSchema.parse({
+            channelId: 'tt',
+            images,
+            type: 'now',
+            settings: { content_posting_method: 'UPLOAD' },
+          }),
+          context
+        )
+      ).rejects.toThrow('Invalid channel settings.');
+      expect(fileIngestion.ingestImage).not.toHaveBeenCalled();
     });
 
     it('caps a carousel at 35 images', () => {
