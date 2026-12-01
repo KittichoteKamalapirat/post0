@@ -230,14 +230,7 @@ export const SettingsPopup: FC<{
 
               {tab === 'apps' && (
                 <div>
-                  <AppsComponent
-                    canManageApps={
-                      !!user?.tier?.public_api &&
-                      isGeneral &&
-                      showLogout &&
-                      user?.role !== 'USER'
-                    }
-                  />
+                  <AppsComponent />
                 </div>
               )}
             </div>
