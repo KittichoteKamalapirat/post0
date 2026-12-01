@@ -17,7 +17,7 @@ The owner-reviewed [product ICP](../product/post0-icp.md) remains the source of 
 | Freelancers and consultants    | Photographers, designers, and advisors marketing their own service | Explain their work and attract suitable inquiries                    | Service scope, specialty playbooks, case studies, FAQs, fair comparisons, project reuse, inquiries, review                            | Publishing for their own business, not managing client social accounts             |
 | Owner-operated businesses      | Small product brands, makers, cafés, and local service owners      | Answer buying questions with their own videos                        | Product demonstrations, restaurant and handmade workflows, size, process, testimonials, seasonality, location, review                 | Not multi-location brand management, commerce automation, or social inbox software |
 
-Agencies, large social teams, account farms, and developers seeking a posting API are deliberately outside the acquisition plan. Broadening to those buyers would conflict with the current product limits.
+Agencies that need approval chains, large social teams, account farms, and developers seeking a posting API are deliberately outside the acquisition plan. Several accounts per platform are supported (up to 10 destinations per batch on develop as of 2026-12-01), so the posts no longer say Post0 is for one person's own accounts only.
 
 ## What the research supports
 

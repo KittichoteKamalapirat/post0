@@ -1,4 +1,4 @@
-import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog.types';
+import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog.types';
 
 export const socialMediaForOwnerOperatedBusiness: Post0BlogPost = {
   slug: 'social-media-for-owner-operated-business',
@@ -44,7 +44,7 @@ Review the scheduled queue when an item sells out or an event moves. A video can
 
 A customer should know whether to visit, order, reserve, or inquire. Open the link route yourself and confirm the destination works. Match the request to the video rather than adding every possible action.
 
-If you publish your own videos across platforms, Post0's [guides](/guides) explain the distribution workflow. Check the [FAQ](/faq) for current limits; it is designed around a creator's own accounts rather than multi-client management.
+If you publish your own videos across platforms, Post0's [guides](/guides) explain the distribution workflow. Check the [FAQ](/faq) for current limits; you can connect several accounts on the same platform, but there are no client approval chains.
 
 Record relevant questions, visits or inquiries where measurable, and the time content takes. If the workload disrupts the business, simplify the format before increasing the calendar.
 `,

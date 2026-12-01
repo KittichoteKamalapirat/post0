@@ -1,4 +1,4 @@
-import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog.types';
+import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog.types';
 
 export const customerObjectionVideoIdeas: Post0BlogPost = {
   slug: 'customer-objection-video-ideas',
@@ -37,7 +37,7 @@ For a comparison of manual and product workflows, show the same task under simil
 
 ## Include the boundary
 
-A useful answer may be "this is designed for one person's own accounts; it is not an approval system for an agency." The viewer should leave better informed even when they choose another tool.
+A useful answer may be "this publishes your finished video to every account you connect; it is not an approval system for an agency." The viewer should leave better informed even when they choose another tool.
 
 Post0's [FAQ](/faq) is the maintained reference for its own limits. A founder should keep an equivalent source for their product rather than hard-code volatile facts into many disconnected scripts.
 

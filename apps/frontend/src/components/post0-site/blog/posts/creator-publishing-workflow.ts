@@ -1,4 +1,4 @@
-import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog.types';
+import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog.types';
 
 export const creatorPublishingWorkflow: Post0BlogPost = {
   slug: 'creator-publishing-workflow',
@@ -43,7 +43,7 @@ For a failed destination, note the message, fix that issue, and retry only the a
 
 ## Fit the tool to your work
 
-Post0 focuses on one creator publishing their own video to TikTok, Reels, and Shorts. See the [FAQ](/faq) for current account and destination limits and the [pricing page](/pricing) for scheduling availability. If you need client approval chains or many accounts on one platform, evaluate a workflow built for that need.
+Post0 sends one finished video to TikTok, Reels, and Shorts, including several accounts on the same platform. See the [FAQ](/faq) for current account and destination limits and the [pricing page](/pricing) for scheduling availability. If you need client approval chains, evaluate a workflow built for that need.
 
 Keep this checklist short enough to use for every batch. Its value comes from preventing a missed setting or duplicate post, not from adding more administration.
 `,

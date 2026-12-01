@@ -1,4 +1,4 @@
-import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog.types';
+import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog.types';
 
 export const screenRecordingProductDemoChecklist: Post0BlogPost = {
   slug: 'screen-recording-product-demo-checklist',

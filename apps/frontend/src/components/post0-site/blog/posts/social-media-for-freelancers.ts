@@ -1,4 +1,4 @@
-import type { Post0BlogPost } from '@gitroom/frontend/components/post0-site/blog/post0-blog.types';
+import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/post0-blog.types';
 
 export const socialMediaForFreelancers: Post0BlogPost = {
   slug: 'social-media-for-freelancers',
@@ -46,7 +46,7 @@ A profile or service page should explain the service, typical fit, required info
 
 Measure relevant conversations and qualified inquiries alongside views. If you attract mostly other freelancers, decide whether you want a peer audience or need to explain the buyer's problem more directly.
 
-Post0 can help distribute finished video to your own accounts; check its [FAQ](/faq) for current scope. Managing client accounts and approval chains is a separate workflow.
+Post0 can help distribute finished video to every account you connect, including several on the same platform; check its [FAQ](/faq) for current scope. Client approval chains are a separate workflow.
 `,
   faq: [
     {
