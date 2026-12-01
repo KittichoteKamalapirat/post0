@@ -10,6 +10,9 @@ import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dt
 import { isPost0Platform } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { Prisma } from '@prisma/client';
 
+// One video can go to several accounts, including more than one on the same platform.
+export const POST0_MAX_DESTINATIONS_PER_BATCH = 10;
+
 @Injectable()
 export class Post0BatchService {
   constructor(
@@ -29,21 +32,22 @@ export class Post0BatchService {
       throw new BadRequestException('A stable Idempotency-Key is required.');
     }
     if (!rawBody || !['now', 'schedule'].includes(rawBody.type) ||
-        !Array.isArray(rawBody.posts) || rawBody.posts.length < 1 || rawBody.posts.length > 3 ||
+        !Array.isArray(rawBody.posts) || rawBody.posts.length < 1 ||
+        rawBody.posts.length > POST0_MAX_DESTINATIONS_PER_BATCH ||
         rawBody.shortLink !== false || !Array.isArray(rawBody.tags) || rawBody.tags.length !== 0) {
-      throw new BadRequestException('Post0 accepts one video batch of up to three destinations.');
+      throw new BadRequestException(
+        `Post0 accepts one video batch of up to ${POST0_MAX_DESTINATIONS_PER_BATCH} destinations.`
+      );
     }
     const body = await this.posts.mapTypeToPost(rawBody, organizationId);
-    const platforms = new Set<string>();
     const integrations = new Set<string>();
     for (const post of body.posts) {
       const platform = (post.settings as any)?.__type;
-      if (!isPost0Platform(platform) || platforms.has(platform) ||
-          integrations.has(post.integration.id) || post.group || post.value.length !== 1 ||
+      if (!isPost0Platform(platform) || integrations.has(post.integration.id) ||
+          post.group || post.value.length !== 1 ||
           post.value[0].id || post.value[0].image?.length !== 1) {
-        throw new BadRequestException('Choose one video destination per supported platform.');
+        throw new BadRequestException('Choose each account once, on a supported platform.');
       }
-      platforms.add(platform);
       integrations.add(post.integration.id);
     }
 
