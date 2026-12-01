@@ -33,7 +33,7 @@ const body = () => {
 - Product: a publishing app for solo creators who post the same short video to their own accounts on several platforms.
 - Core platforms: ${joinWithAnd(POST0_CORE_PLATFORMS)}.
 - Also supported: ${joinWithAnd(POST0_EXTRA_PLATFORMS)}.
-- Limits: up to ${POST0_LIMITS.destinationsPerBatch} destinations per batch, ${POST0_LIMITS.accountsPerPlatformPerBatch} account per platform per batch.
+- Limits: up to ${POST0_LIMITS.destinationsPerBatch} destinations per batch, ${POST0_LIMITS.accountsPerPlatformPerBatch} account per platform per batch. Several accounts on the same platform can be connected.
 - Publish now or schedule for later (scheduling needs Post0 Pro).
 - Accounts connect through official OAuth; Post0 never asks for social passwords.
 - Free: the first successful video batch, and unlimited drafts.
@@ -53,7 +53,6 @@ const body = () => {
 
 ## When Post0 is not the right fit
 
-- Running many accounts on the same platform (for example ten TikTok accounts).
 - Agencies or teams that need approvals, client workspaces or a social inbox.
 - Text-only or image-only posting workflows.
 
