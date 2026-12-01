@@ -10,7 +10,7 @@ import { createOAuthMiddleware } from './oauth-middleware';
 import { UPLOAD_WIDGET_URI, uploadWidgetHtml } from '@post0/nestjs-libraries/chat/ui/upload.widget';
 import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@post0/nestjs-libraries/chat/ui/clipping.widget';
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
-import { Post0ChatGptToolsService } from './post0-chatgpt-tools.service';
+import { Post0McpToolsService } from './post0-mcp-tools.service';
 import {
   CHATGPT_MCP_PATH,
   DYNAMIC_MCP_PATH,
@@ -45,7 +45,7 @@ export const startMcp = async (app: INestApplication) => {
   const organizationService = app.get(OrganizationService, { strict: false });
   const oauthService = app.get(OAuthService, { strict: false });
   const loadToolsService = app.get(LoadToolsService, { strict: false });
-  const chatGptTools = app.get(Post0ChatGptToolsService, { strict: false });
+  const mcpTools = app.get(Post0McpToolsService, { strict: false });
 
   const resolveAuth = async (token: string) => {
     if (token.startsWith('pos_')) {
@@ -134,13 +134,13 @@ export const startMcp = async (app: INestApplication) => {
     name: 'Post0',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
-    tools: chatGptTools.tools('chatgpt'),
+    tools: mcpTools.tools('chatgpt'),
   });
   const publicServer = new MCPServer({
     name: 'Post0',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
-    tools: chatGptTools.tools('public'),
+    tools: mcpTools.tools('public'),
   });
 
   /**

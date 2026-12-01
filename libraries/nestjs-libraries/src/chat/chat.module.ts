@@ -3,7 +3,7 @@ import { LoadToolsService } from '@post0/nestjs-libraries/chat/load.tools.servic
 import { MastraService } from '@post0/nestjs-libraries/chat/mastra.service';
 import { toolList } from '@post0/nestjs-libraries/chat/tools/tool.list';
 import { OpenAiFileIngestionService } from '@post0/nestjs-libraries/chat/openai-file-ingestion.service';
-import { Post0ChatGptToolsService } from '@post0/nestjs-libraries/chat/post0-chatgpt-tools.service';
+import { Post0McpToolsService } from '@post0/nestjs-libraries/chat/post0-mcp-tools.service';
 import { McpRelayService } from '@post0/nestjs-libraries/chat/mcp.relay.service';
 
 @Global()
@@ -13,7 +13,7 @@ import { McpRelayService } from '@post0/nestjs-libraries/chat/mcp.relay.service'
     LoadToolsService,
     McpRelayService,
     OpenAiFileIngestionService,
-    Post0ChatGptToolsService,
+    Post0McpToolsService,
     ...toolList,
   ],
   get exports() {
