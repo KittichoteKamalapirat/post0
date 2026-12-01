@@ -61,6 +61,7 @@ export async function proxy(request: NextRequest) {
     // Public marketing pages, also listed in src/app/sitemap.ts.
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||
+    nextUrl.pathname === '/mcp' ||
     nextUrl.pathname === '/guides' ||
     nextUrl.pathname.startsWith('/guides/') ||
     nextUrl.pathname === '/compare' ||
