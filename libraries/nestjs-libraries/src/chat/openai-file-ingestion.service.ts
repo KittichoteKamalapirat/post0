@@ -11,7 +11,7 @@ import {
 } from '@post0/nestjs-libraries/upload/media.key';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { fromBuffer } = require('file-type');
+const { fileTypeFromBuffer } = require('file-type');
 
 export interface OpenAiFileParameter {
   download_url: string;
@@ -137,7 +137,7 @@ export class OpenAiFileIngestionService {
       prefixSize += chunk.length;
     }
 
-    const detected = await fromBuffer(Buffer.concat(prefix));
+    const detected = await fileTypeFromBuffer(Buffer.concat(prefix));
     if (
       !detected ||
       (kind === 'video'
