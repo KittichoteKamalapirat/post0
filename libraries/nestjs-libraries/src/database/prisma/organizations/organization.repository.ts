@@ -86,6 +86,8 @@ export class OrganizationRepository {
       where: {
         apiKey: api,
         deletedAt: null,
+        // guest workspaces have no public API or MCP access
+        post0Guest: false,
       },
       include: {
         subscription: {
