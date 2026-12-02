@@ -445,6 +445,17 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
+  async channelInformation(accessToken: string) {
+    const client = await this.getClient(accessToken);
+    const {
+      data: { username, profile_image_url, name },
+    } = await client.v2.me({
+      'user.fields': ['username', 'profile_image_url', 'name'],
+    });
+
+    return { name, picture: profile_image_url || '', username };
+  }
+
   async generateAuthUrl() {
     const client = new TwitterApi({
       appKey: process.env.X_API_KEY!,

@@ -381,6 +381,14 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
+  async channelInformation(accessToken: string) {
+    const { name, avatarUrl, username } = await this.profileDetails(
+      accessToken
+    );
+
+    return { name, picture: avatarUrl || '', username };
+  }
+
   async generateAuthUrl() {
     const state = makeSecureId(16);
 

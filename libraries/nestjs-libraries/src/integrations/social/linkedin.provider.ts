@@ -167,6 +167,18 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
+  async channelInformation(accessToken: string) {
+    const { name, picture } = await (
+      await fetch('https://api.linkedin.com/v2/userinfo', {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+    ).json();
+
+    return { name, picture: picture || '' };
+  }
+
   async generateAuthUrl() {
     const { clientId } = linkedinOAuthCredentials('profile');
     const state = makeSecureId(6);
