@@ -128,6 +128,11 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
+  async channelInformation(accessToken: string) {
+    const { name, picture, username } = await this.fetchUserInfo(accessToken);
+    return { name, picture, username };
+  }
+
   async generateAuthUrl() {
     const state = makeSecureId(6);
     return {

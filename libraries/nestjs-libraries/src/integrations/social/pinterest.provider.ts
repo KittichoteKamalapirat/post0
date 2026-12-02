@@ -231,6 +231,19 @@ export class PinterestProvider
     };
   }
 
+  async channelInformation(accessToken: string) {
+    const { profile_image, username } = await this.readPinterestResponse(
+      await fetch('https://api.pinterest.com/v5/user_account', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+    );
+
+    return { name: username, picture: profile_image || '', username };
+  }
+
   async generateAuthUrl() {
     if (!this.isConnectable()) {
       throw new BadRequestException(

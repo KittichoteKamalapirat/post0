@@ -179,6 +179,16 @@ export class LinkedinPageProvider
     };
   }
 
+  // A page reports the organization, not the member who connected it
+  override async channelInformation(accessToken: string, internalId: string) {
+    const { name, picture, username } = await this.fetchPageInformation(
+      accessToken,
+      { page: internalId }
+    );
+
+    return { name, picture: picture || '', username };
+  }
+
   async fetchPageInformation(accessToken: string, params: { page: string }) {
     const pageId = params.page;
     const data = await (

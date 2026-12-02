@@ -110,6 +110,24 @@ export class IntegrationsController {
     return this._integrationService.updateCustomName(org.id, id, body.name);
   }
 
+  @Post('/:id/refresh-information')
+  async refreshChannelInformation(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    try {
+      return {
+        refreshed: await this._integrationService.refreshChannelInformation(
+          org.id,
+          id
+        ),
+      };
+    } catch (err) {
+      console.log('Failed to refresh channel information:', id, err);
+      return { refreshed: false };
+    }
+  }
+
   @Get('/list')
   async getIntegrationList(
     @GetOrgFromRequest() org: Organization,
@@ -145,6 +163,7 @@ export class IntegrationsController {
             time: JSON.parse(p.postingTimes),
             changeProfilePicture: !!findIntegration?.changeProfilePicture,
             changeNickName: !!findIntegration?.changeNickname,
+            refreshInformation: !!findIntegration?.channelInformation,
             customer: p.customer,
             additionalSettings: p.additionalSettings || '[]',
           };

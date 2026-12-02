@@ -108,6 +108,20 @@ export class InstagramStandaloneProvider
     };
   }
 
+  async channelInformation(accessToken: string) {
+    const { name, username, profile_picture_url } = await (
+      await fetch(
+        `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=username,name,profile_picture_url&access_token=${accessToken}`
+      )
+    ).json();
+
+    return {
+      name: name || username,
+      picture: profile_picture_url || '',
+      username,
+    };
+  }
+
   async generateAuthUrl() {
     const state = makeSecureId(6);
     return {

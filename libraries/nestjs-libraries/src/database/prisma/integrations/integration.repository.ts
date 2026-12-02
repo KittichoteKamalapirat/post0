@@ -427,8 +427,9 @@ export class IntegrationRepository {
               }
             : {}),
           ...(picture ? { picture } : {}),
-          // a disconnected channel had its name erased, take the fresh one
-          ...(existing?.deletedAt ? { name } : {}),
+          // reconnecting picks up the channel's current platform name (a name
+          // the user chose lives in customName and is kept)
+          name,
           profile: username,
           providerIdentifier: provider,
           token,
@@ -936,7 +937,7 @@ export class IntegrationRepository {
 
   updateChannelInformation(
     id: string,
-    data: { name: string; picture?: string }
+    data: { name: string; profile?: string; picture?: string }
   ) {
     return this._integration.model.integration.update({
       select: {
