@@ -304,7 +304,7 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="blurMe relative h-[60px] shrink-0 flex items-center gap-[10px] px-[28px] mobile:px-[16px]">
-          <div className="flex-1 min-w-0 text-[20px] font-[700] tracking-[-0.02em]">
+          <div className="flex-1 min-w-0 truncate text-[20px] font-[700] tracking-[-0.02em]">
             {title}
           </div>
           {/* a page's primary action on phones, such as the calendar's New post */}

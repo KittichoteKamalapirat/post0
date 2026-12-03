@@ -45,7 +45,7 @@ const AuthenticationComponent = () => {
     <SettingsSection title={t('authentication', 'Authentication')}>
       <SettingsRow label={method.label}>
         {method.showEmail && (
-          <span className="text-[14px] text-post0-muted truncate">
+          <span className="min-w-0 max-w-[60%] text-[14px] text-post0-muted truncate">
             {user.email}
           </span>
         )}

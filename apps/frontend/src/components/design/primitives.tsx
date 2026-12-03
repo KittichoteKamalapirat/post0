@@ -167,6 +167,7 @@ export const SettingsRow: FC<{
 );
 
 // The native select inside a settings row: a quiet field with a chevron.
+// className sizes the wrapper; the other props go to the <select>.
 export const SettingsSelect: FC<
   SelectHTMLAttributes<HTMLSelectElement> & { label: string }
 > = ({ label, className, ...rest }) => (
