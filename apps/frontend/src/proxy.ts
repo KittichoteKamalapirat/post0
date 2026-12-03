@@ -9,7 +9,15 @@ import {
 } from '@post0/react/translation/i18n.config';
 import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
+import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 acceptLanguage.languages(languages);
+
+// Only the production site may be indexed. Other deployments of the same
+// image (dev.post0.ai, self-hosted copies) serve the same pages, so they ask
+// search engines not to index them.
+const isIndexableHost = () =>
+  !!process.env.FRONTEND_URL &&
+  new URL(process.env.FRONTEND_URL).host === new URL(POST0_SITE.url).host;
 
 export async function proxy(request: NextRequest) {
   const nextUrl = request.nextUrl;
@@ -37,6 +45,10 @@ export async function proxy(request: NextRequest) {
 
   if (lng) {
     topResponse.headers.set(cookieName, lng);
+  }
+
+  if (!isIndexableHost()) {
+    topResponse.headers.set('X-Robots-Tag', 'noindex');
   }
 
   if (nextUrl.pathname.startsWith('/modal/') && !authCookie) {
