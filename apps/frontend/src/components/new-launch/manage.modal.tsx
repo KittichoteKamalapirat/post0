@@ -862,6 +862,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         label: `${t('schedule_for', 'Schedule for')} ${pickerDate.format(
           'ddd h:mm A'
         )}`,
+        // phones have no room for the date, step 5 shows it
+        shortLabel: t('schedule', 'Schedule'),
         type: 'schedule' as const,
       };
 
@@ -885,14 +887,14 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           ←<span className="mobile:hidden">{t('calendar', 'Calendar')}</span>
         </button>
         <span className="text-post0-hair-strong mobile:hidden">/</span>
-        <h2 className="text-[15px] font-[600] truncate">{title}</h2>
+        <h2 className="text-[15px] font-[600] truncate min-w-0">{title}</h2>
         <CreationMethodBadge
           creationMethod={existingData?.posts?.[0]?.creationMethod}
           size="sm"
         />
         <div className="flex-1" />
         {started && (
-          <div className="flex items-center gap-[8px]">
+          <div className="shrink-0 flex items-center gap-[8px] whitespace-nowrap mobile:gap-[4px]">
             {existingData?.integration && (
               <button
                 type="button"
@@ -908,7 +910,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 type="button"
                 disabled={disabled}
                 onClick={schedule('draft')}
-                className="h-[36px] px-[16px] rounded-full bg-white border border-post0-line text-[13px] font-[600] disabled:opacity-50 disabled:cursor-not-allowed mobile:h-[34px] mobile:px-[12px] mobile:text-[12.5px]"
+                className="h-[36px] px-[16px] rounded-full bg-white border border-post0-line text-[13px] font-[600] disabled:opacity-50 disabled:cursor-not-allowed mobile:h-[34px] mobile:px-[8px] mobile:text-[13px] mobile:border-0 mobile:bg-transparent"
               >
                 {t('save_draft', 'Save draft')}
               </button>
@@ -920,7 +922,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               }
               title={publishingBlockReason || undefined}
               onClick={runPrimary}
-              className="relative h-[36px] px-[16px] rounded-full bg-black text-white text-[13px] font-[600] flex items-center gap-[8px] disabled:opacity-60 disabled:cursor-not-allowed mobile:h-[34px] mobile:px-[12px] mobile:text-[12.5px]"
+              className="relative h-[36px] px-[16px] rounded-full bg-black text-white text-[13px] font-[600] flex items-center gap-[8px] disabled:opacity-60 disabled:cursor-not-allowed mobile:h-[34px] mobile:px-[14px] mobile:text-[13px]"
             >
               {loading && (
                 <span className="absolute inset-0 flex items-center justify-center">
@@ -928,7 +930,16 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 </span>
               )}
               <span className={clsx(loading && 'invisible')}>
-                {primary.label}
+                {'shortLabel' in primary ? (
+                  <>
+                    <span className="mobile:hidden">{primary.label}</span>
+                    <span className="hidden mobile:inline">
+                      {primary.shortLabel}
+                    </span>
+                  </>
+                ) : (
+                  primary.label
+                )}
               </span>
               {!!left && (
                 <span

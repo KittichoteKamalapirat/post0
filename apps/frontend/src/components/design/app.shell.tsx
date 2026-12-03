@@ -2,6 +2,7 @@
 
 import { FC, ReactNode, useEffect, useState } from 'react';
 import clsx from 'clsx';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useClickOutside } from '@mantine/hooks';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -45,21 +46,49 @@ const Utility: FC<{ children: ReactNode }> = ({ children }) => (
   </div>
 );
 
-// The account row at the foot of the sidebar opens a menu above it with
-// the person's email, Settings and Log out.
-const Me: FC = () => {
+// Who is signed in, then the given rows, then Log out. The sidebar's
+// account popover and the mobile account sheet both show it.
+const AccountMenu: FC<{ rows: ReactNode; onLogout: () => void }> = ({
+  rows,
+  onLogout,
+}) => {
   const user = useUser();
   const t = useT();
   const logout = useLogout();
-  const [open, setOpen] = useState(false);
-  const ref = useClickOutside(() => setOpen(false));
-  const pathname = usePathname();
   const name = user?.name || user?.email || '';
 
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  return (
+    <>
+      <div className="px-[10px] pt-[8px] pb-[10px] mb-[4px] border-b border-post0-hair text-[13px] leading-[1.3]">
+        <div className="truncate font-[600]">{name}</div>
+        {user?.email && user.email !== name && (
+          <div className="truncate text-[12px] text-post0-muted">
+            {user.email}
+          </div>
+        )}
+      </div>
+      {rows}
+      <div className="h-px bg-post0-hair my-[4px]" />
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          onLogout();
+          logout();
+        }}
+        className="w-full h-[32px] flex items-center gap-[10px] px-[10px] rounded-[8px] text-[14px] text-start text-post0-accent hover:bg-post0-hover outline-none focus-visible:ring-2 focus-visible:ring-post0-ink [&_svg]:w-[16px] [&_svg]:h-[16px]"
+      >
+        <span className="w-[18px] h-[18px] shrink-0 flex items-center justify-center">
+          <LogoutIcon />
+        </span>
+        {t('logout', 'Log out')}
+      </button>
+    </>
+  );
+};
 
+// Closes on Escape while open
+const useEscape = (open: boolean, setOpen: (open: boolean) => void) => {
   useEffect(() => {
     if (!open) {
       return;
@@ -71,7 +100,23 @@ const Me: FC = () => {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, setOpen]);
+};
+
+// The account row at the foot of the sidebar opens a menu above it with
+// the person's email, Settings and Log out.
+const Me: FC = () => {
+  const user = useUser();
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useClickOutside(() => setOpen(false));
+  const pathname = usePathname();
+  const name = user?.name || user?.email || '';
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  useEscape(open, setOpen);
 
   return (
     <div ref={ref} className="relative mt-auto pt-[8px]">
@@ -80,34 +125,16 @@ const Me: FC = () => {
           role="menu"
           className="absolute z-[20] bottom-[calc(100%+4px)] start-0 end-0 bg-white border border-post0-line rounded-[12px] p-[4px] flex flex-col shadow-[0_8px_24px_rgba(36,43,46,0.12)]"
         >
-          <div className="px-[10px] pt-[8px] pb-[10px] mb-[4px] border-b border-post0-hair text-[13px] leading-[1.3]">
-            <div className="truncate font-[600]">{name}</div>
-            {user?.email && user.email !== name && (
-              <div className="truncate text-[12px] text-post0-muted">
-                {user.email}
-              </div>
-            )}
-          </div>
-          <ListRow
-            icon={<SettingsIcon />}
-            label={t('settings', 'Settings')}
-            href="/settings"
+          <AccountMenu
+            onLogout={() => setOpen(false)}
+            rows={
+              <ListRow
+                icon={<SettingsIcon />}
+                label={t('settings', 'Settings')}
+                href="/settings"
+              />
+            }
           />
-          <div className="h-px bg-post0-hair my-[4px]" />
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              logout();
-            }}
-            className="w-full h-[32px] flex items-center gap-[10px] px-[10px] rounded-[8px] text-[14px] text-start text-post0-accent hover:bg-post0-hover outline-none focus-visible:ring-2 focus-visible:ring-post0-ink [&_svg]:w-[16px] [&_svg]:h-[16px]"
-          >
-            <span className="w-[18px] h-[18px] shrink-0 flex items-center justify-center">
-              <LogoutIcon />
-            </span>
-            {t('logout', 'Log out')}
-          </button>
         </div>
       )}
       <button
@@ -151,6 +178,86 @@ const Me: FC = () => {
   );
 };
 
+const tabClassName = (active: boolean) =>
+  clsx(
+    'flex-1 min-w-0 h-[52px] flex flex-col items-center justify-center gap-[3px] text-[10.5px] leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-post0-ink',
+    '[&_svg]:w-[22px] [&_svg]:h-[22px]',
+    active ? 'text-post0-ink font-[600]' : 'text-post0-muted'
+  );
+
+// Phones get a tab bar at the bottom instead of the sidebar: the main
+// places as tabs and an Account tab whose sheet holds the rest (Billing,
+// Settings, Log out), the way native apps such as Airbnb do it.
+const TabBar: FC<{ primary: NavItem[]; secondary: NavItem[] }> = ({
+  primary,
+  secondary,
+}) => {
+  const t = useT();
+  const user = useUser();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const name = user?.name || user?.email || '';
+  const accountActive = secondary.some(
+    (item) => pathname.indexOf(item.path) === 0
+  );
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  useEscape(open, setOpen);
+
+  return (
+    <>
+      {open && (
+        <>
+          <div
+            className="hidden mobile:block fixed inset-0 z-[160] bg-newBackdrop opacity-40"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            role="menu"
+            className="hidden mobile:flex fixed inset-x-0 bottom-0 z-[161] flex-col bg-white rounded-t-[20px] px-[12px] pt-[8px] pb-[calc(16px+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(36,43,46,0.12)] animate-sheetUp [&_a]:h-[44px] [&_button]:h-[44px] [&_a]:text-[15px] [&_button]:text-[15px]"
+          >
+            <div className="self-center w-[36px] h-[5px] mb-[10px] rounded-full bg-post0-line" />
+            <AccountMenu
+              onLogout={() => setOpen(false)}
+              rows={<NavRows items={secondary} pathname={pathname} />}
+            />
+          </div>
+        </>
+      )}
+      <nav className="blurMe hidden mobile:flex fixed inset-x-0 bottom-0 z-[150] bg-post0-canvas border-t border-post0-hair pb-[env(safe-area-inset-bottom)]">
+        {primary.map((item) => {
+          const active = pathname.indexOf(item.path) === 0;
+          return (
+            <Link
+              key={item.name}
+              href={item.path}
+              className={tabClassName(active)}
+              aria-current={active ? 'page' : undefined}
+            >
+              {item.icon}
+              <span className="max-w-full truncate px-[2px]">{item.name}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className={tabClassName(accountActive || open)}
+        >
+          <span className="w-[22px] h-[22px] rounded-full bg-post0-fill-strong text-post0-ink flex items-center justify-center text-[11px] font-[600] uppercase">
+            {name.slice(0, 1)}
+          </span>
+          <span>{t('account', 'Account')}</span>
+        </button>
+      </nav>
+    </>
+  );
+};
+
 const SettingsIcon: FC = () => (
   <svg viewBox="0 0 24 24" fill="none">
     <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
@@ -177,26 +284,10 @@ const LogoutIcon: FC = () => (
 export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
   const pathname = usePathname();
   const { primary, secondary } = useVisibleMenu();
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
 
   return (
     <div className="flex-1 flex bg-post0-canvas text-post0-ink">
-      {menuOpen && (
-        <div
-          className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-40 z-[490]"
-          onClick={() => setMenuOpen(false)}
-        />
-      )}
-      <aside
-        className={clsx(
-          'blurMe sticky top-0 h-screen w-[232px] shrink-0 flex flex-col gap-[2px] px-[12px] py-[18px] border-e border-post0-hair overflow-y-auto',
-          'mobile:fixed mobile:start-0 mobile:z-[491] mobile:bg-post0-canvas',
-          !menuOpen && 'mobile:hidden'
-        )}
-      >
+      <aside className="blurMe sticky top-0 h-screen w-[232px] shrink-0 flex flex-col gap-[2px] px-[12px] py-[18px] border-e border-post0-hair overflow-y-auto mobile:hidden">
         <div className="px-[8px] pt-[4px] pb-[16px]">
           <Brand name={CUSTOMER_BRAND_NAME} />
         </div>
@@ -213,21 +304,6 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="blurMe relative h-[60px] shrink-0 flex items-center gap-[10px] px-[28px] mobile:px-[16px]">
-          <button
-            type="button"
-            className="hidden mobile:flex items-center justify-center w-[32px] h-[32px] -ms-[6px] rounded-full text-post0-muted hover:text-post0-ink hover:bg-post0-fill"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M3 6H21M3 12H21M3 18H21"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
           <div className="flex-1 min-w-0 text-[20px] font-[700] tracking-[-0.02em]">
             {title}
           </div>
@@ -235,14 +311,14 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
             <Utility>{utilities.organization}</Utility>
             <Utility>{utilities.invoices}</Utility>
             <Utility>{utilities.feedback}</Utility>
-            <Utility>{utilities.language}</Utility>
             <Utility>{utilities.notifications}</Utility>
           </div>
         </header>
-        <div className="post0-page blurMe flex flex-1 min-w-0 gap-[16px] px-[28px] pb-[24px] mobile:px-[12px] mobile:flex-col">
+        <div className="post0-page blurMe flex flex-1 min-w-0 gap-[16px] px-[28px] pb-[24px] mobile:px-[12px] mobile:flex-col mobile:pb-[calc(76px+env(safe-area-inset-bottom))]">
           {children}
         </div>
       </div>
+      <TabBar primary={primary} secondary={secondary} />
     </div>
   );
 };

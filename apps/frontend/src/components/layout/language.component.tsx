@@ -10,7 +10,8 @@ import i18next from 'i18next';
 import useCookie from 'react-use-cookie';
 import ReactCountryFlag from 'react-country-flag';
 import { List, Box, Group, Text } from '@mantine/core';
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
+import { Select } from '@post0/react/form/select';
 import countries from 'i18n-iso-countries';
 
 // Register required locales
@@ -61,35 +62,39 @@ const getCountryCodeForFlag = (languageCode: string) => {
   return languageCode.toUpperCase();
 };
 
-export const ChangeLanguageComponent = () => {
+// Saves the language in the cookie, switches i18next and flips the page
+// direction for right-to-left languages.
+const useChangeLanguage = () => {
   const currentLanguage = i18next.resolvedLanguage || fallbackLng;
-  const availableLanguages = languages;
   const [_, setCookie] = useCookie(cookieName, currentLanguage || fallbackLng);
-  const modals = useModals();
-  const t = useT();
-
-  const handleLanguageChange = (language: string) => {
+  return useCallback((language: string) => {
     setCookie(language);
     i18next.changeLanguage(language);
-    modals.closeCurrent();
     const rtlLanguages = ['he', 'ar'];
     const dir = rtlLanguages.includes(language) ? 'rtl' : 'ltr';
     document.documentElement.setAttribute('dir', dir);
-  };
-
-  // Function to get language name in its native script
-  const getLanguageName = useCallback((code: string) => {
-    try {
-      // Use browser's Intl API to get language name in native script
-      const displayNames = new Intl.DisplayNames([code], {
-        type: 'language',
-      });
-      return displayNames.of(code);
-    } catch (error) {
-      // Fallback to language code if the API isn't supported or language is not found
-      return code;
-    }
   }, []);
+};
+
+// A language's name in its own script
+const getLanguageName = (code: string) => {
+  try {
+    return new Intl.DisplayNames([code], { type: 'language' }).of(code);
+  } catch (error) {
+    return code;
+  }
+};
+
+export const ChangeLanguageComponent = () => {
+  const currentLanguage = i18next.resolvedLanguage || fallbackLng;
+  const availableLanguages = languages;
+  const changeLanguage = useChangeLanguage();
+  const modals = useModals();
+
+  const handleLanguageChange = (language: string) => {
+    changeLanguage(language);
+    modals.closeCurrent();
+  };
 
   return (
     <div className="relative">
@@ -151,6 +156,37 @@ export const LanguageComponent = () => {
         }}
         title={currentLanguage}
       />
+    </div>
+  );
+};
+
+// The language picker on the Settings page
+export const LanguageSettings = () => {
+  const t = useT();
+  const changeLanguage = useChangeLanguage();
+  const [language, setLanguage] = useState(
+    i18next.resolvedLanguage || fallbackLng
+  );
+
+  return (
+    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
+      <div className="mt-[4px]">{t('language', 'Language')}</div>
+      <Select
+        name="language"
+        disableForm={true}
+        label=""
+        value={language}
+        onChange={(event) => {
+          setLanguage(event.target.value);
+          changeLanguage(event.target.value);
+        }}
+      >
+        {languages.map((code) => (
+          <option key={code} value={code}>
+            {getLanguageName(code)}
+          </option>
+        ))}
+      </Select>
     </div>
   );
 };

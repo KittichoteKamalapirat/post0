@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,8 +18,15 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/launches',
 }));
 
+const { menu } = vi.hoisted(() => ({
+  menu: {
+    primary: [] as { name: string; icon: null; path: string }[],
+    secondary: [] as { name: string; icon: null; path: string }[],
+  },
+}));
+
 vi.mock('@post0/frontend/components/layout/top.menu', () => ({
-  useVisibleMenu: () => ({ primary: [] as never[], secondary: [] as never[] }),
+  useVisibleMenu: () => menu,
 }));
 
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
@@ -44,7 +52,6 @@ const renderShell = () =>
       utilities={{
         organization: null,
         invoices: null,
-        language: null,
         feedback: null,
         notifications: null,
       }}
@@ -57,6 +64,8 @@ describe('AppShell account menu', () => {
   afterEach(cleanup);
 
   beforeEach(() => {
+    menu.primary = [];
+    menu.secondary = [];
     fetchMock.mockReset();
     fetchMock.mockReturnValue(new Promise(() => {}));
   });
@@ -94,5 +103,51 @@ describe('AppShell account menu', () => {
         method: 'POST',
       });
     });
+  });
+});
+
+describe('AppShell mobile tab bar', () => {
+  afterEach(cleanup);
+
+  beforeEach(() => {
+    menu.primary = [
+      { name: 'Calendar', icon: null, path: '/launches' },
+      { name: 'Media', icon: null, path: '/media' },
+    ];
+    menu.secondary = [
+      { name: 'Billing', icon: null, path: '/billing' },
+      { name: 'Settings', icon: null, path: '/settings' },
+    ];
+  });
+
+  it('shows the main places as tabs and marks the current one', () => {
+    renderShell();
+    const tabs = screen.getByRole('navigation');
+
+    const calendar = within(tabs).getByRole('link', { name: 'Calendar' });
+    expect(calendar.getAttribute('href')).toBe('/launches');
+    expect(calendar.getAttribute('aria-current')).toBe('page');
+    expect(
+      within(tabs).getByRole('link', { name: 'Media' }).getAttribute('aria-current')
+    ).toBeNull();
+  });
+
+  it('opens the account sheet with the other places and Log out', () => {
+    renderShell();
+    const tabs = screen.getByRole('navigation');
+
+    fireEvent.click(within(tabs).getByRole('button', { name: /Account/ }));
+
+    const sheet = screen.getByRole('menu');
+    expect(
+      within(sheet).getByRole('link', { name: 'Billing' }).getAttribute('href')
+    ).toBe('/billing');
+    expect(
+      within(sheet).getByRole('link', { name: 'Settings' }).getAttribute('href')
+    ).toBe('/settings');
+    expect(within(sheet).getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });

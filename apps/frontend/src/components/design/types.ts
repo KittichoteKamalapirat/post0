@@ -6,7 +6,6 @@ import { ReactNode } from 'react';
 export interface AppShellUtilities {
   organization: ReactNode;
   invoices: ReactNode;
-  language: ReactNode;
   feedback: ReactNode;
   notifications: ReactNode;
 }
