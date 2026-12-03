@@ -2,14 +2,13 @@
 
 import useSWR from 'swr';
 import { useCallback, useMemo, useState } from 'react';
-import { capitalize, orderBy } from 'lodash';
+import { orderBy } from 'lodash';
 import clsx from 'clsx';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { RenderAnalytics } from '@post0/frontend/components/platform-analytics/render.analytics';
 import { Select } from '@post0/react/form/select';
-import { Button } from '@post0/react/form/button';
 import { useRouter } from 'next/navigation';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -152,28 +151,39 @@ export const PlatformAnalytics = () => {
 
   if (!sortedIntegrations.length && !isLoading) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-col gap-[15px] transition-all flex-1 justify-center items-center text-center">
-        <div>
-          <img src="/peoplemarketplace.svg" />
+      <div className="bg-newBgColorInner p-[20px] flex flex-col gap-[12px] flex-1 justify-center items-center text-center text-post0-ink">
+        <div className="w-[56px] h-[56px] rounded-full bg-post0-fill flex items-center justify-center">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 3v18h18" />
+            <path d="m7 15 4-4 3 3 5-6" />
+          </svg>
         </div>
-        <div className="text-[48px]">
-          {t('can_t_show_analytics_yet', "Can't show analytics yet")}
-          <br />
+        <h2 className="text-[22px] leading-[28px] font-[600] tracking-[-0.01em]">
+          {t('no_analytics_yet', 'No analytics yet')}
+        </h2>
+        <p className="text-[14px] leading-[20px] text-post0-muted max-w-[320px]">
           {t(
-            'you_have_to_add_social_media_channels',
-            'You have to add Social Media channels'
+            'connect_channel_to_see_analytics',
+            'Connect a channel to see views, likes and followers for your posts.'
           )}
-        </div>
-        <div className="text-[20px]">
-          {t('supported', 'Supported:')}
-          {allowedIntegrations.map((p) => capitalize(p)).join(', ')}
-        </div>
-        <Button onClick={() => router.push('/launches')}>
-          {t(
-            'go_to_the_calendar_to_add_channels',
-            'Go to the calendar to add channels'
-          )}
-        </Button>
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push('/channels')}
+          className="mt-[8px] h-[44px] px-[24px] rounded-full bg-black text-white text-[15px] font-[600] hover:bg-post0-ink transition-colors"
+        >
+          {t('add_channel', 'Add channel')}
+        </button>
       </div>
     );
   }

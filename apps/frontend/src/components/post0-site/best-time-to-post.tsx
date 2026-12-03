@@ -207,8 +207,8 @@ export const BestTimeToPost = () => {
       )}
 
       <div className="overflow-x-auto rounded-[8px] border border-[#e5dfd5] bg-white">
-        <table className="w-full min-w-[30rem] border-collapse text-left text-sm">
-          <thead>
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="hidden sm:table-header-group">
             <tr className="border-b border-[#e5dfd5] bg-[#f4f1ea]">
               <th scope="col" className="px-4 py-3 font-semibold">
                 {sameZone ? 'Day' : 'Followers’ day'}
@@ -222,12 +222,12 @@ export const BestTimeToPost = () => {
             {week.map((day, index) => (
               <tr
                 key={day.key}
-                className="border-b border-[#efeae2] last:border-0"
+                className="flex flex-col border-b border-[#efeae2] last:border-0 sm:table-row"
               >
-                <th scope="row" className="px-4 py-3 align-top font-semibold">
+                <th scope="row" className="px-4 pb-1 pt-3 align-top font-semibold sm:pb-3">
                   {index === 0 ? `Today, ${day.label}` : day.label}
                 </th>
-                <td className="px-4 py-3 align-top text-[#3f3b35]">
+                <td className="px-4 pb-3 pt-0 align-top text-[#3f3b35] sm:pt-3">
                   <div className="flex flex-wrap gap-2">
                     {day.slots.map((slot) => (
                       <span

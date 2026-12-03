@@ -10,8 +10,15 @@ const navLinks = [
   { href: '/faq', label: 'FAQ' },
 ];
 
+// Phones also get the pages that only the footer links to on desktop.
+const phoneMenuLinks = [
+  ...navLinks,
+  { href: '/tools', label: 'Free tools' },
+  { href: '/mcp', label: 'MCP' },
+];
+
 export const Post0SiteHeader = () => (
-  <header className="px-6 py-5 md:px-12">
+  <header className="relative px-6 py-5 md:px-12">
     <nav className="mx-auto flex max-w-6xl items-center justify-between">
       <Link href="/" className="flex items-center gap-2">
         <Image
@@ -31,12 +38,46 @@ export const Post0SiteHeader = () => (
           </Link>
         ))}
       </div>
-      <Link
-        href="/auth/login"
-        className="rounded-[6px] bg-[#151515] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-      >
-        Sign in
-      </Link>
+      <div className="flex items-center gap-2">
+        <Link
+          href="/auth/login"
+          className="rounded-[6px] bg-[#151515] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+        >
+          Sign in
+        </Link>
+        {/* A native <details> menu: works in this server component with no JS */}
+        <details className="group md:hidden">
+          <summary
+            aria-label="Menu"
+            className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-[#e5dfd5] bg-white [&::-webkit-details-marker]:hidden"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path className="group-open:hidden" d="M4 7h16M4 12h16M4 17h16" />
+              <path className="hidden group-open:block" d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </summary>
+          <div className="absolute inset-x-4 top-[72px] z-50 rounded-[16px] border border-[#e5dfd5] bg-white p-2 shadow-[0_12px_32px_rgba(21,21,21,0.12)]">
+            {phoneMenuLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="flex h-12 items-center rounded-[10px] px-4 text-base font-medium hover:bg-[#f4f1ea]"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        </details>
+      </div>
     </nav>
   </header>
 );

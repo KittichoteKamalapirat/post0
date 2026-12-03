@@ -4,12 +4,13 @@ import React, {
   FC,
   MouseEventHandler,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { useClickOutside } from '@mantine/hooks';
+import { createPortal } from 'react-dom';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -102,9 +103,25 @@ export const Menu: FC<{
   const modal = useModals();
   const [show, setShow] = useState<false | { x: number; y: number }>(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const ref = useClickOutside<HTMLDivElement>(() => {
-    setShow(false);
-  });
+  const ref = useRef<HTMLDivElement>(null);
+  // The menu is portalled to <body> so no sidebar stacking context can put it
+  // behind the calendar, so "outside" means outside both the trigger and it.
+  useEffect(() => {
+    if (!show) return;
+    const close = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) {
+        return;
+      }
+      setShow(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('touchstart', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('touchstart', close);
+    };
+  }, [show]);
   const showRef = useRef(undefined);
 
   // Adjust menu position if it would overflow viewport
@@ -429,12 +446,12 @@ export const Menu: FC<{
       <div>
         <div ref={showRef} />
       </div>
-      {show && (
+      {show && createPortal(
         <div
           ref={menuRef}
           onClick={(e) => e.stopPropagation()}
           style={{ left: show.x, top: show.y }}
-          className={`fixed p-[12px] bg-newBgColorInner shadow-menu flex flex-col gap-[16px] z-[100] rounded-[8px] border border-tableBorder text-nowrap`}
+          className={`fixed p-[12px] bg-newBgColorInner text-newTextColor shadow-menu flex flex-col gap-[16px] z-[100] rounded-[8px] border border-tableBorder text-nowrap`}
         >
           {canDisable && !findIntegration?.refreshNeeded && (
             <div
@@ -752,7 +769,8 @@ export const Menu: FC<{
             </div>
             <div className="text-[14px]">{t('delete', 'Delete')}</div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

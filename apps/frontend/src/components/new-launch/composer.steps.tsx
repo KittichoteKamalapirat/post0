@@ -134,6 +134,13 @@ export const needsText = (
     ? 'needs ' + missing.map((f) => `a ${fieldWords(f)}`).join(' and ')
     : 'has a setting to fix';
 
+// The row header has room for a few words only: name the one missing field,
+// or count them. The open row lists the fields themselves.
+const rowStatusText = (missing: string[], settings: Record<string, any>) =>
+  missing.length === 1
+    ? needsText(missing, settings)
+    : `needs ${missing.length} settings`;
+
 export interface ComposerChannel {
   integration: Integrations;
   brief: ChannelBrief;
@@ -756,7 +763,7 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
       <div
         onClick={() => setOpenChannel(open ? null : id)}
         className={clsx(
-          'grid grid-cols-[minmax(22px,auto)_1fr_auto_14px] items-center gap-[12px] px-[14px] py-[12px] cursor-pointer group-first/row:rounded-t-[19px]',
+          'grid grid-cols-[minmax(22px,auto)_minmax(0,1fr)_auto_14px] items-center gap-[12px] px-[14px] py-[12px] cursor-pointer group-first/row:rounded-t-[19px]',
           open
             ? 'bg-post0-canvas'
             : 'hover:bg-post0-hover group-last/row:rounded-b-[19px]'
@@ -788,12 +795,12 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
         </div>
         <span
           className={clsx(
-            'text-[12px] font-[600] whitespace-nowrap',
+            'text-[12px] font-[600] whitespace-nowrap truncate mobile:max-w-[140px]',
             missing.length ? 'text-post0-accent' : 'text-post0-green'
           )}
         >
           {missing.length
-            ? capitalize(needsText(missing, channel.settings))
+            ? capitalize(rowStatusText(missing, channel.settings))
             : t('ready', 'Ready')}
         </span>
         <span className="text-post0-chevron text-[16px] text-center">

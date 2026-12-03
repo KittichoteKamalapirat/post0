@@ -880,5 +880,10 @@
   "thumbnails_and_alt_text": "Thumbnails & alt text",
   "media_settings_section_description": "Click a media item to set its alt text, or its thumbnail if it is a video.",
   "media_settings_section_tooltip": "Thumbnails apply to videos in the main post and are sent to every channel that supports them. YouTube may ignore them on videos it treats as Shorts (vertical, up to 3 minutes) without failing the publish, and requires a phone-verified channel for custom thumbnails. If YouTube rejects the thumbnail the video is still published, and Post0 cannot check eligibility in advance.",
-  "youtube_thumbnail_overrides_media": "This post has a YouTube-specific thumbnail, which overrides the thumbnail set in the media settings."
+  "youtube_thumbnail_overrides_media": "This post has a YouTube-specific thumbnail, which overrides the thumbnail set in the media settings.",
+  "could_not_connect_channel": "We couldn't connect your channel",
+  "could_not_connect_channel_body": "Something went wrong while connecting. Try again, or pick another account.",
+  "back_to_calendar": "Back to calendar",
+  "no_analytics_yet": "No analytics yet",
+  "connect_channel_to_see_analytics": "Connect a channel to see views, likes and followers for your posts."
 }
