@@ -1,6 +1,5 @@
 'use client';
 
-import { Select } from '@post0/react/form/select';
 import React, { useCallback, useState } from 'react';
 import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
 import timezones from 'timezones-list';
@@ -12,6 +11,11 @@ import {
   browserTimezone,
   isTimezone,
 } from '@post0/frontend/components/layout/set.timezone';
+import {
+  SettingsRow,
+  SettingsSection,
+  SettingsSelect,
+} from '@post0/frontend/components/design/primitives';
 const dateMetrics = [
   { label: 'AM:PM', value: 'US' },
   { label: '24 hours', value: 'GLOBAL' },
@@ -57,40 +61,40 @@ const MetricComponent = () => {
     []
   );
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
-      <div className="mt-[4px]">Date Metrics</div>
-      <Select name="metric" disableForm={true} label="" onChange={changeMetric} value={currentMetric ? 'US' : 'GLOBAL'}>
-        {dateMetrics.map((metric) => (
-          <option
-            key={metric.value}
-            value={metric.value}
-          >
-            {metric.label}
+    <SettingsSection title={t('date_and_time', 'Date and time')}>
+      <SettingsRow label={t('time_format', 'Time format')} stack>
+        <SettingsSelect
+          label={t('time_format', 'Time format')}
+          onChange={changeMetric}
+          value={currentMetric ? 'US' : 'GLOBAL'}
+        >
+          {dateMetrics.map((metric) => (
+            <option key={metric.value} value={metric.value}>
+              {metric.label}
+            </option>
+          ))}
+        </SettingsSelect>
+      </SettingsRow>
+      <SettingsRow label={t('timezone', 'Timezone')} stack>
+        <SettingsSelect
+          label={t('timezone', 'Timezone')}
+          onChange={changeTimezone}
+          value={timezone}
+        >
+          <option value="">
+            {t('automatic_timezone', 'Automatic ({{timezone}})', {
+              timezone: browserTimezone(),
+              interpolation: { escapeValue: false },
+            })}
           </option>
-        ))}
-      </Select>
-
-      <div className="mt-[4px]">{t('timezone', 'Timezone')}</div>
-      <Select
-        name="timezone"
-        disableForm={true}
-        label=""
-        onChange={changeTimezone}
-        value={timezone}
-      >
-        <option value="">
-          {t('automatic_timezone', 'Automatic ({{timezone}})', {
-            timezone: browserTimezone(),
-            interpolation: { escapeValue: false },
-          })}
-        </option>
-        {timezoneOptions.map((zone) => (
-          <option key={zone.tzCode} value={zone.tzCode}>
-            {zone.label}
-          </option>
-        ))}
-      </Select>
-    </div>
+          {timezoneOptions.map((zone) => (
+            <option key={zone.tzCode} value={zone.tzCode}>
+              {zone.label}
+            </option>
+          ))}
+        </SettingsSelect>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 

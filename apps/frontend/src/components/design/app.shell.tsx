@@ -307,6 +307,11 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
           <div className="flex-1 min-w-0 text-[20px] font-[700] tracking-[-0.02em]">
             {title}
           </div>
+          {/* a page's primary action on phones, such as the calendar's New post */}
+          <div
+            id="app-shell-actions"
+            className="hidden mobile:flex items-center empty:hidden"
+          />
           <div className="flex items-center gap-[8px]">
             <Utility>{utilities.organization}</Utility>
             <Utility>{utilities.invoices}</Utility>

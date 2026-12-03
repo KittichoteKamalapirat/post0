@@ -26,7 +26,7 @@ import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
 import { Calendar } from './calendar';
 import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
-import { NewPost } from '@post0/frontend/components/launches/new.post';
+import { HeaderNewPost } from '@post0/frontend/components/launches/new.post';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
 import { Onboarding } from '@post0/frontend/components/onboarding/onboarding';
@@ -641,11 +641,7 @@ export const LaunchesComponent = () => {
               <AddProviderButton update={() => update(true)} />
             </div>
           )}
-          {sortedIntegrations.length > 0 && (
-            <div className="hidden mobile:block">
-              <NewPost />
-            </div>
-          )}
+          {sortedIntegrations.length > 0 && <HeaderNewPost />}
           <Filters />
           <div className="flex-1 flex min-w-0">
             <Calendar />

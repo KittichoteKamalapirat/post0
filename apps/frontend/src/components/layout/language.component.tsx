@@ -11,7 +11,11 @@ import useCookie from 'react-use-cookie';
 import ReactCountryFlag from 'react-country-flag';
 import { List, Box, Group, Text } from '@mantine/core';
 import React, { useCallback, useState } from 'react';
-import { Select } from '@post0/react/form/select';
+import {
+  SettingsRow,
+  SettingsSection,
+  SettingsSelect,
+} from '@post0/frontend/components/design/primitives';
 import countries from 'i18n-iso-countries';
 
 // Register required locales
@@ -169,24 +173,23 @@ export const LanguageSettings = () => {
   );
 
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
-      <div className="mt-[4px]">{t('language', 'Language')}</div>
-      <Select
-        name="language"
-        disableForm={true}
-        label=""
-        value={language}
-        onChange={(event) => {
-          setLanguage(event.target.value);
-          changeLanguage(event.target.value);
-        }}
-      >
-        {languages.map((code) => (
-          <option key={code} value={code}>
-            {getLanguageName(code)}
-          </option>
-        ))}
-      </Select>
-    </div>
+    <SettingsSection title={t('language', 'Language')}>
+      <SettingsRow label={t('app_language', 'App language')} stack>
+        <SettingsSelect
+          label={t('language', 'Language')}
+          value={language}
+          onChange={(event) => {
+            setLanguage(event.target.value);
+            changeLanguage(event.target.value);
+          }}
+        >
+          {languages.map((code) => (
+            <option key={code} value={code}>
+              {getLanguageName(code)}
+            </option>
+          ))}
+        </SettingsSelect>
+      </SettingsRow>
+    </SettingsSection>
   );
 };

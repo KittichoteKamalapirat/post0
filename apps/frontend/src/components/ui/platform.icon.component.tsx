@@ -24,6 +24,14 @@ const officialIcons: Record<
   },
 };
 
+// Brand minimums for square tiles, in px. LinkedIn: "The minimum size of our
+// logo and [in] is 21px on screen" (brand.linkedin.com, visual identity).
+// Smaller requests render at the minimum instead.
+const minTileSize: Record<string, number> = {
+  linkedin: 21,
+  'linkedin-page': 21,
+};
+
 export const PlatformIcon: FC<{
   identifier: string;
   // the square tile's size in px
@@ -48,13 +56,14 @@ export const PlatformIcon: FC<{
     );
   }
 
+  const tile = Math.max(size, minTileSize[identifier] || 0);
   return (
     <img
       src={`/icons/platforms/${identifier}.png`}
       alt={identifier}
       className={clsx(className, tileClassName)}
-      width={size}
-      height={size}
+      width={tile}
+      height={tile}
     />
   );
 };

@@ -3,6 +3,10 @@
 import React from 'react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useUser } from '@post0/frontend/components/layout/user.context';
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@post0/frontend/components/design/primitives';
 
 const AuthenticationComponent = () => {
   const t = useT();
@@ -38,15 +42,15 @@ const AuthenticationComponent = () => {
   }
 
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
-      <div className="mt-[4px]">{t('authentication', 'Authentication')}</div>
-      <div className="flex items-center justify-between gap-[24px]">
-        <div className="text-[14px]">{method.label}</div>
+    <SettingsSection title={t('authentication', 'Authentication')}>
+      <SettingsRow label={method.label}>
         {method.showEmail && (
-          <div className="text-[14px] text-textItemBlur">{user.email}</div>
+          <span className="text-[14px] text-post0-muted truncate">
+            {user.email}
+          </span>
         )}
-      </div>
-    </div>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 
