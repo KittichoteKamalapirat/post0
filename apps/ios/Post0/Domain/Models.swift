@@ -186,6 +186,14 @@ enum AccountAvailability: Equatable, Sendable {
     case unavailable(reason: String)
 }
 
+/// Who is signed in, from `user/self`. `scope` keys per-user data such as
+/// pending publications; name and email are shown on the Account tab.
+struct SignedInUser: Equatable, Sendable {
+    let scope: String
+    let name: String
+    let email: String
+}
+
 struct ConnectedAccount: Identifiable, Equatable, Sendable {
     let id: AccountID
     let provider: Provider

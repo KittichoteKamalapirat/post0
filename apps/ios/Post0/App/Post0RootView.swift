@@ -82,6 +82,13 @@ private enum AuthenticatedRoute: Hashable {
     case composer
 }
 
+/// The signed-in tabs. Same names and order as the web's phone tab bar
+/// (Calendar, Analytics, Media, Channels, Account), minus the two screens
+/// the app doesn't have yet.
+private enum AppTab: Hashable {
+    case calendar, channels, account
+}
+
 struct Post0RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -90,6 +97,7 @@ struct Post0RootView: View {
     let fixtureAuthenticated: Bool
     @State private var showsSettings = false
     @State private var authenticatedPath: [AuthenticatedRoute] = []
+    @State private var selectedTab = AppTab.calendar
 
     var body: some View {
         Group {
@@ -126,11 +134,8 @@ struct Post0RootView: View {
         .sheet(isPresented: $showsSettings) {
             SettingsView(
                 configuration: model.session.configuration,
-                isAuthenticated: isAuthenticated,
-                onSignOut: {
-                    await model.signOut()
-                    authenticatedPath.removeAll()
-                }
+                presentation: .sheet,
+                onSignOut: {}
             )
         }
         .alert("Post0", isPresented: errorBinding) {
@@ -216,6 +221,43 @@ struct Post0RootView: View {
     }
 
     private var authenticated: some View {
+        TabView(selection: $selectedTab) {
+            calendarTab
+                .tabItem { Label("Calendar", systemImage: "calendar") }
+                .tag(AppTab.calendar)
+
+            NavigationStack {
+                ChannelsView(
+                    accounts: model.accounts,
+                    onConnect: model.beginAccountConnection,
+                    onRefresh: {
+                        guard !fixtureMode && !fixtureAuthenticated else { return }
+                        await model.refreshChannels()
+                    }
+                )
+                .navigationTitle("Channels")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .tabItem { Label("Channels", systemImage: "person.2") }
+            .tag(AppTab.channels)
+
+            SettingsView(
+                configuration: model.session.configuration,
+                presentation: .accountTab,
+                user: model.signedInUser,
+                onSignOut: {
+                    await model.signOut()
+                    authenticatedPath.removeAll()
+                    selectedTab = .calendar
+                }
+            )
+            .tabItem { Label("Account", systemImage: "person.crop.circle") }
+            .tag(AppTab.account)
+        }
+        .tint(Color.primary)
+    }
+
+    private var calendarTab: some View {
         NavigationStack(path: $authenticatedPath) {
             PublicationHistoryView(
                 state: model.history,
@@ -223,19 +265,8 @@ struct Post0RootView: View {
                 onCompose: { authenticatedPath.append(.composer) },
                 onRefresh: { await model.refreshHistory() }
             )
-            .navigationTitle("Post0")
+            .navigationTitle("Calendar")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        model.beginAccountConnection()
-                    } label: {
-                        Label("Connect account", systemImage: "person.badge.plus")
-                    }
-                    .accessibilityIdentifier("connectAccountButton")
-                }
-                settingsToolbarItem
-            }
             .navigationDestination(for: AuthenticatedRoute.self) { route in
                 switch route {
                 case .composer:
@@ -251,6 +282,7 @@ struct Post0RootView: View {
                         )
                         .navigationTitle("New post")
                         .navigationBarTitleDisplayMode(.inline)
+                        .toolbar(.hidden, for: .tabBar)
                         .onDisappear {
                             guard !fixtureMode && !fixtureAuthenticated else { return }
                             Task { await model.refreshHistory() }
@@ -272,10 +304,6 @@ struct Post0RootView: View {
             }
             .accessibilityIdentifier("settingsButton")
         }
-    }
-
-    private var isAuthenticated: Bool {
-        fixtureAuthenticated || model.session.state == .authenticated
     }
 
     @ViewBuilder
@@ -546,7 +574,7 @@ private struct PublicationHistoryRow: View {
 
             switch row.channel.platform {
             case .supported(let provider):
-                Image(provider.historyBadgeAssetName)
+                Image(provider.badgeAssetName)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 18, height: 18)
@@ -629,8 +657,8 @@ private struct PublicationHistoryRow: View {
     }
 }
 
-private extension Provider {
-    var historyBadgeAssetName: String {
+extension Provider {
+    var badgeAssetName: String {
         switch self {
         case .instagram: "PlatformInstagram"
         case .tiktok: "PlatformTikTok"

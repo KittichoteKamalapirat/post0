@@ -111,7 +111,7 @@ final class PublishingClient {
         return accounts
     }
 
-    func identityScope() async throws -> String {
+    func signedInUser() async throws -> SignedInUser {
         let (data, response) = try await transport.send(URLRequest(url: configuration.apiURL(path: "user/self")))
         guard response.statusCode == 200,
               let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -121,7 +121,11 @@ final class PublishingClient {
               PublishingWire.validIdentifier(organizationID) else {
             throw PublishingError.invalidResponse
         }
-        return "\(userID)|\(organizationID)"
+        return SignedInUser(
+            scope: "\(userID)|\(organizationID)",
+            name: PublishingWire.safePlainText(value["name"] as? String, limit: 120),
+            email: PublishingWire.safePlainText(value["email"] as? String, limit: 254)
+        )
     }
 
     func upload(video: LocalVideo,
@@ -574,7 +578,7 @@ enum PublishingWire {
         return fractional.date(from: value) ?? ISO8601DateFormatter().date(from: value)
     }
 
-    private static func safePlainText(_ value: String?, limit: Int) -> String {
+    static func safePlainText(_ value: String?, limit: Int) -> String {
         guard var result = value else { return "" }
         for pattern in ["(?is)<script\\b[^>]*>.*?</script\\s*>", "(?is)<style\\b[^>]*>.*?</style\\s*>"] {
             result = result.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)

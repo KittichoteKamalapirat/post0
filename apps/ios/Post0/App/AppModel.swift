@@ -13,6 +13,7 @@ final class AppModel: ObservableObject {
     private(set) lazy var nativeAuthenticator = NativeAuthenticator(session: session)
 
     @Published private(set) var accounts: [ConnectedAccount] = []
+    @Published private(set) var signedInUser: SignedInUser?
     @Published private(set) var composer: ComposerViewModel?
     @Published private(set) var recoveredStatuses: [String] = []
     @Published private(set) var hasPendingPublications = false
@@ -68,6 +69,7 @@ final class AppModel: ObservableObject {
                                  displayName: "Studio Pinterest", availability: .ready)
             ]
             model.accounts = accounts
+            model.signedInUser = SignedInUser(scope: "fixture-user|fixture-org", name: "Studio Owner", email: "studio@example.com")
             var form = ComposerFormState()
             form.setSelected(true, account: accounts[1])
             model.composer = ComposerViewModel(accounts: accounts, form: form)
@@ -227,6 +229,7 @@ final class AppModel: ObservableObject {
         pendingPublications.clear()
         hasPendingPublications = false
         sessionScope = nil
+        signedInUser = nil
         accounts = []
         history = .idle
         recoveredStatuses = []
@@ -375,7 +378,8 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshAccounts() async throws {
-        let refreshedScope = try await publishing.identityScope()
+        let user = try await publishing.signedInUser()
+        let refreshedScope = user.scope
         if sessionScope != refreshedScope {
             historyRefreshTask?.cancel()
             historyRefreshTask = nil
@@ -385,6 +389,7 @@ final class AppModel: ObservableObject {
             recoveredStatuses = []
         }
         sessionScope = refreshedScope
+        signedInUser = user
         let refreshed = try await publishing.accounts()
         accounts = refreshed
         if let composer {
@@ -394,6 +399,14 @@ final class AppModel: ObservableObject {
         }
         await reconcileSavedPublications()
         Task { await self.refreshHistory() }
+    }
+
+    func refreshChannels() async {
+        do {
+            try await refreshAccounts()
+        } catch {
+            errorMessage = "Connected accounts could not be refreshed."
+        }
     }
 
     func refreshPublicationStatuses() async {
