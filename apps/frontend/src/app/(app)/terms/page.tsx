@@ -4,17 +4,20 @@ import {
   CUSTOMER_LEGAL_LOCATION,
   CUSTOMER_LEGAL_NAME,
 } from '@post0/helpers/configuration/brand.config';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
+export const metadata: Metadata = post0PageMetadata({
   // Lead with the exact app name so the browser-tab title matches it (TikTok review).
   title: `${CUSTOMER_BRAND_NAME} — Terms of Service`,
   description:
     'The terms for using Post0: your account, connected social accounts, content you publish, subscriptions, acceptable use and how to contact us.',
-};
+  path: '/terms',
+});
 
 export default function TermsPage() {
   const lastUpdated = 'December 1, 2026';
