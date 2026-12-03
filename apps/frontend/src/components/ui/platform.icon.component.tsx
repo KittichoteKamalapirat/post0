@@ -24,12 +24,16 @@ const officialIcons: Record<
   },
 };
 
-// Brand minimums for square tiles, in px. LinkedIn: "The minimum size of our
-// logo and [in] is 21px on screen" (brand.linkedin.com, visual identity).
-// Smaller requests render at the minimum instead.
+// Brand minimums for square tiles, in px; smaller requests render at the
+// minimum instead. LinkedIn: "The minimum size of our logo and [in] is 21px
+// on screen" (brand.linkedin.com, visual identity). Instagram: "never show
+// the glyph smaller than 29x29 pixels" (about.meta.com brand resources).
+// Where an icon sits on an avatar, grow the avatar rather than the rule.
 const minTileSize: Record<string, number> = {
   linkedin: 21,
   'linkedin-page': 21,
+  instagram: 29,
+  'instagram-standalone': 29,
 };
 
 export const PlatformIcon: FC<{

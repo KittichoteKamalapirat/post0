@@ -1142,7 +1142,7 @@ export const CalendarColumn: FC<{
                     >
                       <div
                         className={clsx(
-                          'relative w-[44px] h-[44px] rounded-[8px] flex justify-center items-center filter transition-all duration-500'
+                          'relative w-[52px] h-[52px] rounded-[8px] flex justify-center items-center filter transition-all duration-500'
                         )}
                       >
                         <SafeImage
@@ -1151,8 +1151,8 @@ export const CalendarColumn: FC<{
                           }
                           className="rounded-[8px] transition-all opacity-30 grayscale group-hover/slot:grayscale-0 group-hover/slot:opacity-100"
                           alt={selectedIntegrations.identifier}
-                          width={44}
-                          height={44}
+                          width={52}
+                          height={52}
                         />
                         <PlatformIcon
                           identifier={selectedIntegrations.identifier}
@@ -1404,10 +1404,10 @@ const CalendarItem: FC<{
       >
         {/* past posts grey out the avatar only: the platform icon keeps its
             brand colours, and sits beside the avatar so a wide icon fits */}
-        <div className="relative shrink-0 w-[36px] h-[36px] me-[6px]">
+        <div className="relative shrink-0 w-[48px] h-[48px] me-[6px]">
           <img
             className={clsx(
-              'w-[36px] h-[36px] rounded-full object-cover',
+              'w-[48px] h-[48px] rounded-full object-cover',
               isBeforeNow && 'grayscale'
             )}
             src={post.integration.picture! || '/no-picture.jpg'}
@@ -1608,7 +1608,7 @@ const PosterItem: FC<{
         <PostMedia
           post={post}
           onDuration={setDuration}
-          textClassName="px-[10px] pt-[34px] text-[12px] leading-[1.45]"
+          textClassName="px-[10px] pt-[44px] text-[12px] leading-[1.45]"
         />
         <PlatformIcon
           identifier={post.integration.providerIdentifier}

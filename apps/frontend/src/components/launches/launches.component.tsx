@@ -350,7 +350,7 @@ export const MenuComponent: FC<
             }
           : {})}
         className={clsx(
-          'flex-1 min-w-0 h-full flex items-center gap-[10px] cursor-pointer'
+          'flex-1 min-w-0 h-full flex items-center gap-[14px] cursor-pointer'
         )}
       >
         <span className="relative shrink-0">
@@ -358,12 +358,12 @@ export const MenuComponent: FC<
             fallbackSrc="/no-picture.jpg"
             src={integration.picture || '/no-picture.jpg'}
             className={clsx(
-              'rounded-full w-[44px] h-[44px] object-cover',
+              'rounded-full w-[52px] h-[52px] object-cover',
               integration.disabled && 'opacity-50'
             )}
             alt={integration.name}
-            width={44}
-            height={44}
+            width={52}
+            height={52}
           />
           {/* the ring takes the row's colour so the badge reads as cut out;
               a paused channel fades its avatar and name, never the badge */}

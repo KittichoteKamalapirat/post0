@@ -156,12 +156,12 @@ const ChannelRow: FC<{
           fallbackSrc="/no-picture.jpg"
           src={integration.picture || '/no-picture.jpg'}
           className={clsx(
-            'rounded-full w-[40px] h-[40px] object-cover',
+            'rounded-full w-[52px] h-[52px] object-cover',
             integration.disabled && 'opacity-50'
           )}
           alt={integration.name}
-          width={40}
-          height={40}
+          width={52}
+          height={52}
         />
         <PlatformIcon
           identifier={integration.identifier}
@@ -179,7 +179,7 @@ const ChannelRow: FC<{
           {!!integration.display && ` · @${integration.display}`}
         </div>
       </div>
-      <div className="w-[190px] flex items-center gap-[6px] min-w-0 mobile:order-last mobile:basis-full mobile:ps-[60px]">
+      <div className="w-[190px] flex items-center gap-[6px] min-w-0 mobile:order-last mobile:basis-full mobile:ps-[72px]">
         <span
           className={clsx('w-[7px] h-[7px] rounded-full shrink-0', health.tone)}
         />
