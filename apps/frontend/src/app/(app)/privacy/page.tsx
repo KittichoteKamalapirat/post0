@@ -4,17 +4,20 @@ import {
   CUSTOMER_LEGAL_LOCATION,
   CUSTOMER_LEGAL_NAME,
 } from '@post0/helpers/configuration/brand.config';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
+export const metadata: Metadata = post0PageMetadata({
   // Lead with the exact app name so the browser-tab title matches it (TikTok review).
   title: `${CUSTOMER_BRAND_NAME} — Privacy Policy`,
   description:
     'How Post0 collects, uses, stores and deletes your data, including data from connected social accounts and planned Pinterest connections.',
-};
+  path: '/privacy',
+});
 
 export default function PrivacyPage() {
   const lastUpdated = 'November 14, 2026';
