@@ -1,4 +1,6 @@
-import React, { useCallback } from 'react';
+import React, { FC, useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import clsx from 'clsx';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
 import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
 import { useCalendar } from '@post0/frontend/components/launches/calendar.context';
@@ -8,7 +10,7 @@ import { SetSelectionModal } from '@post0/frontend/components/launches/calendar'
 import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
 import { ModalWrapperComponent } from '@post0/frontend/components/new-launch/modal.wrapper.component';
 
-export const NewPost = () => {
+export const NewPost: FC<{ compact?: boolean }> = ({ compact }) => {
   const fetch = useFetch();
   const modal = useModals();
   const { integrations, reloadCalendarView, sets } = useCalendar();
@@ -78,10 +80,36 @@ export const NewPost = () => {
     <button
       type="button"
       onClick={createAPost}
-      className="w-full h-[40px] px-[16px] rounded-full bg-post0-ink text-white text-[14px] font-[600] flex justify-center items-center gap-[6px] outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2"
+      className={clsx(
+        'rounded-full bg-post0-ink text-white font-[600] flex justify-center items-center outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2',
+        compact
+          ? 'h-[32px] ps-[10px] pe-[12px] text-[13px] gap-[4px] shrink-0'
+          : 'w-full h-[40px] px-[16px] text-[14px] gap-[6px]'
+      )}
     >
-      <span className="text-[17px] leading-none">+</span>
+      <span
+        className={clsx(
+          'leading-none',
+          compact ? 'text-[16px]' : 'text-[17px]'
+        )}
+      >
+        +
+      </span>
       {t('new_post', 'New post')}
     </button>
   );
+};
+
+// On phones the sidebar is gone, so New post sits in the page header beside
+// the notifications bell, the way native apps put their primary action in
+// the top bar.
+export const HeaderNewPost: FC = () => {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setTarget(document.getElementById('app-shell-actions'));
+  }, []);
+  if (!target) {
+    return null;
+  }
+  return createPortal(<NewPost compact />, target);
 };

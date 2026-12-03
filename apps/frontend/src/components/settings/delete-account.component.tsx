@@ -4,12 +4,15 @@ import React, { FC, useCallback, useState } from 'react';
 import useSWR from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
-import { Button } from '@post0/react/form/button';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { setCookie } from '@post0/frontend/components/layout/layout.context';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { TrashIcon } from '@post0/frontend/components/ui/icons';
+import {
+  SettingsRow,
+  SettingsSection,
+} from '@post0/frontend/components/design/primitives';
 
 interface DeleteAccountInfo {
   hasSubscription: boolean;
@@ -131,30 +134,25 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
   }
 
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
+    <SettingsSection title={t('delete_account', 'Delete Account')}>
       {loadingOverlay}
-      <div className="mt-[4px]">{t('delete_account', 'Delete Account')}</div>
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col">
-          <div className="text-[14px]">
-            {t('delete_your_account', 'Delete your account')}
-          </div>
-          <div className="text-[12px] text-textItemBlur">
-            {t(
-              'delete_account_description',
-              'Your account, organizations and channels will be deleted permanently'
-            )}
-          </div>
-        </div>
-        <Button
-          className="!bg-red-800"
-          loading={loading}
+      <SettingsRow
+        label={t('delete_your_account', 'Delete your account')}
+        description={t(
+          'delete_account_description',
+          'Your account, organizations and channels will be deleted permanently'
+        )}
+      >
+        <button
+          type="button"
+          disabled={loading}
           onClick={deleteAccount}
+          className="shrink-0 h-[34px] px-[14px] rounded-full border border-post0-line bg-white text-[13px] font-[600] text-post0-accent hover:bg-post0-hover disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
         >
           {t('delete_account', 'Delete Account')}
-        </Button>
-      </div>
-    </div>
+        </button>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 

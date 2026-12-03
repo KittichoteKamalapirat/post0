@@ -26,7 +26,7 @@ import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
 import { Calendar } from './calendar';
 import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
-import { NewPost } from '@post0/frontend/components/launches/new.post';
+import { HeaderNewPost } from '@post0/frontend/components/launches/new.post';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
 import { Onboarding } from '@post0/frontend/components/onboarding/onboarding';
@@ -350,7 +350,7 @@ export const MenuComponent: FC<
             }
           : {})}
         className={clsx(
-          'flex-1 min-w-0 h-full flex items-center gap-[10px] cursor-pointer'
+          'flex-1 min-w-0 h-full flex items-center gap-[14px] cursor-pointer'
         )}
       >
         <span className="relative shrink-0">
@@ -358,12 +358,12 @@ export const MenuComponent: FC<
             fallbackSrc="/no-picture.jpg"
             src={integration.picture || '/no-picture.jpg'}
             className={clsx(
-              'rounded-full w-[44px] h-[44px] object-cover',
+              'rounded-full w-[52px] h-[52px] object-cover',
               integration.disabled && 'opacity-50'
             )}
             alt={integration.name}
-            width={44}
-            height={44}
+            width={52}
+            height={52}
           />
           {/* the ring takes the row's colour so the badge reads as cut out;
               a paused channel fades its avatar and name, never the badge */}
@@ -641,11 +641,7 @@ export const LaunchesComponent = () => {
               <AddProviderButton update={() => update(true)} />
             </div>
           )}
-          {sortedIntegrations.length > 0 && (
-            <div className="hidden mobile:block">
-              <NewPost />
-            </div>
-          )}
+          {sortedIntegrations.length > 0 && <HeaderNewPost />}
           <Filters />
           <div className="flex-1 flex min-w-0">
             <Calendar />

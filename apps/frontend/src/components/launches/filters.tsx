@@ -7,7 +7,7 @@ import {
 } from '@post0/frontend/components/launches/calendar.context';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
-import { FC, useCallback, useMemo, useState } from 'react';
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sortBy } from 'lodash';
 import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
 import { SelectChannels } from '@post0/frontend/components/launches/select.channels';
@@ -21,7 +21,10 @@ import { RoundButton } from '@post0/frontend/components/design/primitives';
 import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
 import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
 import { BottomSheet } from '@post0/frontend/components/ui/bottom.sheet.component';
-import { FilterIcon } from '@post0/frontend/components/ui/icons';
+import {
+  FilterIcon,
+  SearchIcon,
+} from '@post0/frontend/components/ui/icons';
 
 // Helper function to get start and end dates based on display type
 function getDateRange(
@@ -58,6 +61,14 @@ export const Filters = () => {
   const calendar = useCalendar();
   const t = useT();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (searchOpen) {
+      searchRef.current?.focus();
+    }
+  }, [searchOpen]);
 
   // Set dayjs locale based on current language
   const currentLanguage = i18next.resolvedLanguage || 'en';
@@ -285,10 +296,23 @@ export const Filters = () => {
     )[view]?.();
 
   return (
-    <div className="flex flex-col gap-[18px] select-none">
+    <div className="flex flex-col gap-[18px] mobile:gap-[12px] select-none">
       <div className="flex flex-wrap items-center gap-[8px]">
         {!isListView ? (
           <>
+            <div className="hidden mobile:block flex-1 min-w-0">
+              <h1 className="truncate text-[20px] font-[700] tracking-[-0.02em] leading-[1.2]">
+                {rangeTitle(
+                  calendar.display,
+                  newDayjs(calendar.startDate),
+                  newDayjs(calendar.endDate),
+                  true
+                )}
+              </h1>
+              <div className="text-[12px] text-post0-muted">
+                {t('times_in', 'Times in')} {getTimezone()}
+              </div>
+            </div>
             <RoundButton label={t('previous', 'Previous')} onClick={previous}>
               <Chevron back />
             </RoundButton>
@@ -336,20 +360,47 @@ export const Filters = () => {
             />
           </>
         )}
-        <div className="flex-1" />
-        <Segmented
-          value={calendar.display}
-          options={views}
-          onChange={setView}
-        />
+        <div className="flex-1 mobile:hidden" />
+        <div className="contents mobile:flex mobile:basis-full mobile:items-center mobile:gap-[8px]">
+          <Segmented
+            value={calendar.display}
+            options={views}
+            onChange={setView}
+          />
+          {!isListView && (
+            <RoundButton
+              label={t('search_posts', 'Search posts')}
+              onClick={() => setSearchOpen(!searchOpen)}
+              className="hidden mobile:flex"
+            >
+              <SearchIcon />
+            </RoundButton>
+          )}
+          {calendar.integrations.length > 1 && (
+            <RoundButton
+              label={t('select_channels', 'Select Channels')}
+              onClick={() => setFiltersOpen(true)}
+              className="hidden mobile:flex relative"
+            >
+              <FilterIcon />
+              {calendar.selectedChannels && (
+                <span className="absolute top-[4px] end-[4px] w-[6px] h-[6px] rounded-full bg-post0-accent" />
+              )}
+            </RoundButton>
+          )}
+        </div>
         {!isListView && (
-        <input
-          type="search"
-          value={calendar.search}
-          onChange={(e) => calendar.setSearch(e.target.value)}
-          placeholder={t('search_posts', 'Search posts')}
-          className="h-[34px] w-[200px] mobile:w-full mobile:order-last rounded-full bg-post0-fill px-[14px] text-[13px] text-post0-ink placeholder:text-post0-placeholder outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
-        />
+          <input
+            type="search"
+            value={calendar.search}
+            onChange={(e) => calendar.setSearch(e.target.value)}
+            placeholder={t('search_posts', 'Search posts')}
+            ref={searchRef}
+            className={clsx(
+              'h-[34px] w-[200px] mobile:w-full mobile:order-last rounded-full bg-post0-fill px-[14px] text-[13px] text-post0-ink placeholder:text-post0-placeholder outline-none focus-visible:ring-2 focus-visible:ring-post0-ink',
+              !searchOpen && !calendar.search && 'mobile:hidden'
+            )}
+          />
         )}
         <div className="contents mobile:hidden">
           <SelectCustomer
@@ -358,18 +409,6 @@ export const Filters = () => {
             integrations={calendar.integrations}
           />
         </div>
-        {calendar.integrations.length > 1 && (
-          <RoundButton
-            label={t('select_channels', 'Select Channels')}
-            onClick={() => setFiltersOpen(true)}
-            className="hidden mobile:flex relative"
-          >
-            <FilterIcon />
-            {calendar.selectedChannels && (
-              <span className="absolute top-[4px] end-[4px] w-[6px] h-[6px] rounded-full bg-post0-accent" />
-            )}
-          </RoundButton>
-        )}
       </div>
       {!isListView && <CalendarSummary />}
       {filtersOpen && (
@@ -417,7 +456,7 @@ const Segmented: FC<{
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
 }> = ({ value, options, onChange }) => (
-  <div className="h-[34px] p-[3px] rounded-full bg-post0-fill flex text-[13px] font-[500] mobile:overflow-x-auto">
+  <div className="h-[34px] p-[3px] rounded-full bg-post0-fill flex text-[13px] font-[500] mobile:flex-1 mobile:overflow-x-auto">
     {options.map((option) => (
       <button
         key={option.value}
@@ -425,7 +464,7 @@ const Segmented: FC<{
         onClick={() => onChange(option.value)}
         aria-pressed={value === option.value}
         className={clsx(
-          'px-[14px] rounded-full whitespace-nowrap transition-colors',
+          'px-[14px] rounded-full whitespace-nowrap transition-colors mobile:flex-1 mobile:px-[8px]',
           value === option.value
             ? 'bg-white text-post0-ink font-[600] shadow-[0_1px_2px_rgba(36,43,46,0.12)]'
             : 'text-post0-muted hover:text-post0-ink'
@@ -445,15 +484,20 @@ const countdown = (ms: number) => {
   return days ? `${days}d ${hours}h` : hours ? `${hours}h ${rest}m` : `${rest}m`;
 };
 
-const rangeTitle = (display: string, start: dayjs.Dayjs, end: dayjs.Dayjs) => {
+const rangeTitle = (
+  display: string,
+  start: dayjs.Dayjs,
+  end: dayjs.Dayjs,
+  short = false
+) => {
   if (display === 'day') {
-    return start.format('dddd, MMMM D');
+    return start.format(short ? 'ddd, MMM D' : 'dddd, MMMM D');
   }
   if (display === 'month') {
     return start.format('MMMM YYYY');
   }
   return start.isSame(end, 'month')
-    ? `${start.format('MMMM D')} – ${end.format('D')}`
+    ? `${start.format(short ? 'MMM D' : 'MMMM D')} – ${end.format('D')}`
     : `${start.format('MMM D')} – ${end.format('MMM D')}`;
 };
 
@@ -488,20 +532,19 @@ const CalendarSummary: FC = () => {
 
   return (
     <div className="flex flex-wrap items-center gap-x-[28px] gap-y-[14px]">
-      <div className="min-w-0">
-        <h1 className="text-[30px] font-[700] tracking-[-0.025em] leading-[1.15] mobile:text-[24px]">
+      <div className="min-w-0 mobile:hidden">
+        <h1 className="text-[30px] font-[700] tracking-[-0.025em] leading-[1.15]">
           {rangeTitle(display, newDayjs(startDate), newDayjs(endDate))}
         </h1>
         <div className="text-[13.5px] text-post0-muted">
-          {now.format('dddd, MMMM D')} · {t('times_in', 'Times in')}{' '}
-          {getTimezone()}
+          {t('times_in', 'Times in')} {getTimezone()}
         </div>
       </div>
       {next && (
         <button
           type="button"
           onClick={() => setSelected(next.id)}
-          className="min-w-0 flex items-center gap-[10px] px-[14px] py-[9px] rounded-[14px] bg-white border border-post0-line text-start hover:bg-post0-hover"
+          className="min-w-0 mobile:w-full flex items-center gap-[10px] px-[14px] py-[9px] rounded-[14px] bg-white border border-post0-line text-start hover:bg-post0-hover"
         >
           <span className="w-[8px] h-[8px] shrink-0 rounded-full bg-post0-green shadow-[0_0_0_3px_rgba(47,138,91,0.18)]" />
           <span className="min-w-0">

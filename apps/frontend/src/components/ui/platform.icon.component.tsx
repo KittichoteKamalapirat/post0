@@ -24,6 +24,13 @@ const officialIcons: Record<
   },
 };
 
+// Square tiles never render below 29px, so every platform shows at one size.
+// 29px is the strictest brand minimum among them: Instagram says "never show
+// the glyph smaller than 29x29 pixels" (about.meta.com brand resources);
+// LinkedIn's is 21px. Where a tile sits on an avatar, grow the avatar rather
+// than shrinking the tile.
+const minTileSize = 29;
+
 export const PlatformIcon: FC<{
   identifier: string;
   // the square tile's size in px
@@ -48,13 +55,14 @@ export const PlatformIcon: FC<{
     );
   }
 
+  const tile = Math.max(size, minTileSize);
   return (
     <img
       src={`/icons/platforms/${identifier}.png`}
       alt={identifier}
       className={clsx(className, tileClassName)}
-      width={size}
-      height={size}
+      width={tile}
+      height={tile}
     />
   );
 };

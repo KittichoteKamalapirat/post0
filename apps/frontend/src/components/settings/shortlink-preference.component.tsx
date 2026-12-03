@@ -3,7 +3,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { Select } from '@post0/react/form/select';
+import {
+  SettingsRow,
+  SettingsSection,
+  SettingsSelect,
+} from '@post0/frontend/components/design/primitives';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 
@@ -65,53 +69,34 @@ const ShortlinkPreferenceComponent = () => {
 
   if (isLoading) {
     return (
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px]">
-        <div className="animate-pulse">{t('loading', 'Loading...')}</div>
-      </div>
+      <SettingsSection title={t('shortlink_settings', 'Shortlink Settings')}>
+        <SettingsRow label={t('loading', 'Loading...')} />
+      </SettingsSection>
     );
   }
 
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
-      <div className="mt-[4px]">
-        {t('shortlink_settings', 'Shortlink Settings')}
-      </div>
-      <div className="flex items-center justify-between gap-[24px]">
-        <div className="flex flex-col flex-1">
-          <div className="text-[14px]">
-            {t('shortlink_preference', 'Shortlink Preference')}
-          </div>
-          <div className="text-[12px] text-customColor18">
-            {t(
-              'shortlink_preference_description',
-              'Control how URLs in your posts are handled. Shortlinks provide click statistics.'
-            )}
-          </div>
-        </div>
-        <div className="w-[200px]">
-          <Select
-            name="shortlink"
-            label=""
-            disableForm={true}
-            hideErrors={true}
-            value={localValue}
-            onChange={handleChange}
-          >
-            <option value="ASK">
-              {t('shortlink_ask', 'Ask every time')}
-            </option>
-            <option value="YES">
-              {t('shortlink_yes', 'Always shortlink')}
-            </option>
-            <option value="NO">
-              {t('shortlink_no', 'Never shortlink')}
-            </option>
-          </Select>
-        </div>
-      </div>
-    </div>
+    <SettingsSection title={t('shortlink_settings', 'Shortlink Settings')}>
+      <SettingsRow
+        label={t('shortlink_preference', 'Shortlink Preference')}
+        description={t(
+          'shortlink_preference_description',
+          'Control how URLs in your posts are handled. Shortlinks provide click statistics.'
+        )}
+        stack
+      >
+        <SettingsSelect
+          label={t('shortlink_preference', 'Shortlink Preference')}
+          value={localValue}
+          onChange={handleChange}
+        >
+          <option value="ASK">{t('shortlink_ask', 'Ask every time')}</option>
+          <option value="YES">{t('shortlink_yes', 'Always shortlink')}</option>
+          <option value="NO">{t('shortlink_no', 'Never shortlink')}</option>
+        </SettingsSelect>
+      </SettingsRow>
+    </SettingsSection>
   );
 };
 
 export default ShortlinkPreferenceComponent;
-

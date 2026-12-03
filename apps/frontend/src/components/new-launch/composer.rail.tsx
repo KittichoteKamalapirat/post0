@@ -235,7 +235,7 @@ const Tab: FC<{ id: string; on: boolean; onClick: () => void }> = ({
       type="button"
       onClick={onClick}
       className={clsx(
-        'h-[28px] px-[10px] rounded-full flex items-center gap-[6px] text-[12px] font-[500] shrink-0',
+        'h-[34px] px-[10px] rounded-full flex items-center gap-[6px] text-[12px] font-[500] shrink-0',
         on
           ? 'bg-white text-post0-ink shadow-[0_0_0_1px_var(--post0-line)]'
           : 'text-post0-muted hover:text-post0-ink'

@@ -1,6 +1,7 @@
 'use client';
 
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import useSWR from 'swr';
@@ -22,7 +23,10 @@ import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
 import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
-import { SectionLabel } from '@post0/frontend/components/design/primitives';
+import {
+  SectionLabel,
+  Switch,
+} from '@post0/frontend/components/design/primitives';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 
@@ -78,28 +82,6 @@ const PostDate: FC<{ id: string; state: 'published' | 'scheduled' }> = ({
     </span>
   );
 };
-
-const Switch: FC<{
-  on: boolean;
-  label: string;
-  disabled?: boolean;
-  onChange: () => void;
-}> = ({ on, label, disabled, onChange }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={on}
-    aria-label={label}
-    disabled={disabled}
-    onClick={onChange}
-    className={clsx(
-      'w-[36px] h-[22px] shrink-0 rounded-full p-[2px] flex transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
-      on ? 'bg-post0-ink justify-end' : 'bg-post0-fill-strong justify-start'
-    )}
-  >
-    <span className="w-[18px] h-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]" />
-  </button>
-);
 
 const ChannelRow: FC<{
   integration: any;
@@ -167,18 +149,27 @@ const ChannelRow: FC<{
 
   return (
     <div className="min-h-[63px] px-[18px] py-[10px] flex items-center gap-[16px] mobile:flex-wrap mobile:gap-y-[8px] text-[13px]">
-      {/* a paused channel fades square tiles only: official icons keep their
-          brand colours, and the Paused label already says it */}
-      <div className="w-[36px] flex justify-center shrink-0">
-        <PlatformIcon
-          identifier={integration.identifier}
-          size={36}
-          tileClassName={clsx(
-            'rounded-[10px]',
+      {/* the channel's own avatar with its platform as a badge, as in the
+          calendar; a paused channel fades the avatar, never the badge */}
+      <span className="relative shrink-0 me-[4px]">
+        <ImageWithFallback
+          fallbackSrc="/no-picture.jpg"
+          src={integration.picture || '/no-picture.jpg'}
+          className={clsx(
+            'rounded-full w-[52px] h-[52px] object-cover',
             integration.disabled && 'opacity-50'
           )}
+          alt={integration.name}
+          width={52}
+          height={52}
         />
-      </div>
+        <PlatformIcon
+          identifier={integration.identifier}
+          size={20}
+          className="absolute -bottom-[4px] -end-[8px]"
+          tileClassName="rounded-[6px] ring-2 ring-white"
+        />
+      </span>
       <div className="w-[220px] min-w-0 mobile:flex-1">
         <div className="text-[14px] font-[600] truncate">
           {integration.name}
@@ -188,7 +179,7 @@ const ChannelRow: FC<{
           {!!integration.display && ` · @${integration.display}`}
         </div>
       </div>
-      <div className="w-[190px] flex items-center gap-[6px] min-w-0 mobile:order-last mobile:basis-full mobile:ps-[52px]">
+      <div className="w-[190px] flex items-center gap-[6px] min-w-0 mobile:order-last mobile:basis-full mobile:ps-[72px]">
         <span
           className={clsx('w-[7px] h-[7px] rounded-full shrink-0', health.tone)}
         />
