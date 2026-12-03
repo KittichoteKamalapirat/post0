@@ -23,7 +23,6 @@ import { Impersonate } from '@post0/frontend/components/layout/impersonate';
 import { AnnouncementBanner } from '@post0/frontend/components/layout/announcement.banner';
 import { Title } from '@post0/frontend/components/layout/title';
 import { AppShell } from '@post0/frontend/components/design/app.shell';
-import { LanguageComponent } from '@post0/frontend/components/layout/language.component';
 import NotificationComponent from '@post0/frontend/components/notifications/notification.component';
 import { OrganizationSelector } from '@post0/frontend/components/layout/organization.selector';
 import { InvoicesComponent } from '@post0/frontend/components/layout/invoices.component';
@@ -95,7 +94,6 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                     utilities={{
                       organization: <OrganizationSelector />,
                       invoices: <InvoicesComponent />,
-                      language: <LanguageComponent />,
                       feedback: <AttachToFeedbackIcon />,
                       notifications: <NotificationComponent />,
                     }}

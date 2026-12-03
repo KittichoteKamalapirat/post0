@@ -1026,7 +1026,14 @@ export const Editor: FC<{
                 editorRef?.current?.editor?.commands?.focus('end');
               }}
             />
-            <div className="w-full pointer-events-none">
+            <div
+              className={clsx(
+                'w-full pointer-events-none',
+                // with no space under it on phones, the idle panel would hang
+                // over the caption card's bottom border
+                flat && !loading && 'mobile:hidden'
+              )}
+            >
               <div className="w-full h-[46px] overflow-hidden absolute left-0 bg-newBgColorInner uppyChange mobile:isolate">
                 <Dashboard
                   height={46}
