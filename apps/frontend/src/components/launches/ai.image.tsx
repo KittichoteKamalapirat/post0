@@ -147,7 +147,7 @@ export const AiImage: FC<{
       <div
         onClick={openImageModal}
         className={clsx(
-          'cursor-pointer h-[30px] mobile:h-[40px] mobile:min-w-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex bg-newColColor mobile:bg-newSettings px-[8px]'
+          'cursor-pointer h-[32px] mobile:h-[40px] min-w-[32px] mobile:min-w-[40px] rounded-[8px] justify-center items-center flex text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors px-[8px]'
         )}
       >
         {loading && (
@@ -186,8 +186,8 @@ export const AiImage: FC<{
               </defs>
             </svg>
           </div>
-          <div className="text-[10px] font-[600] iconBreak:hidden block">
-            {t('ai', 'AI')} Image
+          <div className="text-[12px] font-[500] iconBreak:hidden block">
+            {t('ai', 'AI')} image
           </div>
         </div>
       </div>

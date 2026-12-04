@@ -16,9 +16,10 @@ import {
   SettingsSection,
   SettingsSelect,
 } from '@post0/frontend/components/design/primitives';
+// 'US' and 'GLOBAL' are the values already saved in localStorage
 const dateMetrics = [
-  { label: 'AM:PM', value: 'US' },
-  { label: '24 hours', value: 'GLOBAL' },
+  { labelKey: 'time_format_12_hour', label: '12-hour (1:00 PM)', value: 'US' },
+  { labelKey: 'time_format_24_hour', label: '24-hour (13:00)', value: 'GLOBAL' },
 ];
 
 // the list has names that aren't IANA timezones (Europe/Zaporizhzhia)
@@ -70,7 +71,7 @@ const MetricComponent = () => {
         >
           {dateMetrics.map((metric) => (
             <option key={metric.value} value={metric.value}>
-              {metric.label}
+              {t(metric.labelKey, metric.label)}
             </option>
           ))}
         </SettingsSelect>

@@ -8,7 +8,7 @@ import { timer } from '@post0/helpers/utils/timer';
 @ThirdParty({
   identifier: 'heygen',
   title: 'HeyGen',
-  description: 'HeyGen is a platform for creating AI-generated avatars videos.',
+  description: 'HeyGen is a platform for creating AI avatar videos.',
   position: 'media',
   fields: [],
 })

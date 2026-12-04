@@ -14,6 +14,7 @@ import { IsOptional } from 'class-validator';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
+import { capitalize } from 'lodash';
 import { IntegrationContext } from '@post0/frontend/components/launches/helpers/use.integration';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
@@ -119,6 +120,10 @@ export const withProvider = function <T extends object>(params: {
   describe?: DescribeChannel;
   // Post0: what the platform posts, shown on its Connect card
   about?: ChannelAbout;
+  // Post0: what a setting that is still missing is called in the composer,
+  // like { privacy_level: 'an audience' }. Settings that share a name are
+  // counted once. A setting with no name is its field name in words.
+  fieldLabels?: Record<string, string>;
 }) {
   const {
     postComment,
@@ -416,9 +421,29 @@ export const withProvider = function <T extends object>(params: {
     mediaFit: params.mediaFit,
     describe: params.describe,
     about: params.about,
+    fieldLabels: params.fieldLabels,
   };
 
   return Wrapped;
+};
+
+// how a platform spells its name, from its channel's identifier
+// ("instagram-standalone" is Instagram). Where the backend's provider list is
+// at hand, its `name` is the one to show; this is the fallback everywhere else.
+const PLATFORM_NAMES: Record<string, string> = {
+  tiktok: 'TikTok',
+  'tiktok-business': 'TikTok Business',
+  youtube: 'YouTube',
+  linkedin: 'LinkedIn',
+  gmb: 'Google Business',
+};
+export const platformName = (identifier: string) => {
+  const platform = identifier.split('-')[0];
+  return (
+    PLATFORM_NAMES[identifier] ||
+    PLATFORM_NAMES[platform] ||
+    capitalize(platform)
+  );
 };
 
 /** Pulls the settings metadata off a withProvider-wrapped component. */
@@ -438,6 +463,7 @@ export const getProviderSettingsMeta = (component: unknown) => {
         ) => MediaFit;
         describe?: DescribeChannel;
         about?: ChannelAbout;
+        fieldLabels?: Record<string, string>;
       }
     | undefined;
 };

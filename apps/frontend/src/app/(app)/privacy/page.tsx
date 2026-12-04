@@ -1,12 +1,14 @@
 import {
   CUSTOMER_BRAND_NAME,
-  CUSTOMER_CONTACT_EMAIL,
   CUSTOMER_LEGAL_LOCATION,
   CUSTOMER_LEGAL_NAME,
 } from '@post0/helpers/configuration/brand.config';
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
+import {
+  Post0EmailLink,
+  Post0SiteFooter,
+  Post0SiteHeader,
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const dynamic = 'force-dynamic';
@@ -19,24 +21,27 @@ export const metadata: Metadata = post0PageMetadata({
   path: '/privacy',
 });
 
+const LegalEmail = () => (
+  <Post0EmailLink className="underline hover:text-post0-accent" />
+);
+
 export default function PrivacyPage() {
   const lastUpdated = 'November 14, 2026';
   return (
-    <div className="min-h-screen bg-post0-canvas text-post0-ink">
-      <header className="px-6 py-5 border-b border-post0-hair">
-        <Link href="/">
-          <LogoTextComponent />
-        </Link>
-      </header>
-      <main className="max-w-3xl mx-auto px-6 py-12 leading-relaxed">
-        <h1 className="text-3xl font-semibold mb-2">Privacy Policy</h1>
+    <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
+      <Post0SiteHeader />
+      <section className="px-6 pb-20 pt-10 md:px-12">
+        <div className="mx-auto max-w-3xl leading-relaxed">
+        <h1 className="mb-2 text-4xl font-bold leading-tight md:text-5xl">
+          Privacy Policy
+        </h1>
         <p className="text-sm text-post0-muted mb-8">
           Last updated: {lastUpdated}
         </p>
 
         <p className="mb-6">
-          This Privacy Policy explains how {CUSTOMER_LEGAL_NAME} (&quot;we
-          &quot;, &quot;us&quot;, or &quot;our&quot;), an individual based in{' '}
+          This Privacy Policy explains how {CUSTOMER_LEGAL_NAME} (&quot;we&quot;,
+          &quot;us&quot;, or &quot;our&quot;), an individual based in{' '}
           {CUSTOMER_LEGAL_LOCATION} and the owner and operator of{' '}
           {CUSTOMER_BRAND_NAME} (the &quot;Service&quot;), collects, uses, and
           shares your information when you use the Service.
@@ -415,7 +420,7 @@ export default function PrivacyPage() {
           method of transmission or storage is completely secure, so we cannot
           guarantee absolute security. If you believe your information or
           account has been compromised, contact us immediately at{' '}
-          {CUSTOMER_CONTACT_EMAIL}.
+          <LegalEmail />.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">9. Data Retention</h2>
@@ -433,14 +438,14 @@ export default function PrivacyPage() {
           Depending on your jurisdiction, you may have the right to access,
           correct, delete, or export your personal information, and to object to
           or restrict certain processing. To exercise any of these rights, email
-          us at {CUSTOMER_CONTACT_EMAIL} from the address associated with your
+          us at <LegalEmail /> from the address associated with your
           account.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">11. Data Deletion</h2>
         <p className="mb-6">
           You can request deletion of all data associated with your account at
-          any time by emailing {CUSTOMER_CONTACT_EMAIL} from your account&apos;s
+          any time by emailing <LegalEmail /> from your account&apos;s
           email address. We will confirm and complete the deletion within 30
           days. If you used Sign in with Google or connected a Meta-platform or
           YouTube account or Pinterest account, deletion includes the OAuth
@@ -477,21 +482,13 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold mt-8 mb-3">15. Contact</h2>
         <p className="mb-12">
           Questions about this Privacy Policy or your data? Email{' '}
-          {CUSTOMER_CONTACT_EMAIL}.
+          <LegalEmail />.
           <br />
           {CUSTOMER_LEGAL_NAME}, {CUSTOMER_LEGAL_LOCATION}.
         </p>
-
-        <div className="text-sm text-post0-muted border-t border-post0-hair pt-6 flex justify-between">
-          <Link href="/terms" className="underline hover:text-post0-accent">
-            Terms of Service
-          </Link>
-          <span>
-            © {new Date().getFullYear()} {CUSTOMER_LEGAL_NAME}. All rights
-            reserved.
-          </span>
         </div>
-      </main>
-    </div>
+      </section>
+      <Post0SiteFooter />
+    </main>
   );
 }

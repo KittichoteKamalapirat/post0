@@ -15,6 +15,7 @@ import {
   Brand,
   ListRow,
   SectionLabel,
+  Skeleton,
 } from '@post0/frontend/components/design/primitives';
 
 type NavItem = ReturnType<typeof useVisibleMenu>['primary'][number];
@@ -41,7 +42,7 @@ const NavRows: FC<{ items: NavItem[]; pathname: string }> = ({
 // A header utility; collapses when the utility renders nothing (invoices
 // and feedback are often empty).
 const Utility: FC<{ children: ReactNode }> = ({ children }) => (
-  <div className="empty:hidden relative h-[32px] min-w-[32px] px-[7px] rounded-full bg-white border border-post0-line flex items-center justify-center text-post0-muted hover:text-post0-ink transition-colors [&_svg]:max-w-[18px] [&_svg]:max-h-[18px]">
+  <div className="empty:hidden relative h-[32px] min-w-[32px] mobile:h-[40px] mobile:min-w-[40px] px-[7px] rounded-full bg-white border border-post0-line flex items-center justify-center text-post0-muted hover:text-post0-ink transition-colors [&_svg]:max-w-[18px] [&_svg]:max-h-[18px]">
     {children}
   </div>
 );
@@ -119,7 +120,7 @@ const Me: FC = () => {
   useEscape(open, setOpen);
 
   return (
-    <div ref={ref} className="relative mt-auto pt-[8px]">
+    <div ref={ref} className="relative mt-auto pt-[8px] shrink-0">
       {open && (
         <div
           role="menu"
@@ -294,9 +295,9 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
         {/* a page's own sidebar content, such as the calendar's lists */}
         <div
           id="app-shell-nav"
-          className="flex flex-col gap-[2px] empty:hidden"
+          className="flex flex-col gap-[2px] flex-1 min-h-0 empty:hidden"
         />
-        <SectionLabel className="px-[10px] pt-[14px] pb-[6px]">
+        <SectionLabel className="px-[10px] pt-[14px] pb-[6px] shrink-0">
           Workspace
         </SectionLabel>
         <NavRows items={[...primary, ...secondary]} pathname={pathname} />
@@ -327,3 +328,39 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
     </div>
   );
 };
+
+// The shell before the user has loaded: the sidebar and header as blocks, so
+// the page doesn't start as a blank canvas.
+export const AppShellSkeleton: FC = () => (
+  <div
+    className="flex-1 flex bg-post0-canvas"
+    aria-busy="true"
+    aria-live="polite"
+  >
+    <aside className="sticky top-0 h-screen w-[232px] shrink-0 flex flex-col gap-[10px] px-[12px] py-[18px] border-e border-post0-hair mobile:hidden">
+      <div className="px-[8px] pt-[4px] pb-[16px]">
+        <Skeleton className="h-[22px] w-[96px]" />
+      </div>
+      <Skeleton className="h-[40px] rounded-full" />
+      <div className="flex flex-col gap-[10px] pt-[8px]">
+        {[0, 1, 2, 3].map((row) => (
+          <Skeleton key={row} className="h-[28px]" />
+        ))}
+      </div>
+    </aside>
+    <div className="flex-1 min-w-0 flex flex-col">
+      <header className="h-[60px] shrink-0 flex items-center px-[28px] mobile:px-[16px]">
+        <Skeleton className="h-[24px] w-[120px]" />
+      </header>
+      <div className="flex flex-1 flex-col gap-[16px] px-[28px] pb-[24px] mobile:px-[12px]">
+        <Skeleton className="h-[34px] w-[260px] max-w-full rounded-full" />
+        <Skeleton className="flex-1 min-h-[240px] rounded-[12px] mobile:hidden" />
+        <div className="hidden mobile:flex flex-col gap-[12px]">
+          {[0, 1, 2, 3].map((row) => (
+            <Skeleton key={row} className="h-[104px] rounded-[12px]" />
+          ))}
+        </div>
+      </div>
+    </div>
+  </div>
+);

@@ -7,7 +7,6 @@ import { capitalize, orderBy } from 'lodash';
 import clsx from 'clsx';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
-import { Select } from '@post0/react/form/select';
 import { Button } from '@post0/react/form/button';
 import { useRouter } from 'next/navigation';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -15,6 +14,11 @@ import { PlugsContext } from '@post0/frontend/components/plugs/plugs.context';
 import { Plug } from '@post0/frontend/components/plugs/plug';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { LoadingComponent } from '@post0/frontend/components/layout/loading';
+import {
+  SettingsEmpty,
+  SettingsHeader,
+} from '@post0/frontend/components/design/primitives';
+import { useCalendarLabel } from '@post0/frontend/components/layout/top.menu';
 export const Plugs = () => {
   const fetch = useFetch();
   const router = useRouter();
@@ -51,6 +55,7 @@ export const Plugs = () => {
   });
 
   const t = useT();
+  const calendarLabel = useCalendarLabel();
 
   const sortedIntegrations = useMemo(() => {
     return orderBy(
@@ -94,29 +99,39 @@ export const Plugs = () => {
 
   return (
     <div className="flex flex-col gap-[20px]">
-      <div className="flex flex-col">
-        <h3 className="text-[20px]">{t('plugs', 'Plugs')}</h3>
-      </div>
+      <SettingsHeader
+        title={t('plugs', 'Plugs')}
+        description={t(
+          'plugs_description',
+          'Plugs act on your published posts for you, such as reposting a post that gets a lot of likes.'
+        )}
+      />
       {!sortedIntegrations.length ? (
-        <div className="bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[16px] items-start">
-          <div className="text-customColor18">
-            {t(
-              'there_are_not_plugs_matching_your_channels',
-              'There are not plugs matching your channels'
-            )}
-            <br />
-            {t(
-              'you_have_to_add_x_linkedin_page_threads_or_bluesky',
-              'You have to add: X, LinkedIn Page, Threads or Bluesky'
-            )}
+        <SettingsEmpty>
+          <div className="flex flex-col gap-[16px] items-center">
+            <div className="flex flex-col gap-[4px]">
+              <div className="font-[500] text-post0-ink">
+                {t('there_are_no_plugs_yet', 'No plugs for your channels yet')}
+              </div>
+              <div>
+                {t(
+                  'plugs_channels_needed',
+                  'Plugs work with X, LinkedIn Page, Threads and Bluesky channels.'
+                )}
+              </div>
+            </div>
+            <Button
+              onClick={() => router.push('/launches')}
+              className="font-[600]"
+            >
+              {t(
+                'go_to_calendar_to_add_channels',
+                'Go to {{page}} to add channels',
+                { page: calendarLabel }
+              )}
+            </Button>
           </div>
-          <Button onClick={() => router.push('/launches')}>
-            {t(
-              'go_to_the_calendar_to_add_channels',
-              'Go to the calendar to add channels'
-            )}
-          </Button>
-        </div>
+        </SettingsEmpty>
       ) : (
         <>
           <div className="flex flex-wrap gap-[8px]">
@@ -138,8 +153,8 @@ export const Plugs = () => {
                   setCurrent(index);
                 }}
                 className={clsx(
-                  'group/plug flex gap-[8px] items-center px-[12px] py-[8px] rounded-[8px] hover:bg-boxHover cursor-pointer',
-                  currentIntegration.id === integration.id && 'bg-boxHover'
+                  'group/plug flex gap-[16px] items-center px-[12px] py-[8px] rounded-[8px] hover:bg-post0-hover cursor-pointer',
+                  currentIntegration.id === integration.id && 'bg-post0-fill'
                 )}
               >
                 <div

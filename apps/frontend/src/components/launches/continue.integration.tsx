@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { continueProviderList } from '@post0/frontend/components/new-launch/providers/continue-provider/list';
+import { platformName } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import { IntegrationContext } from '@post0/frontend/components/launches/helpers/use.integration';
 import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
 import { useVariables } from '@post0/react/helpers/variable.context';
@@ -295,18 +296,7 @@ export const ContinueIntegration: FC<{
     );
   }, [provider]);
 
-  const providerDisplayName = useMemo(() => {
-    const names: Record<string, string> = {
-      facebook: 'Facebook',
-      instagram: 'Instagram',
-      'linkedin-page': 'LinkedIn',
-      youtube: 'YouTube',
-      gmb: 'Google Business',
-      tumblr: 'Tumblr',
-      'tiktok-business': 'TikTok Business',
-    };
-    return names[provider] || provider;
-  }, [provider]);
+  const providerDisplayName = useMemo(() => platformName(provider), [provider]);
 
   // Success state for non-logged users without returnURL
   if (successState) {

@@ -32,13 +32,16 @@ export default async function AuthLayout({
       <div className="min-h-screen w-screen flex bg-post0-canvas text-post0-ink mobile:flex-col">
         <section className="flex-1 min-w-0 flex flex-col px-[48px] py-[36px] mobile:px-[20px] mobile:py-[24px] mobile:flex-none">
           <Brand name={CUSTOMER_BRAND_NAME} />
-          <div className="mt-[64px] max-w-[640px] mobile:mt-[28px]">
-            <h1 className="text-[44px] font-[700] tracking-[-0.03em] leading-[1.02] mobile:text-[30px]">
+          {/* The pitch and the sample week sit centred in the panel on
+              desktop. Phones keep just the logo, so the form's own heading
+              is the only headline. */}
+          <div className="my-auto w-full max-w-[640px] self-center py-[40px] mobile:hidden">
+            <h1 className="text-[44px] font-[700] tracking-[-0.03em] leading-[1.02]">
               {t('one_video', 'One video.')}
               <br />
               {t('everywhere_you_post', 'Everywhere you post.')}
             </h1>
-            <p className="mt-[14px] max-w-[410px] text-[16px] text-post0-muted mobile:hidden">
+            <p className="mt-[14px] max-w-[410px] text-[16px] text-post0-muted">
               {t(
                 'auth_intro',
                 'Make it once, pick your channels, pick a time. Your week stays full while you get back to work.'
@@ -46,10 +49,10 @@ export default async function AuthLayout({
             </p>
             <WeekGlimpse
               title={t('your_week_at_a_glance', 'Your week, at a glance')}
-              className="mt-[36px] mobile:hidden"
+              className="mt-[36px]"
             />
           </div>
-          <footer className="mt-auto pt-[40px] flex flex-wrap gap-x-[14px] gap-y-[4px] text-[12.5px] text-post0-muted mobile:hidden">
+          <footer className="pt-[8px] flex flex-wrap gap-x-[14px] gap-y-[4px] text-[12.5px] text-post0-muted mobile:hidden">
             <span>
               © {new Date().getFullYear()} {CUSTOMER_LEGAL_NAME}
             </span>

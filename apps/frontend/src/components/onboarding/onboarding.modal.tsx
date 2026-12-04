@@ -22,6 +22,40 @@ import {
   mcpClients,
 } from '@post0/frontend/components/public-api/public.component';
 import { McpClientIcon } from '@post0/frontend/components/public-api/mcp.client.icons';
+import {
+  CloseGlyph,
+  RoundButton,
+} from '@post0/frontend/components/design/primitives';
+
+const ArrowGlyph: FC<{ className?: string }> = ({ className }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <path d="M5 12h14" />
+    <path d="m12 5 7 7-7 7" />
+  </svg>
+);
+
+const CheckGlyph: FC = () => (
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+    <path
+      d="M2.5 7.5 5.5 10.5 11.5 3.5"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 interface OnboardingModalProps {
   onClose: () => void;
@@ -41,60 +75,58 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
   );
 
   return (
-    <div className="w-full min-h-full flex-1 p-[24px] mobile:p-0 flex relative">
+    <div className="w-full min-h-full flex-1 p-[24px] mobile:p-0 flex items-center justify-center mobile:items-stretch relative">
       <style>{`#support-discord {display: none}`}</style>
-      <div className="flex flex-1 min-w-0 bg-newBgColorInner rounded-[20px] mobile:rounded-none flex-col relative">
-        <button
-          className="outline-none absolute end-[20px] top-[20px] mantine-UnstyledButton-root mantine-ActionIcon-root hover:bg-tableBorder cursor-pointer mantine-Modal-close mantine-1dcetaa"
-          type="button"
+      <div className="flex w-full max-w-[760px] min-w-0 min-h-[640px] bg-newBgColorInner rounded-[20px] shadow-[0_24px_64px_rgba(36,43,46,0.12)] flex-col relative mobile:max-w-none mobile:min-h-full mobile:rounded-none mobile:shadow-none">
+        <RoundButton
+          label={t('close', 'Close')}
           onClick={modals.closeAll}
+          className="absolute end-[20px] top-[20px] mobile:end-[12px] mobile:top-[12px] mobile:w-[40px] mobile:h-[40px]"
         >
-          <svg
-            viewBox="0 0 15 15"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-          >
-            <path
-              d="M11.7816 4.03157C12.0062 3.80702 12.0062 3.44295 11.7816 3.2184C11.5571 2.99385 11.193 2.99385 10.9685 3.2184L7.50005 6.68682L4.03164 3.2184C3.80708 2.99385 3.44301 2.99385 3.21846 3.2184C2.99391 3.44295 2.99391 3.80702 3.21846 4.03157L6.68688 7.49999L3.21846 10.9684C2.99391 11.193 2.99391 11.557 3.21846 11.7816C3.44301 12.0061 3.80708 12.0061 4.03164 11.7816L7.50005 8.31316L10.9685 11.7816C11.193 12.0061 11.5571 12.0061 11.7816 11.7816C12.0062 11.557 12.0062 11.193 11.7816 10.9684L8.31322 7.49999L11.7816 4.03157Z"
-              fill="currentColor"
-              fillRule="evenodd"
-              clipRule="evenodd"
-            ></path>
-          </svg>
-        </button>
-        <div className="flex-1 flex min-w-0 p-[32px] mobile:px-[16px] mobile:pt-[56px] mobile:pb-[calc(16px+env(safe-area-inset-bottom))]">
+          <CloseGlyph />
+        </RoundButton>
+        <div className="flex-1 flex min-w-0 p-[32px] mobile:px-[16px] mobile:pt-[64px] mobile:pb-[calc(16px+env(safe-area-inset-bottom))]">
           <div className="flex flex-col gap-[24px] flex-1 min-w-0">
-            {/* Step indicators */}
+            {/* Step indicators: the current step is ink, finished steps a check */}
             <div className="flex flex-wrap items-center justify-center gap-[16px] mobile:gap-[10px]">
-              {steps.map((label, index) => (
-                <Fragment key={label}>
-                  {index > 0 && (
-                    <div className="w-[40px] mobile:w-[16px] h-[2px] bg-boxFocused" />
-                  )}
-                  <div className="flex items-center gap-[8px]">
+              {steps.map((label, index) => {
+                const current = step === index + 1;
+                const done = step > index + 1;
+                return (
+                  <Fragment key={label}>
+                    {index > 0 && (
+                      <div className="w-[40px] mobile:w-[16px] h-[2px] bg-post0-line" />
+                    )}
                     <div
-                      className={clsx(
-                        'w-[32px] h-[32px] rounded-full flex items-center justify-center text-[14px] font-semibold transition-colors',
-                        step === index + 1
-                          ? 'bg-boxFocused text-textItemFocused'
-                          : 'bg-newTableHeader'
-                      )}
+                      className="flex items-center gap-[8px]"
+                      aria-current={current ? 'step' : undefined}
                     >
-                      {index + 1}
+                      <div
+                        className={clsx(
+                          'w-[32px] h-[32px] rounded-full flex items-center justify-center text-[14px] font-[600] transition-colors',
+                          current
+                            ? 'bg-post0-ink text-white'
+                            : done
+                            ? 'bg-post0-fill-strong text-post0-ink'
+                            : 'bg-post0-fill text-post0-muted'
+                        )}
+                      >
+                        {done ? <CheckGlyph /> : index + 1}
+                      </div>
+                      <span
+                        className={clsx(
+                          'text-[14px]',
+                          current
+                            ? 'font-[600] text-post0-ink'
+                            : 'text-post0-muted'
+                        )}
+                      >
+                        {label}
+                      </span>
                     </div>
-                    <span
-                      className={clsx(
-                        'text-[14px]',
-                        step === index + 1 ? 'font-medium' : 'text-textColor'
-                      )}
-                    >
-                      {label}
-                    </span>
-                  </div>
-                </Fragment>
-              ))}
+                  </Fragment>
+                );
+              })}
             </div>
 
             {/* Step content */}
@@ -154,12 +186,12 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
   const { data } = useSWR('get-all-integrations-onboarding', getIntegrations);
 
   return (
-    <div className="flex flex-col gap-[24px]">
+    <div className="flex flex-col gap-[24px] flex-1 min-w-0">
       <div className="flex gap-[4px] flex-col text-center">
-        <div className="text-[24px] font-semibold">
-          {t('connect_your_channels', 'Connect Your Channels')}
+        <div className="text-[24px] font-[700] tracking-[-0.025em] text-post0-ink">
+          {t('connect_your_channels', 'Connect your channels')}
         </div>
-        <div className="text-[14px] text-customColor18">
+        <div className="text-[14px] text-post0-muted">
           {t(
             'connect_social_media_to_start',
             'Connect your social media accounts to start scheduling posts'
@@ -169,16 +201,16 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
 
       {/* Connected channels */}
       {sortedIntegrations.length > 0 && (
-        <div className="bg-newTableHeader rounded-[8px] p-[16px]">
-          <div className="text-[14px] font-medium mb-[12px]">
-            {t('connected_channels', 'Connected Channels')} (
+        <div className="bg-white border border-post0-line rounded-[12px] p-[16px]">
+          <div className="text-[14px] font-[600] mb-[12px]">
+            {t('connected_channels', 'Connected channels')} (
             {sortedIntegrations.length})
           </div>
           <div className="flex flex-wrap gap-[12px]">
             {sortedIntegrations.map((integration: any) => (
               <div
                 key={integration.id}
-                className="flex items-center gap-[8px] bg-customColor47/30 rounded-[8px] px-[12px] py-[8px]"
+                className="flex items-center gap-[8px] bg-post0-fill rounded-[10px] px-[12px] py-[8px]"
               >
                 <div className="relative w-[44px] h-[44px] me-[4px]">
                   <SafeImage
@@ -204,7 +236,7 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
 
       {/* Available platforms - using AddProviderComponent */}
       <div className="flex flex-col gap-[12px]">
-        <div className="text-[14px] font-medium">
+        <div className="text-[14px] font-[600]">
           {t('click_channel_to_add', 'Click a channel to add it')}
         </div>
         {data && (
@@ -217,31 +249,24 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
         )}
       </div>
 
-      {/* Action buttons */}
-      <div className="flex justify-end pt-[24px] mt-[8px]">
-        <button
-          onClick={onNext}
-          className="group flex items-center gap-[10px] bg-black text-white font-[600] px-[24px] h-[44px] rounded-full text-[15px] transition-colors hover:bg-post0-ink"
-        >
-          {sortedIntegrations.length > 0
-            ? t('continue', 'Continue')
-            : t('continue_without_channels', 'Continue without channels')}
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="group-hover:translate-x-1 transition-transform"
+      {/* Action buttons: Continue once a channel is connected, else a quiet skip */}
+      <div className="flex justify-end pt-[24px] mt-auto">
+        {sortedIntegrations.length > 0 ? (
+          <button
+            onClick={onNext}
+            className="group flex items-center gap-[10px] bg-post0-ink text-white font-[600] px-[24px] h-[44px] mobile:h-[48px] rounded-full text-[15px] transition-opacity hover:opacity-90"
           >
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
-        </button>
+            {t('continue', 'Continue')}
+            <ArrowGlyph className="group-hover:translate-x-1 transition-transform" />
+          </button>
+        ) : (
+          <button
+            onClick={onSkip}
+            className="px-[16px] h-[44px] mobile:h-[48px] rounded-full text-[15px] font-[600] text-post0-muted transition-colors hover:text-post0-ink hover:bg-post0-hover"
+          >
+            {t('skip_for_now', 'Skip for now')}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -304,12 +329,12 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
 
   const apiSection = (
     <>
-      <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
-        <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder">
+      <div className="bg-white rounded-[12px] border border-post0-line overflow-hidden">
+        <div className="bg-white px-[20px] py-[14px] border-b border-post0-hair">
           <div className="text-[15px] font-[600]">
-            {t('api_key', 'API Key')}
+            {t('api_key', 'API key')}
           </div>
-          <div className="text-[13px] text-customColor18 mt-[2px]">
+          <div className="text-[13px] text-post0-muted mt-[2px]">
             {t(
               'api_key_onboarding_description',
               'Send it as the Authorization header on every request'
@@ -317,14 +342,14 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
           </div>
         </div>
         <div className="p-[20px] flex flex-col gap-[8px]">
-          <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5]">
+          <pre className="bg-post0-canvas border border-post0-line rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5]">
             {maskedApiKey}
           </pre>
           <div className="flex gap-[8px]">
             <button
               type="button"
               onClick={() => setRevealed(!revealed)}
-              className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+              className="cursor-pointer px-[16px] h-[36px] mobile:h-[40px] bg-white border border-post0-line text-post0-ink hover:bg-post0-hover transition-colors rounded-full text-[13px] font-[600] flex items-center gap-[6px]"
             >
               {revealed ? t('hide', 'Hide') : t('reveal', 'Reveal')}
             </button>
@@ -336,10 +361,10 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
   );
 
   const mcpSection = (
-    <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden flex flex-col">
-      <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder">
+    <div className="bg-white rounded-[12px] border border-post0-line overflow-hidden flex flex-col">
+      <div className="bg-white px-[20px] py-[14px] border-b border-post0-hair">
         <div className="text-[15px] font-[600]">{t('mcp', 'MCP')}</div>
-        <div className="text-[13px] text-customColor18 mt-[2px]">
+        <div className="text-[13px] text-post0-muted mt-[2px]">
           {t(
             'mcp_onboarding_description',
             'Give your agent Post0 tools to create, schedule and manage posts'
@@ -349,7 +374,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
       <div className="p-[20px] flex flex-col gap-[16px] flex-1">
         {!remote && (
           <div className="flex flex-col gap-[6px]">
-            <div className="text-[13px] font-[600] text-customColor18">
+            <div className="text-[13px] font-[600] text-post0-muted">
               {t('auth_method', 'Authentication')}
             </div>
             <div className="flex flex-wrap gap-[6px]">
@@ -358,10 +383,10 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
                   key={m}
                   type="button"
                   className={clsx(
-                    'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
+                    'cursor-pointer px-[14px] h-[36px] mobile:h-[40px] text-[13px] font-[600] rounded-full transition-colors',
                     auth === m
-                      ? 'bg-btnPrimary text-white'
-                      : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                      ? 'bg-post0-ink text-white'
+                      : 'bg-post0-fill text-post0-muted hover:bg-post0-fill-strong hover:text-post0-ink'
                   )}
                   onClick={() => setAuth(m)}
                 >
@@ -374,7 +399,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
           </div>
         )}
         <div className="flex flex-col gap-[8px]">
-          <div className="text-[12px] text-customColor18 font-[500]">
+          <div className="text-[12px] text-post0-muted font-[500]">
             {hint}
             {(auth === 'oauth' || remote) &&
               ` ${t(
@@ -382,7 +407,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
                 'Your agent will open a browser window to sign in to Post0.'
               )}`}
           </div>
-          <pre className="bg-newBgColorInner border border-newBorder rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5]">
+          <pre className="bg-post0-canvas border border-post0-line rounded-[8px] p-[12px] text-[12px] whitespace-pre-wrap break-all overflow-x-auto leading-[1.5]">
             {maskedConfig}
           </pre>
           <div className="flex gap-[8px]">
@@ -390,7 +415,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
               <button
                 type="button"
                 onClick={() => setRevealed(!revealed)}
-                className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+                className="cursor-pointer px-[16px] h-[36px] mobile:h-[40px] bg-white border border-post0-line text-post0-ink hover:bg-post0-hover transition-colors rounded-full text-[13px] font-[600] flex items-center gap-[6px]"
               >
                 {revealed ? t('hide', 'Hide') : t('reveal', 'Reveal')}
               </button>
@@ -405,10 +430,10 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
   return (
     <div className="flex flex-col gap-[24px] flex-1 min-w-0">
       <div className="flex gap-[4px] flex-col text-center">
-        <div className="text-[24px] font-semibold">
-          {t('connect_your_ai_agent', 'Connect Your AI Agent')}
+        <div className="text-[24px] font-[700] tracking-[-0.025em] text-post0-ink">
+          {t('connect_your_ai_agent', 'Connect your AI agent')}
         </div>
-        <div className="text-[14px] text-customColor18">
+        <div className="text-[14px] text-post0-muted">
           {t(
             'connect_agent_description',
             'Pick the agent you use and let it create and schedule posts for you'
@@ -424,12 +449,10 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
                 key={item}
                 type="button"
                 className={clsx(
-                  'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors flex items-center gap-[8px]',
+                  'cursor-pointer px-[14px] h-[36px] mobile:h-[40px] text-[13px] font-[600] rounded-full transition-colors flex items-center gap-[8px]',
                   tab === item
-                    ? 'bg-btnPrimary text-white'
-                    : item === apiTab
-                    ? 'bg-btnSimple text-[#a78bfa] hover:bg-boxHover hover:text-[#c4b5fd]'
-                    : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                    ? 'bg-post0-ink text-white'
+                    : 'bg-post0-fill text-post0-muted hover:bg-post0-fill-strong hover:text-post0-ink'
                 )}
                 onClick={() => setTab(item)}
               >
@@ -445,10 +468,10 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
                   key={item}
                   type="button"
                   className={clsx(
-                    'cursor-pointer px-[12px] h-[32px] text-[12px] font-[500] rounded-[8px] transition-colors flex items-center gap-[6px]',
+                    'cursor-pointer px-[12px] h-[32px] mobile:h-[40px] text-[12px] font-[600] rounded-full transition-colors flex items-center gap-[6px]',
                     otherAgent === item
-                      ? 'bg-btnPrimary text-white'
-                      : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+                      ? 'bg-post0-ink text-white'
+                      : 'bg-post0-fill text-post0-muted hover:bg-post0-fill-strong hover:text-post0-ink'
                   )}
                   onClick={() => setOtherAgent(item)}
                 >
@@ -462,7 +485,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
           {agent === apiTab ? apiSection : mcpSection}
         </div>
       ) : (
-        <div className="bg-newTableHeader rounded-[8px] p-[16px] text-[14px] text-customColor18 text-center w-full max-w-[860px] mx-auto">
+        <div className="bg-post0-fill rounded-[12px] p-[16px] text-[14px] text-post0-muted text-center w-full max-w-[860px] mx-auto">
           {t(
             'agent_access_unavailable',
             'Agent access is not available for your current plan or role. You can set it up later under Settings > Agents / Dev.'
@@ -474,7 +497,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
       <div className="flex justify-between items-center gap-[12px] pt-[8px] mt-auto w-full max-w-[1100px] mx-auto mobile:flex-wrap">
         <button
           onClick={onBack}
-          className="group flex items-center gap-[8px] bg-transparent font-[600] px-[16px] h-[44px] rounded-full text-[15px] transition-colors hover:bg-post0-hover"
+          className="group flex items-center gap-[8px] bg-transparent text-post0-ink font-[600] px-[16px] h-[44px] mobile:h-[48px] rounded-full text-[15px] transition-colors hover:bg-post0-hover"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -493,7 +516,7 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
           </svg>
           {t('back', 'Back')}
         </button>
-        <div className="text-[13px] text-customColor18 text-center mobile:order-first mobile:w-full">
+        <div className="text-[13px] text-post0-muted text-center mobile:order-first mobile:w-full">
           {t(
             'agent_settings_later',
             'More agents and full instructions are available under Settings > Agents / Dev'
@@ -501,24 +524,9 @@ const OnboardingStep2: FC<{ onBack: () => void; onNext: () => void }> = ({
         </div>
         <button
           onClick={onNext}
-          className="group flex items-center gap-[10px] bg-black text-white font-[600] px-[24px] h-[44px] rounded-full text-[15px] transition-colors hover:bg-post0-ink"
+          className="flex items-center bg-post0-ink text-white font-[600] px-[24px] h-[44px] mobile:h-[48px] rounded-full text-[15px] transition-opacity hover:opacity-90"
         >
-          {t('continue_skip', 'Continue / Skip')}
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="group-hover:translate-x-1 transition-transform"
-          >
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
+          {t('done', 'Done')}
         </button>
       </div>
     </div>

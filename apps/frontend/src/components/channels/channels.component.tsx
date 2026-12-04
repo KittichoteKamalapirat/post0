@@ -18,13 +18,17 @@ import {
 import { useRefreshChannel } from '@post0/frontend/components/launches/launches.component';
 import { Menu } from '@post0/frontend/components/launches/menu/menu';
 import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
-import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import {
+  getProviderSettingsMeta,
+  platformName,
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
 import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
 import {
   SectionLabel,
+  SettingsCard,
   Switch,
 } from '@post0/frontend/components/design/primitives';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -116,7 +120,7 @@ const ChannelRow: FC<{
       }
       toaster.show(
         integration.disabled
-          ? t('channel_enabled', 'Channel Enabled')
+          ? t('channel_resumed', 'Channel resumed')
           : t('channel_paused', 'Channel paused'),
         'success'
       );
@@ -175,7 +179,7 @@ const ChannelRow: FC<{
           {integration.name}
         </div>
         <div className="text-[12px] text-post0-muted truncate">
-          {platform?.name || integration.identifier}
+          {platform?.name || platformName(integration.identifier)}
           {!!integration.display && ` · @${integration.display}`}
         </div>
       </div>
@@ -188,7 +192,7 @@ const ChannelRow: FC<{
           <button
             type="button"
             onClick={health.onAction}
-            className="font-[600] underline underline-offset-2 shrink-0"
+            className="font-[600] underline underline-offset-2 shrink-0 mobile:py-[10px] mobile:-my-[10px]"
           >
             {health.action}
           </button>
@@ -249,6 +253,9 @@ export const ChannelsComponent = () => {
   );
   const connected = new Set(sorted.map((p: any) => p.identifier));
   const social = platforms?.social || [];
+  // the platforms with no channel yet; once every one is connected the
+  // "Add a channel" section has nothing to show
+  const addable = social.filter((p) => !connected.has(p.identifier));
   const enabled = sorted.filter((p: any) => !p.disabled).length;
   const canEnable = (user?.totalChannels || 0) > enabled;
 
@@ -262,12 +269,17 @@ export const ChannelsComponent = () => {
 
   return (
     <CalendarWeekProvider integrations={sorted}>
-      <div className="flex-1 min-w-0 max-w-[1000px] flex flex-col gap-[28px] pt-[4px] pb-[40px]">
+      <div className="flex-1 min-w-0 flex flex-col gap-[28px] pt-[4px] pb-[40px]">
         <p className="text-[14px] text-post0-muted -mt-[8px]">
-          {t(
-            'channels_intro',
-            'Where your posts go. Pause a channel to stop posting without disconnecting it.'
-          )}
+          {sorted.length
+            ? t(
+                'channels_intro',
+                'Where your posts go. Pause a channel to stop posting without disconnecting it.'
+              )
+            : t(
+                'channels_intro_empty',
+                'Where your posts go. Connect a channel to start posting.'
+              )}
         </p>
         {!!sorted.length && (
           <section className="flex flex-col gap-[10px]">
@@ -285,13 +297,13 @@ export const ChannelsComponent = () => {
                 <button
                   type="button"
                   onClick={addAccount}
-                  className="font-[600] text-post0-ink hover:underline"
+                  className="font-[600] text-post0-ink hover:underline mobile:py-[11px] mobile:-my-[11px]"
                 >
                   + {t('add_account', 'Add an account')}
                 </button>
               </span>
             </div>
-            <div className="bg-white border border-post0-line rounded-[20px] divide-y divide-post0-hair">
+            <SettingsCard>
               {sorted.map((integration: any) => (
                 <ChannelRow
                   key={integration.id}
@@ -303,10 +315,10 @@ export const ChannelsComponent = () => {
                   mutate={mutate}
                 />
               ))}
-            </div>
+            </SettingsCard>
           </section>
         )}
-        {!!platforms && (
+        {!!platforms && !!addable.length && (
           <section className="flex flex-col gap-[10px]">
             <div className="flex items-baseline justify-between gap-[12px] px-[4px]">
               <SectionLabel>{t('add_a_channel', 'Add a channel')}</SectionLabel>
@@ -327,7 +339,7 @@ export const ChannelsComponent = () => {
               invite={false}
               update={mutate}
               article={[]}
-              social={social.filter((p) => !connected.has(p.identifier)) as any}
+              social={addable as any}
             />
           </section>
         )}

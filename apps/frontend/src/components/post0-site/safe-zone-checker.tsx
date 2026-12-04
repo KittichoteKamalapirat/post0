@@ -5,6 +5,10 @@ import {
   POST0_SAFE_ZONES,
   POST0_SHARED_SAFE_ZONE,
 } from '@post0/frontend/components/post0-site/post0-video-specs';
+import {
+  Post0DropPrompt,
+  Post0DropZone,
+} from '@post0/frontend/components/post0-site/post0-drop-zone';
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
@@ -79,7 +83,6 @@ export const SafeZoneChecker = () => {
   const [viewId, setViewId] = useState('all');
   const [media, setMedia] = useState<Media | null>(null);
   const [error, setError] = useState('');
-  const [dragging, setDragging] = useState(false);
 
   const view = VIEWS.find((item) => item.id === viewId) || VIEWS[0];
   const { top, bottom, left, right } = view.margins;
@@ -127,20 +130,12 @@ export const SafeZoneChecker = () => {
       </div>
 
       <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,320px)_1fr]">
-        <label
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            onFile(event.dataTransfer.files?.[0]);
-          }}
-          className={`relative mx-auto block aspect-[9/16] w-full max-w-[320px] cursor-pointer overflow-hidden rounded-[16px] border-2 focus-within:ring-2 focus-within:ring-[#151515] focus-within:ring-offset-2 ${
-            dragging ? 'border-[#151515]' : 'border-[#d9d4ca]'
-          } bg-[#2a2723]`}
+        <Post0DropZone
+          accept="image/*,video/*"
+          onFile={onFile}
+          className="relative mx-auto block aspect-[9/16] w-full max-w-[320px] cursor-pointer overflow-hidden rounded-[16px] border-2 bg-[#2a2723] focus-within:ring-2 focus-within:ring-[#151515] focus-within:ring-offset-2"
+          draggingClassName="border-[#151515]"
+          idleClassName="border-[#d9d4ca]"
         >
           {media?.kind === 'image' && (
             <img
@@ -159,9 +154,19 @@ export const SafeZoneChecker = () => {
               playsInline
             />
           )}
+          {/* The prompt sits inside the dashed safe box, so it stays in the
+              area that is never covered */}
           {!media && (
-            <span className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm font-semibold text-white">
-              Drop a frame or video here, or tap to choose one
+            <span
+              className="absolute flex items-center justify-center p-4"
+              style={{
+                top: percent(top, HEIGHT),
+                bottom: percent(bottom, HEIGHT),
+                left: percent(left, WIDTH),
+                right: percent(right, WIDTH),
+              }}
+            >
+              <Post0DropPrompt title="Drop a frame or video here" onDark />
             </span>
           )}
 
@@ -198,16 +203,7 @@ export const SafeZoneChecker = () => {
               right: percent(right, WIDTH),
             }}
           />
-          <input
-            type="file"
-            accept="image/*,video/*"
-            className="sr-only"
-            onChange={(event) => {
-              onFile(event.target.files?.[0]);
-              event.target.value = '';
-            }}
-          />
-        </label>
+        </Post0DropZone>
 
         <div>
           <h3 className="text-xl font-semibold text-[#151515]">
@@ -254,7 +250,7 @@ export const SafeZoneChecker = () => {
           <button
             type="button"
             onClick={() => downloadTemplate(view)}
-            className="mt-6 rounded-[8px] bg-[#151515] px-5 py-3 text-sm font-semibold text-white hover:bg-[#2a2723]"
+            className="mt-6 inline-flex min-h-[46px] items-center rounded-full bg-post0-ink px-6 py-2 text-center text-sm font-semibold text-white hover:opacity-90"
           >
             Download {view.name === 'All three' ? 'shared' : view.name} overlay
             (PNG, 1080×1920)

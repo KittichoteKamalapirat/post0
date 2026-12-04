@@ -23,15 +23,23 @@ import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
-import { capitalize } from 'lodash';
 import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
 import { CopilotPopup } from '@copilotkit/react-ui';
+import { useClickOutside } from '@mantine/hooks';
+import {
+  MoreIcon,
+  SparkleIcon,
+} from '@post0/frontend/components/ui/icons';
 import { DummyCodeComponent } from '@post0/frontend/components/new-launch/dummy.code.component';
 import { CreationMethodBadge } from '@post0/frontend/components/launches/creation.method.badge';
+import { useCalendarLabel } from '@post0/frontend/components/layout/top.menu';
 import { useShortlinkPreference } from '@post0/frontend/components/settings/shortlink-preference.component';
 import dayjs from 'dayjs';
 import { Button } from '@post0/react/form/button';
-import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import {
+  getProviderSettingsMeta,
+  platformName,
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import { deriveFollowUpPolicy } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 import {
   CaptionStep,
@@ -60,6 +68,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const { data: shortlinkPreferenceData } = useShortlinkPreference();
 
   const { addEditSets, mutate, customClose, dummy } = props;
+  const calendarLabel = useCalendarLabel();
   // a new post starts from "What are you posting?"
   const [started, setStarted] = useState(() => {
     const first = useLaunchStore.getState().global[0];
@@ -72,7 +81,17 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     );
   });
   const [postNow, setPostNow] = useState(false);
-  const [agentOpen, setAgentOpen] = useState(false);
+  // the assistant opens by remounting its popup, run is part of the key
+  const [assistant, setAssistant] = useState({ open: false, run: 0 });
+  const openAssistant = useCallback(
+    () => setAssistant((a) => ({ open: true, run: a.run + 1 })),
+    []
+  );
+  // phones keep the secondary actions in a menu
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useClickOutside(() => setMenuOpen(false));
+  // the checks only turn red once the person tried to schedule
+  const [attempted, setAttempted] = useState(false);
 
   const {
     selectedIntegrations,
@@ -150,7 +169,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           );
 
           return {
-            name: capitalize(integration.identifier.split('-')[0]),
+            name: platformName(integration.identifier),
             comments:
               getProviderSettingsMeta(provider?.component)?.comments ?? true,
           };
@@ -204,11 +223,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
     if (
       await deleteDialog(
-        t(
-          'are_you_sure_you_want_to_close_this_modal_all_data_will_be_lost',
-          'Are you sure you want to close this modal? (all data will be lost)'
-        ),
-        t('yes_close_it', 'Yes, close it!')
+        t('discard_changes_text', "Anything you haven't saved will be lost."),
+        t('discard', 'Discard'),
+        t('discard_post_title', 'Discard this post?'),
+        t('keep_editing', 'Keep editing'),
+        true
       )
     ) {
       if (customClose) {
@@ -291,10 +310,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     if (
       !(await deleteDialog(
         t(
-          'are_you_sure_you_want_to_delete_post',
-          'Are you sure you want to delete this post?'
+          'delete_post_text',
+          "This removes the post from Post0. It can't be undone."
         ),
-        t('yes_delete_it', 'Yes, delete it!')
+        undefined,
+        t('delete_post_title', 'Delete this post?'),
+        undefined,
+        true
       ))
     ) {
       setLoading(false);
@@ -310,6 +332,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
   const schedule = useCallback(
     (type: 'draft' | 'now' | 'schedule' | 'update') => async () => {
+      if (type !== 'draft') {
+        setAttempted(true);
+      }
       let republish = false;
       // the channels saved as another type, the rest are saved as `type`
       const saveAs: Record<string, 'draft' | 'schedule' | 'update'> = {};
@@ -595,7 +620,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           if (result && result !== true) {
             const item = integrationById(post.id)?.integration;
             toaster.show(
-              `${capitalize((item?.identifier || '').split('-')[0])} (${
+              `${platformName(item?.identifier || '')} (${
                 item?.name || ''
               }): ${result}`,
               'warning'
@@ -637,7 +662,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
         for (const item of notEnoughChars) {
           toaster.show(
-            `${capitalize(item.identifier.split('-')[0])} (${item.name}):` +
+            `${platformName(item.identifier)} (${item.name}):` +
               ' ' +
               t(
                 'post_needs_content_or_image',
@@ -658,7 +683,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         for (const item of notDrafts) {
           if (item.valid === false) {
             toaster.show(
-              `${capitalize(item.identifier.split('-')[0])} (${item.name}): ${
+              `${platformName(item.identifier)} (${item.name}): ${
                 item.settingsError ||
                 t('please_fix_your_settings', 'Please fix your settings')
               }`,
@@ -671,7 +696,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
           if (item.errors !== true) {
             toaster.show(
-              `${capitalize(item.identifier.split('-')[0])} (${item.name}): ${
+              `${platformName(item.identifier)} (${item.name}): ${
                 item.errors
               }`,
               'warning'
@@ -846,6 +871,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
   const title = dummy
     ? t('create_output', 'Create output')
+    : addEditSets
+    ? props.set
+      ? t('edit_set', 'Edit set')
+      : t('new_set', 'New set')
     : existingData?.integration
     ? t('edit_post', 'Edit post')
     : t('new_post', 'New post');
@@ -882,12 +911,18 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         <button
           type="button"
           onClick={askClose}
-          className="flex items-center gap-[6px] text-post0-muted hover:text-post0-ink"
+          aria-label={t('back', 'Back')}
+          className="flex items-center gap-[6px] text-post0-muted hover:text-post0-ink mobile:w-[40px] mobile:h-[40px] mobile:-ms-[10px] mobile:justify-center"
         >
-          ←<span className="mobile:hidden">{t('calendar', 'Calendar')}</span>
+          ←
+          <span className="mobile:hidden">
+            {addEditSets ? t('settings', 'Settings') : calendarLabel}
+          </span>
         </button>
         <span className="text-post0-hair-strong mobile:hidden">/</span>
-        <h2 className="text-[15px] font-[600] truncate min-w-0">{title}</h2>
+        <h2 className="text-[15px] font-[600] truncate min-w-0 mobile:text-[16px] mobile:-ms-[4px]">
+          {title}
+        </h2>
         <CreationMethodBadge
           creationMethod={existingData?.posts?.[0]?.creationMethod}
           size="sm"
@@ -895,12 +930,21 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         <div className="flex-1" />
         {started && (
           <div className="shrink-0 flex items-center gap-[8px] whitespace-nowrap mobile:gap-[4px]">
+            {/* the floating assistant button is hidden on phones */}
+            <button
+              type="button"
+              onClick={openAssistant}
+              aria-label={t('post0_assistant_title', 'Post0 assistant')}
+              className="hidden mobile:flex w-[40px] h-[40px] items-center justify-center rounded-full text-post0-ink"
+            >
+              <SparkleIcon size={20} />
+            </button>
             {existingData?.integration && (
               <button
                 type="button"
                 onClick={deletePost}
                 disabled={loading}
-                className="h-[36px] px-[12px] text-[13px] font-[600] text-post0-accent mobile:px-[6px]"
+                className="h-[36px] px-[12px] text-[13px] font-[600] text-post0-accent mobile:hidden"
               >
                 {t('delete', 'Delete')}
               </button>
@@ -910,10 +954,53 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 type="button"
                 disabled={disabled}
                 onClick={schedule('draft')}
-                className="h-[36px] px-[16px] rounded-full bg-white border border-post0-line text-[13px] font-[600] disabled:opacity-50 disabled:cursor-not-allowed mobile:h-[34px] mobile:px-[8px] mobile:text-[13px] mobile:border-0 mobile:bg-transparent"
+                className="h-[36px] px-[16px] rounded-full bg-white border border-post0-line text-[13px] font-[600] disabled:opacity-50 disabled:cursor-not-allowed mobile:hidden"
               >
                 {t('save_draft', 'Save draft')}
               </button>
+            )}
+            {((!addEditSets && !dummy) || existingData?.integration) && (
+              <div ref={menuRef} className="relative hidden mobile:block">
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  aria-label={t('more_actions', 'More actions')}
+                  aria-expanded={menuOpen}
+                  className="w-[40px] h-[40px] flex items-center justify-center rounded-full text-post0-ink"
+                >
+                  <MoreIcon />
+                </button>
+                {menuOpen && (
+                  <div className="absolute end-0 top-[44px] z-[460] w-[200px] p-[6px] rounded-[12px] bg-white border border-post0-line shadow-[0_8px_28px_rgba(36,43,46,0.14)] flex flex-col">
+                    {!addEditSets && !dummy && (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          schedule('draft')();
+                        }}
+                        className="h-[44px] px-[12px] rounded-[8px] text-start text-[14px] font-[500] hover:bg-post0-hover disabled:opacity-50"
+                      >
+                        {t('save_draft', 'Save draft')}
+                      </button>
+                    )}
+                    {existingData?.integration && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          deletePost();
+                        }}
+                        className="h-[44px] px-[12px] rounded-[8px] text-start text-[14px] font-[500] text-post0-accent hover:bg-post0-hover disabled:opacity-50"
+                      >
+                        {t('delete', 'Delete')}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
             <button
               type="button"
@@ -948,7 +1035,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                     loading && 'invisible'
                   )}
                 >
-                  {left} {t('left', 'left')}
+                  {left} {t('to_fix', 'to fix')}
                 </span>
               )}
             </button>
@@ -978,7 +1065,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               <CaptionStep n={3} globalFollowUpPolicy={globalFollowUpPolicy} />
               <ChannelsStep n={4} globalFollowUpPolicy={globalFollowUpPolicy} />
               <WhenStep
-                n={5}
+                n={selectedIntegrations.length ? 5 : 4}
                 date={pickerDate}
                 setDate={setPickerDate}
                 now={postNow}
@@ -987,14 +1074,16 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 showNow={!dummy && !addEditSets}
               />
             </div>
-            <ComposerRail checks={checks} />
+            <ComposerRail checks={checks} attempted={attempted} />
           </div>
         </div>
       ) : (
         <PostStart
           onStart={(agent) => {
             setStarted(true);
-            setAgentOpen(!!agent);
+            if (agent) {
+              openAssistant();
+            }
           }}
         />
       )}
@@ -1002,9 +1091,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         <ShowAllProviders ref={ref} />
       </div>
       <CopilotPopup
-        key={agentOpen ? 'agent-open' : 'agent'}
-        defaultOpen={agentOpen}
-        className="mobile:!z-[460] mobile:!bottom-[112px]"
+        key={`assistant-${assistant.run}`}
+        defaultOpen={assistant.open}
+        className="post0-assistant mobile:!z-[460]"
         hitEscapeToClose={false}
         clickOutsideToClose={true}
         instructions={`
@@ -1018,11 +1107,16 @@ Here are the things you can do:
 Post content can be added using the addPostContentFor{num} function.
 After using the addPostFor{num} it will create a new addPostContentFor{num+ 1} function.
 `}
+        icons={{ openIcon: <SparkleIcon size={24} /> }}
         labels={{
-          title: t('your_assistant', 'Your Assistant'),
+          title: t('post0_assistant_title', 'Post0 assistant'),
           initial: t(
-            'assistant_initial_message',
-            'Hi! I can help you to refine your social media posts.'
+            'post0_assistant_intro',
+            "Tell me what this post is about and I'll draft a caption."
+          ),
+          placeholder: t(
+            'post0_assistant_placeholder',
+            'Ask for a caption, hashtags or a rewrite'
           ),
         }}
       />

@@ -271,6 +271,13 @@ export const CaptionHashtagGenerator = () => {
         </div>
       </div>
 
+      {!cleanTopic && (
+        <p className="rounded-[8px] border border-dashed border-[#d9d4ca] px-5 py-4 text-sm text-[#78716c]">
+          Add what your video is about and caption hooks and hashtags show up
+          here.
+        </p>
+      )}
+
       {cleanTopic && (
         <div className="grid gap-6 md:grid-cols-2">
           <div>
@@ -336,7 +343,7 @@ export const CaptionHashtagGenerator = () => {
             type="button"
             onClick={copy}
             disabled={!caption}
-            className="rounded-[6px] bg-[#151515] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2a2723] disabled:opacity-40"
+            className="inline-flex h-10 items-center rounded-full border border-[#151515] bg-[#151515] px-5 text-sm font-semibold text-white hover:bg-[#2a2723] disabled:border-[#d9d4ca] disabled:bg-white disabled:text-[#a8a29e] disabled:hover:bg-white"
           >
             {copied ? 'Copied' : 'Copy caption'}
           </button>
@@ -346,7 +353,7 @@ export const CaptionHashtagGenerator = () => {
           value={caption}
           onChange={(event) => setCaption(event.target.value)}
           rows={7}
-          placeholder="Type or paste a caption, or pick a hook above."
+          placeholder="Type or paste a caption. Add a topic above to get hook ideas."
           className="mt-2 w-full rounded-[6px] border border-[#d9d4ca] bg-white px-4 py-3 leading-7 text-[#151515] outline-none focus:border-[#151515]"
         />
         <ul className="mt-4 grid gap-3 md:grid-cols-2">
@@ -361,12 +368,12 @@ export const CaptionHashtagGenerator = () => {
                     : 'border-[#e5dfd5] bg-white'
                 }`}
               >
-                <div className="flex items-baseline justify-between gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="text-sm font-semibold text-[#151515]">
                     {row.label}
                   </span>
                   <span
-                    className={`text-sm ${
+                    className={`whitespace-nowrap text-sm ${
                       over ? 'font-semibold text-[#7f1d1d]' : 'text-[#625f58]'
                     }`}
                   >

@@ -31,6 +31,9 @@ const WalletProvider = dynamic(
     loading: () => <WalletUiProvider />,
   }
 );
+// The name every new organization gets when none is given, as the backend uses
+// for sign-ups from the iPhone app.
+const DEFAULT_WORKSPACE_NAME = 'My workspace';
 type Inputs = {
   email: string;
   password: string;
@@ -109,7 +112,19 @@ export function RegisterAfter({
     return !!token && !!provider;
   }, [token, provider]);
   const resolver = useMemo(() => {
-    return classValidatorResolver(CreateOrgUserDto);
+    const validate = classValidatorResolver(CreateOrgUserDto);
+    // The workspace name is optional here, but the API wants one, so a blank
+    // field is checked (and sent) as the default name.
+    const resolve: typeof validate = (values, context, options) =>
+      validate(
+        {
+          ...values,
+          company: values.company?.trim() || DEFAULT_WORKSPACE_NAME,
+        },
+        context,
+        options
+      );
+    return resolve;
   }, []);
   const form = useForm<Inputs>({
     resolver,
@@ -125,6 +140,7 @@ export function RegisterAfter({
       method: 'POST',
       body: JSON.stringify({
         ...data,
+        company: data.company?.trim() || DEFAULT_WORKSPACE_NAME,
         datafast_visitor_id,
         attribution: getAttribution(),
       }),
@@ -200,7 +216,6 @@ export function RegisterAfter({
                       translationKey="label_email"
                       {...form.register('email')}
                       type="email"
-                      placeholder={t('email_address', 'Email Address')}
                     />
                     <Input
                       label="Password"
@@ -208,17 +223,16 @@ export function RegisterAfter({
                       {...form.register('password')}
                       autoComplete="off"
                       type="password"
-                      placeholder={t('label_password', 'Password')}
                     />
                   </>
                 )}
                 <Input
-                  label="Company"
-                  translationKey="label_company"
+                  label="Workspace name (optional)"
+                  translationKey="workspace_name_optional"
                   {...form.register('company')}
                   autoComplete="off"
                   type="text"
-                  placeholder={t('label_company', 'Company')}
+                  placeholder={t('my_workspace', DEFAULT_WORKSPACE_NAME)}
                 />
               </div>
               <div className="text-[12px] text-post0-muted">
@@ -254,17 +268,17 @@ export function RegisterAfter({
                     className="flex-1 rounded-full !h-[46px]"
                     loading={loading}
                   >
-                    {t('create_account', 'Create Account')}
+                    {t('create_account', 'Create account')}
                   </Button>
                 </div>
-                <p className="mt-[16px] text-[13px] text-post0-muted">
-                  {t('already_have_an_account', 'Already Have An Account?')}
+                <p className="mt-[8px] flex items-center justify-center text-[13px] text-post0-muted">
+                  {t('already_have_an_account', 'Already have an account?')}
                   &nbsp;
                   <Link
                     href="/auth/login"
-                    className="font-[600] text-post0-ink"
+                    className="inline-flex min-h-[44px] items-center font-[600] text-post0-ink"
                   >
-                    {t('sign_in', 'Sign In')}
+                    {t('sign_in_1', 'Sign in')}
                   </Link>
                 </p>
               </div>

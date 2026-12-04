@@ -4,6 +4,8 @@ import {
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
+  post0PrimaryButton,
+  post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
   POST0_CORE_PLATFORMS,
@@ -74,42 +76,44 @@ export default function Post0PricingPage() {
           </p>
 
           <div className="mt-12 grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-            <article className="rounded-[8px] border border-[#e5dfd5] bg-white p-8 shadow-sm">
+            <article className="flex flex-col rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm sm:p-8">
               <h2 className="text-2xl font-bold">Free</h2>
               <p className="mt-2 text-4xl font-bold">$0</p>
               <p className="mt-2 text-[#625f58]">
                 Try the whole flow on one real video.
               </p>
-              <ul className="mt-6 space-y-3 text-[#3f3b35]">
+              <ul className="mb-8 mt-6 space-y-3 text-[#3f3b35]">
                 {freeFeatures.map((feature) => (
                   <li key={feature} className="flex gap-3">
-                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#18b66a]" />
+                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#151515]" />
                     {feature}
                   </li>
                 ))}
               </ul>
               <Link
                 href="/auth/login"
-                className="mt-8 inline-flex w-full items-center justify-center rounded-[6px] border border-[#d9d4ca] bg-white px-6 py-3 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#f4f1ea]"
+                className={`${post0SecondaryButton} mt-auto w-full`}
               >
                 Start free
               </Link>
             </article>
 
-            <article className="rounded-[8px] border border-[#151515] bg-white p-8 shadow-sm">
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="text-2xl font-bold">Post0 Pro</h2>
+            <article className="rounded-[8px] border border-[#151515] bg-white p-6 shadow-sm sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <h2 className="whitespace-nowrap text-2xl font-bold">
+                  Post0 Pro
+                </h2>
                 {!appLive && (
-                  <span className="rounded-full bg-[#f4f1ea] px-3 py-1 text-xs font-semibold text-[#5b554c]">
+                  <span className="whitespace-nowrap rounded-full bg-[#f4f1ea] px-3 py-1 text-xs font-semibold text-[#5b554c]">
                     Coming with the iPhone app
                   </span>
                 )}
               </div>
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <div className="mt-6 grid divide-y divide-[#e5dfd5] border-y border-[#e5dfd5] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                 {POST0_PRO_PLANS.map((plan) => (
                   <div
                     key={plan.id}
-                    className="rounded-[6px] border border-[#e5dfd5] bg-[#fbfaf7] p-4"
+                    className="py-4 sm:px-5 sm:py-5 sm:first:ps-0 sm:last:pe-0"
                   >
                     <p className="text-sm font-semibold text-[#78716c]">
                       {plan.label}
@@ -134,12 +138,19 @@ export default function Post0PricingPage() {
                   </li>
                 ))}
               </ul>
-              {appLive && (
+              {appLive ? (
                 <a
                   href={POST0_SITE.appStoreUrl!}
-                  className="mt-8 inline-flex w-full items-center justify-center rounded-[6px] bg-[#151515] px-6 py-3 text-sm font-semibold text-white hover:opacity-90"
+                  className={`${post0PrimaryButton} mt-8 w-full`}
                 >
                   Get Post0 on the App Store
+                </a>
+              ) : (
+                <a
+                  href={`mailto:${POST0_SITE.email}?subject=${encodeURIComponent('Tell me when Post0 Pro launches')}`}
+                  className={`${post0PrimaryButton} mt-8 w-full`}
+                >
+                  Email me when Pro launches
                 </a>
               )}
             </article>

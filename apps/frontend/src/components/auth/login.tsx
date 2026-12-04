@@ -101,7 +101,6 @@ export function Login() {
                   translationKey="label_email"
                   {...form.register('email')}
                   type="email"
-                  placeholder={t('email_address', 'Email Address')}
                 />
                 <Input
                   label="Password"
@@ -109,7 +108,6 @@ export function Login() {
                   {...form.register('password')}
                   autoComplete="off"
                   type="password"
-                  placeholder={t('label_password', 'Password')}
                 />
               </div>
               {notActivated && (
@@ -138,16 +136,19 @@ export function Login() {
                     {t('sign_in_1', 'Sign in')}
                   </Button>
                 </div>
-                <p className="mt-[16px] text-[13px] text-post0-muted">
+                <p className="mt-[8px] flex items-center justify-center text-[13px] text-post0-muted">
                   {t('new_here', 'New here?')}&nbsp;
-                  <Link href="/auth" className="font-[600] text-post0-ink">
+                  <Link
+                    href="/auth"
+                    className="inline-flex min-h-[44px] items-center font-[600] text-post0-ink"
+                  >
                     {t('create_an_account', 'Create an account')}
                   </Link>
                 </p>
-                <p className="mt-[8px] text-[13px]">
+                <p className="text-[13px]">
                   <Link
                     href="/auth/forgot"
-                    className="text-post0-muted hover:text-post0-ink"
+                    className="inline-flex min-h-[44px] items-center text-post0-muted hover:text-post0-ink"
                   >
                     {t('forgot_password', 'Forgot password')}
                   </Link>

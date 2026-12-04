@@ -8,30 +8,10 @@ import {
 } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import clsx from 'clsx';
-import { capitalize } from 'lodash';
+import { platformName } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { hasLinks } from '@post0/helpers/utils/strip.links';
 import { countLength } from '@post0/helpers/utils/count.length';
-
-const Valid: FC = () => {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-    >
-      <path
-        d="M6 7.33333L8 9.33333L14.6667 2.66667M10.6667 2H5.2C4.0799 2 3.51984 2 3.09202 2.21799C2.71569 2.40973 2.40973 2.71569 2.21799 3.09202C2 3.51984 2 4.07989 2 5.2V10.8C2 11.9201 2 12.4802 2.21799 12.908C2.40973 13.2843 2.71569 13.5903 3.09202 13.782C3.51984 14 4.07989 14 5.2 14H10.8C11.9201 14 12.4802 14 12.908 13.782C13.2843 13.5903 13.5903 13.2843 13.782 12.908C14 12.4802 14 11.9201 14 10.8V8"
-        stroke="#00EB75"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-};
 
 const Invalid: FC<{ className?: string }> = ({ className }) => {
   return (
@@ -189,26 +169,19 @@ export const InformationComponent: FC<{
   return (
     <div
       className={clsx(
-        'group rounded-[6px] gap-[4px] mobile:gap-[6px] h-[30px] px-[6px] mobile:px-0 flex justify-center items-center relative',
-        isValid
-          ? 'border border-newColColor mobile:border-0'
-          : 'bg-[#FF3F3F] mobile:bg-transparent',
+        'group rounded-[8px] gap-[4px] mobile:gap-[6px] h-[32px] px-[6px] mobile:px-0 flex justify-center items-center relative',
         !selectedIntegrations.length && 'mobile:hidden'
       )}
     >
-      {isValid ? (
-        <Valid />
-      ) : (
-        <Invalid className="text-white mobile:text-[#FF3F3F]" />
-      )}
+      {!isValid && <Invalid className="text-[#FF3F3F]" />}
 
       {!isGlobal && (
         <div
           className={clsx(
-            'text-[10px] mobile:text-[12px] font-[600] mobile:font-[500] flex justify-center items-center',
+            'text-[12px] font-[500] flex justify-center items-center',
             isValid
-              ? 'mobile:text-newTextColor/40'
-              : 'text-white mobile:text-[#FF3F3F]'
+              ? 'text-post0-muted'
+              : 'text-[#FF3F3F]'
           )}
         >
           {currentChars}/{totalAllowedChars}
@@ -217,10 +190,10 @@ export const InformationComponent: FC<{
       {isGlobal && globalDisplayLimit !== null && (
         <div
           className={clsx(
-            'text-[10px] mobile:text-[12px] font-[600] mobile:font-[500] flex justify-center items-center',
+            'text-[12px] font-[500] flex justify-center items-center',
             isValid
-              ? 'mobile:text-newTextColor/40'
-              : 'text-white mobile:text-[#FF3F3F]'
+              ? 'text-post0-muted'
+              : 'text-[#FF3F3F]'
           )}
         >
           {globalDisplayLimit.count}/{globalDisplayLimit.limit}
@@ -231,8 +204,8 @@ export const InformationComponent: FC<{
           className={clsx(
             'group-hover:rotate-180',
             isValid
-              ? 'mobile:text-newTextColor/40'
-              : 'text-white mobile:text-[#FF3F3F]'
+              ? 'text-post0-muted'
+              : 'text-[#FF3F3F]'
           )}
           xmlns="http://www.w3.org/2000/svg"
           width="16"
@@ -250,7 +223,7 @@ export const InformationComponent: FC<{
         <div
           className={clsx(
             'z-[300] hidden rounded-[12px] bg-newBgColorInner group-hover:flex absolute end-0 bottom-[100%] mb-[5px] p-[12px] flex-col',
-            isValid ? 'border border-newColColor' : 'border border-[#FF3F3F]'
+            isValid ? 'border border-post0-line' : 'border border-[#FF3F3F]'
           )}
         >
           {!isPicture && !totalChars && (
@@ -286,7 +259,7 @@ export const InformationComponent: FC<{
                     )}
                   >
                     {p.integration.name} (
-                    {capitalize(p.integration.identifier.split('-')[0])}):
+                    {platformName(p.integration.identifier)}):
                   </div>
                   <div
                     className={clsx(

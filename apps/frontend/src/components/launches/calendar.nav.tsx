@@ -2,12 +2,10 @@
 
 import { FC, ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import useSWR from 'swr';
-import { useFetch } from '@post0/helpers/utils/custom.fetch';
-import { expandPostsList } from '@post0/helpers/utils/posts.list.minify';
 import {
   ListStateFilter,
   useCalendar,
+  usePostsListHead,
 } from '@post0/frontend/components/launches/calendar.context';
 import { NewPost } from '@post0/frontend/components/launches/new.post';
 import { useAddProvider } from '@post0/frontend/components/launches/add.provider.component';
@@ -20,21 +18,6 @@ import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { GeneratorComponent } from '@post0/frontend/components/launches/generator/generator';
-
-// how many posts a list holds, from the first page of that list
-const useListTotal = (state: ListStateFilter, customer: string | null) => {
-  const fetch = useFetch();
-  return useSWR(`posts-list-total-${state}-${customer || ''}`, async () => {
-    const params = new URLSearchParams({
-      page: '0',
-      limit: '1',
-      state,
-      customer: customer || '',
-    });
-    return expandPostsList(await (await fetch(`/posts/list?${params}`)).json())
-      .total as number;
-  });
-};
 
 const Glyph: FC<{ d: string }> = ({ d }) => (
   <svg viewBox="0 0 16 16" fill="none">
@@ -62,12 +45,12 @@ const SmartList: FC<{
   label: string;
 }> = ({ state, label }) => {
   const calendar = useCalendar();
-  const { data: total } = useListTotal(state, calendar.customer);
+  const { data } = usePostsListHead(state, calendar.customer);
   return (
     <ListRow
       icon={<Glyph d={glyphs[state]} />}
       label={label}
-      count={total}
+      count={data?.total}
       active={calendar.display === 'list' && calendar.listState === state}
       onClick={() => {
         calendar.setFilters({
@@ -106,11 +89,16 @@ export const CalendarNav: FC<{
   const thisWeek =
     calendar.display === 'week' &&
     calendar.startDate === weekStart.format('YYYY-MM-DD');
+  // what the week holds before the search and channel filters
+  const weekCount = Object.values(calendar.channelCounts).reduce(
+    (sum, count) => sum + count,
+    0
+  );
 
   return createPortal(
     <>
       {!!calendar.integrations.length && (
-        <div className="pb-[14px] flex gap-[8px]">
+        <div className="pb-[14px] flex gap-[8px] shrink-0">
           <NewPost />
           {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
         </div>
@@ -118,7 +106,7 @@ export const CalendarNav: FC<{
       <ListRow
         icon={<Glyph d={glyphs.week} />}
         label={t('this_week', 'This week')}
-        count={thisWeek ? calendar.posts.length : undefined}
+        count={thisWeek && !calendar.loading ? weekCount : undefined}
         active={thisWeek}
         onClick={() =>
           calendar.setFilters({
@@ -132,7 +120,7 @@ export const CalendarNav: FC<{
       <SmartList state="scheduled" label={t('upcoming', 'Upcoming')} />
       <SmartList state="draft" label={t('drafts', 'Drafts')} />
       <SmartList state="published" label={t('published', 'Published')} />
-      <div className="flex items-center gap-[4px] ps-[10px] pe-[4px] pt-[18px] pb-[6px]">
+      <div className="flex items-center gap-[4px] ps-[10px] pe-[4px] pt-[18px] pb-[6px] shrink-0">
         <SectionLabel className="flex-1">
           {t('channels', 'Channels')}
         </SectionLabel>
@@ -153,7 +141,10 @@ export const CalendarNav: FC<{
           <Glyph d="M6.7 9.3a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8M9.3 6.7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8" />
         </button>
       </div>
-      <div className="flex flex-col gap-[2px]">{children}</div>
+      {/* only the channels scroll: the lists above and Workspace below stay in place */}
+      <div className="flex flex-col gap-[2px] flex-1 min-h-[132px] overflow-y-auto [scrollbar-width:thin]">
+        {children}
+      </div>
       <ListRow
         icon={<Glyph d={glyphs.add} />}
         label={t('add_channel', 'Add Channel')}

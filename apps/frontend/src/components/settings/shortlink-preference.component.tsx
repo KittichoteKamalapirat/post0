@@ -69,16 +69,16 @@ const ShortlinkPreferenceComponent = () => {
 
   if (isLoading) {
     return (
-      <SettingsSection title={t('shortlink_settings', 'Shortlink Settings')}>
+      <SettingsSection title={t('shortlink_settings', 'Shortlink settings')}>
         <SettingsRow label={t('loading', 'Loading...')} />
       </SettingsSection>
     );
   }
 
   return (
-    <SettingsSection title={t('shortlink_settings', 'Shortlink Settings')}>
+    <SettingsSection title={t('shortlink_settings', 'Shortlink settings')}>
       <SettingsRow
-        label={t('shortlink_preference', 'Shortlink Preference')}
+        label={t('shortlink_preference', 'Shortlink preference')}
         description={t(
           'shortlink_preference_description',
           'Control how URLs in your posts are handled. Shortlinks provide click statistics.'
@@ -86,7 +86,7 @@ const ShortlinkPreferenceComponent = () => {
         stack
       >
         <SettingsSelect
-          label={t('shortlink_preference', 'Shortlink Preference')}
+          label={t('shortlink_preference', 'Shortlink preference')}
           value={localValue}
           onChange={handleChange}
         >

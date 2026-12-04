@@ -5,7 +5,10 @@ import {
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
+  post0PrimaryButton,
+  post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import {
   POST0_EXTRA_PLATFORMS,
   POST0_FAQ,
@@ -60,6 +63,43 @@ const otherPlatforms = POST0_EXTRA_PLATFORMS.filter(
   (platform) => !channels.some((channel) => channel.name === platform)
 );
 
+// Platform tiles for the card that groups the remaining channels.
+const otherPlatformIcons: Record<string, string> = {
+  LinkedIn: 'linkedin',
+  X: 'x',
+};
+
+// The week shown in the hero mockup. `day` is 0 for Monday.
+const mockupPosts = [
+  {
+    day: 0,
+    channel: 'TikTok',
+    identifier: 'tiktok',
+    title: 'Product tour',
+    time: 'Mon, 6:30 PM',
+    icon: '/post0/social/tiktok.svg',
+    cover: '/post0/week/cooking.jpg',
+  },
+  {
+    day: 3,
+    channel: 'Instagram',
+    identifier: 'instagram-standalone',
+    title: 'Launch carousel',
+    time: 'Thu, 9:00 AM',
+    icon: '/post0/social/instagram.svg',
+    cover: '/post0/week/skincare.jpg',
+  },
+  {
+    day: 4,
+    channel: 'YouTube',
+    identifier: 'youtube',
+    title: 'Scheduling demo',
+    time: 'Fri, 4:15 PM',
+    icon: '/post0/social/youtube.svg',
+    cover: '/post0/week/desk.jpg',
+  },
+];
+
 const features = [
   {
     title: 'Plan content in one calendar',
@@ -77,9 +117,9 @@ const features = [
       'Authorize connected social accounts through platform flows. Post0 does not ask for your social passwords.',
   },
   {
-    title: 'Keep data controls visible',
+    title: 'See the result on every channel',
     detail:
-      'Privacy, terms, support, and data deletion information are available from the public website.',
+      'Each channel reports back on its own, so you can fix the one that failed without reposting everywhere.',
   },
 ];
 
@@ -96,7 +136,7 @@ export default function Post0PublicHome() {
       <Post0SiteHeader />
 
       <section className="relative px-6 pb-20 pt-12 md:px-12 md:pb-28 md:pt-16">
-        <div className="absolute inset-x-0 top-0 h-80 bg-[linear-gradient(110deg,#fff7ed_0%,#f8fafc_42%,#ecfeff_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(110deg,#fff7ed_0%,#f8fafc_42%,#ecfeff_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000,transparent)] [mask-image:linear-gradient(to_bottom,#000,transparent)]" />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-[1.02fr_0.98fr]">
           <div>
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#ded8ce] bg-white px-3 py-2 text-sm font-medium text-[#5b554c] shadow-sm">
@@ -113,16 +153,10 @@ export default function Post0PublicHome() {
               upload the same clip three times.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/auth/login"
-                className="inline-flex items-center justify-center rounded-[6px] bg-[#151515] px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-              >
+              <Link href="/auth/login" className={post0PrimaryButton}>
                 Open Post0 app
               </Link>
-              <Link
-                href="/pricing"
-                className="inline-flex items-center justify-center rounded-[6px] border border-[#d9d4ca] bg-white px-6 py-3 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#f4f1ea]"
-              >
+              <Link href="/pricing" className={post0SecondaryButton}>
                 See pricing
               </Link>
             </div>
@@ -153,64 +187,64 @@ export default function Post0PublicHome() {
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-7 gap-2 text-center text-xs font-medium text-[#78716c]">
+                <div className="mt-4 grid grid-cols-7 gap-2">
                   {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(
-                    (day) => (
-                      <div key={day}>{day}</div>
-                    )
+                    (day, index) => {
+                      const post = mockupPosts.find(
+                        (item) => item.day === index
+                      );
+                      return (
+                        <div key={day} className="min-w-0">
+                          <p className="text-center text-xs font-medium text-[#78716c]">
+                            {day}
+                          </p>
+                          {post ? (
+                            <div className="relative mt-2 aspect-[3/4] overflow-hidden rounded-[6px] bg-[#f4f1ea]">
+                              <img
+                                src={post.cover}
+                                alt=""
+                                className="absolute inset-0 h-full w-full object-cover"
+                              />
+                              {/* Platform badges need room, so phones skip them */}
+                              <PlatformIcon
+                                identifier={post.identifier}
+                                size={20}
+                                className="absolute start-1 top-1 hidden sm:block"
+                                tileClassName="rounded-[4px] shadow-[0_0_0_1.5px_white]"
+                              />
+                            </div>
+                          ) : (
+                            <div className="mt-2 aspect-[3/4] rounded-[6px] border border-dashed border-[#d9d4ca]" />
+                          )}
+                        </div>
+                      );
+                    }
                   )}
-                </div>
-                <div className="mt-2 grid grid-cols-7 gap-2">
-                  {Array.from({ length: 14 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="flex aspect-square items-start justify-end rounded-[6px] border border-[#e5dfd5] bg-white p-1 text-[0.65rem] text-[#a8a29e]"
-                    >
-                      {index + 1}
-                    </div>
-                  ))}
                 </div>
 
                 <div className="mt-4 space-y-3">
-                  {[
-                    [
-                      'TikTok',
-                      'Product walkthrough',
-                      'Today, 6:30 PM',
-                      '/post0/social/tiktok.svg',
-                    ],
-                    [
-                      'Instagram',
-                      'Launch carousel',
-                      'Thu, 9:00 AM',
-                      '/post0/social/instagram.svg',
-                    ],
-                    [
-                      'YouTube',
-                      'Scheduling demo',
-                      'Fri, 4:15 PM',
-                      '/post0/social/youtube.svg',
-                    ],
-                  ].map(([channel, title, time, icon]) => (
+                  {mockupPosts.map((post) => (
                     <div
-                      key={title}
+                      key={post.title}
                       className="flex items-center gap-3 rounded-[6px] border border-[#e5dfd5] bg-white p-3"
                     >
-                      <Image
-                        src={icon}
-                        alt={`${channel} logo`}
-                        width={24}
-                        height={24}
-                        className="h-6 w-auto max-w-9"
-                      />
+                      <span className="flex w-[34px] shrink-0 justify-center">
+                        <Image
+                          src={post.icon}
+                          alt={`${post.channel} logo`}
+                          width={24}
+                          height={24}
+                          className="h-6 w-auto max-w-9"
+                        />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-[#151515]">
-                          {title}
+                          {post.title}
                         </p>
-                        <p className="text-xs text-[#78716c]">{channel}</p>
+                        <p className="text-xs text-[#78716c]">{post.channel}</p>
                       </div>
-                      <p className="text-right text-xs font-medium text-[#625f58]">
-                        {time}
+                      <p className="whitespace-nowrap text-right text-xs font-medium text-[#625f58]">
+                        {post.time}
                       </p>
                     </div>
                   ))}
@@ -255,10 +289,32 @@ export default function Post0PublicHome() {
                 </p>
               </article>
             ))}
+            <article className="rounded-[8px] border border-[#e5dfd5] bg-[#fbfaf7] p-6">
+              <div className="flex gap-2">
+                {otherPlatforms
+                  .filter((platform) => otherPlatformIcons[platform])
+                  .map((platform) => (
+                  <div
+                    key={platform}
+                    className="flex h-12 w-12 items-center justify-center rounded-[6px] bg-white shadow-sm ring-1 ring-[#e5dfd5]"
+                  >
+                    <PlatformIcon
+                      identifier={otherPlatformIcons[platform]}
+                      size={29}
+                      tileClassName="rounded-[4px]"
+                    />
+                  </div>
+                ))}
+              </div>
+              <h3 className="mt-5 text-xl font-semibold text-[#151515]">
+                {joinWithAnd(otherPlatforms)}
+              </h3>
+              <p className="mt-3 leading-7 text-[#625f58]">
+                The same video can go to these channels too, from the same
+                calendar.
+              </p>
+            </article>
           </div>
-          <p className="mt-6 text-[#625f58]">
-            The same video can also go to {joinWithAnd(otherPlatforms)}.
-          </p>
         </div>
       </section>
 

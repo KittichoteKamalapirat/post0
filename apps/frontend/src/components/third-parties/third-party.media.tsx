@@ -184,7 +184,7 @@ export const ThirdPartyMedia: FC<{
       <div className="relative group mobile:hidden">
         <div
           className={clsx(
-            'cursor-pointer h-[30px] rounded-[6px] justify-center items-center flex bg-newColColor px-[8px]'
+            'cursor-pointer h-[32px] rounded-[8px] justify-center items-center flex text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors px-[8px]'
           )}
           onClick={() => {
             modals.openModal({
@@ -216,7 +216,7 @@ export const ThirdPartyMedia: FC<{
                 />
               </svg>
             </div>
-            <div className="text-[10px] font-[600] iconBreak:hidden block">
+            <div className="text-[12px] font-[500] iconBreak:hidden block">
               {t('integrations', 'Integrations')}
             </div>
           </div>

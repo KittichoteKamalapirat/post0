@@ -14,7 +14,6 @@ import {
 import { CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
 import { Filters } from '@post0/frontend/components/launches/filters';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
-import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import clsx from 'clsx';
 import { useUser } from '../layout/user.context';
 import { Menu } from '@post0/frontend/components/launches/menu/menu';
@@ -23,7 +22,9 @@ import { Integration } from '@prisma/client';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
-import { Calendar } from './calendar';
+import { Calendar, CalendarEmpty } from './calendar';
+import { Skeleton } from '@post0/frontend/components/design/primitives';
+import { PlusIcon } from '@post0/frontend/components/ui/icons';
 import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
 import { HeaderNewPost } from '@post0/frontend/components/launches/new.post';
@@ -329,6 +330,13 @@ export const MenuComponent: FC<
         ref={drag}
         onClick={choose}
         role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            choose();
+          }
+        }}
         {...(needsFix
           ? {
               'data-tooltip-id': 'tooltip',
@@ -350,7 +358,7 @@ export const MenuComponent: FC<
             }
           : {})}
         className={clsx(
-          'flex-1 min-w-0 h-full flex items-center gap-[14px] cursor-pointer'
+          'flex-1 min-w-0 h-full flex items-center gap-[14px] cursor-pointer rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink'
         )}
       >
         <span className="relative shrink-0">
@@ -600,10 +608,29 @@ export const LaunchesComponent = () => {
       window.close();
     }
   }, []);
+  // the calendar's shape while the channels load, instead of a lone spinner
   if (isLoading || reload) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] transition-all items-center justify-center">
-        <LoadingComponent />
+      <div
+        className="flex-1 min-w-0 flex flex-col gap-[20px] pt-[4px]"
+        aria-busy="true"
+      >
+        <Skeleton className="h-[34px] w-[320px] max-w-full rounded-full" />
+        <Skeleton className="h-[48px] w-[240px] max-w-full" />
+        <div className="grid grid-cols-7 gap-[10px] mobile:hidden">
+          {[0, 1, 2, 3, 4, 5, 6].map((column) => (
+            <div key={column} className="flex flex-col gap-[16px]">
+              <Skeleton className="h-[30px]" />
+              <Skeleton className="aspect-[3/4] rounded-[14px]" />
+              <Skeleton className="aspect-[3/4] rounded-[14px]" />
+            </div>
+          ))}
+        </div>
+        <div className="hidden mobile:flex flex-col gap-[10px]">
+          {[0, 1, 2, 3].map((row) => (
+            <Skeleton key={row} className="h-[72px] rounded-[12px]" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -630,22 +657,26 @@ export const LaunchesComponent = () => {
           ))}
         </CalendarNav>
         <div className="flex-1 min-w-0 flex flex-col gap-[20px] pt-[4px] mobile:min-h-[600px]">
-          {sortedIntegrations.length === 0 && (
-            <div className="flex flex-col items-center gap-[12px] py-[40px] text-center">
-              <div className="text-[20px] font-[700]">
-                {t('no_channels', 'No channels yet')}
-              </div>
-              <div className="text-[14px] text-post0-muted">
-                {t('connect_your_accounts')}
-              </div>
+          {sortedIntegrations.length === 0 ? (
+            <CalendarEmpty
+              icon={<PlusIcon size={20} />}
+              title={t('no_channels', 'No channels yet')}
+              hint={t(
+                'connect_a_channel_hint',
+                'Connect TikTok, Instagram or YouTube to start scheduling.'
+              )}
+            >
               <AddProviderButton update={() => update(true)} />
-            </div>
+            </CalendarEmpty>
+          ) : (
+            <>
+              <HeaderNewPost />
+              <Filters />
+              <div className="flex-1 flex min-w-0">
+                <Calendar />
+              </div>
+            </>
           )}
-          {sortedIntegrations.length > 0 && <HeaderNewPost />}
-          <Filters />
-          <div className="flex-1 flex min-w-0">
-            <Calendar />
-          </div>
         </div>
       </CalendarWeekProvider>
     </DNDProvider>

@@ -75,17 +75,15 @@ export const AgentChat: FC = () => {
           <CopilotChat
             className="w-full h-full"
             labels={{
-              title: t('your_assistant', 'Your Assistant'),
-              initial: t('agent_welcome_message', `Hello, I am your ${CUSTOMER_BRAND_NAME} agent 🙌🏻.
-              
-I can schedule a post or multiple posts to multiple channels and generate pictures and videos.
+              title: t('your_assistant', 'Your assistant'),
+              initial: t(
+                'agent_welcome_message',
+                `Hello, I am your ${CUSTOMER_BRAND_NAME} agent 🙌🏻.
 
-You can select the channels you want to use from the left menu.
+I can schedule posts to multiple channels and generate pictures and videos. Pick channels, then tell me what to post.
 
-You can see your previous conversations from the right menu.
-
-You can also use me as an MCP Server, check Settings >> Agents / Dev
-`),
+You can also connect your own AI agent to ${CUSTOMER_BRAND_NAME} in Settings, under Agents / Dev.`
+              ),
             }}
             UserMessage={Message}
             Input={NewInput}
@@ -336,7 +334,7 @@ const OpenModal: FC<{
           removeLayout: true,
           closeOnEscape: false,
           withCloseButton: false,
-          askClose: true,
+          askClose: 'neutral',
           size: '80%',
           title: ``,
           classNames: {

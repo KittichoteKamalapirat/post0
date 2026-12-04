@@ -51,6 +51,17 @@ const publicationStatuses = {
 export type PublicationStatus =
   (typeof publicationStatuses)[keyof typeof publicationStatuses];
 
+// The one colour of each status, as the dot beside its name. Every view (week
+// card, month chip, list row, inspector) takes it from here, so a status never
+// changes colour between views.
+export const publicationToneDot: Record<PublicationStatus['tone'], string> = {
+  neutral: 'bg-post0-muted',
+  danger: 'bg-post0-accent',
+  success: 'bg-post0-green',
+  info: 'bg-post0-ink',
+  warning: 'bg-post0-amber',
+};
+
 const assertNever = (state: never): never => {
   throw new Error(`Unknown publication state: ${state}`);
 };

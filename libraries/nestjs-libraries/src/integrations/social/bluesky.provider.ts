@@ -847,9 +847,9 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
 
   @Plug({
     identifier: 'bluesky-autoRepostPost',
-    title: 'Auto Repost Posts',
+    title: 'Auto repost',
     description:
-      'When a post reached a certain number of likes, repost it to increase engagement (1 week old posts)',
+      'When a post reaches a certain number of likes, repost it to increase engagement (1 week old posts).',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
@@ -901,9 +901,9 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
 
   @Plug({
     identifier: 'bluesky-autoPlugPost',
-    title: 'Auto plug post',
+    title: 'Auto plug',
     description:
-      'When a post reached a certain number of likes, add another post to it so you followers get a notification about your promotion',
+      'When a post reaches a certain number of likes, reply with another post so your followers get notified about your promotion.',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [

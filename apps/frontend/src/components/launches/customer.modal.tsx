@@ -49,18 +49,24 @@ export const CustomerModal: FC<{
   const { data } = useSWR('/customers', loadCustomers);
   return (
     <div className="relative w-full">
-      <div className="mb-[80px] flex flex-col gap-[6px]">
-        <label htmlFor="customer-name" className="text-[14px] text-white">
-          {t('select_customer_label', 'Select Customer')}
+      <div className="flex flex-col gap-[6px]">
+        <label
+          htmlFor="customer-name"
+          className="text-[14px] font-[500] text-post0-ink"
+        >
+          {t('select_customer_label', 'Group')}
         </label>
         <input
           id="customer-name"
           list="customer-name-options"
           value={customer ?? ''}
           onChange={(e) => setCustomer(e.target.value)}
-          placeholder={t('start_typing', 'Start typing...')}
+          placeholder={t(
+            'group_input_placeholder',
+            'Pick a group or type a new name'
+          )}
           autoComplete="off"
-          className="bg-newBgColorInner h-[42px] border-newTableBorder border rounded-[8px] text-textColor placeholder-textColor px-[16px] text-[14px] outline-none"
+          className="bg-newBgColorInner h-[42px] border-newTableBorder border rounded-[8px] text-post0-ink placeholder:text-post0-placeholder px-[16px] text-[14px] outline-none focus-visible:border-post0-ink"
         />
         <datalist id="customer-name-options">
           {(data?.map((p: any) => p.name) || []).map((name: string) => (
@@ -69,11 +75,15 @@ export const CustomerModal: FC<{
         </datalist>
       </div>
 
-      <div className="my-[16px] flex gap-[10px]">
+      <div className="mt-[24px] flex items-center gap-[10px]">
         <Button onClick={() => saveCustomer()}>{t('save', 'Save')}</Button>
         {!!integration?.customer?.name && (
-          <Button className="bg-red-700" onClick={removeFromCustomer}>
-            {t('remove_from_customer', 'Remove from customer')}
+          <Button
+            secondary
+            className="!text-post0-accent"
+            onClick={removeFromCustomer}
+          >
+            {t('remove_from_customer', 'Remove from group')}
           </Button>
         )}
       </div>

@@ -233,14 +233,15 @@ export const CopyButton = ({
   label: string;
 }) => {
   const toaster = useToaster();
+  const t = useT();
   return (
     <button
       type="button"
       onClick={() => {
         copy(text);
-        toaster.show(`${label} copied to clipboard`, 'success');
+        toaster.show(t('copied_to_clipboard', 'Copied to clipboard'), 'success');
       }}
-      className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+      className="cursor-pointer px-[16px] h-[36px] mobile:h-[40px] bg-white border border-post0-line text-post0-ink hover:bg-post0-hover transition-colors rounded-full text-[13px] font-[600] flex items-center gap-[6px]"
     >
       <svg
         width="14"

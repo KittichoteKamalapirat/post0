@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
+import React, { FC, useCallback, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { Button } from '@post0/react/form/button';
@@ -12,11 +12,19 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { Select } from '@post0/react/form/select';
 import { PickPlatforms } from '@post0/frontend/components/launches/helpers/pick.platform.component';
 import { useToaster } from '@post0/react/toaster/toaster';
-import clsx from 'clsx';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { CopilotTextarea } from '@copilotkit/react-textarea';
-import { Slider } from '@post0/react/form/slider';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import {
+  fieldTextareaClassName,
+  ModalActions,
+  RowButton,
+  SettingsCard,
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsRow,
+  Switch,
+} from '@post0/frontend/components/design/primitives';
 export const Autopost: FC = () => {
   const fetch = useFetch();
   const t = useT();
@@ -29,7 +37,9 @@ export const Autopost: FC = () => {
   const addWebhook = useCallback(
     (data?: any) => () => {
       modal.openModal({
-        title: data ? t('edit_autopost', 'Edit Autopost') : t('add_autopost_title', 'Add Autopost'),
+        title: data
+          ? t('edit_autopost', 'Edit autopost')
+          : t('add_autopost_title', 'Add autopost'),
         withCloseButton: true,
         children: <AddOrEditWebhook data={data} reload={mutate} />,
       });
@@ -69,61 +79,47 @@ export const Autopost: FC = () => {
     [mutate]
   );
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">{t('autopost', 'Autopost')}</h3>
-      <div className="text-customColor18 mt-[4px]">
-        {t(
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('autopost', 'Autopost')}
+        description={t(
           'autopost_creates_drafts_from_your_rss_new_items',
-          'Autopost creates drafts from your RSS new items, review and schedule them from the calendar to publish them'
+          'Autopost creates drafts from your RSS new items. Review and schedule them from the calendar to publish them.'
         )}
-      </div>
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth items-center border rounded-[4px] p-[24px] flex gap-[24px]">
-        <div className="flex flex-col w-full">
-          {!!data?.length && (
-            <div className="grid grid-cols-[1fr,1fr,1fr,1fr,1fr] w-full gap-y-[10px]">
-              <div>{t('title', 'Title')}</div>
-              <div>{t('url', 'URL')}</div>
-              <div>{t('edit', 'Edit')}</div>
-              <div>{t('delete', 'Delete')}</div>
-              <div>{t('active', 'Active')}</div>
-              {data?.map((p: any) => (
-                <Fragment key={p.id}>
-                  <div className="flex flex-col justify-center">{p.title}</div>
-                  <div className="flex flex-col justify-center">{p.url}</div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={addWebhook(p)}>
-                        {t('edit', 'Edit')}
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={deleteHook(p)}>
-                        {t('delete', 'Delete')}
-                      </Button>
-                    </div>
-                  </div>
-                  <div>
-                    <Slider
-                      value={p.active ? 'on' : 'off'}
-                      onChange={changeActive(p)}
-                    />
-                  </div>
-                </Fragment>
-              ))}
-            </div>
-          )}
-          <div>
-            <Button
-              onClick={addWebhook()}
-              className={clsx((data?.length || 0) > 0 && 'my-[16px]')}
+        action={
+          <Button onClick={addWebhook()} className="font-[600]">
+            {t('add_an_autopost', 'Add an autopost')}
+          </Button>
+        }
+      />
+      {data?.length ? (
+        <SettingsCard>
+          {data.map((p: any) => (
+            <SettingsRow
+              key={p.id}
+              label={p.title}
+              description={<span className="block truncate">{p.url}</span>}
+              stack
             >
-              {t('add_an_autopost', 'Add an autopost')}
-            </Button>
-          </div>
-        </div>
-      </div>
+              <div className="flex items-center gap-[12px]">
+                <Switch
+                  on={!!p.active}
+                  label={t('active', 'Active')}
+                  onChange={() => changeActive(p)(p.active ? 'off' : 'on')}
+                />
+                <RowButton onClick={addWebhook(p)}>{t('edit', 'Edit')}</RowButton>
+                <RowButton onClick={deleteHook(p)}>
+                  {t('delete', 'Delete')}
+                </RowButton>
+              </div>
+            </SettingsRow>
+          ))}
+        </SettingsCard>
+      ) : (
+        <SettingsEmpty>
+          {t('no_autoposts_yet', 'No autoposts yet')}
+        </SettingsEmpty>
+      )}
     </div>
   );
 };
@@ -152,16 +148,6 @@ const getOptions = (t: (key: string, fallback: string) => string) => [
     value: 'specific',
   },
 ];
-const getOptionsChoose = (t: (key: string, fallback: string) => string) => [
-  {
-    label: t('yes', 'Yes'),
-    value: true,
-  },
-  {
-    label: t('no', 'No'),
-    value: false,
-  },
-];
 export const AddOrEditWebhook: FC<{
   data?: any;
   reload: () => void;
@@ -170,7 +156,6 @@ export const AddOrEditWebhook: FC<{
   const fetch = useFetch();
   const t = useT();
   const options = getOptions(t);
-  const optionsChoose = getOptionsChoose(t);
   const [allIntegrations, setAllIntegrations] = useState(
     (JSON.parse(data?.integrations || '[]')?.length || 0) > 0
       ? options[1]
@@ -202,6 +187,7 @@ export const AddOrEditWebhook: FC<{
   const content = form.watch('content');
   const url = form.watch('url');
   const syncLast = form.watch('syncLast');
+  const addPicture = form.watch('addPicture');
   const integrations = form.watch('integrations');
   const integration = useCallback(async () => {
     return (await fetch('/integrations/list')).json();
@@ -226,6 +212,11 @@ export const AddOrEditWebhook: FC<{
     refreshWhenHidden: false,
     refreshWhenOffline: false,
   });
+  const toggle = (name: 'syncLast' | 'generateContent' | 'addPicture') =>
+    form.setValue(name, !form.getValues(name), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   const callBack = useCallback(
     async (values: any) => {
       await fetch(data?.id ? `/autopost/${data?.id}` : '/autopost', {
@@ -281,84 +272,89 @@ export const AddOrEditWebhook: FC<{
     }
   }, []);
 
+  const specificWithoutChannels =
+    allIntegrations.value === 'specific' && !integrations?.length;
+  const tested = valid === url && (syncLast || !!lastUrl);
+
   return (
     <FormProvider {...form}>
       <form onSubmit={form.handleSubmit(callBack)}>
-        <div className="relative flex gap-[20px] flex-col flex-1 rounded-[4px] border border-customColor6 pt-0">
-          <div>
-            <Input
-              label="Title"
-              translationKey="label_title"
-              {...form.register('title')}
-            />
-            <Input
-              label="URL"
-              translationKey="label_url"
-              {...form.register('url')}
-            />
-            <Select
-              label="Should we sync the current last post?"
-              translationKey="label_should_sync_last_post"
-              {...form.register('syncLast', {
-                setValueAs: (value) => {
-                  return value === 'true' || value === true;
-                },
-              })}
+        <div className="relative flex gap-[8px] flex-col flex-1">
+          <Input
+            label="Title"
+            translationKey="label_title"
+            {...form.register('title')}
+          />
+          <Input
+            label="URL"
+            translationKey="label_url"
+            {...form.register('url')}
+          />
+          <SettingsCard>
+            <SettingsRow
+              label={t('autopost_include_latest', 'Include the latest item')}
+              description={t(
+                'autopost_include_latest_description',
+                'Also create a draft from the newest item in the feed.'
+              )}
             >
-              {optionsChoose.map((option) => (
-                <option key={String(option.value)} value={String(option.value)}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label="Autogenerate content"
-              translationKey="label_autogenerate_content"
-              {...form.register('generateContent', {
-                setValueAs: (value) => value === 'true' || value === true,
-              })}
+              <Switch
+                on={!!syncLast}
+                label={t('autopost_include_latest', 'Include the latest item')}
+                onChange={() => toggle('syncLast')}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label={t('autopost_write_with_ai', 'Write drafts with AI')}
+              description={t(
+                'autopost_write_with_ai_description',
+                'Turn this off to use your own text for every draft.'
+              )}
             >
-              {optionsChoose.map((option) => (
-                <option key={String(option.value)} value={String(option.value)}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-            {!generateContent && (
-              <>
-                <div className={`text-[14px] mb-[6px]`}>
-                  {t('post_content', 'Post content')}
-                </div>
-                <CopilotTextarea
-                  disableBranding={true}
-                  className={clsx(
-                    '!min-h-40 !max-h-80 p-2 overflow-x-hidden scrollbar scrollbar-thumb-[#612AD5] bg-customColor2 outline-none mb-[16px] border-fifth border rounded-[4px]'
-                  )}
-                  value={content}
-                  onChange={(e) => {
-                    form.setValue('content', e.target.value);
-                  }}
-                  placeholder={t('write_your_post_placeholder', 'Write your post...')}
-                  autosuggestionsConfig={{
-                    textareaPurpose: `Assist me in writing social media post`,
-                    chatApiConfigs: {},
-                  }}
-                />
-              </>
-            )}
-            <Select
-              label="Generate Picture?"
-              translationKey="label_generate_picture"
-              {...form.register('addPicture', {
-                setValueAs: (value) => value === 'true' || value === true,
-              })}
+              <Switch
+                on={!!generateContent}
+                label={t('autopost_write_with_ai', 'Write drafts with AI')}
+                onChange={() => toggle('generateContent')}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label={t('autopost_add_picture', 'Add a generated picture')}
+              description={t(
+                'autopost_add_picture_description',
+                'Create an image with AI for every draft.'
+              )}
             >
-              {optionsChoose.map((option) => (
-                <option key={String(option.value)} value={String(option.value)}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
+              <Switch
+                on={!!addPicture}
+                label={t('autopost_add_picture', 'Add a generated picture')}
+                onChange={() => toggle('addPicture')}
+              />
+            </SettingsRow>
+          </SettingsCard>
+          {!generateContent && (
+            <div className="flex flex-col gap-[6px] mt-[8px]">
+              <div className="text-[14px]">
+                {t('post_content', 'Post content')}
+              </div>
+              <CopilotTextarea
+                disableBranding={true}
+                className={fieldTextareaClassName}
+                value={content}
+                onChange={(e) => {
+                  form.setValue('content', e.target.value);
+                }}
+                placeholder={t(
+                  'write_your_post_placeholder',
+                  'Write your post...'
+                )}
+                autosuggestionsConfig={{
+                  textareaPurpose: `Assist me in writing social media post`,
+                  chatApiConfigs: {},
+                }}
+              />
+            </div>
+          )}
+          <div className="mt-[8px]">
             <Select
               value={allIntegrations.value}
               name="integrations"
@@ -373,45 +369,44 @@ export const AddOrEditWebhook: FC<{
                 </option>
               ))}
             </Select>
-            {allIntegrations.value === 'specific' && dataList && !isLoading && (
-              <PickPlatforms
-                integrations={dataList.integrations}
-                selectedIntegrations={integrations as any[]}
-                onChange={(e) => form.setValue('integrations', e)}
-                singleSelect={false}
-                toolTip={true}
-                isMain={true}
-              />
-            )}
-            <div className="flex gap-[10px]">
-              {valid === url && (syncLast || !!lastUrl) && (
-                <Button
-                  type="submit"
-                  className="mt-[24px]"
-                  disabled={
-                    valid !== url ||
-                    !form.formState.isValid ||
-                    (allIntegrations.value === 'specific' &&
-                      !integrations?.length)
-                  }
-                >
-                  {t('save', 'Save')}
-                </Button>
-              )}
-              <Button
-                type="button"
-                className="mt-[24px]"
-                onClick={sendTest}
-                disabled={
-                  !form.formState.isValid ||
-                  (allIntegrations.value === 'specific' &&
-                    !integrations?.length)
-                }
-              >
-                {t('send_test', 'Send Test')}
-              </Button>
-            </div>
           </div>
+          {allIntegrations.value === 'specific' && dataList && !isLoading && (
+            <PickPlatforms
+              integrations={dataList.integrations}
+              selectedIntegrations={integrations as any[]}
+              onChange={(e) => form.setValue('integrations', e)}
+              singleSelect={false}
+              toolTip={true}
+              isMain={true}
+            />
+          )}
+          {!tested && (
+            <p className="text-[13px] text-post0-muted">
+              {t(
+                'autopost_test_first',
+                'Send a test to check the feed, then save.'
+              )}
+            </p>
+          )}
+          <ModalActions>
+            <Button
+              type="button"
+              secondary={true}
+              onClick={sendTest}
+              disabled={!form.formState.isValid || specificWithoutChannels}
+            >
+              {t('send_test', 'Send test')}
+            </Button>
+            <Button
+              type="submit"
+              className="font-[600]"
+              disabled={
+                !tested || !form.formState.isValid || specificWithoutChannels
+              }
+            >
+              {t('save', 'Save')}
+            </Button>
+          </ModalActions>
         </div>
       </form>
     </FormProvider>

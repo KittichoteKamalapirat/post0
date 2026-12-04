@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import {
+  Post0LinkCard,
   Post0SiteFooter,
   Post0SiteHeader,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
@@ -33,16 +34,15 @@ export default function Post0GuidesIndex() {
             How to get one short video onto TikTok, Instagram Reels and YouTube
             Shorts without redoing the work three times.
           </p>
-          <div className="mt-10 grid gap-4">
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
             {POST0_GUIDES.map((guide) => (
-              <Link
+              <Post0LinkCard
                 key={guide.slug}
                 href={`/guides/${guide.slug}`}
-                className="rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm hover:border-[#151515]"
-              >
-                <h2 className="text-xl font-semibold">{guide.title}</h2>
-                <p className="mt-2 leading-7 text-[#625f58]">{guide.summary}</p>
-              </Link>
+                label="Guide"
+                title={guide.title}
+                description={guide.summary}
+              />
             ))}
           </div>
 
@@ -50,16 +50,17 @@ export default function Post0GuidesIndex() {
           <p className="mt-3 leading-7 text-[#625f58]">
             Free, no signup, and they run in your browser.
           </p>
-          <ul className="mt-6 grid gap-3">
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
             {POST0_TOOLS.map((tool) => (
-              <li key={tool.slug}>
-                <Link href={`/tools/${tool.slug}`} className="font-medium underline">
-                  {tool.title}
-                </Link>
-                <p className="mt-1 leading-7 text-[#625f58]">{tool.summary}</p>
-              </li>
+              <Post0LinkCard
+                key={tool.slug}
+                href={`/tools/${tool.slug}`}
+                label="Free tool"
+                title={tool.title}
+                description={tool.summary}
+              />
             ))}
-          </ul>
+          </div>
 
           <h2 className="mt-14 text-2xl font-semibold">Comparing tools</h2>
           <p className="mt-3 leading-7 text-[#625f58]">
@@ -80,21 +81,17 @@ export default function Post0GuidesIndex() {
                 Short answers to the questions creators ask most about length,
                 size and posting on each platform.
               </p>
-              <ul className="mt-6 grid gap-3">
+              <div className="mt-6 grid gap-4 md:grid-cols-2">
                 {latestPosts.map((post) => (
-                  <li key={post.slug}>
-                    <Link
-                      href={`/blog/${post.slug}`}
-                      className="font-medium underline"
-                    >
-                      {post.title}
-                    </Link>
-                    <p className="mt-1 leading-7 text-[#625f58]">
-                      {post.shareLine}
-                    </p>
-                  </li>
+                  <Post0LinkCard
+                    key={post.slug}
+                    href={`/blog/${post.slug}`}
+                    label="Blog"
+                    title={post.title}
+                    description={post.shareLine}
+                  />
                 ))}
-              </ul>
+              </div>
               <p className="mt-6">
                 <Link href="/blog" className="font-medium underline">
                   See all posts
