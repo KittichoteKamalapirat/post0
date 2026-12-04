@@ -35,7 +35,7 @@ enum ComposerValidationIssue: Error, Equatable {
         case .tiktokCommercialIdentityRequired:
             "Choose Your brand, Branded content, or both for commercial content."
         case .tiktokBrandedContentCannotBePrivate:
-            "TikTok branded content cannot use Self only visibility."
+            "Branded content can\u{2019}t be visible to Only me. Choose another audience."
         case .pinterestBoardRequired:
             "Choose a board for each Pinterest account."
         case .titleTooLong(let provider, let maximum):
@@ -240,10 +240,10 @@ extension XReplyAudience {
 extension TikTokPrivacy {
     var composerLabel: String {
         switch self {
-        case .publicToEveryone: "Public to everyone"
-        case .mutualFollowFriends: "Mutual follow friends"
+        case .publicToEveryone: "Everyone"
+        case .mutualFollowFriends: "Friends"
         case .followerOfCreator: "Followers"
-        case .selfOnly: "Self only"
+        case .selfOnly: "Only me"
         }
     }
 }

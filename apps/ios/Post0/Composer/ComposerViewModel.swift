@@ -33,10 +33,10 @@ enum TikTokVideoCompatibility: Equatable {
     var summary: String {
         switch self {
         case .videoRequired: "Choose a video to check TikTok's limit."
-        case .loading(let duration): "\(duration) sec · Checking TikTok limit"
-        case .unavailable(let duration): "\(duration) sec · TikTok limit unavailable"
-        case .ready(let duration, let maximum): "\(duration) sec · TikTok limit \(maximum) sec · Ready"
-        case .overLimit(let duration, let maximum): "\(duration) sec · TikTok limit \(maximum) sec · Too long"
+        case .loading(let duration): "Your video is \(duration) sec. Checking TikTok\u{2019}s limit\u{2026}"
+        case .unavailable(let duration): "Your video is \(duration) sec. TikTok\u{2019}s limit couldn\u{2019}t be checked."
+        case .ready(let duration, let maximum): "Your video is \(duration) sec. TikTok allows up to \(maximum) sec."
+        case .overLimit(let duration, let maximum): "Your video is \(duration) sec, over TikTok\u{2019}s \(maximum) sec limit."
         }
     }
 }
@@ -136,73 +136,93 @@ final class ComposerViewModel: ObservableObject {
     func channelSummary(for account: ConnectedAccount) -> String {
         switch account.provider {
         case .instagram:
-            return "Your caption is the Instagram caption"
+            return "Your caption is the Instagram caption."
         case .tiktok:
-            let privacy = form.tiktokSettings(for: account.id).privacy?.composerLabel ?? "Audience not chosen"
-            return "Your caption is the TikTok caption · \(privacy)"
+            guard let privacy = form.tiktokSettings(for: account.id).privacy else {
+                return "Your caption is the TikTok caption."
+            }
+            return "Who can view: \(privacy.composerLabel)."
         case .youtube:
-            let title = form.youtubeTitle.map { "Title \u{201C}\($0.rawValue)\u{201D}" } ?? "No title yet"
-            return "\(title) · Your caption is the description · \(form.youtubeVisibility.composerLabel)"
+            let visibility = form.youtubeVisibility.composerLabel
+            guard let title = form.youtubeTitle else {
+                return "Your caption is the description. \(visibility)."
+            }
+            return "\u{201C}\(title.rawValue)\u{201D}. \(visibility)."
         case .facebook:
-            let title = ComposerFormState.trimmed(form.facebookTitle).map { " · Title \u{201C}\($0)\u{201D}" } ?? ""
-            return "Your caption is the video description\(title)"
+            guard let title = ComposerFormState.trimmed(form.facebookTitle) else {
+                return "Your caption is the video description."
+            }
+            return "Title: \u{201C}\(title)\u{201D}."
         case .threads:
-            return "Your caption is the Threads post"
+            return "Your caption is the Threads post."
         case .linkedin:
-            return "Your caption is the LinkedIn post"
+            return "Your caption is the LinkedIn post."
         case .x:
-            return "Your caption is the post · \(form.xReplyAudience.composerLabel) can reply"
+            return "Your caption is the post. \(form.xReplyAudience.composerLabel) can reply."
         case .pinterest:
-            let board = form.pinterestBoardByAccount[account.id].map { " · Board: \($0.name)" } ?? ""
-            return "Your caption is the Pin description\(board)"
+            guard let board = form.pinterestBoardByAccount[account.id] else {
+                return "Your caption is the Pin description."
+            }
+            return "Your caption is the Pin description. Board: \(board.name)."
         }
     }
 
+    /// Ready, loading, or what is still missing. One missing setting is named;
+    /// several read "Needs N settings".
     func channelReadiness(for account: ConnectedAccount) -> ChannelReadiness {
+        switch missingSettings(for: account) {
+        case nil: .loading
+        case let missing? where missing.isEmpty: .ready
+        case let missing? where missing.count == 1: .needsInput(missing[0])
+        case let missing?: .needsInput("Needs \(missing.count) settings")
+        }
+    }
+
+    /// nil while the channel's options are still loading.
+    private func missingSettings(for account: ConnectedAccount) -> [String]? {
+        var missing: [String] = []
         if form.text.utf16.count > account.provider.maximumPostTextLength {
-            return .needsInput("Caption over \(account.provider.maximumPostTextLength)")
+            missing.append("Caption over \(account.provider.maximumPostTextLength)")
         }
         switch account.provider {
         case .instagram:
-            if let video, video.durationSeconds > 180 { return .needsInput("Video over 3 min") }
-            return .ready
+            if let video, video.durationSeconds > 180 { missing.append("Video over 3 min") }
         case .youtube:
-            return form.youtubeTitle == nil ? .needsInput("Add a title") : .ready
+            if form.youtubeTitle == nil { missing.append("Add a title") }
         case .tiktok:
             switch tiktokCapabilityState(for: account.id) {
             case .idle, .loading:
-                return .loading
+                return nil
             case .failed:
-                return .needsInput("Settings didn\u{2019}t load")
+                return missing + ["Settings didn\u{2019}t load"]
             case .loaded:
                 break
             }
-            if case .overLimit = videoCompatibility(for: account.id) { return .needsInput("Video too long") }
+            if case .overLimit = videoCompatibility(for: account.id) { missing.append("Video too long") }
             let settings = form.tiktokSettings(for: account.id)
-            guard let privacy = settings.privacy else { return .needsInput("Choose who can view") }
+            if settings.privacy == nil { missing.append("Choose who can view") }
             if settings.discloseCommercialContent && !settings.yourBrand && !settings.brandedContent {
-                return .needsInput("Choose a brand option")
+                missing.append("Choose a brand option")
             }
-            if settings.brandedContent && privacy == .selfOnly {
-                return .needsInput("Change the audience")
+            if settings.brandedContent && settings.privacy == .selfOnly {
+                missing.append("Change the audience")
             }
-            return .ready
         case .facebook:
-            return form.facebookTitle.utf16.count > ComposerFormState.facebookTitleMaximum
-                ? .needsInput("Title too long") : .ready
+            if form.facebookTitle.utf16.count > ComposerFormState.facebookTitleMaximum { missing.append("Title too long") }
         case .threads, .linkedin, .x:
-            return .ready
+            break
         case .pinterest:
             if form.pinterestBoardByAccount[account.id] != nil {
-                return form.pinterestTitle.utf16.count > ComposerFormState.pinterestTitleMaximum
-                    ? .needsInput("Title too long") : .ready
-            }
-            switch pinterestBoardState(for: account.id) {
-            case .idle, .loading: return .loading
-            case .failed: return .needsInput("Boards didn\u{2019}t load")
-            case .loaded(let boards): return .needsInput(boards.isEmpty ? "No boards yet" : "Choose a board")
+                if form.pinterestTitle.utf16.count > ComposerFormState.pinterestTitleMaximum { missing.append("Title too long") }
+            } else {
+                switch pinterestBoardState(for: account.id) {
+                case .idle, .loading: return nil
+                case .failed: missing.append("Boards didn\u{2019}t load")
+                case .loaded(let boards): missing.append(boards.isEmpty ? "No boards yet" : "Choose a board")
+                }
             }
         }
+        return missing
     }
 
     var selectedPinterestAccounts: [ConnectedAccount] {

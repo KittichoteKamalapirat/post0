@@ -4,7 +4,6 @@ import SwiftUI
 
 @MainActor
 struct ComposerView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: ComposerViewModel
     let onVideoSelected: ComposerViewModel.VideoImportAction
     let onTikTokCapabilities: ComposerViewModel.TikTokCapabilitiesAction
@@ -31,7 +30,7 @@ struct ComposerView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(canvasColor)
+        .background(Post0Design.canvas)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             publishAction
         }
@@ -51,21 +50,7 @@ struct ComposerView: View {
         }
     }
 
-    private var canvasColor: Color {
-        colorScheme == .dark ? Color(uiColor: .systemGroupedBackground) : Color(red: 0.985, green: 0.980, blue: 0.970)
-    }
-
-    private var cardColor: Color {
-        Color(uiColor: .secondarySystemGroupedBackground)
-    }
-
-    private var actionColor: Color {
-        colorScheme == .dark ? .white : Color(red: 0.14, green: 0.16, blue: 0.18)
-    }
-
-    private var actionTextColor: Color {
-        colorScheme == .dark ? .black : .white
-    }
+    private var cardColor: Color { Post0Design.card }
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -125,7 +110,7 @@ struct ComposerView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 168)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous)
                             .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
                             .foregroundStyle(Post0Design.border)
                     )
@@ -189,14 +174,29 @@ struct ComposerView: View {
             model.setSelected(!isSelected, account: account)
         } label: {
             VStack(spacing: 6) {
-                accountImage(account)
-                    .padding(3)
+                ChannelAvatar(account: account)
+                    .padding(4)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .stroke(isSelected ? Color.primary : .clear, lineWidth: 2)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(isSelected ? Color.primary : Post0Design.border, lineWidth: isSelected ? 2 : 1)
                     )
-                    .saturation(isSelected ? 1 : 0)
-                    .opacity(isSelected || !isAvailable ? 1 : 0.55)
+                    .overlay(alignment: .topTrailing) {
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(Post0Design.actionText, Color.primary)
+                                .background(Circle().fill(Post0Design.card).padding(1))
+                                .offset(x: 6, y: -6)
+                        } else if !isAvailable {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, Color.orange)
+                                .background(Circle().fill(Post0Design.card).padding(1))
+                                .offset(x: 6, y: -6)
+                        }
+                    }
                 Text(account.displayName)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? .primary : .secondary)
@@ -204,23 +204,25 @@ struct ComposerView: View {
                     .multilineTextAlignment(.center)
                 if !isAvailable {
                     Text(availabilityText(account.availability))
-                        .font(.caption2)
-                        .foregroundStyle(Color.orange)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
                 } else if isSelected, let format = model.formatLabel(for: account.provider) {
                     Text(format)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 1)
-                        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+                        .background(Post0Design.fill, in: Capsule())
                 }
             }
-            .frame(width: 76)
+            .frame(width: 80)
+            .padding(.top, 6)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isAvailable || model.isPublishing)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(account.provider.displayName) account \(account.displayName)")
+        .accessibilityLabel("\(account.displayName), \(account.provider.displayName)")
         .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityHint(availabilityText(account.availability))
         .accessibilityAddTraits(isSelected ? [.isToggle, .isSelected] : .isToggle)
@@ -231,19 +233,23 @@ struct ComposerView: View {
         Button(action: onAddChannel) {
             VStack(spacing: 6) {
                 Image(systemName: "plus")
-                    .font(.title3)
+                    .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 54, height: 54)
+                    .frame(width: 58, height: 58)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                             .foregroundStyle(Post0Design.border)
                     )
-                Text("Add")
+                Text("Add channel")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
             }
-            .frame(width: 76)
+            .frame(width: 80)
+            .padding(.top, 6)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(model.isPublishing)
@@ -277,44 +283,47 @@ struct ComposerView: View {
     }
 
     private func channelRow(_ account: ConnectedAccount) -> some View {
-        HStack(spacing: 12) {
+        let readiness = model.channelReadiness(for: account)
+        return HStack(spacing: 12) {
             Image(account.provider.badgeAssetName)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 26, height: 26)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .accessibilityHidden(true)
+                .frame(width: Post0Design.platformTileSize, height: Post0Design.platformTileSize)
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityLabel(account.provider.displayName)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(account.provider.displayName) · \(account.displayName)")
+                Text(account.displayName)
                     .font(.body.weight(.medium))
+                    .lineLimit(1)
                 Text(model.channelSummary(for: account))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+                if case .needsInput(let reason) = readiness {
+                    Text(reason)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Post0Design.fill, in: Capsule())
+                        .padding(.top, 4)
+                }
             }
             Spacer(minLength: 8)
-            channelReadinessLabel(model.channelReadiness(for: account))
+            switch readiness {
+            case .ready:
+                Text("Ready")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color(red: 0.13, green: 0.48, blue: 0.33))
+            case .loading:
+                ProgressView()
+                    .controlSize(.small)
+            case .needsInput:
+                EmptyView()
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private func channelReadinessLabel(_ readiness: ChannelReadiness) -> some View {
-        switch readiness {
-        case .ready:
-            Text("Ready")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color(red: 0.13, green: 0.48, blue: 0.33))
-        case .loading:
-            ProgressView()
-                .controlSize(.small)
-        case .needsInput(let reason):
-            Text(reason)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Post0Design.accent)
-                .multilineTextAlignment(.trailing)
-        }
     }
 
     @ViewBuilder
@@ -420,32 +429,6 @@ struct ComposerView: View {
         )
     }
 
-    private func accountImage(_ account: ConnectedAccount) -> some View {
-        ZStack(alignment: .bottomTrailing) {
-            AsyncImage(url: account.profileImageURL) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().scaledToFill()
-                } else {
-                    Image(systemName: "person.crop.square.fill")
-                        .resizable()
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 44, height: 44)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            Image(account.provider.badgeAssetName)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 18, height: 18)
-                .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-                .offset(x: 4, y: 4)
-        }
-        .frame(width: 48, height: 48, alignment: .topLeading)
-        .accessibilityHidden(true)
-    }
-
     @ViewBuilder
     private func tiktokSection(for account: ConnectedAccount) -> some View {
         Section {
@@ -530,7 +513,7 @@ struct ComposerView: View {
                 .disabled(settings.privacy == .selfOnly && !settings.brandedContent)
                 .accessibilityIdentifier("tiktokBrandedContentToggle.\(account.id.rawValue)")
             Text(settings.privacy == .selfOnly
-                ? "Branded content visibility cannot be set to private. Choose another audience."
+                ? "Branded content can\u{2019}t be visible to Only me. Choose another audience."
                 : "TikTok will label third-party promotion as Paid partnership.")
                 .font(.caption)
                 .foregroundStyle(settings.privacy == .selfOnly ? Color.orange : .secondary)
@@ -573,7 +556,7 @@ struct ComposerView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Interaction and AI controls")
-                Text("Optional · all off until selected")
+                Text("Optional. All off until you turn them on.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -698,26 +681,19 @@ struct ComposerView: View {
                     Task { await onStartNewPost() }
                 } label: {
                     Text("Start a new post")
-                        .frame(maxWidth: .infinity, minHeight: 52)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(actionTextColor)
-                .background(actionColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .buttonStyle(Post0PrimaryButtonStyle())
                 .accessibilityIdentifier("startNewPostButton")
             } else {
                 Button {
                     Task { await model.publish(using: onPublish) }
                 } label: {
                     HStack(spacing: 10) {
-                        if model.isPublishing { ProgressView().tint(actionTextColor) }
-                        Text(model.isPublishing ? "Publishing" : "Publish now")
-                            .font(.body.weight(.semibold))
+                        if model.isPublishing { ProgressView().tint(Post0Design.actionText) }
+                        Text(model.isPublishing ? "Publishing\u{2026}" : "Publish now")
                     }
-                    .frame(maxWidth: .infinity, minHeight: 52)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(actionTextColor)
-                .background(actionColor.opacity(model.canPublish ? 1 : 0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .buttonStyle(Post0PrimaryButtonStyle())
                 .disabled(!model.canPublish)
                 .accessibilityIdentifier("publishNowButton")
             }
@@ -734,14 +710,19 @@ struct ComposerView: View {
             Section {
                 ForEach(model.accounts.filter { state.destinations[$0.id] != nil }) { account in
                     if let destinationState = state.destinations[account.id] {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(account.provider.displayName) · \(account.displayName)")
+                        HStack(alignment: .top, spacing: 12) {
+                            ChannelAvatar(account: account, size: 36)
+                            VStack(alignment: .leading, spacing: 4) {
+                            Text(account.displayName)
                                 .font(.headline)
                             Text(destinationStatus(destinationState))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(destinationColor(destinationState))
                             if let guidance = recoveryGuidance(destinationState) {
                                 Text(guidance)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                            }
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -848,7 +829,7 @@ struct ComposerView: View {
         case .ready:
             "Connected"
         case .reconnectRequired:
-            "Reconnect required"
+            "Reconnect"
         case .unavailable(let reason):
             reason
         }
@@ -858,12 +839,20 @@ struct ComposerView: View {
         switch state {
         case .pending: "Waiting"
         case .submitting: "Sending to platform"
-        case .accepted: "Accepted by Post0"
+        case .accepted: "Sent to Post0"
         case .processing: "Processing on platform"
         case .published: "Published"
-        case .failed(_, let reason, _): "Failed. \(reason)"
-        case .outcomeUnknown: "Publication status is not confirmed"
+        case .failed(_, let reason, _): reason
+        case .outcomeUnknown: "Not confirmed yet"
         case .cancelled: "Cancelled"
+        }
+    }
+
+    private func destinationColor(_ state: DestinationState) -> Color {
+        switch state {
+        case .published: Color(red: 0.13, green: 0.48, blue: 0.33)
+        case .failed: Post0Design.accent
+        default: .secondary
         }
     }
 
@@ -883,6 +872,45 @@ struct ComposerView: View {
         default:
             nil
         }
+    }
+}
+
+/// A channel's profile picture with its platform badge at the bottom right,
+/// as on the web. The badge is never faded, recoloured or below 20pt.
+struct ChannelAvatar: View {
+    let account: ConnectedAccount
+    var size: CGFloat = 50
+
+    var body: some View {
+        let badge = max(Post0Design.platformBadgeSize, size * 0.42)
+        ZStack(alignment: .bottomTrailing) {
+            AsyncImage(url: account.profileImageURL) { phase in
+                if case .success(let image) = phase {
+                    image.resizable().scaledToFill()
+                } else {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: size * 0.42, weight: .regular))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Post0Design.fill)
+                }
+            }
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+
+            Image(account.provider.badgeAssetName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: badge, height: badge)
+                .clipShape(RoundedRectangle(cornerRadius: badge * 0.25, style: .continuous))
+                .padding(1.5)
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: badge * 0.25 + 1.5, style: .continuous))
+                .offset(x: badge * 0.3, y: badge * 0.3)
+        }
+        .frame(width: size, height: size)
+        .padding(.trailing, badge * 0.3)
+        .padding(.bottom, badge * 0.3)
+        .accessibilityHidden(true)
     }
 }
 
