@@ -1,0 +1,1705 @@
+{
+  "retrievedAt": "2026-11-11 (Asia/Bangkok)",
+  "market": {
+    "locationCode": 2840,
+    "languageCode": "en"
+  },
+  "metrics": [
+    {
+      "keyword": "ugc portfolio examples",
+      "search_volume": 1000,
+      "keyword_difficulty": 0,
+      "main_intent": "navigational",
+      "cpc": 1.35,
+      "competition": 1,
+      "competition_level": "HIGH"
+    },
+    {
+      "keyword": "social media for consultants",
+      "search_volume": 880,
+      "keyword_difficulty": 1,
+      "main_intent": "navigational",
+      "cpc": 13.49,
+      "competition": 0.36,
+      "competition_level": "MEDIUM"
+    },
+    {
+      "keyword": "build in public",
+      "search_volume": 390,
+      "keyword_difficulty": 26,
+      "main_intent": "informational",
+      "cpc": null,
+      "competition": 0.02,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "social media for freelancers",
+      "search_volume": 390,
+      "keyword_difficulty": 10,
+      "main_intent": "commercial",
+      "cpc": 12.32,
+      "competition": 0.48,
+      "competition_level": "MEDIUM"
+    },
+    {
+      "keyword": "social media for small business",
+      "search_volume": 390,
+      "keyword_difficulty": 24,
+      "main_intent": "commercial",
+      "cpc": 35.92,
+      "competition": 0.29,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "podcast clips",
+      "search_volume": 320,
+      "keyword_difficulty": 1,
+      "main_intent": "informational",
+      "cpc": 7.24,
+      "competition": 0.24,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "social media for photographers",
+      "search_volume": 320,
+      "keyword_difficulty": 0,
+      "main_intent": "informational",
+      "cpc": 3.26,
+      "competition": 0.29,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "how to promote a podcast",
+      "search_volume": 260,
+      "keyword_difficulty": 6,
+      "main_intent": "informational",
+      "cpc": 30.61,
+      "competition": 0.49,
+      "competition_level": "MEDIUM"
+    },
+    {
+      "keyword": "content pillars for social media",
+      "search_volume": 210,
+      "keyword_difficulty": 19,
+      "main_intent": "informational",
+      "cpc": 12.68,
+      "competition": 0.23,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "social media for restaurants",
+      "search_volume": 210,
+      "keyword_difficulty": 1,
+      "main_intent": "informational",
+      "cpc": 28.67,
+      "competition": 0.23,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "product demonstration video",
+      "search_volume": 170,
+      "keyword_difficulty": 3,
+      "main_intent": "informational",
+      "cpc": 16.75,
+      "competition": 0.49,
+      "competition_level": "MEDIUM"
+    },
+    {
+      "keyword": "behind the scenes content",
+      "search_volume": 70,
+      "keyword_difficulty": 16,
+      "main_intent": "informational",
+      "cpc": null,
+      "competition": 0,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "founder led marketing",
+      "search_volume": 70,
+      "keyword_difficulty": 3,
+      "main_intent": "commercial",
+      "cpc": 11.61,
+      "competition": 0.17,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "saas demo video",
+      "search_volume": 50,
+      "keyword_difficulty": 0,
+      "main_intent": "informational",
+      "cpc": 22.31,
+      "competition": 0.45,
+      "competition_level": "MEDIUM"
+    },
+    {
+      "keyword": "b roll shot list",
+      "search_volume": 40,
+      "keyword_difficulty": 0,
+      "main_intent": "informational",
+      "cpc": null,
+      "competition": 0.01,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "social media call to action examples",
+      "search_volume": 40,
+      "keyword_difficulty": 14,
+      "main_intent": "informational",
+      "cpc": null,
+      "competition": 0.11,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "content repurposing workflow",
+      "search_volume": 30,
+      "keyword_difficulty": 9,
+      "main_intent": "commercial",
+      "cpc": null,
+      "competition": 0.04,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "podcast content calendar",
+      "search_volume": 20,
+      "keyword_difficulty": 0,
+      "main_intent": "informational",
+      "cpc": 21.88,
+      "competition": 0.24,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "product launch social media",
+      "search_volume": 20,
+      "keyword_difficulty": 0,
+      "main_intent": "informational",
+      "cpc": null,
+      "competition": 0.12,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "educational video script",
+      "search_volume": 10,
+      "keyword_difficulty": null,
+      "main_intent": "informational",
+      "cpc": null,
+      "competition": 0,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "social media for coaches",
+      "search_volume": 10,
+      "keyword_difficulty": 1,
+      "main_intent": "navigational",
+      "cpc": null,
+      "competition": 0.57,
+      "competition_level": "MEDIUM"
+    },
+    {
+      "keyword": "social media for designers",
+      "search_volume": 10,
+      "keyword_difficulty": 0,
+      "main_intent": "informational",
+      "cpc": null,
+      "competition": 0.29,
+      "competition_level": "LOW"
+    },
+    {
+      "keyword": "social media publishing workflow",
+      "search_volume": null,
+      "keyword_difficulty": null,
+      "main_intent": "commercial",
+      "cpc": null,
+      "competition": null,
+      "competition_level": null
+    }
+  ],
+  "keywordSeeds": [
+    {
+      "seed": "social media content calendar",
+      "source": "blended",
+      "usedFallback": false,
+      "rows": [
+        {
+          "keyword": "social media content calendar"
+        },
+        {
+          "keyword": "social media planning calendar"
+        },
+        {
+          "keyword": "social media content calendar template"
+        },
+        {
+          "keyword": "content calendar in digital marketing"
+        },
+        {
+          "keyword": "sample social media content calendar"
+        },
+        {
+          "keyword": "best tools for scheduling social media posts"
+        },
+        {
+          "keyword": "how to make a social media content calendar"
+        },
+        {
+          "keyword": "hubspot social media content calendar"
+        },
+        {
+          "keyword": "how to create a social media content calendar"
+        },
+        {
+          "keyword": "social media content calendar examples"
+        },
+        {
+          "keyword": "social media content calendar template google sheets"
+        },
+        {
+          "keyword": "social media content scheduling tools"
+        },
+        {
+          "keyword": "social media scheduler for small business"
+        },
+        {
+          "keyword": "social media content calendar template free"
+        },
+        {
+          "keyword": "what should a social media content calendar include"
+        },
+        {
+          "keyword": "free social media content calendar"
+        },
+        {
+          "keyword": "best content calendar for social media"
+        },
+        {
+          "keyword": "social media content calendar ideas"
+        },
+        {
+          "keyword": "best social media scheduling platforms"
+        },
+        {
+          "keyword": "hubspot social media content calendar template"
+        },
+        {
+          "keyword": "social media content calendar tool"
+        },
+        {
+          "keyword": "social media content calendar hootsuite"
+        },
+        {
+          "keyword": "create a content calendar for social media"
+        },
+        {
+          "keyword": "social media content calendar template excel"
+        },
+        {
+          "keyword": "social content calendar tools"
+        },
+        {
+          "keyword": "social media content calendar google sheets"
+        },
+        {
+          "keyword": "social media content calendar 2020"
+        },
+        {
+          "keyword": "social media content calendar planner"
+        },
+        {
+          "keyword": "buffer social media content calendar"
+        },
+        {
+          "keyword": "canva social media content calendar"
+        }
+      ]
+    },
+    {
+      "seed": "content repurposing",
+      "source": "blended",
+      "usedFallback": false,
+      "rows": [
+        {
+          "keyword": "content repurposing"
+        },
+        {
+          "keyword": "ai content repurposing"
+        },
+        {
+          "keyword": "content repurposing tool"
+        },
+        {
+          "keyword": "what is content repurposing"
+        },
+        {
+          "keyword": "content repurposing strategy"
+        },
+        {
+          "keyword": "content repurposing agency"
+        },
+        {
+          "keyword": "content repurposing agent"
+        },
+        {
+          "keyword": "content pillars"
+        },
+        {
+          "keyword": "ai content repurposing tool"
+        },
+        {
+          "keyword": "content repurposing workflow"
+        },
+        {
+          "keyword": "repurposing content for social media"
+        },
+        {
+          "keyword": "content repurposing jobs"
+        },
+        {
+          "keyword": "content repurposing software"
+        },
+        {
+          "keyword": "content repurposing service"
+        },
+        {
+          "keyword": "ai content repurposing service"
+        },
+        {
+          "keyword": "content repurposing means"
+        },
+        {
+          "keyword": "best content repurposing software"
+        },
+        {
+          "keyword": "justin simon content repurposing roadmap"
+        },
+        {
+          "keyword": "repurposing content guide"
+        },
+        {
+          "keyword": "content repurposing l\u00e0 g\u00ec"
+        },
+        {
+          "keyword": "best practices for repurposing content"
+        },
+        {
+          "keyword": "what is a content repurposing agency"
+        },
+        {
+          "keyword": "ai based content repurposing"
+        },
+        {
+          "keyword": "content repurposing automation"
+        },
+        {
+          "keyword": "linkedin content repurposing"
+        },
+        {
+          "keyword": "tailwind justify content"
+        },
+        {
+          "keyword": "content repurposing roadmap"
+        },
+        {
+          "keyword": "content repurposing course"
+        },
+        {
+          "keyword": "ai powered content repurposing"
+        },
+        {
+          "keyword": "what is ai content repurposing"
+        }
+      ]
+    },
+    {
+      "seed": "social media for small business",
+      "source": "blended",
+      "usedFallback": false,
+      "rows": [
+        {
+          "keyword": "social media ads for small business"
+        },
+        {
+          "keyword": "social media management tools for small business"
+        },
+        {
+          "keyword": "social media marketing companies for small business"
+        },
+        {
+          "keyword": "social media"
+        },
+        {
+          "keyword": "social media for small business"
+        },
+        {
+          "keyword": "social media marketing agency for small business"
+        },
+        {
+          "keyword": "social media manager for small business"
+        },
+        {
+          "keyword": "social media marketing services for small business"
+        },
+        {
+          "keyword": "social media marketing"
+        },
+        {
+          "keyword": "what is the best social media for small business"
+        },
+        {
+          "keyword": "explain how social media has impacted marketing for small business"
+        },
+        {
+          "keyword": "marketing \u00een social media"
+        },
+        {
+          "keyword": "social media marketing tools for small business"
+        },
+        {
+          "keyword": "best social media management tools for small business"
+        },
+        {
+          "keyword": "tips for small business social media"
+        },
+        {
+          "keyword": "social media advice for small business"
+        },
+        {
+          "keyword": "social media mkt"
+        },
+        {
+          "keyword": "social media campaign ideas for small business"
+        },
+        {
+          "keyword": "social media post ideas for small business"
+        },
+        {
+          "keyword": "social media marketing packages for small business"
+        },
+        {
+          "keyword": "social media scheduler for small business"
+        },
+        {
+          "keyword": "best social media for small business"
+        },
+        {
+          "keyword": "what are the best social media platforms for small business"
+        },
+        {
+          "keyword": "content marketing"
+        },
+        {
+          "keyword": "best social media strategies for small business"
+        },
+        {
+          "keyword": "social media marketing ideas for small business"
+        },
+        {
+          "keyword": "best social media marketing companies for small business"
+        },
+        {
+          "keyword": "social media tips for small business marketing"
+        },
+        {
+          "keyword": "social media consulting for small business"
+        },
+        {
+          "keyword": "social media platforms"
+        }
+      ]
+    }
+  ],
+  "competitors": [
+    {
+      "target": "buffer.com",
+      "data": [
+        {
+          "keyword": "bluesky",
+          "estimatedMonthlySearches": 1220000,
+          "url": "https://buffer.com/resources/bluesky-social/",
+          "rankingObservedAt": "2026-09-02 09:26:50 +00:00"
+        },
+        {
+          "keyword": "youtube studio",
+          "estimatedMonthlySearches": 550000,
+          "url": "https://buffer.com/social-media-terms/youtube-studio",
+          "rankingObservedAt": "2026-07-30 03:37:06 +00:00"
+        },
+        {
+          "keyword": "social media scheduler",
+          "estimatedMonthlySearches": 135000,
+          "url": "https://buffer.com/",
+          "rankingObservedAt": "2026-07-30 04:37:49 +00:00"
+        },
+        {
+          "keyword": "meta business suite",
+          "estimatedMonthlySearches": 246000,
+          "url": "https://buffer.com/social-media-terms/meta-business-suite",
+          "rankingObservedAt": "2026-11-02 23:01:04 +00:00"
+        },
+        {
+          "keyword": "good time to post on instagram on monday",
+          "estimatedMonthlySearches": 9900,
+          "url": "https://buffer.com/resources/when-is-the-best-time-to-post-on-instagram/",
+          "rankingObservedAt": "2026-09-03 01:55:25 +00:00"
+        },
+        {
+          "keyword": "pfp",
+          "estimatedMonthlySearches": 301000,
+          "url": "https://buffer.com/social-media-terms/pfp",
+          "rankingObservedAt": "2026-07-30 03:43:22 +00:00"
+        },
+        {
+          "keyword": "meme",
+          "estimatedMonthlySearches": 1500000,
+          "url": "https://buffer.com/social-media-terms/meme",
+          "rankingObservedAt": "2026-07-30 03:40:26 +00:00"
+        },
+        {
+          "keyword": "best time to post on tiktok saturday",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://buffer.com/resources/best-time-to-post-on-tiktok/",
+          "rankingObservedAt": "2026-09-03 06:23:21 +00:00"
+        },
+        {
+          "keyword": "best time to post on tiktok sunday",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://buffer.com/resources/best-time-to-post-on-tiktok/",
+          "rankingObservedAt": "2026-09-03 10:50:53 +00:00"
+        },
+        {
+          "keyword": "username generator",
+          "estimatedMonthlySearches": 74000,
+          "url": "https://buffer.com/free-tools/instagram-name-generator",
+          "rankingObservedAt": "2026-07-30 04:06:05 +00:00"
+        },
+        {
+          "keyword": "instagram post size",
+          "estimatedMonthlySearches": 33100,
+          "url": "https://buffer.com/resources/instagram-image-size/",
+          "rankingObservedAt": "2026-09-02 13:31:38 +00:00"
+        },
+        {
+          "keyword": "best time to post on tiktok",
+          "estimatedMonthlySearches": 40500,
+          "url": "https://buffer.com/resources/best-time-to-post-on-tiktok/",
+          "rankingObservedAt": "2026-09-02 12:04:01 +00:00"
+        },
+        {
+          "keyword": "best time to post on tiktok monday",
+          "estimatedMonthlySearches": 5400,
+          "url": "https://buffer.com/resources/best-time-to-post-on-tiktok/",
+          "rankingObservedAt": "2026-09-03 15:25:29 +00:00"
+        },
+        {
+          "keyword": "best time to post on ig on wednesday",
+          "estimatedMonthlySearches": 8100,
+          "url": "https://buffer.com/resources/when-is-the-best-time-to-post-on-instagram/",
+          "rankingObservedAt": "2026-07-30 13:07:49 +00:00"
+        },
+        {
+          "keyword": "ootd what does it mean",
+          "estimatedMonthlySearches": 18100,
+          "url": "https://buffer.com/social-media-terms/ootd-outfit-of-the-day",
+          "rankingObservedAt": "2026-07-30 08:36:08 +00:00"
+        },
+        {
+          "keyword": "social media analytics platforms",
+          "estimatedMonthlySearches": 1600,
+          "url": "https://buffer.com/resources/best-social-media-analytics-tools/",
+          "rankingObservedAt": "2026-07-31 18:31:36 +00:00"
+        },
+        {
+          "keyword": "best time to post on instagram on tuesday",
+          "estimatedMonthlySearches": 9900,
+          "url": "https://buffer.com/resources/when-is-the-best-time-to-post-on-instagram/",
+          "rankingObservedAt": "2026-09-03 06:22:16 +00:00"
+        },
+        {
+          "keyword": "fyp",
+          "estimatedMonthlySearches": 27100,
+          "url": "https://buffer.com/social-media-terms/fyp",
+          "rankingObservedAt": "2026-09-02 14:55:38 +00:00"
+        },
+        {
+          "keyword": "instagram username generator",
+          "estimatedMonthlySearches": 8100,
+          "url": "https://buffer.com/free-tools/instagram-name-generator",
+          "rankingObservedAt": "2026-07-30 20:10:09 +00:00"
+        },
+        {
+          "keyword": "yt studio",
+          "estimatedMonthlySearches": 90500,
+          "url": "https://buffer.com/social-media-terms/youtube-studio",
+          "rankingObservedAt": "2026-07-30 04:07:53 +00:00"
+        }
+      ],
+      "error": false
+    },
+    {
+      "target": "postonce.to",
+      "data": [
+        {
+          "keyword": "discord fonts",
+          "estimatedMonthlySearches": 40500,
+          "url": "https://postonce.to/tools/font-generator/discord",
+          "rankingObservedAt": "2026-07-30 05:11:38 +00:00"
+        },
+        {
+          "keyword": "download instagram photos",
+          "estimatedMonthlySearches": 22200,
+          "url": "https://postonce.to/tools/instagram-photo-downloader",
+          "rankingObservedAt": "2026-07-30 06:17:37 +00:00"
+        },
+        {
+          "keyword": "discord font generator",
+          "estimatedMonthlySearches": 8100,
+          "url": "https://postonce.to/tools/font-generator/discord",
+          "rankingObservedAt": "2026-09-03 05:56:17 +00:00"
+        },
+        {
+          "keyword": "facebook fonts",
+          "estimatedMonthlySearches": 12100,
+          "url": "https://postonce.to/tools/font-generator/facebook",
+          "rankingObservedAt": "2026-07-30 09:59:43 +00:00"
+        },
+        {
+          "keyword": "linkedin text formatter",
+          "estimatedMonthlySearches": 5400,
+          "url": "https://postonce.to/tools/text-formatter/linkedin",
+          "rankingObservedAt": "2026-07-30 18:13:25 +00:00"
+        },
+        {
+          "keyword": "discord font",
+          "estimatedMonthlySearches": 40500,
+          "url": "https://postonce.to/tools/font-generator/discord",
+          "rankingObservedAt": "2026-09-02 12:42:41 +00:00"
+        },
+        {
+          "keyword": "jimpix username generator",
+          "estimatedMonthlySearches": 2900,
+          "url": "https://postonce.to/tools/username-generator",
+          "rankingObservedAt": "2026-07-31 11:38:50 +00:00"
+        },
+        {
+          "keyword": "twitch username generator",
+          "estimatedMonthlySearches": 720,
+          "url": "https://postonce.to/tools/username-generator/twitch",
+          "rankingObservedAt": "2026-09-04 02:54:13 +00:00"
+        },
+        {
+          "keyword": "twitter fonts copy and paste",
+          "estimatedMonthlySearches": 20,
+          "url": "https://postonce.to/tools/font-generator/twitter",
+          "rankingObservedAt": "2026-10-06 06:58:43 +00:00"
+        },
+        {
+          "keyword": "discord username generator",
+          "estimatedMonthlySearches": 1900,
+          "url": "https://postonce.to/tools/username-generator/discord",
+          "rankingObservedAt": "2026-07-31 20:40:51 +00:00"
+        },
+        {
+          "keyword": "facebook writing generator",
+          "estimatedMonthlySearches": 3600,
+          "url": "https://postonce.to/tools/font-generator/facebook",
+          "rankingObservedAt": "2026-09-04 00:18:13 +00:00"
+        },
+        {
+          "keyword": "twitch tv name generator",
+          "estimatedMonthlySearches": 1600,
+          "url": "https://postonce.to/tools/username-generator/twitch",
+          "rankingObservedAt": "2026-09-04 22:39:31 +00:00"
+        },
+        {
+          "keyword": "instagram character counter",
+          "estimatedMonthlySearches": 1000,
+          "url": "https://postonce.to/tools/character-counter/instagram",
+          "rankingObservedAt": "2026-08-02 23:19:50 +00:00"
+        },
+        {
+          "keyword": "facebook font",
+          "estimatedMonthlySearches": 12100,
+          "url": "https://postonce.to/tools/font-generator/facebook",
+          "rankingObservedAt": "2026-07-30 09:58:46 +00:00"
+        },
+        {
+          "keyword": "fonts for discord",
+          "estimatedMonthlySearches": 40500,
+          "url": "https://postonce.to/tools/font-generator/discord",
+          "rankingObservedAt": "2026-07-30 05:09:07 +00:00"
+        },
+        {
+          "keyword": "linkedin formatter",
+          "estimatedMonthlySearches": 5400,
+          "url": "https://postonce.to/tools/text-formatter/linkedin",
+          "rankingObservedAt": "2026-07-30 18:16:06 +00:00"
+        },
+        {
+          "keyword": "discord name fonts",
+          "estimatedMonthlySearches": 1900,
+          "url": "https://postonce.to/tools/font-generator/discord",
+          "rankingObservedAt": "2026-09-04 20:13:46 +00:00"
+        },
+        {
+          "keyword": "pixelied discord font generator",
+          "estimatedMonthlySearches": 1300,
+          "url": "https://postonce.to/tools/font-generator/discord",
+          "rankingObservedAt": "2026-09-05 08:27:25 +00:00"
+        },
+        {
+          "keyword": "tweet font",
+          "estimatedMonthlySearches": 8100,
+          "url": "https://postonce.to/tools/font-generator/twitter",
+          "rankingObservedAt": "2026-07-30 10:53:25 +00:00"
+        },
+        {
+          "keyword": "twitter fonts",
+          "estimatedMonthlySearches": 8100,
+          "url": "https://postonce.to/tools/font-generator/twitter",
+          "rankingObservedAt": "2026-07-30 10:48:58 +00:00"
+        }
+      ],
+      "error": false
+    },
+    {
+      "target": "post-bridge.com",
+      "data": [
+        {
+          "keyword": "postbridge",
+          "estimatedMonthlySearches": 1300,
+          "url": "https://www.post-bridge.com/",
+          "rankingObservedAt": "2026-07-31 23:16:51 +00:00"
+        },
+        {
+          "keyword": "meta ad library",
+          "estimatedMonthlySearches": 90500,
+          "url": "https://www.post-bridge.com/blog/meta-ads-library",
+          "rankingObservedAt": "2026-07-30 04:02:24 +00:00"
+        },
+        {
+          "keyword": "ig handle",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-07-30 15:10:44 +00:00"
+        },
+        {
+          "keyword": "instagram handle",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-07-30 15:07:14 +00:00"
+        },
+        {
+          "keyword": "post bridge",
+          "estimatedMonthlySearches": 1300,
+          "url": "https://www.post-bridge.com/",
+          "rankingObservedAt": "2026-07-31 23:17:43 +00:00"
+        },
+        {
+          "keyword": "ig name checker",
+          "estimatedMonthlySearches": 2400,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-09-04 11:01:18 +00:00"
+        },
+        {
+          "keyword": "meta ads library",
+          "estimatedMonthlySearches": 90500,
+          "url": "https://www.post-bridge.com/blog/meta-ads-library",
+          "rankingObservedAt": "2026-07-30 04:12:31 +00:00"
+        },
+        {
+          "keyword": "youtube income per 1 000 views",
+          "estimatedMonthlySearches": 2400,
+          "url": "https://www.post-bridge.com/blog/how-much-does-youtube-pay-for-1000-views",
+          "rankingObservedAt": "2026-09-04 02:19:55 +00:00"
+        },
+        {
+          "keyword": "twitter shadowban test",
+          "estimatedMonthlySearches": 9900,
+          "url": "https://www.post-bridge.com/blog/am-i-shadowbanned-twitter",
+          "rankingObservedAt": "2026-09-03 03:27:54 +00:00"
+        },
+        {
+          "keyword": "instagram handle check",
+          "estimatedMonthlySearches": 1600,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-08-01 05:23:19 +00:00"
+        },
+        {
+          "keyword": "instagram handle checker",
+          "estimatedMonthlySearches": 1600,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-08-01 05:22:44 +00:00"
+        },
+        {
+          "keyword": "ig name check",
+          "estimatedMonthlySearches": 2400,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-07-31 11:41:20 +00:00"
+        },
+        {
+          "keyword": "youtube dislike viewer",
+          "estimatedMonthlySearches": 5400,
+          "url": "https://www.post-bridge.com/blog/how-to-see-dislikes-on-youtube",
+          "rankingObservedAt": "2026-07-30 17:28:29 +00:00"
+        },
+        {
+          "keyword": "instagram grid maker",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://www.post-bridge.com/tools/instagram-grid-maker",
+          "rankingObservedAt": "2026-09-03 09:14:00 +00:00"
+        },
+        {
+          "keyword": "instagram finder",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-07-30 15:07:05 +00:00"
+        },
+        {
+          "keyword": "facebook ads library",
+          "estimatedMonthlySearches": 74000,
+          "url": "https://www.post-bridge.com/blog/meta-ads-library",
+          "rankingObservedAt": "2026-07-30 04:12:29 +00:00"
+        },
+        {
+          "keyword": "twitter shadowban checker",
+          "estimatedMonthlySearches": 9900,
+          "url": "https://www.post-bridge.com/blog/am-i-shadowbanned-twitter",
+          "rankingObservedAt": "2026-09-03 03:40:16 +00:00"
+        },
+        {
+          "keyword": "ig handle checker",
+          "estimatedMonthlySearches": 1600,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-08-01 05:15:40 +00:00"
+        },
+        {
+          "keyword": "instagram checker",
+          "estimatedMonthlySearches": 4400,
+          "url": "https://www.post-bridge.com/tools/instagram-handle-checker",
+          "rankingObservedAt": "2026-07-30 21:37:25 +00:00"
+        },
+        {
+          "keyword": "tiktok user finder",
+          "estimatedMonthlySearches": 9900,
+          "url": "https://www.post-bridge.com/tools/tiktok-username-checker",
+          "rankingObservedAt": "2026-07-30 19:31:28 +00:00"
+        }
+      ],
+      "error": false
+    },
+    {
+      "target": "https://buffer.com/resources/",
+      "data": [
+        {
+          "keyword": "bluesky",
+          "estimatedMonthlySearches": 1220000,
+          "url": "https://buffer.com/resources/bluesky-social/",
+          "rankingObservedAt": "2026-09-02 09:26:50 +00:00"
+        },
+        {
+          "keyword": "good time to post on instagram on monday",
+          "estimatedMonthlySearches": 9900,
+          "url": "https://buffer.com/resources/when-is-the-best-time-to-post-on-instagram/",
+          "rankingObservedAt": "2026-09-03 01:55:25 +00:00"
+        },
+        {
+          "keyword": "best time to post on tiktok saturday",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://buffer.com/resources/best-time-to-post-on-tiktok/",
+          "rankingObservedAt": "2026-09-03 06:23:21 +00:00"
+        },
+        {
+          "keyword": "best time to post on tiktok sunday",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://buffer.com/resources/best-time-to-post-on-tiktok/",
+          "rankingObservedAt": "2026-09-03 10:50:53 +00:00"
+        },
+        {
+          "keyword": "instagram post size",
+          "estimatedMonthlySearches": 33100,
+          "url": "https://buffer.com/resources/instagram-image-size/",
+          "rankingObservedAt": "2026-09-02 13:31:38 +00:00"
+        },
+        {
+          "keyword": "best time to post on tiktok",
+          "estimatedMonthlySearches": 40500,
+          "url": "https://buffer.com/resources/best-time-to-post-on-tiktok/",
+          "rankingObservedAt": "2026-09-02 12:04:01 +00:00"
+        },
+        {
+          "keyword": "best time to post on tiktok monday",
+          "estimatedMonthlySearches": 5400,
+          "url": "https://buffer.com/resources/best-time-to-post-on-tiktok/",
+          "rankingObservedAt": "2026-09-03 15:25:29 +00:00"
+        },
+        {
+          "keyword": "best time to post on ig on wednesday",
+          "estimatedMonthlySearches": 8100,
+          "url": "https://buffer.com/resources/when-is-the-best-time-to-post-on-instagram/",
+          "rankingObservedAt": "2026-07-30 13:07:49 +00:00"
+        },
+        {
+          "keyword": "social media analytics platforms",
+          "estimatedMonthlySearches": 1600,
+          "url": "https://buffer.com/resources/best-social-media-analytics-tools/",
+          "rankingObservedAt": "2026-07-31 18:31:36 +00:00"
+        },
+        {
+          "keyword": "best time to post on instagram on tuesday",
+          "estimatedMonthlySearches": 9900,
+          "url": "https://buffer.com/resources/when-is-the-best-time-to-post-on-instagram/",
+          "rankingObservedAt": "2026-09-03 06:22:16 +00:00"
+        }
+      ],
+      "error": false
+    },
+    {
+      "target": "https://blog.hootsuite.com/",
+      "error": true,
+      "notes": [
+        {
+          "type": "text",
+          "text": "Add a path to use Subfolder (e.g. example.com/blog)"
+        }
+      ]
+    },
+    {
+      "target": "https://www.agorapulse.com/blog/",
+      "data": [
+        {
+          "keyword": "social media marketing",
+          "estimatedMonthlySearches": 165000,
+          "url": "https://www.agorapulse.com/blog/social-media-marketing/social-media-marketing-101/",
+          "rankingObservedAt": "2026-11-02 23:08:53 +00:00"
+        },
+        {
+          "keyword": "free instagram followers",
+          "estimatedMonthlySearches": 60500,
+          "url": "https://www.agorapulse.com/blog/social-media-lab/can-you-really-get-100-instagram-followers-for-free-in-24-hours/",
+          "rankingObservedAt": "2026-07-30 04:16:08 +00:00"
+        },
+        {
+          "keyword": "social media marketing tools",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://www.agorapulse.com/blog/social-media-marketing-tools/free-social-media-marketing-tools/",
+          "rankingObservedAt": "2026-07-30 13:58:16 +00:00"
+        },
+        {
+          "keyword": "instagram reels",
+          "estimatedMonthlySearches": 27100,
+          "url": "https://www.agorapulse.com/blog/instagram/instagram-reels/",
+          "rankingObservedAt": "2026-07-30 06:03:34 +00:00"
+        },
+        {
+          "keyword": "igtv",
+          "estimatedMonthlySearches": 2900,
+          "url": "https://www.agorapulse.com/blog/instagram/igtv-video-basics/",
+          "rankingObservedAt": "2026-07-30 21:37:31 +00:00"
+        },
+        {
+          "keyword": "meltwater",
+          "estimatedMonthlySearches": 14800,
+          "url": "https://www.agorapulse.com/blog/social-media-management-tools/meltwater-reviews/",
+          "rankingObservedAt": "2026-07-30 08:32:33 +00:00"
+        },
+        {
+          "keyword": "how many followers on tiktok to go live",
+          "estimatedMonthlySearches": 8100,
+          "url": "https://www.agorapulse.com/blog/tiktok/how-to-go-live-on-tiktok-and-also-what-to-avoid-doing/",
+          "rankingObservedAt": "2026-07-30 11:29:04 +00:00"
+        },
+        {
+          "keyword": "twitter explore",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://www.agorapulse.com/blog/twitter-management/twitter-explore-tab/",
+          "rankingObservedAt": "2026-07-30 13:27:28 +00:00"
+        },
+        {
+          "keyword": "free followers instagram",
+          "estimatedMonthlySearches": 6600,
+          "url": "https://www.agorapulse.com/blog/social-media-lab/can-you-really-get-100-instagram-followers-for-free-in-24-hours/",
+          "rankingObservedAt": "2026-09-03 09:46:49 +00:00"
+        },
+        {
+          "keyword": "caption",
+          "estimatedMonthlySearches": 49500,
+          "url": "https://www.agorapulse.com/blog/content-marketing/social-media-captions/",
+          "rankingObservedAt": "2026-09-02 11:46:26 +00:00"
+        }
+      ],
+      "error": false
+    },
+    {
+      "target": "https://planable.io/blog/",
+      "data": [
+        {
+          "keyword": "social media management tools",
+          "estimatedMonthlySearches": 8100,
+          "url": "https://planable.io/blog/social-media-management-tools-for-agencies/",
+          "rankingObservedAt": "2026-07-30 10:59:12 +00:00"
+        },
+        {
+          "keyword": "canva ig story templates",
+          "estimatedMonthlySearches": 12100,
+          "url": "https://planable.io/blog/instagram-story-templates/",
+          "rankingObservedAt": "2026-09-02 23:39:49 +00:00"
+        },
+        {
+          "keyword": "canva instagram story templates",
+          "estimatedMonthlySearches": 12100,
+          "url": "https://planable.io/blog/instagram-story-templates/",
+          "rankingObservedAt": "2026-09-02 23:39:59 +00:00"
+        },
+        {
+          "keyword": "social media scheduler",
+          "estimatedMonthlySearches": 135000,
+          "url": "https://planable.io/blog/schedule-social-media-posts/",
+          "rankingObservedAt": "2026-07-30 04:37:49 +00:00"
+        },
+        {
+          "keyword": "social media management platforms",
+          "estimatedMonthlySearches": 18100,
+          "url": "https://planable.io/blog/social-media-management-tools-for-agencies/",
+          "rankingObservedAt": "2026-08-03 09:50:05 +00:00"
+        },
+        {
+          "keyword": "canva for instagram stories",
+          "estimatedMonthlySearches": 5400,
+          "url": "https://planable.io/blog/instagram-story-templates/",
+          "rankingObservedAt": "2026-09-03 14:57:07 +00:00"
+        },
+        {
+          "keyword": "schedule instagram stories",
+          "estimatedMonthlySearches": 590,
+          "url": "https://planable.io/blog/schedule-instagram-stories/",
+          "rankingObservedAt": "2026-08-02 21:25:01 +00:00"
+        },
+        {
+          "keyword": "heyorca",
+          "estimatedMonthlySearches": 3600,
+          "url": "https://planable.io/blog/heyorca-alternatives/",
+          "rankingObservedAt": "2026-07-30 21:36:22 +00:00"
+        },
+        {
+          "keyword": "content calendar software",
+          "estimatedMonthlySearches": 260,
+          "url": "https://planable.io/blog/content-calendar-tools/",
+          "rankingObservedAt": "2026-08-03 23:56:44 +00:00"
+        },
+        {
+          "keyword": "canva instagram story template",
+          "estimatedMonthlySearches": 12100,
+          "url": "https://planable.io/blog/instagram-story-templates/",
+          "rankingObservedAt": "2026-09-02 23:40:12 +00:00"
+        }
+      ],
+      "error": false
+    },
+    {
+      "target": "https://www.blotato.com/blog/",
+      "data": [
+        {
+          "keyword": "buffer pricing",
+          "estimatedMonthlySearches": 1300,
+          "url": "https://www.blotato.com/blog/buffer-pricing",
+          "rankingObservedAt": "2026-09-05 12:42:43 +00:00"
+        },
+        {
+          "keyword": "later alternatives",
+          "estimatedMonthlySearches": 140,
+          "url": "https://www.blotato.com/blog/best-later-alternatives",
+          "rankingObservedAt": "2026-09-13 08:00:15 +00:00"
+        },
+        {
+          "keyword": "twitter api pricing",
+          "estimatedMonthlySearches": 720,
+          "url": "https://www.blotato.com/blog/twitter-api-pricing",
+          "rankingObservedAt": "2026-08-02 13:15:02 +00:00"
+        },
+        {
+          "keyword": "how much does buffer cost",
+          "estimatedMonthlySearches": 110,
+          "url": "https://www.blotato.com/blog/buffer-pricing",
+          "rankingObservedAt": "2026-09-17 14:45:00 +00:00"
+        },
+        {
+          "keyword": "x api pricing",
+          "estimatedMonthlySearches": 880,
+          "url": "https://www.blotato.com/blog/twitter-api-pricing",
+          "rankingObservedAt": "2026-09-05 23:14:49 +00:00"
+        },
+        {
+          "keyword": "buffer alternatives",
+          "estimatedMonthlySearches": 390,
+          "url": "https://www.blotato.com/blog/buffer-alternatives",
+          "rankingObservedAt": "2026-09-08 11:03:46 +00:00"
+        },
+        {
+          "keyword": "content automation platforms",
+          "estimatedMonthlySearches": 590,
+          "url": "https://www.blotato.com/blog/social-media-automation-tools",
+          "rankingObservedAt": "2026-08-03 02:16:18 +00:00"
+        },
+        {
+          "keyword": "buffer social media pricing",
+          "estimatedMonthlySearches": 70,
+          "url": "https://www.blotato.com/blog/buffer-pricing",
+          "rankingObservedAt": "2026-09-24 19:28:07 +00:00"
+        },
+        {
+          "keyword": "buffer free plan",
+          "estimatedMonthlySearches": 210,
+          "url": "https://www.blotato.com/blog/buffer-pricing",
+          "rankingObservedAt": "2026-09-12 06:45:19 +00:00"
+        },
+        {
+          "keyword": "is buffer free",
+          "estimatedMonthlySearches": 210,
+          "url": "https://www.blotato.com/blog/buffer-pricing",
+          "rankingObservedAt": "2026-09-11 19:04:10 +00:00"
+        }
+      ],
+      "error": false
+    },
+    {
+      "target": "postlefy.com",
+      "data": [
+        {
+          "keyword": "hashtag checker",
+          "estimatedMonthlySearches": 110,
+          "url": "https://postlefy.com/tools/hashtag-counter",
+          "rankingObservedAt": "2026-09-15 19:47:46 +00:00"
+        },
+        {
+          "keyword": "hashtag counter",
+          "estimatedMonthlySearches": 70,
+          "url": "https://postlefy.com/tools/hashtag-counter",
+          "rankingObservedAt": "2026-09-20 05:05:56 +00:00"
+        },
+        {
+          "keyword": "tone rewriter",
+          "estimatedMonthlySearches": 110,
+          "url": "https://postlefy.com/tools/rewrite-tool",
+          "rankingObservedAt": "2026-09-14 12:52:17 +00:00"
+        },
+        {
+          "keyword": "copy.ai hook generator",
+          "estimatedMonthlySearches": 70,
+          "url": "https://postlefy.com/tools/hook-generator",
+          "rankingObservedAt": "2026-09-24 12:39:36 +00:00"
+        },
+        {
+          "keyword": "youtube description generator online free",
+          "estimatedMonthlySearches": 140,
+          "url": "https://postlefy.com/tools/youtube-description-generator",
+          "rankingObservedAt": "2026-09-16 09:45:03 +00:00"
+        },
+        {
+          "keyword": "onlyfans bio generator",
+          "estimatedMonthlySearches": 110,
+          "url": "https://postlefy.com/tools/bio-generator",
+          "rankingObservedAt": "2026-09-13 02:40:08 +00:00"
+        },
+        {
+          "keyword": "ai hook generator",
+          "estimatedMonthlySearches": 110,
+          "url": "https://postlefy.com/tools/hook-generator",
+          "rankingObservedAt": "2026-09-18 10:54:30 +00:00"
+        },
+        {
+          "keyword": "hook sentence maker",
+          "estimatedMonthlySearches": 70,
+          "url": "https://postlefy.com/tools/hook-generator",
+          "rankingObservedAt": "2026-09-23 17:51:42 +00:00"
+        },
+        {
+          "keyword": "free content idea generator",
+          "estimatedMonthlySearches": 70,
+          "url": "https://postlefy.com/tools/content-idea-generator",
+          "rankingObservedAt": "2026-09-24 00:16:26 +00:00"
+        },
+        {
+          "keyword": "hook sentence generator",
+          "estimatedMonthlySearches": 70,
+          "url": "https://postlefy.com/tools/hook-generator",
+          "rankingObservedAt": "2026-09-23 17:37:40 +00:00"
+        }
+      ],
+      "error": false
+    },
+    {
+      "target": "postzen.dev",
+      "data": [
+        {
+          "keyword": "pinterest developers",
+          "estimatedMonthlySearches": 210,
+          "url": "https://www.postzen.dev/pinterest",
+          "rankingObservedAt": "2026-09-13 01:21:56 +00:00"
+        },
+        {
+          "keyword": "river ave blues bluesky",
+          "estimatedMonthlySearches": 170,
+          "url": "https://www.postzen.dev/blog/bluesky-api",
+          "rankingObservedAt": "2026-09-12 22:49:04 +00:00"
+        },
+        {
+          "keyword": "instagram insights explanation",
+          "estimatedMonthlySearches": 170,
+          "url": "https://www.postzen.dev/blog/instagram-insights-explained",
+          "rankingObservedAt": "2026-09-13 10:22:04 +00:00"
+        },
+        {
+          "keyword": "insights post instagram",
+          "estimatedMonthlySearches": 170,
+          "url": "https://www.postzen.dev/blog/instagram-insights-explained",
+          "rankingObservedAt": "2026-09-15 07:09:28 +00:00"
+        },
+        {
+          "keyword": "what does the instagram insights mean",
+          "estimatedMonthlySearches": 260,
+          "url": "https://www.postzen.dev/blog/instagram-insights-explained",
+          "rankingObservedAt": "2026-09-11 02:02:05 +00:00"
+        },
+        {
+          "keyword": "pinterest developer",
+          "estimatedMonthlySearches": 210,
+          "url": "https://www.postzen.dev/pinterest",
+          "rankingObservedAt": "2026-09-11 11:30:42 +00:00"
+        },
+        {
+          "keyword": "post insights explained",
+          "estimatedMonthlySearches": 210,
+          "url": "https://www.postzen.dev/blog/instagram-insights-explained",
+          "rankingObservedAt": "2026-09-11 11:09:26 +00:00"
+        },
+        {
+          "keyword": "what are post insights on instagram",
+          "estimatedMonthlySearches": 260,
+          "url": "https://www.postzen.dev/blog/instagram-insights-explained",
+          "rankingObservedAt": "2026-09-11 02:14:37 +00:00"
+        },
+        {
+          "keyword": "instagram post insights meaning",
+          "estimatedMonthlySearches": 260,
+          "url": "https://www.postzen.dev/blog/instagram-insights-explained",
+          "rankingObservedAt": "2026-09-11 19:18:41 +00:00"
+        },
+        {
+          "keyword": "ig insights explained",
+          "estimatedMonthlySearches": 170,
+          "url": "https://www.postzen.dev/blog/instagram-insights-explained",
+          "rankingObservedAt": "2026-09-13 10:43:02 +00:00"
+        }
+      ],
+      "error": false
+    }
+  ],
+  "liveSerps": [
+    {
+      "keyword": "content pillars for social media",
+      "ok": true,
+      "items": [
+        {
+          "domain": "evergreenstrategic.org",
+          "title": "Building Social Media Strategy Around Your 3 Content Pillars",
+          "bestPosition": 3,
+          "seenIn": 2
+        },
+        {
+          "domain": "charitydigital.org.uk",
+          "title": "The importance of content pillars and how to create them",
+          "bestPosition": 4,
+          "seenIn": 2
+        },
+        {
+          "domain": null,
+          "title": "How to Create Content Pillars for Your Social Media Strategy",
+          "bestPosition": 5,
+          "seenIn": 2
+        },
+        {
+          "domain": "hawthorncreative.com",
+          "title": "How to Create Social Media Content Pillars That Fuel Your ...",
+          "bestPosition": 6,
+          "seenIn": 2
+        },
+        {
+          "domain": "sparksocialagency.com",
+          "title": "What Are Content Pillars? A Social Media Guide",
+          "bestPosition": 9,
+          "seenIn": 2
+        },
+        {
+          "domain": null,
+          "title": "What Are Content Pillars for Social Media",
+          "bestPosition": 11,
+          "seenIn": 2
+        },
+        {
+          "domain": "ademusoyo.com",
+          "title": "How Many Content Pillars For Social Media Do You Need?",
+          "bestPosition": 13,
+          "seenIn": 2
+        },
+        {
+          "domain": "sendible.com",
+          "title": "Content Pillars for Social Media: What Are They and How ...",
+          "bestPosition": 1,
+          "seenIn": 1
+        },
+        {
+          "domain": "socialinsider.io",
+          "title": "Social Media Content Pillars: Boost Engagement and ...",
+          "bestPosition": 1,
+          "seenIn": 1
+        },
+        {
+          "domain": "revvgrowth.com",
+          "title": "12 Examples Of Content Pillars For Your Social Media (2026)",
+          "bestPosition": 2,
+          "seenIn": 1
+        }
+      ]
+    },
+    {
+      "keyword": "social media content calendar template",
+      "ok": true,
+      "items": [
+        {
+          "domain": "sproutsocial.com",
+          "title": "Social Media Calendar Guide & Template",
+          "bestPosition": 3,
+          "seenIn": 3
+        },
+        {
+          "domain": "semrush.com",
+          "title": "A Guide to Content Calendars (+ Free Templates)",
+          "bestPosition": 5,
+          "seenIn": 3
+        },
+        {
+          "domain": "pinterest.com",
+          "title": "Social Media Content Calendar Template Free",
+          "bestPosition": 7,
+          "seenIn": 3
+        },
+        {
+          "domain": "superx.so",
+          "title": "The 12 Best Social Media Content Calendar Template Free ...",
+          "bestPosition": 11,
+          "seenIn": 3
+        },
+        {
+          "domain": "emplifi.io",
+          "title": "Social media content calendar: free 12-month template",
+          "bestPosition": 1,
+          "seenIn": 2
+        },
+        {
+          "domain": "stackby.com",
+          "title": "10 Free Content Calendar Templates for Social Media [2026]",
+          "bestPosition": 2,
+          "seenIn": 2
+        },
+        {
+          "domain": null,
+          "title": "12 Month Content Calendar Spreadsheet - Google Sheets ...",
+          "bestPosition": 3,
+          "seenIn": 2
+        },
+        {
+          "domain": "coefficient.io",
+          "title": "Free Content Calendar Templates for G-Sheets & Excel",
+          "bestPosition": 6,
+          "seenIn": 2
+        },
+        {
+          "domain": "searchenginejournal.com",
+          "title": "The 9 Best Content Calendar Templates For 2024",
+          "bestPosition": 10,
+          "seenIn": 2
+        },
+        {
+          "domain": "documentero.com",
+          "title": "Social Media Calendar - Document Template",
+          "bestPosition": 7,
+          "seenIn": 2
+        }
+      ]
+    },
+    {
+      "keyword": "podcast clips for social media",
+      "ok": true,
+      "items": [
+        {
+          "domain": "swellai.com",
+          "title": "Podcast Clips for Social Media",
+          "bestPosition": 4,
+          "seenIn": 3
+        },
+        {
+          "domain": null,
+          "title": "Podcast Clips",
+          "bestPosition": 1,
+          "seenIn": 3
+        },
+        {
+          "domain": "pexels.com",
+          "title": "Free Podcast Videos",
+          "bestPosition": 4,
+          "seenIn": 3
+        },
+        {
+          "domain": "klap.app",
+          "title": "8 Podcast Clips for Social Media: Formats That Work",
+          "bestPosition": 2,
+          "seenIn": 3
+        },
+        {
+          "domain": null,
+          "title": "Do you create clips from your podcast for social media? ...",
+          "bestPosition": 1,
+          "seenIn": 2
+        },
+        {
+          "domain": "opus.pro",
+          "title": "AI Podcast Clip Generator - Podcast Clips in 1 Click",
+          "bestPosition": 2,
+          "seenIn": 2
+        },
+        {
+          "domain": "riverside.com",
+          "title": "How to Make Shareable Podcast Clips for Social Media in ...",
+          "bestPosition": 3,
+          "seenIn": 2
+        },
+        {
+          "domain": "podsqueeze.com",
+          "title": "AI Podcast Clips Maker",
+          "bestPosition": 5,
+          "seenIn": 2
+        },
+        {
+          "domain": "podshoponline.co.uk",
+          "title": "The Ultimate Guide to Podcast Clips That Go Viral in 2025",
+          "bestPosition": 6,
+          "seenIn": 2
+        },
+        {
+          "domain": null,
+          "title": "Examples of voice-only podcast video clips for social media",
+          "bestPosition": 8,
+          "seenIn": 2
+        }
+      ]
+    },
+    {
+      "keyword": "social media for coaches",
+      "ok": true,
+      "items": [
+        {
+          "domain": "hackceleration.com",
+          "title": "Best Social Media Tools for Coaches 2026: Top 4 Ranked",
+          "bestPosition": 5,
+          "seenIn": 3
+        },
+        {
+          "domain": "lifecoachhub.com",
+          "title": "Ultimate Coach Social Media Strategy Guide (What, When ...",
+          "bestPosition": 7,
+          "seenIn": 3
+        },
+        {
+          "domain": "trainingpeaks.com",
+          "title": "4 Tips for Growing Your Coaching Business Using Social ...",
+          "bestPosition": 8,
+          "seenIn": 3
+        },
+        {
+          "domain": "willow.co",
+          "title": "Your social media coach, on LinkedIn and beyond - Willow",
+          "bestPosition": 1,
+          "seenIn": 2
+        },
+        {
+          "domain": "24fingers.co.uk",
+          "title": "Social Media Strategy for Coaches: The Plain English ...",
+          "bestPosition": 2,
+          "seenIn": 2
+        },
+        {
+          "domain": null,
+          "title": "How did you launch your social media presence as a ...",
+          "bestPosition": 3,
+          "seenIn": 2
+        },
+        {
+          "domain": "feedalpha.com",
+          "title": "Coaching in the Digital Age: Using Social Media As A ...",
+          "bestPosition": 5,
+          "seenIn": 2
+        },
+        {
+          "domain": "upcoach.com",
+          "title": "Social Media Marketing Tips for Coaches - upcoach",
+          "bestPosition": 4,
+          "seenIn": 2
+        },
+        {
+          "domain": "cocoach.com",
+          "title": "4 ways coaches can attract more followers on Social Media",
+          "bestPosition": 2,
+          "seenIn": 2
+        },
+        {
+          "domain": "thecoachscmo.com",
+          "title": "Social Media Marketing for Coaches",
+          "bestPosition": 6,
+          "seenIn": 2
+        }
+      ]
+    },
+    {
+      "keyword": "social media for photographers",
+      "ok": true,
+      "items": [
+        {
+          "domain": "idaliaphotography.com",
+          "title": "Social Media Marketing Tools for Photographers",
+          "bestPosition": 2,
+          "seenIn": 3
+        },
+        {
+          "domain": null,
+          "title": "Best platforms for sharing photography besides Instagram?",
+          "bestPosition": 5,
+          "seenIn": 3
+        },
+        {
+          "domain": "fredericpaulussen.be",
+          "title": "The ultimate guide to the best platforms for photographers ...",
+          "bestPosition": 6,
+          "seenIn": 3
+        },
+        {
+          "domain": null,
+          "title": "Which is the best social for photographers?",
+          "bestPosition": 8,
+          "seenIn": 3
+        },
+        {
+          "domain": "kendallcameraclub.org",
+          "title": "Best Social Media for Photographers in 2024 (11 Top Sites)",
+          "bestPosition": 9,
+          "seenIn": 3
+        },
+        {
+          "domain": "cloudblog.zno.com",
+          "title": "6 Best Social Media for Photographers in 2024",
+          "bestPosition": 11,
+          "seenIn": 3
+        },
+        {
+          "domain": "smartalbums.com",
+          "title": "Social Media for Photographers \u2022 Creating Connections",
+          "bestPosition": 10,
+          "seenIn": 3
+        },
+        {
+          "domain": "expertphotography.com",
+          "title": "A Complete Guide to Social Media for Photographers",
+          "bestPosition": 13,
+          "seenIn": 3
+        },
+        {
+          "domain": "headon.org.au",
+          "title": "6 Platforms for Photographers - Social Media + Website ...",
+          "bestPosition": 1,
+          "seenIn": 2
+        },
+        {
+          "domain": null,
+          "title": "Where do you share your photos (other than IG)",
+          "bestPosition": 3,
+          "seenIn": 2
+        }
+      ]
+    },
+    {
+      "keyword": "social media for small business",
+      "ok": true,
+      "items": [
+        {
+          "domain": "fsb.org.uk",
+          "title": "Digital Marketing Basics for Small Businesses",
+          "bestPosition": 2,
+          "seenIn": 3
+        },
+        {
+          "domain": "salesforce.com",
+          "title": "Best Social Media Platforms for Growing Businesses (2027)",
+          "bestPosition": 3,
+          "seenIn": 3
+        },
+        {
+          "domain": null,
+          "title": "13 Proven Social Media Marketing Tips for Small Businesses & ...",
+          "bestPosition": 9,
+          "seenIn": 3
+        },
+        {
+          "domain": "rialtomarketing.com",
+          "title": "29 Essential Social Media Tips for Small Businesses",
+          "bestPosition": 11,
+          "seenIn": 3
+        },
+        {
+          "domain": "ringcentral.com",
+          "title": "Social media for small business: An in-depth guide",
+          "bestPosition": 12,
+          "seenIn": 3
+        },
+        {
+          "domain": "sbdcnet.org",
+          "title": "Social Media Marketing - Small Business Help Topics",
+          "bestPosition": 13,
+          "seenIn": 3
+        },
+        {
+          "domain": "spectrum.com",
+          "title": "7 Social Media Marketing Tips for Small Businesses",
+          "bestPosition": 14,
+          "seenIn": 3
+        },
+        {
+          "domain": "lyfemarketing.com",
+          "title": "Social Media Marketing For Small Business 2026",
+          "bestPosition": 15,
+          "seenIn": 3
+        },
+        {
+          "domain": "semrush.com",
+          "title": "A 6-Step Guide to Social Media for Small Businesses",
+          "bestPosition": 16,
+          "seenIn": 3
+        },
+        {
+          "domain": "postnet.com",
+          "title": "Social Media Marketing Tips for Small Business Owners",
+          "bestPosition": 17,
+          "seenIn": 3
+        }
+      ]
+    }
+  ],
+  "budget": {
+    "startingCredits": 9960,
+    "endingCredits": 9598,
+    "creditsUsed": 362,
+    "capUSD": 20,
+    "creditsPerUSD": 1000,
+    "estimatedUsageUSD": 0.362,
+    "conversionSource": "https://github.com/every-app/open-seo/blob/46b815be34723e46ceeefe9b2b907bb62b62fd76/src/shared/billing.ts#L71",
+    "note": "Account balance delta during the bounded research window, not a separately itemized invoice. No credits purchased, paid tracking started, or auto-reload settings changed."
+  },
+  "projectId": "a443fee2-8223-4cef-82e4-47ab5e9ea987",
+  "researchOriginProjectId": "63631d9b-bdfa-4fca-bb62-ba9794cea863"
+}
