@@ -415,6 +415,17 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     return allPages;
   }
 
+  // The stored token is the page token, so the page reads itself
+  async channelInformation(accessToken: string, internalId: string) {
+    const { name, username, picture } = await (
+      await fetch(
+        `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/${internalId}?fields=name,username,picture.type(large)&access_token=${accessToken}`
+      )
+    ).json();
+
+    return { name, picture: picture?.data?.url || '', username };
+  }
+
   async fetchPageInformation(accessToken: string, data: { page: string }) {
     const pageId = data.page;
     const fields = 'id,username,name,access_token,picture.type(large)';

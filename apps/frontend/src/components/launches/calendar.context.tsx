@@ -129,6 +129,7 @@ export interface Integrations {
   changeProfilePicture: boolean;
   additionalSettings: string;
   changeNickName: boolean;
+  refreshInformation?: boolean;
   time: {
     time: number;
   }[];

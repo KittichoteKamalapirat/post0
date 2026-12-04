@@ -415,7 +415,11 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
       id: internalId,
     });
 
-    return { name: information.name, picture: information.picture };
+    return {
+      name: information.name,
+      picture: information.picture,
+      username: information.username,
+    };
   }
 
   async reConnect(

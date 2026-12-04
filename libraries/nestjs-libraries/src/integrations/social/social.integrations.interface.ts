@@ -260,12 +260,14 @@ export interface SocialProvider
     accessToken: string,
     data: any
   ): Promise<FetchPageInformationResult>;
-  // Current name and avatar of a connected channel, used to keep stored
-  // channel data fresh (YouTube API policy: refresh at least every 30 days)
+  // Current name, avatar and handle of a connected channel, used to keep
+  // stored channel data in sync with the platform (weekly job and the
+  // channel's "Refresh channel info" menu item). YouTube API policy also
+  // requires refreshing channel details at least every 30 days.
   channelInformation?(
     accessToken: string,
     internalId: string
-  ): Promise<{ name: string; picture: string }>;
+  ): Promise<{ name: string; picture: string; username?: string }>;
   readPublishedPost?(
     accessToken: string,
     postId: string
