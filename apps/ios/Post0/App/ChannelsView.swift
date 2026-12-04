@@ -63,13 +63,9 @@ struct ChannelsView: View {
                     Spacer()
                     Image(systemName: "arrow.right")
                 }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Post0Design.actionText)
-                .padding(.horizontal, 20)
-                .frame(minHeight: 56)
-                .background(Post0Design.actionFill, in: RoundedRectangle(cornerRadius: 15))
+                .padding(.horizontal, 22)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Post0PrimaryButtonStyle())
             .accessibilityIdentifier("connectAccountButton")
         }
         .padding(.top, 14)
@@ -88,8 +84,8 @@ struct ChannelsView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(28)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Post0Design.border))
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
         .accessibilityIdentifier("channelsEmpty")
     }
 }
@@ -117,8 +113,8 @@ private struct ChannelRow: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Post0Design.border))
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("channel.\(account.id.rawValue)")
     }
@@ -141,7 +137,7 @@ private struct ChannelRow: View {
             Image(account.provider.badgeAssetName)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 22, height: 22)
+                .frame(width: Post0Design.platformBadgeSize + 2, height: Post0Design.platformBadgeSize + 2)
                 .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
                 .offset(x: 5, y: 5)
         }

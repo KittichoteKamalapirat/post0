@@ -134,7 +134,7 @@ struct SettingsView: View {
                 Text(verbatim: String(name.prefix(1)).uppercased())
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
                     .frame(width: 56, height: 56)
-                    .background(Color(uiColor: .tertiarySystemFill), in: Circle())
+                    .background(Post0Design.fill, in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: name.isEmpty ? "Signed in" : name)
