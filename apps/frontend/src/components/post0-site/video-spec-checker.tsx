@@ -5,6 +5,10 @@ import {
   POST0_VIDEO_SPECS,
   type Post0VideoSpec,
 } from '@post0/frontend/components/post0-site/post0-video-specs';
+import {
+  Post0DropPrompt,
+  Post0DropZone,
+} from '@post0/frontend/components/post0-site/post0-drop-zone';
 
 type VideoInfo = {
   name: string;
@@ -111,7 +115,6 @@ const readVideo = (file: File) =>
 export const VideoSpecChecker = () => {
   const [info, setInfo] = useState<VideoInfo | null>(null);
   const [error, setError] = useState('');
-  const [dragging, setDragging] = useState(false);
   // Counts picks, so a slow read of an earlier file can't overwrite the result
   // of a file picked after it.
   const latestPick = useRef(0);
@@ -138,40 +141,18 @@ export const VideoSpecChecker = () => {
 
   return (
     <div>
-      <label
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          onFile(event.dataTransfer.files?.[0]);
-        }}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-[8px] border-2 border-dashed px-6 py-12 text-center transition-colors ${
-          dragging
-            ? 'border-[#151515] bg-[#f4f1ea]'
-            : 'border-[#d9d4ca] bg-white hover:bg-[#fbfaf7]'
-        }`}
+      <Post0DropZone
+        accept="video/*"
+        onFile={onFile}
+        className="flex cursor-pointer flex-col items-center justify-center rounded-[8px] border-2 border-dashed px-6 py-12 transition-colors focus-within:ring-2 focus-within:ring-[#151515] focus-within:ring-offset-2"
+        draggingClassName="border-[#151515] bg-[#f4f1ea]"
+        idleClassName="border-[#d9d4ca] bg-white hover:bg-[#fbfaf7]"
       >
-        <span className="text-lg font-semibold text-[#151515]">
-          Drop a video here or tap to choose one
-        </span>
-        <span className="mt-2 text-sm text-[#78716c]">
-          Checked in your browser. Your video is not uploaded.
-        </span>
-        <input
-          type="file"
-          accept="video/*"
-          className="sr-only"
-          onChange={(event) => {
-            onFile(event.target.files?.[0]);
-            // Lets the same file be picked again, e.g. after an error.
-            event.target.value = '';
-          }}
+        <Post0DropPrompt
+          title="Drop a video here"
+          hint="Checked in your browser. Your video is not uploaded."
         />
-      </label>
+      </Post0DropZone>
 
       {error && (
         <p role="alert" className="mt-4 rounded-[6px] bg-[#fbebeb] p-4 text-[#7f1d1d]">

@@ -19,10 +19,10 @@ vi.mock('@post0/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));
 
-const showAnalytics = () =>
+const showAnalytics = (integration: object = { id: 'channel' }) =>
   render(
     <SWRConfig value={{ provider: () => new Map(), errorRetryCount: 0 }}>
-      <RenderAnalytics integration={{ id: 'channel' } as any} date={7} />
+      <RenderAnalytics integration={integration as any} date={7} />
     </SWRConfig>
   );
 
@@ -51,17 +51,32 @@ describe('RenderAnalytics request states', () => {
     showAnalytics();
     expect(await screen.findByText(message)).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: 'Refresh Channel' })
+      screen.queryByRole('button', { name: 'Refresh channel' })
     ).toBeNull();
     expect(screen.queryByText('Loading analytics')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the reconnect action for the existing empty response', async () => {
+  it('keeps the refresh action for an empty response on a channel that needs refreshing', async () => {
+    fetchMock.mockResolvedValue(new Response('[]', { status: 200 }));
+    showAnalytics({ id: 'channel', refreshNeeded: true });
+    expect(
+      await screen.findByRole('button', { name: 'Refresh channel' })
+    ).toBeTruthy();
+    expect(screen.queryByText('No data for this period yet')).toBeNull();
+  });
+
+  it('says there is no data, not that a healthy channel needs refreshing, and still offers the refresh', async () => {
     fetchMock.mockResolvedValue(new Response('[]', { status: 200 }));
     showAnalytics();
     expect(
-      await screen.findByRole('button', { name: 'Refresh Channel' })
+      await screen.findByText('No data for this period yet')
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('This channel needs to be refreshed to show analytics.')
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Refresh channel' })
     ).toBeTruthy();
   });
 
@@ -78,7 +93,7 @@ describe('RenderAnalytics request states', () => {
     expect(await screen.findByText('Impressions')).toBeTruthy();
     expect(screen.getByText('100')).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: 'Refresh Channel' })
+      screen.queryByRole('button', { name: 'Refresh channel' })
     ).toBeNull();
   });
 
@@ -97,7 +112,7 @@ describe('RenderAnalytics request states', () => {
     ).toBeTruthy();
     expect(screen.queryByText('private upstream diagnostics')).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Refresh Channel' })
+      screen.queryByRole('button', { name: 'Refresh channel' })
     ).toBeNull();
   });
 });

@@ -15,6 +15,7 @@ import { orderBy } from 'lodash';
 import { SVGLine } from '@post0/frontend/components/launches/launches.component';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
+import { channelDimClass } from '@post0/frontend/components/design/primitives';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useWaitForClass } from '@post0/helpers/utils/use.wait.for.class';
 import { MultiMediaComponent } from '@post0/frontend/components/media/media.component';
@@ -104,10 +105,11 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
     );
   }, [data]);
 
-  const fadeClass = (integration: (typeof sortedIntegrations)[number]) =>
-    !selected.some((p) => p.id === integration.id)
-      ? 'opacity-20 group-hover/profile:opacity-100'
-      : integration.disabled && 'opacity-50';
+  const isSelected = (integration: (typeof sortedIntegrations)[number]) =>
+    selected.some((p) => p.id === integration.id);
+
+  // A selected channel gets an ink ring and a bolder name; a paused or
+  // disconnected one is dimmed, on the avatar and name alone.
 
   return (
     <div
@@ -119,7 +121,7 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
       <div className="absolute top-0 start-0 w-full h-full p-[20px] mobile:p-[12px] mobile:static mobile:h-auto overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
         <div className="flex items-center mobile:hidden">
           <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500] mb-[15px]">
-            {t('select_channels', 'Select Channels')}
+            {t('select_channels', 'Select channels')}
           </h2>
           <div
             onClick={() => setCollapseMenu(collapseMenu === '1' ? '0' : '1')}
@@ -148,11 +150,14 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
           )}
         >
           {sortedIntegrations.map((integration, index) => (
-            <div
+            <button
+              type="button"
               onClick={setIntegration(integration)}
               key={integration.id}
+              aria-pressed={isSelected(integration)}
+              aria-label={integration.name}
               className={clsx(
-                'flex gap-[12px] items-center group/profile justify-center hover:bg-boxHover rounded-e-[8px] cursor-pointer mobile:shrink-0'
+                'flex gap-[12px] items-center group/profile justify-center text-start hover:bg-boxHover rounded-e-[8px] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-post0-ink mobile:shrink-0'
               )}
             >
               <div
@@ -171,14 +176,17 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
                 <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
                   <SVGLine />
                 </div>
-                {/* the fade sits on the avatar and name only: the platform
-                    icon keeps its brand colours */}
+                {/* a dimmed (disabled) channel fades the avatar and name only:
+                    the platform icon keeps its brand colours */}
                 <ImageWithFallback
                   fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
                   src={integration.picture}
                   className={clsx(
-                    'rounded-[8px] transition-opacity',
-                    fadeClass(integration)
+                    'rounded-[8px] transition-shadow',
+                    isSelected(integration)
+                      ? 'ring-2 ring-post0-ink'
+                      : 'ring-1 ring-post0-line',
+                    channelDimClass(integration)
                   )}
                   alt={integration.identifier}
                   width={44}
@@ -187,19 +195,20 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
                 <PlatformIcon
                   identifier={integration.identifier}
                   size={20}
-                  className="absolute z-10 -bottom-[4px] -end-[8px]"
+                  className="absolute z-[201] -bottom-[4px] -end-[8px]"
                   tileClassName="rounded-[8px] border border-fifth"
                 />
               </div>
               <div
                 className={clsx(
-                  'flex-1 whitespace-nowrap text-ellipsis overflow-hidden group-[.sidebar]:hidden mobile:hidden transition-opacity',
-                  fadeClass(integration)
+                  'flex-1 whitespace-nowrap text-ellipsis overflow-hidden group-[.sidebar]:hidden mobile:hidden',
+                  isSelected(integration) && 'font-[600]',
+                  channelDimClass(integration)
                 )}
               >
                 {integration.name}
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -214,7 +223,7 @@ export const Agent: FC<{ children: ReactNode }> = ({ children }) => {
   return (
     <PropertiesContext.Provider value={{ properties }}>
       <AgentList onChange={setProperties} />
-      <div className="bg-newBgColorInner flex flex-1 mobile:order-3 mobile:min-h-[500px]">
+      <div className="bg-newBgColorInner flex flex-1 overflow-hidden mobile:order-3 mobile:min-h-[560px]">
         {children}
       </div>
       <Threads />
@@ -245,7 +254,7 @@ const Threads: FC = () => {
         <div className="mb-[15px] mobile:mb-0 justify-center flex group-[.sidebar]:pb-[15px] mobile:shrink-0">
           <Link
             href={`/agents`}
-            className="text-white whitespace-nowrap flex-1 pt-[12px] pb-[14px] ps-[16px] pe-[20px] group-[.sidebar]:p-0 min-h-[44px] max-h-[44px] rounded-md bg-btnPrimary flex justify-center items-center gap-[5px] outline-none"
+            className="text-white font-[600] whitespace-nowrap flex-1 px-[20px] group-[.sidebar]:p-0 min-h-[44px] max-h-[44px] rounded-full bg-post0-ink flex justify-center items-center gap-[6px] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -263,12 +272,17 @@ const Threads: FC = () => {
                 strokeLinejoin="round"
               />
             </svg>
-            <div className="flex-1 text-start text-[16px] group-[.sidebar]:hidden">
+            <div className="text-start text-[15px] group-[.sidebar]:hidden">
               {t('start_a_new_chat', 'Start a new chat')}
             </div>
           </Link>
         </div>
         <div className="flex flex-col gap-[1px] mobile:flex-row mobile:gap-[4px]">
+          {!!data && !data.threads?.length && (
+            <div className="px-[10px] py-[6px] text-[14px] text-post0-muted whitespace-nowrap">
+              {t('no_conversations_yet', 'No conversations yet')}
+            </div>
+          )}
           {data?.threads?.map((p: any) => (
             <Link
               className={clsx(

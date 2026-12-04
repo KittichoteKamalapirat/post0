@@ -32,11 +32,11 @@ export const LoadingComponent: FC<{
   height?: number;
 }> = (props) => {
   return (
-    <div className="flex-1 flex justify-center pt-[100px]">
+    <div className="flex-1 flex justify-center items-center min-h-[240px]">
       <Spinner
         color="#242b2e"
-        width={props.width || 100}
-        height={props.height || 100}
+        width={props.width || 32}
+        height={props.height || 32}
       />
     </div>
   );

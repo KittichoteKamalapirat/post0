@@ -752,6 +752,11 @@ html[dir='rtl'] [dir='ltr'] {
 }
 
 .agent {
+  // the last message and its actions stay clear of the media buttons
+  .copilotKitMessagesContainer {
+    padding-bottom: 24px !important;
+  }
+
   .copilotKitInputContainer {
     padding: 0 24px !important;
   }

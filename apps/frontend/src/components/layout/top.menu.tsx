@@ -15,13 +15,21 @@ interface MenuItemInterface {
   onClick?: () => void;
 }
 
-export const useMenuItem = () => {
+// What the main screen is called: the sidebar, the page title, the phone tab
+// and every back link to it use this one name.
+export const useCalendarLabel = () => {
   const { isGeneral } = useVariables();
   const t = useT();
+  return isGeneral ? t('calendar', 'Calendar') : t('launches', 'Launches');
+};
+
+export const useMenuItem = () => {
+  const t = useT();
+  const calendarLabel = useCalendarLabel();
 
   const firstMenu = [
     {
-      name: isGeneral ? t('calendar', 'Calendar') : t('launches', 'Launches'),
+      name: calendarLabel,
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"

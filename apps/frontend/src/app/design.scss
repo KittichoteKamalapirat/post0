@@ -4,12 +4,13 @@ body {
     'Helvetica Neue', Helvetica, Arial, sans-serif !important;
   letter-spacing: -0.01em;
 
-  // Every app page's top-level panel is a white card on the canvas. The
-  // panels live in each page component (media, plugs, settings, agents,
-  // analytics, billing, third-party, admin), so the shell styles them here.
+  // A page's top-level panel is a white card on the canvas, the same 12px
+  // hairline card the settings rows use. The panels live in each page
+  // component (agents, analytics, billing, admin), so the shell styles them
+  // here. Pages with one list (media, settings, channels) sit on the canvas.
   .post0-page > .bg-newBgColorInner {
-    border-radius: 24px;
-    border: 1px solid var(--post0-hair);
+    border-radius: 12px;
+    border: 1px solid var(--post0-line);
   }
 }
 
@@ -29,5 +30,82 @@ body {
   .h-\[44px\] {
     height: 36px;
     background: #fff;
+  }
+}
+
+// The composer's assistant is CopilotKit's popup, dressed in the app's colours
+// and font. It sets its variables on :root, so they are redefined on the popup.
+.post0-assistant.copilotKitPopup {
+  --copilot-kit-primary-color: var(--post0-ink);
+  --copilot-kit-contrast-color: #fff;
+  --copilot-kit-background-color: #fff;
+  --copilot-kit-input-background-color: var(--post0-canvas);
+  --copilot-kit-secondary-color: #fff;
+  --copilot-kit-secondary-contrast-color: var(--post0-ink);
+  --copilot-kit-separator-color: var(--post0-line);
+  --copilot-kit-muted-color: var(--post0-muted);
+  font-family: inherit;
+
+  textarea,
+  button {
+    font-family: inherit;
+  }
+
+  .copilotKitButton {
+    width: 48px;
+    height: 48px;
+  }
+
+  .copilotKitWindow {
+    border: 1px solid var(--post0-line);
+    box-shadow: 0 12px 40px rgba(36, 43, 46, 0.16);
+  }
+
+  .copilotKitHeader {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--post0-ink);
+  }
+
+  .copilotKitMessage {
+    font-size: 15px;
+  }
+
+  .copilotKitMessage.copilotKitUserMessage {
+    background: var(--post0-fill);
+    color: var(--post0-ink);
+  }
+
+  .copilotKitInput {
+    border-radius: 14px;
+    min-height: 64px;
+  }
+
+  // the greeting is not an answer, so there is nothing to rate or regenerate
+  .copilotKitMessagesContainer > .copilotKitMessage:first-child
+    .copilotKitMessageControls {
+    display: none;
+  }
+
+  // the footer is CopilotKit's own sign, it sets display with !important
+  .poweredBy {
+    display: none !important;
+  }
+}
+
+// Phones open the assistant from the composer header, the floating button
+// would sit over the cards and the thumbnails.
+@media (max-width: 1025px) {
+  .post0-assistant.copilotKitPopup .copilotKitButton {
+    display: none;
+  }
+
+  .post0-assistant.copilotKitPopup .copilotKitWindow {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .post0-assistant.copilotKitPopup .copilotKitHeader {
+    border-radius: 0;
   }
 }

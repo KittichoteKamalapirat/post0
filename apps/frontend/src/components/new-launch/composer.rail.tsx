@@ -3,11 +3,13 @@
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, { FC, useMemo, useState } from 'react';
 import clsx from 'clsx';
+import { capitalize } from 'lodash';
 import { useShallow } from 'zustand/react/shallow';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
 import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import {
+  captionLength,
   captionText,
   isVideo,
   needsText,
@@ -21,8 +23,11 @@ import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 
 export interface Check {
+  // the channel the check is about, when it is about one
+  title?: string;
   label: string;
   detail?: string;
+  // a bad check stays amber, like a task, until a save has been tried
   level: 'ok' | 'warn' | 'bad';
   // the channel whose row fixes it
   channel?: string;
@@ -70,7 +75,7 @@ export const usePreflight = (): Check[] => {
       });
     }
 
-    const fits: number[] = [];
+    const fits: Array<{ max: number; length: number }> = [];
     for (const { integration } of selected) {
       const meta = getProviderSettingsMeta(
         Providers.find((p) => p.identifier === integration.identifier)
@@ -95,7 +100,8 @@ export const usePreflight = (): Check[] => {
           fit.status === 'bars'
         ) {
           checks.push({
-            label: `${integration.name}: ${fit.message}`,
+            title: integration.name,
+            label: fit.message,
             level: fit.status === 'rejected' ? 'bad' : 'warn',
             channel: integration.id,
           });
@@ -104,25 +110,26 @@ export const usePreflight = (): Check[] => {
 
       const own = internal.find((p) => p.integration.id === integration.id)
         ?.integrationValue?.[0]?.content;
-      const length = captionText(own ?? global[0]?.content).length;
+      // counted like the editor's counter, per channel
+      const length = captionLength(integration.identifier, own ?? global[0]?.content);
       const max = chars[integration.id];
       if (max && length > max) {
         checks.push({
-          label: `${t('caption_too_long_for', 'Caption too long for')} ${
-            integration.name
-          }`,
+          title: integration.name,
+          label: t('caption_too_long', 'Caption too long'),
           detail: `${length.toLocaleString()} / ${max.toLocaleString()}`,
           level: 'bad',
           channel: integration.id,
         });
       } else if (max) {
-        fits.push(max);
+        fits.push({ max, length });
       }
 
       const missing = channelState[integration.id]?.missing || [];
       if (missing.length) {
         checks.push({
-          label: `${integration.name} ${needsText(missing, settings)}`,
+          title: integration.name,
+          label: capitalize(needsText(missing, settings, meta?.fieldLabels)),
           level: 'bad',
           channel: integration.id,
         });
@@ -130,11 +137,11 @@ export const usePreflight = (): Check[] => {
     }
 
     if (shared && fits.length === selected.length && fits.length) {
+      // the channel with the least room, as the editor's counter shows
+      const tight = fits.reduce((a, b) => (b.max < a.max ? b : a));
       checks.push({
         label: t('caption_fits', 'Caption fits'),
-        detail: `${shared.length.toLocaleString()} / ${Math.min(
-          ...fits
-        ).toLocaleString()}`,
+        detail: `${tight.length.toLocaleString()} / ${tight.max.toLocaleString()}`,
         level: 'ok',
       });
     }
@@ -175,7 +182,10 @@ const Mark: FC<{ level: Check['level'] }> = ({ level }) => (
   </span>
 );
 
-const Checks: FC<{ checks: Check[] }> = ({ checks }) => {
+const Checks: FC<{ checks: Check[]; attempted: boolean }> = ({
+  checks,
+  attempted,
+}) => {
   const t = useT();
   const setOpenChannel = useLaunchStore((s) => s.setOpenChannel);
   const choose = (id: string) => {
@@ -190,33 +200,49 @@ const Checks: FC<{ checks: Check[] }> = ({ checks }) => {
   }
 
   return (
-    <div className="bg-white border border-post0-hair rounded-[20px] px-[14px] py-[12px] flex flex-col gap-[8px]">
-      {checks.map((check) => (
-        <div
-          key={`${check.channel}-${check.label}`}
-          className={clsx(
-            'flex items-center gap-[8px] text-[12.5px]',
-            check.level === 'bad' && 'text-post0-accent font-[500]'
-          )}
-        >
-          <Mark level={check.level} />
-          <span className="min-w-0 flex-1">{check.label}</span>
-          {check.detail && (
-            <span className="ms-auto shrink-0 text-post0-muted font-[400] tabular-nums">
-              {check.detail}
+    <div className="bg-white border border-post0-hair rounded-[20px] px-[14px] py-[12px] flex flex-col gap-[10px]">
+      {checks.map((check) => {
+        // red is for a save that was tried, before that it is a to-do
+        const level =
+          check.level === 'bad' && !attempted ? 'warn' : check.level;
+        return (
+          <div
+            key={`${check.channel}-${check.label}`}
+            className="flex items-start gap-[8px] text-[12.5px] leading-[1.4]"
+          >
+            <span className="mt-[1px]">
+              <Mark level={level} />
             </span>
-          )}
-          {check.level === 'bad' && check.channel && (
-            <button
-              type="button"
-              onClick={() => choose(check.channel!)}
-              className="ms-auto shrink-0 font-[600] underline underline-offset-2"
-            >
-              {t('choose', 'Choose')}
-            </button>
-          )}
-        </div>
-      ))}
+            <div className="min-w-0 flex-1">
+              {check.title && (
+                <div className="font-[600] truncate">{check.title}</div>
+              )}
+              <div
+                className={clsx(
+                  check.title && 'text-post0-muted',
+                  level === 'bad' && 'text-post0-accent'
+                )}
+              >
+                {check.label}
+              </div>
+            </div>
+            {check.detail && (
+              <span className="ms-auto shrink-0 text-post0-muted font-[400] tabular-nums">
+                {check.detail}
+              </span>
+            )}
+            {check.level === 'bad' && check.channel && (
+              <button
+                type="button"
+                onClick={() => choose(check.channel!)}
+                className="ms-auto shrink-0 font-[600] underline underline-offset-2"
+              >
+                {t('fix_it', 'Fix')}
+              </button>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -301,7 +327,10 @@ const Screen: FC<{ id: string }> = ({ id }) => {
   );
 };
 
-export const ComposerRail: FC<{ checks: Check[] }> = ({ checks }) => {
+export const ComposerRail: FC<{ checks: Check[]; attempted?: boolean }> = ({
+  checks,
+  attempted = false,
+}) => {
   const ids = useLaunchStore(
     useShallow((s) => s.selectedIntegrations.map((p) => p.integration.id))
   );
@@ -327,7 +356,7 @@ export const ComposerRail: FC<{ checks: Check[] }> = ({ checks }) => {
           </div>
         </>
       )}
-      <Checks checks={checks} />
+      <Checks checks={checks} attempted={attempted} />
     </aside>
   );
 };

@@ -58,7 +58,7 @@ export default async function Auth(
       organizationId={post[0].organizationId}
     >
       <div className="mx-auto w-full max-w-[1346px] p-[12px] flex flex-col gap-[8px] text-newTextColor">
-        <div className="flex bg-newBgColorInner rounded-[12px] min-h-[80px] px-[20px] py-[12px] items-center gap-[20px] flex-wrap">
+        <div className="flex bg-newBgColorInner rounded-[12px] min-h-[80px] px-[20px] py-[12px] items-center gap-[20px] flex-wrap mobile:flex-col mobile:items-stretch mobile:gap-[14px]">
           <Link
             href="/"
             className="flex items-center gap-[10px] text-textColor"
@@ -83,17 +83,17 @@ export default async function Auth(
               {CUSTOMER_BRAND_NAME}
             </div>
           </Link>
-          <div className="flex-1" />
-          <div className="flex items-center gap-[20px] text-[14px] text-textItemBlur">
+          <div className="flex-1 mobile:hidden" />
+          <div className="flex items-center gap-[20px] text-[14px] text-textItemBlur mobile:flex-col mobile:items-stretch mobile:gap-[12px]">
             <div>
-              {t('publication_date', 'Publication Date:')}{' '}
-              <span className="text-newTextColor">
+              {t('publication_date', 'Publication date:')}{' '}
+              <span className="text-newTextColor font-[500]">
                 <RenderPreviewDateClient date={post[0].publishDate} />
               </span>
             </div>
             {!!searchParams?.share && (
               <>
-                <div className="w-[1px] h-[20px] bg-blockSeparator" />
+                <div className="w-[1px] h-[20px] bg-blockSeparator mobile:hidden" />
                 <CopyClient />
               </>
             )}

@@ -16,6 +16,7 @@ import { Button } from '@post0/react/form/button';
 import { useHotkeys } from 'react-hotkeys-hook';
 import clsx from 'clsx';
 import { EventEmitter } from 'events';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 interface OpenModalInterface {
   title?: any;
@@ -26,7 +27,9 @@ interface OpenModalInterface {
   closeOnEscape?: boolean;
   withCloseButton?: boolean;
   destructive?: boolean;
-  askClose?: boolean;
+  // true asks "Discard changes?" before closing; 'neutral' asks the plain
+  // "Are you sure you want to close this modal?" for a modal with nothing to save
+  askClose?: boolean | 'neutral';
   onClose?: () => void;
   children: ReactNode | ((close: () => void) => ReactNode);
   classNames?: {
@@ -103,10 +106,23 @@ export const Component: FC<{
   isLast: boolean;
   modal: { id: string } & OpenModalInterface;
 }> = memo(({ isLast, modal, closeModal, zIndex }) => {
+  const t = useT();
   const decision = useDecisionModal();
   const closeModalFunction = useCallback(async () => {
     if (modal.askClose) {
-      const open = await decision.open();
+      const open = await decision.open(
+        modal.askClose === 'neutral'
+          ? {
+              title: t('are_you_sure', 'Are you sure?'),
+              description: t(
+                'are_you_sure_you_want_to_close_this_modal',
+                'Are you sure you want to close this modal?'
+              ),
+              approveLabel: t('yes', 'Yes'),
+              cancelLabel: t('no', 'No'),
+            }
+          : { destructive: true }
+      );
       if (!open) {
         return;
       }
@@ -209,7 +225,6 @@ export const Component: FC<{
                   'gap-[24px] p-[28px] mobile:gap-[20px] mobile:p-[16px]',
                 'modal-panel',
                 'bg-newBgColorInner mx-auto flex flex-col w-fit rounded-[28px] mobile:rounded-[20px] shadow-[0_24px_64px_rgba(36,43,46,0.12)] relative mobile:!max-w-full',
-                modal.destructive && 'border-2 border-red-700',
                 modal.size ? '' : 'min-w-[600px] mobile:min-w-0 mobile:w-full',
                 modal.fullScreen && 'h-full'
               )}
@@ -256,12 +271,10 @@ export const ModalManagerInner: FC = () => {
 
   useEffect(() => {
     if (modalManager.length > 0) {
-      document.querySelector('body')?.classList.add('overflow-hidden');
       Array.from(document.querySelectorAll('.blurMe') || []).map((p) =>
         p.classList.add('blur-xs', 'pointer-events-none')
       );
     } else {
-      document.querySelector('body')?.classList.remove('overflow-hidden');
       Array.from(document.querySelectorAll('.blurMe') || []).map((p) =>
         p.classList.remove('blur-xs', 'pointer-events-none')
       );
@@ -274,7 +287,10 @@ export const ModalManagerInner: FC = () => {
 
   return (
     <>
-      <style>{`body, html { overflow: hidden !important; }`}</style>
+      {/* Lock the scroll on the root only. A scroll-locked body becomes the
+          scroll container the sticky sidebar measures against, so it would
+          stop sticking and scroll away behind the modal. */}
+      <style>{`html { overflow: hidden !important; }`}</style>
       {modalManager.map((modal, index) => (
         <Component
           isLast={modalManager.length - 1 === index}
@@ -339,19 +355,13 @@ export const DecisionModal: FC<{
   const { closeCurrent } = useModals();
   return (
     <div className="flex flex-col">
-      <div className="max-w-[600px]">{description}</div>
-      <div className="flex gap-[12px] mt-[16px]">
-        <Button
-          className={destructive ? '!bg-red-800' : undefined}
-          onClick={() => {
-            resolution(true);
-            closeCurrent();
-          }}
-        >
-          {approveLabel}
-        </Button>
+      <div className="max-w-[600px] text-[15px] leading-[1.5] text-post0-muted">
+        {description}
+      </div>
+      <div className="flex justify-end gap-[12px] mt-[24px] mobile:flex-col-reverse">
         {!onlyApprove && (
           <Button
+            secondary
             onClick={() => {
               resolution(false);
               closeCurrent();
@@ -360,6 +370,15 @@ export const DecisionModal: FC<{
             {cancelLabel}
           </Button>
         )}
+        <Button
+          className={clsx('font-[600]', destructive && '!bg-post0-accent')}
+          onClick={() => {
+            resolution(true);
+            closeCurrent();
+          }}
+        >
+          {approveLabel}
+        </Button>
       </div>
     </div>
   );
@@ -367,12 +386,20 @@ export const DecisionModal: FC<{
 
 export const decisionModalEmitter = new EventEmitter();
 
+// What is not passed falls back to the "Discard changes?" copy of
+// useDecisionModal, which translates it.
 export const areYouSure = ({
-  title = 'Are you sure?',
-  description = 'Are you sure you want to close this modal?' as any,
-  approveLabel = 'Yes',
-  cancelLabel = 'No',
+  title,
+  description,
+  approveLabel,
+  cancelLabel,
   destructive = false,
+}: {
+  title?: string;
+  description?: any;
+  approveLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
 } = {}): Promise<boolean> => {
   return new Promise<boolean>((newRes) => {
     decisionModalEmitter.emit('open', {
@@ -396,13 +423,17 @@ export const DecisionEverywhere: FC = () => {
 
 export const useDecisionModal = () => {
   const modals = useModals();
+  const t = useT();
   const open = useCallback(
     ({
-      title = 'Are you sure?',
-      description = 'Are you sure you want to close this modal?' as any,
+      title = t('discard_changes_title', 'Discard changes?'),
+      description = t(
+        'discard_changes_text',
+        "Anything you haven't saved will be lost."
+      ) as any,
       onlyApprove = false,
-      approveLabel = 'Yes',
-      cancelLabel = 'No',
+      approveLabel = t('discard', 'Discard'),
+      cancelLabel = t('keep_editing', 'Keep editing'),
       destructive = false,
       newRes = undefined as any,
     } = {}) => {
@@ -425,7 +456,7 @@ export const useDecisionModal = () => {
         });
       });
     },
-    [modals]
+    [modals, t]
   );
 
   return { open };

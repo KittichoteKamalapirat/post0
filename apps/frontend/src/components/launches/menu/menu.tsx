@@ -156,7 +156,7 @@ export const Menu: FC<{
   const findIntegration: any = useMemo(() => {
     return integrations.find((integration) => integration.id === id);
   }, [integrations, id]);
-  const changeShow: MouseEventHandler<HTMLDivElement> = useCallback(
+  const changeShow: MouseEventHandler<HTMLButtonElement> = useCallback(
     (e) => {
       e.stopPropagation();
       // @ts-ignore
@@ -170,10 +170,17 @@ export const Menu: FC<{
     [show]
   );
   const disableChannel = useCallback(async () => {
+    setShow(false);
     if (
       !(await deleteDialog(
-        t('are_you_sure_disable_channel', 'Are you sure you want to disable this channel?'),
-        t('disable_channel_title', 'Disable Channel')
+        t(
+          'pause_channel_dialog_text',
+          "Posts won't be published to it until you resume it."
+        ),
+        t('pause_channel', 'Pause channel'),
+        t('pause_channel_dialog_title', 'Pause this channel?'),
+        undefined,
+        false
       ))
     ) {
       return;
@@ -184,15 +191,22 @@ export const Menu: FC<{
         id,
       }),
     });
-    toast.show(t('channel_disabled', 'Channel Disabled'), 'success');
+    toast.show(t('channel_paused', 'Channel paused'), 'success');
     setShow(false);
     onChange(false);
   }, [t]);
   const deleteChannel = useCallback(async () => {
+    setShow(false);
     if (
       !(await deleteDialog(
-        t('are_you_sure_delete_channel', 'Are you sure you want to delete this channel?'),
-        t('delete_channel_title', 'Delete Channel')
+        t(
+          'delete_channel_dialog_text',
+          'This disconnects the channel from Post0. You can connect it again later.'
+        ),
+        t('delete_channel_title', 'Delete channel'),
+        t('delete_channel_dialog_title', 'Delete this channel?'),
+        undefined,
+        true
       ))
     ) {
       return;
@@ -242,7 +256,7 @@ export const Menu: FC<{
         id,
       }),
     });
-    toast.show(t('channel_enabled', 'Channel Enabled'), 'success');
+    toast.show(t('channel_resumed', 'Channel resumed'), 'success');
     setShow(false);
     onChange(false);
   }, [t]);
@@ -255,8 +269,8 @@ export const Menu: FC<{
       withCloseButton: true,
       closeOnEscape: false,
       closeOnClickOutside: false,
-      askClose: true,
-      title: t('time_table_slots', 'Time Table Slots'),
+      askClose: 'neutral',
+      title: t('time_table_slots', 'Time slots'),
       children: <TimeTable integration={findIntegration!} mutate={mutate} />,
     });
     setShow(false);
@@ -339,7 +353,7 @@ export const Menu: FC<{
       (integration) => integration.id === id
     );
     modal.openModal({
-      title: t('additional_settings', 'Additional Settings'),
+      title: t('additional_settings', 'Additional settings'),
       children: (
         <SettingsModal
           // @ts-ignore
@@ -361,8 +375,8 @@ export const Menu: FC<{
       classNames: {
         modal: 'md',
       },
-      title: t('move_add_to_group', 'Move / Add to group'),
-      withCloseButton: false,
+      title: t('move_add_to_group', 'Move / add to group'),
+      withCloseButton: true,
       closeOnEscape: true,
       closeOnClickOutside: true,
       children: (
@@ -371,7 +385,7 @@ export const Menu: FC<{
           integration={findIntegration}
           onClose={() => {
             mutate();
-            toast.show(t('customer_updated', 'Customer Updated'), 'success');
+            toast.show(t('customer_updated', 'Group updated'), 'success');
           }}
         />
       ),
@@ -445,11 +459,16 @@ export const Menu: FC<{
   }, [t]);
 
   return (
-    <div
-      className="cursor-pointer relative select-none flex"
-      onClick={changeShow}
-      ref={ref}
-    >
+    <div className="relative select-none flex" ref={ref}>
+      {/* a real button, with a 40px tap area on phones */}
+      <button
+        type="button"
+        aria-label={t('channel_options', 'Channel options')}
+        aria-haspopup="menu"
+        aria-expanded={!!show}
+        onClick={changeShow}
+        className="cursor-pointer relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-post0-ink mobile:before:content-[''] mobile:before:absolute mobile:before:-inset-[8px]"
+      >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="24"
@@ -463,6 +482,7 @@ export const Menu: FC<{
           fill="currentColor"
         />
       </svg>
+      </button>
       <div>
         <div ref={showRef} />
       </div>
@@ -471,7 +491,7 @@ export const Menu: FC<{
           ref={menuRef}
           onClick={(e) => e.stopPropagation()}
           style={{ left: show.x, top: show.y }}
-          className={`fixed p-[12px] bg-newBgColorInner text-newTextColor shadow-menu flex flex-col gap-[16px] z-[100] rounded-[8px] border border-tableBorder text-nowrap`}
+          className={`fixed p-[12px] bg-newBgColorInner text-newTextColor shadow-menu flex flex-col gap-[16px] z-[100] rounded-[8px] border border-tableBorder text-nowrap [&>div>div:first-child]:w-[18px] [&>div>div:first-child]:shrink-0 [&>div>div:first-child]:flex [&>div>div:first-child]:justify-center`}
         >
           {canDisable && !findIntegration?.refreshNeeded && (
             <div
@@ -485,15 +505,16 @@ export const Menu: FC<{
                   height="18"
                   viewBox="0 0 32 32"
                   fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
                 >
-                  <path
-                    d="M21 4H11C9.14409 4.00199 7.36477 4.74012 6.05245 6.05245C4.74012 7.36477 4.00199 9.14409 4 11V21C4.00199 22.8559 4.74012 24.6352 6.05245 25.9476C7.36477 27.2599 9.14409 27.998 11 28H17C17.1075 27.9999 17.2142 27.9826 17.3162 27.9487C20.595 26.855 26.855 20.595 27.9487 17.3162C27.9826 17.2142 27.9999 17.1075 28 17V11C27.998 9.14409 27.2599 7.36477 25.9476 6.05245C24.6352 4.74012 22.8559 4.00199 21 4ZM17 25.9275V22C17 20.6739 17.5268 19.4021 18.4645 18.4645C19.4021 17.5268 20.6739 17 22 17H25.9275C24.77 19.6938 19.6938 24.77 17 25.9275Z"
-                    fill="green"
-                  />
+                  <rect x="5" y="5" width="22" height="22" rx="6" />
+                  <path d="M16 11v10M11 16h10" />
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('create_new_post', 'Create a new post')}
+                {t('create_new_post', 'Create post')}
               </div>
             </div>
           )}
@@ -523,7 +544,7 @@ export const Menu: FC<{
                 />
               </svg>
             </div>
-            <div className="text-[14px]">{t('copy_id', 'Copy Channel ID')}</div>
+            <div className="text-[14px]">{t('copy_id', 'Copy channel ID')}</div>
           </div>
           {canDisable &&
             findIntegration?.refreshNeeded &&
@@ -537,12 +558,12 @@ export const Menu: FC<{
                     width={18}
                     height={18}
                     viewBox="0 0 32 32"
-                    fill="yellow"
+                    fill="currentColor"
                     xmlns="http://www.w3.org/2000/svg"
                   >
                     <path
                       d="M3.00079 15.9999C3.00343 13.6138 3.95249 11.3262 5.63975 9.63891C7.327 7.95165 9.61465 7.00259 12.0008 6.99995H25.587L24.2933 5.70745C24.1056 5.5198 24.0002 5.26531 24.0002 4.99995C24.0002 4.73458 24.1056 4.48009 24.2933 4.29245C24.4809 4.1048 24.7354 3.99939 25.0008 3.99939C25.2661 3.99939 25.5206 4.10481 25.7083 4.29245L28.7083 7.29245C28.8013 7.38532 28.875 7.49561 28.9253 7.61701C28.9757 7.7384 29.0016 7.86853 29.0016 7.99995C29.0016 8.13136 28.9757 8.26149 28.9253 8.38289C28.875 8.50428 28.8013 8.61457 28.7083 8.70745L25.7083 11.7074C25.5206 11.8951 25.2661 12.0005 25.0008 12.0005C24.7354 12.0005 24.4809 11.8951 24.2933 11.7074C24.1056 11.5198 24.0002 11.2653 24.0002 10.9999C24.0002 10.7346 24.1056 10.4801 24.2933 10.2924L25.587 8.99995H12.0008C10.1449 9.00193 8.36556 9.74007 7.05323 11.0524C5.74091 12.3647 5.00277 14.144 5.00079 15.9999C5.00079 16.2652 4.89543 16.5195 4.70789 16.7071C4.52036 16.8946 4.266 16.9999 4.00079 16.9999C3.73557 16.9999 3.48122 16.8946 3.29368 16.7071C3.10614 16.5195 3.00079 16.2652 3.00079 15.9999ZM28.0008 14.9999C27.7356 14.9999 27.4812 15.1053 27.2937 15.2928C27.1061 15.4804 27.0008 15.7347 27.0008 15.9999C26.9988 17.8559 26.2607 19.6352 24.9483 20.9475C23.636 22.2598 21.8567 22.998 20.0008 22.9999H6.41454L7.70829 21.7074C7.8012 21.6145 7.8749 21.5042 7.92518 21.3828C7.97546 21.2614 8.00134 21.1313 8.00134 20.9999C8.00134 20.8686 7.97546 20.7384 7.92518 20.6171C7.8749 20.4957 7.8012 20.3854 7.70829 20.2924C7.61538 20.1995 7.50508 20.1258 7.38368 20.0756C7.26229 20.0253 7.13218 19.9994 7.00079 19.9994C6.86939 19.9994 6.73928 20.0253 6.61789 20.0756C6.4965 20.1258 6.3862 20.1995 6.29329 20.2924L3.29329 23.2924C3.20031 23.3853 3.12655 23.4956 3.07623 23.617C3.0259 23.7384 3 23.8685 3 23.9999C3 24.1314 3.0259 24.2615 3.07623 24.3829C3.12655 24.5043 3.20031 24.6146 3.29329 24.7074L6.29329 27.7074C6.3862 27.8004 6.4965 27.8741 6.61789 27.9243C6.73928 27.9746 6.86939 28.0005 7.00079 28.0005C7.13218 28.0005 7.26229 27.9746 7.38368 27.9243C7.50508 27.8741 7.61538 27.8004 7.70829 27.7074C7.8012 27.6145 7.8749 27.5042 7.92518 27.3828C7.97546 27.2614 8.00134 27.1313 8.00134 26.9999C8.00134 26.8686 7.97546 26.7384 7.92518 26.6171C7.8749 26.4957 7.8012 26.3854 7.70829 26.2924L6.41454 24.9999H20.0008C22.3869 24.9973 24.6746 24.0482 26.3618 22.361C28.0491 20.6737 28.9981 18.3861 29.0008 15.9999C29.0008 15.7347 28.8954 15.4804 28.7079 15.2928C28.5204 15.1053 28.266 14.9999 28.0008 14.9999Z"
-                      fill="yellow"
+                      fill="currentColor"
                     />
                   </svg>
                 </div>
@@ -571,7 +592,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('update_credentials', 'Update Credentials')}
+                {t('update_credentials', 'Update credentials')}
               </div>
             </div>
           )}
@@ -595,7 +616,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('additional_settings', 'Additional Settings')}
+                {t('additional_settings', 'Additional settings')}
               </div>
             </div>
           )}
@@ -619,13 +640,11 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('change_bot', 'Change Bot')}{' '}
-                {[
-                  canChangeProfilePicture && t('picture', 'Picture'),
-                  canChangeNickName && t('label_nickname', 'Nickname'),
-                ]
-                  .filter((f) => f)
-                  .join(' / ')}
+                {canChangeProfilePicture && canChangeNickName
+                  ? t('change_bot_picture_nickname', 'Change bot picture / nickname')
+                  : canChangeProfilePicture
+                  ? t('change_bot_picture_title', 'Change bot picture')
+                  : t('change_bot_nickname', 'Change bot nickname')}
               </div>
             </div>
           )}
@@ -741,7 +760,7 @@ export const Menu: FC<{
               </svg>
             </div>
             <div className="text-[14px]">
-              {t('edit_time_slots', 'Edit Time Slots')}
+              {t('edit_time_slots', 'Edit time slots')}
             </div>
           </div>
           {canEnable && (
@@ -764,7 +783,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('enable_channel', 'Enable Channel')}
+                {t('resume_channel', 'Resume channel')}
               </div>
             </div>
           )}
@@ -789,7 +808,7 @@ export const Menu: FC<{
                 </svg>
               </div>
               <div className="text-[14px]">
-                {t('disable_channel', 'Disable Channel')}
+                {t('pause_channel', 'Pause channel')}
               </div>
             </div>
           )}

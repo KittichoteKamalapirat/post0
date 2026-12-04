@@ -3,24 +3,29 @@
 import {
   useCalendar,
   useNow,
+  usePostsListHead,
   ListStateFilter,
 } from '@post0/frontend/components/launches/calendar.context';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { sortBy } from 'lodash';
 import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
 import { SelectChannels } from '@post0/frontend/components/launches/select.channels';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import i18next from 'i18next';
 import {
+  fromUtc,
   getTimezone,
   newDayjs,
 } from '@post0/frontend/components/layout/set.timezone';
-import { RoundButton } from '@post0/frontend/components/design/primitives';
+import {
+  RoundButton,
+  Skeleton,
+} from '@post0/frontend/components/design/primitives';
 import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
 import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
 import { BottomSheet } from '@post0/frontend/components/ui/bottom.sheet.component';
+import { SelectChevron } from '@post0/react/form/select.chevron';
 import {
   FilterIcon,
   SearchIcon,
@@ -254,21 +259,6 @@ export const Filters = () => {
 
   const isListView = calendar.display === 'list';
 
-  const setListStateFilter = useCallback(
-    (next: ListStateFilter) => () => {
-      if (calendar.listState === next) return;
-      calendar.setListState(next);
-    },
-    [calendar]
-  );
-
-  const listStateOptions: { value: ListStateFilter; label: string }[] = [
-    { value: 'all', label: t('all', 'All') },
-    { value: 'scheduled', label: t('scheduled', 'Scheduled') },
-    { value: 'draft', label: t('draft', 'Draft') },
-    { value: 'published', label: t('published', 'Published') },
-  ];
-
   const previousPage = useCallback(() => {
     if (calendar.listPage > 0) {
       calendar.setListPage(calendar.listPage - 1);
@@ -298,67 +288,56 @@ export const Filters = () => {
   return (
     <div className="flex flex-col gap-[18px] mobile:gap-[12px] select-none">
       <div className="flex flex-wrap items-center gap-[8px]">
-        {!isListView ? (
-          <>
-            <div className="hidden mobile:block flex-1 min-w-0">
-              <h1 className="truncate text-[20px] font-[700] tracking-[-0.02em] leading-[1.2]">
-                {rangeTitle(
+        <div className="hidden mobile:block flex-1 min-w-0">
+          <h1 className="truncate text-[20px] font-[700] tracking-[-0.02em] leading-[1.2]">
+            {isListView
+              ? listTitle(calendar.listState, t)
+              : rangeTitle(
                   calendar.display,
                   newDayjs(calendar.startDate),
                   newDayjs(calendar.endDate),
                   true
                 )}
-              </h1>
-              <div className="text-[12px] text-post0-muted">
-                {t('times_in', 'Times in')} {getTimezone()}
-              </div>
-            </div>
-            <RoundButton label={t('previous', 'Previous')} onClick={previous}>
+          </h1>
+          <div className="text-[12px] text-post0-muted">
+            {t('times_in', 'Times in')} {getTimezone()}
+          </div>
+        </div>
+        {/* the arrows turn the days of the calendar, or the pages of a long list */}
+        {(!isListView || calendar.listTotalPages > 1) && (
+          <>
+            <RoundButton
+              label={t('previous', 'Previous')}
+              onClick={isListView ? previousPage : previous}
+              disabled={isListView && calendar.listPage === 0}
+            >
               <Chevron back />
             </RoundButton>
-            <RoundButton label={t('next', 'Next')} onClick={next}>
+            {isListView && (
+              <span className="text-[13px] text-post0-muted tabular-nums">
+                {t('page', 'Page')} {calendar.listPage + 1} {t('of', 'of')}{' '}
+                {calendar.listTotalPages}
+              </span>
+            )}
+            <RoundButton
+              label={t('next', 'Next')}
+              onClick={isListView ? nextPage : next}
+              disabled={
+                isListView && calendar.listPage >= calendar.listTotalPages - 1
+              }
+            >
               <Chevron />
             </RoundButton>
-            <button
-              type="button"
-              onClick={setToday}
-              className="h-[32px] px-[14px] rounded-full bg-white border border-post0-line text-[13.5px] font-[600] hover:bg-post0-hover"
-            >
-              {t('today', 'Today')}
-            </button>
           </>
-        ) : (
-          <>
-            {calendar.listTotalPages > 1 && (
-              <>
-                <RoundButton
-                  label={t('previous', 'Previous')}
-                  onClick={previousPage}
-                  disabled={calendar.listPage === 0}
-                >
-                  <Chevron back />
-                </RoundButton>
-                <span className="text-[13px] text-post0-muted tabular-nums">
-                  {t('page', 'Page')} {calendar.listPage + 1} {t('of', 'of')}{' '}
-                  {calendar.listTotalPages}
-                </span>
-                <RoundButton
-                  label={t('next', 'Next')}
-                  onClick={nextPage}
-                  disabled={calendar.listPage >= calendar.listTotalPages - 1}
-                >
-                  <Chevron />
-                </RoundButton>
-              </>
-            )}
-            <Segmented
-              value={calendar.listState}
-              options={listStateOptions}
-              onChange={(value) =>
-                setListStateFilter(value as ListStateFilter)()
-              }
-            />
-          </>
+        )}
+        {!isListView && (
+          <button
+            type="button"
+            onClick={setToday}
+            className="h-[32px] mobile:h-[40px] px-[14px] rounded-full bg-white border border-post0-line text-[13.5px] font-[600] hover:bg-post0-hover"
+          >
+            {t('today', 'Today')}
+          </button>
         )}
         <div className="flex-1 mobile:hidden" />
         <div className="contents mobile:flex mobile:basis-full mobile:items-center mobile:gap-[8px]">
@@ -367,15 +346,13 @@ export const Filters = () => {
             options={views}
             onChange={setView}
           />
-          {!isListView && (
-            <RoundButton
-              label={t('search_posts', 'Search posts')}
-              onClick={() => setSearchOpen(!searchOpen)}
-              className="hidden mobile:flex"
-            >
-              <SearchIcon />
-            </RoundButton>
-          )}
+          <RoundButton
+            label={t('search_posts', 'Search posts')}
+            onClick={() => setSearchOpen(!searchOpen)}
+            className="hidden mobile:flex"
+          >
+            <SearchIcon />
+          </RoundButton>
           {calendar.integrations.length > 1 && (
             <RoundButton
               label={t('select_channels', 'Select Channels')}
@@ -389,19 +366,17 @@ export const Filters = () => {
             </RoundButton>
           )}
         </div>
-        {!isListView && (
-          <input
-            type="search"
-            value={calendar.search}
-            onChange={(e) => calendar.setSearch(e.target.value)}
-            placeholder={t('search_posts', 'Search posts')}
-            ref={searchRef}
-            className={clsx(
-              'h-[34px] w-[200px] mobile:w-full mobile:order-last rounded-full bg-post0-fill px-[14px] text-[13px] text-post0-ink placeholder:text-post0-placeholder outline-none focus-visible:ring-2 focus-visible:ring-post0-ink',
-              !searchOpen && !calendar.search && 'mobile:hidden'
-            )}
-          />
-        )}
+        <input
+          type="search"
+          value={calendar.search}
+          onChange={(e) => calendar.setSearch(e.target.value)}
+          placeholder={t('search_posts', 'Search posts')}
+          ref={searchRef}
+          className={clsx(
+            'h-[34px] w-[200px] mobile:h-[40px] mobile:w-full mobile:order-last rounded-full bg-post0-fill px-[14px] text-[13px] text-post0-ink placeholder:text-post0-placeholder outline-none focus-visible:ring-2 focus-visible:ring-post0-ink',
+            !searchOpen && !calendar.search && 'mobile:hidden'
+          )}
+        />
         <div className="contents mobile:hidden">
           <SelectCustomer
             customer={calendar.customer as string}
@@ -410,7 +385,7 @@ export const Filters = () => {
           />
         </div>
       </div>
-      {!isListView && <CalendarSummary />}
+      <CalendarSummary />
       {filtersOpen && (
         <BottomSheet
           title={t('select_channels', 'Select Channels')}
@@ -456,7 +431,7 @@ const Segmented: FC<{
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
 }> = ({ value, options, onChange }) => (
-  <div className="h-[34px] p-[3px] rounded-full bg-post0-fill flex text-[13px] font-[500] mobile:flex-1 mobile:overflow-x-auto">
+  <div className="h-[34px] mobile:h-[44px] p-[3px] mobile:p-[2px] rounded-full bg-post0-fill flex text-[13px] font-[500] mobile:flex-1 mobile:overflow-x-auto">
     {options.map((option) => (
       <button
         key={option.value}
@@ -501,72 +476,169 @@ const rangeTitle = (
     : `${start.format('MMM D')} – ${end.format('MMM D')}`;
 };
 
-const Stat: FC<{ value: number; label: string }> = ({ value, label }) => (
+// what the list shows, from the sidebar's lists
+const listTitle = (
+  state: ListStateFilter,
+  t: ReturnType<typeof useT>
+): string =>
+  ({
+    all: t('all_posts', 'All posts'),
+    scheduled: t('upcoming', 'Upcoming'),
+    draft: t('drafts', 'Drafts'),
+    published: t('published', 'Published'),
+  })[state];
+
+// numbers still on their way show as a block, not as a false zero
+const Stat: FC<{ value: number; label: string; loading?: boolean }> = ({
+  value,
+  label,
+  loading,
+}) => (
   <div>
-    <div className="text-[22px] font-[700] tracking-[-0.02em] tabular-nums leading-[1.1]">
-      {value.toLocaleString()}
-    </div>
+    {loading ? (
+      <Skeleton className="h-[24px] w-[28px] mb-[2px]" />
+    ) : (
+      <div className="text-[22px] font-[700] tracking-[-0.02em] tabular-nums leading-[1.1]">
+        {value.toLocaleString()}
+      </div>
+    )}
     <div className="text-[12.5px] text-post0-muted">{label}</div>
   </div>
 );
 
+// which posts the list shows: the sidebar's lists, or all of them
+const ListStateSelect: FC = () => {
+  const t = useT();
+  const { listState, setListState } = useCalendar();
+  return (
+    <span className="relative shrink-0 mobile:w-full">
+      <select
+        aria-label={t('show_posts', 'Show')}
+        value={listState}
+        onChange={(e) => setListState(e.target.value as ListStateFilter)}
+        className="h-[34px] mobile:h-[40px] mobile:w-full ps-[14px] pe-[34px] rounded-full bg-white border border-post0-line text-[13.5px] font-[600] text-post0-ink outline-none appearance-none cursor-pointer hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink"
+      >
+        {(['all', 'scheduled', 'draft', 'published'] as ListStateFilter[]).map(
+          (state) => (
+            <option key={state} value={state}>
+              {listTitle(state, t)}
+            </option>
+          )
+        )}
+      </select>
+      <SelectChevron />
+    </span>
+  );
+};
+
 // the range in view, the next post going out and what the range holds
 const CalendarSummary: FC = () => {
   const t = useT();
-  const { display, startDate, endDate, posts, postDates, setSelected } =
-    useCalendar();
+  const {
+    display,
+    startDate,
+    endDate,
+    posts,
+    postDates,
+    loading,
+    listState,
+    customer,
+    setFilters,
+    setSelected,
+  } = useCalendar();
   const now = useNow();
+  const isListView = display === 'list';
+
+  // the next post counts from now, whatever range the calendar shows
+  const { data: scheduled } = usePostsListHead('scheduled', customer);
+  const next = useMemo(
+    () =>
+      scheduled?.posts.find((post: { publishDate: string }) =>
+        fromUtc(post.publishDate).isAfter(now)
+      ),
+    [scheduled, now]
+  );
+  const nextDate = next ? fromUtc(next.publishDate) : undefined;
 
   const upcoming = useMemo(
     () =>
-      sortBy(
-        posts.filter(
-          (post) => post.state === 'QUEUE' && postDates.get(post).isAfter(now)
-        ),
-        (post) => postDates.get(post).valueOf()
+      posts.filter(
+        (post) => post.state === 'QUEUE' && postDates.get(post).isAfter(now)
       ),
     [posts, postDates, now]
   );
   const published = posts.filter((post) => post.state === 'PUBLISHED').length;
-  const next = upcoming[0];
+
+  // shows the next post in the calendar: the range it is in, then selected
+  const showNext = useCallback(() => {
+    if (!next || !nextDate) {
+      return;
+    }
+    const view = isListView ? 'week' : (display as 'day' | 'week' | 'month');
+    const day = nextDate.format('YYYY-MM-DD');
+    if (isListView || day < startDate || day > endDate) {
+      const range = getDateRange(view, day);
+      setFilters({ ...range, display: view, customer });
+    }
+    setSelected(next.id);
+  }, [next, nextDate, isListView, display, startDate, endDate, customer]);
 
   return (
     <div className="flex flex-wrap items-center gap-x-[28px] gap-y-[14px]">
       <div className="min-w-0 mobile:hidden">
         <h1 className="text-[30px] font-[700] tracking-[-0.025em] leading-[1.15]">
-          {rangeTitle(display, newDayjs(startDate), newDayjs(endDate))}
+          {isListView
+            ? listTitle(listState, t)
+            : rangeTitle(display, newDayjs(startDate), newDayjs(endDate))}
         </h1>
         <div className="text-[13.5px] text-post0-muted">
           {t('times_in', 'Times in')} {getTimezone()}
         </div>
       </div>
-      {next && (
+      {next && nextDate && (
         <button
           type="button"
-          onClick={() => setSelected(next.id)}
+          onClick={showNext}
           className="min-w-0 mobile:w-full flex items-center gap-[10px] px-[14px] py-[9px] rounded-[14px] bg-white border border-post0-line text-start hover:bg-post0-hover"
         >
           <span className="w-[8px] h-[8px] shrink-0 rounded-full bg-post0-green shadow-[0_0_0_3px_rgba(47,138,91,0.18)]" />
           <span className="min-w-0">
             <b className="block text-[14px] font-[600]">
-              {t('next_post_in', 'Next post in')}{' '}
-              {countdown(postDates.get(next).diff(now))}
+              {t('next_post_in', 'Next post in')} {countdown(nextDate.diff(now))}
             </b>
             <span className="block truncate text-[12px] text-post0-muted">
               {stripHtmlValidation('none', next.content, false, true, false)}{' '}
               · {next.integration.name} ·{' '}
-              {postDates
-                .get(next)
-                .format(isUSCitizen() ? 'ddd h:mm A' : 'ddd HH:mm')}
+              {nextDate.format(
+                isUSCitizen()
+                  ? nextDate.diff(now, 'day') >= 6
+                    ? 'MMM D, h:mm A'
+                    : 'ddd h:mm A'
+                  : nextDate.diff(now, 'day') >= 6
+                  ? 'MMM D, HH:mm'
+                  : 'ddd HH:mm'
+              )}
             </span>
           </span>
         </button>
       )}
       <div className="flex-1" />
-      <div className="flex gap-[28px] mobile:hidden">
-        <Stat value={published} label={t('published', 'Published')} />
-        <Stat value={upcoming.length} label={t('scheduled', 'Scheduled')} />
-      </div>
+      {isListView ? (
+        <ListStateSelect />
+      ) : (
+        <div className="flex gap-[28px] mobile:hidden">
+          <Stat
+            value={published}
+            label={t('published', 'Published')}
+            loading={loading}
+          />
+          <Stat
+            value={upcoming.length}
+            label={t('scheduled', 'Scheduled')}
+            loading={loading}
+          />
+        </div>
+      )}
     </div>
   );
 };

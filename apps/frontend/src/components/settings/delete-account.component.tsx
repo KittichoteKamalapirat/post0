@@ -10,6 +10,7 @@ import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { TrashIcon } from '@post0/frontend/components/ui/icons';
 import {
+  RowButton,
   SettingsRow,
   SettingsSection,
 } from '@post0/frontend/components/design/primitives';
@@ -70,7 +71,10 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
     if (
       !(await deleteDialog(
         message,
-        t('yes_delete_my_account', 'Yes, delete my account')
+        t('delete_account_confirm_button', 'Delete account'),
+        t('delete_account_confirm_title', 'Delete your account?'),
+        undefined,
+        true
       ))
     ) {
       return;
@@ -127,14 +131,14 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
           onClick={deleteAccount}
         >
           <TrashIcon size={16} />
-          <div>{t('delete_account', 'Delete Account')}</div>
+          <div>{t('delete_account', 'Delete account')}</div>
         </div>
       </>
     );
   }
 
   return (
-    <SettingsSection title={t('delete_account', 'Delete Account')}>
+    <SettingsSection title={t('delete_account', 'Delete account')}>
       {loadingOverlay}
       <SettingsRow
         label={t('delete_your_account', 'Delete your account')}
@@ -143,14 +147,13 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
           'Your account, organizations and channels will be deleted permanently'
         )}
       >
-        <button
-          type="button"
+        <RowButton
           disabled={loading}
           onClick={deleteAccount}
-          className="shrink-0 h-[34px] px-[14px] rounded-full border border-post0-line bg-white text-[13px] font-[600] text-post0-accent hover:bg-post0-hover disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
+          className="!text-post0-accent"
         >
-          {t('delete_account', 'Delete Account')}
-        </button>
+          {t('delete_account', 'Delete account')}
+        </RowButton>
       </SettingsRow>
     </SettingsSection>
   );

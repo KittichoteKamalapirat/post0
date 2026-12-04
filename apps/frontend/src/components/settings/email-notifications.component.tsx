@@ -81,7 +81,7 @@ const EmailNotificationsComponent = () => {
 
   if (isLoading) {
     return (
-      <SettingsSection title={t('email_notifications', 'Email Notifications')}>
+      <SettingsSection title={t('email_notifications', 'Email notifications')}>
         <SettingsRow label={t('loading', 'Loading...')} />
       </SettingsSection>
     );
@@ -94,7 +94,7 @@ const EmailNotificationsComponent = () => {
   }[] = [
     {
       key: 'sendSuccessEmails',
-      label: t('success_emails', 'Success Emails'),
+      label: t('success_emails', 'Success emails'),
       description: t(
         'success_emails_description',
         'Receive email notifications when posts are published successfully'
@@ -102,7 +102,7 @@ const EmailNotificationsComponent = () => {
     },
     {
       key: 'sendFailureEmails',
-      label: t('failure_emails', 'Failure Emails'),
+      label: t('failure_emails', 'Failure emails'),
       description: t(
         'failure_emails_description',
         'Receive email notifications when posts fail to publish'
@@ -110,7 +110,7 @@ const EmailNotificationsComponent = () => {
     },
     {
       key: 'sendStreakEmails',
-      label: t('streak_emails', 'Streak Reminder Emails'),
+      label: t('streak_emails', 'Streak reminder emails'),
       description: t(
         'streak_emails_description',
         'Receive email reminders when your posting streak is about to end'
@@ -119,7 +119,7 @@ const EmailNotificationsComponent = () => {
   ];
 
   return (
-    <SettingsSection title={t('email_notifications', 'Email Notifications')}>
+    <SettingsSection title={t('email_notifications', 'Email notifications')}>
       {rows.map((row) => (
         <SettingsRow
           key={row.key}

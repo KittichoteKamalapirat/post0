@@ -9,6 +9,7 @@ import { MantineWrapper } from '@post0/react/helpers/mantine.wrapper';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { CopilotKit } from '@copilotkit/react-core';
 import { ToolTip } from '@post0/frontend/components/layout/top.tip';
+import { setUserTimezone } from '@post0/frontend/components/layout/set.timezone';
 export const PreviewWrapper = ({ children }: { children: ReactNode }) => {
   const fetch = useFetch();
   const { backendUrl } = useVariables();
@@ -16,6 +17,8 @@ export const PreviewWrapper = ({ children }: { children: ReactNode }) => {
     return await (await fetch(path)).json();
   }, []);
   const { data: user } = useSWR('/user/self', load, {
+    // dates are shown in the user's timezone, set before they are rendered
+    onSuccess: (data) => setUserTimezone(data?.timezoneName),
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
     revalidateIfStale: false,

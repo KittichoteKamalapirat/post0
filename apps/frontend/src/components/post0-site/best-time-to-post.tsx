@@ -224,10 +224,13 @@ export const BestTimeToPost = () => {
                 key={day.key}
                 className="flex flex-col border-b border-[#efeae2] last:border-0 sm:table-row"
               >
-                <th scope="row" className="px-4 pb-1 pt-3 align-top font-semibold sm:pb-3">
+                <th
+                  scope="row"
+                  className="px-4 pb-1 pt-3 font-semibold sm:py-3 sm:align-middle"
+                >
                   {index === 0 ? `Today, ${day.label}` : day.label}
                 </th>
-                <td className="px-4 pb-3 pt-0 align-top text-[#3f3b35] sm:pt-3">
+                <td className="px-4 pb-3 pt-0 text-[#3f3b35] sm:py-3 sm:align-middle">
                   <div className="flex flex-wrap gap-2">
                     {day.slots.map((slot) => (
                       <span

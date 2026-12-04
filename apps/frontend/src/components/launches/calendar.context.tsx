@@ -12,7 +12,7 @@ import {
   useState,
 } from 'react';
 import dayjs from 'dayjs';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { countBy } from 'lodash';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { Post, Integration, Tags } from '@prisma/client';
@@ -184,11 +184,30 @@ export const useNow = (unit: 'minute' | 'hour' = 'minute') => {
   return useMemo(() => newDayjs(now), [now]);
 };
 
+// The first posts of a state's list and how many it holds, whatever range the
+// calendar shows: the sidebar counts and the next post both read it.
+export const usePostsListHead = (
+  state: ListStateFilter,
+  customer: string | null
+) => {
+  const fetch = useFetch();
+  return useSWR(`posts-list-total-${state}-${customer || ''}`, async () => {
+    const params = new URLSearchParams({
+      page: '0',
+      limit: '3',
+      state,
+      customer: customer || '',
+    });
+    return expandPostsList(await (await fetch(`/posts/list?${params}`)).json());
+  });
+};
+
 export const CalendarWeekProvider: FC<{
   children: ReactNode;
   integrations: Integrations[];
 }> = ({ children, integrations }) => {
   const fetch = useFetch();
+  const { mutate: mutateGlobal } = useSWRConfig();
   const [internalData, setInternalData] = useState([] as any[]);
   const [publicationNow, setPublicationNow] = useState(Date.now());
   const [trendings] = useState<string[]>([]);
@@ -381,7 +400,10 @@ export const CalendarWeekProvider: FC<{
   const comments = useMemo(() => calendarData?.comments || [], [calendarData?.comments]);
 
   // List view data
-  const listPosts = useMemo(() => listData?.posts || [], [listData?.posts]);
+  const listPosts = useMemo(
+    () => filterPosts(listData?.posts || []),
+    [listData?.posts, filterPosts]
+  );
   const listTotal = listData?.total || 0;
   const listTotalPages = Math.ceil(listTotal / 100);
 
@@ -412,7 +434,11 @@ export const CalendarWeekProvider: FC<{
   const reloadCalendarView = useCallback(() => {
     mutateCalendar();
     mutateList();
-  }, [mutateCalendar, mutateList]);
+    // the sidebar counts and the next post follow the posts too
+    mutateGlobal(
+      (key) => typeof key === 'string' && key.startsWith('posts-list-total-')
+    );
+  }, [mutateCalendar, mutateList, mutateGlobal]);
 
   // Determine loading state based on current view
   const loading = filters.display === 'list' ? listIsLoading : calendarIsLoading;

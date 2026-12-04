@@ -1,6 +1,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
+import {
+  pillOutlineClassName,
+  pillPrimaryClassName,
+} from '@post0/frontend/components/design/primitives';
 
 const navLinks = [
   { href: '/guides', label: 'Guides' },
@@ -9,6 +13,11 @@ const navLinks = [
   { href: '/pricing', label: 'Pricing' },
   { href: '/faq', label: 'FAQ' },
 ];
+
+// One button shape for the whole site, the same pill as the sign-in pages.
+const siteButton = 'inline-flex h-[46px] px-6 text-sm';
+export const post0PrimaryButton = `${siteButton} ${pillPrimaryClassName}`;
+export const post0SecondaryButton = `${siteButton} ${pillOutlineClassName}`;
 
 // Phones also get the pages that only the footer links to on desktop.
 const phoneMenuLinks = [
@@ -41,7 +50,7 @@ export const Post0SiteHeader = () => (
       <div className="flex items-center gap-2">
         <Link
           href="/auth/login"
-          className="rounded-[6px] bg-[#151515] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          className={`inline-flex h-10 px-5 text-sm ${pillPrimaryClassName}`}
         >
           Sign in
         </Link>
@@ -82,6 +91,50 @@ export const Post0SiteHeader = () => (
   </header>
 );
 
+const footerLinks = [
+  { href: '/guides', label: 'Guides' },
+  { href: '/blog', label: 'Blog' },
+  { href: '/compare', label: 'Compare' },
+  { href: '/cross-post', label: 'Cross-post guides' },
+  { href: '/tools', label: 'Free tools' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/faq', label: 'FAQ' },
+  { href: '/mcp', label: 'MCP' },
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/terms', label: 'Terms' },
+];
+
+// A mailto link for the support address, for pages that print it as text.
+export const Post0EmailLink = ({ className }: { className?: string }) => (
+  <a href={`mailto:${POST0_SITE.email}`} className={className}>
+    {POST0_SITE.email}
+  </a>
+);
+
+// A card that links to one page of the site, with a small type label.
+export const Post0LinkCard = ({
+  href,
+  label,
+  title,
+  description,
+}: {
+  href: string;
+  label: string;
+  title: string;
+  description?: string;
+}) => (
+  <Link
+    href={href}
+    className="block rounded-[8px] border border-[#e5dfd5] bg-white p-5 hover:border-[#151515]"
+  >
+    <p className="text-xs font-semibold uppercase text-[#78716c]">{label}</p>
+    <p className="mt-1 font-semibold leading-6">{title}</p>
+    {description && (
+      <p className="mt-2 leading-7 text-[#625f58]">{description}</p>
+    )}
+  </Link>
+);
+
 export const Post0SiteFooter = () => (
   <footer className="border-t border-[#e5dfd5] bg-white px-6 py-8 md:px-12">
     <div className="mx-auto flex max-w-6xl flex-col gap-4 text-sm text-[#625f58] md:flex-row md:items-center md:justify-between">
@@ -97,40 +150,18 @@ export const Post0SiteFooter = () => (
           Post0 is operated by {POST0_SITE.operator}, {POST0_SITE.operatorLocation}.
         </span>
       </div>
-      <div className="flex flex-wrap gap-5">
-        <Link href="/guides" className="hover:text-[#151515]">
-          Guides
-        </Link>
-        <Link href="/blog" className="hover:text-[#151515]">
-          Blog
-        </Link>
-        <Link href="/compare" className="hover:text-[#151515]">
-          Compare
-        </Link>
-        <Link href="/cross-post" className="hover:text-[#151515]">
-          Cross-post guides
-        </Link>
-        <Link href="/tools" className="hover:text-[#151515]">
-          Free tools
-        </Link>
-        <Link href="/pricing" className="hover:text-[#151515]">
-          Pricing
-        </Link>
-        <Link href="/faq" className="hover:text-[#151515]">
-          FAQ
-        </Link>
-        <Link href="/mcp" className="hover:text-[#151515]">
-          MCP
-        </Link>
-        <Link href="/privacy" className="hover:text-[#151515]">
-          Privacy
-        </Link>
-        <Link href="/terms" className="hover:text-[#151515]">
-          Terms
-        </Link>
-        <a href={`mailto:${POST0_SITE.email}`} className="hover:text-[#151515]">
-          {POST0_SITE.email}
-        </a>
+      {/* Two columns of 44px rows on phones, one wrapping row from md up */}
+      <div className="grid grid-cols-2 gap-x-4 md:flex md:flex-wrap md:gap-x-5 md:gap-y-2">
+        {footerLinks.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            className="flex min-h-11 items-center hover:text-[#151515] md:min-h-0"
+          >
+            {link.label}
+          </Link>
+        ))}
+        <Post0EmailLink className="flex min-h-11 items-center hover:text-[#151515] md:min-h-0" />
       </div>
     </div>
   </footer>

@@ -54,11 +54,11 @@ export const TimeTable: FC<{
   const askClose = useCallback(async () => {
     if (
       !(await deleteDialog(
-        t(
-          'are_you_sure_you_want_to_close_the_window',
-          'Are you sure you want to close the window?'
-        ),
-        t('yes_close', 'Yes, close')
+        t('discard_changes_text', "Anything you haven't saved will be lost."),
+        t('discard', 'Discard'),
+        t('discard_changes_title', 'Discard changes?'),
+        t('keep_editing', 'Keep editing'),
+        true
       ))
     ) {
       return;
@@ -131,7 +131,7 @@ export const TimeTable: FC<{
       <div className="bg-newBgColorInner rounded-[12px] p-[20px] border border-newTableBorder">
         <div className="text-[15px] font-semibold mb-[16px] flex items-center gap-[8px]">
           <DelayIcon size={18} className="text-post0-ink" />
-          {t('add_time_slot', 'Add Time Slot')}
+          {t('add_time_slot', 'Add time slot')}
         </div>
 
         <div className="flex gap-[12px] items-end">
@@ -170,7 +170,7 @@ export const TimeTable: FC<{
           <button
             type="button"
             onClick={addHour}
-            className="h-[42px] px-[16px] bg-btnPrimary hover:bg-[#7640e0] transition-colors rounded-[8px] flex items-center gap-[6px] text-white text-[14px] font-medium"
+            className="h-[42px] px-[16px] bg-white border border-post0-line hover:bg-post0-hover transition-colors rounded-full flex items-center gap-[6px] text-post0-ink text-[14px] font-[600] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
           >
             <PlusIcon size={14} />
             {t('add', 'Add')}
@@ -181,7 +181,7 @@ export const TimeTable: FC<{
       {/* Time Slots List */}
       <div className="mt-[20px]">
         <div className="text-[14px] text-newTextColor/60 mb-[12px]">
-          {t('scheduled_times', 'Scheduled Times')} ({times.length})
+          {t('scheduled_times', 'Scheduled times')} ({times.length})
         </div>
 
         {times.length === 0 ? (
@@ -201,15 +201,16 @@ export const TimeTable: FC<{
                 )}
               >
                 <div className="flex items-center gap-[12px]">
-                  <div className="w-[8px] h-[8px] rounded-full bg-btnPrimary" />
+                  <div className="w-[8px] h-[8px] rounded-full bg-post0-ink" />
                   <span className="text-[15px] font-medium tabular-nums">
                     {timeSlot.formatted}
                   </span>
                 </div>
                 <button
                   type="button"
+                  aria-label={t('delete_time_slot', 'Delete time slot')}
                   onClick={removeSlot(index)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity p-[8px] hover:bg-red-500/10 rounded-[6px] text-red-400 hover:text-red-500"
+                  className="-me-[10px] w-[40px] h-[40px] flex items-center justify-center rounded-full text-post0-muted hover:bg-post0-hover hover:text-post0-accent transition-colors outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
                 >
                   <TrashIcon size={16} />
                 </button>
@@ -221,8 +222,8 @@ export const TimeTable: FC<{
 
       {/* Save Button */}
       <div className="mt-[24px]">
-        <Button type="button" className="w-full rounded-[8px]" onClick={save}>
-          {t('save_changes', 'Save Changes')}
+        <Button type="button" className="w-full" onClick={save}>
+          {t('save_changes', 'Save changes')}
         </Button>
       </div>
     </div>

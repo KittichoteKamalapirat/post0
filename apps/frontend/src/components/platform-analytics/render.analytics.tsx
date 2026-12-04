@@ -154,48 +154,83 @@ const AnalyticsCard: FC<{
   );
 };
 
-const EmptyState: FC<{ onRefresh: () => void }> = ({ onRefresh }) => {
+const EmptyState: FC<{ refreshNeeded: boolean; onRefresh: () => void }> = ({
+  refreshNeeded,
+  onRefresh,
+}) => {
   const t = useT();
 
   return (
-    <div className="col-span-full flex flex-col items-center justify-center py-[48px] px-[24px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
-      <div className="w-[48px] h-[48px] mb-[16px] rounded-full bg-btnPrimary/10 flex items-center justify-center">
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className="text-btnPrimary"
-        >
-          <path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          <path d="M12 8v4l2 2" />
-        </svg>
-      </div>
-      <p className="text-[15px] text-newTableText text-center mb-[12px]">
-        {t(
-          'this_channel_needs_to_be_refreshed',
-          'This channel needs to be refreshed to display analytics'
+    <div className="col-span-full flex flex-col items-center justify-center py-[48px] px-[24px] bg-newTableHeader border border-newTableBorder rounded-[12px] text-center text-post0-ink">
+      <div className="w-[48px] h-[48px] mb-[16px] rounded-full bg-post0-fill flex items-center justify-center text-post0-muted">
+        {refreshNeeded ? (
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M23 4v6h-6M1 20v-6h6" />
+            <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
+          </svg>
+        ) : (
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 3v18h18" />
+            <path d="m7 15 4-4 3 3 5-6" />
+          </svg>
         )}
-      </p>
-      <button
-        onClick={onRefresh}
-        className="inline-flex items-center gap-[6px] px-[16px] py-[8px] text-[14px] font-medium text-white bg-btnPrimary hover:bg-[#5023b8] rounded-full transition-colors"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="M23 4v6h-6M1 20v-6h6" />
-          <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
-        </svg>
-        {t('refresh_channel', 'Refresh Channel')}
-      </button>
+      </div>
+      {refreshNeeded ? (
+        <>
+          <p className="text-[15px] text-post0-muted mb-[16px]">
+            {t(
+              'this_channel_needs_to_be_refreshed',
+              'This channel needs to be refreshed to show analytics.'
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="h-[40px] px-[20px] rounded-full bg-post0-ink text-white text-[14px] font-[600] hover:opacity-90 transition-opacity"
+          >
+            {t('refresh_channel', 'Refresh channel')}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="text-[15px] font-[600]">
+            {t('no_analytics_data_period', 'No data for this period yet')}
+          </p>
+          <p className="text-[13.5px] text-post0-muted mt-[4px]">
+            {t(
+              'no_analytics_data_hint',
+              "The platform hasn't reported anything for this channel yet."
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="mt-[8px] inline-flex h-[40px] items-center text-[14px] text-post0-muted underline underline-offset-4 outline-none transition-colors hover:text-post0-ink focus-visible:ring-2 focus-visible:ring-post0-ink"
+          >
+            {t('refresh_channel', 'Refresh channel')}
+          </button>
+        </>
+      )}
     </div>
   );
 };
@@ -268,7 +303,10 @@ export const RenderAnalytics: FC<{
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[16px]">
       {data?.length === 0 && (
-        <EmptyState onRefresh={refreshChannel(integration as any)} />
+        <EmptyState
+          refreshNeeded={!!integration.refreshNeeded}
+          onRefresh={refreshChannel(integration as any)}
+        />
       )}
       {data?.map((item: AnalyticsDataItem, index: number) => (
         <AnalyticsCard

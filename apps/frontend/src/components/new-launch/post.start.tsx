@@ -16,6 +16,10 @@ import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
 import { VideoFrame } from '@post0/react/helpers/video.frame';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
+import {
+  ArrowUpIcon,
+  PencilIcon,
+} from '@post0/frontend/components/ui/icons';
 
 type Media = { id: string; path: string };
 
@@ -71,11 +75,11 @@ export const PostStart: FC<{
             onClick={() => input.current?.click()}
             className="w-full h-[300px] mobile:h-[220px] bg-white border-[2px] border-dashed border-post0-hair-strong rounded-[24px] flex flex-col items-center justify-center gap-[8px] hover:bg-post0-hover transition-colors"
           >
-            <span className="w-[56px] h-[56px] rounded-full bg-post0-fill flex items-center justify-center text-post0-muted text-[22px] mb-[8px]">
+            <span className="w-[56px] h-[56px] rounded-full bg-post0-fill flex items-center justify-center text-post0-muted mb-[8px]">
               {uploading ? (
                 <span className="animate-spin h-[20px] w-[20px] border-[3px] border-post0-muted border-t-transparent rounded-full" />
               ) : (
-                '↑'
+                <ArrowUpIcon size={24} />
               )}
             </span>
             <b className="text-[17px] font-[600]">
@@ -93,7 +97,8 @@ export const PostStart: FC<{
         </DropFiles>
         <div className="flex justify-center gap-[10px] mt-[18px] flex-wrap">
           <Chip onClick={() => onStart()}>
-            ✎ {t('write_a_text_post', 'Write a text post')}
+            <PencilIcon size={16} />
+            {t('write_a_text_post', 'Write a text post')}
           </Chip>
           <Chip onClick={() => openLibrary(start)}>
             {t('from_media_library', 'From media library')}

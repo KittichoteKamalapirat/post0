@@ -431,10 +431,13 @@ export const EditorWrapper: FC<{
       if (
         !(await deleteDialog(
           t(
-            'are_you_sure_delete_this_post',
-            'Are you sure you want to delete this post?'
+            'delete_post_text',
+            "This removes the post from Post0. It can't be undone."
           ),
-          t('yes_delete_it', 'Yes, delete it!')
+          undefined,
+          t('delete_post_title', 'Delete this post?'),
+          undefined,
+          true
         ))
       ) {
         return;
@@ -639,13 +642,20 @@ export const EditorWrapper: FC<{
           </div>
         </div>
       ))}
-      {!!unsupportedFollowUpNames.length && (
-        <div className="px-[12px] pb-[12px] text-[13px] text-orange-400">
+      {/* it matters once there is a follow-up to leave out */}
+      {!!unsupportedFollowUpNames.length && items.length > 1 && (
+        <div className="px-[12px] pb-[12px] text-[12.5px] text-post0-muted">
           {t(
             'follow_ups_will_not_be_published_to',
             'Follow-ups will not be published to'
           )}{' '}
-          {unsupportedFollowUpNames.join(', ')}.
+          {unsupportedFollowUpNames.length > 1
+            ? `${unsupportedFollowUpNames.slice(0, -1).join(', ')} ${t(
+                'and',
+                'and'
+              )} ${unsupportedFollowUpNames[unsupportedFollowUpNames.length - 1]}`
+            : unsupportedFollowUpNames[0]}
+          .
         </div>
       )}
     </div>
@@ -939,6 +949,23 @@ export const Editor: FC<{
     editorRef?.current?.editor?.commands?.focus('end');
   }, []);
 
+  // phones: the toolbar shows while the caption is being typed in. A tap on a
+  // tool blurs the caption just before it is handled, so hiding is delayed
+  const [typing, setTyping] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  const trackFocus = useCallback((hasFocus: boolean) => {
+    clearTimeout(blurTimer.current);
+    if (hasFocus) {
+      setTyping(true);
+      return;
+    }
+    blurTimer.current = setTimeout(() => setTyping(false), 250);
+  }, []);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+  const showToolbar = !!active && (typing || emojiPickerOpen || loading);
+
   // phones: the toolbar of the edited post sits right above the on-screen keyboard
   const [keyboard, setKeyboard] = useState(0);
   useEffect(() => {
@@ -1011,6 +1038,7 @@ export const Editor: FC<{
                 onChange={props.onChange}
                 paste={paste}
                 autoFocus={autoFocus}
+                onFocusChange={trackFocus}
                 ref={editorRef}
               />
             </div>
@@ -1129,13 +1157,22 @@ export const Editor: FC<{
                             </>
                           )}
                         <div
+                          role="button"
+                          aria-label={t('insert_emoji', 'Insert Emoji')}
                           data-tooltip-id="tooltip"
                           data-tooltip-content={t(
                             'insert_emoji',
                             'Insert Emoji'
                           )}
-                          className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
+                          className="select-none cursor-pointer rounded-[8px] w-[32px] h-[32px] mobile:w-[40px] mobile:h-[40px] shrink-0 text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors flex justify-center items-center outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
                           onClick={() => setEmojiPickerOpen(!emojiPickerOpen)}
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setEmojiPickerOpen(!emojiPickerOpen);
+                            }
+                          }}
                         >
                           <EmojiIcon className="mobile:w-[20px] mobile:h-[20px]" />
                         </div>
@@ -1174,7 +1211,7 @@ export const Editor: FC<{
                     }
                     toolsClassName={
                       flat
-                        ? active
+                        ? showToolbar
                           ? clsx(
                               'post-toolbar mobile:fixed mobile:bottom-0 mobile:inset-x-0 mobile:items-center mobile:px-[16px] mobile:py-[12px] mobile:bg-newBgColorInner',
                               // the picker opens from the bar and has to cover the top bar
@@ -1184,10 +1221,12 @@ export const Editor: FC<{
                         : undefined
                     }
                     toolsStyle={
-                      flat && active && keyboard ? { bottom: keyboard } : undefined
+                      flat && showToolbar && keyboard
+                        ? { bottom: keyboard }
+                        : undefined
                     }
                     toolBarEnd={
-                      flat && active ? (
+                      flat && showToolbar ? (
                         <div className="hidden mobile:flex">{toolBarEnd}</div>
                       ) : undefined
                     }
@@ -1217,8 +1256,9 @@ export const OnlyEditor = forwardRef<
     onChange: (value: string) => void;
     paste?: (event: ClipboardEvent | File[], slice?: Slice) => boolean;
     autoFocus?: boolean;
+    onFocusChange?: (focused: boolean) => void;
   }
->(({ editorType, inlineImages, value, onChange, paste, autoFocus }, ref) => {
+>(({ editorType, inlineImages, value, onChange, paste, autoFocus, onFocusChange }, ref) => {
   const t = useT();
   const fetch = useFetch();
 
@@ -1436,6 +1476,8 @@ export const OnlyEditor = forwardRef<
     onUpdate: (innerProps) => {
       onChange?.(innerProps.editor.getHTML());
     },
+    onFocus: () => onFocusChange?.(true),
+    onBlur: () => onFocusChange?.(false),
   });
 
   useImperativeHandle(ref, () => ({

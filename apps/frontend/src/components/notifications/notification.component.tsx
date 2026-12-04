@@ -171,7 +171,11 @@ const NotificationComponent = () => {
   return (
     // on phones the popup spans the top bar instead of hanging off the bell
     <div className="relative mobile:static" ref={ref}>
-      <div className="cursor-pointer select-none" onClick={changeShow}>
+      {/* the whole pill is the button, not only the 18px bell */}
+      <div
+        className="cursor-pointer select-none flex items-center justify-center -mx-[7px] w-[32px] h-[32px] mobile:w-[40px] mobile:h-[40px]"
+        onClick={changeShow}
+      >
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="24"

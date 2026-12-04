@@ -56,12 +56,14 @@ import {
   RepeatComponent,
 } from '@post0/frontend/components/launches/repeat.component';
 import { TagsComponent } from '@post0/frontend/components/launches/tags.component';
+import { SparkleIcon } from '@post0/frontend/components/ui/icons';
 import {
   getTimezone,
   newDayjs,
 } from '@post0/frontend/components/layout/set.timezone';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
+import { countLength } from '@post0/helpers/utils/count.length';
 
 type Media = { id: string; path: string; thumbnail?: string };
 export const NO_MEDIA: Media[] = [];
@@ -70,6 +72,11 @@ export const isVideo = (path?: string) => hasExtension(path || '', 'mp4');
 
 export const captionText = (content?: string) =>
   stripHtmlValidation('normal', content || '', true).trim();
+
+// the length a channel counts, like the editor's counter: X weighs emoji and
+// links, Threads counts bytes
+export const captionLength = (identifier: string, content?: string) =>
+  countLength(identifier, stripHtmlValidation('normal', content || '', true));
 
 // what steps 1 and 3 edit: the shared post, or the own post of the channel
 // an existing post was opened from
@@ -124,22 +131,44 @@ const fieldWords = (field: string) =>
     .replace(/[_-]+/g, ' ')
     .toLowerCase();
 
-// "Needs a board", "Needs a title and a board"
+// what each missing setting is called: the provider's name for it, or its
+// field name in words. Settings that share a name count once.
+const missingNames = (
+  missing: string[],
+  fieldLabels?: Record<string, string>
+) =>
+  Array.from(
+    new Set(missing.map((f) => fieldLabels?.[f] || `a ${fieldWords(f)}`))
+  );
+
+// "needs a board", "needs a title and a board", "needs a, b and c"
 // "needs a board" when fields are empty, otherwise a value is not accepted
 export const needsText = (
   missing: string[],
-  settings: Record<string, any>
-) =>
-  missing.every((f) => settings[f] === undefined || settings[f] === '')
-    ? 'needs ' + missing.map((f) => `a ${fieldWords(f)}`).join(' and ')
-    : 'has a setting to fix';
+  settings: Record<string, any>,
+  fieldLabels?: Record<string, string>
+) => {
+  if (!missing.every((f) => settings[f] === undefined || settings[f] === '')) {
+    return 'has a setting to fix';
+  }
+  const names = missingNames(missing, fieldLabels);
+  return `needs ${
+    names.length > 1
+      ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+      : names[0]
+  }`;
+};
 
-// The row header has room for a few words only: name the one missing field,
+// The row header has room for a few words only: name the one missing setting,
 // or count them. The open row lists the fields themselves.
-const rowStatusText = (missing: string[], settings: Record<string, any>) =>
-  missing.length === 1
-    ? needsText(missing, settings)
-    : `needs ${missing.length} settings`;
+const rowStatusText = (
+  missing: string[],
+  settings: Record<string, any>,
+  fieldLabels?: Record<string, string>
+) =>
+  missingNames(missing, fieldLabels).length === 1
+    ? needsText(missing, settings, fieldLabels)
+    : `needs ${missingNames(missing, fieldLabels).length} settings`;
 
 export interface ComposerChannel {
   integration: Integrations;
@@ -150,6 +179,7 @@ export interface ComposerChannel {
   media: Media[];
   info: MediaInfo[];
   settings: Record<string, any>;
+  fieldLabels?: Record<string, string>;
 }
 
 // everything the composer shows about one selected channel
@@ -173,7 +203,8 @@ export const useComposerChannel = (id: string): ComposerChannel | null => {
       return null;
     }
     const settings = state?.settings || {};
-    const brief = providerMeta(integration.identifier)?.describe?.({
+    const meta = providerMeta(integration.identifier);
+    const brief = meta?.describe?.({
       settings,
       media: info,
     }) || { format: 'Post', caption: 'Your caption is the post.' };
@@ -183,6 +214,7 @@ export const useComposerChannel = (id: string): ComposerChannel | null => {
       integration,
       brief,
       settings,
+      fieldLabels: meta?.fieldLabels,
       missing: state?.missing || [],
       edited:
         !!internal &&
@@ -232,7 +264,7 @@ export const Chip: FC<{
     type="button"
     onClick={onClick}
     className={clsx(
-      'inline-flex shrink-0 items-center gap-[6px] h-[28px] px-[11px] rounded-full border text-[12.5px] font-[500] whitespace-nowrap transition-colors',
+      'inline-flex shrink-0 items-center gap-[6px] h-[36px] px-[14px] rounded-full border text-[13px] font-[500] whitespace-nowrap transition-colors mobile:h-[40px]',
       on
         ? 'bg-post0-ink border-post0-ink text-white'
         : agent
@@ -240,7 +272,7 @@ export const Chip: FC<{
         : 'bg-white border-post0-line text-post0-ink hover:bg-post0-hover'
     )}
   >
-    {agent && <span className="text-post0-accent">✦</span>}
+    {agent && <SparkleIcon size={16} />}
     {children}
   </button>
 );
@@ -666,7 +698,7 @@ export const PostToStep: FC<{ n: number; customer?: ReactNode }> = ({
     >
       <div
         className={clsx(
-          'flex flex-wrap gap-y-[14px] p-[2px] mobile:flex-nowrap mobile:overflow-x-auto',
+          'flex flex-wrap gap-y-[14px] p-[2px]',
           locked && 'opacity-50 pointer-events-none'
         )}
       >
@@ -698,6 +730,8 @@ export const CaptionStep: FC<{
 }> = ({ n, globalFollowUpPolicy }) => {
   const t = useT();
   const { channel } = useMainValues();
+  // "Each channel" is step 4 once a channel is picked
+  const picked = useLaunchStore((s) => s.selectedIntegrations.length > 0);
   return (
     <Section
       n={n}
@@ -705,9 +739,14 @@ export const CaptionStep: FC<{
       note={
         channel
           ? t('the_caption_of_this_post', 'The caption of this post.')
-          : t(
+          : picked
+          ? t(
               'shared_by_every_channel',
               'Shared by every channel. Tweak one in step 4.'
+            )
+          : t(
+              'shared_by_every_channel_you_pick',
+              'Shared by every channel you pick.'
             )
       }
     >
@@ -800,7 +839,9 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
           )}
         >
           {missing.length
-            ? capitalize(rowStatusText(missing, channel.settings))
+            ? capitalize(
+                rowStatusText(missing, channel.settings, channel.fieldLabels)
+              )
             : t('ready', 'Ready')}
         </span>
         <span className="text-post0-chevron text-[16px] text-center">
@@ -997,7 +1038,7 @@ export const WhenStep: FC<{
       title={t('when', 'When')}
       note={`${t('times_in', 'Times in')} ${getTimezone()}`}
     >
-      <div className="flex flex-wrap gap-[8px] mb-[12px] mobile:flex-nowrap mobile:overflow-x-auto">
+      <div className="flex flex-wrap gap-[8px] mb-[12px]">
         {showNow && (
           <Chip on={now} onClick={() => setNow(true)}>
             {t('now', 'Now')}
