@@ -23,6 +23,11 @@ export const POST0_SITE = {
   // Set to the public App Store URL once the iPhone app is live. While null,
   // pages show no App Store badge and never claim the app can be downloaded.
   appStoreUrl: null as string | null,
+  // The founder note on the home page.
+  founder: {
+    name: 'Shane',
+    photo: '/post0/shane.webp',
+  },
   // Update when any fact on the pricing or FAQ page changes.
   factsCheckedOn: '2026-11-06',
 } as const;
