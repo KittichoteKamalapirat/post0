@@ -199,10 +199,10 @@ final class Post0UITests: XCTestCase {
         let identity = app.descendants(matching: .any)["accountIdentity"]
         XCTAssertTrue(identity.waitForExistence(timeout: 5))
         XCTAssertTrue(identity.label.contains("studio@example.com"))
+        attachScreenshot(named: "tab-account")
         let signOut = app.buttons["signOutButton"]
         scrollTo(signOut, in: app)
         XCTAssertTrue(signOut.exists)
-        attachScreenshot(named: "tab-account")
     }
 
     private func attachScreenshot(named name: String) {
