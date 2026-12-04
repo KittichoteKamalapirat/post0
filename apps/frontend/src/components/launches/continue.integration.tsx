@@ -3,7 +3,6 @@
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { HttpStatusCode } from 'axios';
 import { useRouter } from 'next/navigation';
-import { Redirect } from '@post0/frontend/components/layout/redirect';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { continueProviderList } from '@post0/frontend/components/new-launch/providers/continue-provider/list';
@@ -312,12 +311,7 @@ export const ContinueIntegration: FC<{
   // Success state for non-logged users without returnURL
   if (successState) {
     return (
-      <div className="flex flex-1 items-center justify-center text-post0-ink relative overflow-hidden">
-        {/* Background gradient decoration */}
-        <div className="absolute inset-0 opacity-30">
-          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-btnPrimary rounded-full blur-[120px]" />
-          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-newTableTextFocused rounded-full blur-[120px]" />
-        </div>
+      <div className="flex flex-1 min-h-screen items-center justify-center bg-post0-canvas text-post0-ink relative overflow-hidden px-[16px]">
 
         <div className="relative z-10 text-center">
           <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-green-500/20 flex items-center justify-center">
@@ -351,12 +345,7 @@ export const ContinueIntegration: FC<{
   // Show the two-step selection UI
   if (twoStepState && Provider) {
     return (
-      <div className="flex flex-1 items-center justify-center text-post0-ink relative overflow-hidden">
-        {/* Background gradient decoration */}
-        <div className="absolute inset-0 opacity-30">
-          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-btnPrimary rounded-full blur-[120px]" />
-          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-newTableTextFocused rounded-full blur-[120px]" />
-        </div>
+      <div className="flex flex-1 min-h-screen items-center justify-center bg-post0-canvas text-post0-ink relative overflow-hidden px-[16px]">
 
         {/* Content */}
         <div className="relative z-10 w-full max-w-[550px] mx-auto px-[20px]">
@@ -409,19 +398,14 @@ export const ContinueIntegration: FC<{
 
   if (error) {
     return (
-      <div className="flex flex-1 items-center justify-center text-post0-ink relative overflow-hidden">
-        {/* Background gradient decoration */}
-        <div className="absolute inset-0 opacity-30">
-          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-btnPrimary rounded-full blur-[120px]" />
-          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-newTableTextFocused rounded-full blur-[120px]" />
-        </div>
-
-        <div className="relative z-10 text-center">
-          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-red-500/20 flex items-center justify-center">
+      <div className="flex flex-1 min-h-screen items-center justify-center bg-post0-canvas text-post0-ink px-[16px]">
+        <div className="w-full max-w-[420px] bg-white border border-post0-line rounded-[20px] p-[28px] flex flex-col items-center gap-[12px] text-center">
+          <div className="w-[48px] h-[48px] rounded-full bg-[rgba(209,51,61,0.08)] text-post0-accent flex items-center justify-center">
             <svg
-              className="w-[40px] h-[40px] text-red-500"
+              className="w-[22px] h-[22px]"
               fill="currentColor"
               viewBox="0 0 20 20"
+              aria-hidden="true"
             >
               <path
                 fillRule="evenodd"
@@ -430,17 +414,40 @@ export const ContinueIntegration: FC<{
               />
             </svg>
           </div>
-          <div className="text-[28px] font-semibold mb-[12px]">
-            {t('could_not_add_provider', 'Could not add provider')}
-          </div>
-          <div className="text-[16px] text-post0-muted max-w-[400px]">
-            {errorMessage ||
-              t(
-                'you_are_being_redirected_back',
-                'An error occurred. Please try again.'
-              )}
-          </div>
-          {logged && <Redirect url="/launches" delay={3000} />}
+          <h1 className="text-[22px] leading-[28px] font-[600] tracking-[-0.01em]">
+            {t('could_not_connect_channel', "We couldn't connect your channel")}
+          </h1>
+          <p className="text-[14px] leading-[20px] text-post0-muted">
+            {errorMessage && errorMessage !== 'Could not add provider'
+              ? errorMessage
+              : t(
+                  'could_not_connect_channel_body',
+                  'Something went wrong while connecting. Try again, or pick another account.'
+                )}
+          </p>
+          {logged ? (
+            <div className="flex flex-col gap-[8px] w-full mt-[8px]">
+              <a
+                href="/channels"
+                className="h-[44px] rounded-full bg-black text-white text-[15px] font-[600] flex items-center justify-center"
+              >
+                {t('try_again', 'Try again')}
+              </a>
+              <a
+                href="/launches"
+                className="h-[44px] rounded-full text-[15px] font-[600] flex items-center justify-center hover:bg-post0-hover"
+              >
+                {t('back_to_calendar', 'Back to calendar')}
+              </a>
+            </div>
+          ) : (
+            <a
+              href="/auth/login"
+              className="mt-[8px] w-full h-[44px] rounded-full bg-black text-white text-[15px] font-[600] flex items-center justify-center"
+            >
+              {t('sign_in', 'Sign in')}
+            </a>
+          )}
         </div>
       </div>
     );
@@ -448,12 +455,7 @@ export const ContinueIntegration: FC<{
 
   // Loading state
   return (
-    <div className="flex flex-1 items-center justify-center text-post0-ink relative overflow-hidden">
-      {/* Background gradient decoration */}
-      <div className="absolute inset-0 opacity-30">
-        <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-btnPrimary rounded-full blur-[120px]" />
-        <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-newTableTextFocused rounded-full blur-[120px]" />
-      </div>
+    <div className="flex flex-1 min-h-screen items-center justify-center bg-post0-canvas text-post0-ink relative overflow-hidden px-[16px]">
 
       <div className="relative z-10 text-center">
         <div className="text-[28px] font-semibold mb-[12px]">

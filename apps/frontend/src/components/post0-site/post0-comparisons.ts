@@ -152,48 +152,6 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     ],
   },
   {
-    slug: 'post0',
-    name: 'Post0',
-    checkedOn: '2026-11-13',
-    pricingUrl: 'https://post0.ai/pricing',
-    title: 'Post0 vs Post0 (2026): Pricing, Platforms, Fit',
-    description:
-      'Post0 vs Post0 on price and fit. Post0 starts at $29/month for 5 channels across 30 platforms; Post0 posts one short video to TikTok, Reels and Shorts.',
-    answer:
-      'Pick Post0 if you manage many channels or brands, want 30 platforms, a team, AI image and video tools, or to self-host. Pick Post0 if you are one creator posting the same short video to your own TikTok, Instagram and YouTube and want a simpler, cheaper tool built only for that.',
-    rows: [
-      { label: 'Price', post0: post0Price, them: 'Standard $29/month (5 channels); Team $39 (10); Pro $49 (30); Ultimate $99 (100). About 20% less billed yearly' },
-      { label: 'Free option', post0: 'First successful video batch free, unlimited drafts', them: '7-day free trial on every plan' },
-      { label: 'Accounts', post0: 'Your own accounts, one per platform in each batch', them: '5 to 100 channels depending on plan' },
-      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'About 30, including Bluesky, Pinterest, Reddit, Discord, Telegram, Mastodon, WordPress and Medium' },
-      { label: 'Built around', post0: 'One short video to several platforms, with each platform’s settings checked', them: 'A calendar and AI agent for scheduling all kinds of posts across many channels' },
-      { label: 'Teams', post0: 'Solo creators', them: 'Unlimited team members from the Team plan up' },
-      { label: 'AI assistants', post0: 'MCP server for ChatGPT and other MCP clients', them: 'MCP server, CLI and API on every plan' },
-    ],
-    theyAreBetterFor: [
-      'Agencies and brands running many channels, with team members.',
-      'Platforms Post0 does not cover, such as Bluesky, Pinterest, Reddit or Discord.',
-      'Self-hosting on your own server, or built-in AI image and video generation.',
-    ],
-    post0IsBetterFor: [
-      'A solo creator posting the same short video to TikTok, Reels and Shorts.',
-      'A short flow that only asks what each video platform needs, instead of a full social media dashboard.',
-      'Paying $14.99 a month instead of $29 when you only post to a few of your own accounts.',
-    ],
-    faq: [
-      {
-        question: 'Is Post0 cheaper than Post0?',
-        answer:
-          'For a solo creator, yes. Post0 Pro is $14.99 a month or $99.99 a year. Post0 starts at $29 a month (about $23 billed yearly) for 5 channels. If you need many channels or a team, Post0 gives you more for the money.',
-      },
-      {
-        question: 'Does Post0 have a free plan?',
-        answer:
-          'Post0 has a 7-day free trial on every plan rather than a free plan. Post0’s free option is your first successful video batch, and drafts are always free.',
-      },
-    ],
-  },
-  {
     slug: 'shortsync',
     name: 'ShortSync',
     checkedOn: '2026-11-13',

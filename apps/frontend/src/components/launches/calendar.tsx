@@ -1238,6 +1238,7 @@ const CalendarItem: FC<{
     }),
     []
   );
+  const hasTag = !!post.tags?.length;
   return (
     <div
       // @ts-ignore
@@ -1299,9 +1300,14 @@ const CalendarItem: FC<{
           />
         </div>
       )}
+      {/* Tagged posts keep the coloured tag bar. Untagged posts get no bar:
+          the quick actions float over the card's top corner on hover. */}
       <div
         className={clsx(
-          'text-white text-[11px] max-h-[24px] h-[24px] min-h-[24px] w-full rounded-tr-[10px] rounded-tl-[10px] flex items-center justify-center gap-[6px] px-[5px] bg-btnPrimary',
+          'text-[11px] max-h-[24px] h-[24px] min-h-[24px] items-center justify-center gap-[6px] px-[5px]',
+          hasTag
+            ? 'text-white w-full rounded-tr-[10px] rounded-tl-[10px] flex bg-btnPrimary'
+            : 'hidden group-hover:flex absolute top-[6px] end-[6px] z-[17] rounded-full px-[8px] bg-newBgColorInner text-newTextColor border border-newTableBorder',
           display === 'month' && 'mobile:hidden'
         )}
         style={{
@@ -1396,7 +1402,8 @@ const CalendarItem: FC<{
       <div
         onClick={editPost}
         className={clsx(
-          'gap-[5px] w-full flex h-full flex-1 rounded-br-[10px] rounded-bl-[10px] p-[8px] text-[14px] bg-newColColor',
+          'gap-[5px] w-full flex h-full flex-1 p-[8px] text-[14px] bg-newColColor',
+          hasTag ? 'rounded-br-[10px] rounded-bl-[10px]' : 'rounded-[10px]',
           'relative',
           display === 'month' &&
             'mobile:p-[4px] mobile:rounded-[10px] mobile:justify-center'

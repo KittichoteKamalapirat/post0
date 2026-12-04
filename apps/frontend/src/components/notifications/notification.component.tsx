@@ -90,8 +90,10 @@ export const NotificationOpenComponent = () => {
       id="notification-popup"
       className={clsx(
         'opacity-0 animate-normalFadeDown mt-[10px] absolute w-[400px] top-[100%] end-0 bg-newBgColorInner text-newTextColor rounded-[12px] flex flex-col border border-newTableBorder shadow-menu overflow-hidden z-[600]',
-        // on phones it spans the top bar, the ! beats the end-0 of tailwindcss-rtl
-        'mobile:mt-0 mobile:w-auto mobile:start-[8px] mobile:!end-[8px]'
+        // on phones it is fixed under the 60px page header and spans the
+        // screen; the header's 32px utility pill is too small to anchor it.
+        // The ! beats the end-0 of tailwindcss-rtl.
+        'mobile:fixed mobile:mt-0 mobile:w-auto mobile:top-[calc(env(safe-area-inset-top,0px)+60px)] mobile:start-[12px] mobile:!end-[12px]'
       )}
     >
       <div className="flex items-center gap-[8px] h-[56px] px-[16px] border-b border-newTableBorder">
@@ -105,7 +107,7 @@ export const NotificationOpenComponent = () => {
         )}
       </div>
 
-      <div className="flex flex-col max-h-[440px] overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner">
+      <div className="flex flex-col max-h-[440px] mobile:max-h-[calc(100dvh-220px)] overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner">
         {isLoading && (
           <div className="h-[160px] flex justify-center items-center">
             <ReactLoading type="spin" width={32} height={32} />
