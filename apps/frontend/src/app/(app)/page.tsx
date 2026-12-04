@@ -102,13 +102,13 @@ const features: ({
       'YouTube wants a title. TikTok asks who can watch. Post0 marks the channel that is missing something, so you fix it before the video goes out.',
     screen: {
       src: '/post0/screens/checks.webp',
-      alt: 'The Each channel step in Post0: Instagram is ready, TikTok and YouTube need settings',
+      alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
       width: 1600,
       height: 798,
     },
     phoneScreen: {
       src: '/post0/screens/checks-phone.webp',
-      alt: 'The Each channel step in Post0: Instagram is ready, TikTok and YouTube need settings',
+      alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
       width: 1280,
       height: 532,
     },
