@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import {
+  Post0EmailLink,
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
@@ -10,10 +11,10 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import {
-  POST0_EXTRA_PLATFORMS,
   POST0_FAQ,
+  POST0_LIMITS,
+  POST0_PRO_PLANS,
   POST0_SITE,
-  joinWithAnd,
 } from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   post0Graph,
@@ -31,97 +32,193 @@ export const metadata: Metadata = post0PageMetadata({
   path: '/',
 });
 
-const channels = [
-  {
-    name: 'Instagram',
-    detail: 'Plan reels, feed posts, captions, and publishing windows.',
-    icon: '/post0/social/instagram.svg',
-  },
-  {
-    name: 'TikTok',
-    detail: 'Prepare short-form videos with channel-specific metadata.',
-    icon: '/post0/social/tiktok.svg',
-  },
-  {
-    name: 'YouTube',
-    detail: 'Schedule videos and shorts from the same content calendar.',
-    icon: '/post0/social/youtube.svg',
-  },
-  {
-    name: 'Facebook Pages',
-    detail: 'Publish videos and posts to the Facebook Pages you manage.',
-    icon: '/post0/social/facebook.svg',
-  },
-  {
-    name: 'Threads',
-    detail: 'Share the same video with a caption sized for Threads.',
-    icon: '/post0/social/threads.svg',
-  },
+// The one call to action, repeated down the page.
+const ctaHref = '/auth/login';
+const ctaLabel = 'Try Post0 free';
+
+// Every platform Post0 posts to, in the order the hero shows them.
+const platformIdentifiers = [
+  'tiktok',
+  'instagram',
+  'youtube',
+  'facebook',
+  'threads',
+  'linkedin',
+  'x',
 ];
 
-const otherPlatforms = POST0_EXTRA_PLATFORMS.filter(
-  (platform) => !channels.some((channel) => channel.name === platform)
-);
+// Screenshots of the real app, captured from the demo workspace at 2x.
+// `width` and `height` are the file's own pixel size.
+type Screen = { src: string; alt: string; width: number; height: number };
 
-// Platform tiles for the card that groups the remaining channels.
-const otherPlatformIcons: Record<string, string> = {
-  LinkedIn: 'linkedin',
-  X: 'x',
+const heroScreen: Screen = {
+  src: '/post0/screens/calendar.webp',
+  alt: 'The Post0 calendar showing a week of scheduled and published videos',
+  width: 2400,
+  height: 1500,
+};
+const heroPhoneScreen: Screen = {
+  src: '/post0/screens/calendar-grid.webp',
+  alt: heroScreen.alt,
+  width: 1400,
+  height: 1283,
 };
 
-// The week shown in the hero mockup. `day` is 0 for Monday.
-const mockupPosts = [
+// Every screenshot has a tighter crop for phones, where the whole window would
+// be too small to read.
+type Shot = { screen: Screen; phoneScreen: Screen };
+
+const heroShot: Shot = {
+  screen: heroScreen,
+  phoneScreen: heroPhoneScreen,
+};
+
+const features: ({
+  label: string;
+  title: string;
+  detail: string;
+} & Shot)[] = [
   {
-    day: 0,
-    channel: 'TikTok',
-    identifier: 'tiktok',
-    title: 'Product tour',
-    time: 'Mon, 6:30 PM',
-    icon: '/post0/social/tiktok.svg',
-    cover: '/post0/week/cooking.jpg',
+    label: 'One upload',
+    title: 'Pick the video once and tick where it goes',
+    detail: `Add your clip and caption, then choose accounts from the Post to list. One batch reaches up to ${POST0_LIMITS.destinationsPerBatch} destinations, and you can pick two accounts on the same platform.`,
+    screen: {
+      src: '/post0/screens/post-to.webp',
+      alt: 'The Post0 composer with a video, a caption and the Post to list of channels',
+      width: 1600,
+      height: 1215,
+    },
+    phoneScreen: {
+      src: '/post0/screens/post-to-phone.webp',
+      alt: 'The Post0 composer with a video and the Post to list of channels',
+      width: 1280,
+      height: 956,
+    },
   },
   {
-    day: 3,
-    channel: 'Instagram',
-    identifier: 'instagram-standalone',
-    title: 'Launch carousel',
-    time: 'Thu, 9:00 AM',
-    icon: '/post0/social/instagram.svg',
-    cover: '/post0/week/skincare.jpg',
+    label: 'Checked before posting',
+    title: 'See what each platform still needs',
+    detail:
+      'YouTube wants a title. TikTok asks who can watch. Post0 marks the channel that is missing something, so you fix it before the video goes out.',
+    screen: {
+      src: '/post0/screens/checks.webp',
+      alt: 'The Each channel step in Post0: Instagram is ready, TikTok and YouTube need settings',
+      width: 1600,
+      height: 798,
+    },
+    phoneScreen: {
+      src: '/post0/screens/checks-phone.webp',
+      alt: 'The Each channel step in Post0: Instagram is ready, TikTok and YouTube need settings',
+      width: 1280,
+      height: 532,
+    },
   },
   {
-    day: 4,
-    channel: 'YouTube',
-    identifier: 'youtube',
-    title: 'Scheduling demo',
-    time: 'Fri, 4:15 PM',
-    icon: '/post0/social/youtube.svg',
-    cover: '/post0/week/desk.jpg',
+    label: 'Results',
+    title: 'Know which channel published and which one failed',
+    detail:
+      'Every channel reports back on its own. When one fails, you see the reason on that channel and retry it without posting to the others again.',
+    screen: {
+      src: '/post0/screens/results.webp',
+      alt: 'The Post0 calendar with one failed Facebook post and its retry panel',
+      width: 1600,
+      height: 1195,
+    },
+    phoneScreen: {
+      src: '/post0/screens/results-phone.webp',
+      alt: 'A failed Facebook post in Post0 with its Edit and retry button',
+      width: 656,
+      height: 1416,
+    },
   },
 ];
 
-const features = [
+const steps = [
   {
-    title: 'Plan content in one calendar',
-    detail:
-      'Organize drafts, media, captions, and publishing times before content goes live.',
+    title: 'Connect your accounts',
+    detail: 'Sign in to TikTok, Instagram and YouTube with their official login.',
   },
   {
-    title: 'Customize each channel',
-    detail:
-      'Adapt one idea for Instagram, TikTok, and YouTube without losing track of the original plan.',
+    title: 'Pick your video',
+    detail: 'Upload it once, write the caption and check each channel.',
   },
   {
-    title: 'Connect with official OAuth',
-    detail:
-      'Authorize connected social accounts through platform flows. Post0 does not ask for your social passwords.',
-  },
-  {
-    title: 'See the result on every channel',
-    detail:
-      'Each channel reports back on its own, so you can fix the one that failed without reposting everywhere.',
+    title: 'Post now or schedule',
+    detail: 'Publish right away or pick a time, then see the result per channel.',
   },
 ];
+
+const freeFeatures = [
+  'Your first video batch',
+  `Up to ${POST0_LIMITS.destinationsPerBatch} destinations in it`,
+  'Unlimited drafts',
+];
+
+const proFeatures = [
+  'Unlimited video batches',
+  'Schedule posts for later',
+  'Prepare posts from ChatGPT and other MCP clients',
+];
+
+const [monthlyPlan, yearlyPlan] = POST0_PRO_PLANS;
+
+const homeQuestions = [
+  ...POST0_FAQ.filter((item) =>
+    [
+      'Which platforms does Post0 support?',
+      'Does Post0 need my social media passwords?',
+      'Will cross-posting the same video hurt my reach?',
+    ].includes(item.question)
+  ),
+  // Facts from the Buffer comparison (post0-comparisons.ts).
+  {
+    question: 'Why use Post0 instead of Buffer?',
+    answer: `Buffer is a queue for every kind of post and charges per channel: three channels on Essentials cost $180 a year. Post0 is built for one short video going to TikTok, Reels and Shorts, checks each platform's video settings before posting, and Pro is ${yearlyPlan.price} a year for your accounts.`,
+  },
+];
+
+// A screenshot in a hairline app frame on a warm panel. Phones show the
+// phone crop; the other image stays display:none, so lazy loading skips it.
+const ScreenFrame = ({
+  shot,
+  sizes,
+  className,
+}: {
+  shot: Shot;
+  sizes: string;
+  className?: string;
+}) => (
+  <div className={`rounded-[22px] bg-[#f1e9dd] p-3 sm:p-6 ${className ?? ''}`}>
+    {[shot.phoneScreen, shot.screen].map((screen, index) => (
+      <div
+        key={screen.src}
+        className={`overflow-hidden rounded-[14px] border border-[#e5dfd5] bg-white shadow-[0_24px_60px_-28px_rgba(60,48,32,0.35)] ${
+          index ? 'hidden sm:block' : 'sm:hidden'
+        }`}
+      >
+        <Image
+          src={screen.src}
+          alt={screen.alt}
+          width={screen.width}
+          height={screen.height}
+          sizes={index ? sizes : '100vw'}
+          className="block h-auto w-full"
+        />
+      </div>
+    ))}
+  </div>
+);
+
+const FounderAvatar = ({ size }: { size: number }) => (
+  <Image
+    src={POST0_SITE.founder.photo}
+    alt={POST0_SITE.founder.name}
+    width={size}
+    height={size}
+    className="shrink-0 rounded-full border border-[#e5dfd5] bg-white object-cover"
+    style={{ width: size, height: size }}
+  />
+);
 
 export default function Post0PublicHome() {
   return (
@@ -135,281 +232,242 @@ export default function Post0PublicHome() {
       />
       <Post0SiteHeader />
 
-      <section className="relative px-6 pb-20 pt-12 md:px-12 md:pb-28 md:pt-16">
-        <div className="absolute inset-0 bg-[linear-gradient(110deg,#fff7ed_0%,#f8fafc_42%,#ecfeff_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000,transparent)] [mask-image:linear-gradient(to_bottom,#000,transparent)]" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-[1.02fr_0.98fr]">
-          <div>
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#ded8ce] bg-white px-3 py-2 text-sm font-medium text-[#5b554c] shadow-sm">
-              <span className="h-2 w-2 rounded-full bg-[#18b66a]" />
-              For solo creators posting short videos
+      <section className="px-6 pb-16 pt-8 md:px-12 md:pb-24 md:pt-14">
+        <div className="mx-auto max-w-6xl">
+          <div className="mx-auto text-center">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {platformIdentifiers.map((identifier) => (
+                <PlatformIcon
+                  key={identifier}
+                  identifier={identifier}
+                  size={29}
+                  tileClassName="rounded-[7px]"
+                />
+              ))}
             </div>
-            <h1 className="max-w-3xl text-5xl font-bold leading-[1.02] text-[#151515] md:text-7xl">
-              Post one video to TikTok, Reels and Shorts.
+            <h1 className="mt-6 text-[2.5rem] font-bold leading-[1.05] tracking-[-0.02em] md:text-6xl lg:text-[4rem]">
+              Upload once.{' '}
+              <span className="md:block">Post to TikTok, Reels and Shorts.</span>
             </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-[#625f58] md:text-xl">
-              Pick your video once, review what each platform needs, and
-              publish to TikTok, Instagram and YouTube now or at a time you
-              choose. Post0 shows you the result on every channel, so you never
-              upload the same clip three times.
+            <p className="mx-auto mt-5 max-w-xl text-lg leading-7 text-[#625f58] md:text-xl md:leading-8">
+              Pick a video, check what each platform asks for, and post it now
+              or at a time you choose.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/auth/login" className={post0PrimaryButton}>
-                Open Post0 app
+            <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
+              <Link href={ctaHref} className={`${post0PrimaryButton} w-full sm:w-auto`}>
+                {ctaLabel}
               </Link>
-              <Link href="/pricing" className={post0SecondaryButton}>
+              <Link
+                href="/pricing"
+                className="text-sm font-semibold underline decoration-[#d9d4ca] underline-offset-4 hover:decoration-[#151515]"
+              >
                 See pricing
               </Link>
             </div>
+            <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#625f58]">
+              <FounderAvatar size={28} />
+              Built and supported by {POST0_SITE.founder.name}
+            </p>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[32rem]">
-            <div className="absolute -right-3 top-8 h-full w-full rounded-[1.75rem] border border-[#e5dfd5] bg-[#f4f1ea]" />
-            <div className="relative rounded-[1.75rem] border border-[#ded8ce] bg-white p-4 shadow-2xl shadow-[#83796b]/20">
-              <div className="rounded-[1.25rem] border border-[#ece6db] bg-[#fbfaf7] p-4">
-                <div className="flex items-center justify-between border-b border-[#e5dfd5] pb-4">
-                  <div className="flex items-center gap-3">
-                    <Image
-                      src="/post0/logo.svg"
-                      alt="Post0 logo"
-                      width={36}
-                      height={36}
-                      className="h-9 w-9 rounded-[6px]"
-                    />
-                    <div>
-                      <p className="font-semibold text-[#151515]">
-                        Post0 calendar
-                      </p>
-                      <p className="text-sm text-[#78716c]">This week</p>
-                    </div>
-                  </div>
-                  <div className="rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-semibold text-[#166534]">
-                    3 ready
-                  </div>
-                </div>
+          <ScreenFrame
+            shot={heroShot}
+            sizes="(min-width: 1100px) 1000px, 100vw"
+            className="mx-auto mt-10 max-w-5xl md:mt-14"
+          />
+        </div>
+      </section>
 
-                <div className="mt-4 grid grid-cols-7 gap-2">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(
-                    (day, index) => {
-                      const post = mockupPosts.find(
-                        (item) => item.day === index
-                      );
-                      return (
-                        <div key={day} className="min-w-0">
-                          <p className="text-center text-xs font-medium text-[#78716c]">
-                            {day}
-                          </p>
-                          {post ? (
-                            <div className="relative mt-2 aspect-[3/4] overflow-hidden rounded-[6px] bg-[#f4f1ea]">
-                              <img
-                                src={post.cover}
-                                alt=""
-                                className="absolute inset-0 h-full w-full object-cover"
-                              />
-                              {/* Platform badges need room, so phones skip them */}
-                              <PlatformIcon
-                                identifier={post.identifier}
-                                size={20}
-                                className="absolute start-1 top-1 hidden sm:block"
-                                tileClassName="rounded-[4px] shadow-[0_0_0_1.5px_white]"
-                              />
-                            </div>
-                          ) : (
-                            <div className="mt-2 aspect-[3/4] rounded-[6px] border border-dashed border-[#d9d4ca]" />
-                          )}
-                        </div>
-                      );
-                    }
-                  )}
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  {mockupPosts.map((post) => (
-                    <div
-                      key={post.title}
-                      className="flex items-center gap-3 rounded-[6px] border border-[#e5dfd5] bg-white p-3"
-                    >
-                      <span className="flex w-[34px] shrink-0 justify-center">
-                        <Image
-                          src={post.icon}
-                          alt={`${post.channel} logo`}
-                          width={24}
-                          height={24}
-                          className="h-6 w-auto max-w-9"
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[#151515]">
-                          {post.title}
-                        </p>
-                        <p className="text-xs text-[#78716c]">{post.channel}</p>
-                      </div>
-                      <p className="whitespace-nowrap text-right text-xs font-medium text-[#625f58]">
-                        {post.time}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+      <section id="features" className="px-6 pb-8 md:px-12">
+        <div className="mx-auto grid max-w-6xl gap-16 md:gap-24">
+          {features.map((feature, index) => (
+            <article
+              key={feature.title}
+              className="grid items-center gap-8 md:grid-cols-2 md:gap-14"
+            >
+              <div className={index % 2 ? 'md:order-2' : undefined}>
+                <p className="text-sm font-semibold text-[#9a5b2c]">
+                  {feature.label}
+                </p>
+                <h2 className="mt-3 text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+                  {feature.title}
+                </h2>
+                <p className="mt-4 max-w-md leading-7 text-[#625f58] md:text-lg md:leading-8">
+                  {feature.detail}
+                </p>
               </div>
+              <ScreenFrame
+                shot={feature}
+                sizes="(min-width: 768px) 560px, 100vw"
+              />
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="how-it-works" className="px-6 py-20 md:px-12 md:py-28">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+            Three steps for every new video
+          </h2>
+          <ol className="mt-10 grid gap-4 md:grid-cols-3">
+            {steps.map((step, index) => (
+              <li
+                key={step.title}
+                className="rounded-[14px] border border-[#e5dfd5] bg-white p-6"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#151515] text-sm font-bold text-white">
+                  {index + 1}
+                </span>
+                <h3 className="mt-5 text-lg font-semibold">{step.title}</h3>
+                <p className="mt-2 leading-7 text-[#625f58]">{step.detail}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="px-6 pb-20 md:px-12 md:pb-28">
+        <div className="mx-auto max-w-2xl rounded-[22px] border border-[#e5dfd5] bg-white p-7 sm:p-10">
+          <div className="flex items-center gap-4">
+            <FounderAvatar size={56} />
+            <div>
+              <h2 className="text-2xl font-bold">
+                Hi, I&apos;m {POST0_SITE.founder.name}
+              </h2>
+              <p className="text-sm text-[#78716c]">I make Post0</p>
             </div>
+          </div>
+          <div className="mt-6 space-y-4 text-lg leading-8 text-[#3f3b35]">
+            <p>
+              I make short videos too, and every one went up three times: once
+              in TikTok, once in Instagram, once in YouTube. I got tired of it
+              and built Post0 to do the uploading for me.
+            </p>
+            <p>
+              It&apos;s just me working on it, so when you write to support, I
+              answer. Tell me what broke or what you want next at{' '}
+              <Post0EmailLink className="font-semibold text-[#151515] underline underline-offset-4" />
+              .
+            </p>
           </div>
         </div>
       </section>
 
       <section
-        id="channels"
-        className="border-y border-[#e5dfd5] bg-white px-6 py-16 md:px-12"
+        id="pricing"
+        className="border-y border-[#e5dfd5] bg-white px-6 py-20 md:px-12 md:py-24"
       >
         <div className="mx-auto max-w-6xl">
-          <p className="text-sm font-semibold uppercase text-[#78716c]">
-            Supported channels
-          </p>
-          <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight text-[#151515] md:text-5xl">
-            Focused on the channels that matter for video-first creators.
+          <h2 className="text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+            Your first video batch is free
           </h2>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {channels.map((channel) => (
-              <article
-                key={channel.name}
-                className="rounded-[8px] border border-[#e5dfd5] bg-[#fbfaf7] p-6"
-              >
-                <div className="flex h-12 w-12 items-center justify-center rounded-[6px] bg-white shadow-sm ring-1 ring-[#e5dfd5]">
-                  <Image
-                    src={channel.icon}
-                    alt={`${channel.name} logo`}
-                    width={36}
-                    height={36}
-                    className="h-auto max-h-9 w-auto max-w-9"
-                  />
-                </div>
-                <h3 className="mt-5 text-xl font-semibold text-[#151515]">
-                  {channel.name}
-                </h3>
-                <p className="mt-3 leading-7 text-[#625f58]">
-                  {channel.detail}
-                </p>
-              </article>
-            ))}
-            <article className="rounded-[8px] border border-[#e5dfd5] bg-[#fbfaf7] p-6">
-              <div className="flex gap-2">
-                {otherPlatforms
-                  .filter((platform) => otherPlatformIcons[platform])
-                  .map((platform) => (
-                  <div
-                    key={platform}
-                    className="flex h-12 w-12 items-center justify-center rounded-[6px] bg-white shadow-sm ring-1 ring-[#e5dfd5]"
-                  >
-                    <PlatformIcon
-                      identifier={otherPlatformIcons[platform]}
-                      size={29}
-                      tileClassName="rounded-[4px]"
-                    />
-                  </div>
+          <p className="mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
+            Try the whole flow on one real video. Pro adds scheduling and
+            unlimited batches.
+            {!POST0_SITE.appStoreUrl &&
+              ' It launches with the Post0 iPhone app, coming soon to the App Store.'}
+          </p>
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
+            <article className="flex flex-col rounded-[14px] border border-[#e5dfd5] bg-[#fbfaf7] p-6 sm:p-8">
+              <h3 className="text-xl font-bold">Free</h3>
+              <p className="mt-2 text-4xl font-bold">$0</p>
+              <ul className="mt-6 space-y-3 text-[#3f3b35]">
+                {freeFeatures.map((feature) => (
+                  <li key={feature} className="flex gap-3">
+                    <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#151515]" />
+                    {feature}
+                  </li>
                 ))}
+              </ul>
+            </article>
+            <article className="flex flex-col rounded-[14px] border border-[#151515] bg-white p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <h3 className="text-xl font-bold">Post0 Pro</h3>
+                {!POST0_SITE.appStoreUrl && (
+                  <span className="rounded-full bg-[#f4f1ea] px-3 py-1 text-xs font-semibold text-[#5b554c]">
+                    Coming with the iPhone app
+                  </span>
+                )}
               </div>
-              <h3 className="mt-5 text-xl font-semibold text-[#151515]">
-                {joinWithAnd(otherPlatforms)}
-              </h3>
-              <p className="mt-3 leading-7 text-[#625f58]">
-                The same video can go to these channels too, from the same
-                calendar.
+              <p className="mt-2 text-4xl font-bold">
+                {monthlyPlan.price}
+                <span className="text-base font-medium text-[#78716c]">
+                  /{monthlyPlan.period}
+                </span>
               </p>
+              <p className="mt-1 text-sm text-[#78716c]">
+                or {yearlyPlan.price} a {yearlyPlan.period}
+              </p>
+              <ul className="mt-6 space-y-3 text-[#3f3b35]">
+                {proFeatures.map((feature) => (
+                  <li key={feature} className="flex gap-3">
+                    <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#151515]" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
             </article>
           </div>
-        </div>
-      </section>
-
-      <section id="features" className="px-6 py-20 md:px-12 md:py-28">
-        <div className="mx-auto max-w-6xl">
-          <p className="text-sm font-semibold uppercase text-[#78716c]">
-            Workflow
-          </p>
-          <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight text-[#151515] md:text-5xl">
-            Everything needed to plan, review, and publish.
-          </h2>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {features.map((feature) => (
-              <article
-                key={feature.title}
-                className="rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm"
-              >
-                <h3 className="text-lg font-semibold leading-snug text-[#151515]">
-                  {feature.title}
-                </h3>
-                <p className="mt-3 leading-7 text-[#625f58]">
-                  {feature.detail}
-                </p>
-              </article>
-            ))}
+          <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            <Link href={ctaHref} className={`${post0PrimaryButton} w-full sm:w-auto`}>
+              {ctaLabel}
+            </Link>
+            <Link
+              href="/pricing"
+              className="text-sm font-semibold underline decoration-[#d9d4ca] underline-offset-4 hover:decoration-[#151515]"
+            >
+              Full pricing
+            </Link>
           </div>
         </div>
       </section>
 
-      <section className="bg-[#111111] px-6 py-20 text-white md:px-12 md:py-24">
-        <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[0.9fr_1.1fr] md:items-center">
+      <section className="px-6 py-20 md:px-12 md:py-28">
+        <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[0.8fr_1.2fr]">
           <div>
-            <p className="text-sm font-semibold uppercase text-[#a7f3d0]">
-              How it works
-            </p>
-            <h2 className="mt-3 text-3xl font-bold leading-tight md:text-5xl">
-              From one video to every channel in a few minutes.
+            <h2 className="text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+              Questions from creators
             </h2>
-            <p className="mt-5 leading-8 text-[#d6d3d1]">
-              Connect your accounts once, then every new video takes the same
-              four steps. You stay in control of the caption, the audience and
-              the time it goes out.
-            </p>
+            <Link
+              href="/faq"
+              className="mt-5 inline-block text-sm font-semibold underline underline-offset-4"
+            >
+              Read all questions
+            </Link>
           </div>
-          <div className="rounded-[8px] border border-white/15 bg-white/8 p-5">
-            <div className="grid gap-3">
-              {[
-                ['1', 'Connect your accounts', 'Sign in to TikTok, Instagram and YouTube with their official login.'],
-                ['2', 'Pick your video', 'Upload it once and write your caption.'],
-                ['3', 'Check each channel', 'Choose who can see it and the settings each platform asks for.'],
-                ['4', 'Post or schedule', 'Publish now or pick a time, then see the result on every channel.'],
-              ].map(([step, title, detail]) => (
-                <div
-                  key={title}
-                  className="grid grid-cols-[2.5rem_1fr] gap-4 rounded-[6px] bg-white p-4 text-[#151515]"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f4f1ea] text-sm font-bold">
-                    {step}
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">{title}</h3>
-                    <p className="mt-1 text-sm leading-6 text-[#625f58]">
-                      {detail}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="px-6 py-20 md:px-12 md:py-24">
-        <div className="mx-auto max-w-3xl">
-          <p className="text-sm font-semibold uppercase text-[#78716c]">
-            Questions
-          </p>
-          <h2 className="mt-3 text-3xl font-bold leading-tight text-[#151515] md:text-4xl">
-            Common questions from creators
-          </h2>
-          <div className="mt-8 divide-y divide-[#e5dfd5] border-y border-[#e5dfd5]">
-            {POST0_FAQ.slice(0, 4).map((item) => (
+          <div className="divide-y divide-[#e5dfd5] border-y border-[#e5dfd5]">
+            {homeQuestions.map((item) => (
               <div key={item.question} className="py-5">
-                <h3 className="font-semibold text-[#151515]">
-                  {item.question}
-                </h3>
+                <h3 className="font-semibold">{item.question}</h3>
                 <p className="mt-2 leading-7 text-[#625f58]">{item.answer}</p>
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="px-4 pb-16 md:px-12 md:pb-24">
+        <div className="mx-auto flex max-w-6xl flex-col items-center rounded-[28px] bg-post0-ink px-6 py-16 text-center text-post0-canvas md:py-20">
+          <Image
+            src="/post0/logo.svg"
+            alt=""
+            width={56}
+            height={56}
+            className="h-14 w-14 rounded-[14px]"
+          />
+          <h2 className="mt-6 max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-5xl">
+            Post your next video everywhere at once
+          </h2>
+          <p className="mt-4 max-w-md text-lg leading-7 text-post0-chevron">
+            Connect TikTok, Instagram and YouTube, then try it on one real
+            video for free.
+          </p>
           <Link
-            href="/faq"
-            className="mt-6 inline-block text-sm font-semibold text-[#151515] underline underline-offset-4"
+            href={ctaHref}
+            className={`${post0SecondaryButton} mt-8 border-transparent`}
           >
-            Read all questions
+            {ctaLabel}
           </Link>
         </div>
       </section>
