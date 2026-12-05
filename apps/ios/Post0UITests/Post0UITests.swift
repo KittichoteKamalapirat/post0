@@ -174,6 +174,37 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Board: Recipes"))
     }
 
+    func testTabsMatchWebPhoneNavigation() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated"]
+        app.launch()
+
+        let tabs = app.tabBars.firstMatch
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+        XCTAssertEqual(tabs.buttons.allElementsBoundByIndex.map(\.label), ["Calendar", "Channels", "Account"])
+        XCTAssertTrue(app.buttons["newPostButton"].exists)
+        attachScreenshot(named: "tab-calendar")
+
+        app.buttons["newPostButton"].tap()
+        XCTAssertTrue(app.buttons["chooseVideoButton"].waitForExistence(timeout: 5))
+        XCTAssertFalse(tabs.isHittable, "The composer hides the tab bar")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        tabs.buttons["Channels"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["channel.fixture-instagram"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["connectAccountButton"].exists)
+        attachScreenshot(named: "tab-channels")
+
+        tabs.buttons["Account"].tap()
+        let identity = app.descendants(matching: .any)["accountIdentity"]
+        XCTAssertTrue(identity.waitForExistence(timeout: 5))
+        XCTAssertTrue(identity.label.contains("studio@example.com"))
+        attachScreenshot(named: "tab-account")
+        let signOut = app.buttons["signOutButton"]
+        scrollTo(signOut, in: app)
+        XCTAssertTrue(signOut.exists)
+    }
+
     private func attachScreenshot(named name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

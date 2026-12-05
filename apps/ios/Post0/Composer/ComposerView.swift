@@ -963,19 +963,6 @@ private struct LocalVideoPreview: View {
 }
 
 private extension Provider {
-    var badgeAssetName: String {
-        switch self {
-        case .instagram: "PlatformInstagram"
-        case .tiktok: "PlatformTikTok"
-        case .youtube: "PlatformYouTube"
-        case .facebook: "PlatformFacebook"
-        case .threads: "PlatformThreads"
-        case .linkedin: "PlatformLinkedIn"
-        case .x: "PlatformX"
-        case .pinterest: "PlatformPinterest"
-        }
-    }
-
     var hasComposerSettings: Bool {
         switch self {
         case .tiktok, .youtube, .facebook, .x, .pinterest: true

@@ -55,18 +55,20 @@ final class PublishingTests: XCTestCase {
         XCTAssertNotEqual(accounts[2].availability, .ready)
     }
 
-    func testIdentityScopeRequiresSafeUserAndOrganizationIdentifiers() async throws {
+    func testSignedInUserRequiresSafeUserAndOrganizationIdentifiers() async throws {
         let transport = PublishingStub([.response(200, "{\"id\":\"user-1\",\"orgId\":\"org-1\",\"email\":\"private@example.com\"}")])
         let client = PublishingClient(configuration: try config(), transport: transport)
 
-        let scope = try await client.identityScope()
-        XCTAssertEqual(scope, "user-1|org-1")
+        let user = try await client.signedInUser()
+        XCTAssertEqual(user.scope, "user-1|org-1")
+        XCTAssertEqual(user.email, "private@example.com")
+        XCTAssertEqual(user.name, "")
         XCTAssertEqual(transport.requests.first?.url?.path, "/api/user/self")
 
         for body in ["{}", "{\"id\":\" bad \",\"orgId\":\"org\"}"] {
             let invalid = PublishingClient(configuration: try config(), transport: PublishingStub([.response(200, body)]))
             do {
-                _ = try await invalid.identityScope()
+                _ = try await invalid.signedInUser()
                 XCTFail("Expected invalid identity scope")
             } catch let error as PublishingError {
                 XCTAssertEqual(error, .invalidResponse)
