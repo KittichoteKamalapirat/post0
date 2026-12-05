@@ -12,7 +12,7 @@ struct ChannelsView: View {
             header
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 14, leading: 22, bottom: 10, trailing: 22))
+                .listRowInsets(EdgeInsets(top: 4, leading: 22, bottom: 10, trailing: 22))
 
             if accounts.isEmpty {
                 emptyChannels
@@ -45,18 +45,6 @@ struct ChannelsView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text("YOUR WORKSPACE")
-                    .font(.caption.weight(.bold))
-                    .tracking(2)
-                    .foregroundStyle(.secondary)
-                Text("Channels")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .tracking(-1)
-                Text("The accounts Post0 can publish to.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
             Button(action: onConnect) {
                 HStack {
                     Label("Connect a channel", systemImage: "plus")
@@ -68,7 +56,6 @@ struct ChannelsView: View {
             .buttonStyle(Post0PrimaryButtonStyle())
             .accessibilityIdentifier("connectAccountButton")
         }
-        .padding(.top, 14)
         .padding(.bottom, 9)
     }
 

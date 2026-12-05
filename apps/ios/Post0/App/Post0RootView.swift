@@ -236,7 +236,7 @@ struct Post0RootView: View {
                     }
                 )
                 .navigationTitle("Channels")
-                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarTitleDisplayMode(.large)
             }
             .tabItem { Label("Channels", systemImage: "person.2") }
             .tag(AppTab.channels)
@@ -266,7 +266,7 @@ struct Post0RootView: View {
                 onRefresh: { await model.refreshHistory() }
             )
             .navigationTitle("Calendar")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: AuthenticatedRoute.self) { route in
                 switch route {
                 case .composer:
@@ -362,7 +362,7 @@ private struct PublicationHistoryView: View {
             contentHeader
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 14, leading: 22, bottom: 10, trailing: 22))
+                .listRowInsets(EdgeInsets(top: 4, leading: 22, bottom: 10, trailing: 22))
 
             if case .loading(previous: .none) = state {
                 loadingRow
@@ -406,18 +406,6 @@ private struct PublicationHistoryView: View {
 
     private var contentHeader: some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text("YOUR WORKSPACE")
-                    .font(.caption.weight(.bold))
-                    .tracking(2)
-                    .foregroundStyle(.secondary)
-                Text("Your posts")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .tracking(-1)
-                Text("Keep track of everything you share.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
             Button(action: onCompose) {
                 HStack {
                     Label("Create a post", systemImage: "plus")
@@ -431,7 +419,6 @@ private struct PublicationHistoryView: View {
             .accessibilityHint(canCompose ? "Opens the post composer" : "Channels are still loading")
             .accessibilityIdentifier("newPostButton")
         }
-        .padding(.top, 14)
         .padding(.bottom, 9)
     }
 

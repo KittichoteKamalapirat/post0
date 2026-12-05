@@ -39,7 +39,7 @@ struct SettingsView: View {
             NavigationStack {
                 form
                     .navigationTitle("Account")
-                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarTitleDisplayMode(.large)
             }
         case .sheet:
             NavigationStack {
