@@ -38,8 +38,7 @@ struct SettingsView: View {
         case .accountTab:
             NavigationStack {
                 form
-                    .navigationTitle("Account")
-                    .navigationBarTitleDisplayMode(.large)
+                    .tabHeader("Account")
             }
         case .sheet:
             NavigationStack {

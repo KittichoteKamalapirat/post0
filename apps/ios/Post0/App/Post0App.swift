@@ -15,11 +15,6 @@ struct Post0App: App {
         fixtureMode = isFixtureMode
         fixtureAuthenticated = isFixtureAuthenticated
         _model = StateObject(wrappedValue: appModel)
-
-        // Tab titles sit large at the top left, in the rounded face used for headings.
-        if let rounded = UIFont.systemFont(ofSize: 34, weight: .bold).fontDescriptor.withDesign(.rounded) {
-            UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFont(descriptor: rounded, size: 34)]
-        }
     }
 
     var body: some Scene {

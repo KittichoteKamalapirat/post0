@@ -52,6 +52,69 @@ struct Post0PrimaryButtonStyle: ButtonStyle {
     }
 }
 
+/// A compact capsule for a screen's main action in the top bar, like the
+/// web's "New post" pill in the page header.
+struct Post0ToolbarButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Post0Design.actionText)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .background(Post0Design.actionFill, in: Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)
+            .contentShape(Capsule())
+    }
+}
+
+/// Tab screens keep a compact top bar: the title at the top left and the
+/// main action, if any, at the top right (the same header as Piiman).
+private struct TabHeaderModifier<Action: View>: ViewModifier {
+    let title: String
+    let action: Action?
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarLeading) { titleText }
+                        .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarLeading) { titleText }
+                }
+                if let action {
+                    if #available(iOS 26.0, *) {
+                        ToolbarItem(placement: .topBarTrailing) { action }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) { action }
+                    }
+                }
+            }
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .font(.system(size: 22, weight: .bold, design: .rounded))
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    func tabHeader(_ title: String) -> some View {
+        modifier(TabHeaderModifier<EmptyView>(title: title, action: nil))
+    }
+
+    func tabHeader(_ title: String, @ViewBuilder action: () -> some View) -> some View {
+        modifier(TabHeaderModifier(title: title, action: action()))
+    }
+}
+
 struct SeagullMascot: View {
     @Environment(\.colorScheme) private var colorScheme
     enum Pose: Equatable { case flying, cheering, standing }
@@ -235,8 +298,14 @@ struct Post0RootView: View {
                         await model.refreshChannels()
                     }
                 )
-                .navigationTitle("Channels")
-                .navigationBarTitleDisplayMode(.large)
+                .tabHeader("Channels") {
+                    Button(action: model.beginAccountConnection) {
+                        Label("Add", systemImage: "plus")
+                    }
+                    .buttonStyle(Post0ToolbarButtonStyle())
+                    .accessibilityLabel("Add a channel")
+                    .accessibilityIdentifier("connectAccountButton")
+                }
             }
             .tabItem { Label("Channels", systemImage: "person.2") }
             .tag(AppTab.channels)
@@ -261,12 +330,17 @@ struct Post0RootView: View {
         NavigationStack(path: $authenticatedPath) {
             PublicationHistoryView(
                 state: model.history,
-                canCompose: model.composer != nil,
-                onCompose: { authenticatedPath.append(.composer) },
                 onRefresh: { await model.refreshHistory() }
             )
-            .navigationTitle("Calendar")
-            .navigationBarTitleDisplayMode(.large)
+            .tabHeader("Calendar") {
+                Button { authenticatedPath.append(.composer) } label: {
+                    Label("New post", systemImage: "plus")
+                }
+                .buttonStyle(Post0ToolbarButtonStyle())
+                .disabled(model.composer == nil)
+                .accessibilityHint(model.composer != nil ? "Opens the post composer" : "Channels are still loading")
+                .accessibilityIdentifier("newPostButton")
+            }
             .navigationDestination(for: AuthenticatedRoute.self) { route in
                 switch route {
                 case .composer:
@@ -353,17 +427,10 @@ struct Post0RootView: View {
 
 private struct PublicationHistoryView: View {
     let state: PublicationHistoryState
-    let canCompose: Bool
-    let onCompose: () -> Void
     let onRefresh: () async -> Void
 
     var body: some View {
         List {
-            contentHeader
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 22, bottom: 10, trailing: 22))
-
             if case .loading(previous: .none) = state {
                 loadingRow
             } else if case .idle = state {
@@ -402,24 +469,6 @@ private struct PublicationHistoryView: View {
         .background(Post0Design.canvas.ignoresSafeArea())
         .refreshable { await onRefresh() }
         .accessibilityIdentifier("publicationHistory")
-    }
-
-    private var contentHeader: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Button(action: onCompose) {
-                HStack {
-                    Label("Create a post", systemImage: "plus")
-                    Spacer()
-                    Image(systemName: "arrow.right")
-                }
-                .padding(.horizontal, 22)
-            }
-            .buttonStyle(Post0PrimaryButtonStyle())
-            .disabled(!canCompose)
-            .accessibilityHint(canCompose ? "Opens the post composer" : "Channels are still loading")
-            .accessibilityIdentifier("newPostButton")
-        }
-        .padding(.bottom, 9)
     }
 
     private var emptyHistory: some View {

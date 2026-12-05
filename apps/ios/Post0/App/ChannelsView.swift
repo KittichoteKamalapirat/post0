@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Channels tab: the same place as Channels on the web, listing every
-/// connected account with its status and a way to connect another.
+/// connected account with its status. Adding one lives in the top bar.
 struct ChannelsView: View {
     let accounts: [ConnectedAccount]
     let onConnect: () -> Void
@@ -9,11 +9,6 @@ struct ChannelsView: View {
 
     var body: some View {
         List {
-            header
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 22, bottom: 10, trailing: 22))
-
             if accounts.isEmpty {
                 emptyChannels
                     .listRowSeparator(.hidden)
@@ -41,22 +36,6 @@ struct ChannelsView: View {
         .background(Post0Design.canvas.ignoresSafeArea())
         .refreshable { await onRefresh() }
         .accessibilityIdentifier("channelsList")
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Button(action: onConnect) {
-                HStack {
-                    Label("Connect a channel", systemImage: "plus")
-                    Spacer()
-                    Image(systemName: "arrow.right")
-                }
-                .padding(.horizontal, 22)
-            }
-            .buttonStyle(Post0PrimaryButtonStyle())
-            .accessibilityIdentifier("connectAccountButton")
-        }
-        .padding(.bottom, 9)
     }
 
     private var emptyChannels: some View {
