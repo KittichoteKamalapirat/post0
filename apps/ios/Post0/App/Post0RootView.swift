@@ -52,20 +52,19 @@ struct Post0PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// A compact capsule for a screen's main action in the top bar, like the
-/// web's "New post" pill in the page header.
+/// A round icon button for a screen's main action in the top bar.
 struct Post0ToolbarButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
+            .labelStyle(.iconOnly)
+            .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(Post0Design.actionText)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 34)
-            .background(Post0Design.actionFill, in: Capsule())
+            .frame(width: 34, height: 34)
+            .background(Post0Design.actionFill, in: Circle())
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)
-            .contentShape(Capsule())
+            .contentShape(Circle())
     }
 }
 
