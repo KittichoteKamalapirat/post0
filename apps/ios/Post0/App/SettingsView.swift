@@ -38,6 +38,7 @@ struct SettingsView: View {
         case .accountTab:
             NavigationStack {
                 form
+                    .contentMargins(.top, 4, for: .scrollContent)
                     .tabHeader("Account")
             }
         case .sheet:
@@ -61,7 +62,7 @@ struct SettingsView: View {
         Form {
             Section {
                 header
-                    .padding(.vertical, 16)
+                    .padding(.vertical, presentation == .accountTab ? 4 : 16)
                     .listRowBackground(Color.clear)
             }
 
