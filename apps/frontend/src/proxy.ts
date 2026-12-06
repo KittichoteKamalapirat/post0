@@ -51,6 +51,7 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/post0/') ||
     nextUrl.pathname.startsWith('/.well-known/oauth-authorization-server/') ||
     nextUrl.pathname.startsWith('/.well-known/oauth-protected-resource/') ||
+    nextUrl.pathname === '/.well-known/openai-apps-challenge' ||
     // the consent screen of MCP / OAuth clients handles signed-out visitors
     // itself (sign in and come back, or connect a self-hosted instance)
     nextUrl.pathname.startsWith('/oauth/authorize') ||
