@@ -150,14 +150,20 @@ export const startMcp = async (app: INestApplication) => {
    * - Streamable HTTP MCP endpoint that only accepts tokens issued for this
    *   exact resource with both MCP scopes (audience binding), and, when
    *   `apiKeys` is set, the organization API key as a Bearer token.
+   *   `alsoAccepts` lists other Post0 MCP paths whose tokens are honored too.
    */
   const mountOAuthResource = (
     path: string,
     registration: boolean,
     apiKeys: boolean,
-    mcpServer: MCPServer
+    mcpServer: MCPServer,
+    alsoAccepts: string[] = []
   ) => {
     const resource = mcpResourceUrl(path);
+    const acceptedResources = new Set([
+      resource,
+      ...alsoAccepts.map(mcpResourceUrl),
+    ]);
     const resourcePath = new URL(resource).pathname;
     const protectedResourceMetadataUrl = new URL(
       `/.well-known/oauth-protected-resource${resourcePath}`,
@@ -170,7 +176,12 @@ export const startMcp = async (app: INestApplication) => {
         return apiKeys ? organizationService.getOrgByApiKey(token) : null;
       }
       const authorization = await oauthService.getOrgByOAuthToken(token);
-      if (!authorization || authorization.resource !== resource) return null;
+      if (
+        !authorization?.resource ||
+        !acceptedResources.has(authorization.resource)
+      ) {
+        return null;
+      }
       const granted = new Set(
         (authorization.scope || '').split(/\s+/).filter(Boolean)
       );
@@ -283,7 +294,11 @@ export const startMcp = async (app: INestApplication) => {
 
   // ChatGPT app: registers itself (RFC 7591) like every other client, so no
   // OAuth app has to be created by hand. Pre-registered clients keep working.
-  mountOAuthResource(CHATGPT_MCP_PATH, true, false, chatGptServer);
+  // The OpenAI plugin portal signs in without the RFC 8707 resource parameter,
+  // so its tokens are bound to the dynamic resource; accept those here too.
+  mountOAuthResource(CHATGPT_MCP_PATH, true, false, chatGptServer, [
+    DYNAMIC_MCP_PATH,
+  ]);
   // Public MCP URL for Claude, Cursor, VS Code, directories and any other
   // client that registers itself (RFC 7591), or that sends the organization
   // API key as a Bearer token instead of signing in.
