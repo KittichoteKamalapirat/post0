@@ -102,6 +102,22 @@ export class MediaRepository {
     });
   }
 
+  getMediaByPath(org: string, path: string) {
+    return this._media.model.media.findFirst({
+      where: {
+        organizationId: org,
+        path,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        path: true,
+        status: true,
+      },
+    });
+  }
+
   getMediaById(id: string) {
     return this._media.model.media.findUnique({
       where: {
