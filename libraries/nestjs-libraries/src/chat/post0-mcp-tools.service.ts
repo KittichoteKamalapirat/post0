@@ -40,7 +40,7 @@ const publicFileParameterSchema = z
     download_url: z
       .string()
       .url()
-      .describe('Public HTTPS link to the MP4 video file (max 1 GB).'),
+      .describe('Public HTTPS link to the MP4 video file (max 1 GB), or the path of a video uploaded with uploadWidgetTool.'),
     file_id: z
       .string()
       .describe('Any short label for the video, for example its file name.'),
@@ -54,7 +54,7 @@ const publicImageParameterSchema = z
     download_url: z
       .string()
       .url()
-      .describe('Public HTTPS link to a JPEG, PNG, or WebP image (max 10 MB).'),
+      .describe('Public HTTPS link to a JPEG, PNG, or WebP image (max 10 MB), or the path of an image uploaded with uploadWidgetTool.'),
     file_id: z.string().describe('Any short label for the image.'),
     mime_type: z.string().optional(),
     file_name: z.string().optional(),
@@ -66,7 +66,7 @@ const publicPinterestMediaParameterSchema = z
     download_url: z
       .string()
       .url()
-      .describe('Public HTTPS link to a JPEG, PNG, WebP, or MP4 file.'),
+      .describe('Public HTTPS link to a JPEG, PNG, WebP, or MP4 file, or the path of a file uploaded with uploadWidgetTool.'),
     file_id: z.string().describe('Any short label for the media file.'),
     mime_type: z.string().optional(),
     file_name: z.string().optional(),
