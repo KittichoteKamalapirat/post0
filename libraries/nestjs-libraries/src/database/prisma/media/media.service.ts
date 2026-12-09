@@ -113,6 +113,10 @@ export class MediaService {
     return deleted;
   }
 
+  getMediaByPath(org: string, path: string) {
+    return this._mediaRepository.getMediaByPath(org, path);
+  }
+
   getMediaById(id: string) {
     return this._mediaRepository.getMediaById(id);
   }
