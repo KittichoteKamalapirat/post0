@@ -8,6 +8,7 @@ import {
   usePostsListHead,
 } from '@post0/frontend/components/launches/calendar.context';
 import { NewPost } from '@post0/frontend/components/launches/new.post';
+import { BulkVideos } from '@post0/frontend/components/launches/bulk.videos';
 import { useAddProvider } from '@post0/frontend/components/launches/add.provider.component';
 import {
   ListRow,
@@ -100,6 +101,7 @@ export const CalendarNav: FC<{
       {!!calendar.integrations.length && (
         <div className="pb-[14px] flex gap-[8px] shrink-0">
           <NewPost />
+          <BulkVideos />
           {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
         </div>
       )}

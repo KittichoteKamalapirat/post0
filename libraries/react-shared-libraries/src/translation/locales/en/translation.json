@@ -1017,5 +1017,16 @@
   "creation_method_autopost_tooltip": "Auto-posted by system",
   "creation_method_via_tooltip": "Created via {{method}}",
   "creation_method_autopost": "Auto-posted",
-  "creation_method_via": "Via {{method}}"
+  "creation_method_via": "Via {{method}}",
+  "bulk": "Bulk",
+  "bulk_add_videos": "Schedule several videos",
+  "bulk_videos_explainer": "Each video goes to the channels in the set, with the set’s settings, at your next free posting time.",
+  "bulk_videos_needs_set": "Save a set first: create a post with your channels and settings, then choose Save as set. Bulk scheduling uses it for every video.",
+  "set": "Set",
+  "choose_videos": "Choose videos",
+  "caption_number": "Caption {{number}}",
+  "scheduled_for": "Scheduled for",
+  "next_free_time": "Next free posting time",
+  "schedule_videos": "Schedule {{count}} videos",
+  "videos_scheduled": "Videos scheduled"
 }
