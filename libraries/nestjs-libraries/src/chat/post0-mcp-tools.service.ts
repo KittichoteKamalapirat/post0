@@ -19,6 +19,7 @@ import { isPost0Platform } from '@post0/nestjs-libraries/integrations/post0-plat
 import {
   MCP_UPLOAD_MIME_TYPES,
   OpenAiFileIngestionService,
+  type OpenAiFileParameter,
 } from '@post0/nestjs-libraries/chat/openai-file-ingestion.service';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@post0/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
@@ -138,6 +139,40 @@ function isMcpConnectablePlatform(identifier: string): boolean {
       .find((provider) => provider.identifier === identifier)
       ?.isConnectable()
   );
+}
+
+// The first comment goes out as a reply right after the post, on platforms
+// whose provider can comment (Instagram, Facebook, Threads, LinkedIn, X).
+const firstCommentSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2200)
+  .optional()
+  .describe(
+    'Optional first comment, posted right after the post. Only for channels that support comments: Instagram, Facebook, Threads, LinkedIn and X.'
+  );
+
+function firstCommentValue(
+  providerIdentifier: string,
+  firstComment: string | undefined
+) {
+  if (!firstComment) return [];
+  const provider = socialIntegrationList.find(
+    (item) => item.identifier === providerIdentifier
+  );
+  if (!provider?.comment)
+    throw new BadRequestException(
+      'This channel does not support a first comment.'
+    );
+  return [
+    {
+      content: contentHtml('', firstComment),
+      id: makeId(10),
+      delay: 0,
+      image: [] as { id: string; path: string }[],
+    },
+  ];
 }
 
 @Injectable()
@@ -322,7 +357,7 @@ export class Post0McpToolsService {
         description:
           variant === 'chatgpt'
             ? 'Create a Post0 video draft, scheduled post, or immediate post for one connected Instagram, TikTok, or YouTube channel. Inspect the channel first and provide its required settings.'
-            : 'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings.',
+            : 'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and coverFile to set the Instagram Reel cover or YouTube thumbnail.',
         mcp: {
           annotations: {
             title: 'Create Post0 video post',
@@ -346,6 +381,17 @@ export class Post0McpToolsService {
           type: z.enum(['draft', 'schedule', 'now']).default('draft'),
           date: z.string().datetime().optional(),
           settings: settingsSchema,
+          // Not on the reviewed ChatGPT app: its schema stays as submitted
+          ...(variant === 'public'
+            ? {
+                firstComment: firstCommentSchema,
+                coverFile: publicImageParameterSchema
+                  .optional()
+                  .describe(
+                    'Optional cover image: the Instagram Reel cover or the YouTube thumbnail. Other platforms ignore it.'
+                  ),
+              }
+            : {}),
         }),
         outputSchema: z.object({
           posts: z.array(
@@ -403,7 +449,18 @@ export class Post0McpToolsService {
             }
           }
 
+          const extras = input as {
+            firstComment?: string;
+            coverFile?: OpenAiFileParameter;
+          };
+          const comment = firstCommentValue(
+            channel.providerIdentifier,
+            extras.firstComment
+          );
           const media = await this.fileIngestion.ingestVideo(org, input.file);
+          const cover = extras.coverFile
+            ? await this.fileIngestion.ingestImage(org, extras.coverFile)
+            : undefined;
           const posts = await this.postsService.createPost(
             org,
             {
@@ -421,8 +478,15 @@ export class Post0McpToolsService {
                       content: contentHtml(input.title, input.description),
                       id: makeId(10),
                       delay: 0,
-                      image: [{ id: media.id, path: media.path }],
+                      image: [
+                        {
+                          id: media.id,
+                          path: media.path,
+                          ...(cover ? { thumbnail: cover.path } : {}),
+                        },
+                      ],
                     },
+                    ...comment,
                   ],
                 },
               ],
@@ -660,6 +724,7 @@ export class Post0McpToolsService {
           type: z.enum(['draft', 'schedule', 'now']).default('draft'),
           date: z.string().datetime().optional(),
           settings: settingsSchema,
+          firstComment: firstCommentSchema,
         }),
         outputSchema: z.object({
           posts: z.array(
@@ -693,6 +758,10 @@ export class Post0McpToolsService {
             __type: channel.providerIdentifier,
           } as AllProvidersSettings;
           const content = contentHtml(input.title, input.description);
+          const comment = firstCommentValue(
+            channel.providerIdentifier,
+            input.firstComment
+          );
 
           // Settings first, so a bad request doesn't leave images behind
           const provider = socialIntegrationList.find(
@@ -768,6 +837,7 @@ export class Post0McpToolsService {
                       delay: 0,
                       image: images,
                     },
+                    ...comment,
                   ],
                 },
               ],

@@ -370,4 +370,118 @@ describe('Post0McpToolsService', () => {
       ).toThrow();
     });
   });
+  describe('public video posts: first comment and cover', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1' } } },
+      requestContext: new Map<string, string>(),
+    };
+    const file = {
+      download_url: 'https://example.com/video.mp4',
+      file_id: 'video.mp4',
+    };
+    const setup = (providerIdentifier: string) => {
+      const integrationService = {
+        getIntegrationById: jest.fn().mockResolvedValue({
+          id: 'channel-1',
+          providerIdentifier,
+          disabled: false,
+          deletedAt: null,
+        }),
+      };
+      const postsService = {
+        createPost: jest
+          .fn()
+          .mockResolvedValue([{ postId: 'post-1', integration: 'channel-1' }]),
+      };
+      const fileIngestion = {
+        ingestVideo: jest.fn().mockResolvedValue({
+          id: 'media-1',
+          path: 'https://media.example.com/v.mp4',
+          name: 'v.mp4',
+        }),
+        ingestImage: jest.fn().mockResolvedValue({
+          id: 'cover-1',
+          path: 'https://media.example.com/cover.jpg',
+          name: 'cover.jpg',
+        }),
+      };
+      const tool = new Post0McpToolsService(
+        integrationService as any,
+        null!,
+        postsService as any,
+        fileIngestion as any
+      ).tools('public').createPost0VideoPost as any;
+      return { tool, postsService, fileIngestion };
+    };
+
+    it('posts a Trial Reel with collaborators, a cover and a first comment', async () => {
+      const { tool, postsService } = setup('instagram-standalone');
+      await tool.execute(
+        tool.inputSchema.parse({
+          channelId: 'channel-1',
+          file,
+          title: 'My video',
+          type: 'now',
+          settings: {
+            post_type: 'post',
+            is_trial_reel: true,
+            graduation_strategy: 'SS_PERFORMANCE',
+            collaborators: [{ label: 'friend' }],
+          },
+          firstComment: 'Recipe in bio',
+          coverFile: {
+            download_url: 'https://example.com/cover.jpg',
+            file_id: 'cover.jpg',
+          },
+        }),
+        context
+      );
+
+      const [, body] = postsService.createPost.mock.calls[0];
+      expect(body.posts[0].settings).toMatchObject({
+        __type: 'instagram-standalone',
+        is_trial_reel: true,
+        collaborators: [{ label: 'friend' }],
+      });
+      expect(body.posts[0].value).toHaveLength(2);
+      expect(body.posts[0].value[0].image).toEqual([
+        {
+          id: 'media-1',
+          path: 'https://media.example.com/v.mp4',
+          thumbnail: 'https://media.example.com/cover.jpg',
+        },
+      ]);
+      expect(body.posts[0].value[1]).toMatchObject({
+        content: '<p>Recipe in bio</p>',
+        image: [],
+      });
+    });
+
+    it('refuses a first comment on a channel that cannot comment, before downloading', async () => {
+      const { tool, postsService, fileIngestion } = setup('youtube');
+      await expect(
+        tool.execute(
+          tool.inputSchema.parse({
+            channelId: 'channel-1',
+            file,
+            title: 'My video',
+            type: 'now',
+            settings: { type: 'public' },
+            firstComment: 'Hello',
+          }),
+          context
+        )
+      ).rejects.toThrow('This channel does not support a first comment.');
+      expect(fileIngestion.ingestVideo).not.toHaveBeenCalled();
+      expect(postsService.createPost).not.toHaveBeenCalled();
+    });
+
+    it('keeps the reviewed ChatGPT schema without the new fields', () => {
+      const properties = (tools.createPost0VideoPost as any).inputSchema[
+        '~standard'
+      ].jsonSchema.input({ target: 'draft-07' }).properties;
+      expect(properties.firstComment).toBeUndefined();
+      expect(properties.coverFile).toBeUndefined();
+    });
+  });
 });
