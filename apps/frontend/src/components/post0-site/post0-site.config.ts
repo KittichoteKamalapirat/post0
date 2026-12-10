@@ -29,7 +29,7 @@ export const POST0_SITE = {
     photo: '/post0/shane.webp',
   },
   // Update when any fact on the pricing or FAQ page changes.
-  factsCheckedOn: '2026-11-06',
+  factsCheckedOn: '2026-12-10',
 } as const;
 
 export const POST0_CORE_PLATFORMS = [
@@ -49,8 +49,13 @@ export const POST0_LIMITS = {
   destinationsPerBatch: 10,
 } as const;
 
+// The free plan. Counted by publish date, whether posted now or scheduled.
+export const POST0_FREE = {
+  videosPerMonth: 5,
+} as const;
+
 export type Post0Plan = {
-  id: 'weekly' | 'monthly' | 'yearly';
+  id: 'monthly' | 'yearly';
   label: string;
   price: string;
   priceValue: number;
@@ -58,31 +63,23 @@ export type Post0Plan = {
   note: string;
 };
 
-// US prices of the App Store subscriptions.
+// US prices of Post0 Pro.
 export const POST0_PRO_PLANS: Post0Plan[] = [
   {
     id: 'monthly',
     label: 'Monthly',
-    price: '$14.99',
-    priceValue: 14.99,
+    price: '$19.99',
+    priceValue: 19.99,
     period: 'month',
     note: 'For creators who post every week.',
   },
   {
     id: 'yearly',
     label: 'Yearly',
-    price: '$99.99',
-    priceValue: 99.99,
+    price: '$149.99',
+    priceValue: 149.99,
     period: 'year',
-    note: 'About $8.33 a month, 44% less than paying monthly.',
-  },
-  {
-    id: 'weekly',
-    label: 'Weekly',
-    price: '$4.99',
-    priceValue: 4.99,
-    period: 'week',
-    note: 'For a short campaign or a launch week.',
+    note: 'About $12.50 a month, 37% less than paying monthly.',
   },
 ];
 
@@ -114,12 +111,11 @@ export const POST0_FAQ: Post0Faq[] = [
   },
   {
     question: 'How much does Post0 cost?',
-    answer: `Your first successful video batch is free, and saving drafts is always free. Post0 Pro adds scheduling and unlimited batches for ${POST0_PRO_PLANS[0].price} a month, ${POST0_PRO_PLANS[1].price} a year or ${POST0_PRO_PLANS[2].price} a week (US prices). Pro ${POST0_SITE.appStoreUrl ? 'is' : 'will be'} billed through Apple in the Post0 iPhone app${POST0_SITE.appStoreUrl ? '' : ', which is launching soon'}.`,
+    answer: `Post0 is free for ${POST0_FREE.videosPerMonth} videos a month, with as many channels as you like, and saving drafts is always free. Post0 Pro removes the monthly limit for ${POST0_PRO_PLANS[0].price} a month or ${POST0_PRO_PLANS[1].price} a year (US prices).`,
   },
   {
     question: 'Can I schedule posts for later?',
-    answer:
-      'Yes, with Post0 Pro. Pick a time and Post0 publishes at that time. Your subscription must still be active when the post goes out.',
+    answer: `Yes, on both plans. Pick a time and Post0 publishes then. On the free plan a scheduled video counts toward the ${POST0_FREE.videosPerMonth} videos of the month it publishes in.`,
   },
   {
     question: 'Does Post0 need my social media passwords?',
@@ -139,7 +135,7 @@ export const POST0_FAQ: Post0Faq[] = [
   {
     question: 'Can I use Post0 from ChatGPT or other AI assistants?',
     answer:
-      'Post0 has an MCP server, so ChatGPT and other MCP clients connected to your account can prepare posts for you. Publishing and scheduling still follow your plan.',
+      'Yes. Connect Post0 to ChatGPT, Claude or any other MCP client, then ask in chat: upload a video, pick the channels, and post it now or schedule it. The setup takes one URL and a Post0 sign-in. Publishing and scheduling follow your plan.',
   },
   {
     question: 'Who runs Post0?',

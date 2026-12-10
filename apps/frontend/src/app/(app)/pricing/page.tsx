@@ -10,6 +10,7 @@ import {
 import {
   POST0_CORE_PLATFORMS,
   POST0_FAQ,
+  POST0_FREE,
   POST0_LIMITS,
   POST0_PRO_PLANS,
   POST0_SITE,
@@ -23,26 +24,28 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
-  title: `Post0 Pricing: First Video Free, Pro ${POST0_PRO_PLANS[0].price}/month`,
-  description: `Post your first video to TikTok, Reels and Shorts for free. Post0 Pro adds scheduling and unlimited batches for ${POST0_PRO_PLANS[0].price} a month or ${POST0_PRO_PLANS[1].price} a year.`,
+  title: `Post0 Pricing: ${POST0_FREE.videosPerMonth} Free Videos a Month, Pro ${POST0_PRO_PLANS[0].price}/month`,
+  description: `Post ${POST0_FREE.videosPerMonth} videos a month to TikTok, Reels and Shorts for free, on as many channels as you like. Post0 Pro removes the limit for ${POST0_PRO_PLANS[0].price} a month or ${POST0_PRO_PLANS[1].price} a year.`,
   path: '/pricing',
 });
 
 const appLive = !!POST0_SITE.appStoreUrl;
 
 const freeFeatures = [
-  'Your first successful video batch',
-  `Up to ${POST0_LIMITS.destinationsPerBatch} destinations in that batch`,
+  `${POST0_FREE.videosPerMonth} videos a month`,
+  'Unlimited channels',
+  `Up to ${POST0_LIMITS.destinationsPerBatch} destinations per video`,
+  'Post now or schedule',
   'Unlimited drafts',
   'Official OAuth sign-in for every account',
 ];
 
 const proFeatures = [
-  'Unlimited video batches',
-  'Schedule posts for later',
-  `Up to ${POST0_LIMITS.destinationsPerBatch} destinations per batch`,
+  'Unlimited videos',
+  'Unlimited channels',
+  `Up to ${POST0_LIMITS.destinationsPerBatch} destinations per video`,
   'Per-platform settings and results',
-  'Prepare posts from ChatGPT and other MCP clients',
+  'Post from ChatGPT, Claude and other AI assistants',
 ];
 
 const pricingQuestions = POST0_FAQ.filter((item) =>
@@ -67,9 +70,10 @@ export default function Post0PricingPage() {
             Post0 pricing
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-[#625f58]">
-            Your first video batch is free. Post0 Pro is {POST0_PRO_PLANS[0].price}{' '}
-            a month or {POST0_PRO_PLANS[1].price} a year and adds scheduling and
-            unlimited batches to {joinWithAnd(POST0_CORE_PLATFORMS)}.
+            Post {POST0_FREE.videosPerMonth} videos a month to{' '}
+            {joinWithAnd(POST0_CORE_PLATFORMS)} for free, on as many channels
+            as you like. Post0 Pro is {POST0_PRO_PLANS[0].price} a month or{' '}
+            {POST0_PRO_PLANS[1].price} a year and removes the limit.
             {appLive
               ? ' Pro is billed through Apple in the Post0 iPhone app.'
               : ' Pro launches with the Post0 iPhone app, which is coming soon to the App Store.'}
@@ -80,7 +84,7 @@ export default function Post0PricingPage() {
               <h2 className="text-2xl font-bold">Free</h2>
               <p className="mt-2 text-4xl font-bold">$0</p>
               <p className="mt-2 text-[#625f58]">
-                Try the whole flow on one real video.
+                For creators posting a video or so a week.
               </p>
               <ul className="mb-8 mt-6 space-y-3 text-[#3f3b35]">
                 {freeFeatures.map((feature) => (
@@ -109,7 +113,7 @@ export default function Post0PricingPage() {
                   </span>
                 )}
               </div>
-              <div className="mt-6 grid divide-y divide-[#e5dfd5] border-y border-[#e5dfd5] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="mt-6 grid divide-y divide-[#e5dfd5] border-y border-[#e5dfd5] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
                 {POST0_PRO_PLANS.map((plan) => (
                   <div
                     key={plan.id}
