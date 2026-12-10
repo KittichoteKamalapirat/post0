@@ -237,7 +237,8 @@ final class PublishingClient {
             let body: Data
             do {
                 guard media.videoID == draft.video.id else { throw PublishingError.invalidMedia }
-                body = try PublishingWire.post(text: draft.text, destination: destination, media: media, date: now())
+                body = try PublishingWire.post(text: draft.text, destination: destination, media: media, date: now(),
+                                               firstComment: draft.firstComment)
             } catch {
                 outcomes[account] = .failed(postID: nil, reason: "Review the video and platform settings.", recovery: .editDraft)
                 onEvent(.failed(account, "Review the video and platform settings.", .editDraft))
@@ -373,11 +374,20 @@ enum PublishingWire {
         return UploadedMedia(videoID: video, id: value.id, path: value.path)
     }
 
-    static func post(text: PostText, destination: Destination, media: UploadedMedia, date: Date) throws -> Data {
+    static func post(text: PostText, destination: Destination, media: UploadedMedia, date: Date,
+                     firstComment: PostText? = nil) throws -> Data {
         let settings: [String: Any]
         switch destination.configuration {
-        case .instagram:
-            settings = ["post_type": "post"]
+        case .instagram(let value):
+            var instagram: [String: Any] = ["post_type": "post"]
+            if value.trialReel {
+                instagram["is_trial_reel"] = true
+                instagram["graduation_strategy"] = "MANUAL"
+            }
+            if !value.collaborators.isEmpty {
+                instagram["collaborators"] = value.collaborators.map { ["label": $0] }
+            }
+            settings = instagram
         case .youtube(let value):
             settings = ["title": value.title.rawValue, "type": value.visibility.rawValue,
                         "selfDeclaredMadeForKids": value.madeForKids ? "yes" : "no"]
@@ -400,10 +410,14 @@ enum PublishingWire {
         case .pinterest(let value):
             settings = value.title.map { ["board": value.board.id, "title": $0] } ?? ["board": value.board.id]
         }
+        var value: [[String: Any]] = [["content": text.value, "image": [["id": media.id, "path": media.path]]]]
+        if let firstComment, destination.account.provider.supportsFirstComment {
+            value.append(["content": firstComment.value, "image": [[String: Any]]()])
+        }
         return try JSONSerialization.data(withJSONObject: [
             "type": "now", "shortLink": false, "date": ISO8601DateFormatter().string(from: date), "tags": [],
             "posts": [["integration": ["id": destination.account.id.rawValue],
-                       "value": [["content": text.value, "image": [["id": media.id, "path": media.path]]]],
+                       "value": value,
                        "settings": settings]]
         ], options: [.sortedKeys])
     }

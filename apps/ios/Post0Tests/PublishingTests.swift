@@ -18,7 +18,7 @@ final class PublishingTests: XCTestCase {
     private func destination(_ provider: Provider, id: String, configuration: ProviderConfiguration? = nil) throws -> Destination {
         let settings: ProviderConfiguration
         switch provider {
-        case .instagram: settings = .instagram
+        case .instagram: settings = .instagram(.init())
         case .youtube: settings = .youtube(.init(title: try YouTubeTitle("Video title"), visibility: .private, madeForKids: false))
         case .tiktok: settings = .tiktok(.init(privacy: .publicToEveryone, allowComments: true, allowDuet: false,
                                               allowStitch: true, brandedContent: false, yourBrand: true,
@@ -92,6 +92,32 @@ final class PublishingTests: XCTestCase {
             let data = try JSONSerialization.data(withJSONObject: ["id": "m", "path": path])
             XCTAssertThrowsError(try PublishingWire.receipt(data, video: VideoID("v"), configuration: config()))
         }
+    }
+
+    func testInstagramOptionsAndFirstCommentAreSent() throws {
+        let instagram = try destination(.instagram, id: "ig",
+                                        configuration: .instagram(.init(trialReel: true, collaborators: ["studio"])))
+        let body = try PublishingWire.post(text: PostText("Caption"), destination: instagram, media: receipt(),
+                                           date: date, firstComment: PostText("Recipe in bio"))
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let post = try XCTUnwrap((root["posts"] as? [[String: Any]])?.first)
+        let settings = try XCTUnwrap(post["settings"] as? [String: Any])
+        XCTAssertEqual(settings["post_type"] as? String, "post")
+        XCTAssertEqual(settings["is_trial_reel"] as? Bool, true)
+        XCTAssertEqual(settings["graduation_strategy"] as? String, "MANUAL")
+        XCTAssertEqual(settings["collaborators"] as? [[String: String]], [["label": "studio"]])
+        let value = try XCTUnwrap(post["value"] as? [[String: Any]])
+        XCTAssertEqual(value.count, 2)
+        XCTAssertEqual(value[1]["content"] as? String, "Recipe in bio")
+        XCTAssertEqual((value[1]["image"] as? [Any])?.count, 0)
+    }
+
+    func testFirstCommentIsLeftOutWherePlatformCannotComment() throws {
+        let body = try PublishingWire.post(text: PostText("Caption"), destination: destination(.youtube, id: "yt"),
+                                           media: receipt(), date: date, firstComment: PostText("Hello"))
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let post = try XCTUnwrap((root["posts"] as? [[String: Any]])?.first)
+        XCTAssertEqual((post["value"] as? [[String: Any]])?.count, 1)
     }
 
     func testProviderMappingUsesOneTextAndCorrectSettings() throws {

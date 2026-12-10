@@ -166,6 +166,14 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// Platforms where Post0 can post a first comment right after the video.
+    var supportsFirstComment: Bool {
+        switch self {
+        case .instagram, .facebook, .threads, .linkedin, .x: true
+        case .tiktok, .youtube, .pinterest: false
+        }
+    }
+
     var maximumPostTextLength: Int {
         switch self {
         case .instagram: 2_200
@@ -325,6 +333,15 @@ struct YouTubeConfiguration: Equatable, Sendable {
     let madeForKids: Bool
 }
 
+struct InstagramConfiguration: Equatable, Sendable {
+    static let maximumCollaborators = 3
+
+    /// A Trial Reel is shown to people who don't follow the account first.
+    var trialReel = false
+    /// Instagram usernames invited as collaborators, without the @.
+    var collaborators: [String] = []
+}
+
 struct FacebookConfiguration: Equatable, Sendable {
     /// Optional video title. The caption is sent as the video description.
     let title: String?
@@ -360,7 +377,7 @@ struct PinterestConfiguration: Equatable, Sendable {
 }
 
 enum ProviderConfiguration: Equatable, Sendable {
-    case instagram
+    case instagram(InstagramConfiguration)
     case tiktok(TikTokConfiguration)
     case youtube(YouTubeConfiguration)
     case facebook(FacebookConfiguration)
@@ -403,8 +420,11 @@ struct DraftPost: Equatable, Sendable {
     let video: LocalVideo
     let text: PostText
     let destinations: [Destination]
+    /// Posted as a reply right after the video, on destinations whose
+    /// platform supports it.
+    let firstComment: PostText?
 
-    init(video: LocalVideo, text: PostText, destinations: [Destination]) throws {
+    init(video: LocalVideo, text: PostText, destinations: [Destination], firstComment: PostText? = nil) throws {
         guard !destinations.isEmpty else { throw DomainError.noDestinations }
         guard Set(destinations.map(\.account.id)).count == destinations.count else {
             throw DomainError.duplicateDestination
@@ -414,6 +434,9 @@ struct DraftPost: Equatable, Sendable {
         }
         for provider in providers {
             try text.validate(for: provider)
+            if provider.supportsFirstComment {
+                try firstComment?.validate(for: provider)
+            }
         }
         if providers.contains(.instagram), video.durationSeconds > 180 {
             throw DomainError.videoTooLong(provider: .instagram, maximumSeconds: 180)
@@ -421,5 +444,6 @@ struct DraftPost: Equatable, Sendable {
         self.video = video
         self.text = text
         self.destinations = destinations
+        self.firstComment = firstComment
     }
 }
