@@ -60,7 +60,7 @@ const useCommunity = () => {
 - Linting of the project can run only from the root.
 - Use only pnpm.
 - Tests and lint: `pnpm test` runs the jest specs (`*.spec.ts` under apps/backend, apps/orchestrator and libraries) and `pnpm lint` runs oxlint.
-  Both run from the root as the `test` and `lint` jobs in `.github/workflows/build.yml`, and both must pass before a PR.
+  Both run from the root in the `lint-and-test` job of `.github/workflows/build.yml`, and both must pass before a PR.
 - Never use RAW SQL queries, always use Prisma.
 - The system is in production with many users, if you want to change something, you need to be sure that you are not breaking anything for existing users and a migration might be needed
 - Every `schema.prisma` change needs a migration in the same PR: run `pnpm run prisma-migrate-create --name <change>` and review the SQL. Boot runs `prisma migrate deploy`, never `db push`. See docs/architecture/database-migrations.md.
