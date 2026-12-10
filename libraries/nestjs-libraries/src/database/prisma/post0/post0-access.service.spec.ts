@@ -4,7 +4,7 @@ import { Post0AccessService } from './post0-access.service';
 describe('Post0AccessService', () => {
   const original = { ...process.env };
   const originalFetch = global.fetch;
-  const service = new Post0AccessService();
+  const service = new Post0AccessService({} as any);
 
   beforeEach(() => {
     process.env.POST0_ENABLED = 'true';
@@ -54,5 +54,46 @@ describe('Post0AccessService', () => {
     await expect(service.hasActivePro('user-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
     delete process.env.POST0_REVENUECAT_SECRET_KEY;
     await expect(service.hasActivePro('user-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  describe('withinFreeQuota', () => {
+    // videos already used per UTC month
+    const quota = (used: Record<string, number>) => {
+      const batches = {
+        countVideos: jest.fn(async (_org: string, date: Date) =>
+          used[date.toISOString().slice(0, 7)] || 0
+        ),
+      };
+      return { service: new Post0AccessService(batches as any), batches };
+    };
+
+    it('allows five videos a month by default', async () => {
+      expect(await quota({ '2026-12': 4 }).service.withinFreeQuota('org-1', [new Date('2026-12-10T12:00:00Z')])).toBe(true);
+      expect(await quota({ '2026-12': 5 }).service.withinFreeQuota('org-1', [new Date('2026-12-10T12:00:00Z')])).toBe(false);
+    });
+
+    it('reads the monthly limit from POST0_FREE_VIDEOS_PER_MONTH', async () => {
+      process.env.POST0_FREE_VIDEOS_PER_MONTH = '7';
+      expect(await quota({ '2026-12': 6 }).service.withinFreeQuota('org-1', [new Date('2026-12-10T12:00:00Z')])).toBe(true);
+      expect(await quota({ '2026-12': 7 }).service.withinFreeQuota('org-1', [new Date('2026-12-10T12:00:00Z')])).toBe(false);
+    });
+
+    it('gives each UTC calendar month its own quota', async () => {
+      const { service, batches } = quota({ '2026-12': 5 });
+      expect(await service.withinFreeQuota('org-1', [new Date('2027-01-01T00:00:00Z')])).toBe(true);
+      expect(await service.withinFreeQuota('org-1', [new Date('2026-12-31T23:59:59Z')])).toBe(false);
+      expect(await service.withinFreeQuota('org-1', [
+        new Date('2027-01-02T10:00:00Z'),
+        new Date('2026-12-31T23:00:00Z'),
+      ])).toBe(false);
+      expect(batches.countVideos).toHaveBeenCalledWith('org-1', new Date('2027-01-01T00:00:00Z'), []);
+    });
+
+    it('checks each month the dates touch once', async () => {
+      const { service, batches } = quota({});
+      const date = new Date('2026-12-10T12:00:00Z');
+      await service.withinFreeQuota('org-1', [date, date, new Date('2026-12-20T12:00:00Z')], ['batch-1']);
+      expect(batches.countVideos.mock.calls).toEqual([['org-1', date, ['batch-1']]]);
+    });
   });
 });

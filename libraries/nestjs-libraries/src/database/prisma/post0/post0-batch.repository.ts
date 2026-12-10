@@ -2,6 +2,10 @@ import { ConflictException, ForbiddenException, HttpException, Injectable } from
 import { Prisma, Post0Batch, Post } from '@prisma/client';
 import { PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+
+dayjs.extend(utc);
 
 export type Post0BatchWithPosts = Post0Batch & { posts: Post[] };
 
@@ -20,10 +24,37 @@ export class Post0BatchRepository {
     return this.prisma.post0Account.findUnique({ where: { organizationId } });
   }
 
-  getFreeClaim(organizationId: string) {
-    return this.prisma.post0Batch.findUnique({
-      where: { freeClaimOrganizationId: organizationId },
+  // Videos in the UTC month of `date`: each Post0 batch that has not failed,
+  // and each other save (one Post.batchId, however many channels) that is
+  // not a draft. Autopost does not count, nor do deleted posts.
+  async countVideos(
+    organizationId: string,
+    date: Date,
+    excludeBatchIds: string[] = [],
+    tx: Prisma.TransactionClient = this.prisma
+  ) {
+    const month = dayjs.utc(date).startOf('month');
+    const publishDate = { gte: month.toDate(), lt: month.add(1, 'month').toDate() };
+    const batches = await tx.post0Batch.count({
+      where: {
+        organizationId,
+        state: { not: 'FAILED' },
+        posts: { some: { deletedAt: null, publishDate } },
+      },
     });
+    const saves = await tx.post.findMany({
+      where: {
+        organizationId,
+        deletedAt: null,
+        state: { not: 'DRAFT' },
+        creationMethod: { notIn: ['POST0', 'AUTOPOST'] },
+        batchId: { not: null, notIn: excludeBatchIds },
+        publishDate,
+      },
+      distinct: ['batchId'],
+      select: { batchId: true },
+    });
+    return batches + saves.length;
   }
 
   async create(
@@ -32,7 +63,8 @@ export class Post0BatchRepository {
     idempotencyKey: string,
     requestHash: string,
     body: CreatePostDto,
-    hasPro: boolean
+    hasPro: boolean,
+    freeVideosPerMonth: number
   ): Promise<Post0BatchWithPosts> {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.post0Batch.findUnique({
@@ -60,11 +92,10 @@ export class Post0BatchRepository {
         await tx.post0Account.create({ data: { organizationId, payerUserId: userId } });
       }
 
-      const freeClaim = await tx.post0Batch.findUnique({
-        where: { freeClaimOrganizationId: organizationId },
-        select: { id: true },
-      });
-      if ((body.type === 'schedule' || freeClaim) && !hasPro) {
+      const publishDate = body.type === 'now' ? new Date() : new Date(body.date);
+      const usedFreeQuota =
+        (await this.countVideos(organizationId, publishDate, [], tx)) < freeVideosPerMonth;
+      if (!usedFreeQuota && !hasPro) {
         throw new HttpException('Post0 Pro is required.', 402);
       }
 
@@ -83,10 +114,9 @@ export class Post0BatchRepository {
         data: {
           organizationId, userId, idempotencyKey, requestHash,
           mode: body.type,
-          freeClaimOrganizationId: body.type === 'now' && !freeClaim && !hasPro ? organizationId : null,
+          usedFreeQuota,
         },
       });
-      const publishDate = body.type === 'now' ? new Date() : new Date(body.date);
       const posts: Post[] = [];
       for (const item of body.posts) {
         const post = await tx.post.create({
@@ -115,7 +145,7 @@ export class Post0BatchRepository {
       where: { id: postId },
       select: {
         id: true, organizationId: true, creationMethod: true, post0BatchId: true,
-        post0Batch: { select: { id: true, userId: true, freeClaimOrganizationId: true, state: true } },
+        post0Batch: { select: { id: true, userId: true, usedFreeQuota: true, state: true } },
       },
     });
   }
@@ -143,7 +173,7 @@ export class Post0BatchRepository {
       )) {
         await tx.post0Batch.update({
           where: { id: batch.id },
-          data: { state: 'FAILED', freeClaimOrganizationId: null },
+          data: { state: 'FAILED' },
         });
       }
     });
