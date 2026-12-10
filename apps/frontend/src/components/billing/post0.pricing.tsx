@@ -3,7 +3,10 @@
 import React, { FC, ReactNode, useState } from 'react';
 import clsx from 'clsx';
 import Link from 'next/link';
-import { pillOutlineClassName } from '@post0/frontend/components/design/primitives';
+import {
+  pillOutlineClassName,
+  pillPrimaryClassName,
+} from '@post0/frontend/components/design/primitives';
 import {
   POST0_FREE,
   POST0_LIMITS,
@@ -42,8 +45,9 @@ export const post0ProFeatures = [
   'Post from ChatGPT, Claude and other AI assistants',
 ];
 
-// The white pill on the dark Pro card. The caller adds display and size.
-export const post0ProButtonClassName = `${pillOutlineClassName} !border-white`;
+// The Pro card's button, the one black pill of the cards. The caller adds
+// display and size.
+export const post0ProButtonClassName = pillPrimaryClassName;
 
 // The site's buttons inside the cards. Server pages render these, since a
 // class name exported from this client file can't be read on the server.
@@ -87,13 +91,8 @@ const CheckGlyph: FC = () => (
   </svg>
 );
 
-const CurrentBadge: FC<{ dark?: boolean }> = ({ dark }) => (
-  <span
-    className={clsx(
-      'h-[22px] px-[10px] rounded-full text-[12px] leading-[22px] font-[600] whitespace-nowrap',
-      dark ? 'bg-white/15 text-white' : 'bg-post0-fill text-post0-muted'
-    )}
-  >
+const CurrentBadge: FC = () => (
+  <span className="h-[22px] px-[10px] rounded-full bg-post0-fill text-post0-muted text-[12px] leading-[22px] font-[600] whitespace-nowrap">
     Current plan
   </span>
 );
@@ -153,7 +152,7 @@ export const Post0PricingCards: FC<{
       </div>
 
       <div className="grid gap-[16px] sm:grid-cols-2">
-        <article className="flex flex-col gap-[20px] p-[24px] rounded-[16px] border border-post0-line bg-white text-post0-ink">
+        <article className="flex flex-col gap-[20px] p-[24px] sm:mt-[30px] rounded-[12px] border border-post0-line bg-white text-post0-ink">
           <div className="flex items-center justify-between gap-[8px]">
             <h3 className="text-[18px] font-[600]">Free</h3>
             {current === 'free' && <CurrentBadge />}
@@ -166,12 +165,10 @@ export const Post0PricingCards: FC<{
               Free forever, no card needed
             </p>
           </div>
-          <ul className="flex flex-col gap-[10px] text-[14px] leading-[1.45]">
+          <ul className="flex flex-col gap-[10px] text-[14px] leading-[1.45] text-post0-muted">
             {post0FreeFeatures.map((feature) => (
               <li key={feature} className="flex gap-[10px]">
-                <span className="text-post0-muted">
-                  <CheckGlyph />
-                </span>
+                <CheckGlyph />
                 {feature}
               </li>
             ))}
@@ -179,46 +176,49 @@ export const Post0PricingCards: FC<{
           {!!freeAction && <div className="mt-auto">{freeAction}</div>}
         </article>
 
-        <article className="flex flex-col gap-[20px] p-[24px] rounded-[16px] bg-post0-ink text-white shadow-[0_24px_60px_-28px_rgba(36,43,46,0.6)]">
-          <div className="flex items-center justify-between gap-[8px]">
-            <h3 className="text-[18px] font-[600]">Post0 Pro</h3>
-            {current === 'pro' ? (
-              <CurrentBadge dark={true} />
-            ) : (
-              !!proBadge && (
-                <span className="h-[22px] px-[10px] rounded-full bg-white text-post0-ink text-[12px] leading-[22px] font-[600] whitespace-nowrap">
+        <article className="flex flex-col rounded-[12px] border-2 border-post0-ink bg-white text-post0-ink overflow-hidden">
+          <div className="py-[6px] bg-post0-ink text-white text-center text-[12px] font-[600]">
+            {current === 'pro' ? 'Current plan' : 'Recommended'}
+          </div>
+          <div className="flex-1 flex flex-col gap-[20px] p-[24px]">
+            <div className="flex items-center justify-between gap-[8px]">
+              <h3 className="text-[18px] font-[600]">Post0 Pro</h3>
+              {current !== 'pro' && !!proBadge && (
+                <span className="h-[22px] px-[10px] rounded-full bg-post0-fill text-post0-ink text-[12px] leading-[22px] font-[600] whitespace-nowrap">
                   {proBadge}
                 </span>
-              )
+              )}
+            </div>
+            <div>
+              <p className="text-[40px] leading-none font-[700] tracking-[-0.02em]">
+                {selected.price}
+                <span className="text-[16px] font-[500] tracking-normal text-post0-muted">
+                  /{selected.period}
+                </span>
+              </p>
+              <p className="mt-[8px] text-[14px] text-post0-muted">
+                {selected.note || '\u00a0'}
+              </p>
+            </div>
+            <ul className="flex flex-col gap-[10px] text-[14px] leading-[1.45]">
+              {post0ProFeatures.map((feature, index) => (
+                <li
+                  key={feature}
+                  className={clsx('flex gap-[10px]', !index && 'font-[600]')}
+                >
+                  <CheckGlyph />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+            {!!proAction && (
+              <div className="mt-auto">
+                {typeof proAction === 'function'
+                  ? proAction(period)
+                  : proAction}
+              </div>
             )}
           </div>
-          <div>
-            <p className="text-[40px] leading-none font-[700] tracking-[-0.02em]">
-              {selected.price}
-              <span className="text-[16px] font-[500] tracking-normal text-white/60">
-                /{selected.period}
-              </span>
-            </p>
-            <p className="mt-[8px] text-[14px] text-white/60">
-              {selected.note || ' '}
-            </p>
-          </div>
-          <ul className="flex flex-col gap-[10px] text-[14px] leading-[1.45]">
-            {post0ProFeatures.map((feature, index) => (
-              <li
-                key={feature}
-                className={clsx('flex gap-[10px]', !index && 'font-[600]')}
-              >
-                <CheckGlyph />
-                {feature}
-              </li>
-            ))}
-          </ul>
-          {!!proAction && (
-            <div className="mt-auto">
-              {typeof proAction === 'function' ? proAction(period) : proAction}
-            </div>
-          )}
         </article>
       </div>
 
