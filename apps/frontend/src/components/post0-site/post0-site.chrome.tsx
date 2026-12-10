@@ -53,7 +53,11 @@ export const Post0SiteFooter = () => (
           className="h-6 w-6"
         />
         <span>
-          Post0 is operated by {POST0_SITE.operator}, {POST0_SITE.operatorLocation}.
+          Post0 is operated by {POST0_SITE.operator}, {POST0_SITE.operatorLocation}, as part of{' '}
+          <a href="https://www.theacorn.studio" className="underline hover:text-[#151515]">
+            The Acorn Studio
+          </a>
+          .
         </span>
       </div>
       <div className="flex flex-wrap gap-5">
