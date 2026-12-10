@@ -31,7 +31,8 @@ export class Post0AccessService {
   }
 
   // True when every UTC month the dates fall in has room for one more video.
-  // excludeBatchIds are the saves being edited, so an edit is not a new video.
+  // excludeBatchIds are the saves or Post0 batches being edited, so an edit
+  // is not a new video.
   async withinFreeQuota(organizationId: string, dates: Date[], excludeBatchIds: string[] = []) {
     for (const date of uniqBy(dates, (item) => dayjs.utc(item).format('YYYY-MM'))) {
       if ((await this.batches.countVideos(organizationId, date, excludeBatchIds)) >=

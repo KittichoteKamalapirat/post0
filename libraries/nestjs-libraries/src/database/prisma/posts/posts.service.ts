@@ -1256,28 +1256,20 @@ export class PostsService {
       this._post0Access.enabled()
     ) {
       const now = new Date();
-      const editing = await this._postRepository.getBatchIds(
+      await this.requireVideoQuota(
         orgId,
-        body.posts
-          .flatMap((post) => (post.value || []).map((p) => p.id))
-          .filter(Boolean),
-        body.posts.map((post) => post.group).filter(Boolean)
-      );
-      if (
-        !(await this._post0Access.withinFreeQuota(
+        body.posts.map((post) =>
+          body.type === 'now' ? now : dayjs(post.date || body.date).toDate()
+        ),
+        await this._postRepository.getBatchIds(
           orgId,
-          body.posts.map((post) =>
-            body.type === 'now' ? now : dayjs(post.date || body.date).toDate()
-          ),
-          editing
-        ))
-      ) {
-        const payer =
-          (await this._post0Batches.getAccount(orgId))?.payerUserId || userId;
-        if (!payer || !(await this._post0Access.hasActivePro(payer))) {
-          throw new HttpException('Post0 Pro is required.', 402);
-        }
-      }
+          body.posts
+            .flatMap((post) => (post.value || []).map((p) => p.id))
+            .filter(Boolean),
+          body.posts.map((post) => post.group).filter(Boolean)
+        ),
+        userId
+      );
     }
     const postList = [];
     const batchId = uuidv4();
@@ -1513,14 +1505,20 @@ export class PostsService {
   async changePostStatus(
     orgId: string,
     id: string,
-    status: 'draft' | 'schedule'
+    status: 'draft' | 'schedule',
+    userId?: string
   ) {
     const getPostById = await this._postRepository.getPostById(id, orgId);
     if (!getPostById) {
       throw new BadRequestException('Post not found');
     }
-    if (getPostById.creationMethod === 'POST0' && status === 'schedule') {
-      await this.requirePost0Pro(getPostById.id);
+    if (status === 'schedule' && getPostById.creationMethod !== 'AUTOPOST') {
+      await this.requireVideoQuota(
+        orgId,
+        [getPostById.publishDate],
+        this.ownBatchIds(getPostById),
+        userId
+      );
     }
 
     const state: State = status === 'draft' ? 'DRAFT' : 'QUEUE';
@@ -1546,12 +1544,21 @@ export class PostsService {
     id: string,
     date: string,
     action: 'schedule' | 'update' = 'schedule',
-    republish = false
+    republish = false,
+    userId?: string
   ) {
     const getPostById = await this._postRepository.getPostById(id, orgId);
     if (!getPostById) throw new BadRequestException('Post not found');
-    if (getPostById.creationMethod === 'POST0') {
-      await this.requirePost0Pro(id);
+    if (
+      getPostById.state !== 'DRAFT' &&
+      getPostById.creationMethod !== 'AUTOPOST'
+    ) {
+      await this.requireVideoQuota(
+        orgId,
+        [dayjs(date).toDate()],
+        this.ownBatchIds(getPostById),
+        userId
+      );
     }
 
     if (action === 'schedule' && !republish) {
@@ -1585,14 +1592,31 @@ export class PostsService {
     return newDate;
   }
 
-  private async requirePost0Pro(postId: string) {
-    const context = await this._post0Batches.getPostContext(postId);
+  // Past the free quota, the Post0 payer (or the acting user) needs Pro.
+  private async requireVideoQuota(
+    orgId: string,
+    dates: Date[],
+    excludeBatchIds: string[],
+    userId?: string
+  ) {
     if (
-      !context?.post0Batch ||
-      !(await this._post0Access.hasActivePro(context.post0Batch.userId))
+      !this._post0Access.enabled() ||
+      (await this._post0Access.withinFreeQuota(orgId, dates, excludeBatchIds))
     ) {
+      return;
+    }
+    const payer =
+      (await this._post0Batches.getAccount(orgId))?.payerUserId || userId;
+    if (!payer || !(await this._post0Access.hasActivePro(payer))) {
       throw new HttpException('Post0 Pro is required.', 402);
     }
+  }
+
+  private ownBatchIds(post: {
+    batchId: string | null;
+    post0BatchId: string | null;
+  }) {
+    return [post.batchId, post.post0BatchId].filter(Boolean) as string[];
   }
 
   async generatePostsDraft(orgId: string, body: CreateGeneratedPostsDto) {

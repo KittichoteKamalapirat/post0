@@ -2,7 +2,7 @@ import { HttpException, ServiceUnavailableException } from '@nestjs/common';
 import { PostsService } from './posts.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 
-describe('PostsService.createPost Post0 free quota', () => {
+describe('PostsService Post0 free quota', () => {
   const original = { ...process.env };
   afterEach(() => {
     process.env = { ...original };
@@ -14,8 +14,15 @@ describe('PostsService.createPost Post0 free quota', () => {
     hasActivePro = async (_userId: string) => false,
   } = {}) => {
     process.env.POST0_ENABLED = enabled ? 'true' : 'false';
-    // web saves kept by the fake repository: one row per channel post
-    const saved: Array<{ batchId: string; date: Date; draft: boolean }> = [];
+    // posts kept by the fake repository: one row per channel post. batchId is
+    // the web save, or the Post0Batch id for a POST0 (iOS/MCP) post.
+    const saved: Array<{
+      id: string;
+      batchId: string;
+      post0?: boolean;
+      date: Date;
+      draft: boolean;
+    }> = [];
     const batches = {
       getAccount: jest.fn(async () => account),
       getPostContext: jest.fn(async () => undefined),
@@ -44,7 +51,26 @@ describe('PostsService.createPost Post0 free quota', () => {
       _integrationManager: { getSocialIntegration: () => ({}) },
       _postRepository: {
         getBatchIds: async () => [],
-        getPostById: async () => null,
+        getPostById: async (id: string) => {
+          const row = saved.find((item) => item.id === id);
+          return (
+            row && {
+              id: row.id,
+              batchId: row.post0 ? null : row.batchId,
+              post0BatchId: row.post0 ? row.batchId : null,
+              creationMethod: row.post0 ? 'POST0' : 'WEB',
+              publishDate: row.date,
+              state: row.draft ? 'DRAFT' : 'QUEUE',
+              integration: { providerIdentifier: 'tiktok' },
+            }
+          );
+        },
+        changeDate: async (_org: string, id: string, date: string) => {
+          saved.find((item) => item.id === id)!.date = new Date(date);
+        },
+        changeState: async (id: string, state: string) => {
+          saved.find((item) => item.id === id)!.draft = state === 'DRAFT';
+        },
         createOrUpdatePost: async (
           type: string,
           _org: string,
@@ -56,8 +82,9 @@ describe('PostsService.createPost Post0 free quota', () => {
           _keepGroup: unknown,
           batchId: string
         ) => {
-          saved.push({ batchId, date: new Date(date), draft: type === 'draft' });
-          return { posts: [{ id: `post-${saved.length}`, state: 'QUEUE' }] };
+          const id = `post-${saved.length + 1}`;
+          saved.push({ id, batchId, date: new Date(date), draft: type === 'draft' });
+          return { posts: [{ id, state: 'QUEUE' }] };
         },
       },
       detachStaleAnchors: async () => undefined,
@@ -86,7 +113,17 @@ describe('PostsService.createPost Post0 free quota', () => {
         false,
         'user-1'
       );
-    return { save, pro, batches };
+    const post0Batch = (date = '2026-12-20T10:00:00') => {
+      const id = `post-${saved.length + 1}`;
+      saved.push({ id, batchId: `batch-${id}`, post0: true, date: new Date(date), draft: false });
+      return id;
+    };
+    const lastId = () => saved[saved.length - 1].id;
+    const move = (id: string, date: string) =>
+      service.changeDate('org-1', id, date, 'schedule', false, 'user-1');
+    const schedule = (id: string) =>
+      service.changePostStatus('org-1', id, 'schedule');
+    return { save, pro, batches, post0Batch, lastId, move, schedule };
   };
 
   const status = (error: unknown) =>
@@ -150,6 +187,78 @@ describe('PostsService.createPost Post0 free quota', () => {
   it('does not gate anything while Post0 is disabled', async () => {
     const { save, batches } = setup({ enabled: false });
     for (let i = 0; i < 7; i++) await save('now');
+    expect(batches.countVideos).not.toHaveBeenCalled();
+  });
+
+  it('does not let a draft become a sixth video of the month by scheduling it', async () => {
+    const { save, lastId, schedule } = setup();
+    await save('draft');
+    const draft = lastId();
+    for (let i = 0; i < 5; i++) await save('schedule');
+    expect(status(await schedule(draft).catch((e) => e))).toBe(402);
+  });
+
+  it('schedules a draft while the month has room', async () => {
+    const { save, lastId, schedule } = setup();
+    await save('draft');
+    const draft = lastId();
+    for (let i = 0; i < 4; i++) await save('schedule');
+    await expect(schedule(draft)).resolves.toEqual({ id: draft, state: 'QUEUE' });
+  });
+
+  it('does not let a video move into a full month, but lets it move within its own', async () => {
+    const { save, lastId, move } = setup();
+    await save('schedule', 1, '2027-01-05T10:00:00');
+    const january = lastId();
+    for (let i = 0; i < 5; i++) await save('schedule');
+    const december = lastId();
+    expect(status(await move(january, '2026-12-22T10:00:00').catch((e) => e))).toBe(402);
+    await expect(move(december, '2026-12-28T10:00:00')).resolves.toBeUndefined();
+  });
+
+  it('moves a draft into a full month without gating it', async () => {
+    const { save, lastId, move } = setup();
+    await save('draft', 1, '2027-01-05T10:00:00');
+    const draft = lastId();
+    for (let i = 0; i < 5; i++) await save('schedule');
+    await expect(move(draft, '2026-12-22T10:00:00')).resolves.toBeUndefined();
+  });
+
+  it('lets a free user reschedule a Post0 batch within the quota, then requires Pro', async () => {
+    const { save, post0Batch, move, schedule, pro } = setup({
+      account: { payerUserId: 'payer-1' },
+    });
+    const own = post0Batch();
+    for (let i = 0; i < 4; i++) await save('schedule');
+    await expect(move(own, '2026-12-28T10:00:00')).resolves.toBeUndefined();
+    await expect(schedule(own)).resolves.toEqual({ id: own, state: 'QUEUE' });
+    expect(pro).not.toHaveBeenCalled();
+
+    const other = post0Batch('2027-01-05T10:00:00');
+    expect(status(await move(other, '2026-12-22T10:00:00').catch((e) => e))).toBe(402);
+    expect(pro).toHaveBeenCalledWith('payer-1');
+  });
+
+  it('lets the Post0 payer with Pro move a batch into a full month', async () => {
+    const { save, post0Batch, move } = setup({
+      account: { payerUserId: 'payer-1' },
+      hasActivePro: async (userId) => userId === 'payer-1',
+    });
+    const batch = post0Batch('2027-01-05T10:00:00');
+    for (let i = 0; i < 5; i++) await save('schedule');
+    await expect(move(batch, '2026-12-22T10:00:00')).resolves.toBeUndefined();
+  });
+
+  it('does not gate rescheduling while Post0 is disabled', async () => {
+    const { save, lastId, post0Batch, move, schedule, batches } = setup({
+      enabled: false,
+    });
+    const batch = post0Batch('2027-01-05T10:00:00');
+    await save('draft');
+    const draft = lastId();
+    for (let i = 0; i < 6; i++) await save('schedule');
+    await expect(move(batch, '2026-12-22T10:00:00')).resolves.toBeUndefined();
+    await expect(schedule(draft)).resolves.toEqual({ id: draft, state: 'QUEUE' });
     expect(batches.countVideos).not.toHaveBeenCalled();
   });
 });

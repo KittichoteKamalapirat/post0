@@ -27,6 +27,7 @@ export class Post0BatchRepository {
   // Videos in the UTC month of `date`: each Post0 batch that has not failed,
   // and each other save (one Post.batchId, however many channels) that is
   // not a draft. Autopost does not count, nor do deleted posts.
+  // excludeBatchIds may hold Post.batchId and Post0Batch ids alike.
   async countVideos(
     organizationId: string,
     date: Date,
@@ -38,6 +39,7 @@ export class Post0BatchRepository {
     const batches = await tx.post0Batch.count({
       where: {
         organizationId,
+        id: { notIn: excludeBatchIds },
         state: { not: 'FAILED' },
         posts: { some: { deletedAt: null, publishDate } },
       },
