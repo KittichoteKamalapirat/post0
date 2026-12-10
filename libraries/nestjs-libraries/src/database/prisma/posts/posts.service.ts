@@ -404,6 +404,39 @@ export class PostsService {
     return [];
   }
 
+  // The same video on every channel it was created with: this post and the
+  // root posts of its batch siblings, each with its live analytics. Nothing
+  // is stored (YouTube statistics must not be kept in the database).
+  async checkBatchAnalytics(orgId: string, postId: string, date: number) {
+    const post = await this._postRepository.getPostById(postId, orgId);
+    if (!post || post.deletedAt) {
+      return [];
+    }
+
+    const siblings = post.batchId
+      ? await this._postRepository.getPostsByBatch(
+          orgId,
+          post.batchId,
+          post.group
+        )
+      : [];
+    const channels = uniqBy(
+      [post, ...siblings.filter((sibling) => !sibling.parentPostId)],
+      (item) => item.integrationId
+    );
+
+    return Promise.all(
+      channels.map(async (item) => {
+        const analytics = await this.checkPostAnalytics(orgId, item.id, date);
+        return {
+          postId: item.id,
+          integrationId: item.integrationId,
+          analytics: Array.isArray(analytics) ? analytics : [],
+        };
+      })
+    );
+  }
+
   async getStatistics(orgId: string, id: string) {
     const getPost = await this.getPostsRecursively(id, true, orgId, true);
     const content = getPost.map((p) => p.content);

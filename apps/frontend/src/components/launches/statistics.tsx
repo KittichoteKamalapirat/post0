@@ -7,6 +7,8 @@ import { Select } from '@post0/react/form/select';
 import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import { MissingReleaseModal } from '@post0/frontend/components/launches/missing-release.modal';
 import type { PostPublication } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 
 interface AnalyticsData {
   label: string;
@@ -31,6 +33,159 @@ const usePostPublication = (postId: string) => {
     {
       revalidateOnFocus: false,
     }
+  );
+};
+
+interface ChannelAnalytics {
+  postId: string;
+  integrationId: string;
+  analytics: AnalyticsData[];
+}
+
+const useChannelAnalytics = (postId: string, dateRange: number) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    const response = await fetch(
+      `/analytics/post/${postId}/channels?date=${dateRange}`
+    );
+    if (!response.ok) {
+      return [] as ChannelAnalytics[];
+    }
+    return (await response.json()) as ChannelAnalytics[];
+  }, [fetch, postId, dateRange]);
+  return useSWR<ChannelAnalytics[]>(
+    `/analytics/post/${postId}/channels?date=${dateRange}`,
+    load,
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+    }
+  );
+};
+
+// Platforms name the same number differently: X counts impressions and
+// replies, Threads replies, everyone else views and comments.
+const channelColumns = [
+  { key: 'views', title: 'Views', labels: ['Views', 'Impressions'] },
+  { key: 'likes', title: 'Likes', labels: ['Likes'] },
+  { key: 'comments', title: 'Comments', labels: ['Comments', 'Replies'] },
+] as const;
+
+const channelTotal = (
+  analytics: AnalyticsData[],
+  labels: readonly string[]
+): number | null => {
+  const metric = analytics.find(
+    (item) => !item.average && labels.includes(item.label)
+  );
+  if (!metric) return null;
+  return Math.round(
+    metric.data.reduce((sum, point) => sum + Number(point.total || 0), 0)
+  );
+};
+
+const ChannelResults: FC<{ postId: string; dateRange: number }> = ({
+  postId,
+  dateRange,
+}) => {
+  const t = useT();
+  const { data: channels } = useChannelAnalytics(postId, dateRange);
+  const { data: integrations } = useIntegrationList();
+
+  const rows = useMemo(
+    () =>
+      (channels || []).map((channel) => {
+        const integration = (integrations || []).find(
+          (item: { id: string }) => item.id === channel.integrationId
+        );
+        return {
+          ...channel,
+          name: integration?.name || '',
+          identifier: integration?.identifier || '',
+          totals: channelColumns.map((column) =>
+            channelTotal(channel.analytics, column.labels)
+          ),
+        };
+      }),
+    [channels, integrations]
+  );
+
+  if (rows.length < 2) {
+    return null;
+  }
+
+  const sums = channelColumns.map((_, index) =>
+    rows.reduce((sum, row) => sum + (row.totals[index] ?? 0), 0)
+  );
+
+  return (
+    <div className="flex flex-col gap-[14px]">
+      <h3 className="text-[18px] font-[500]">
+        {t('video_on_every_channel', 'This video on every channel')}
+      </h3>
+      <div className="overflow-x-auto rounded-[12px] border border-newTableBorder">
+        <table className="w-full text-[14px]">
+          <thead className="bg-newTableHeader text-start">
+            <tr>
+              <th className="px-[16px] py-[10px] text-start font-medium">
+                {t('channel', 'Channel')}
+              </th>
+              {channelColumns.map((column) => (
+                <th
+                  key={column.key}
+                  className="px-[16px] py-[10px] text-end font-medium"
+                >
+                  {t(column.key, column.title)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.postId}
+                className="border-t border-newTableBorder"
+              >
+                <td className="px-[16px] py-[10px]">
+                  <div className="flex items-center gap-[10px]">
+                    {row.identifier && (
+                      <PlatformIcon
+                        identifier={row.identifier}
+                        size={29}
+                        tileClassName="rounded-[6px]"
+                      />
+                    )}
+                    <span className="truncate">{row.name}</span>
+                  </div>
+                </td>
+                {row.totals.map((value, index) => (
+                  <td
+                    key={channelColumns[index].key}
+                    className="px-[16px] py-[10px] text-end tabular-nums"
+                  >
+                    {value === null ? '–' : value.toLocaleString()}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr className="border-t border-newTableBorder font-semibold">
+              <td className="px-[16px] py-[10px]">
+                {t('all_channels', 'All channels')}
+              </td>
+              {sums.map((value, index) => (
+                <td
+                  key={channelColumns[index].key}
+                  className="px-[16px] py-[10px] text-end tabular-nums"
+                >
+                  {value.toLocaleString()}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 };
 
@@ -184,6 +339,8 @@ export const StatisticsModal: FC<{
         />
       ) : (
         <div className="flex flex-col gap-[24px]">
+          <ChannelResults postId={postId} dateRange={dateRange} />
+
           {/* Post Analytics Section */}
           {analyticsData &&
             Array.isArray(analyticsData) &&
