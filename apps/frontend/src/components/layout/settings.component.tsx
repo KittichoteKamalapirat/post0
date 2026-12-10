@@ -33,10 +33,11 @@ import { GlobalSettings } from '@post0/frontend/components/settings/global.setti
 import { AppsComponent } from '@post0/frontend/components/settings/apps.component';
 import { ThirdPartyComponent } from '@post0/frontend/components/third-parties/third-party.component';
 import { Plugs } from '@post0/frontend/components/plugs/plugs';
+import { Post0Paywall } from '@post0/frontend/components/billing/post0.paywall';
 export const SettingsPopup: FC<{
   getRef?: Ref<any>;
 }> = (props) => {
-  const { isGeneral } = useVariables();
+  const { isGeneral, post0RevenueCatKey } = useVariables();
   const { getRef } = props;
   const fetch = useFetch();
   const toast = useToaster();
@@ -113,9 +114,12 @@ export const SettingsPopup: FC<{
     arr.push({ tab: 'integrations', label: t('integrations', 'Integrations') });
     arr.push({ tab: 'plugs', label: t('plugs', 'Plugs') });
     arr.push({ tab: 'apps', label: t('apps', 'Apps') });
+    if (post0RevenueCatKey) {
+      arr.push({ tab: 'plan', label: t('plan', 'Plan') });
+    }
 
     return arr;
-  }, [user, isGeneral, outsideOnboarding, t]);
+  }, [user, isGeneral, outsideOnboarding, post0RevenueCatKey, t]);
 
   const [tab, setTab] = useState(() => {
     const requested = url.get('tab');
@@ -235,6 +239,12 @@ export const SettingsPopup: FC<{
                 {tab === 'apps' && (
                   <div>
                     <AppsComponent />
+                  </div>
+                )}
+
+                {tab === 'plan' && !!post0RevenueCatKey && (
+                  <div>
+                    <Post0Paywall />
                   </div>
                 )}
               </div>

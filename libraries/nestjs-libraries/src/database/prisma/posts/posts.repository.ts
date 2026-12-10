@@ -858,6 +858,25 @@ export class PostsRepository {
     });
   }
 
+  // The saves (Post.batchId) that posts with these ids or groups belong to,
+  // matched the way createOrUpdatePost keeps an edited post in its batch.
+  async getBatchIds(orgId: string, ids: string[], groups: string[]) {
+    if (!ids.length && !groups.length) {
+      return [];
+    }
+    const posts = await this._post.model.post.findMany({
+      where: {
+        organizationId: orgId,
+        deletedAt: null,
+        batchId: { not: null },
+        OR: [{ id: { in: ids } }, { group: { in: groups } }],
+      },
+      distinct: ['batchId'],
+      select: { batchId: true },
+    });
+    return posts.map((post) => post.batchId!);
+  }
+
   getPostById(id: string, org?: string) {
     return this._post.model.post.findUnique({
       where: {

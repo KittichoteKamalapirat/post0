@@ -71,23 +71,19 @@ export class Post0BatchService {
     if (account && account.payerUserId !== userId) {
       throw new ForbiddenException('This Post0 workspace belongs to another account.');
     }
-    const freeClaim = await this.repository.getFreeClaim(organizationId);
-    let hasPro = false;
-    try {
-      hasPro = await this.access.hasActivePro(userId);
-    } catch (error) {
-      if (body.type === 'schedule' || freeClaim || !(error instanceof ServiceUnavailableException)) {
-        throw error;
-      }
-    }
-    if ((body.type === 'schedule' || freeClaim) && !hasPro) {
+    const withinQuota = await this.access.withinFreeQuota(organizationId, [
+      body.type === 'now' ? new Date() : new Date(body.date),
+    ]);
+    const hasPro = !withinQuota && await this.access.hasActivePro(userId);
+    if (!withinQuota && !hasPro) {
       throw new HttpException('Post0 Pro is required.', 402);
     }
 
     let batch;
     try {
       batch = await this.repository.create(
-        organizationId, userId, idempotencyKey, requestHash, body, hasPro
+        organizationId, userId, idempotencyKey, requestHash, body, hasPro,
+        this.access.freeVideosPerMonth()
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -127,7 +123,7 @@ export class Post0BatchService {
     if (!this.access.enabled()) return 'unavailable';
     const batch = post.post0Batch;
     if (!batch) return 'inactive';
-    if (batch.freeClaimOrganizationId && batch.state !== 'FAILED') return 'allowed';
+    if (batch.usedFreeQuota && batch.state !== 'FAILED') return 'allowed';
     try {
       return await this.access.hasActivePro(batch.userId) ? 'allowed' : 'inactive';
     } catch (error) {
