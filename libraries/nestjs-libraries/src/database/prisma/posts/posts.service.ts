@@ -1235,7 +1235,8 @@ export class PostsService {
     orgId: string,
     body: CreatePostDto,
     creationMethod: CreationMethod,
-    keepGroup = false
+    keepGroup = false,
+    userId?: string
   ): Promise<any[]> {
     for (const value of body.posts.flatMap((post) => post.value)) {
       if (
@@ -1251,14 +1252,31 @@ export class PostsService {
     if (
       creationMethod !== 'AUTOPOST' &&
       creationMethod !== 'POST0' &&
-      body.type !== 'draft'
+      body.type !== 'draft' &&
+      this._post0Access.enabled()
     ) {
-      const account = await this._post0Batches.getAccount(orgId);
+      const now = new Date();
+      const editing = await this._postRepository.getBatchIds(
+        orgId,
+        body.posts
+          .flatMap((post) => (post.value || []).map((p) => p.id))
+          .filter(Boolean),
+        body.posts.map((post) => post.group).filter(Boolean)
+      );
       if (
-        account &&
-        !(await this._post0Access.hasActivePro(account.payerUserId))
+        !(await this._post0Access.withinFreeQuota(
+          orgId,
+          body.posts.map((post) =>
+            body.type === 'now' ? now : dayjs(post.date || body.date).toDate()
+          ),
+          editing
+        ))
       ) {
-        throw new HttpException('Post0 Pro is required.', 402);
+        const payer =
+          (await this._post0Batches.getAccount(orgId))?.payerUserId || userId;
+        if (!payer || !(await this._post0Access.hasActivePro(payer))) {
+          throw new HttpException('Post0 Pro is required.', 402);
+        }
       }
     }
     const postList = [];
