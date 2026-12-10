@@ -24,6 +24,10 @@ import {
   post0SoftwareSchema,
   post0WebsiteSchema,
 } from '@post0/frontend/components/post0-site/post0-site.schema';
+import {
+  Post0PricingCards,
+  Post0PricingLink,
+} from '@post0/frontend/components/billing/post0.pricing';
 
 export const metadata: Metadata = post0PageMetadata({
   // TikTok review requires the homepage <title> to match the app name exactly.
@@ -137,7 +141,8 @@ const features: ({
 const steps = [
   {
     title: 'Connect your accounts',
-    detail: 'Sign in to TikTok, Instagram and YouTube with their official login.',
+    detail:
+      'Sign in to TikTok, Instagram and YouTube with their official login.',
   },
   {
     title: 'Pick your video',
@@ -145,20 +150,9 @@ const steps = [
   },
   {
     title: 'Post now or schedule',
-    detail: 'Publish right away or pick a time, then see the result per channel.',
+    detail:
+      'Publish right away or pick a time, then see the result per channel.',
   },
-];
-
-const freeFeatures = [
-  `${POST0_FREE.videosPerMonth} videos a month`,
-  'Unlimited channels',
-  'Post now or schedule',
-];
-
-const proFeatures = [
-  'Unlimited videos',
-  'Unlimited channels',
-  'Post from ChatGPT, Claude and other AI assistants',
 ];
 
 const [monthlyPlan, yearlyPlan] = POST0_PRO_PLANS;
@@ -248,14 +242,19 @@ export default function Post0PublicHome() {
             </div>
             <h1 className="mt-6 text-[2.5rem] font-bold leading-[1.05] tracking-[-0.02em] md:text-6xl lg:text-[4rem]">
               Upload once.{' '}
-              <span className="md:block">Post to TikTok, Reels and Shorts.</span>
+              <span className="md:block">
+                Post to TikTok, Reels and Shorts.
+              </span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-7 text-[#625f58] md:text-xl md:leading-8">
               Pick a video, check what each platform asks for, and post it now
               or at a time you choose.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link href={ctaHref} className={`${post0PrimaryButton} w-full sm:w-auto`}>
+              <Link
+                href={ctaHref}
+                className={`${post0PrimaryButton} w-full sm:w-auto`}
+              >
                 {ctaLabel}
               </Link>
               <Link
@@ -317,9 +316,9 @@ export default function Post0PublicHome() {
             </h2>
             <p className="mt-4 max-w-xl leading-7 text-[#625f58] md:text-lg md:leading-8">
               Connect Post0 to ChatGPT, Claude or any MCP client with one URL.
-              Then drop in a video and say where it goes. Post0 uploads it, fills
-              in each platform&apos;s settings and posts it now or at the time
-              you ask for.
+              Then drop in a video and say where it goes. Post0 uploads it,
+              fills in each platform&apos;s settings and posts it now or at the
+              time you ask for.
             </p>
             <Link
               href="/mcp"
@@ -330,7 +329,8 @@ export default function Post0PublicHome() {
           </div>
           <blockquote className="rounded-[14px] bg-[#f4f1ea] p-6 text-lg leading-8 text-[#3f3b35]">
             &ldquo;Post this clip to my TikTok and Instagram tonight at 7, and
-            to YouTube Shorts with the title &lsquo;Three-minute pasta&rsquo;.&rdquo;
+            to YouTube Shorts with the title &lsquo;Three-minute
+            pasta&rsquo;.&rdquo;
           </blockquote>
         </div>
       </section>
@@ -398,57 +398,41 @@ export default function Post0PublicHome() {
             {!POST0_SITE.appStoreUrl &&
               ' It launches with the Post0 iPhone app, coming soon to the App Store.'}
           </p>
-          <div className="mt-10 grid gap-4 md:grid-cols-2">
-            <article className="flex flex-col rounded-[14px] border border-[#e5dfd5] bg-[#fbfaf7] p-6 sm:p-8">
-              <h3 className="text-xl font-bold">Free</h3>
-              <p className="mt-2 text-4xl font-bold">$0</p>
-              <ul className="mt-6 space-y-3 text-[#3f3b35]">
-                {freeFeatures.map((feature) => (
-                  <li key={feature} className="flex gap-3">
-                    <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#151515]" />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-            </article>
-            <article className="flex flex-col rounded-[14px] border border-[#151515] bg-white p-6 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <h3 className="text-xl font-bold">Post0 Pro</h3>
-                {!POST0_SITE.appStoreUrl && (
-                  <span className="rounded-full bg-[#f4f1ea] px-3 py-1 text-xs font-semibold text-[#5b554c]">
-                    Coming with the iPhone app
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-4xl font-bold">
-                {monthlyPlan.price}
-                <span className="text-base font-medium text-[#78716c]">
-                  /{monthlyPlan.period}
-                </span>
-              </p>
-              <p className="mt-1 text-sm text-[#78716c]">
-                or {yearlyPlan.price} a {yearlyPlan.period}
-              </p>
-              <ul className="mt-6 space-y-3 text-[#3f3b35]">
-                {proFeatures.map((feature) => (
-                  <li key={feature} className="flex gap-3">
-                    <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#151515]" />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-            </article>
-          </div>
-          <div className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <Link href={ctaHref} className={`${post0PrimaryButton} w-full sm:w-auto`}>
-              {ctaLabel}
-            </Link>
-            <Link
-              href="/pricing"
-              className="text-sm font-semibold underline decoration-[#d9d4ca] underline-offset-4 hover:decoration-[#151515]"
-            >
-              Full pricing
-            </Link>
+          <div className="mt-10 max-w-4xl">
+            <Post0PricingCards
+              prices={{
+                monthly: {
+                  price: monthlyPlan.price,
+                  amount: monthlyPlan.priceValue,
+                  period: monthlyPlan.period,
+                  note: monthlyPlan.note,
+                },
+                yearly: {
+                  price: yearlyPlan.price,
+                  amount: yearlyPlan.priceValue,
+                  period: yearlyPlan.period,
+                  note: yearlyPlan.note,
+                },
+              }}
+              proBadge={
+                POST0_SITE.appStoreUrl
+                  ? undefined
+                  : 'Coming with the iPhone app'
+              }
+              freeAction={
+                <Link
+                  href={ctaHref}
+                  className={`${post0SecondaryButton} w-full`}
+                >
+                  {ctaLabel}
+                </Link>
+              }
+              proAction={
+                <Post0PricingLink href="/pricing" pro={true}>
+                  See Pro pricing
+                </Post0PricingLink>
+              }
+            />
           </div>
         </div>
       </section>
