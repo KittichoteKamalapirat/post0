@@ -143,7 +143,9 @@ const UsageMeter: FC<{ used: number; limit: number }> = ({ used, limit }) => {
             'h-full rounded-full',
             full ? 'bg-post0-accent' : 'bg-post0-ink'
           )}
-          style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}
+          style={{
+            width: `${limit > 0 ? Math.min(100, (used / limit) * 100) : 100}%`,
+          }}
         />
       </div>
       {full && (

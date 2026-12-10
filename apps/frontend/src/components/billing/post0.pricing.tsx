@@ -2,6 +2,7 @@
 
 import React, { FC, ReactNode, useState } from 'react';
 import clsx from 'clsx';
+import Link from 'next/link';
 import { pillOutlineClassName } from '@post0/frontend/components/design/primitives';
 import {
   POST0_FREE,
@@ -42,7 +43,7 @@ export const post0ProFeatures = [
 ];
 
 // The white pill on the dark Pro card. The caller adds display and size.
-export const post0ProButtonClassName = `${pillOutlineClassName} border-transparent`;
+export const post0ProButtonClassName = `${pillOutlineClassName} !border-white`;
 
 // The site's buttons inside the cards. Server pages render these, since a
 // class name exported from this client file can't be read on the server.
@@ -50,17 +51,22 @@ export const Post0PricingLink: FC<{
   href: string;
   pro?: boolean;
   children: ReactNode;
-}> = ({ href, pro, children }) => (
-  <a
-    href={href}
-    className={clsx(
-      pro ? post0ProButtonClassName : pillOutlineClassName,
-      'inline-flex h-[46px] w-full px-6 text-sm'
-    )}
-  >
-    {children}
-  </a>
-);
+}> = ({ href, pro, children }) => {
+  const className = clsx(
+    pro ? post0ProButtonClassName : pillOutlineClassName,
+    'inline-flex h-[46px] w-full px-6 text-sm'
+  );
+  // Pages of the site go through Link; mail and App Store links don't.
+  return href.startsWith('/') ? (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  );
+};
 
 const CheckGlyph: FC = () => (
   <svg
