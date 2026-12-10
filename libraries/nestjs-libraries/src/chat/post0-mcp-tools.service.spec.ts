@@ -370,6 +370,7 @@ describe('Post0McpToolsService', () => {
       ).toThrow();
     });
   });
+
   describe('public video posts: first comment and cover', () => {
     const context = {
       mcp: { extra: { authInfo: { id: 'org-1' } } },

@@ -388,7 +388,7 @@ export class Post0McpToolsService {
                 coverFile: publicImageParameterSchema
                   .optional()
                   .describe(
-                    'Optional cover image: the Instagram Reel cover or the YouTube thumbnail. Other platforms ignore it.'
+                    'Optional JPEG or PNG cover image: the Instagram Reel cover or the YouTube thumbnail. Other platforms ignore it.'
                   ),
               }
             : {}),
@@ -457,10 +457,11 @@ export class Post0McpToolsService {
             channel.providerIdentifier,
             extras.firstComment
           );
-          const media = await this.fileIngestion.ingestVideo(org, input.file);
+          // The small cover first, so a bad cover doesn't leave a video behind
           const cover = extras.coverFile
             ? await this.fileIngestion.ingestImage(org, extras.coverFile)
             : undefined;
+          const media = await this.fileIngestion.ingestVideo(org, input.file);
           const posts = await this.postsService.createPost(
             org,
             {
