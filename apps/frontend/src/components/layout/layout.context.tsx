@@ -5,6 +5,10 @@ import { FetchWrapperComponent } from '@post0/helpers/utils/custom.fetch';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useReturnUrl } from '@post0/frontend/app/(app)/auth/return.url.component';
 import { useVariables } from '@post0/react/helpers/variable.context';
+import {
+  POST0_PRO_REQUIRED,
+  usePost0Paywall,
+} from '@post0/frontend/components/billing/post0.paywall';
 export default function LayoutContext(params: { children: ReactNode }) {
   if (params?.children) {
     // eslint-disable-next-line react/no-children-prop
@@ -24,6 +28,7 @@ export function setCookie(cname: string, cvalue: string, exdays: number) {
 function LayoutContextInner(params: { children: ReactNode }) {
   const returnUrl = useReturnUrl();
   const { backendUrl, isGeneral, isSecured } = useVariables();
+  const openPost0Paywall = usePost0Paywall();
   const afterRequest = useCallback(
     async (url: string, options: RequestInit, response: Response) => {
       if (
@@ -104,14 +109,17 @@ function LayoutContextInner(params: { children: ReactNode }) {
       }
 
       if (response.status === 402) {
+        const { message } = await response
+          .clone()
+          .json()
+          .catch(() => ({}));
+        if (openPost0Paywall && message === POST0_PRO_REQUIRED) {
+          openPost0Paywall();
+          return true;
+        }
         if (
           await deleteDialog(
-            (
-              await response
-                .clone()
-                .json()
-                .catch(() => ({}))
-            ).message,
+            message,
             'Move to billing',
             'Payment Required'
           )
@@ -123,7 +131,7 @@ function LayoutContextInner(params: { children: ReactNode }) {
       }
       return true;
     },
-    []
+    [openPost0Paywall]
   );
   return (
     <FetchWrapperComponent baseUrl={backendUrl} afterRequest={afterRequest}>

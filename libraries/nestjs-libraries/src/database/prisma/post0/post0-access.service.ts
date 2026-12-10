@@ -30,6 +30,15 @@ export class Post0AccessService {
     return Number(process.env.POST0_FREE_VIDEOS_PER_MONTH || 5);
   }
 
+  // Videos counted against the free quota in the current UTC month.
+  async usage(organizationId: string) {
+    this.assertEnabled();
+    return {
+      used: await this.batches.countVideos(organizationId, new Date()),
+      limit: this.freeVideosPerMonth(),
+    };
+  }
+
   // True when every UTC month the dates fall in has room for one more video.
   // excludeBatchIds are the saves or Post0 batches being edited, so an edit
   // is not a new video.

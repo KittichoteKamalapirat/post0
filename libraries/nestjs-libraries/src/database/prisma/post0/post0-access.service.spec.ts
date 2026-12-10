@@ -95,5 +95,19 @@ describe('Post0AccessService', () => {
       await service.withinFreeQuota('org-1', [date, date, new Date('2026-12-20T12:00:00Z')], ['batch-1']);
       expect(batches.countVideos.mock.calls).toEqual([['org-1', date, ['batch-1']]]);
     });
+
+    it('reports the videos used this month against the limit', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-10T12:00:00Z'));
+      try {
+        expect(await quota({ '2026-12': 3 }).service.usage('org-1')).toEqual({ used: 3, limit: 5 });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('reports no usage while Post0 is off', async () => {
+      process.env.POST0_ENABLED = 'false';
+      await expect(quota({}).service.usage('org-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
   });
 });
