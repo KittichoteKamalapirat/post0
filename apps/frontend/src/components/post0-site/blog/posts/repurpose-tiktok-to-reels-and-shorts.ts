@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const repurposeTiktokToReelsAndShorts: Post0BlogPost = {
   slug: 'repurpose-tiktok-to-reels-and-shorts',
-  title: 'How to Repurpose TikToks for Reels and YouTube Shorts',
+  title: 'Repurpose TikToks for Reels and Shorts: Post the Original File',
   description:
     'Turn TikToks into Reels and Shorts the right way: use the original file, check length and shape, rewrite the caption, and post to all three at once.',
   keyword: 'repurpose tiktok content',

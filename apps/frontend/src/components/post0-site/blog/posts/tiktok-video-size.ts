@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const tiktokVideoSize: Post0BlogPost = {
   slug: 'tiktok-video-size',
-  title: 'TikTok Video Size: Dimensions, Aspect Ratio and File Limits',
+  title: 'TikTok Video Size: 1080×1920 (9:16), MP4, Up to 4 GB',
   description:
     'The best TikTok video size is 1080×1920 pixels (9:16). Full limits for resolution, file size, format and frame rate when you post from the app or a scheduler.',
   keyword: 'tiktok video dimensions',

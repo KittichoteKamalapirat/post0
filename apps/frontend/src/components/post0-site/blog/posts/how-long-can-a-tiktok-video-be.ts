@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howLongCanATiktokVideoBe: Post0BlogPost = {
   slug: 'how-long-can-a-tiktok-video-be',
-  title: 'How Long Can a TikTok Video Be? App and Upload Limits',
+  title: 'How Long Can a TikTok Video Be? 10 Minutes in the App',
   description:
     'TikTok videos can be up to 10 minutes in the app, longer when uploaded on some accounts. Scheduling apps can post 3 to 10 minutes, depending on the account.',
   keyword: 'how long can a tiktok video be',

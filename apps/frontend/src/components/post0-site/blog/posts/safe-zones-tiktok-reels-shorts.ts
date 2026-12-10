@@ -2,13 +2,13 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const safeZonesTiktokReelsShorts: Post0BlogPost = {
   slug: 'safe-zones-tiktok-reels-shorts',
-  title: 'Safe Zones for TikTok, Instagram Reels and YouTube Shorts',
+  title: 'TikTok, Instagram Reels, Shorts Safe Zones: Keep Edges Clear',
   description:
     'Where captions, buttons and usernames cover your vertical video on TikTok, Reels and Shorts, and one safe area that works on all three.',
   keyword: 'instagram reels safe zone',
   publishAt: '2026-11-30T14:00:00Z',
   answer:
-    'All three apps cover the bottom of the video with the caption and username, and the right side with like, comment and share buttons. On a 1080×1920 video, keep text and faces inside the middle area: about 250 px from the top, 450 px from the bottom, 60 px from the left and 150 px from the right. That clears all three apps.',
+    'On a 1080×1920 video, keep text and faces inside the middle area: about 250 px from the top, 450 px from the bottom, 60 px from the left and 150 px from the right. That clears all three apps, which cover the bottom with the caption and username and the right side with like, comment and share buttons.',
   shareLine: 'One safe area that clears all three apps.',
   body: `
 ## What covers your video

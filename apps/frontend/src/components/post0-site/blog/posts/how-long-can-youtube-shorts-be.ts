@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howLongCanYoutubeShortsBe: Post0BlogPost = {
   slug: 'how-long-can-youtube-shorts-be',
-  title: 'How Long Can YouTube Shorts Be? (3 Minutes, Explained)',
+  title: 'How Long Can YouTube Shorts Be? Up to 3 Minutes',
   description:
     'YouTube Shorts can be up to 3 minutes if the video is square or vertical. What counts as a Short, what happens past 3 minutes, and the best length.',
   keyword: 'how long can youtube shorts be',

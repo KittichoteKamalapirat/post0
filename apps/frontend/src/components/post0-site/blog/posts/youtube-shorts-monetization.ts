@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const youtubeShortsMonetization: Post0BlogPost = {
   slug: 'youtube-shorts-monetization',
-  title: 'YouTube Shorts Monetization in 2027: Requirements and Pay',
+  title: 'YouTube Shorts Monetization 2027: 45% Share, 10M Views Rule',
   description:
     'Shorts ad revenue needs the YouTube Partner Program and, from February 1, 2027, 10 million qualified Shorts views every 90 days. How the 45% share works.',
   keyword: 'youtube shorts monetization',

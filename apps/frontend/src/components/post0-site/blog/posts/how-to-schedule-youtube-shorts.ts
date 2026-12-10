@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howToScheduleYoutubeShorts: Post0BlogPost = {
   slug: 'how-to-schedule-youtube-shorts',
-  title: 'How to Schedule YouTube Shorts',
+  title: 'How to Schedule YouTube Shorts: Set Visibility to Schedule',
   description:
     'Schedule a YouTube Short in YouTube Studio: set visibility to Schedule and pick a date, time and time zone. Steps for computer and phone, and how to change it.',
   keyword: 'how to schedule youtube shorts',

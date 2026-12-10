@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howToPostAReelOnInstagram: Post0BlogPost = {
   slug: 'how-to-post-a-reel-on-instagram',
-  title: 'How to Post a Reel on Instagram, Step by Step',
+  title: 'How to Post a Reel on Instagram: Tap +, Then Reel',
   description:
     'How to post a Reel on Instagram from your phone: add a video, edit, write the caption, choose a cover and share. Plus the settings worth checking first.',
   keyword: 'how to post a reel on instagram',

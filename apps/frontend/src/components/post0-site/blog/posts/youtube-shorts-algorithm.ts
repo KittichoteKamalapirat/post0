@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const youtubeShortsAlgorithm: Post0BlogPost = {
   slug: 'youtube-shorts-algorithm',
-  title: 'How the YouTube Shorts Algorithm Works (In Plain English)',
+  title: 'YouTube Shorts Algorithm: It Rewards What Viewers Finish',
   description:
     'How YouTube decides which Shorts to show: viewers choosing to watch, watch time, satisfaction and topic. What it means for what you post.',
   keyword: 'youtube shorts algorithm',
