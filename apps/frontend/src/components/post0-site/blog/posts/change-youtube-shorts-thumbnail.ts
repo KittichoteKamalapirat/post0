@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const changeYoutubeShortsThumbnail: Post0BlogPost = {
   slug: 'change-youtube-shorts-thumbnail',
-  title: 'How to Change a YouTube Shorts Thumbnail',
+  title: 'How to Change a YouTube Shorts Thumbnail: Pick a Frame',
   description:
     'Pick a frame as your YouTube Shorts thumbnail in the YouTube app, before or after upload, or upload a custom image in YouTube Studio. Step by step.',
   keyword: 'how to change youtube shorts thumbnail',

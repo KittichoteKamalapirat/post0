@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const bestTimeToPostYoutubeShorts: Post0BlogPost = {
   slug: 'best-time-to-post-youtube-shorts',
-  title: 'Best Time to Post YouTube Shorts: Find Yours in 5 Minutes',
+  title: 'Best Time to Post YouTube Shorts: When Your Viewers Are On',
   description:
     'There is no single best time to post YouTube Shorts. Use YouTube Studio’s “When your viewers are on YouTube” report to find yours, then test it.',
   keyword: 'best time to post on youtube shorts',

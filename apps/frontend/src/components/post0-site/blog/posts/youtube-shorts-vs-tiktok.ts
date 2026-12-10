@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const youtubeShortsVsTiktok: Post0BlogPost = {
   slug: 'youtube-shorts-vs-tiktok',
-  title: 'YouTube Shorts vs TikTok: Which Should You Post On?',
+  title: 'YouTube Shorts vs TikTok: TikTok Is Faster, Shorts Last Longer',
   description:
     'YouTube Shorts vs TikTok for creators: discovery, how long videos last, monetization, length and titles. When each wins, and how to post to both.',
   keyword: 'youtube shorts vs tiktok',

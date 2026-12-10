@@ -2,13 +2,13 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howToGetMoreViewsOnYoutubeShorts: Post0BlogPost = {
   slug: 'how-to-get-more-views-on-youtube-shorts',
-  title: 'How to Get More Views on YouTube Shorts',
+  title: 'How to Get More Views on YouTube Shorts: Open With the Payoff',
   description:
     'Practical ways to get more YouTube Shorts views: win the first second, get viewers to choose to watch, write searchable titles and post consistently.',
   keyword: 'how to get more views on youtube shorts',
   publishAt: '2026-12-23T14:00:00Z',
   answer:
-    'Shorts get more views when viewers in the feed choose to watch instead of swiping, and then keep watching. Open with the payoff, keep the video tight, write a title people would search for, and post on a steady schedule. Check “viewed vs swiped away” in YouTube Studio to see what works.',
+    'Open with the payoff, keep the video tight, write a title people would search for, and post on a steady schedule. Shorts get more views when viewers in the feed choose to watch instead of swiping, and then keep watching. Check “viewed vs swiped away” in YouTube Studio to see what works.',
   shareLine: 'Win the swipe, then keep them watching.',
   body: `
 ## The metric to watch

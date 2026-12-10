@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howManyHashtagsOnInstagram: Post0BlogPost = {
   slug: 'how-many-hashtags-on-instagram',
-  title: 'How Many Hashtags to Use on Instagram (the 5-Hashtag Limit)',
+  title: 'How Many Hashtags on Instagram? 5 at Most',
   description:
     'Instagram is limiting posts and Reels to five hashtags. How to pick the five that help, and how hashtag advice differs on TikTok and YouTube Shorts.',
   keyword: 'how many hashtags on instagram',

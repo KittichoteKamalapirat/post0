@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const tiktokCaptionTips: Post0BlogPost = {
   slug: 'tiktok-caption-tips',
-  title: 'TikTok Caption Ideas: How to Write Captions That Get Watched',
+  title: 'TikTok Caption Ideas: One Line, Search Words, 3–5 Hashtags',
   description:
     'How to write TikTok captions: lead with the hook, use the words people search for, add 3–5 hashtags, ask one question. With caption templates you can copy.',
   keyword: 'tiktok caption ideas',

@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howToMakeYoutubeShorts: Post0BlogPost = {
   slug: 'how-to-make-youtube-shorts',
-  title: 'How to Make YouTube Shorts That People Watch to the End',
+  title: 'How to Make YouTube Shorts: One Idea, Vertical, Under 3 Minutes',
   description:
     'How to make YouTube Shorts as a solo creator: plan one idea, film vertical, hook in the first second, edit tight, and write a searchable title.',
   keyword: 'how to make youtube shorts',

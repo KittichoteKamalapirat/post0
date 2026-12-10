@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howToUploadYoutubeShorts: Post0BlogPost = {
   slug: 'how-to-upload-youtube-shorts',
-  title: 'How to Upload Shorts on YouTube from Your Phone or Computer',
+  title: 'How to Upload YouTube Shorts: Tap Create, Then Upload',
   description:
     'Step-by-step: upload a YouTube Short from the YouTube app or YouTube Studio on a computer, plus the settings that decide whether your video counts as a Short.',
   keyword: 'how to upload shorts on youtube',
