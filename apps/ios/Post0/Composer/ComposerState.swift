@@ -13,6 +13,8 @@ enum ComposerValidationIssue: Error, Equatable {
     case tiktokBrandedContentCannotBePrivate
     case pinterestBoardRequired
     case titleTooLong(provider: Provider, maximum: Int)
+    case firstCommentTooLong(provider: Provider, maximum: Int)
+    case instagramTooManyCollaborators(maximum: Int)
 
     var message: String {
         switch self {
@@ -40,6 +42,10 @@ enum ComposerValidationIssue: Error, Equatable {
             "Choose a board for each Pinterest account."
         case .titleTooLong(let provider, let maximum):
             "\(provider.displayName) titles can be up to \(maximum) characters."
+        case .firstCommentTooLong(let provider, let maximum):
+            "\(provider.displayName) comments can be up to \(maximum) characters."
+        case .instagramTooManyCollaborators(let maximum):
+            "Invite up to \(maximum) Instagram collaborators."
         }
     }
 }
@@ -66,6 +72,10 @@ struct ComposerFormState: Equatable {
     var xReplyAudience: XReplyAudience = .everyone
     var pinterestBoardByAccount: [AccountID: PinterestBoard] = [:]
     var pinterestTitle = ""
+    var instagramTrialReel = false
+    /// Usernames separated by commas or spaces; a leading @ is optional.
+    var instagramCollaboratorsText = ""
+    var firstComment = ""
 
     static let facebookTitleMaximum = 255
     static let pinterestTitleMaximum = 100
@@ -115,6 +125,17 @@ struct ComposerFormState: Equatable {
         )
     }
 
+    var instagramCollaborators: [String] {
+        instagramCollaboratorsText
+            .split(whereSeparator: { $0 == "," || $0.isWhitespace })
+            .map { $0.hasPrefix("@") ? String($0.dropFirst()) : String($0) }
+            .filter { !$0.isEmpty }
+    }
+
+    var firstCommentText: PostText? {
+        Self.trimmed(firstComment).flatMap { try? PostText($0) }
+    }
+
     /// The caption's first line, used as the YouTube title until the person edits it.
     var suggestedYouTubeTitle: String? {
         (try? PostText(text)).flatMap { try? $0.suggestedYouTubeTitle() }?.rawValue
@@ -146,6 +167,18 @@ struct ComposerFormState: Equatable {
         }
         if selected.contains(where: { $0.provider == .instagram }), video.durationSeconds > 180 {
             return .videoTooLong(provider: .instagram, maximumSeconds: 180)
+        }
+        if selected.contains(where: { $0.provider == .instagram }),
+           instagramCollaborators.count > InstagramConfiguration.maximumCollaborators {
+            return .instagramTooManyCollaborators(maximum: InstagramConfiguration.maximumCollaborators)
+        }
+        if let comment = firstCommentText {
+            for provider in Provider.allCases
+            where provider.supportsFirstComment && selected.contains(where: { $0.provider == provider }) {
+                if comment.value.utf16.count > provider.maximumPostTextLength {
+                    return .firstCommentTooLong(provider: provider, maximum: provider.maximumPostTextLength)
+                }
+            }
         }
 
         if selected.contains(where: { $0.provider == .youtube }), youtubeTitle == nil {
@@ -185,7 +218,8 @@ struct ComposerFormState: Equatable {
         let destinations = try selectedAccounts(from: accounts).map { account in
             try Destination(account: account, configuration: try configuration(for: account))
         }
-        return try DraftPost(video: video, text: postText, destinations: destinations)
+        return try DraftPost(video: video, text: postText, destinations: destinations,
+                             firstComment: firstCommentText)
     }
 
     private func selectedAccounts(from accounts: [ConnectedAccount]) -> [ConnectedAccount] {
@@ -195,7 +229,7 @@ struct ComposerFormState: Equatable {
     private func configuration(for account: ConnectedAccount) throws -> ProviderConfiguration {
         switch account.provider {
         case .instagram:
-            return .instagram
+            return .instagram(.init(trialReel: instagramTrialReel, collaborators: instagramCollaborators))
         case .tiktok:
             return .tiktok(try tiktokConfiguration(for: account.id))
         case .youtube:

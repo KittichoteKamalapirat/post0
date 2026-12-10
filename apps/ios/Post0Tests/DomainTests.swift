@@ -23,7 +23,7 @@ final class DomainTests: XCTestCase {
         let configuration: ProviderConfiguration
         switch provider {
         case .instagram:
-            configuration = .instagram
+            configuration = .instagram(.init())
         case .tiktok:
             configuration = .tiktok(.init(
                 privacy: .selfOnly,
@@ -115,7 +115,7 @@ final class DomainTests: XCTestCase {
             XCTAssertEqual(error as? DomainError, .duplicateDestination)
         }
         let unavailable = try ConnectedAccount(id: AccountID("blocked"), provider: .instagram, displayName: "Blocked", availability: .reconnectRequired)
-        XCTAssertThrowsError(try Destination(account: unavailable, configuration: .instagram))
+        XCTAssertThrowsError(try Destination(account: unavailable, configuration: .instagram(.init())))
         XCTAssertThrowsError(try Destination(account: instagram.account, configuration: .youtube(.init(title: try YouTubeTitle("Video title"), visibility: .private, madeForKids: false))))
     }
 

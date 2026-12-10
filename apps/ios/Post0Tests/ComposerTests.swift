@@ -164,6 +164,42 @@ final class ComposerTests: XCTestCase {
         )
     }
 
+    func testInstagramTrialReelCollaboratorsAndFirstCommentReachTheDraft() throws {
+        let instagram = try readyAccount(.instagram, id: "ig")
+        let youtube = try readyAccount(.youtube, id: "yt")
+        var form = ComposerFormState(text: "Launch video")
+        [instagram, youtube].forEach { form.setSelected(true, account: $0) }
+        form.instagramTrialReel = true
+        form.instagramCollaboratorsText = "@studio, friend  partner"
+        form.firstComment = "  Recipe in bio  "
+
+        let draft = try form.makeDraft(video: video(), accounts: [instagram, youtube])
+
+        XCTAssertEqual(
+            draft.destinations[0].configuration,
+            .instagram(.init(trialReel: true, collaborators: ["studio", "friend", "partner"]))
+        )
+        XCTAssertEqual(draft.firstComment?.value, "Recipe in bio")
+
+        form.instagramCollaboratorsText = "a, b, c, d"
+        XCTAssertEqual(
+            form.validationIssue(video: try video(), accounts: [instagram, youtube]),
+            .instagramTooManyCollaborators(maximum: 3)
+        )
+    }
+
+    func testFirstCommentIsCheckedAgainstPlatformsThatPostIt() throws {
+        let x = try readyAccount(.x, id: "x")
+        var form = ComposerFormState(text: "Post")
+        form.setSelected(true, account: x)
+        form.firstComment = String(repeating: "a", count: 281)
+
+        XCTAssertEqual(
+            form.validationIssue(video: try video(), accounts: [x]),
+            .firstCommentTooLong(provider: .x, maximum: 280)
+        )
+    }
+
     func testDraftMapsSharedAndProviderSpecificSettings() throws {
         let instagram = try readyAccount(.instagram, id: "ig")
         let tiktok = try readyAccount(.tiktok, id: "tt")
@@ -184,7 +220,7 @@ final class ComposerTests: XCTestCase {
 
         XCTAssertEqual(draft.text.value, "Launch video\nDescription")
         XCTAssertEqual(draft.destinations.map(\.account.id), [instagram.id, tiktok.id, youtube.id])
-        XCTAssertEqual(draft.destinations[0].configuration, .instagram)
+        XCTAssertEqual(draft.destinations[0].configuration, .instagram(.init()))
         XCTAssertEqual(
             draft.destinations[1].configuration,
             .tiktok(.init(

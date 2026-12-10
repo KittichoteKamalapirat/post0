@@ -136,7 +136,14 @@ final class ComposerViewModel: ObservableObject {
     func channelSummary(for account: ConnectedAccount) -> String {
         switch account.provider {
         case .instagram:
-            return "Your caption is the Instagram caption."
+            let collaborators = form.instagramCollaborators
+            let parts = [
+                form.instagramTrialReel ? "Trial Reel" : nil,
+                collaborators.isEmpty ? nil
+                    : collaborators.map { "@\($0)" }.joined(separator: ", ") + " invited",
+            ].compactMap { $0 }
+            guard !parts.isEmpty else { return "Your caption is the Instagram caption." }
+            return parts.joined(separator: ". ") + "."
         case .tiktok:
             guard let privacy = form.tiktokSettings(for: account.id).privacy else {
                 return "Your caption is the TikTok caption."
@@ -187,6 +194,9 @@ final class ComposerViewModel: ObservableObject {
         switch account.provider {
         case .instagram:
             if let video, video.durationSeconds > 180 { missing.append("Video over 3 min") }
+            if form.instagramCollaborators.count > InstagramConfiguration.maximumCollaborators {
+                missing.append("Up to \(InstagramConfiguration.maximumCollaborators) collaborators")
+            }
         case .youtube:
             if form.youtubeTitle == nil { missing.append("Add a title") }
         case .tiktok:

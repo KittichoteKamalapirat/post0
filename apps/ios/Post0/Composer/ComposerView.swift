@@ -21,6 +21,9 @@ struct ComposerView: View {
             videoSection
             accountsSection
             textSection
+            if model.selectedAccounts.contains(where: { $0.provider.supportsFirstComment }) {
+                firstCommentSection
+            }
             if !model.selectedAccounts.isEmpty {
                 channelsSection
             }
@@ -143,6 +146,29 @@ struct ComposerView: View {
             Text("Shared by every channel. Step 4 shows where it goes on each one.")
         }
         .listRowBackground(cardColor)
+    }
+
+    private var firstCommentSection: some View {
+        Section {
+            TextField("First comment", text: formBinding(\.firstComment), axis: .vertical)
+                .accessibilityIdentifier("firstCommentField")
+        } header: {
+            Text("First comment")
+                .textCase(nil)
+        } footer: {
+            Text("Optional. Posted as a reply right after the video on \(firstCommentPlatforms). TikTok and YouTube don\u{2019}t allow it.")
+        }
+        .listRowBackground(cardColor)
+    }
+
+    private var firstCommentPlatforms: String {
+        let names = Provider.allCases
+            .filter { provider in
+                provider.supportsFirstComment && model.selectedAccounts.contains(where: { $0.provider == provider })
+            }
+            .map(\.displayName)
+        guard names.count > 1, let last = names.last else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " and " + last
     }
 
     private var accountsSection: some View {
@@ -339,8 +365,34 @@ struct ComposerView: View {
             xSection
         case .pinterest:
             pinterestSection(for: account)
-        case .instagram, .threads, .linkedin:
+        case .instagram:
+            instagramSection
+        case .threads, .linkedin:
             EmptyView()
+        }
+    }
+
+    private var instagramSection: some View {
+        Group {
+            Section {
+                Toggle("Trial Reel", isOn: formBinding(\.instagramTrialReel))
+                    .accessibilityIdentifier("instagramTrialReelToggle")
+            } footer: {
+                Text("Shows the Reel to people who don\u{2019}t follow you first. You can share it with your followers later in Instagram.")
+            }
+            .listRowBackground(cardColor)
+            Section {
+                TextField("Usernames", text: formBinding(\.instagramCollaboratorsText))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("instagramCollaboratorsField")
+            } header: {
+                Text("Collaborators")
+                    .textCase(nil)
+            } footer: {
+                Text("Optional. Up to \(InstagramConfiguration.maximumCollaborators) public accounts, separated by commas. The Reel appears on their profile once they accept.")
+            }
+            .listRowBackground(cardColor)
         }
     }
 
@@ -965,8 +1017,8 @@ private struct LocalVideoPreview: View {
 private extension Provider {
     var hasComposerSettings: Bool {
         switch self {
-        case .tiktok, .youtube, .facebook, .x, .pinterest: true
-        case .instagram, .threads, .linkedin: false
+        case .instagram, .tiktok, .youtube, .facebook, .x, .pinterest: true
+        case .threads, .linkedin: false
         }
     }
 }
