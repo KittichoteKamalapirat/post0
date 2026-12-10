@@ -1,10 +1,14 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   POST0_VIDEO_SPECS,
   type Post0VideoSpec,
 } from '@post0/frontend/components/post0-site/post0-video-specs';
+import {
+  Post0DropPrompt,
+  Post0DropZone,
+} from '@post0/frontend/components/post0-site/post0-drop-zone';
 
 type VideoInfo = {
   name: string;
@@ -22,22 +26,24 @@ const formatBytes = (bytes: number) =>
     ? `${(bytes / 1024 ** 3).toFixed(2)} GB`
     : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 
-const formatSeconds = (seconds: number) => {
-  const total = Math.round(seconds);
+// Round up when the clip is over a limit, so 180.03 s reads "3 min 1 s"
+// instead of a contradictory "Too long: 3 min (max 3 min)".
+const formatSeconds = (seconds: number, round = Math.round) => {
+  const total = round(seconds);
   const m = Math.floor(total / 60);
   const s = total % 60;
   if (!m) return `${s} s`;
   return s ? `${m} min ${s} s` : `${m} min`;
 };
 
-const checkVideo = (info: VideoInfo, spec: Post0VideoSpec): Check[] => {
+export const checkVideo = (info: VideoInfo, spec: Post0VideoSpec): Check[] => {
   const checks: Check[] = [];
   checks.push({
     ok: info.seconds <= spec.maxSeconds,
     label:
       info.seconds <= spec.maxSeconds
         ? `Length ${formatSeconds(info.seconds)} is within ${formatSeconds(spec.maxSeconds)}`
-        : `Too long: ${formatSeconds(info.seconds)} (max ${formatSeconds(spec.maxSeconds)})`,
+        : `Too long: ${formatSeconds(info.seconds, Math.ceil)} (max ${formatSeconds(spec.maxSeconds)})`,
   });
   if (spec.minSeconds) {
     checks.push({
@@ -109,9 +115,12 @@ const readVideo = (file: File) =>
 export const VideoSpecChecker = () => {
   const [info, setInfo] = useState<VideoInfo | null>(null);
   const [error, setError] = useState('');
-  const [dragging, setDragging] = useState(false);
+  // Counts picks, so a slow read of an earlier file can't overwrite the result
+  // of a file picked after it.
+  const latestPick = useRef(0);
 
   const onFile = useCallback(async (file?: File) => {
+    const pick = ++latestPick.current;
     setError('');
     setInfo(null);
     if (!file) return;
@@ -120,8 +129,10 @@ export const VideoSpecChecker = () => {
       return;
     }
     try {
-      setInfo(await readVideo(file));
+      const read = await readVideo(file);
+      if (pick === latestPick.current) setInfo(read);
     } catch {
+      if (pick !== latestPick.current) return;
       setError(
         'Your browser could not read this video. It may use a codec the browser does not support (common with HEVC on Windows). Try exporting as MP4 with H.264.'
       );
@@ -130,36 +141,18 @@ export const VideoSpecChecker = () => {
 
   return (
     <div>
-      <label
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          onFile(event.dataTransfer.files?.[0]);
-        }}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-[8px] border-2 border-dashed px-6 py-12 text-center transition-colors ${
-          dragging
-            ? 'border-[#151515] bg-[#f4f1ea]'
-            : 'border-[#d9d4ca] bg-white hover:bg-[#fbfaf7]'
-        }`}
+      <Post0DropZone
+        accept="video/*"
+        onFile={onFile}
+        className="flex cursor-pointer flex-col items-center justify-center rounded-[8px] border-2 border-dashed px-6 py-12 transition-colors focus-within:ring-2 focus-within:ring-[#151515] focus-within:ring-offset-2"
+        draggingClassName="border-[#151515] bg-[#f4f1ea]"
+        idleClassName="border-[#d9d4ca] bg-white hover:bg-[#fbfaf7]"
       >
-        <span className="text-lg font-semibold text-[#151515]">
-          Drop a video here or tap to choose one
-        </span>
-        <span className="mt-2 text-sm text-[#78716c]">
-          Checked in your browser. Your video is not uploaded.
-        </span>
-        <input
-          type="file"
-          accept="video/*"
-          className="sr-only"
-          onChange={(event) => onFile(event.target.files?.[0])}
+        <Post0DropPrompt
+          title="Drop a video here"
+          hint="Checked in your browser. Your video is not uploaded."
         />
-      </label>
+      </Post0DropZone>
 
       {error && (
         <p role="alert" className="mt-4 rounded-[6px] bg-[#fbebeb] p-4 text-[#7f1d1d]">
