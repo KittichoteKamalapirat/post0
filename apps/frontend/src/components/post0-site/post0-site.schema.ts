@@ -3,6 +3,7 @@ import {
   POST0_CORE_PLATFORMS,
   POST0_EXTRA_PLATFORMS,
   POST0_FAQ,
+  POST0_FREE,
   POST0_PRO_PLANS,
   POST0_SITE,
 } from '@post0/frontend/components/post0-site/post0-site.config';
@@ -40,13 +41,13 @@ export const post0SoftwareSchema = {
     'Publish now or schedule for later',
     'Per-platform settings and per-platform results',
     'Official OAuth sign-in, no social passwords',
-    'MCP server for ChatGPT and other AI assistants',
+    'Post from ChatGPT, Claude and other AI assistants over MCP',
   ],
   publisher: { '@id': organizationId },
   offers: [
     {
       '@type': 'Offer',
-      name: 'Free first batch',
+      name: `Free: ${POST0_FREE.videosPerMonth} videos a month`,
       price: '0',
       priceCurrency: 'USD',
     },
@@ -61,7 +62,7 @@ export const post0SoftwareSchema = {
         '@type': 'UnitPriceSpecification',
         price: plan.priceValue.toFixed(2),
         priceCurrency: 'USD',
-        billingDuration: { week: 'P1W', month: 'P1M', year: 'P1Y' }[
+        billingDuration: { month: 'P1M', year: 'P1Y' }[
           plan.period
         ],
       },

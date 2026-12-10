@@ -12,6 +12,7 @@ import {
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import {
   POST0_FAQ,
+  POST0_FREE,
   POST0_LIMITS,
   POST0_PRO_PLANS,
   POST0_SITE,
@@ -149,15 +150,15 @@ const steps = [
 ];
 
 const freeFeatures = [
-  'Your first video batch',
-  `Up to ${POST0_LIMITS.destinationsPerBatch} destinations in it`,
-  'Unlimited drafts',
+  `${POST0_FREE.videosPerMonth} videos a month`,
+  'Unlimited channels',
+  'Post now or schedule',
 ];
 
 const proFeatures = [
-  'Unlimited video batches',
-  'Schedule posts for later',
-  'Prepare posts from ChatGPT and other MCP clients',
+  'Unlimited videos',
+  'Unlimited channels',
+  'Post from ChatGPT, Claude and other AI assistants',
 ];
 
 const [monthlyPlan, yearlyPlan] = POST0_PRO_PLANS;
@@ -305,6 +306,35 @@ export default function Post0PublicHome() {
         </div>
       </section>
 
+      <section id="ai-assistants" className="px-6 pt-20 md:px-12 md:pt-28">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 rounded-[22px] border border-[#e5dfd5] bg-white p-7 sm:p-10 md:grid-cols-[1.2fr_0.8fr] md:gap-14">
+          <div>
+            <p className="text-sm font-semibold text-[#9a5b2c]">
+              Works in ChatGPT and Claude
+            </p>
+            <h2 className="mt-3 text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+              Post a video by asking in chat
+            </h2>
+            <p className="mt-4 max-w-xl leading-7 text-[#625f58] md:text-lg md:leading-8">
+              Connect Post0 to ChatGPT, Claude or any MCP client with one URL.
+              Then drop in a video and say where it goes. Post0 uploads it, fills
+              in each platform&apos;s settings and posts it now or at the time
+              you ask for.
+            </p>
+            <Link
+              href="/mcp"
+              className="mt-6 inline-block text-sm font-semibold underline decoration-[#d9d4ca] underline-offset-4 hover:decoration-[#151515]"
+            >
+              See how to connect it
+            </Link>
+          </div>
+          <blockquote className="rounded-[14px] bg-[#f4f1ea] p-6 text-lg leading-8 text-[#3f3b35]">
+            &ldquo;Post this clip to my TikTok and Instagram tonight at 7, and
+            to YouTube Shorts with the title &lsquo;Three-minute pasta&rsquo;.&rdquo;
+          </blockquote>
+        </div>
+      </section>
+
       <section id="how-it-works" className="px-6 py-20 md:px-12 md:py-28">
         <div className="mx-auto max-w-6xl">
           <h2 className="max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
@@ -360,11 +390,11 @@ export default function Post0PublicHome() {
       >
         <div className="mx-auto max-w-6xl">
           <h2 className="text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
-            Your first video batch is free
+            {POST0_FREE.videosPerMonth} videos a month, free
           </h2>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
-            Try the whole flow on one real video. Pro adds scheduling and
-            unlimited batches.
+            Post now or schedule, to as many channels as you like. Pro removes
+            the monthly limit.
             {!POST0_SITE.appStoreUrl &&
               ' It launches with the Post0 iPhone app, coming soon to the App Store.'}
           </p>
@@ -460,8 +490,8 @@ export default function Post0PublicHome() {
             Post your next video everywhere at once
           </h2>
           <p className="mt-4 max-w-md text-lg leading-7 text-post0-chevron">
-            Connect TikTok, Instagram and YouTube, then try it on one real
-            video for free.
+            Connect TikTok, Instagram and YouTube, then post your next{' '}
+            {POST0_FREE.videosPerMonth} videos for free.
           </p>
           <Link
             href={ctaHref}

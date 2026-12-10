@@ -10,6 +10,7 @@ import { changeYoutubeShortsThumbnail } from '@post0/frontend/components/post0-s
 import { howToUploadYoutubeShorts } from '@post0/frontend/components/post0-site/blog/posts/how-to-upload-youtube-shorts';
 import { howToScheduleTiktokPosts } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-tiktok-posts';
 import { howToScheduleInstagramReels } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-instagram-reels';
+import { postBridgeAlternatives } from '@post0/frontend/components/post0-site/blog/posts/post-bridge-alternatives';
 import { howToScheduleYoutubeShorts } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-youtube-shorts';
 import { youtubeShortsMonetization } from '@post0/frontend/components/post0-site/blog/posts/youtube-shorts-monetization';
 import { howManyHashtagsOnInstagram } from '@post0/frontend/components/post0-site/blog/posts/how-many-hashtags-on-instagram';
@@ -106,6 +107,7 @@ export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   howToUploadYoutubeShorts,
   howToScheduleTiktokPosts,
   howToScheduleInstagramReels,
+  postBridgeAlternatives,
   howToScheduleYoutubeShorts,
   youtubeShortsMonetization,
   howManyHashtagsOnInstagram,
