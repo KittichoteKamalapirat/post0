@@ -111,6 +111,11 @@ function organizationId(input: unknown, context: unknown): string {
   return authenticatedOrganization(input, context).id;
 }
 
+// Chat attachments never reach an MCP server, so on the public surface the
+// post tools send the model to the upload widget for files the user attached
+const ATTACHMENT_HINT =
+  ' If the user attached an image or video in the chat, or wants to use a file from their device, it cannot be passed here directly: call uploadWidgetTool first, ask the user to drop the same file into the upload box, then use the path it returns as download_url.';
+
 function contentHtml(title: string, description: string) {
   const escape = (value: string) =>
     value.replace(
@@ -317,7 +322,8 @@ export class Post0McpToolsService {
         description:
           variant === 'chatgpt'
             ? 'Create a Post0 video draft, scheduled post, or immediate post for one connected Instagram, TikTok, or YouTube channel. Inspect the channel first and provide its required settings.'
-            : 'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings.',
+            : 'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings.' +
+              ATTACHMENT_HINT,
         mcp: {
           annotations: {
             title: 'Create Post0 video post',
@@ -432,7 +438,8 @@ export class Post0McpToolsService {
       createPost0PinterestPin: createTool({
         id: 'createPost0PinterestPin',
         description:
-          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Inspect the channel and use its boards tool to get a board ID first.',
+          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Inspect the channel and use its boards tool to get a board ID first.' +
+          (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
             title: 'Create Pinterest Pin',
@@ -622,7 +629,8 @@ export class Post0McpToolsService {
       createPost0PhotoPost: createTool({
         id: 'createPost0PhotoPost',
         description:
-          'Create a Post0 photo post (a single image or a photo carousel / slideshow, in order) as a draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it.',
+          'Create a Post0 photo post (a single image or a photo carousel / slideshow, in order) as a draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it.' +
+          ATTACHMENT_HINT,
         mcp: {
           annotations: {
             title: 'Create Post0 photo post',
