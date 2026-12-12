@@ -111,6 +111,7 @@ export class InstagramProvider
             }))
       )
     );
+    // 0.8 (4:5) and 1.91, with a little slack for rounded export sizes
     const badShape = dimensions.findIndex(
       ({ width, height }) =>
         width > 0 &&
