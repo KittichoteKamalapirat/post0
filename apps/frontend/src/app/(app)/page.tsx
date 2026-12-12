@@ -388,17 +388,17 @@ export default function Post0PublicHome() {
         id="pricing"
         className="border-y border-[#e5dfd5] bg-white px-6 py-20 md:px-12 md:py-24"
       >
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-6xl text-center">
           <h2 className="text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
             {POST0_FREE.videosPerMonth} videos a month, free
           </h2>
-          <p className="mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
+          <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
             Post now or schedule, to as many channels as you like. Pro removes
             the monthly limit.
             {!POST0_SITE.appStoreUrl &&
               ' It launches with the Post0 iPhone app, coming soon to the App Store.'}
           </p>
-          <div className="mt-10 max-w-4xl">
+          <div className="mx-auto mt-10 max-w-4xl text-left">
             <Post0PricingCards
               prices={{
                 monthly: {
