@@ -23,7 +23,7 @@ final class DomainTests: XCTestCase {
         let configuration: ProviderConfiguration
         switch provider {
         case .instagram:
-            configuration = .instagram
+            configuration = .instagram(.init())
         case .tiktok:
             configuration = .tiktok(.init(
                 privacy: .selfOnly,
@@ -36,20 +36,36 @@ final class DomainTests: XCTestCase {
                 aiGenerated: false
             ))
         case .youtube:
-            configuration = .youtube(.init(visibility: .private, madeForKids: false))
+            configuration = .youtube(.init(title: try YouTubeTitle("Video title"), visibility: .private, madeForKids: false))
+        case .facebook:
+            configuration = .facebook(.init(title: nil))
+        case .threads:
+            configuration = .threads
+        case .linkedin:
+            configuration = .linkedin
+        case .x:
+            configuration = .x(.init(whoCanReply: .everyone))
+        case .pinterest:
+            configuration = .pinterest(.init(board: try PinterestBoard(id: "1", name: "Board"), title: nil))
         }
         return try Destination(account: account, configuration: configuration)
     }
 
+    func testPinterestBoardRequiresNumericID() throws {
+        XCTAssertNoThrow(try PinterestBoard(id: "549755885175", name: "Recipes"))
+        XCTAssertThrowsError(try PinterestBoard(id: "", name: "Recipes"))
+        XCTAssertThrowsError(try PinterestBoard(id: "Recipes", name: "Recipes"))
+    }
+
     func testYouTubeTitleUsesFirstNonemptyLineAndUTF16Limit() throws {
-        let title = try PostText(" \n  👩🏽‍💻 Café  \nDescription").youtubeTitle()
+        let title = try PostText(" \n  👩🏽‍💻 Café  \nDescription").suggestedYouTubeTitle().rawValue
         XCTAssertEqual(title, "👩🏽‍💻 Café")
 
-        let supplementaryTitle = try PostText(String(repeating: "😀", count: 51)).youtubeTitle()
+        let supplementaryTitle = try PostText(String(repeating: "😀", count: 51)).suggestedYouTubeTitle().rawValue
         XCTAssertEqual(supplementaryTitle.utf16.count, 100)
         XCTAssertEqual(supplementaryTitle, String(repeating: "😀", count: 50))
 
-        let boundaryTitle = try PostText(String(repeating: "a", count: 99) + "😀").youtubeTitle()
+        let boundaryTitle = try PostText(String(repeating: "a", count: 99) + "😀").suggestedYouTubeTitle().rawValue
         XCTAssertEqual(boundaryTitle.utf16.count, 99)
         XCTAssertEqual(boundaryTitle, String(repeating: "a", count: 99))
     }
@@ -85,10 +101,11 @@ final class DomainTests: XCTestCase {
     func testYouTubeRejectsOneCharacterTitleEvenWithLongerSecondLine() throws {
         XCTAssertThrowsError(try PostText(" \n "))
         let text = try PostText("A\nA valid second line")
-        XCTAssertThrowsError(try text.youtubeTitle()) { error in
+        XCTAssertThrowsError(try text.suggestedYouTubeTitle()) { error in
             XCTAssertEqual(error as? DomainError, .invalidYouTubeTitle)
         }
-        XCTAssertThrowsError(try DraftPost(video: video(), text: text, destinations: [destination(.youtube, id: "yt")]))
+        XCTAssertThrowsError(try YouTubeTitle("A"))
+        XCTAssertThrowsError(try YouTubeTitle(String(repeating: "a", count: 101)))
     }
 
     func testDraftRequiresUniqueReadyMatchingDestinations() throws {
@@ -98,8 +115,8 @@ final class DomainTests: XCTestCase {
             XCTAssertEqual(error as? DomainError, .duplicateDestination)
         }
         let unavailable = try ConnectedAccount(id: AccountID("blocked"), provider: .instagram, displayName: "Blocked", availability: .reconnectRequired)
-        XCTAssertThrowsError(try Destination(account: unavailable, configuration: .instagram))
-        XCTAssertThrowsError(try Destination(account: instagram.account, configuration: .youtube(.init(visibility: .private, madeForKids: false))))
+        XCTAssertThrowsError(try Destination(account: unavailable, configuration: .instagram(.init())))
+        XCTAssertThrowsError(try Destination(account: instagram.account, configuration: .youtube(.init(title: try YouTubeTitle("Video title"), visibility: .private, madeForKids: false))))
     }
 
     func testDraftAcceptsOneTextForAllThreeMatchingProviders() throws {
@@ -110,7 +127,6 @@ final class DomainTests: XCTestCase {
         ]
         let draft = try DraftPost(video: video(), text: PostText("Launch video\nDetails"), destinations: destinations)
         XCTAssertEqual(draft.destinations.map(\.configuration.provider), [.instagram, .tiktok, .youtube])
-        XCTAssertEqual(try draft.text.youtubeTitle(), "Launch video")
     }
 
     func testVideoValidationRejectsNonMP4AndInvalidMetadata() throws {

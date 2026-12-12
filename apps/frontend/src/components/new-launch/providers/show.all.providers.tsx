@@ -25,12 +25,8 @@ import TelegramProvider from '@post0/frontend/components/new-launch/providers/te
 import NostrProvider from '@post0/frontend/components/new-launch/providers/nostr/nostr.provider';
 import VkProvider from '@post0/frontend/components/new-launch/providers/vk/vk.provider';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
-import { useShallow } from 'zustand/react/shallow';
 import React, { FC, forwardRef, useEffect, useImperativeHandle } from 'react';
-import { GeneralPreviewComponent } from '@post0/frontend/components/launches/general.preview.component';
-import { IntegrationContext } from '@post0/frontend/components/launches/helpers/use.integration';
 import { Button } from '@post0/react/form/button';
-import { useT } from '@post0/react/translation/get.transation.service.client';
 import { PostComment } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import WordpressProvider from '@post0/frontend/components/new-launch/providers/wordpress/wordpress.provider';
 import ListmonkProvider from '@post0/frontend/components/new-launch/providers/listmonk/listmonk.provider';
@@ -184,18 +180,9 @@ export const Providers = [
   },
 ];
 export const ShowAllProviders = forwardRef((props, ref) => {
-  const { date, current, global, selectedIntegrations, allIntegrations } =
-    useLaunchStore(
-      useShallow((state) => ({
-        date: state.date,
-        selectedIntegrations: state.selectedIntegrations,
-        allIntegrations: state.integrations,
-        current: state.current,
-        global: state.global,
-      }))
-    );
-
-  const t = useT();
+  const selectedIntegrations = useLaunchStore(
+    (state) => state.selectedIntegrations
+  );
 
   useImperativeHandle(ref, () => ({
     checkAllValid: async () => {
@@ -216,35 +203,7 @@ export const ShowAllProviders = forwardRef((props, ref) => {
   }));
 
   return (
-    <div className="w-full flex flex-col flex-1">
-      {current === 'global' && (
-        <IntegrationContext.Provider
-          value={{
-            date,
-            integration:
-              selectedIntegrations?.[0]?.integration || allIntegrations?.[0],
-            allIntegrations: selectedIntegrations.map((p) => p.integration),
-            value: global.map((p) => ({
-              id: p.id,
-              content: p.content,
-              image: p.media,
-            })),
-          }}
-        >
-          {global?.[0]?.content?.length === 0 ? (
-            <div>
-              {t(
-                'start_writing_your_post',
-                'Start writing your post for a preview'
-              )}
-            </div>
-          ) : (
-            <div className="border border-borderPreview rounded-[12px] shadow-previewShadow">
-              <GeneralPreviewComponent maximumCharacters={100000000} />
-            </div>
-          )}
-        </IntegrationContext.Provider>
-      )}
+    <>
       {selectedIntegrations.map((integration) => {
         const { component: ProviderComponent } = Providers.find(
           (provider) =>
@@ -261,7 +220,7 @@ export const ShowAllProviders = forwardRef((props, ref) => {
           />
         );
       })}
-    </div>
+    </>
   );
 });
 

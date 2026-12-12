@@ -12,6 +12,7 @@ import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/provide
 import FormData from 'form-data';
 import { timer } from '@post0/helpers/utils/timer';
 import {
+  AnalyticsUnavailable,
   BadBody,
   RefreshToken,
   SocialAbstract,
@@ -23,6 +24,17 @@ import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator'
 import { hasExtension } from '@post0/helpers/utils/has.extension';
 import { BadRequestException } from '@nestjs/common';
 import { post0CallbackUrl } from './post0-callback-url';
+import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
+
+const pinterestApiUrl = (path: string): string => {
+  const mode = process.env.PINTEREST_API_ENV || 'production';
+  if (mode !== 'production' && mode !== 'sandbox') {
+    throw new Error(`Invalid PINTEREST_API_ENV: ${mode}`);
+  }
+  const host =
+    mode === 'sandbox' ? 'api-sandbox.pinterest.com' : 'api.pinterest.com';
+  return `https://${host}/v5${path}`;
+};
 
 // Travels through the workflow history between postPending, checkPostStatus
 // and finalizePost - keep it small JSON (the media id and the pin content).
@@ -85,6 +97,9 @@ export class PinterestProvider
       firstItem?.filter((item) => hasExtension(item.path, 'mp4')) ?? [];
     const pictures =
       firstItem?.filter((item) => !hasExtension(item.path, 'mp4')) ?? [];
+    if (process.env.PINTEREST_API_ENV === 'sandbox' && videos.length) {
+      return 'Pinterest Sandbox does not support video Pins. Use an image for this test.';
+    }
     if ((firstItem?.length ?? 0) === 0) {
       return 'Requires at least one media';
     }
@@ -176,24 +191,21 @@ export class PinterestProvider
   }
 
   async refreshToken(refreshToken: string): Promise<AuthTokenDetails> {
-    const tokenResponse = await fetch(
-      'https://api.pinterest.com/v5/oauth/token',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Authorization: `Basic ${Buffer.from(
-            `${process.env.PINTEREST_CLIENT_ID}:${process.env.PINTEREST_CLIENT_SECRET}`
-          ).toString('base64')}`,
-        },
-        body: new URLSearchParams({
-          grant_type: 'refresh_token',
-          refresh_token: refreshToken,
-          scope: this.scopes.join(','),
-          redirect_uri: post0CallbackUrl('pinterest'),
-        }),
-      }
-    );
+    const tokenResponse = await fetch(pinterestApiUrl('/oauth/token'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(
+          `${process.env.PINTEREST_CLIENT_ID}:${process.env.PINTEREST_CLIENT_SECRET}`
+        ).toString('base64')}`,
+      },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+        scope: this.scopes.join(','),
+        redirect_uri: post0CallbackUrl('pinterest'),
+      }),
+    });
     const token = await this.readPinterestResponse(tokenResponse);
     const { access_token, expires_in, refresh_token } = token;
     if (!access_token || !expires_in) {
@@ -202,15 +214,12 @@ export class PinterestProvider
       );
     }
 
-    const profileResponse = await fetch(
-      'https://api.pinterest.com/v5/user_account',
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${access_token}`,
-        },
-      }
-    );
+    const profileResponse = await fetch(pinterestApiUrl('/user_account'), {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${access_token}`,
+      },
+    });
     const { id, profile_image, username } = await this.readPinterestResponse(
       profileResponse
     );
@@ -229,6 +238,19 @@ export class PinterestProvider
       picture: profile_image || '',
       username,
     };
+  }
+
+  async channelInformation(accessToken: string) {
+    const { profile_image, username } = await this.readPinterestResponse(
+      await fetch('https://api.pinterest.com/v5/user_account', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      })
+    );
+
+    return { name: username, picture: profile_image || '', username };
   }
 
   async generateAuthUrl() {
@@ -256,23 +278,20 @@ export class PinterestProvider
     codeVerifier: string;
     refresh: string;
   }) {
-    const tokenResponse = await fetch(
-      'https://api.pinterest.com/v5/oauth/token',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Authorization: `Basic ${Buffer.from(
-            `${process.env.PINTEREST_CLIENT_ID}:${process.env.PINTEREST_CLIENT_SECRET}`
-          ).toString('base64')}`,
-        },
-        body: new URLSearchParams({
-          grant_type: 'authorization_code',
-          code: params.code,
-          redirect_uri: post0CallbackUrl('pinterest'),
-        }),
-      }
-    );
+    const tokenResponse = await fetch(pinterestApiUrl('/oauth/token'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(
+          `${process.env.PINTEREST_CLIENT_ID}:${process.env.PINTEREST_CLIENT_SECRET}`
+        ).toString('base64')}`,
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: params.code,
+        redirect_uri: post0CallbackUrl('pinterest'),
+      }),
+    });
     const { access_token, refresh_token, expires_in, scope } =
       await this.readPinterestResponse(tokenResponse);
     if (!access_token || !refresh_token || !expires_in || !scope) {
@@ -283,15 +302,12 @@ export class PinterestProvider
 
     this.checkScopes(this.scopes, scope);
 
-    const profileResponse = await fetch(
-      'https://api.pinterest.com/v5/user_account',
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${access_token}`,
-        },
-      }
-    );
+    const profileResponse = await fetch(pinterestApiUrl('/user_account'), {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${access_token}`,
+      },
+    });
     const { id, profile_image, username } = await this.readPinterestResponse(
       profileResponse
     );
@@ -317,7 +333,7 @@ export class PinterestProvider
     const boards: { name: string; id: string }[] = [];
     let bookmark: string | undefined;
     do {
-      const url = new URL('https://api.pinterest.com/v5/boards');
+      const url = new URL(pinterestApiUrl('/boards'));
       url.searchParams.set('page_size', '250');
       if (bookmark) url.searchParams.set('bookmark', bookmark);
       const response = await fetch(url, {
@@ -326,6 +342,16 @@ export class PinterestProvider
           Authorization: `Bearer ${accessToken}`,
         },
       });
+      // An expired access token: let the caller refresh it and call again,
+      // like this.fetch does for every other Pinterest request.
+      if (response.status === 401) {
+        throw new RefreshToken(
+          this.identifier,
+          '{}',
+          '{}',
+          'Pinterest access token expired'
+        );
+      }
       const page = await this.readPinterestResponse(response);
       if (!Array.isArray(page.items)) {
         throw new Error('Pinterest boards response did not include items');
@@ -336,6 +362,65 @@ export class PinterestProvider
       bookmark = page.bookmark || undefined;
     } while (bookmark);
     return boards;
+  }
+
+  @DashboardFunction()
+  async createBoard(
+    accessToken: string,
+    input: unknown
+  ): Promise<
+    | { id: string; name: string }
+    | { error: 'invalid-name' | 'authorization' | 'create-failed' }
+  > {
+    if (
+      typeof input !== 'object' ||
+      input === null ||
+      !('name' in input) ||
+      typeof input.name !== 'string' ||
+      !input.name.trim()
+    ) {
+      return { error: 'invalid-name' };
+    }
+
+    try {
+      const response = await fetch(pinterestApiUrl('/boards'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name: input.name.trim(), privacy: 'PUBLIC' }),
+      });
+      // Pinterest rejects an expired token before writing anything, so the
+      // caller can refresh it and call again without a duplicate board.
+      if (response.status === 401) {
+        throw new RefreshToken(
+          this.identifier,
+          '{}',
+          '{}',
+          'Pinterest access token expired'
+        );
+      }
+      if (response.status === 403) {
+        return { error: 'authorization' };
+      }
+      if (!response.ok) {
+        return { error: 'create-failed' };
+      }
+      const board = await response.json();
+      if (
+        typeof board?.id !== 'string' ||
+        !/^\d+$/.test(board.id) ||
+        typeof board?.name !== 'string' ||
+        !board.name.trim()
+      ) {
+        return { error: 'create-failed' };
+      }
+      return { id: board.id, name: board.name };
+    } catch (err) {
+      if (err instanceof RefreshToken) throw err;
+      return { error: 'create-failed' };
+    }
   }
 
   private async readPinterestResponse(response: Response): Promise<any> {
@@ -368,7 +453,7 @@ export class PinterestProvider
     // irreversible - a failure leaves only an orphaned media upload.
     if (findMp4) {
       const { upload_url, media_id, upload_parameters } = await (
-        await this.fetch('https://api.pinterest.com/v5/media', {
+        await this.fetch(pinterestApiUrl('/media'), {
           method: 'POST',
           body: JSON.stringify({
             media_type: 'video',
@@ -455,7 +540,7 @@ export class PinterestProvider
     try {
       mediafile = await (
         await this.fetch(
-          'https://api.pinterest.com/v5/media/' + pendingData.mediaId,
+          pinterestApiUrl('/media/' + pendingData.mediaId),
           {
             method: 'GET',
             headers: {
@@ -506,7 +591,7 @@ export class PinterestProvider
       // Image pins make no API call before the create, so an expired token
       // would 401 there and the refresh retry would hit the armed state as a
       // false duplicate: probe the token read-only before arming instead.
-      await this.fetch('https://api.pinterest.com/v5/user_account', {
+      await this.fetch(pinterestApiUrl('/user_account'), {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -522,7 +607,7 @@ export class PinterestProvider
     const mapImages = (pendingData.imagePaths || []).map((path) => ({ path }));
 
     const { id: pId } = await (
-      await this.fetch('https://api.pinterest.com/v5/pins', {
+      await this.fetch(pinterestApiUrl('/pins'), {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -642,20 +727,30 @@ export class PinterestProvider
       .subtract(Math.min(date, 89), 'day')
       .format('YYYY-MM-DD');
 
+    const response = await fetch(
+      pinterestApiUrl(
+        `/user_account/analytics?start_date=${since}&end_date=${until}`
+      ),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+    const body = await response.json();
+    if (response.status === 400 && body.code === 3022) {
+      throw new AnalyticsUnavailable(
+        'Pinterest analytics are unavailable in Sandbox. Use a production Pinterest connection to view analytics.'
+      );
+    }
+    if (!response.ok) {
+      throw new Error('Pinterest analytics request failed');
+    }
     const {
       all: { daily_metrics },
-    } = await (
-      await fetch(
-        `https://api.pinterest.com/v5/user_account/analytics?start_date=${since}&end_date=${until}`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      )
-    ).json();
+    } = body;
 
     return daily_metrics.reduce(
       (acc: any, item: any) => {
@@ -711,7 +806,9 @@ export class PinterestProvider
     try {
       // Fetch pin analytics from Pinterest API
       const response = await fetch(
-        `https://api.pinterest.com/v5/pins/${postId}/analytics?start_date=${since}&end_date=${today}&metric_types=IMPRESSION,PIN_CLICK,OUTBOUND_CLICK,SAVE`,
+        pinterestApiUrl(
+          `/pins/${postId}/analytics?start_date=${since}&end_date=${today}&metric_types=IMPRESSION,PIN_CLICK,OUTBOUND_CLICK,SAVE`
+        ),
         {
           method: 'GET',
           headers: {

@@ -45,7 +45,7 @@ const TIKTOK_CANNOT_POST_NOW_CODES = [
 )
 export class TiktokProvider extends SocialAbstract implements SocialProvider {
   identifier = 'tiktok';
-  name = 'Tiktok';
+  name = 'TikTok';
   isBetweenSteps = false;
   convertToJPEG = true;
   scopes = [
@@ -379,6 +379,14 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       picture: avatar_url || '',
       username: username,
     };
+  }
+
+  async channelInformation(accessToken: string) {
+    const { name, avatarUrl, username } = await this.profileDetails(
+      accessToken
+    );
+
+    return { name, picture: avatarUrl || '', username };
   }
 
   async generateAuthUrl() {

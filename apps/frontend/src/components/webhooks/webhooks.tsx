@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FC, Fragment, useCallback, useState } from 'react';
+import React, { FC, useCallback, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { useUser } from '@post0/frontend/components/layout/user.context';
@@ -13,9 +13,16 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { Select } from '@post0/react/form/select';
 import { PickPlatforms } from '@post0/frontend/components/launches/helpers/pick.platform.component';
 import { useToaster } from '@post0/react/toaster/toaster';
-import clsx from 'clsx';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import {
+  ModalActions,
+  RowButton,
+  SettingsCard,
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsRow,
+} from '@post0/frontend/components/design/primitives';
 
 export const Webhooks: FC = () => {
   const fetch = useFetch();
@@ -30,7 +37,9 @@ export const Webhooks: FC = () => {
   const addWebhook = useCallback(
     (data?: any) => () => {
       modal.openModal({
-        title: data ? t('update_webhook', 'Update webhook') : t('add_webhook', 'Add webhook'),
+        title: data
+          ? t('update_webhook', 'Update webhook')
+          : t('add_webhook', 'Add webhook'),
         withCloseButton: true,
         children: <AddOrEditWebhook data={data} reload={mutate} />,
       });
@@ -59,56 +68,41 @@ export const Webhooks: FC = () => {
   );
 
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">
-        {t('webhooks', 'Webhooks')} ({data?.length || 0}/{user?.tier?.webhooks})
-      </h3>
-      <div className="text-customColor18 mt-[4px]">
-        {t(
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('webhooks', 'Webhooks')}
+        count={`${data?.length || 0}/${user?.tier?.webhooks}`}
+        description={t(
           'webhooks_are_a_way_to_get_notified_when_something_happens_in_post0_via_an_http_request',
-          'Webhooks are a way to get notified when something happens in Post0 via\n        an HTTP request.'
+          'Webhooks are a way to get notified when something happens in Post0 via an HTTP request.'
         )}
-      </div>
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth items-center border rounded-[4px] p-[24px] flex gap-[24px]">
-        <div className="flex flex-col w-full">
-          {!!data?.length && (
-            <div className="grid grid-cols-[1fr,1fr,1fr,1fr] w-full gap-y-[10px]">
-              <div>{t('name', 'Name')}</div>
-              <div>{t('url', 'URL')}</div>
-              <div>{t('edit', 'Edit')}</div>
-              <div>{t('delete', 'Delete')}</div>
-              {data?.map((p: any) => (
-                <Fragment key={p.id}>
-                  <div className="flex flex-col justify-center">{p.name}</div>
-                  <div className="flex flex-col justify-center">{p.url}</div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={addWebhook(p)}>
-                        {t('edit', 'Edit')}
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={deleteHook(p)}>
-                        {t('delete', 'Delete')}
-                      </Button>
-                    </div>
-                  </div>
-                </Fragment>
-              ))}
-            </div>
-          )}
-          <div>
-            <Button
-              onClick={addWebhook()}
-              className={clsx((data?.length || 0) > 0 && 'my-[16px]')}
+        action={
+          <Button onClick={addWebhook()} className="font-[600]">
+            {t('add_a_webhook', 'Add a webhook')}
+          </Button>
+        }
+      />
+      {data?.length ? (
+        <SettingsCard>
+          {data.map((p: any) => (
+            <SettingsRow
+              key={p.id}
+              label={p.name}
+              description={<span className="block truncate">{p.url}</span>}
+              stack
             >
-              {t('add_a_webhook', 'Add a webhook')}
-            </Button>
-          </div>
-        </div>
-      </div>
+              <div className="flex gap-[8px]">
+                <RowButton onClick={addWebhook(p)}>{t('edit', 'Edit')}</RowButton>
+                <RowButton onClick={deleteHook(p)}>
+                  {t('delete', 'Delete')}
+                </RowButton>
+              </div>
+            </SettingsRow>
+          ))}
+        </SettingsCard>
+      ) : (
+        <SettingsEmpty>{t('no_webhooks_yet', 'No webhooks yet')}</SettingsEmpty>
+      )}
     </div>
   );
 };
@@ -280,10 +274,22 @@ export const AddOrEditWebhook: FC<{
                 isMain={true}
               />
             )}
-            <div className="flex gap-[10px]">
+            <ModalActions>
+              <Button
+                type="button"
+                secondary={true}
+                onClick={sendTest}
+                disabled={
+                  !form.formState.isValid ||
+                  (allIntegrations.value === 'specific' &&
+                    !integrations?.length)
+                }
+              >
+                {t('send_test', 'Send test')}
+              </Button>
               <Button
                 type="submit"
-                className="mt-[24px]"
+                className="font-[600]"
                 disabled={
                   !form.formState.isValid ||
                   (allIntegrations.value === 'specific' &&
@@ -292,20 +298,7 @@ export const AddOrEditWebhook: FC<{
               >
                 {t('save', 'Save')}
               </Button>
-              <Button
-                type="button"
-                secondary={true}
-                className="mt-[24px]"
-                onClick={sendTest}
-                disabled={
-                  !form.formState.isValid ||
-                  (allIntegrations.value === 'specific' &&
-                    !integrations?.length)
-                }
-              >
-                {t('send_test', 'Send Test')}
-              </Button>
-            </div>
+            </ModalActions>
           </div>
         </div>
       </form>

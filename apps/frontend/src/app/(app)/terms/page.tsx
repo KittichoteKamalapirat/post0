@@ -1,38 +1,46 @@
 import {
   CUSTOMER_BRAND_NAME,
-  CUSTOMER_CONTACT_EMAIL,
   CUSTOMER_LEGAL_LOCATION,
   CUSTOMER_LEGAL_NAME,
 } from '@post0/helpers/configuration/brand.config';
-import Link from 'next/link';
-import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
+import type { Metadata } from 'next';
+import {
+  Post0EmailLink,
+  Post0SiteFooter,
+  Post0SiteHeader,
+} from '@post0/frontend/components/post0-site/post0-site.chrome';
+import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
+export const metadata: Metadata = post0PageMetadata({
   // Lead with the exact app name so the browser-tab title matches it (TikTok review).
   title: `${CUSTOMER_BRAND_NAME} — Terms of Service`,
   description:
     'The terms for using Post0: your account, connected social accounts, content you publish, subscriptions, acceptable use and how to contact us.',
-};
+  path: '/terms',
+});
+
+const LegalEmail = () => (
+  <Post0EmailLink className="underline hover:text-post0-accent" />
+);
 
 export default function TermsPage() {
   const lastUpdated = 'December 1, 2026';
   return (
-    <div className="min-h-screen bg-[#0E0E0E] text-white">
-      <header className="px-6 py-5 border-b border-white/10">
-        <Link href="/">
-          <LogoTextComponent />
-        </Link>
-      </header>
-      <main className="max-w-3xl mx-auto px-6 py-12 leading-relaxed">
-        <h1 className="text-3xl font-semibold mb-2">Terms of Service</h1>
-        <p className="text-sm text-white/60 mb-8">Last updated: {lastUpdated}</p>
+    <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
+      <Post0SiteHeader />
+      <section className="px-6 pb-20 pt-10 md:px-12">
+        <div className="mx-auto max-w-3xl leading-relaxed">
+        <h1 className="mb-2 text-4xl font-bold leading-tight md:text-5xl">
+          Terms of Service
+        </h1>
+        <p className="text-sm text-post0-muted mb-8">Last updated: {lastUpdated}</p>
 
         <p className="mb-6">
           These Terms of Service (&quot;Terms&quot;) govern your access to and
           use of {CUSTOMER_BRAND_NAME}, a social media scheduling service
-          (&quot;Service&quot;) owned and operated by {CUSTOMER_LEGAL_NAME}
+          (&quot;Service&quot;) owned and operated by {CUSTOMER_LEGAL_NAME}{' '}
           (&quot;we&quot;, &quot;us&quot;, or &quot;our&quot;), an individual
           based in {CUSTOMER_LEGAL_LOCATION}. By creating an account, signing
           in with a third-party identity provider, or otherwise using the
@@ -53,7 +61,7 @@ export default function TermsPage() {
           You may create an account using email and password or by signing in
           with Google. You are responsible for keeping your credentials secure
           and for all activity that occurs under your account. Notify us at{' '}
-          {CUSTOMER_CONTACT_EMAIL} if you suspect unauthorized use.
+          <LegalEmail /> if you suspect unauthorized use.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
@@ -77,14 +85,14 @@ export default function TermsPage() {
           YouTube channel, you agree to be bound by the{' '}
           <a
             href="https://www.youtube.com/t/terms"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             YouTube Terms of Service
           </a>{' '}
           and acknowledge the{' '}
           <a
             href="https://policies.google.com/privacy"
-            className="underline hover:text-white"
+            className="underline hover:text-post0-accent"
           >
             Google Privacy Policy
           </a>
@@ -164,8 +172,8 @@ export default function TermsPage() {
           6. Service Availability
         </h2>
         <p className="mb-6">
-          We provide the Service on an &quot;as-is&quot; and &quot;as-available
-          &quot; basis. We do not guarantee uninterrupted access, error-free
+          We provide the Service on an &quot;as-is&quot; and &quot;as-available&quot;
+          basis. We do not guarantee uninterrupted access, error-free
           operation, or that scheduled posts will always reach their
           destination — third-party platforms may rate-limit, reject, or delay
           posts for reasons outside our control.
@@ -174,7 +182,7 @@ export default function TermsPage() {
         <h2 className="text-xl font-semibold mt-8 mb-3">7. Termination</h2>
         <p className="mb-6">
           You may stop using the Service at any time and delete your account by
-          emailing {CUSTOMER_CONTACT_EMAIL}. We may suspend or terminate your
+          emailing <LegalEmail />. We may suspend or terminate your
           access if you breach these Terms, if required by law, or if
           continuing to provide the Service to you exposes us or other users
           to harm.
@@ -212,24 +220,16 @@ export default function TermsPage() {
 
         <h2 className="text-xl font-semibold mt-8 mb-3">11. Contact</h2>
         <p className="mb-12">
-          Questions about these Terms? Email {CUSTOMER_CONTACT_EMAIL}. To
+          Questions about these Terms? Email <LegalEmail />. To
           request a copy of the Service&apos;s source code, which is licensed
           under the GNU Affero General Public License v3.0, email the same
           address.
           <br />
           {CUSTOMER_LEGAL_NAME}, {CUSTOMER_LEGAL_LOCATION}.
         </p>
-
-        <div className="text-sm text-white/40 border-t border-white/10 pt-6 flex justify-between">
-          <Link href="/privacy" className="underline hover:text-white">
-            Privacy Policy
-          </Link>
-          <span>
-            © {new Date().getFullYear()} {CUSTOMER_LEGAL_NAME}. All rights
-            reserved.
-          </span>
         </div>
-      </main>
-    </div>
+      </section>
+      <Post0SiteFooter />
+    </main>
   );
 }

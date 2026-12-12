@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 import { internalFetch } from '@post0/helpers/utils/internal.fetch';
 import acceptLanguage from 'accept-language';
 import {
@@ -8,8 +7,17 @@ import {
   headerName,
   languages,
 } from '@post0/react/translation/i18n.config';
+import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
+import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 acceptLanguage.languages(languages);
+
+// Only the production site may be indexed. Other deployments of the same
+// image (dev.post0.ai, self-hosted copies) serve the same pages, so they ask
+// search engines not to index them.
+const isIndexableHost = () =>
+  !!process.env.FRONTEND_URL &&
+  new URL(process.env.FRONTEND_URL).host === new URL(POST0_SITE.url).host;
 
 export async function proxy(request: NextRequest) {
   const nextUrl = request.nextUrl;
@@ -37,6 +45,10 @@ export async function proxy(request: NextRequest) {
 
   if (lng) {
     topResponse.headers.set(cookieName, lng);
+  }
+
+  if (!isIndexableHost()) {
+    topResponse.headers.set('X-Robots-Tag', 'noindex');
   }
 
   if (nextUrl.pathname.startsWith('/modal/') && !authCookie) {
@@ -109,8 +121,19 @@ export async function proxy(request: NextRequest) {
             }
           : {}),
         maxAge: -1,
-        domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       });
+    }
+    // Older builds scoped session cookies to the parent domain (".post0.ai");
+    // expire that copy too. Appended raw after the loop: cookies.set keys by
+    // name and rewrites every Set-Cookie header on each call.
+    const legacyDomain = getCookieUrlFromDomain(process.env.FRONTEND_URL!);
+    for (const cookie of ['auth', 'showorg', 'impersonate']) {
+      response.headers.append(
+        'Set-Cookie',
+        `${cookie}=; Path=/; Domain=${legacyDomain}; Max-Age=0${
+          process.env.NOT_SECURED ? '' : '; Secure; HttpOnly'
+        }`
+      );
     }
     return response;
   }
@@ -155,7 +178,6 @@ export async function proxy(request: NextRequest) {
               secure: true,
               httpOnly: true,
               sameSite: false,
-              domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
             }
           : {}),
         expires: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
@@ -185,7 +207,6 @@ export async function proxy(request: NextRequest) {
                 secure: true,
                 httpOnly: true,
                 sameSite: false,
-                domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
               }
             : {}),
           expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),

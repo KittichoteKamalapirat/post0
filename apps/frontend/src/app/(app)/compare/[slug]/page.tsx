@@ -69,7 +69,7 @@ export default async function Post0ComparisonPage({ params }: Params) {
         Both tools post to TikTok, Instagram and YouTube. The difference is who
         they are built for. Post0 is for one creator who wants to send the same
         short video to their own accounts with each platform’s settings
-        checked. If that is you, start with your free first batch. If not,{' '}
+        checked. If that is you, start with the free plan. If not,{' '}
         {item.name} may fit better. See all{' '}
         <A href="/compare">comparisons</A> or read{' '}
         <A href="/guides/post-one-video-to-tiktok-instagram-youtube">

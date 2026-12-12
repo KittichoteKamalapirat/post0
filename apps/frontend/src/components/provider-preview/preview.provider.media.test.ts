@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { mapProviderPreviewPosts } from './preview.provider.media';
 
 describe('mapProviderPreviewPosts', () => {

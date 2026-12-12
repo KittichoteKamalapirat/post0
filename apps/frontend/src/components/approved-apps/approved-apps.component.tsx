@@ -1,13 +1,17 @@
 'use client';
 
-import { FC, Fragment, useCallback } from 'react';
+import { FC, useCallback } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { Button } from '@post0/react/form/button';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { getTimezone } from '@post0/frontend/components/layout/set.timezone';
+import {
+  RowButton,
+  SettingsCard,
+  SettingsEmpty,
+} from '@post0/frontend/components/design/primitives';
 
 const useApprovedApps = () => {
   const fetch = useFetch();
@@ -59,64 +63,53 @@ export const ApprovedAppsComponent: FC = () => {
     return null;
   }
 
-  return (
-    <div className="flex flex-col gap-[20px]">
-      <div className="text-customColor18">
-        {t(
-          'apps_you_have_authorized',
-          'Applications you have authorized to access your Post0 account.'
-        )}
-      </div>
+  if (!apps?.length) {
+    return (
+      <SettingsEmpty>{t('no_approved_apps', 'No approved apps yet.')}</SettingsEmpty>
+    );
+  }
 
-      <div className="bg-sixth border-fifth border rounded-[4px] p-[24px]">
-        {!apps?.length ? (
-          <div className="text-customColor18">
-            {t('no_approved_apps', 'No approved apps yet.')}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-[16px]">
-            {apps.map((app: any) => (
-              <div
-                key={app.id}
-                className="flex items-center justify-between p-[12px] border border-fifth rounded-[4px]"
-              >
-                <div className="flex items-center gap-[12px]">
-                  {app.oauthApp?.picture?.path ? (
-                    <img
-                      src={app.oauthApp.picture.path}
-                      alt={app.oauthApp.name}
-                      className="w-[40px] h-[40px] rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-[40px] h-[40px] rounded-full bg-fifth flex items-center justify-center text-customColor18">
-                      {app.oauthApp?.name?.[0]?.toUpperCase() || '?'}
-                    </div>
-                  )}
-                  <div>
-                    <div className="text-[14px] font-bold">
-                      {app.oauthApp?.name}
-                    </div>
-                    {app.oauthApp?.description && (
-                      <div className="text-customColor18 text-[12px]">
-                        {app.oauthApp.description}
-                      </div>
-                    )}
-                    <div className="text-customColor18 text-[12px]">
-                      {t('authorized_on', 'Authorized on')}{' '}
-                      {new Date(app.createdAt).toLocaleDateString(undefined, {
-                        timeZone: getTimezone(),
-                      })}
-                    </div>
-                  </div>
-                </div>
-                <Button onClick={revokeApp(app)}>
-                  {t('revoke', 'Revoke')}
-                </Button>
+  return (
+    <SettingsCard>
+      {apps.map((app: any) => (
+        <div
+          key={app.id}
+          className="px-[18px] py-[12px] flex items-center gap-[16px] mobile:flex-col mobile:items-stretch mobile:gap-[10px]"
+        >
+          <div className="flex-1 min-w-0 flex items-center gap-[12px]">
+            {app.oauthApp?.picture?.path ? (
+              <img
+                src={app.oauthApp.picture.path}
+                alt={app.oauthApp.name}
+                className="shrink-0 w-[40px] h-[40px] rounded-full object-cover"
+              />
+            ) : (
+              <div className="shrink-0 w-[40px] h-[40px] rounded-full bg-post0-fill flex items-center justify-center text-post0-muted">
+                {app.oauthApp?.name?.[0]?.toUpperCase() || '?'}
               </div>
-            ))}
+            )}
+            <div className="min-w-0">
+              <div className="text-[14px] font-[500] text-post0-ink truncate">
+                {app.oauthApp?.name}
+              </div>
+              {app.oauthApp?.description && (
+                <div className="text-post0-muted text-[12.5px] leading-[1.4]">
+                  {app.oauthApp.description}
+                </div>
+              )}
+              <div className="text-post0-muted text-[12.5px] leading-[1.4]">
+                {t('authorized_on', 'Authorized on')}{' '}
+                {new Date(app.createdAt).toLocaleDateString(undefined, {
+                  timeZone: getTimezone(),
+                })}
+              </div>
+            </div>
           </div>
-        )}
-      </div>
-    </div>
+          <RowButton onClick={revokeApp(app)} className="self-start">
+            {t('revoke', 'Revoke')}
+          </RowButton>
+        </div>
+      ))}
+    </SettingsCard>
   );
 };

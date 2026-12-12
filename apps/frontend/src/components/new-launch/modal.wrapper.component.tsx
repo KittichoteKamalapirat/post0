@@ -16,11 +16,11 @@ export const ModalWrapperComponent: FC<{
     if (
       ask &&
       !(await deleteDialog(
-        t(
-          'are_you_sure_you_want_to_close_the_window',
-          'Are you sure you want to close the window?'
-        ),
-        t('yes_close', 'Yes, close')
+        t('discard_changes_text', "Anything you haven't saved will be lost."),
+        t('discard', 'Discard'),
+        t('discard_changes_title', 'Discard changes?'),
+        t('keep_editing', 'Keep editing'),
+        true
       ))
     ) {
       return;

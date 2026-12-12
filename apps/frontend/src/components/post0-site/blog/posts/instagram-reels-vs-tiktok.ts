@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const instagramReelsVsTiktok: Post0BlogPost = {
   slug: 'instagram-reels-vs-tiktok',
-  title: 'Instagram Reels vs TikTok: Which Is Better for Creators?',
+  title: 'Instagram Reels vs TikTok: TikTok for Reach, Reels for Fans',
   description:
     'Instagram Reels vs TikTok compared for creators: discovery, length limits, captions, scheduling and audience. And why most creators post to both.',
   keyword: 'instagram reels vs tiktok',

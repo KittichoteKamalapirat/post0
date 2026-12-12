@@ -230,8 +230,30 @@ export const Table = ({
   rows: ReactNode[][];
   caption?: string;
 }) => (
-  <div className="mt-6 overflow-x-auto rounded-[8px] border border-[#e5dfd5] bg-white">
-    <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
+  <>
+  {/* Phones get one card per row (label, then each column as a pair), so
+      nothing is clipped or hidden behind a sideways scroll. */}
+  <div className="mt-6 flex flex-col gap-3 sm:hidden">
+    {caption && <p className="text-xs text-[#78716c]">{caption}</p>}
+    {rows.map((row, rowIndex) => (
+      <div
+        key={rowIndex}
+        className="rounded-[12px] border border-[#e5dfd5] bg-white px-4 py-3 text-sm"
+      >
+        <div className="font-semibold">{row[0]}</div>
+        <dl className="mt-2 flex flex-col gap-2">
+          {row.slice(1).map((cell, cellIndex) => (
+            <div key={cellIndex}>
+              <dt className="text-xs text-[#78716c]">{head[cellIndex + 1]}</dt>
+              <dd className="text-[#3f3b35]">{cell}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    ))}
+  </div>
+  <div className="mt-6 hidden overflow-x-auto rounded-[8px] border border-[#e5dfd5] bg-white sm:block">
+    <table className="w-full border-collapse text-left text-sm">
       {caption && (
         <caption className="px-4 pt-3 text-left text-xs text-[#78716c]">
           {caption}
@@ -269,6 +291,7 @@ export const Table = ({
       </tbody>
     </table>
   </div>
+  </>
 );
 
 export const A = ({ href, children }: { href: string; children: ReactNode }) =>

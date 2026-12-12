@@ -19,7 +19,6 @@ const LinkedInSettings = () => {
   return (
     <div className="mb-[20px]">
       <Checkbox
-        variant="hollow"
         label={t('post_as_images_carousel', 'Post as images carousel')}
         {...register('post_as_images_carousel', {
           value: false,
@@ -43,5 +42,22 @@ export default withProvider<LinkedinDto>({
   SettingsComponent: LinkedInSettings,
   CustomPreviewComponent: LinkedinPreview,
   dto: LinkedinDto,
+  about: {
+    text: 'Posts on your personal profile, with carousels.',
+    kinds: ['Text', 'Video', 'Images'],
+  },
+  describe: ({ settings }) => ({
+    format: settings.post_as_images_carousel ? 'Carousel' : 'Post',
+    caption: 'Your caption is the post.',
+  }),
   maximumCharacters: 3000,
+  mediaFit: (media) =>
+    media.width / media.height < 0.8
+      ? {
+          status: 'cropped',
+          frame: 4 / 5,
+          message:
+            'Taller than 4:5, so LinkedIn cuts off the top and bottom in the feed.',
+        }
+      : { status: 'fits', message: 'Shown in full in the feed.' },
 });

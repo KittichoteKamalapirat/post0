@@ -96,10 +96,11 @@ describe('disconnected channel data', () => {
     expect(transaction.integration.upsert.mock.calls[0][0].update.name).toBe('Channel');
   });
 
-  it('leaves the name of a live channel alone on reconnect', async () => {
+  it('takes the current platform name when a live channel reconnects', async () => {
     const { connect, transaction } = makeRepository({ id: 'existing', deletedAt: null }, 0);
     transaction.organization.findUnique.mockResolvedValue({ post0Guest: false });
     await connect();
-    expect(transaction.integration.upsert.mock.calls[0][0].update.name).toBeUndefined();
+    expect(transaction.integration.upsert.mock.calls[0][0].update.name).toBe('Channel');
+    expect(transaction.integration.upsert.mock.calls[0][0].update.customName).toBeUndefined();
   });
 });

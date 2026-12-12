@@ -82,9 +82,16 @@ export const BoldText: FC<{
   return (
     <div
       data-tooltip-id="tooltip"
-      data-tooltip-content="Bold Text"
+      data-tooltip-content="Bold" role="button" aria-label="Bold"
       onClick={mark}
-      className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          mark();
+        }
+      }}
+      className="select-none cursor-pointer rounded-[8px] w-[32px] h-[32px] mobile:w-[40px] mobile:h-[40px] shrink-0 text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors flex justify-center items-center outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

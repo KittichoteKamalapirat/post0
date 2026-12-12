@@ -3,7 +3,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { Slider } from '@post0/react/form/slider';
+import {
+  SettingsRow,
+  SettingsSection,
+  Switch,
+} from '@post0/frontend/components/design/primitives';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 
@@ -75,99 +79,62 @@ const EmailNotificationsComponent = () => {
     []
   );
 
-  const handleSuccessEmailsChange = useCallback(
-    (value: 'on' | 'off') => {
-      updateSetting('sendSuccessEmails', value === 'on');
-    },
-    [updateSetting]
-  );
-
-  const handleFailureEmailsChange = useCallback(
-    (value: 'on' | 'off') => {
-      updateSetting('sendFailureEmails', value === 'on');
-    },
-    [updateSetting]
-  );
-
-  const handleStreakEmailsChange = useCallback(
-    (value: 'on' | 'off') => {
-      updateSetting('sendStreakEmails', value === 'on');
-    },
-    [updateSetting]
-  );
-
   if (isLoading) {
     return (
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px]">
-        <div className="animate-pulse">
-          {t('loading', 'Loading...')}
-        </div>
-      </div>
+      <SettingsSection title={t('email_notifications', 'Email notifications')}>
+        <SettingsRow label={t('loading', 'Loading...')} />
+      </SettingsSection>
     );
   }
 
+  const rows: {
+    key: keyof EmailNotifications;
+    label: string;
+    description: string;
+  }[] = [
+    {
+      key: 'sendSuccessEmails',
+      label: t('success_emails', 'Success emails'),
+      description: t(
+        'success_emails_description',
+        'Receive email notifications when posts are published successfully'
+      ),
+    },
+    {
+      key: 'sendFailureEmails',
+      label: t('failure_emails', 'Failure emails'),
+      description: t(
+        'failure_emails_description',
+        'Receive email notifications when posts fail to publish'
+      ),
+    },
+    {
+      key: 'sendStreakEmails',
+      label: t('streak_emails', 'Streak reminder emails'),
+      description: t(
+        'streak_emails_description',
+        'Receive email reminders when your posting streak is about to end'
+      ),
+    },
+  ];
+
   return (
-    <div className="my-[16px] mt-[16px] bg-sixth border-fifth border rounded-[4px] p-[24px] flex flex-col gap-[24px]">
-      <div className="mt-[4px]">
-        {t('email_notifications', 'Email Notifications')}
-      </div>
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col">
-          <div className="text-[14px]">
-            {t('success_emails', 'Success Emails')}
-          </div>
-          <div className="text-[12px] text-customColor18">
-            {t(
-              'success_emails_description',
-              'Receive email notifications when posts are published successfully'
-            )}
-          </div>
-        </div>
-        <Slider
-          value={localSettings.sendSuccessEmails ? 'on' : 'off'}
-          onChange={handleSuccessEmailsChange}
-          fill={true}
-        />
-      </div>
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col">
-          <div className="text-[14px]">
-            {t('failure_emails', 'Failure Emails')}
-          </div>
-          <div className="text-[12px] text-customColor18">
-            {t(
-              'failure_emails_description',
-              'Receive email notifications when posts fail to publish'
-            )}
-          </div>
-        </div>
-        <Slider
-          value={localSettings.sendFailureEmails ? 'on' : 'off'}
-          onChange={handleFailureEmailsChange}
-          fill={true}
-        />
-      </div>
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col">
-          <div className="text-[14px]">
-            {t('streak_emails', 'Streak Reminder Emails')}
-          </div>
-          <div className="text-[12px] text-customColor18">
-            {t(
-              'streak_emails_description',
-              'Receive email reminders when your posting streak is about to end'
-            )}
-          </div>
-        </div>
-        <Slider
-          value={localSettings.sendStreakEmails ? 'on' : 'off'}
-          onChange={handleStreakEmailsChange}
-          fill={true}
-        />
-      </div>
-    </div>
+    <SettingsSection title={t('email_notifications', 'Email notifications')}>
+      {rows.map((row) => (
+        <SettingsRow
+          key={row.key}
+          label={row.label}
+          description={row.description}
+        >
+          <Switch
+            on={localSettings[row.key]}
+            label={row.label}
+            onChange={() => updateSetting(row.key, !localSettings[row.key])}
+          />
+        </SettingsRow>
+      ))}
+    </SettingsSection>
   );
 };
 
 export default EmailNotificationsComponent;
-

@@ -1,14 +1,66 @@
-import React, { useCallback } from 'react';
+import React, { FC, useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import clsx from 'clsx';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
 import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
 import { useCalendar } from '@post0/frontend/components/launches/calendar.context';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { SetSelectionModal } from '@post0/frontend/components/launches/calendar';
 import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
 import { ModalWrapperComponent } from '@post0/frontend/components/new-launch/modal.wrapper.component';
+import {
+  pillOutlineClassName,
+  pillPrimaryClassName,
+} from '@post0/frontend/components/design/primitives';
 
-export const NewPost = () => {
+// The sets to start a post from, or to continue without one
+export const SetSelectionModal: FC<{
+  sets: any[];
+  onSelect: (set: any) => void;
+  onContinueWithoutSet: () => void;
+}> = ({ sets, onSelect, onContinueWithoutSet }) => {
+  const t = useT();
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="text-lg font-medium">
+        {t('choose_set_or_continue', 'Choose a set or continue without one')}
+      </div>
+
+      <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
+        {sets.map((set) => (
+          <div
+            key={set.id}
+            onClick={() => onSelect(set)}
+            className="p-3 border border-tableBorder rounded-lg cursor-pointer hover:transition-colors"
+          >
+            <div className="font-medium">{set.name}</div>
+            {set.description && (
+              <div className="text-sm text-gray-400 mt-1">
+                {set.description}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="flex gap-2 pt-2 border-t border-tableBorder">
+        <button
+          onClick={onContinueWithoutSet}
+          className="flex-1 px-4 py-2 text-textColor rounded-lg hover:transition-colors"
+        >
+          {t('continue_without_set', 'Continue without set')}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// secondary: an outline pill, for where the page already has its black New post
+export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
+  compact,
+  secondary,
+}) => {
   const fetch = useFetch();
   const modal = useModals();
   const { integrations, reloadCalendarView, sets } = useCalendar();
@@ -76,28 +128,41 @@ export const NewPost = () => {
   }, [integrations, sets]);
   return (
     <button
+      type="button"
       onClick={createAPost}
-      className="text-white flex-1 pt-[12px] pb-[14px] ps-[16px] pe-[20px] group-[.sidebar]:p-0 min-h-[44px] max-h-[44px] rounded-md bg-btnPrimary flex justify-center items-center gap-[5px] outline-none"
+      className={clsx(
+        'flex',
+        secondary ? pillOutlineClassName : pillPrimaryClassName,
+        compact
+          ? 'h-[40px] ps-[12px] pe-[14px] text-[13px] gap-[4px] shrink-0'
+          : secondary
+          ? 'h-[40px] px-[18px] text-[14px] gap-[6px]'
+          : 'w-full h-[40px] px-[16px] text-[14px] gap-[6px]'
+      )}
     >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="21"
-        height="20"
-        viewBox="0 0 21 20"
-        fill="none"
-        className="min-w-[21px] min-h-[20px]"
+      <span
+        className={clsx(
+          'leading-none',
+          compact ? 'text-[16px]' : 'text-[17px]'
+        )}
       >
-        <path
-          d="M10.5001 4.16699V15.8337M4.66675 10.0003H16.3334"
-          stroke="white"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <div className="flex-1 text-start text-[14px] group-[.sidebar]:hidden">
-        {t('create_new_post', 'Create Post')}
-      </div>
+        +
+      </span>
+      {t('new_post', 'New post')}
     </button>
   );
+};
+
+// On phones the sidebar is gone, so New post sits in the page header beside
+// the notifications bell, the way native apps put their primary action in
+// the top bar.
+export const HeaderNewPost: FC = () => {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setTarget(document.getElementById('app-shell-actions'));
+  }, []);
+  if (!target) {
+    return null;
+  }
+  return createPortal(<NewPost compact />, target);
 };

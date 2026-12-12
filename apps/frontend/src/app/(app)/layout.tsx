@@ -6,9 +6,7 @@ import 'react-tooltip/dist/react-tooltip.css';
 import '@copilotkit/react-ui/styles.css';
 import LayoutContext from '@post0/frontend/components/layout/layout.context';
 import { ReactNode } from 'react';
-import { jakartaSans } from '@post0/frontend/fonts/plus-jakarta-sans/plus.jakarta.sans.font';
 import PlausibleProvider from 'next-plausible';
-import clsx from 'clsx';
 import { VariableContextComponent } from '@post0/react/helpers/variable.context';
 import { Fragment } from 'react';
 import UtmSaver from '@post0/helpers/utils/utm.saver';
@@ -45,9 +43,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         )}
       </head>
       <ChangeDirClient />
-      <body
-        className={clsx(jakartaSans.className, 'dark text-primary !bg-primary')}
-      >
+      <body className="text-primary !bg-primary">
         <VariableContextComponent
           storageProvider={
             process.env.STORAGE_PROVIDER! as 'local' | 'cloudflare'
@@ -82,6 +78,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           googleAdsTrialTracking={process.env.NEXT_PUBLIC_TRACKING_TRIAL}
           language={language}
           recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY || ''}
+          post0RevenueCatKey={
+            process.env.POST0_ENABLED === 'true'
+              ? process.env.POST0_REVENUECAT_WEB_API_KEY || ''
+              : ''
+          }
           mediaProcessing={
             process.env.STORAGE_PROVIDER === 'cloudflare' &&
             !!process.env.RUNPOD_API_KEY &&

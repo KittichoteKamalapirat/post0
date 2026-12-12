@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const instagramReelsSize: Post0BlogPost = {
   slug: 'instagram-reels-size',
-  title: 'Instagram Reels Size: Dimensions, Aspect Ratio and Cover',
+  title: 'Instagram Reels Size: 1080×1920 (9:16), Format and Cover',
   description:
     'The best Instagram Reels size is 1080×1920 pixels (9:16). Full specs for file size, format and frame rate, plus how the cover is cropped on your profile grid.',
   keyword: 'instagram reels dimensions',

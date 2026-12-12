@@ -1,4 +1,10 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { uniqBy } from 'lodash';
+import { Post0BatchRepository } from './post0-batch.repository';
+
+dayjs.extend(utc);
 
 type Subscription = {
   gives_access?: boolean;
@@ -8,6 +14,8 @@ type Subscription = {
 
 @Injectable()
 export class Post0AccessService {
+  constructor(private batches: Post0BatchRepository) {}
+
   enabled() {
     return process.env.POST0_ENABLED === 'true';
   }
@@ -16,6 +24,30 @@ export class Post0AccessService {
     if (!this.enabled()) {
       throw new ServiceUnavailableException('Post0 publishing is not configured.');
     }
+  }
+
+  freeVideosPerMonth() {
+    return Number(process.env.POST0_FREE_VIDEOS_PER_MONTH || 5);
+  }
+
+  // Videos counted against the free quota in the current UTC month.
+  async usage(organizationId: string) {
+    this.assertEnabled();
+    return {
+      used: await this.batches.countVideos(organizationId, new Date()),
+      limit: this.freeVideosPerMonth(),
+    };
+  }
+
+  // True when every UTC month the dates fall in has room for one more video.
+  // excludeBatchIds are the saves or Post0 batches being edited, so an edit
+  // is not a new video.
+  async withinFreeQuota(organizationId: string, dates: Date[], excludeBatchIds: string[] = []) {
+    for (const date of uniqBy(dates, (item) => dayjs.utc(item).format('YYYY-MM'))) {
+      if ((await this.batches.countVideos(organizationId, date, excludeBatchIds)) >=
+          this.freeVideosPerMonth()) return false;
+    }
+    return true;
   }
 
   async hasActivePro(userId: string): Promise<boolean> {

@@ -18,11 +18,16 @@ final class PublishingTests: XCTestCase {
     private func destination(_ provider: Provider, id: String, configuration: ProviderConfiguration? = nil) throws -> Destination {
         let settings: ProviderConfiguration
         switch provider {
-        case .instagram: settings = .instagram
-        case .youtube: settings = .youtube(.init(visibility: .private, madeForKids: false))
+        case .instagram: settings = .instagram(.init())
+        case .youtube: settings = .youtube(.init(title: try YouTubeTitle("Video title"), visibility: .private, madeForKids: false))
         case .tiktok: settings = .tiktok(.init(privacy: .publicToEveryone, allowComments: true, allowDuet: false,
                                               allowStitch: true, brandedContent: false, yourBrand: true,
                                               discloseCommercialContent: true, aiGenerated: true))
+        case .facebook: settings = .facebook(.init(title: "Morning bake"))
+        case .threads: settings = .threads
+        case .linkedin: settings = .linkedin
+        case .x: settings = .x(.init(whoCanReply: .following))
+        case .pinterest: settings = .pinterest(.init(board: try PinterestBoard(id: "1001", name: "Recipes"), title: nil))
         }
         return try Destination(account: ConnectedAccount(id: AccountID(id), provider: provider,
                                                          displayName: "Test account", availability: .ready),
@@ -39,7 +44,7 @@ final class PublishingTests: XCTestCase {
           {"id":"ig","identifier":"instagram-standalone","name":"Instagram","disabled":false,"inBetweenSteps":false,"refreshNeeded":false,"token":"ignored"},
           {"id":"yt","identifier":"youtube","name":"YouTube","disabled":false,"inBetweenSteps":false,"refreshNeeded":true},
           {"id":"tt","identifier":"tiktok","name":"TikTok","disabled":true,"inBetweenSteps":false,"refreshNeeded":false},
-          {"id":"x","identifier":"x","name":"Other","disabled":false,"inBetweenSteps":false,"refreshNeeded":false}
+          {"id":"rd","identifier":"reddit","name":"Other","disabled":false,"inBetweenSteps":false,"refreshNeeded":false}
         ]}
         """.utf8)
         let accounts = try PublishingWire.accounts(data, configuration: config())
@@ -50,18 +55,20 @@ final class PublishingTests: XCTestCase {
         XCTAssertNotEqual(accounts[2].availability, .ready)
     }
 
-    func testIdentityScopeRequiresSafeUserAndOrganizationIdentifiers() async throws {
+    func testSignedInUserRequiresSafeUserAndOrganizationIdentifiers() async throws {
         let transport = PublishingStub([.response(200, "{\"id\":\"user-1\",\"orgId\":\"org-1\",\"email\":\"private@example.com\"}")])
         let client = PublishingClient(configuration: try config(), transport: transport)
 
-        let scope = try await client.identityScope()
-        XCTAssertEqual(scope, "user-1|org-1")
+        let user = try await client.signedInUser()
+        XCTAssertEqual(user.scope, "user-1|org-1")
+        XCTAssertEqual(user.email, "private@example.com")
+        XCTAssertEqual(user.name, "")
         XCTAssertEqual(transport.requests.first?.url?.path, "/api/user/self")
 
         for body in ["{}", "{\"id\":\" bad \",\"orgId\":\"org\"}"] {
             let invalid = PublishingClient(configuration: try config(), transport: PublishingStub([.response(200, body)]))
             do {
-                _ = try await invalid.identityScope()
+                _ = try await invalid.signedInUser()
                 XCTFail("Expected invalid identity scope")
             } catch let error as PublishingError {
                 XCTAssertEqual(error, .invalidResponse)
@@ -85,6 +92,32 @@ final class PublishingTests: XCTestCase {
             let data = try JSONSerialization.data(withJSONObject: ["id": "m", "path": path])
             XCTAssertThrowsError(try PublishingWire.receipt(data, video: VideoID("v"), configuration: config()))
         }
+    }
+
+    func testInstagramOptionsAndFirstCommentAreSent() throws {
+        let instagram = try destination(.instagram, id: "ig",
+                                        configuration: .instagram(.init(trialReel: true, collaborators: ["studio"])))
+        let body = try PublishingWire.post(text: PostText("Caption"), destination: instagram, media: receipt(),
+                                           date: date, firstComment: PostText("Recipe in bio"))
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let post = try XCTUnwrap((root["posts"] as? [[String: Any]])?.first)
+        let settings = try XCTUnwrap(post["settings"] as? [String: Any])
+        XCTAssertEqual(settings["post_type"] as? String, "post")
+        XCTAssertEqual(settings["is_trial_reel"] as? Bool, true)
+        XCTAssertEqual(settings["graduation_strategy"] as? String, "MANUAL")
+        XCTAssertEqual(settings["collaborators"] as? [[String: String]], [["label": "studio"]])
+        let value = try XCTUnwrap(post["value"] as? [[String: Any]])
+        XCTAssertEqual(value.count, 2)
+        XCTAssertEqual(value[1]["content"] as? String, "Recipe in bio")
+        XCTAssertEqual((value[1]["image"] as? [Any])?.count, 0)
+    }
+
+    func testFirstCommentIsLeftOutWherePlatformCannotComment() throws {
+        let body = try PublishingWire.post(text: PostText("Caption"), destination: destination(.youtube, id: "yt"),
+                                           media: receipt(), date: date, firstComment: PostText("Hello"))
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let post = try XCTUnwrap((root["posts"] as? [[String: Any]])?.first)
+        XCTAssertEqual((post["value"] as? [[String: Any]])?.count, 1)
     }
 
     func testProviderMappingUsesOneTextAndCorrectSettings() throws {
@@ -116,8 +149,31 @@ final class PublishingTests: XCTestCase {
                 XCTAssertEqual(settings["brand_organic_toggle"] as? Bool, true)
                 XCTAssertEqual(settings["disclose"] as? Bool, true)
                 XCTAssertEqual(settings["video_made_with_ai"] as? Bool, true)
+            case .facebook:
+                XCTAssertEqual(settings["post_type"] as? String, "post")
+                XCTAssertEqual(settings["title"] as? String, "Morning bake")
+            case .threads, .linkedin:
+                XCTAssertTrue(settings.isEmpty)
+            case .x:
+                XCTAssertEqual(settings["post_type"] as? String, "post")
+                XCTAssertEqual(settings["who_can_reply_post"] as? String, "following")
+            case .pinterest:
+                XCTAssertEqual(settings["board"] as? String, "1001")
+                XCTAssertNil(settings["title"])
             }
         }
+    }
+
+    func testPinterestBoardsDecodeAndRejectInvalidIDs() throws {
+        let boards = try PublishingWire.pinterestBoards(Data(#"[{"id":"1001","name":"Recipes"}]"#.utf8))
+        XCTAssertEqual(boards.map(\.name), ["Recipes"])
+        XCTAssertThrowsError(try PublishingWire.pinterestBoards(Data(#"[{"id":"Recipes","name":"Recipes"}]"#.utf8)))
+    }
+
+    func testAccountsMapEveryPost0Platform() throws {
+        let identifiers = ["instagram-standalone", "tiktok", "youtube", "facebook", "threads", "linkedin", "x", "pinterest"]
+        XCTAssertEqual(identifiers.compactMap(PublishingWire.provider), [.instagram, .tiktok, .youtube, .facebook, .threads, .linkedin, .x, .pinterest])
+        XCTAssertNil(PublishingWire.provider("reddit"))
     }
 
     func testTikTokRejectsInconsistentDisclosure() throws {

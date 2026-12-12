@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howToScheduleTiktokPosts: Post0BlogPost = {
   slug: 'how-to-schedule-tiktok-posts',
-  title: 'How to Schedule TikTok Posts (Web, and From Your Phone)',
+  title: 'How to Schedule TikTok Posts: Up to 10 Days Ahead on the Web',
   description:
     'TikTok’s scheduler runs on the web and plans posts 15 minutes to 10 days ahead. To schedule from your phone, further ahead or to several platforms, use an app.',
   keyword: 'how to schedule tiktok posts',

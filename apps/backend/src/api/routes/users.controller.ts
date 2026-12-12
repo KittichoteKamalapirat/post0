@@ -19,7 +19,6 @@ import { AuthService } from '@post0/backend/services/auth/auth.service';
 import { AuthService as AuthChecker } from '@post0/helpers/auth/auth.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
 import { CheckPolicies } from '@post0/backend/services/auth/permissions/permissions.ability';
-import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { ApiTags } from '@nestjs/swagger';
 import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/users.service';
@@ -27,6 +26,7 @@ import { UserDetailDto } from '@post0/nestjs-libraries/dtos/users/user.details.d
 import { EmailNotificationsDto } from '@post0/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@post0/nestjs-libraries/dtos/users/timezone.dto';
 import { HttpForbiddenException } from '@post0/nestjs-libraries/services/exception.filter';
+import { clearSessionCookies } from '@post0/backend/services/auth/auth.middleware';
 import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@post0/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
@@ -152,7 +152,6 @@ export class UsersController {
     }
 
     response.cookie('impersonate', id, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -306,7 +305,6 @@ export class UsersController {
     @Res({ passthrough: true }) response: Response
   ) {
     response.cookie('showorg', id, {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED
         ? {
             secure: true,
@@ -369,44 +367,7 @@ export class UsersController {
   @Post('/logout')
   logout(@Res({ passthrough: true }) response: Response) {
     response.header('logout', 'true');
-    response.cookie('auth', '', {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-      ...(!process.env.NOT_SECURED
-        ? {
-            secure: true,
-            httpOnly: true,
-            sameSite: 'none',
-          }
-        : {}),
-      maxAge: -1,
-      expires: new Date(0),
-    });
-
-    response.cookie('showorg', '', {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-      ...(!process.env.NOT_SECURED
-        ? {
-            secure: true,
-            httpOnly: true,
-            sameSite: 'none',
-          }
-        : {}),
-      maxAge: -1,
-      expires: new Date(0),
-    });
-
-    response.cookie('impersonate', '', {
-      domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
-      ...(!process.env.NOT_SECURED
-        ? {
-            secure: true,
-            httpOnly: true,
-            sameSite: 'none',
-          }
-        : {}),
-      maxAge: -1,
-      expires: new Date(0),
-    });
+    clearSessionCookies(response);
 
     response.status(200).send();
   }

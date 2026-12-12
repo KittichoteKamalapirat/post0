@@ -16,6 +16,7 @@ export const UserContext = createContext<
       totalChannels: number;
       isLifetime?: boolean;
       impersonate: boolean;
+      admin: boolean;
       allowTrial: boolean;
       isTrailing: boolean;
       streakSince: string | null;
@@ -27,6 +28,7 @@ export const ContextWrapper: FC<{
     tier: 'FREE' | 'STANDARD' | 'PRO' | 'ULTIMATE' | 'TEAM';
     role: 'USER' | 'ADMIN' | 'SUPERADMIN';
     publicApi: string;
+    admin: boolean;
     totalChannels: number;
   };
   children: ReactNode;

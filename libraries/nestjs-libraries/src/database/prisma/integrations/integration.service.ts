@@ -17,6 +17,7 @@ import dayjs from 'dayjs';
 import { timer } from '@post0/helpers/utils/timer';
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import {
+  AnalyticsUnavailable,
   NotEnoughScopes,
   RefreshToken,
 } from '@post0/nestjs-libraries/integrations/social.abstract';
@@ -532,29 +533,43 @@ export class IntegrationService {
       return false;
     }
 
-    let accessToken = integration.token;
-    if (dayjs(integration.tokenExpiration).isBefore(dayjs())) {
+    // Try the stored token first: some providers keep a stored expiry for
+    // tokens that never actually expire (Facebook page tokens) and can't
+    // refresh them, so refreshing up front would wrongly flag the channel.
+    // Renew and retry only when the call fails and the token has expired.
+    const readInformation = (accessToken: string) =>
+      provider.channelInformation!(accessToken, integration.internalId).catch(
+        () => undefined
+      );
+
+    let information = await readInformation(integration.token);
+    if (
+      !information?.name &&
+      dayjs(integration.tokenExpiration).isBefore(dayjs())
+    ) {
       const data = await this._refreshIntegrationService.refresh(integration);
       if (!data || !data.accessToken) {
         return false;
       }
-      accessToken = data.accessToken;
+      information = await readInformation(data.accessToken);
     }
 
-    const information = await provider.channelInformation(
-      accessToken,
-      integration.internalId
-    );
+    // never overwrite a stored name with an empty one from a bad response
+    if (!information?.name) {
+      return false;
+    }
 
-    const picture = information.picture
-      ? await this.storage.uploadSimple(information.picture).catch((err) => {
-          console.log('Failed to upload profile picture:', information.picture, err);
+    const { name, username, picture: platformPicture } = information;
+    const picture = platformPicture
+      ? await this.storage.uploadSimple(platformPicture).catch((err) => {
+          console.log('Failed to upload profile picture:', platformPicture, err);
           return undefined;
         })
       : undefined;
 
     await this._integrationRepository.updateChannelInformation(id, {
-      name: information.name,
+      name,
+      ...(username ? { profile: username } : {}),
       ...(picture ? { picture } : {}),
     });
 
@@ -712,6 +727,12 @@ export class IntegrationService {
         );
         return loadAnalytics;
       } catch (e) {
+        if (e instanceof AnalyticsUnavailable) {
+          throw new HttpException(
+            { code: 'ANALYTICS_UNAVAILABLE', message: e.message },
+            HttpStatus.UNPROCESSABLE_ENTITY
+          );
+        }
         if (e instanceof RefreshToken) {
           return this.checkAnalytics(org, integration, date, true);
         }

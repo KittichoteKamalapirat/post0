@@ -69,3 +69,53 @@ export async function digestEmailWorkflow({
     });
   }
 }
+
+// Same digest with a 5 minute window: a cross-post to several channels still
+// arrives as one email, without making a single post wait an hour
+export async function digestEmailWorkflowV2({
+  organizationId,
+  queue = [],
+}: {
+  organizationId: string;
+  queue?: Email[];
+}) {
+  setHandler(emailSignal, (data) => {
+    queue.push(...data);
+  });
+
+  await condition(() => queue.length > 0);
+  await sleep('5 minutes');
+
+  // Take a snapshot batch, signals received while sending go to the next run
+  const batch = queue.splice(0, queue.length);
+
+  const org = await getUserOrgs(organizationId);
+
+  for (const user of org.users) {
+    const allowFailure = user.user.sendFailureEmails ? 'fail' : null;
+    const allowSuccess = user.user.sendSuccessEmails ? 'success' : null;
+
+    const toSend = batch.filter(
+      (email) =>
+        email.type === allowFailure ||
+        email.type === allowSuccess ||
+        email.type === 'info'
+    );
+
+    if (toSend.length === 0) continue;
+
+    await sendEmailAsync(
+      user.user.email,
+      toSend.length === 1
+        ? toSend[0].title
+        : `[Post0] Your latest notifications`,
+      toSend.map((p) => p.message).join('<br/>'),
+      'bottom'
+    );
+  }
+
+  return await continueAsNew<typeof digestEmailWorkflowV2>({
+    organizationId,
+    queue,
+  });
+}

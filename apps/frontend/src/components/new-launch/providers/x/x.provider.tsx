@@ -139,6 +139,18 @@ export default withProvider({
   SettingsComponent: SettingsComponent,
   CustomPreviewComponent: undefined,
   dto: XDto,
+  about: {
+    text: 'Posts and threads, with video up to 2:20.',
+    kinds: ['Text', 'Video'],
+  },
+  describe: ({ settings }) =>
+    settings.post_type === 'article'
+      ? {
+          format: 'Article',
+          caption:
+            'Your caption is the article body. It needs an article title, and only images are allowed.',
+        }
+      : { format: 'Post', caption: 'Your caption is the post.' },
   maximumCharacters: (settings) => {
     if (settings?.[0]?.value) {
       return 4000;
@@ -146,4 +158,13 @@ export default withProvider({
     return 280;
   },
   inlineImages: (values) => values?.post_type === 'article',
+  mediaFit: (media, total) =>
+    total > 1 && !media.video
+      ? {
+          status: 'cropped',
+          frame: total === 2 ? 7 / 8 : 16 / 9,
+          message:
+            'With more than one image, X crops each one from the center in the timeline. The full image shows when tapped.',
+        }
+      : { status: 'fits', message: 'Shown in full in the timeline.' },
 });

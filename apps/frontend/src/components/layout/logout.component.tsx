@@ -5,11 +5,11 @@ import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
-export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
+export const useLogout = () => {
   const fetch = useFetch();
   const t = useT();
 
-  const logout = useCallback(async () => {
+  return useCallback(async () => {
     if (
       await deleteDialog(
         t(
@@ -30,6 +30,11 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
       }
     }
   }, [fetch, t]);
+};
+
+export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
+  const t = useT();
+  const logout = useLogout();
   return (
     <>
       <div className="cursor-pointer" onClick={logout}>

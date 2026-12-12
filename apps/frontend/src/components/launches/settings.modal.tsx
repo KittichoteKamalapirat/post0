@@ -23,7 +23,6 @@ export const Element: FC<{
           setValue(!value);
           onChange(!value);
         }}
-        fill={true}
       />
     </div>
   );

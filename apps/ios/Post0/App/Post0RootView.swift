@@ -3,20 +3,115 @@ import SwiftUI
 
 enum Post0Design {
     static let ink = Color(red: 0.14, green: 0.17, blue: 0.18)
+    /// Errors and destructive actions only.
     static let accent = Color(red: 0.82, green: 0.20, blue: 0.24)
+    /// #fbf9f5, the web's warm canvas.
     static let canvas = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.08, green: 0.10, blue: 0.11, alpha: 1)
-            : UIColor(red: 0.985, green: 0.977, blue: 0.962, alpha: 1)
+            : UIColor(red: 0.984, green: 0.976, blue: 0.961, alpha: 1)
     })
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
-    static let border = Color(uiColor: .separator).opacity(0.42)
+    /// #e4e1d9 hairline.
+    static let border = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor.separator
+            : UIColor(red: 0.894, green: 0.882, blue: 0.851, alpha: 1)
+    })
+    /// #f2efe9 quiet fill for chips and placeholders.
+    static let fill = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor.tertiarySystemFill
+            : UIColor(red: 0.949, green: 0.937, blue: 0.914, alpha: 1)
+    })
+    static let cardRadius: CGFloat = 12
+    /// Platform logos never render smaller, so YouTube stays at least 20pt tall.
+    static let platformBadgeSize: CGFloat = 20
+    /// Square platform tiles in rows share this minimum.
+    static let platformTileSize: CGFloat = 29
     static let actionFill = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? .white : UIColor(red: 0.14, green: 0.17, blue: 0.18, alpha: 1)
     })
     static let actionText = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? .black : .white
     })
+}
+
+/// The one primary action on a screen: a black capsule, like the web.
+struct Post0PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Post0Design.actionText)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Post0Design.actionFill, in: Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)
+            .contentShape(Capsule())
+    }
+}
+
+/// A round icon button for a screen's main action in the top bar.
+struct Post0ToolbarButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Post0Design.actionText)
+            .frame(width: 34, height: 34)
+            .background(Post0Design.actionFill, in: Circle())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)
+            .contentShape(Circle())
+    }
+}
+
+/// Tab screens keep a compact top bar: the title at the top left and the
+/// main action, if any, at the top right (the same header as Piiman).
+private struct TabHeaderModifier<Action: View>: ViewModifier {
+    let title: String
+    let action: Action?
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarLeading) { titleText }
+                        .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarLeading) { titleText }
+                }
+                if let action {
+                    if #available(iOS 26.0, *) {
+                        ToolbarItem(placement: .topBarTrailing) { action }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) { action }
+                    }
+                }
+            }
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .font(.system(size: 22, weight: .bold, design: .rounded))
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    func tabHeader(_ title: String) -> some View {
+        modifier(TabHeaderModifier<EmptyView>(title: title, action: nil))
+    }
+
+    func tabHeader(_ title: String, @ViewBuilder action: () -> some View) -> some View {
+        modifier(TabHeaderModifier(title: title, action: action()))
+    }
 }
 
 struct SeagullMascot: View {
@@ -49,6 +144,13 @@ private enum AuthenticatedRoute: Hashable {
     case composer
 }
 
+/// The signed-in tabs. Same names and order as the web's phone tab bar
+/// (Calendar, Analytics, Media, Channels, Account), minus the two screens
+/// the app doesn't have yet.
+private enum AppTab: Hashable {
+    case calendar, channels, account
+}
+
 struct Post0RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -57,6 +159,7 @@ struct Post0RootView: View {
     let fixtureAuthenticated: Bool
     @State private var showsSettings = false
     @State private var authenticatedPath: [AuthenticatedRoute] = []
+    @State private var selectedTab = AppTab.calendar
 
     var body: some View {
         Group {
@@ -93,11 +196,8 @@ struct Post0RootView: View {
         .sheet(isPresented: $showsSettings) {
             SettingsView(
                 configuration: model.session.configuration,
-                isAuthenticated: isAuthenticated,
-                onSignOut: {
-                    await model.signOut()
-                    authenticatedPath.removeAll()
-                }
+                presentation: .sheet,
+                onSignOut: {}
             )
         }
         .alert("Post0", isPresented: errorBinding) {
@@ -183,25 +283,62 @@ struct Post0RootView: View {
     }
 
     private var authenticated: some View {
+        TabView(selection: $selectedTab) {
+            calendarTab
+                .tabItem { Label("Calendar", systemImage: "calendar") }
+                .tag(AppTab.calendar)
+
+            NavigationStack {
+                ChannelsView(
+                    accounts: model.accounts,
+                    onConnect: model.beginAccountConnection,
+                    onRefresh: {
+                        guard !fixtureMode && !fixtureAuthenticated else { return }
+                        await model.refreshChannels()
+                    }
+                )
+                .tabHeader("Channels") {
+                    Button(action: model.beginAccountConnection) {
+                        Label("Add", systemImage: "plus")
+                    }
+                    .buttonStyle(Post0ToolbarButtonStyle())
+                    .accessibilityLabel("Add a channel")
+                    .accessibilityIdentifier("connectAccountButton")
+                }
+            }
+            .tabItem { Label("Channels", systemImage: "person.2") }
+            .tag(AppTab.channels)
+
+            SettingsView(
+                configuration: model.session.configuration,
+                presentation: .accountTab,
+                user: model.signedInUser,
+                onSignOut: {
+                    await model.signOut()
+                    authenticatedPath.removeAll()
+                    selectedTab = .calendar
+                }
+            )
+            .tabItem { Label("Account", systemImage: "person.crop.circle") }
+            .tag(AppTab.account)
+        }
+        .tint(Color.primary)
+    }
+
+    private var calendarTab: some View {
         NavigationStack(path: $authenticatedPath) {
             PublicationHistoryView(
                 state: model.history,
-                canCompose: model.composer != nil,
-                onCompose: { authenticatedPath.append(.composer) },
                 onRefresh: { await model.refreshHistory() }
             )
-            .navigationTitle("Post0")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        model.beginAccountConnection()
-                    } label: {
-                        Label("Connect account", systemImage: "person.badge.plus")
-                    }
-                    .accessibilityIdentifier("connectAccountButton")
+            .tabHeader("Calendar") {
+                Button { authenticatedPath.append(.composer) } label: {
+                    Label("New post", systemImage: "plus")
                 }
-                settingsToolbarItem
+                .buttonStyle(Post0ToolbarButtonStyle())
+                .disabled(model.composer == nil)
+                .accessibilityHint(model.composer != nil ? "Opens the post composer" : "Channels are still loading")
+                .accessibilityIdentifier("newPostButton")
             }
             .navigationDestination(for: AuthenticatedRoute.self) { route in
                 switch route {
@@ -211,12 +348,14 @@ struct Post0RootView: View {
                             model: composer,
                             onVideoSelected: { try await model.importVideo($0) },
                             onTikTokCapabilities: { try await model.tiktokCapabilities(for: $0) },
+                            onPinterestBoards: { try await model.pinterestBoards(for: $0) },
                             onPublish: { draft, update in try await model.publish(draft, update: update) },
                             onStartNewPost: { await model.startNewPost() },
                             onAddChannel: model.beginAccountConnection
                         )
                         .navigationTitle("New post")
                         .navigationBarTitleDisplayMode(.inline)
+                        .toolbar(.hidden, for: .tabBar)
                         .onDisappear {
                             guard !fixtureMode && !fixtureAuthenticated else { return }
                             Task { await model.refreshHistory() }
@@ -238,10 +377,6 @@ struct Post0RootView: View {
             }
             .accessibilityIdentifier("settingsButton")
         }
-    }
-
-    private var isAuthenticated: Bool {
-        fixtureAuthenticated || model.session.state == .authenticated
     }
 
     @ViewBuilder
@@ -291,17 +426,10 @@ struct Post0RootView: View {
 
 private struct PublicationHistoryView: View {
     let state: PublicationHistoryState
-    let canCompose: Bool
-    let onCompose: () -> Void
     let onRefresh: () async -> Void
 
     var body: some View {
         List {
-            contentHeader
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 14, leading: 22, bottom: 10, trailing: 22))
-
             if case .loading(previous: .none) = state {
                 loadingRow
             } else if case .idle = state {
@@ -342,41 +470,6 @@ private struct PublicationHistoryView: View {
         .accessibilityIdentifier("publicationHistory")
     }
 
-    private var contentHeader: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text("YOUR WORKSPACE")
-                    .font(.caption.weight(.bold))
-                    .tracking(2)
-                    .foregroundStyle(.secondary)
-                Text("Your posts")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .tracking(-1)
-                Text("Keep track of everything you share.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Button(action: onCompose) {
-                HStack {
-                    Label("Create a post", systemImage: "plus")
-                    Spacer()
-                    Image(systemName: "arrow.right")
-                }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Post0Design.actionText)
-                .padding(.horizontal, 20)
-                .frame(minHeight: 56)
-                .background(Post0Design.actionFill, in: RoundedRectangle(cornerRadius: 15))
-            }
-            .buttonStyle(.plain)
-            .disabled(!canCompose)
-            .accessibilityHint(canCompose ? "Opens the post composer" : "Channels are still loading")
-            .accessibilityIdentifier("newPostButton")
-        }
-        .padding(.top, 14)
-        .padding(.bottom, 9)
-    }
-
     private var emptyHistory: some View {
         VStack(spacing: 12) {
             SeagullMascot(pose: .cheering, size: 180)
@@ -389,8 +482,8 @@ private struct PublicationHistoryView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(28)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Post0Design.border))
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
     }
 
     private var loadingRow: some View {
@@ -403,8 +496,8 @@ private struct PublicationHistoryView: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 210, alignment: .center)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Post0Design.border))
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
         .accessibilityIdentifier("publicationHistoryLoading")
@@ -414,21 +507,21 @@ private struct PublicationHistoryView: View {
         VStack(spacing: 14) {
             Image(systemName: "wifi.exclamationmark")
                 .font(.system(size: 34))
-                .foregroundStyle(Post0Design.accent)
+                .foregroundStyle(.secondary)
             Text("Couldn’t load your posts")
                 .font(.title3.weight(.bold))
             Text("Check your connection and try again.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Try again") { Task { await onRefresh() } }
-                .buttonStyle(.borderedProminent)
-                .tint(Post0Design.actionFill)
+                .buttonStyle(Post0PrimaryButtonStyle())
+                .frame(maxWidth: 220)
                 .accessibilityIdentifier("publicationHistoryRetry")
         }
         .frame(maxWidth: .infinity)
         .padding(28)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Post0Design.border))
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
         .accessibilityIdentifier("publicationHistoryFailure")
@@ -492,8 +585,8 @@ private struct PublicationHistoryRow: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Post0Design.border))
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(row.preview), \(row.channel.name), \(platformName), \(statusLabel), \(dateLabel)\(guidance.map { ", \($0)" } ?? "")")
         .accessibilityIdentifier("publicationRow.\(row.id.rawValue)")
@@ -516,10 +609,11 @@ private struct PublicationHistoryRow: View {
 
             switch row.channel.platform {
             case .supported(let provider):
-                Image(provider.historyBadgeAssetName)
+                Image(provider.badgeAssetName)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 18, height: 18)
+                    .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
             case .other:
                 Image(systemName: "circle.grid.2x2.fill")
                     .font(.system(size: 16))
@@ -543,7 +637,7 @@ private struct PublicationHistoryRow: View {
         case .processing: "Processing"
         case .published: "Published"
         case .failed: "Failed"
-        case .unknown(.recurringProjection): "Recurring · occurrence status unavailable"
+        case .unknown(.recurringProjection): "Recurring"
         case .unknown(.unrecognizedState): "Unknown"
         }
     }
@@ -580,7 +674,7 @@ private struct PublicationHistoryRow: View {
     private var guidance: String? {
         switch row.status {
         case .processing:
-            return "Queued for publication; completion is not confirmed."
+            return "Queued. Post0 will update this when the platform confirms."
         case .failed:
             if case .supported(let provider) = row.channel.platform,
                let code = row.failureCode.flatMap(ProviderFailureCode.init(rawValue:)),
@@ -598,12 +692,17 @@ private struct PublicationHistoryRow: View {
     }
 }
 
-private extension Provider {
-    var historyBadgeAssetName: String {
+extension Provider {
+    var badgeAssetName: String {
         switch self {
         case .instagram: "PlatformInstagram"
         case .tiktok: "PlatformTikTok"
         case .youtube: "PlatformYouTube"
+        case .facebook: "PlatformFacebook"
+        case .threads: "PlatformThreads"
+        case .linkedin: "PlatformLinkedIn"
+        case .x: "PlatformX"
+        case .pinterest: "PlatformPinterest"
         }
     }
 }

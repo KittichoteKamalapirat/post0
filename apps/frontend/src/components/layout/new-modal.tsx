@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { ModalHeader } from '@post0/frontend/components/design/modal.header';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { useShallow } from 'zustand/react/shallow';
 import React, {
@@ -15,6 +16,7 @@ import { Button } from '@post0/react/form/button';
 import { useHotkeys } from 'react-hotkeys-hook';
 import clsx from 'clsx';
 import { EventEmitter } from 'events';
+import { useT } from '@post0/react/translation/get.transation.service.client';
 
 interface OpenModalInterface {
   title?: any;
@@ -25,7 +27,9 @@ interface OpenModalInterface {
   closeOnEscape?: boolean;
   withCloseButton?: boolean;
   destructive?: boolean;
-  askClose?: boolean;
+  // true asks "Discard changes?" before closing; 'neutral' asks the plain
+  // "Are you sure you want to close this modal?" for a modal with nothing to save
+  askClose?: boolean | 'neutral';
   onClose?: () => void;
   children: ReactNode | ((close: () => void) => ReactNode);
   classNames?: {
@@ -102,10 +106,23 @@ export const Component: FC<{
   isLast: boolean;
   modal: { id: string } & OpenModalInterface;
 }> = memo(({ isLast, modal, closeModal, zIndex }) => {
+  const t = useT();
   const decision = useDecisionModal();
   const closeModalFunction = useCallback(async () => {
     if (modal.askClose) {
-      const open = await decision.open();
+      const open = await decision.open(
+        modal.askClose === 'neutral'
+          ? {
+              title: t('are_you_sure', 'Are you sure?'),
+              description: t(
+                'are_you_sure_you_want_to_close_this_modal',
+                'Are you sure you want to close this modal?'
+              ),
+              approveLabel: t('yes', 'Yes'),
+              cancelLabel: t('no', 'No'),
+            }
+          : { destructive: true }
+      );
       if (!open) {
         return;
       }
@@ -205,9 +222,9 @@ export const Component: FC<{
             <div
               className={clsx(
                 !modal.removeLayout &&
-                  'gap-[40px] p-[32px] mobile:gap-[24px] mobile:p-[16px]',
-                'bg-newBgColorInner mx-auto flex flex-col w-fit rounded-[24px] mobile:rounded-[16px] relative mobile:!max-w-full',
-                modal.destructive && 'border-2 border-red-700',
+                  'gap-[24px] p-[28px] mobile:gap-[20px] mobile:p-[16px]',
+                'modal-panel',
+                'bg-newBgColorInner mx-auto flex flex-col w-fit rounded-[28px] mobile:rounded-[20px] shadow-[0_24px_64px_rgba(36,43,46,0.12)] relative mobile:!max-w-full',
                 modal.size ? '' : 'min-w-[600px] mobile:min-w-0 mobile:w-full',
                 modal.fullScreen && 'h-full'
               )}
@@ -220,36 +237,14 @@ export const Component: FC<{
               })}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center">
-                <div className="text-[24px] mobile:text-[20px] mobile:pe-[28px] font-[600] flex-1">
-                  {modal.title}
-                </div>
-                {typeof modal.withCloseButton === 'undefined' ||
-                modal.withCloseButton ? (
-                  <div className="cursor-pointer">
-                    <button
-                      className="outline-none absolute end-[20px] top-[20px] mobile:end-[12px] mobile:top-[12px] mantine-UnstyledButton-root mantine-ActionIcon-root hover:bg-tableBorder cursor-pointer mantine-Modal-close mantine-1dcetaa"
-                      type="button"
-                      onClick={closeModalFunction}
-                    >
-                      <svg
-                        viewBox="0 0 15 15"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                      >
-                        <path
-                          d="M11.7816 4.03157C12.0062 3.80702 12.0062 3.44295 11.7816 3.2184C11.5571 2.99385 11.193 2.99385 10.9685 3.2184L7.50005 6.68682L4.03164 3.2184C3.80708 2.99385 3.44301 2.99385 3.21846 3.2184C2.99391 3.44295 2.99391 3.80702 3.21846 4.03157L6.68688 7.49999L3.21846 10.9684C2.99391 11.193 2.99391 11.557 3.21846 11.7816C3.44301 12.0061 3.80708 12.0061 4.03164 11.7816L7.50005 8.31316L10.9685 11.7816C11.193 12.0061 11.5571 12.0061 11.7816 11.7816C12.0062 11.557 12.0062 11.193 11.7816 10.9684L8.31322 7.49999L11.7816 4.03157Z"
-                          fill="currentColor"
-                          fillRule="evenodd"
-                          clipRule="evenodd"
-                        ></path>
-                      </svg>
-                    </button>
-                  </div>
-                ) : null}
-              </div>
+              <ModalHeader
+                title={modal.title}
+                showClose={
+                  typeof modal.withCloseButton === 'undefined' ||
+                  !!modal.withCloseButton
+                }
+                onClose={closeModalFunction}
+              />
               <div
                 className={clsx(
                   'whitespace-pre-line',
@@ -276,12 +271,10 @@ export const ModalManagerInner: FC = () => {
 
   useEffect(() => {
     if (modalManager.length > 0) {
-      document.querySelector('body')?.classList.add('overflow-hidden');
       Array.from(document.querySelectorAll('.blurMe') || []).map((p) =>
         p.classList.add('blur-xs', 'pointer-events-none')
       );
     } else {
-      document.querySelector('body')?.classList.remove('overflow-hidden');
       Array.from(document.querySelectorAll('.blurMe') || []).map((p) =>
         p.classList.remove('blur-xs', 'pointer-events-none')
       );
@@ -294,7 +287,10 @@ export const ModalManagerInner: FC = () => {
 
   return (
     <>
-      <style>{`body, html { overflow: hidden !important; }`}</style>
+      {/* Lock the scroll on the root only. A scroll-locked body becomes the
+          scroll container the sticky sidebar measures against, so it would
+          stop sticking and scroll away behind the modal. */}
+      <style>{`html { overflow: hidden !important; }`}</style>
       {modalManager.map((modal, index) => (
         <Component
           isLast={modalManager.length - 1 === index}
@@ -359,19 +355,13 @@ export const DecisionModal: FC<{
   const { closeCurrent } = useModals();
   return (
     <div className="flex flex-col">
-      <div className="max-w-[600px]">{description}</div>
-      <div className="flex gap-[12px] mt-[16px]">
-        <Button
-          className={destructive ? '!bg-red-800' : undefined}
-          onClick={() => {
-            resolution(true);
-            closeCurrent();
-          }}
-        >
-          {approveLabel}
-        </Button>
+      <div className="max-w-[600px] text-[15px] leading-[1.5] text-post0-muted">
+        {description}
+      </div>
+      <div className="flex justify-end gap-[12px] mt-[24px] mobile:flex-col-reverse">
         {!onlyApprove && (
           <Button
+            secondary
             onClick={() => {
               resolution(false);
               closeCurrent();
@@ -380,6 +370,15 @@ export const DecisionModal: FC<{
             {cancelLabel}
           </Button>
         )}
+        <Button
+          className={clsx('font-[600]', destructive && '!bg-post0-accent')}
+          onClick={() => {
+            resolution(true);
+            closeCurrent();
+          }}
+        >
+          {approveLabel}
+        </Button>
       </div>
     </div>
   );
@@ -387,12 +386,20 @@ export const DecisionModal: FC<{
 
 export const decisionModalEmitter = new EventEmitter();
 
+// What is not passed falls back to the "Discard changes?" copy of
+// useDecisionModal, which translates it.
 export const areYouSure = ({
-  title = 'Are you sure?',
-  description = 'Are you sure you want to close this modal?' as any,
-  approveLabel = 'Yes',
-  cancelLabel = 'No',
+  title,
+  description,
+  approveLabel,
+  cancelLabel,
   destructive = false,
+}: {
+  title?: string;
+  description?: any;
+  approveLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
 } = {}): Promise<boolean> => {
   return new Promise<boolean>((newRes) => {
     decisionModalEmitter.emit('open', {
@@ -416,13 +423,17 @@ export const DecisionEverywhere: FC = () => {
 
 export const useDecisionModal = () => {
   const modals = useModals();
+  const t = useT();
   const open = useCallback(
     ({
-      title = 'Are you sure?',
-      description = 'Are you sure you want to close this modal?' as any,
+      title = t('discard_changes_title', 'Discard changes?'),
+      description = t(
+        'discard_changes_text',
+        "Anything you haven't saved will be lost."
+      ) as any,
       onlyApprove = false,
-      approveLabel = 'Yes',
-      cancelLabel = 'No',
+      approveLabel = t('discard', 'Discard'),
+      cancelLabel = t('keep_editing', 'Keep editing'),
       destructive = false,
       newRes = undefined as any,
     } = {}) => {
@@ -445,7 +456,7 @@ export const useDecisionModal = () => {
         });
       });
     },
-    [modals]
+    [modals, t]
   );
 
   return { open };

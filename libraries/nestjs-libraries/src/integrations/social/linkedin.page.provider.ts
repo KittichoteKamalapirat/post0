@@ -179,6 +179,16 @@ export class LinkedinPageProvider
     };
   }
 
+  // A page reports the organization, not the member who connected it
+  override async channelInformation(accessToken: string, internalId: string) {
+    const { name, picture, username } = await this.fetchPageInformation(
+      accessToken,
+      { page: internalId }
+    );
+
+    return { name, picture: picture || '', username };
+  }
+
   async fetchPageInformation(accessToken: string, params: { page: string }) {
     const pageId = params.page;
     const data = await (
@@ -556,9 +566,9 @@ export class LinkedinPageProvider
 
   @Plug({
     identifier: 'linkedin-page-autoRepostPost',
-    title: 'Auto Repost Posts',
+    title: 'Auto repost',
     description:
-      'When a post reached a certain number of likes, repost it to increase engagement (1 week old posts)',
+      'When a post reaches a certain number of likes, repost it to increase engagement (1 week old posts).',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
@@ -627,9 +637,9 @@ export class LinkedinPageProvider
 
   @Plug({
     identifier: 'linkedin-page-autoPlugPost',
-    title: 'Auto plug post',
+    title: 'Auto plug',
     description:
-      'When a post reached a certain number of likes, add another post to it so you followers get a notification about your promotion',
+      'When a post reaches a certain number of likes, reply with another post so your followers get notified about your promotion.',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [

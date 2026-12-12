@@ -13,6 +13,7 @@ final class AppModel: ObservableObject {
     private(set) lazy var nativeAuthenticator = NativeAuthenticator(session: session)
 
     @Published private(set) var accounts: [ConnectedAccount] = []
+    @Published private(set) var signedInUser: SignedInUser?
     @Published private(set) var composer: ComposerViewModel?
     @Published private(set) var recoveredStatuses: [String] = []
     @Published private(set) var hasPendingPublications = false
@@ -28,6 +29,7 @@ final class AppModel: ObservableObject {
     private var sessionGeneration = 0
     private var sessionScope: String?
     private var fixtureTikTokCapabilities: [AccountID: TikTokCapabilities] = [:]
+    private var fixturePinterestBoards: [AccountID: [PinterestBoard]] = [:]
     private var historyRefreshTask: Task<Void, Never>?
     private var historyRefreshID: UUID?
 
@@ -60,12 +62,21 @@ final class AppModel: ObservableObject {
                 ConnectedAccount(id: try AccountID("fixture-tiktok"), provider: .tiktok,
                                  displayName: "Studio TikTok", availability: .ready),
                 ConnectedAccount(id: try AccountID("fixture-youtube"), provider: .youtube,
-                                 displayName: "Studio YouTube", availability: .ready)
+                                 displayName: "Studio YouTube", availability: .ready),
+                ConnectedAccount(id: try AccountID("fixture-x"), provider: .x,
+                                 displayName: "Studio X", availability: .ready),
+                ConnectedAccount(id: try AccountID("fixture-pinterest"), provider: .pinterest,
+                                 displayName: "Studio Pinterest", availability: .ready)
             ]
             model.accounts = accounts
+            model.signedInUser = SignedInUser(scope: "fixture-user|fixture-org", name: "Studio Owner", email: "studio@example.com")
             var form = ComposerFormState()
             form.setSelected(true, account: accounts[1])
             model.composer = ComposerViewModel(accounts: accounts, form: form)
+            model.fixturePinterestBoards[try AccountID("fixture-pinterest")] = [
+                try PinterestBoard(id: "1001", name: "Recipes"),
+                try PinterestBoard(id: "1002", name: "Behind the scenes")
+            ]
             model.fixtureTikTokCapabilities[try AccountID("fixture-tiktok")] = TikTokCapabilities(
                 creatorNickname: "Test creator",
                 creatorUsername: "test.creator",
@@ -218,6 +229,7 @@ final class AppModel: ObservableObject {
         pendingPublications.clear()
         hasPendingPublications = false
         sessionScope = nil
+        signedInUser = nil
         accounts = []
         history = .idle
         recoveredStatuses = []
@@ -248,6 +260,16 @@ final class AppModel: ObservableObject {
             _ = try? await videos.discard(previous)
         }
         return imported
+    }
+
+    func pinterestBoards(for accountID: AccountID) async throws -> [PinterestBoard] {
+        if let boards = fixturePinterestBoards[accountID] {
+            return boards
+        }
+        let generation = sessionGeneration
+        let boards = try await publishing.pinterestBoards(for: accountID)
+        try ensureCurrentSession(generation)
+        return boards
     }
 
     func tiktokCapabilities(for accountID: AccountID) async throws -> TikTokCapabilities {
@@ -356,7 +378,8 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshAccounts() async throws {
-        let refreshedScope = try await publishing.identityScope()
+        let user = try await publishing.signedInUser()
+        let refreshedScope = user.scope
         if sessionScope != refreshedScope {
             historyRefreshTask?.cancel()
             historyRefreshTask = nil
@@ -366,6 +389,7 @@ final class AppModel: ObservableObject {
             recoveredStatuses = []
         }
         sessionScope = refreshedScope
+        signedInUser = user
         let refreshed = try await publishing.accounts()
         accounts = refreshed
         if let composer {
@@ -375,6 +399,14 @@ final class AppModel: ObservableObject {
         }
         await reconcileSavedPublications()
         Task { await self.refreshHistory() }
+    }
+
+    func refreshChannels() async {
+        do {
+            try await refreshAccounts()
+        } catch {
+            errorMessage = "Connected accounts could not be refreshed."
+        }
     }
 
     func refreshPublicationStatuses() async {

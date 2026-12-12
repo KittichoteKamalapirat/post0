@@ -11,6 +11,7 @@ import { clsx } from 'clsx';
 import { useFormContext } from 'react-hook-form';
 import { RegisterOptions } from 'react-hook-form/dist/types/validator';
 import { TranslatedLabel } from '../translation/translated-label';
+import { SelectChevron } from './select.chevron';
 
 export const Select: FC<
   DetailedHTMLProps<
@@ -53,15 +54,18 @@ export const Select: FC<
           translationParams={translationParams}
         />
       </div>
-      <select
-        ref={ref}
-        {...(disableForm ? {} : form.register(props.name, extraForm))}
-        className={clsx(
-          'h-[42px] bg-newBgColorInner px-[16px] outline-none border-newTableBorder border rounded-[8px] text-[14px]',
-          className
-        )}
-        {...rest}
-      />
+      <div className="relative flex flex-col">
+        <select
+          ref={ref}
+          {...(disableForm ? {} : form.register(props.name, extraForm))}
+          className={clsx(
+            'h-[42px] bg-newBgColorInner ps-[16px] pe-[36px] outline-none appearance-none cursor-pointer border-newTableBorder border rounded-[8px] text-[14px] focus:border-post0-ink disabled:cursor-not-allowed disabled:opacity-60',
+            className
+          )}
+          {...rest}
+        />
+        <SelectChevron />
+      </div>
       {!hideErrors && (
         <div className="text-red-400 text-[12px]">{err || <>&nbsp;</>}</div>
       )}

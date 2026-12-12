@@ -34,4 +34,4 @@ Verify deployment health in both places. Railway must report the new deployment 
 
 ## Authentication
 
-Post0 stores sign-ins in `AuthIdentity` (users have no `providerName`) and has its own OAuth design for MCP clients. Read `docs/architecture/authentication.md` before changing sign-in, tokens or OAuth, or before syncing with upstream Post0.
+Post0 stores sign-ins in `AuthIdentity` (users have no `providerName`) and has its own OAuth design for MCP clients. Read `docs/architecture/authentication.md` before changing sign-in, tokens or OAuth, or before syncing with upstream.

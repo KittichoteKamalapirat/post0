@@ -24,19 +24,22 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
         app.buttons["newPostButton"].tap()
 
-        let instagram = app.switches["accountToggle.fixture-instagram"]
-        XCTAssertTrue(instagram.waitForExistence(timeout: 5))
+        let chooseVideo = app.buttons["chooseVideoButton"]
+        XCTAssertTrue(chooseVideo.waitForExistence(timeout: 5))
+        XCTAssertTrue(chooseVideo.isHittable)
+        let instagram = app.descendants(matching: .any)["accountToggle.fixture-instagram"]
+        scrollTo(instagram, in: app)
         XCTAssertTrue(instagram.isHittable)
-        XCTAssertEqual(instagram.value as? String, "0")
-        instagram.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
-        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: instagram)
+        XCTAssertEqual(instagram.value as? String, "Not selected")
+        instagram.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Selected'"), object: instagram)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
-        XCTAssertTrue(app.switches["accountToggle.fixture-tiktok"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["accountToggle.fixture-tiktok"].exists)
         XCTAssertTrue(app.buttons["addChannelButton"].exists)
         attachScreenshot(named: "authenticated-composer-top")
-        let chooseVideo = app.buttons["chooseVideoButton"]
-        scrollTo(chooseVideo, in: app)
-        XCTAssertTrue(chooseVideo.isHittable)
+        let instagramRow = app.descendants(matching: .any)["channelRow.fixture-instagram"]
+        for _ in 0..<4 where !instagramRow.exists { app.swipeUp() }
+        XCTAssertTrue(instagramRow.waitForExistence(timeout: 5))
         let postText = app.textViews["postTextField"]
         scrollTo(postText, in: app)
         XCTAssertTrue(postText.isHittable)
@@ -68,10 +71,13 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
         app.buttons["newPostButton"].tap()
 
+        let channelRow = app.descendants(matching: .any)["channelRow.fixture-tiktok"]
+        for _ in 0..<4 where !channelRow.exists { app.swipeUp() }
+        XCTAssertTrue(channelRow.waitForExistence(timeout: 5))
+        scrollTo(channelRow, in: app)
+        attachScreenshot(named: "composer-each-channel")
+        channelRow.tap()
         let privacy = app.descendants(matching: .any)["tiktokPrivacyPicker.fixture-tiktok"]
-        for _ in 0..<3 where !privacy.exists {
-            app.swipeUp()
-        }
         XCTAssertTrue(privacy.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["tiktokCreatorIdentity.fixture-tiktok"].exists)
         XCTAssertTrue(app.staticTexts["tiktokVideoCompatibility.fixture-tiktok"].exists)
@@ -121,14 +127,82 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
         app.buttons["newPostButton"].tap()
 
-        let account = app.switches["accountToggle.fixture-tiktok"]
+        let account = app.descendants(matching: .any)["accountToggle.fixture-tiktok"]
         XCTAssertTrue(account.waitForExistence(timeout: 5))
-        account.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
-        let deselected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: account)
+        account.tap()
+        let deselected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Not selected'"), object: account)
         XCTAssertEqual(XCTWaiter.wait(for: [deselected], timeout: 5), .completed)
+        for _ in 0..<4 { app.swipeUp() }
+        XCTAssertFalse(app.descendants(matching: .any)["channelRow.fixture-tiktok"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["tiktokCreatorIdentity.fixture-tiktok"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["tiktokCommercialDisclosureToggle.fixture-tiktok"].exists)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Interaction and AI controls")).firstMatch.exists)
+    }
+
+    func testPinterestChannelAsksForABoard() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated"]
+        app.launch()
+        XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
+        app.buttons["newPostButton"].tap()
+
+        let tiktok = app.descendants(matching: .any)["accountToggle.fixture-tiktok"]
+        scrollTo(tiktok, in: app)
+        let pinterest = app.descendants(matching: .any)["accountToggle.fixture-pinterest"]
+        XCTAssertTrue(pinterest.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !pinterest.isHittable { tiktok.swipeLeft() }
+        pinterest.tap()
+        attachScreenshot(named: "composer-more-platforms")
+
+        let row = app.descendants(matching: .any)["channelRow.fixture-pinterest"]
+        for _ in 0..<4 where !row.exists { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Pin description"))
+        attachScreenshot(named: "composer-pinterest-row")
+        row.tap()
+
+        let picker = app.descendants(matching: .any)["pinterestBoardPicker.fixture-pinterest"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        let recipes = app.buttons["Recipes"]
+        XCTAssertTrue(recipes.waitForExistence(timeout: 5))
+        recipes.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pinterestTitleField"].exists)
+        attachScreenshot(named: "pinterest-settings")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Board: Recipes"))
+    }
+
+    func testTabsMatchWebPhoneNavigation() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated"]
+        app.launch()
+
+        let tabs = app.tabBars.firstMatch
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+        XCTAssertEqual(tabs.buttons.allElementsBoundByIndex.map(\.label), ["Calendar", "Channels", "Account"])
+        XCTAssertTrue(app.buttons["newPostButton"].exists)
+        attachScreenshot(named: "tab-calendar")
+
+        app.buttons["newPostButton"].tap()
+        XCTAssertTrue(app.buttons["chooseVideoButton"].waitForExistence(timeout: 5))
+        XCTAssertFalse(tabs.isHittable, "The composer hides the tab bar")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        tabs.buttons["Channels"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["channel.fixture-instagram"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["connectAccountButton"].exists)
+        attachScreenshot(named: "tab-channels")
+
+        tabs.buttons["Account"].tap()
+        let identity = app.descendants(matching: .any)["accountIdentity"]
+        XCTAssertTrue(identity.waitForExistence(timeout: 5))
+        XCTAssertTrue(identity.label.contains("studio@example.com"))
+        attachScreenshot(named: "tab-account")
+        let signOut = app.buttons["signOutButton"]
+        scrollTo(signOut, in: app)
+        XCTAssertTrue(signOut.exists)
     }
 
     private func attachScreenshot(named name: String) {

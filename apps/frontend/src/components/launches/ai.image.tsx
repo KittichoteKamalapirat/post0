@@ -24,7 +24,7 @@ const list = [
   'Fantasy Realism',
 ];
 
-const AiImageModal: FC<{
+export const AiImageModal: FC<{
   close: () => void;
   setLoading: (loading: boolean) => void;
   onChange: (params: { id: string; path: string }) => void;
@@ -99,7 +99,7 @@ ${style}
               className={clsx(
                 'cursor-pointer rounded-[4px] px-[10px] h-[30px] flex items-center text-[12px] border',
                 style === p
-                  ? 'bg-[#612BD3] border-[#612BD3] text-white'
+                  ? 'bg-btnPrimary border-post0-ink text-white'
                   : 'bg-newColColor border-newBgLineColor'
               )}
             >
@@ -147,7 +147,7 @@ export const AiImage: FC<{
       <div
         onClick={openImageModal}
         className={clsx(
-          'cursor-pointer h-[30px] mobile:h-[40px] mobile:min-w-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex bg-newColColor mobile:bg-newSettings px-[8px]'
+          'cursor-pointer h-[32px] mobile:h-[40px] min-w-[32px] mobile:min-w-[40px] rounded-[8px] justify-center items-center flex text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors px-[8px]'
         )}
       >
         {loading && (
@@ -186,8 +186,8 @@ export const AiImage: FC<{
               </defs>
             </svg>
           </div>
-          <div className="text-[10px] font-[600] iconBreak:hidden block">
-            {t('ai', 'AI')} Image
+          <div className="text-[12px] font-[500] iconBreak:hidden block">
+            {t('ai', 'AI')} image
           </div>
         </div>
       </div>

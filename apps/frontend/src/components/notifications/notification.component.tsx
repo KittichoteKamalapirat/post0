@@ -90,8 +90,10 @@ export const NotificationOpenComponent = () => {
       id="notification-popup"
       className={clsx(
         'opacity-0 animate-normalFadeDown mt-[10px] absolute w-[400px] top-[100%] end-0 bg-newBgColorInner text-newTextColor rounded-[12px] flex flex-col border border-newTableBorder shadow-menu overflow-hidden z-[600]',
-        // on phones it spans the top bar, the ! beats the end-0 of tailwindcss-rtl
-        'mobile:mt-0 mobile:w-auto mobile:start-[8px] mobile:!end-[8px]'
+        // on phones it is fixed under the 60px page header and spans the
+        // screen; the header's 32px utility pill is too small to anchor it.
+        // The ! beats the end-0 of tailwindcss-rtl.
+        'mobile:fixed mobile:mt-0 mobile:w-auto mobile:top-[calc(env(safe-area-inset-top,0px)+60px)] mobile:start-[12px] mobile:!end-[12px]'
       )}
     >
       <div className="flex items-center gap-[8px] h-[56px] px-[16px] border-b border-newTableBorder">
@@ -105,7 +107,7 @@ export const NotificationOpenComponent = () => {
         )}
       </div>
 
-      <div className="flex flex-col max-h-[440px] overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner">
+      <div className="flex flex-col max-h-[440px] mobile:max-h-[calc(100dvh-220px)] overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner">
         {isLoading && (
           <div className="h-[160px] flex justify-center items-center">
             <ReactLoading type="spin" width={32} height={32} />
@@ -113,7 +115,7 @@ export const NotificationOpenComponent = () => {
         )}
         {!isLoading && !notifications.length && (
           <div className="flex flex-col items-center justify-center gap-[12px] py-[40px] px-[16px] text-center">
-            <div className="w-[48px] h-[48px] rounded-full bg-[#612bd3]/10 flex items-center justify-center text-[#612bd3]">
+            <div className="w-[48px] h-[48px] rounded-full bg-btnPrimary/10 flex items-center justify-center text-post0-ink">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="24"
@@ -169,7 +171,11 @@ const NotificationComponent = () => {
   return (
     // on phones the popup spans the top bar instead of hanging off the bell
     <div className="relative mobile:static" ref={ref}>
-      <div className="cursor-pointer select-none" onClick={changeShow}>
+      {/* the whole pill is the button, not only the 18px bell */}
+      <div
+        className="cursor-pointer select-none flex items-center justify-center -mx-[7px] w-[32px] h-[32px] mobile:w-[40px] mobile:h-[40px]"
+        onClick={changeShow}
+      >
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="24"

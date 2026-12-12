@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howLongCanInstagramReelsBe: Post0BlogPost = {
   slug: 'how-long-can-instagram-reels-be',
-  title: 'How Long Can Instagram Reels Be? App and API Limits',
+  title: 'How Long Can Instagram Reels Be? 3 Minutes (15 via API)',
   description:
     'Instagram Reels can be up to 3 minutes in the app for most accounts, and 3 seconds to 15 minutes through Instagram’s API. Here is which limit applies to you.',
   keyword: 'how long can instagram reels be',

@@ -31,11 +31,12 @@ import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { ThirdPartyMedia } from '@post0/frontend/components/third-parties/third-party.media';
 import { ReactSortable } from 'react-sortablejs';
-import { MediaComponentInner } from '@post0/frontend/components/launches/helpers/media.settings.component';
 import { AiVideo } from '@post0/frontend/components/launches/ai.video';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { Skeleton } from '@post0/frontend/components/design/primitives';
 import { ThirdPartyMediaLibrary } from '@post0/frontend/components/third-parties/third-party.media-library';
 import { Dashboard } from '@uppy/react';
+import { useClickOutside } from '@mantine/hooks';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -43,17 +44,16 @@ import {
   DeleteCircleIcon,
   CloseCircleIcon,
   DragHandleIcon,
-  MediaSettingsIcon,
   InsertMediaIcon,
   DesignMediaIcon,
   VerticalDividerIcon,
-  NoMediaIcon,
   TrashIcon,
 } from '@post0/frontend/components/ui/icons';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import { useDebounce } from 'use-debounce';
+import { useOpenMediaViewer } from '@post0/frontend/components/media/media.viewer';
 const Polonto = dynamic(
   () => import('@post0/frontend/components/launches/polonto')
 );
@@ -210,6 +210,132 @@ export const showMediaBox = (
 ) => {
   showModalEmitter.emit('show-modal', callback);
 };
+// One file on the Media page: the preview, its name and date underneath, and
+// an overflow menu with the actions (there is no hover on phones).
+const MediaLibraryTile: FC<{
+  media: any;
+  onPreview: () => void;
+  onDelete: () => void;
+}> = ({ media, onPreview, onDelete }) => {
+  const t = useT();
+  const mediaDirectory = useMediaDirectory();
+  const [open, setOpen] = useState(false);
+  const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
+  const isVideo = hasExtension(media.path, 'mp4');
+  const name = media.originalName || media.name;
+  const menuItem =
+    'h-[40px] px-[10px] rounded-[8px] flex items-center gap-[10px] text-[14px] text-start outline-none hover:bg-post0-hover focus-visible:bg-post0-hover';
+  return (
+    <div
+      ref={ref}
+      className={clsx('flex flex-col gap-[8px] min-w-0', open && 'relative z-[30]')}
+      onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+    >
+      <div className="relative">
+        <button
+          type="button"
+          onClick={onPreview}
+          aria-label={`${t('preview', 'Preview')} ${name}`}
+          className="block w-full aspect-square rounded-[12px] overflow-hidden bg-post0-fill cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
+        >
+          {isVideo ? (
+            <VideoFrame url={mediaDirectory.set(media.path)} />
+          ) : (
+            <img
+              width="100%"
+              height="100%"
+              className="w-full h-full object-cover"
+              src={mediaDirectory.set(media.path)}
+              alt={name}
+            />
+          )}
+        </button>
+        <button
+          type="button"
+          aria-label={t('media_options', 'Media options')}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+          className="absolute top-[8px] end-[8px] w-[32px] h-[32px] rounded-full bg-white shadow-[0_1px_3px_rgba(36,43,46,0.25)] flex items-center justify-center text-post0-ink outline-none transition-colors hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink mobile:after:content-[''] mobile:after:absolute mobile:after:-inset-[4px]"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <circle cx="3" cy="8" r="1.4" />
+            <circle cx="8" cy="8" r="1.4" />
+            <circle cx="13" cy="8" r="1.4" />
+          </svg>
+        </button>
+        {open && (
+          <div
+            role="menu"
+            className="absolute end-[8px] top-[44px] z-[10] min-w-[150px] p-[6px] rounded-[12px] bg-white border border-post0-line shadow-menu flex flex-col text-post0-ink"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className={menuItem}
+              onClick={() => {
+                setOpen(false);
+                onPreview();
+              }}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="text-post0-muted"
+              >
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              {t('preview', 'Preview')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={clsx(menuItem, 'text-post0-accent')}
+              onClick={() => {
+                setOpen(false);
+                onDelete();
+              }}
+            >
+              <TrashIcon size={16} />
+              {t('delete', 'Delete')}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="px-[2px] min-w-0">
+        <div className="text-[13px] font-[500] text-post0-ink truncate">
+          {name}
+        </div>
+        <div className="text-[12px] text-post0-muted truncate">
+          {isVideo
+            ? t('media_type_video', 'Video')
+            : t('media_type_image', 'Image')}
+          {!!media.createdAt &&
+            ` · ${new Date(media.createdAt).toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            })}`}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const CHUNK_SIZE = 1024 * 1024;
 const MAX_UPLOAD_SIZE = 1024 * 1024 * 1024; // 1 GB
 export const MediaBox: FC<{
@@ -372,13 +498,13 @@ export const MediaBox: FC<{
   );
 
   const maximize = useCallback(
-    (media: Media) => async (e: any) => {
-      e.stopPropagation();
+    (media: Media) => async (e?: any) => {
+      e?.stopPropagation();
       modals.openModal({
         title: '',
         top: 10,
         children: (
-          <div className="w-full h-full p-[50px]">
+          <div className="w-full flex items-center justify-center p-[24px] mobile:p-[12px]">
             {hasExtension(media.path, 'mp4') ? (
               <VideoFrame
                 autoplay={true}
@@ -386,9 +512,7 @@ export const MediaBox: FC<{
               />
             ) : (
               <img
-                width="100%"
-                height="100%"
-                className="w-full h-full max-h-[100%] max-w-[100%] object-cover"
+                className="max-w-full max-h-[70vh] object-contain rounded-[8px]"
                 src={mediaDirectory.set(media.path)}
                 alt="media"
               />
@@ -401,14 +525,18 @@ export const MediaBox: FC<{
   );
 
   const deleteImage = useCallback(
-    (media: Media) => async (e: any) => {
-      e.stopPropagation();
+    (media: Media) => async (e?: any) => {
+      e?.stopPropagation();
       if (
         !(await deleteDialog(
           t(
-            'are_you_sure_you_want_to_delete_the_image',
-            'Are you sure you want to delete the image?'
-          )
+            'delete_media_text',
+            'This removes the file from your media library.'
+          ),
+          undefined,
+          t('delete_media_title', 'Delete this file?'),
+          undefined,
+          true
         ))
       ) {
         return;
@@ -436,9 +564,13 @@ export const MediaBox: FC<{
     if (
       !(await deleteDialog(
         t(
-          'are_you_sure_you_want_to_delete_selected_media',
-          'Are you sure you want to delete the selected media?'
-        )
+          'delete_media_text_selected',
+          'This removes the selected files from your media library.'
+        ),
+        undefined,
+        t('delete_selected_media_title', 'Delete the selected files?'),
+        undefined,
+        true
       ))
     ) {
       return;
@@ -462,44 +594,85 @@ export const MediaBox: FC<{
     }
   }, [selected, mutate, page, t]);
 
-  const btn = useMemo(() => {
+  // The Media page's one primary action is an ink pill (just the plus on
+  // phones, next to the search). Beside the picker's own primary, "Add selected
+  // media", it is an outline pill.
+  const uploadButton = (compactOnPhone: boolean) => {
     return (
       <button
         disabled={loading}
         onClick={() => uploaderRef?.current?.click()}
-        className="relative cursor-pointer bg-btnSimple changeColor flex gap-[8px] h-[44px] px-[18px] justify-center items-center rounded-[8px]"
+        aria-label={t('upload', 'Upload')}
+        className={clsx(
+          'relative shrink-0 cursor-pointer flex gap-[8px] h-[40px] px-[18px] justify-center items-center rounded-full text-[14px] font-[600] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink disabled:cursor-default',
+          standalone
+            ? clsx(
+                'bg-post0-ink text-white hover:opacity-90',
+                compactOnPhone && 'mobile:w-[40px] mobile:px-0'
+              )
+            : 'bg-white border border-post0-line text-post0-ink hover:bg-post0-hover'
+        )}
       >
         {loading ? (
           <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
-            <div className="animate-spin h-[20px] w-[20px] border-4 border-white border-t-transparent rounded-full" />
+            <div
+              className={clsx(
+                'animate-spin h-[20px] w-[20px] border-[3px] border-t-transparent rounded-full',
+                standalone ? 'border-white' : 'border-post0-ink'
+              )}
+            />
           </div>
         ) : (
           <PlusIcon size={14} />
         )}
-        <div className={loading ? 'invisible' : undefined}>{t('upload', 'Upload')}</div>
+        <div
+          className={clsx(
+            loading && 'invisible',
+            standalone && compactOnPhone && 'mobile:sr-only'
+          )}
+        >
+          {t('upload', 'Upload')}
+        </div>
       </button>
     );
-  }, [t, loading]);
+  };
+  const btn = uploadButton(false);
+
+  const noMedia = !isLoading && !data?.results?.length;
+  const uploadCopy =
+    type === 'video'
+      ? t(
+          'upload_videos_max_1gb',
+          'Upload videos (up to 1 GB each), or drag them here.'
+        )
+      : type === 'image' || type === 'image-static'
+      ? t(
+          'upload_photos_max_1gb',
+          'Upload photos (up to 1 GB each), or drag them here.'
+        )
+      : t(
+          'upload_videos_or_photos_max_1gb',
+          'Upload videos or photos (up to 1 GB each), or drag them here.'
+        );
 
   return (
     <DropFiles disabled={loading} className="flex flex-col flex-1" onDrop={dragAndDrop}>
       <div className="flex flex-col flex-1">
         <div
           className={clsx(
-            'flex items-center gap-[12px] mobile:flex-wrap',
-            !isLoading &&
-              !data?.results?.length &&
-              !debouncedSearch &&
-              'hidden'
+            'flex items-center gap-[12px]',
+            !standalone && 'mobile:flex-wrap',
+            noMedia && !debouncedSearch && 'hidden'
           )}
         >
-          <div className="flex-1 mobile:basis-full">
+          <div className={clsx('flex-1', !standalone && 'mobile:basis-full')}>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('search_media_by_name', 'Search by file name')}
-              className="w-full h-[44px] px-[14px] rounded-[8px] bg-newBgColorInner border border-newColColor text-[14px] outline-none focus:border-btnPrimary"
+              aria-label={t('search_media_by_name', 'Search by file name')}
+              className="w-full h-[40px] px-[14px] rounded-[10px] bg-post0-canvas border border-post0-line text-[14px] text-post0-ink placeholder:text-post0-placeholder outline-none focus:border-post0-ink"
             />
           </div>
           <input
@@ -510,7 +683,7 @@ export const MediaBox: FC<{
             multiple={true}
           />
           <div className={clsx('flex gap-[8px]', !standalone && 'mobile:hidden')}>
-            {btn}
+            {uploadButton(true)}
             <ThirdPartyMediaLibrary onImported={() => mutate()} />
           </div>
           {!standalone && !!data?.results?.length && (
@@ -534,8 +707,8 @@ export const MediaBox: FC<{
         <div
           className={clsx(
             'w-full pointer-events-none relative mt-[5px] mb-[5px]',
-            // phones only keep the upload progress while there is something to show
-            !loading && !uploadInfo && 'mobile:hidden'
+            // the upload progress only takes room while there is something to show
+            !loading && !uploadInfo && 'hidden'
           )}
         >
           <div className="w-full h-[46px] overflow-hidden absolute left-0 bg-newBgColorInner uppyChange">
@@ -553,65 +726,84 @@ export const MediaBox: FC<{
           </div>
           <div className="w-full h-[46px] uppyChange" />
         </div>
-        <div
-          className={clsx(
-            'flex-1 relative',
-            !isLoading &&
-              !data?.results?.length &&
-              'bg-newTextColor/[0.02] rounded-[12px]'
-          )}
-        >
+        <div className={clsx('flex-1 relative', standalone && 'mt-[16px]')}>
           <div
             className={clsx(
-              'absolute -left-[3px] -top-[3px] withp3 h-full overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner mobile:-left-[6px] mobile:-top-[6px] mobile:!w-[calc(100%+12px)] mobile:!h-[calc(100%+12px)]',
-              !isLoading &&
-                !data?.results?.length &&
-                'flex justify-center items-center gap-[20px] flex-col'
+              standalone
+                ? 'grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-[16px] gap-y-[20px] content-start'
+                : 'absolute -left-[3px] -top-[3px] withp3 h-full overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner mobile:-left-[6px] mobile:-top-[6px] mobile:!w-[calc(100%+12px)] mobile:!h-[calc(100%+12px)]',
+              noMedia &&
+                (standalone
+                  ? '!flex min-h-[420px] justify-center items-center flex-col'
+                  : 'flex justify-center items-center gap-[20px] flex-col')
             )}
           >
-            {!isLoading && !data?.results?.length && (
-              <>
-                <NoMediaIcon />
-                <div className="text-[20px] font-[600]">
-                  {debouncedSearch
-                    ? t(
-                        'no_media_match_search',
-                        'No media matches your search'
-                      )
-                    : t(
-                        'you_dont_have_any_media_yet',
-                        "You don't have any media yet"
-                      )}
+            {noMedia && !!debouncedSearch && (
+              <div className="flex flex-col items-center gap-[8px] text-center px-[16px]">
+                <div className="text-[18px] font-[600] text-post0-ink">
+                  {t('no_media_matches', 'No media matches "{{query}}"', {
+                    query: debouncedSearch.trim(),
+                  })}
                 </div>
-                <div className="whitespace-pre-line text-newTextColor/[0.6] text-center">
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="text-[14px] font-[600] text-post0-ink underline underline-offset-2 hover:opacity-70 py-[8px]"
+                >
+                  {t('clear_search', 'Clear search')}
+                </button>
+              </div>
+            )}
+            {noMedia && !debouncedSearch && (
+              <div className="flex flex-col items-center gap-[12px] text-center px-[16px]">
+                <div className="w-[56px] h-[56px] rounded-full bg-post0-fill flex items-center justify-center text-post0-muted">
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="3" />
+                    <circle cx="9" cy="10" r="1.75" />
+                    <path d="m21 16-5-5-8 8" />
+                  </svg>
+                </div>
+                <div className="text-[20px] font-[600] text-post0-ink">
                   {t(
-                    'select_or_upload_pictures_max_1gb',
-                    'Select or upload pictures (maximum 1 GB per upload).'
-                  )}{' '}
-                  {'\n'}
-                  {t(
-                    'you_can_drag_drop_pictures',
-                    'You can also drag & drop pictures.'
+                    'you_dont_have_any_media_yet',
+                    "You don't have any media yet"
                   )}
                 </div>
-                <div className="forceChange flex gap-[8px] mobile:w-full mobile:max-w-[300px] mobile:child:flex-1">
+                <div className="max-w-[360px] text-[14px] text-post0-muted">
+                  {uploadCopy}
+                </div>
+                <div className="mt-[8px] flex gap-[8px] mobile:w-auto">
                   {btn}
                   <ThirdPartyMediaLibrary onImported={() => mutate()} />
                 </div>
-              </>
+              </div>
             )}
             {isLoading && (
               <>
-                {[...new Array(16)].map((_, i) => (
-                  <div
-                    className={clsx(
-                      'px-[3px] py-[3px] mobile:p-[6px] float-left rounded-[6px] cursor-pointer w8-max mobile:!w-1/2 mobile:!max-w-[50%] aspect-square'
-                    )}
-                    key={i}
-                  >
-                    <div className="w-full h-full bg-newSep rounded-[6px] animate-pulse" />
-                  </div>
-                ))}
+                {[...new Array(16)].map((_, i) =>
+                  standalone ? (
+                    <Skeleton key={i} className="aspect-square rounded-[12px]" />
+                  ) : (
+                    <div
+                      className={clsx(
+                        'px-[3px] py-[3px] mobile:p-[6px] float-left rounded-[6px] cursor-pointer w8-max mobile:!w-1/2 mobile:!max-w-[50%] aspect-square'
+                      )}
+                      key={i}
+                    >
+                      <div className="w-full h-full bg-newSep rounded-[6px] animate-pulse" />
+                    </div>
+                  )
+                )}
               </>
             )}
             {data?.results
@@ -627,12 +819,17 @@ export const MediaBox: FC<{
                 }
                 return true;
               })
-              .map((media: any) => (
+              .map((media: any) =>
+                standalone ? (
+                  <MediaLibraryTile
+                    key={media.id}
+                    media={media}
+                    onPreview={() => maximize(media)()}
+                    onDelete={() => deleteImage(media)()}
+                  />
+                ) : (
                 <div
-                  className={clsx(
-                    'group px-[3px] py-[3px] mobile:p-[6px] float-left rounded-[6px] w8-max mobile:!w-1/2 mobile:!max-w-[50%] aspect-square',
-                    !standalone && 'cursor-pointer'
-                  )}
+                  className="group px-[3px] py-[3px] mobile:p-[6px] float-left rounded-[6px] w8-max mobile:!w-1/2 mobile:!max-w-[50%] aspect-square cursor-pointer"
                   key={media.id}
                 >
                   <div
@@ -703,7 +900,8 @@ export const MediaBox: FC<{
                     </div>
                   </div>
                 </div>
-              ))}
+                )
+              )}
           </div>
         </div>
         {(data?.pages || 0) > 1 && (
@@ -759,11 +957,15 @@ export const MultiMediaComponent: FC<{
     path: string;
     id: string;
   }>;
+  // the media shows somewhere else, only the tools stay
+  hideMedia?: boolean;
   text: string;
   name: string;
   error?: any;
   onOpen?: () => void;
   onClose?: () => void;
+  // show how each channel of the post displays the media in the viewer
+  channelCheck?: boolean;
   toolBar?: React.ReactNode;
   // after the tools, outside of their scroll
   toolBarEnd?: React.ReactNode;
@@ -801,8 +1003,11 @@ export const MultiMediaComponent: FC<{
     mediaSummary,
     mediaNotAvailable,
     insertInContent,
+    channelCheck,
+    hideMedia,
   } = props;
   const user = useUser();
+  const openMediaViewer = useOpenMediaViewer();
   const modals = useModals();
   const t = useT();
   useEffect(() => {
@@ -842,6 +1047,39 @@ export const MultiMediaComponent: FC<{
     },
     [currentMedia, insertInContent]
   );
+  const updateMedia = useCallback(
+    (newMedia: any[]) => {
+      setCurrentMedia(newMedia);
+      onChange({ target: { name, value: newMedia } });
+    },
+    [name, onChange]
+  );
+
+  const viewMedia = useCallback(
+    (list: any[], index: number, isNew?: boolean) => {
+      openMediaViewer({
+        media: list,
+        index,
+        isNew,
+        channelCheck,
+        onChange: updateMedia,
+      });
+    },
+    [openMediaViewer, channelCheck, updateMedia]
+  );
+
+  // show a generated image right away instead of attaching it unseen
+  const aiImageGenerated = useCallback(
+    (image: { id: string; path: string }) => {
+      changeMedia(image);
+      if (!insertInContent) {
+        const list = [...(currentMedia || []), image];
+        viewMedia(list, list.length - 1, true);
+      }
+    },
+    [changeMedia, insertInContent, currentMedia, viewMedia]
+  );
+
   const showModal = useCallback(() => {
     modals.openModal({
       title: t('media_library', 'Media Library'),
@@ -878,7 +1116,7 @@ export const MultiMediaComponent: FC<{
     if (!!user?.tier?.ai && !dummy) {
       modals.openModal({
         askClose: false,
-        title: t('design_media', 'Design Media'),
+        title: t('design_media', 'Design media'),
         size: '80%',
         children: (close) => (
           <Polonto setMedia={changeMedia} closeModal={close} />
@@ -891,7 +1129,7 @@ export const MultiMediaComponent: FC<{
     <>
       <div className="b1 flex flex-col gap-[8px] mobile:gap-[16px] rounded-bl-[8px] select-none w-full">
         <div className="flex flex-wrap items-center gap-[10px] px-[12px] mobile:px-0 mobile:empty:hidden">
-          {!!currentMedia?.length && (
+          {!!currentMedia?.length && !hideMedia && (
             <ReactSortable
               list={currentMedia}
               setList={(value) =>
@@ -906,40 +1144,10 @@ export const MultiMediaComponent: FC<{
                   <div key={media.id} className="cursor-pointer rounded-[5px] w-[40px] h-[40px] mobile:w-[60px] mobile:h-[60px] mobile:rounded-[8px] border-2 mobile:border-0 border-tableBorder relative flex transition-all">
                     <DragHandleIcon className="z-[20] dragging absolute pe-[1px] pb-[3px] -start-[4px] -top-[4px] cursor-move" />
 
-                    <div className="w-full h-full relative group">
-                      <div
-                        onClick={async () => {
-                          modals.openModal({
-                            title: t('media_settings', 'Media Settings'),
-                            size: '720px',
-                            children: (close) => (
-                              <MediaComponentInner
-                                media={media as any}
-                                onClose={close}
-                                onSelect={(value: any) => {
-                                  onChange({
-                                    target: {
-                                      name: 'upload',
-                                      value: currentMedia.map((p) => {
-                                        if (p.id === media.id) {
-                                          return {
-                                            ...p,
-                                            ...value,
-                                          };
-                                        }
-                                        return p;
-                                      }),
-                                    },
-                                  });
-                                }}
-                              />
-                            ),
-                          });
-                        }}
-                        className="absolute top-[50%] left-[50%] -translate-x-[50%] -translate-y-[50%] bg-black/80 rounded-[10px] opacity-0 group-hover:opacity-100 transition-opacity z-[9]"
-                      >
-                        <MediaSettingsIcon className="cursor-pointer relative z-[200]" />
-                      </div>
+                    <div
+                      className="w-full h-full relative group cursor-zoom-in"
+                      onClick={() => viewMedia(currentMedia, index)}
+                    >
                       {hasExtension(media?.path, 'mp4') ? (
                         <VideoFrame url={mediaDirectory.set(media?.path)} />
                       ) : (
@@ -958,7 +1166,7 @@ export const MultiMediaComponent: FC<{
               ))}
             </ReactSortable>
           )}
-          {mediaSummary}
+          {!hideMedia && mediaSummary}
         </div>
         {/* on phones the info stays with the post, the tools can move to the bottom */}
         {information && (
@@ -976,27 +1184,27 @@ export const MultiMediaComponent: FC<{
               <div className="flex py-[10px] mobile:py-0 mobile:shrink-0 b2 items-center gap-[4px]">
                 <div
                   onClick={showModal}
-                  className="cursor-pointer h-[30px] mobile:h-[40px] mobile:min-w-[40px] rounded-[6px] mobile:rounded-[8px] justify-center items-center flex bg-newColColor mobile:bg-newSettings px-[8px]"
+                  className="cursor-pointer h-[32px] mobile:h-[40px] min-w-[32px] mobile:min-w-[40px] rounded-[8px] justify-center items-center flex text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors px-[8px]" data-tooltip-id="tooltip" data-tooltip-content={t('insert_media', 'Insert media')}
                 >
                   <div className="flex gap-[8px] items-center">
                     <div>
                       <InsertMediaIcon className="mobile:w-[20px] mobile:h-[20px]" />
                     </div>
-                    <div className="text-[10px] font-[600] maxMedia:hidden block">
-                      {t('insert_media', 'Insert Media')}
+                    <div className="text-[12px] font-[500] maxMedia:hidden block">
+                      {t('insert_media', 'Insert media')}
                     </div>
                   </div>
                 </div>
                 <div
                   onClick={designMedia}
-                  className="cursor-pointer h-[30px] rounded-[6px] justify-center items-center flex bg-newColColor px-[8px] mobile:hidden"
+                  className="cursor-pointer h-[32px] rounded-[8px] justify-center items-center flex text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors px-[8px] mobile:hidden"
                 >
                   <div className="flex gap-[5px] items-center">
                     <div>
                       <DesignMediaIcon />
                     </div>
-                    <div className="text-[10px] font-[600] iconBreak:hidden block">
-                      {t('design_media', 'Design Media')}
+                    <div className="text-[12px] font-[500] iconBreak:hidden block">
+                      {t('design_media', 'Design media')}
                     </div>
                   </div>
                 </div>
@@ -1007,7 +1215,7 @@ export const MultiMediaComponent: FC<{
 
                 {!!user?.tier?.ai && (
                   <>
-                    <AiImage value={text} onChange={changeMedia} />
+                    <AiImage value={text} onChange={aiImageGenerated} />
                     {!insertInContent && (
                       <AiVideo value={text} onChange={changeMedia} />
                     )}
@@ -1018,7 +1226,7 @@ export const MultiMediaComponent: FC<{
             {!mediaNotAvailable && (
               <div
                 className={clsx(
-                  'text-newColColor h-full flex items-center mobile:shrink-0 mobile:px-[4px]',
+                  'text-newColColor h-full flex items-center mobile:shrink-0 mobile:self-center mobile:px-[4px]',
                   !toolBar && 'mobile:hidden'
                 )}
               >

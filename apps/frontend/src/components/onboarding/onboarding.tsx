@@ -36,7 +36,7 @@ export const Onboarding: FC = () => {
       withCloseButton: true,
       closeOnEscape: false,
       removeLayout: true,
-      askClose: true,
+      askClose: 'neutral',
       fullScreen: true,
       onClose: handleClose,
       children: <OnboardingModal onClose={handleClose} />,

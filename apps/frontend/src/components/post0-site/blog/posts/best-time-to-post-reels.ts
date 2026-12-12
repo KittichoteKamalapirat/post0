@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const bestTimeToPostReels: Post0BlogPost = {
   slug: 'best-time-to-post-reels',
-  title: 'Best Time to Post Reels on Instagram: Use Your Own Data',
+  title: 'Best Time to Post Reels: Just Before Your Followers Peak',
   description:
     'The best time to post Instagram Reels is when your followers are most active. Find it in Insights under Total followers, then schedule just before.',
   keyword: 'best time to post reels',

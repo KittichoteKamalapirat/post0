@@ -1,19 +1,26 @@
 'use client';
 import 'reflect-metadata';
 
-import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
+import React, { FC, useCallback, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { Button } from '@post0/react/form/button';
 import { Input } from '@post0/react/form/input';
 import { useToaster } from '@post0/react/toaster/toaster';
-import clsx from 'clsx';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
 import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
+import {
+  ModalActions,
+  RowButton,
+  SettingsCard,
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsRow,
+} from '@post0/frontend/components/design/primitives';
 
 const SaveSetModal: FC<{
   postData: any;
@@ -32,27 +39,25 @@ const SaveSetModal: FC<{
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div>
-        <Input
-          label="Set Name"
-          translationKey="label_set_name"
-          name="setName"
-          value={name}
-          disableForm={true}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Enter a name for this set"
-          autoFocus
-        />
-      </div>
-      <div className="flex gap-2 justify-end">
+    <form onSubmit={handleSubmit} className="flex flex-col">
+      <Input
+        label="Set name"
+        translationKey="label_set_name"
+        name="setName"
+        value={name}
+        disableForm={true}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Enter a name for this set"
+        autoFocus
+      />
+      <ModalActions>
         <Button type="button" secondary onClick={onCancel}>
           {t('cancel', 'Cancel')}
         </Button>
-        <Button type="submit" disabled={!name.trim()}>
+        <Button type="submit" className="font-[600]" disabled={!name.trim()}>
           {t('save', 'Save')}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 };
@@ -62,6 +67,7 @@ export const Sets: FC = () => {
   const user = useUser();
   const modal = useModals();
   const toaster = useToaster();
+  const t = useT();
 
   const load = useCallback(async (path: string) => {
     return (await (await fetch(path)).json()).integrations;
@@ -111,7 +117,7 @@ export const Sets: FC = () => {
             {...(params?.id ? { set: JSON.parse(params.content) } : {})}
             addEditSets={(data) => {
               modal.openModal({
-                title: 'Save as Set',
+                title: t('save_as_set', 'Save as set'),
                 children: (
                   <SaveSetModal
                     initialValue={params?.name || ''}
@@ -147,7 +153,7 @@ export const Sets: FC = () => {
         title: ``,
       });
     },
-    [integrations]
+    [integrations, t]
   );
 
   const deleteSet = useCallback(
@@ -163,50 +169,37 @@ export const Sets: FC = () => {
     []
   );
 
-  const t = useT();
-
   return (
-    <div className="flex flex-col">
-      <h3 className="text-[20px]">Sets ({data?.length || 0})</h3>
-      <div className="text-customColor18 mt-[4px]">
-        Manage your content sets for easy reuse across posts.
-      </div>
-      <div className="my-[16px] mt-[16px] bg-sixth border-fifth items-center border rounded-[4px] p-[24px] flex gap-[24px]">
-        <div className="flex flex-col w-full">
-          {!!data?.length && (
-            <div className="grid grid-cols-[2fr,1fr,1fr] w-full gap-y-[10px]">
-              <div>{t('name', 'Name')}</div>
-              <div>{t('edit', 'Edit')}</div>
-              <div>{t('delete', 'Delete')}</div>
-              {data?.map((p: any) => (
-                <Fragment key={p.id}>
-                  <div className="flex flex-col justify-center">{p.name}</div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={addSet(p)}>{t('edit', 'Edit')}</Button>
-                    </div>
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <div>
-                      <Button onClick={deleteSet(p)}>
-                        {t('delete', 'Delete')}
-                      </Button>
-                    </div>
-                  </div>
-                </Fragment>
-              ))}
-            </div>
-          )}
-          <div>
-            <Button
-              onClick={addSet()}
-              className={clsx((data?.length || 0) > 0 && 'my-[16px]')}
-            >
-              Add a set
-            </Button>
-          </div>
-        </div>
-      </div>
+    <div className="flex flex-col gap-[16px]">
+      <SettingsHeader
+        title={t('sets', 'Sets')}
+        count={data?.length || 0}
+        description={t(
+          'sets_description',
+          'Manage your content sets for easy reuse across posts.'
+        )}
+        action={
+          <Button onClick={addSet()} className="font-[600]">
+            {t('add_a_set', 'Add a set')}
+          </Button>
+        }
+      />
+      {data?.length ? (
+        <SettingsCard>
+          {data.map((p: any) => (
+            <SettingsRow key={p.id} label={p.name} stack>
+              <div className="flex gap-[8px]">
+                <RowButton onClick={addSet(p)}>{t('edit', 'Edit')}</RowButton>
+                <RowButton onClick={deleteSet(p)}>
+                  {t('delete', 'Delete')}
+                </RowButton>
+              </div>
+            </SettingsRow>
+          ))}
+        </SettingsCard>
+      ) : (
+        <SettingsEmpty>{t('no_sets_yet', 'No sets yet')}</SettingsEmpty>
+      )}
     </div>
   );
 };

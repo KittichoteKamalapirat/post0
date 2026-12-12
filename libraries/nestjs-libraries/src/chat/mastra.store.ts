@@ -1,7 +1,7 @@
 import { PostgresStore } from '@mastra/pg';
 
 // Mastra owns its tables, so they live outside the "public" schema that
-// `prisma db push` manages. See prisma/repair/move-mastra-tables.sql.
+// Prisma migrations manage. See prisma/repair/move-mastra-tables.sql.
 export const pStore = new PostgresStore({
   id: 'post0-store',
   connectionString: process.env.DATABASE_URL!,
