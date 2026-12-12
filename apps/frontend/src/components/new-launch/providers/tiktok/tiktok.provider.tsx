@@ -158,7 +158,7 @@ const TikTokSettings: FC<{
       .catch(() => {
         if (!active) return;
         setCreatorInfoError(
-          'Unable to load the latest TikTok account permissions. Reconnect the account or try again.'
+          'Unable to load the latest TikTok account permissions. Reconnect the account to continue.'
         );
         setIntegrationRuntime(integration.id, {
           videoDuration: { status: 'error' },
@@ -303,13 +303,6 @@ const TikTokSettings: FC<{
                 className="rounded-[8px] bg-textColor px-[12px] py-[6px] text-[13px] font-[600] text-newBgColorInner"
               >
                 {t('reconnect_tiktok', 'Reconnect TikTok')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setCreatorInfoAttempt((attempt) => attempt + 1)}
-                className="rounded-[8px] border border-tableBorder px-[12px] py-[6px] text-[13px] font-[600]"
-              >
-                {t('try_again', 'Try again')}
               </button>
               {reconnecting && (
                 <span className="text-textColor/70">
