@@ -12,9 +12,10 @@ registered Post0 app so ChatGPT can manage OAuth connections and connected
 accounts. Keep the portable `mcp.json` endpoint as the source of truth for
 clients that support direct remote MCP connections.
 
-The endpoint exposes one authenticated profile tool plus three publishing
-tools: list connected Post0 channels, inspect one channel's publishing
-requirements, and create a video post. The profile tool lets ChatGPT label and
+The endpoint exposes one authenticated profile tool plus publishing tools:
+list connected Post0 channels, inspect one channel's publishing requirements,
+create a video post (with optional cover and first comment), create a photo or
+carousel post, and create a Pinterest Pin. The profile tool lets ChatGPT label and
 manage each connected Post0 account without exposing credentials. The server
 enforces the Instagram, TikTok, and YouTube allowlist independently of the
 tool descriptions.

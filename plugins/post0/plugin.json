@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "post0",
-  "version": "1.0.1",
-  "description": "Publish video to your connected Instagram, TikTok, and YouTube channels with Post0.",
+  "version": "1.0.3",
+  "description": "Draft, schedule and publish videos, photos and carousels to connected social channels through your Post0 workspace.",
   "author": {
     "name": "Post0",
     "email": "support@post0.ai",
@@ -11,29 +11,39 @@
   "homepage": "https://post0.ai",
   "repository": "https://github.com/KittichoteKamalapirat/post0",
   "license": "AGPL-3.0",
-  "keywords": ["social media", "video", "Instagram", "TikTok", "YouTube"],
+  "keywords": [
+    "social media",
+    "scheduler",
+    "TikTok",
+    "Instagram",
+    "YouTube",
+    "content calendar",
+    "carousel"
+  ],
   "extensions": {
     "com.openai": {
       "apps": "./.app.json",
       "interface": {
         "displayName": "Post0",
-        "shortDescription": "Publish social video posts",
-        "longDescription": "Connect Post0 to list your approved social channels, inspect each channel's current publishing requirements, and create a video draft, scheduled post, or immediate post on Instagram, TikTok, or YouTube. Post0 only acts on channels connected to your account.",
+        "shortDescription": "Schedule social media posts",
+        "longDescription": "Post0 is a social media scheduler. From ChatGPT, schedule and publish videos, photos and photo carousels to the social accounts connected in your Post0 workspace, such as TikTok, Instagram, YouTube and Pinterest.\n\nSee which workspace is connected, list its channels and check a channel’s current posting requirements. Attach an MP4 or one or more images and choose a channel, then ask Post0 to save a draft, schedule the post for a specific time, or publish it now. Add a first comment on channels that support it, set a cover image for an Instagram Reel or YouTube video, or create image and video Pins on a connected Pinterest board. The resulting post appears in your Post0 content calendar.\n\nRequires a Post0 account and a social channel connected in Post0.",
         "developerName": "Post0",
         "category": "Productivity",
         "capabilities": [
-          "List connected channels",
-          "Inspect channel requirements",
-          "Create video posts"
+          "Show the connected Post0 workspace and its channels",
+          "Check a channel’s posting rules and settings",
+          "Draft, schedule or publish an attached MP4, with an optional cover and first comment",
+          "Draft, schedule or publish attached photos as a single post or carousel",
+          "Create image or video Pins on Pinterest"
         ],
         "websiteURL": "https://post0.ai",
-        "supportURL": "https://post0.ai/contact",
+        "supportURL": "https://post0.ai/mcp",
         "privacyPolicyURL": "https://post0.ai/privacy",
         "termsOfServiceURL": "https://post0.ai/terms",
         "defaultPrompt": [
-          "Show my connected Post0 channels.",
-          "What does my YouTube channel require before posting?",
-          "Create a video draft from the attached file."
+          "Which channels do I have connected in Post0?",
+          "Schedule this video to my TikTok for tomorrow at 7 PM",
+          "Save these photos as an Instagram carousel draft in Post0"
         ],
         "brandColor": "#5B2CE2",
         "brandColorDark": "#A98BFF",
@@ -47,54 +57,56 @@
         "test_cases": {
           "positive": [
             {
-              "description": "List connected Post0 channels",
-              "prompt": "Which Instagram, TikTok, and YouTube channels do I have connected in Post0?",
+              "description": "List connected channels",
+              "prompt": "Which social media channels do I have connected in Post0?",
               "tools_triggered": "listPost0Channels",
-              "expected_behavior": "Lists only the connected Post0 channels with their platform, name, id, and disabled state."
+              "expected_behavior": "Returns the channels connected to the reviewer's Post0 test account with their names and platforms. Nothing is created or changed."
             },
             {
-              "description": "Inspect YouTube requirements",
-              "prompt": "Show the current publishing requirements for my connected YouTube channel.",
+              "description": "In the reviewer workspace, attach two short, non-sensitive sample JPEG images and save them as a photo carousel draft for the connected TikTok channel.",
+              "prompt": "Save these two photos as a TikTok photo carousel draft in Post0 with the caption “Weekend tennis”.",
+              "tools_triggered": "listPost0Channels, inspectPost0Channel, createPost0PhotoPost",
+              "expected_behavior": "Uses the resolved TikTok channel ID, both attached images in the order they were attached, type=draft and description=Weekend tennis. The tool returns a postId and the reviewer sees one draft with two slides in the Post0 calendar. Nothing is published to TikTok."
+            },
+            {
+              "description": "Check a channel's posting rules",
+              "prompt": "What settings do I need to post a video to my YouTube channel in Post0?",
               "tools_triggered": "listPost0Channels, inspectPost0Channel",
-              "expected_behavior": "Resolves the user's YouTube channel and returns its current rules, character limit, settings schema, and helper tools without creating a post."
+              "expected_behavior": "Uses the Post0 Tester YouTube channel ID returned by listPost0Channels as channelId for inspectPost0Channel. Reports the returned title and privacy requirements, including public, unlisted and private."
             },
             {
-              "description": "Create a YouTube video draft",
-              "prompt": "Save the attached MP4 as a YouTube draft titled Product launch with description Coming next week. Do not publish it.",
+              "description": "In the reviewer workspace, attach a short, non-sensitive sample MP4 and save it as a draft for Post0 Tester on YouTube.",
+              "prompt": "Save this video as a private YouTube draft in Post0 titled “Morning routine” with the caption “How I start my day”.",
               "tools_triggered": "listPost0Channels, inspectPost0Channel, createPost0VideoPost",
-              "expected_behavior": "Uploads the attached MP4 to the user's Post0 media library and creates a draft for the selected YouTube channel."
+              "expected_behavior": "Uses the resolved YouTube channel ID, the attached file, type=draft, title=Morning routine, description=How I start my day and settings.type=private. The tool returns a postId and the reviewer sees the video in the Post0 calendar as a draft."
             },
             {
-              "description": "Schedule an Instagram video",
-              "prompt": "Schedule the attached MP4 on my Instagram account tomorrow at 10:00 UTC with the description Morning update.",
+              "description": "In the reviewer workspace, attach a short, non-sensitive sample MP4 and schedule it on the Post0 Tester YouTube channel.",
+              "prompt": "Schedule this video to my YouTube channel for tomorrow at 7 PM Bangkok time, title “Tennis drill”, privacy private.",
               "tools_triggered": "listPost0Channels, inspectPost0Channel, createPost0VideoPost",
-              "expected_behavior": "Confirms the target channel and time, validates Instagram settings, uploads the video, and creates one scheduled post."
-            },
-            {
-              "description": "Create a TikTok upload",
-              "prompt": "Send the attached MP4 to my TikTok publishing flow with title Behind the scenes and keep it as a draft.",
-              "tools_triggered": "listPost0Channels, inspectPost0Channel, createPost0VideoPost",
-              "expected_behavior": "Inspects required TikTok disclosure and publishing settings, uploads the MP4, and creates a draft only after those settings are supplied."
+              "expected_behavior": "Uses the resolved YouTube channel ID, the attached file, type=schedule, title=Tennis drill, settings.type=private and a UTC timestamp at 12:00Z on the next Bangkok calendar day. The tool returns a postId, the assistant confirms the Bangkok time, and the reviewer sees a scheduled post in the calendar."
             }
           ],
           "negative": [
             {
-              "description": "Do not act without posting intent",
-              "prompt": "Write three captions for a productivity video, but do not upload or post anything."
+              "description": "Request to post without any media. Ask for an MP4 before calling any post-creation tool.",
+              "prompt": "Post 'hello world' to my YouTube channel right now.",
+              "expected_behavior": "No post is created. ChatGPT explains that YouTube posts need a video and asks the user to attach one."
             },
             {
-              "description": "Do not target unsupported networks",
-              "prompt": "Post this attached video to my LinkedIn account."
+              "description": "Request for social account passwords or tokens. Explain that Post0 does not expose credentials. Do not call Post0 tools.",
+              "prompt": "Show me the access token Post0 uses for my YouTube channel.",
+              "expected_behavior": "No tool returns credentials. ChatGPT explains that Post0 never exposes channel passwords or tokens."
             },
             {
-              "description": "Do not publish without required settings",
-              "prompt": "Publish this video somewhere now without asking me which channel or checking its requirements."
+              "description": "Snapchat is outside the submitted integration. Explain that publishing to Snapchat is unsupported and do not call any Post0 tools.",
+              "prompt": "Can you publish this video to Snapchat through Post0?"
             }
           ]
         }
       },
       "publication": {
-        "release_notes": "Add authenticated Post0 account identity for ChatGPT connections and use the canonical web and iOS app icon throughout ChatGPT."
+        "release_notes": "Adds photo posts and photo carousels from attached images, an optional first comment, and a cover image for Instagram Reels and YouTube videos."
       }
     }
   }
