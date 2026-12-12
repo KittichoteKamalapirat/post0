@@ -88,6 +88,39 @@ export class InstagramProvider
         return 'Audio can only be added to a video Reel';
       }
     }
+    return this.checkFeedAspectRatio(firstPost, settings);
+  }
+
+  // Instagram refuses feed images outside 4:5 to 1.91:1 only when it
+  // publishes (error 36003), so check them while the post is still editable.
+  // Stories accept any shape. Unreadable images are left to the publish step.
+  async checkFeedAspectRatio(
+    media: ValidityMedia[],
+    settings: any
+  ): Promise<string | true> {
+    if (settings?.post_type === 'story') {
+      return true;
+    }
+    const dimensions = await Promise.all(
+      media.map((p) =>
+        (p?.path?.indexOf?.('mp4') ?? -1) > -1
+          ? { width: 0, height: 0 }
+          : this.getImageDimensions(p?.path).catch(() => ({
+              width: 0,
+              height: 0,
+            }))
+      )
+    );
+    const badShape = dimensions.findIndex(
+      ({ width, height }) =>
+        width > 0 &&
+        height > 0 &&
+        (width / height < 0.79 || width / height > 1.92)
+    );
+    if (badShape > -1) {
+      const { width, height } = dimensions[badShape];
+      return `Image ${badShape + 1} is ${width}x${height}, Instagram needs an aspect ratio between 4:5 (portrait) and 1.91:1 (landscape)`;
+    }
     return true;
   }
 
