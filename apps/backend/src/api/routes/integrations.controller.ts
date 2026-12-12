@@ -388,7 +388,8 @@ export class IntegrationsController {
   @Post('/function')
   async functionIntegration(
     @GetOrgFromRequest() org: Organization,
-    @Body() body: IntegrationFunctionDto
+    @Body() body: IntegrationFunctionDto,
+    retriedAfterRefresh = false
   ): Promise<any> {
     const getIntegration = await this._integrationService.getIntegrationById(
       org.id,
@@ -422,6 +423,12 @@ export class IntegrationsController {
 
         return load;
       } catch (err) {
+        console.error(
+          `Integration function ${body.name} failed for ${getIntegration.providerIdentifier} channel ${getIntegration.id}:`,
+          err instanceof Error ? err.message : err,
+          (err as any)?.json || ''
+        );
+
         // The platform will keep rejecting this channel until the user
         // re-connects it: mark it as needing a refresh instead of retrying.
         if (err instanceof Disconnect) {
@@ -432,7 +439,9 @@ export class IntegrationsController {
           return false;
         }
 
-        if (err instanceof RefreshToken) {
+        // Refresh once: a token that is still rejected right after a refresh
+        // needs the user to reconnect, not another loop of refreshes.
+        if (err instanceof RefreshToken && !retriedAfterRefresh) {
           const data = await this._refreshIntegrationService.refresh(
             getIntegration
           );
@@ -447,7 +456,7 @@ export class IntegrationsController {
             if (integrationProvider.refreshWait) {
               await timer(10000);
             }
-            return this.functionIntegration(org, body);
+            return this.functionIntegration(org, body, true);
           }
 
           return false;

@@ -536,6 +536,16 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       )
     ).json();
 
+    // An expired or revoked token: let the caller refresh it and try again
+    // instead of reporting a failed lookup.
+    if (response?.error?.code === 'access_token_invalid') {
+      throw new RefreshToken(
+        'tiktok-creator-info',
+        JSON.stringify(response),
+        '{}'
+      );
+    }
+
     // TikTok answers "this creator can't post right now" with an error code,
     // not a field, so report it as can_post=false instead of a failed lookup.
     if (TIKTOK_CANNOT_POST_NOW_CODES.includes(response?.error?.code)) {
