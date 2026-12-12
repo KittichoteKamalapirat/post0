@@ -74,7 +74,8 @@ const publicPinterestMediaParameterSchema = z
   .strict();
 
 /**
- * chatgpt: the reviewed ChatGPT app surface (keep its schema stable).
+ * chatgpt: the ChatGPT plugin surface. Its tools and schemas are what OpenAI
+ *   reviewed, so change them only together with a new plugin version.
  * public: the same tools for every other MCP client.
  */
 export type Post0ToolsVariant = 'chatgpt' | 'public';
