@@ -51,11 +51,11 @@ export default function Post0PricingPage() {
       <Post0SiteHeader />
 
       <section className="px-6 pb-16 pt-10 md:px-12">
-        <div className="mx-auto max-w-6xl">
-          <h1 className="max-w-3xl text-4xl font-bold leading-tight md:text-6xl">
+        <div className="mx-auto max-w-6xl text-center">
+          <h1 className="mx-auto max-w-3xl text-4xl font-bold leading-tight md:text-6xl">
             Post0 pricing
           </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-[#625f58]">
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[#625f58]">
             Post {POST0_FREE.videosPerMonth} videos a month to{' '}
             {joinWithAnd(POST0_CORE_PLATFORMS)} for free, on as many channels as
             you like. Post0 Pro is {POST0_PRO_PLANS[0].price} a month or{' '}
@@ -65,7 +65,7 @@ export default function Post0PricingPage() {
               : ' Pro launches with the Post0 iPhone app, which is coming soon to the App Store.'}
           </p>
 
-          <div className="mt-12 max-w-4xl">
+          <div className="mx-auto mt-12 max-w-4xl text-left">
             <Post0PricingCards
               prices={{
                 monthly: {
