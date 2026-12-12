@@ -88,7 +88,38 @@ export class InstagramProvider
         return 'Audio can only be added to a video Reel';
       }
     }
-    return true;
+    return this.feedImageShapeError(firstPost, settings);
+  }
+
+  // https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+  // Feed images outside 4:5 to 1.91:1 are refused at publish time (2207009)
+  private async feedImageShapeError(
+    media: ValidityMedia[],
+    settings: any
+  ): Promise<string | true> {
+    if (settings?.post_type === 'story') return true;
+    const shapes = await Promise.all(
+      media.map((item) =>
+        item.path.indexOf('mp4') > -1
+          ? undefined
+          : this.getImageDimensions(item.path)
+      )
+    );
+    const wrong = shapes.findIndex(
+      (shape) =>
+        !!shape?.width &&
+        !!shape?.height &&
+        (shape.width / shape.height < 0.8 || shape.width / shape.height > 1.91)
+    );
+    if (wrong === -1) return true;
+    const { width, height } = shapes[wrong]!;
+    const ratio =
+      width >= height
+        ? `${(width / height).toFixed(2)}:1`
+        : `1:${(height / width).toFixed(2)}`;
+    return `${
+      media.length > 1 ? `Image ${wrong + 1}` : 'The image'
+    } is ${width}x${height} (${ratio}). Instagram only accepts feed images from 4:5 (tall) to 1.91:1 (wide), so crop it first.`;
   }
 
   async refreshToken(refresh_token: string): Promise<AuthTokenDetails> {

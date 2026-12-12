@@ -350,6 +350,26 @@ describe('Post0McpToolsService', () => {
       expect(postsService.createPost).not.toHaveBeenCalled();
     });
 
+    it('refuses a draft whose media the channel will reject, but keeps drafts with unfinished settings', async () => {
+      const rejected = setup({ errors: 'Image 2 is 721x142 (5.08:1).' });
+      const tool = rejected.service.tools('chatgpt').createPost0PhotoPost as any;
+      const draft = tool.inputSchema.parse({
+        channelId: 'tt',
+        images,
+        type: 'draft',
+      });
+      await expect(tool.execute(draft, context)).rejects.toThrow(
+        'Image 2 is 721x142 (5.08:1).'
+      );
+      expect(rejected.postsService.createPost).not.toHaveBeenCalled();
+
+      const unfinished = setup({ valid: false, settingsError: 'Pick a privacy' });
+      const draftTool = unfinished.service.tools('chatgpt')
+        .createPost0PhotoPost as any;
+      await draftTool.execute(draft, context);
+      expect(unfinished.postsService.createPost).toHaveBeenCalled();
+    });
+
     it('checks the channel settings before downloading any image', async () => {
       const { service, fileIngestion } = setup();
       const tool = service.tools('public').createPost0PhotoPost as any;

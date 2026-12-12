@@ -741,7 +741,8 @@ export class Post0McpToolsService {
 
           // Same server-side checks as the dashboard and public API: the
           // channel's settings DTO, its media rules and the caption length.
-          // Like integrationSchedulePostTool, a Post0 draft can be incomplete
+          // A draft may have incomplete settings or text, but not media the
+          // platform will refuse: only other files can fix that
           const [validation] = await this.postsService.validatePosts(org, [
             {
               integration: { id: channel.id },
@@ -749,17 +750,17 @@ export class Post0McpToolsService {
               value: [{ content, image: images }],
             },
           ]);
+          if (validation.errors !== true) {
+            throw new BadRequestException(
+              `${validation.name}: ${validation.errors}`
+            );
+          }
           if (input.type !== 'draft') {
             if (!validation.valid) {
               throw new BadRequestException(
                 `${validation.name}: ${
                   validation.settingsError || 'Please fix your settings'
                 }`
-              );
-            }
-            if (validation.errors !== true) {
-              throw new BadRequestException(
-                `${validation.name}: ${validation.errors}`
               );
             }
             if (validation.tooLong) {

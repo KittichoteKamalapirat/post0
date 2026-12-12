@@ -43,28 +43,12 @@ export class InstagramStandaloneProvider
     return 2200;
   }
 
+  // Same Instagram media rules whichever login connected the account
   override async checkValidity(
-    [firstPost]: Array<ValidityMedia[]>,
+    posts: Array<ValidityMedia[]>,
     settings: any
   ): Promise<string | true> {
-    if (!firstPost?.length) {
-      return 'Should have at least one media';
-    }
-    if (this.assetBoolean(settings?.is_trial_reel)) {
-      if ((firstPost?.length ?? 0) > 1) {
-        return 'Trial Reels can only have one video';
-      }
-      const hasVideo = firstPost?.some(
-        (f) => (f?.path?.indexOf?.('mp4') ?? -1) > -1
-      );
-      if (!hasVideo) {
-        return 'Trial Reels must be a video';
-      }
-    }
-    if (firstPost?.some((f) => (f?.alt?.length ?? 0) > 1000)) {
-      return 'Instagram alt text can be up to 1000 characters';
-    }
-    return true;
+    return instagramProvider.checkValidity(posts, settings);
   }
 
   public override handleErrors(
