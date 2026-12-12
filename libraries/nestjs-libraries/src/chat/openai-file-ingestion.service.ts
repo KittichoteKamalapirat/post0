@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Readable } from 'stream';
+import { extname } from 'path';
 import { MediaService } from '@post0/nestjs-libraries/database/prisma/media/media.service';
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
@@ -24,6 +25,7 @@ const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const TYPE_SNIFF_BYTES = 4100;
 const PINTEREST_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const LIBRARY_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const UPLOAD_EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -100,6 +102,16 @@ export class OpenAiFileIngestionService {
         : 'The uploaded image is larger than 10 MB.';
     if (!(await isSafePublicHttpsUrl(file.download_url))) {
       throw new BadRequestException('The uploaded file URL is not safe.');
+    }
+    // Already in this workspace's media library (for example from the upload
+    // widget): use it as is, so it is neither copied nor removed below
+    const existing = await this.libraryMedia(
+      organizationId,
+      file.download_url,
+      kind
+    );
+    if (existing) {
+      return existing;
     }
     if (file.mime_type && !file.mime_type.startsWith(`${kind}/`)) {
       throw new BadRequestException(
@@ -190,6 +202,43 @@ export class OpenAiFileIngestionService {
     }
     await this.removeDirectUpload(organizationId, file.download_url);
     return media;
+  }
+
+  private async libraryMedia(
+    organizationId: string,
+    url: string,
+    kind: 'video' | 'image'
+  ) {
+    const prefix = this.storage.publicUrl?.('');
+    if (!prefix || !url.startsWith(prefix)) return null;
+    if (!keyBelongsToOrg(mediaKeyFromUrl(url), organizationId)) return null;
+    const media = await this.mediaService.getMediaByPath(organizationId, url);
+    if (!media) return null;
+
+    const extension = extname(new URL(url).pathname).toLowerCase();
+    if (
+      kind === 'video'
+        ? extension !== '.mp4'
+        : !LIBRARY_IMAGE_EXTENSIONS.has(extension)
+    ) {
+      throw new BadRequestException(
+        kind === 'video'
+          ? 'Only MP4 video uploads are supported.'
+          : 'Only JPEG, PNG, or WebP images are supported.'
+      );
+    }
+    const status = this.mediaService.toUploadStatus(media);
+    if (status.status === 'processing') {
+      throw new BadRequestException(
+        'This file is still being prepared. Try again in about 10 seconds.'
+      );
+    }
+    if (status.status !== 'ready') {
+      throw new BadRequestException(
+        status.error || 'This file could not be prepared for publishing.'
+      );
+    }
+    return { id: media.id, name: media.name, path: media.path };
   }
 
   // A file sent through createUploadUrl has now been copied into the media

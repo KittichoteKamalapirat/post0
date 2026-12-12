@@ -136,11 +136,24 @@ export const startMcp = async (app: INestApplication) => {
     protocolVersion: '2026-07-28',
     tools: mcpTools.tools('chatgpt'),
   });
+  // The public URL also gets the upload widget, so a client that shows MCP
+  // Apps can take images and videos from the user's device; the paths it
+  // returns go into the post tools as download_url
   const publicServer = new MCPServer({
     name: 'Post0',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
-    tools: mcpTools.tools('public'),
+    instructions:
+      'Post0 schedules social media posts. Images or videos the user attaches in the chat cannot be passed to Post0 tools: call uploadWidgetTool, ask the user to drop the same files into the upload box, then use the returned paths as download_url. Create posts as drafts unless the user asks to schedule or publish.',
+    tools: {
+      ...mcpTools.tools('public'),
+      uploadWidgetTool: tools.uploadWidgetTool,
+      uploadWidgetTicketTool: tools.uploadWidgetTicketTool,
+      uploadWidgetStatusTool: tools.uploadWidgetStatusTool,
+    },
+    appResources: {
+      [UPLOAD_WIDGET_URI]: appResources[UPLOAD_WIDGET_URI],
+    },
   });
 
   /**
