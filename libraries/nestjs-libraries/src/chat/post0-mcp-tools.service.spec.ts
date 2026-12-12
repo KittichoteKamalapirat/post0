@@ -3,13 +3,14 @@ import { Post0McpToolsService } from './post0-mcp-tools.service';
 describe('Post0McpToolsService', () => {
   const tools = new Post0McpToolsService(null!, null!, null!, null!).tools();
 
-  it('exposes the profile tool, existing tools, and Pinterest image publishing', () => {
+  it('exposes the profile tool, existing tools, photo posts and Pinterest image publishing', () => {
     expect(Object.keys(tools)).toEqual([
       'getPost0Profile',
       'listPost0Channels',
       'inspectPost0Channel',
       'createPost0VideoPost',
       'createPost0PinterestPin',
+      'createPost0PhotoPost',
     ]);
   });
 
@@ -39,7 +40,7 @@ describe('Post0McpToolsService', () => {
     });
     const file = jsonSchema.properties.file;
 
-    expect(tool.mcp._meta['openai/fileParams']).toEqual(['file']);
+    expect(tool.mcp._meta['openai/fileParams']).toEqual(['file', 'coverFile']);
     expect(Object.keys(file.properties)).toEqual([
       'download_url',
       'file_id',
@@ -48,10 +49,32 @@ describe('Post0McpToolsService', () => {
     ]);
     expect(file.required).toEqual(['download_url', 'file_id']);
     expect(file.additionalProperties).toBe(false);
+    expect(jsonSchema.properties.coverFile.required).toEqual([
+      'download_url',
+      'file_id',
+    ]);
     expect(tool.mcp.annotations.destructiveHint).toBe(true);
   });
 
-  it('gives non-ChatGPT clients the same tools plus uploads, with a described video link', () => {
+  it('declares the photo post images as an array of OpenAI files', () => {
+    const tool = tools.createPost0PhotoPost as any;
+    const images = tool.inputSchema['~standard'].jsonSchema.input({
+      target: 'draft-07',
+    }).properties.images;
+
+    expect(tool.mcp._meta['openai/fileParams']).toEqual(['images']);
+    expect(images.type).toBe('array');
+    expect(Object.keys(images.items.properties)).toEqual([
+      'download_url',
+      'file_id',
+      'mime_type',
+      'file_name',
+    ]);
+    expect(images.items.required).toEqual(['download_url', 'file_id']);
+    expect(images.items.additionalProperties).toBe(false);
+  });
+
+  it('gives non-ChatGPT clients the same tools with a described video link', () => {
     const publicTools = new Post0McpToolsService(
       null!,
       null!,
@@ -61,7 +84,6 @@ describe('Post0McpToolsService', () => {
     expect(Object.keys(publicTools)).toEqual([
       ...Object.keys(tools),
       'createPost0UploadUrl',
-      'createPost0PhotoPost',
     ]);
 
     const file = (publicTools.createPost0VideoPost as any).inputSchema[
@@ -141,6 +163,74 @@ describe('Post0McpToolsService', () => {
     ).toThrow('settings.__type is managed by Post0');
   });
 
+  describe('createPost0VideoPost execute', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1' } } },
+      requestContext: new Map<string, string>(),
+    };
+    const file = {
+      download_url: 'https://files.openai.com/video.mp4',
+      file_id: 'file',
+    };
+    const setup = (channel: Record<string, unknown> | null) => {
+      const integrationService = {
+        getIntegrationById: jest.fn().mockResolvedValue(channel),
+      };
+      const postsService = {
+        createPost: jest
+          .fn()
+          .mockResolvedValue([{ postId: 'post-1', integration: 'channel-1' }]),
+      };
+      const fileIngestion = {
+        ingestVideo: jest
+          .fn()
+          .mockResolvedValue({ id: 'media-1', path: '/v.mp4', name: 'v.mp4' }),
+      };
+      const tool = new Post0McpToolsService(
+        integrationService as any,
+        null!,
+        postsService as any,
+        fileIngestion as any
+      ).tools().createPost0VideoPost as any;
+      return { tool, postsService, fileIngestion };
+    };
+    const youtube = {
+      id: 'channel-1',
+      providerIdentifier: 'youtube',
+      disabled: false,
+      deletedAt: null,
+    };
+
+    it('accepts nested YouTube settings such as tags', async () => {
+      const { tool, postsService } = setup(youtube);
+      await tool.execute(
+        {
+          channelId: 'channel-1',
+          file,
+          title: 'My video',
+          type: 'now',
+          settings: { type: 'public', tags: [{ value: 'a', label: 'a' }] },
+        },
+        context
+      );
+      expect(postsService.createPost).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects a deleted channel before downloading anything', async () => {
+      const { tool, fileIngestion } = setup({
+        ...youtube,
+        deletedAt: new Date(),
+      });
+      await expect(
+        tool.execute(
+          { channelId: 'channel-1', file, title: 'My video', type: 'now' },
+          context
+        )
+      ).rejects.toThrow('Post0 channel not found.');
+      expect(fileIngestion.ingestVideo).not.toHaveBeenCalled();
+    });
+  });
+
   describe('public photo posts and uploads', () => {
     const channel = {
       id: 'tt',
@@ -200,9 +290,12 @@ describe('Post0McpToolsService', () => {
       file_id: `${i}.jpg`,
     }));
 
-    it('only adds the upload and photo tools to the public variant', () => {
+    it('only adds the upload link tool to the public variant', () => {
       const { service } = setup();
       expect(Object.keys(service.tools('chatgpt'))).not.toContain(
+        'createPost0UploadUrl'
+      );
+      expect(Object.keys(service.tools('chatgpt'))).toContain(
         'createPost0PhotoPost'
       );
       expect(Object.keys(service.tools('public'))).toEqual(
@@ -257,6 +350,25 @@ describe('Post0McpToolsService', () => {
       expect(postsService.createPost).not.toHaveBeenCalled();
     });
 
+    it('saves a draft the channel rules reject, with a warning', async () => {
+      const { service, postsService } = setup({
+        name: 'Amy Jones',
+        errors: 'Image 2 is 721x142',
+      });
+      const tool = service.tools('chatgpt').createPost0PhotoPost as any;
+      const result = await tool.execute(
+        tool.inputSchema.parse({
+          channelId: 'tt',
+          images,
+          type: 'draft',
+          settings: tiktokUpload,
+        }),
+        context
+      );
+      expect(postsService.createPost).toHaveBeenCalled();
+      expect(result.warning).toBe('Amy Jones: Image 2 is 721x142');
+    });
+
     it('checks the channel settings before downloading any image', async () => {
       const { service, fileIngestion } = setup();
       const tool = service.tools('public').createPost0PhotoPost as any;
@@ -300,6 +412,121 @@ describe('Post0McpToolsService', () => {
       expect(() =>
         tool.inputSchema.parse({ mimeType: 'image/gif', size: 1000 })
       ).toThrow();
+    });
+  });
+
+  describe('public video posts: first comment and cover', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1' } } },
+      requestContext: new Map<string, string>(),
+    };
+    const file = {
+      download_url: 'https://example.com/video.mp4',
+      file_id: 'video.mp4',
+    };
+    const setup = (providerIdentifier: string) => {
+      const integrationService = {
+        getIntegrationById: jest.fn().mockResolvedValue({
+          id: 'channel-1',
+          providerIdentifier,
+          disabled: false,
+          deletedAt: null,
+        }),
+      };
+      const postsService = {
+        createPost: jest
+          .fn()
+          .mockResolvedValue([{ postId: 'post-1', integration: 'channel-1' }]),
+      };
+      const fileIngestion = {
+        ingestVideo: jest.fn().mockResolvedValue({
+          id: 'media-1',
+          path: 'https://media.example.com/v.mp4',
+          name: 'v.mp4',
+        }),
+        ingestImage: jest.fn().mockResolvedValue({
+          id: 'cover-1',
+          path: 'https://media.example.com/cover.jpg',
+          name: 'cover.jpg',
+        }),
+      };
+      const tool = new Post0McpToolsService(
+        integrationService as any,
+        null!,
+        postsService as any,
+        fileIngestion as any
+      ).tools('public').createPost0VideoPost as any;
+      return { tool, postsService, fileIngestion };
+    };
+
+    it('posts a Trial Reel with collaborators, a cover and a first comment', async () => {
+      const { tool, postsService } = setup('instagram-standalone');
+      await tool.execute(
+        tool.inputSchema.parse({
+          channelId: 'channel-1',
+          file,
+          title: 'My video',
+          type: 'now',
+          settings: {
+            post_type: 'post',
+            is_trial_reel: true,
+            graduation_strategy: 'SS_PERFORMANCE',
+            collaborators: [{ label: 'friend' }],
+          },
+          firstComment: 'Recipe in bio',
+          coverFile: {
+            download_url: 'https://example.com/cover.jpg',
+            file_id: 'cover.jpg',
+          },
+        }),
+        context
+      );
+
+      const [, body] = postsService.createPost.mock.calls[0];
+      expect(body.posts[0].settings).toMatchObject({
+        __type: 'instagram-standalone',
+        is_trial_reel: true,
+        collaborators: [{ label: 'friend' }],
+      });
+      expect(body.posts[0].value).toHaveLength(2);
+      expect(body.posts[0].value[0].image).toEqual([
+        {
+          id: 'media-1',
+          path: 'https://media.example.com/v.mp4',
+          thumbnail: 'https://media.example.com/cover.jpg',
+        },
+      ]);
+      expect(body.posts[0].value[1]).toMatchObject({
+        content: '<p>Recipe in bio</p>',
+        image: [],
+      });
+    });
+
+    it('refuses a first comment on a channel that cannot comment, before downloading', async () => {
+      const { tool, postsService, fileIngestion } = setup('youtube');
+      await expect(
+        tool.execute(
+          tool.inputSchema.parse({
+            channelId: 'channel-1',
+            file,
+            title: 'My video',
+            type: 'now',
+            settings: { type: 'public' },
+            firstComment: 'Hello',
+          }),
+          context
+        )
+      ).rejects.toThrow('This channel does not support a first comment.');
+      expect(fileIngestion.ingestVideo).not.toHaveBeenCalled();
+      expect(postsService.createPost).not.toHaveBeenCalled();
+    });
+
+    it('offers the first comment and cover on the ChatGPT schema too', () => {
+      const properties = (tools.createPost0VideoPost as any).inputSchema[
+        '~standard'
+      ].jsonSchema.input({ target: 'draft-07' }).properties;
+      expect(properties.firstComment.maxLength).toBe(2200);
+      expect(properties.coverFile.required).toEqual(['download_url', 'file_id']);
     });
   });
 });

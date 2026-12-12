@@ -1,6 +1,5 @@
 'use client';
 
-import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
   forwardRef,
@@ -8,27 +7,24 @@ import React, {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useState,
 } from 'react';
 import { useForm, useWatch, FormProvider } from 'react-hook-form';
 import { IsOptional } from 'class-validator';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { GeneralPreviewComponent } from '@post0/frontend/components/launches/general.preview.component';
+import { capitalize } from 'lodash';
 import { IntegrationContext } from '@post0/frontend/components/launches/helpers/use.integration';
-import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { InternalChannels } from '@post0/frontend/components/launches/internal.channels';
 import { createPortal } from 'react-dom';
-import clsx from 'clsx';
-import SafeImage from '@post0/react/helpers/safe.image';
 import type { FollowUpCapability } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 import {
   normalizeFollowUpCapability,
   projectFollowUpValues,
 } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
-import { useMediaSettingsValues } from '@post0/frontend/components/new-launch/media.settings.section';
 
 class Empty {
   @IsOptional()
@@ -42,6 +38,60 @@ interface CharacterCondition {
   format: 'no-pictures' | 'with-pictures';
   type: 'post' | 'comment';
   maximumCharacters: number;
+}
+
+/**
+ * How a channel will show one media item: in full, cropped in the feed,
+ * with bars around it, as a different format (info), or rejected.
+ * `frame` is the aspect ratio (width / height) of what the feed shows.
+ */
+export interface MediaFit {
+  status: 'fits' | 'cropped' | 'bars' | 'info' | 'rejected';
+  message: string;
+  frame?: number;
+}
+
+// One media item of a post as the composer knows it. Sizes arrive once the
+// browser has read the file.
+export interface MediaInfo {
+  video: boolean;
+  width?: number;
+  height?: number;
+  duration?: number;
+}
+
+// What a channel will publish, in plain words: the format it picks from the
+// media and settings, and where the shared caption ends up. `formats` lists
+// the formats the person can switch between, with the settings each sets.
+export interface ChannelBrief {
+  format: string;
+  caption: string;
+  // the format publishes no caption, like a Story
+  captionHidden?: boolean;
+  formats?: Array<{
+    label: string;
+    settings: Record<string, any>;
+    active: boolean;
+  }>;
+}
+
+export interface ChannelAbout {
+  text: string;
+  // the kinds of posts it takes, like Video or Images
+  kinds: string[];
+}
+
+export type DescribeChannel = (input: {
+  settings: Record<string, any>;
+  media: MediaInfo[];
+}) => ChannelBrief;
+
+export interface MediaFitInput {
+  width: number;
+  height: number;
+  video: boolean;
+  // seconds, only known for videos
+  duration?: number;
 }
 
 export const withProvider = function <T extends object>(params: {
@@ -64,6 +114,16 @@ export const withProvider = function <T extends object>(params: {
     settings: any,
     additionalSettings: any
   ) => Promise<string | true>;
+  // Post0: how this channel displays a media item, shown in the media viewer.
+  // `total` is the number of media items in the post.
+  mediaFit?: (media: MediaFitInput, total: number, settings: any) => MediaFit;
+  describe?: DescribeChannel;
+  // Post0: what the platform posts, shown on its Connect card
+  about?: ChannelAbout;
+  // Post0: what a setting that is still missing is called in the composer,
+  // like { privacy_level: 'an audience' }. Settings that share a name are
+  // counted once. A setting with no name is its field name in words.
+  fieldLabels?: Record<string, string>;
 }) {
   const {
     postComment,
@@ -76,17 +136,14 @@ export const withProvider = function <T extends object>(params: {
   const comments = normalizeFollowUpCapability(params.comments);
 
   const Wrapped = forwardRef((props: { id: string }, ref) => {
-    const t = useT();
     const fetch = useFetch();
     const {
       current,
       selectedIntegration,
-      setCurrent,
       internal,
       global,
       date,
       isGlobal,
-      tab,
       setTotalChars,
       justCurrent,
       allIntegrations,
@@ -96,21 +153,21 @@ export const withProvider = function <T extends object>(params: {
       dummy,
       setChars,
       setComments,
-      setHide,
+      setChannelState,
+      setOpenChannel,
     } = useLaunchStore(
       useShallow((state) => ({
         date: state.channelDates[props.id] || state.date,
-        tab: state.tab,
         global: state.global,
         dummy: state.dummy,
         internal: state.internal.find((p) => p.integration.id === props.id),
         integrations: state.selectedIntegrations,
-        setHide: state.setHide,
         allIntegrations: state.integrations,
+        setChannelState: state.setChannelState,
+        setOpenChannel: state.setOpenChannel,
         justCurrent: state.current,
         current: state.current === props.id,
         isGlobal: state.current === 'global',
-        setCurrent: state.setCurrent,
         setComments: state.setComments,
         setTotalChars: state.setTotalChars,
         setPostComment: state.setPostComment,
@@ -162,9 +219,13 @@ export const withProvider = function <T extends object>(params: {
       }
     }, [justCurrent, current, isGlobal, setTotalChars]);
 
-    const hasMediaSettings = useMediaSettingsValues().some(
-      (p) => p.media?.length
-    );
+    // the composer renders a place for each channel's settings, in its row
+    const [settingsTarget, setSettingsTarget] = useState<Element | null>(null);
+    useEffect(() => {
+      setSettingsTarget(
+        document.getElementById(`channel-settings-${props.id}`)
+      );
+    });
 
     const getInternalPlugs = useCallback(async () => {
       return (
@@ -173,7 +234,7 @@ export const withProvider = function <T extends object>(params: {
         )
       ).json();
     }, [selectedIntegration.integration.identifier]);
-    const { data, isLoading } = useSWR(
+    const { data } = useSWR(
       `internal-${selectedIntegration.integration.identifier}`,
       getInternalPlugs,
       {
@@ -203,11 +264,33 @@ export const withProvider = function <T extends object>(params: {
       reValidateMode: 'onChange',
     });
 
+    const values = useWatch({ control: form.control });
+
+    // the composer shows each channel's format and what it still needs
+    // without marking the form's fields as wrong
+    useEffect(() => {
+      let active = true;
+      const settings = { ...values };
+      const check = dto
+        ? classValidatorResolver(dto)(settings, undefined, {
+            fields: {},
+            shouldUseNativeValidation: false,
+          })
+        : Promise.resolve({ errors: {} });
+      check.then(({ errors }) => {
+        if (active) {
+          setChannelState(props.id, {
+            settings,
+            missing: Object.keys(errors || {}),
+          });
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }, [values]);
+
     // the post settings can turn inline images on, like an X article
-    const values = useWatch({
-      control: form.control,
-      disabled: typeof params.inlineImages !== 'function',
-    });
     const inlineImages =
       typeof params.inlineImages === 'function'
         ? params.inlineImages(values)
@@ -217,6 +300,13 @@ export const withProvider = function <T extends object>(params: {
         setInlineImages(inlineImages);
       }
     }, [current, inlineImages]);
+
+    const showRow = () => {
+      setOpenChannel(props.id);
+      document
+        .getElementById(`channel-row-${props.id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
 
     useImperativeHandle(
       ref,
@@ -271,13 +361,18 @@ export const withProvider = function <T extends object>(params: {
         // a save that failed on this channel brings it into view, with its
         // settings showing what is wrong
         fix: () => {
-          setCurrent(props.id);
-          setHide(true);
+          showRow();
           form.trigger();
         },
-        preview: () => {
-          setCurrent(props.id);
-          setHide(true);
+        preview: showRow,
+        // the composer switches a channel's format from outside its form
+        setSettings: (settings: Record<string, any>) => {
+          for (const [name, value] of Object.entries(settings)) {
+            form.setValue(name, value, {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
+          }
         },
       }),
       [providerValue]
@@ -297,99 +392,17 @@ export const withProvider = function <T extends object>(params: {
         }}
       >
         <FormProvider {...form}>
-          <div
-            className={clsx(
-              'border border-borderPreview rounded-[12px] shadow-previewShadow',
-              !current && 'hidden'
+          {!!settingsTarget &&
+            (SettingsComponent || !!data?.internalPlugs?.length) &&
+            createPortal(
+              <div data-id={props.id} className="flex flex-col">
+                {SettingsComponent && <SettingsComponent />}
+                {!!data?.internalPlugs?.length && !dummy && (
+                  <InternalChannels plugs={data?.internalPlugs} />
+                )}
+              </div>,
+              settingsTarget
             )}
-          >
-            {current &&
-              (tab === 0 ||
-                (!SettingsComponent && !data?.internalPlugs?.length)) &&
-              !value?.[0]?.content?.length && (
-                <div>
-                  {t(
-                    'start_writing_your_post',
-                    'Start writing your post for a preview'
-                  )}
-                </div>
-              )}
-            {current &&
-              (tab === 0 ||
-                (!SettingsComponent && !data?.internalPlugs?.length)) &&
-              !!value?.[0]?.content?.length &&
-              (CustomPreviewComponent ? (
-                <CustomPreviewComponent
-                  maximumCharacters={
-                    typeof maximumCharacters === 'number'
-                      ? maximumCharacters
-                      : maximumCharacters(
-                          JSON.parse(
-                            selectedIntegration.integration
-                              .additionalSettings || '[]'
-                          )
-                        )
-                  }
-                />
-              ) : (
-                <GeneralPreviewComponent
-                  maximumCharacters={
-                    typeof maximumCharacters === 'number'
-                      ? maximumCharacters
-                      : maximumCharacters(
-                          JSON.parse(
-                            selectedIntegration.integration
-                              .additionalSettings || '[]'
-                          )
-                        )
-                  }
-                />
-              ))}
-            {(SettingsComponent || !!data?.internalPlugs?.length) &&
-              createPortal(
-                <div data-id={props.id} className={isGlobal ? 'bg-newSettings pb-[12px] px-[12px] mobile:bg-transparent mobile:px-[16px]' : 'hidden bg-newSettings px-[12px] pb-[12px] mobile:bg-transparent mobile:px-[16px]'}>
-                  {isGlobal && (
-                    <style>{`#wrapper-settings {display: flex !important} #social-empty {display: block !important;}`}</style>
-                  )}
-                  {isGlobal && (
-                    <div className="flex py-[20px] items-center gap-[15px]">
-                      <div className="relative">
-                        <SafeImage
-                          alt={selectedIntegration?.integration.name!}
-                          width={42}
-                          height={42}
-                          className="min-w-[42px] min-h-[42px] w-[42px] h-[42px] rounded-full"
-                          src={selectedIntegration?.integration.picture}
-                        />
-                        <PlatformIcon
-                          identifier={selectedIntegration?.integration.identifier!}
-                          size={20}
-                          className="absolute -bottom-[4px] -end-[8px]"
-                          tileClassName="rounded-[6px] border border-fifth"
-                        />
-                      </div>
-                      <div className="text-[20px]">
-                        {selectedIntegration?.integration.name}
-                      </div>
-                    </div>
-                  )}
-                  <SettingsComponent />
-                  {!!data?.internalPlugs?.length && !dummy && (
-                    <InternalChannels plugs={data?.internalPlugs} />
-                  )}
-                </div>,
-                document.querySelector('#social-settings') ||
-                  document.createElement('div')
-              )}
-            {current &&
-              !SettingsComponent &&
-              !hasMediaSettings &&
-              createPortal(
-                <style>{`#wrapper-settings {display: none !important;} #social-empty {display: block !important;}`}</style>,
-                document.querySelector('#social-settings') ||
-                  document.createElement('div')
-              )}
-          </div>
         </FormProvider>
       </IntegrationContext.Provider>
     );
@@ -405,9 +418,32 @@ export const withProvider = function <T extends object>(params: {
     postComment,
     comments,
     maximumCharacters,
+    mediaFit: params.mediaFit,
+    describe: params.describe,
+    about: params.about,
+    fieldLabels: params.fieldLabels,
   };
 
   return Wrapped;
+};
+
+// how a platform spells its name, from its channel's identifier
+// ("instagram-standalone" is Instagram). Where the backend's provider list is
+// at hand, its `name` is the one to show; this is the fallback everywhere else.
+const PLATFORM_NAMES: Record<string, string> = {
+  tiktok: 'TikTok',
+  'tiktok-business': 'TikTok Business',
+  youtube: 'YouTube',
+  linkedin: 'LinkedIn',
+  gmb: 'Google Business',
+};
+export const platformName = (identifier: string) => {
+  const platform = identifier.split('-')[0];
+  return (
+    PLATFORM_NAMES[identifier] ||
+    PLATFORM_NAMES[platform] ||
+    capitalize(platform)
+  );
 };
 
 /** Pulls the settings metadata off a withProvider-wrapped component. */
@@ -420,6 +456,14 @@ export const getProviderSettingsMeta = (component: unknown) => {
         postComment: PostComment;
         comments: FollowUpCapability;
         maximumCharacters?: number | ((settings: any) => number);
+        mediaFit?: (
+          media: MediaFitInput,
+          total: number,
+          settings: any
+        ) => MediaFit;
+        describe?: DescribeChannel;
+        about?: ChannelAbout;
+        fieldLabels?: Record<string, string>;
       }
     | undefined;
 };

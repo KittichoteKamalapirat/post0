@@ -1,6 +1,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
+import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
+import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import {
+  pillOutlineClassName,
+  pillPrimaryClassName,
+} from '@post0/frontend/components/design/primitives';
 
 const navLinks = [
   { href: '/guides', label: 'Guides' },
@@ -10,8 +17,20 @@ const navLinks = [
   { href: '/faq', label: 'FAQ' },
 ];
 
+// One button shape for the whole site, the same pill as the sign-in pages.
+const siteButton = 'inline-flex h-[46px] px-6 text-sm';
+export const post0PrimaryButton = `${siteButton} ${pillPrimaryClassName}`;
+export const post0SecondaryButton = `${siteButton} ${pillOutlineClassName}`;
+
+// Phones also get the pages that only the footer links to on desktop.
+const phoneMenuLinks = [
+  ...navLinks,
+  { href: '/tools', label: 'Free tools' },
+  { href: '/mcp', label: 'MCP' },
+];
+
 export const Post0SiteHeader = () => (
-  <header className="px-6 py-5 md:px-12">
+  <header className="relative px-6 py-5 md:px-12">
     <nav className="mx-auto flex max-w-6xl items-center justify-between">
       <Link href="/" className="flex items-center gap-2">
         <Image
@@ -31,68 +50,173 @@ export const Post0SiteHeader = () => (
           </Link>
         ))}
       </div>
-      <Link
-        href="/auth/login"
-        className="rounded-[6px] bg-[#151515] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-      >
-        Sign in
-      </Link>
+      <div className="flex items-center gap-2">
+        <Link
+          href="/auth/login"
+          className={`inline-flex h-10 px-5 text-sm ${pillPrimaryClassName}`}
+        >
+          Sign in
+        </Link>
+        {/* A native <details> menu: works in this server component with no JS */}
+        <details className="group md:hidden">
+          <summary
+            aria-label="Menu"
+            className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full border border-[#e5dfd5] bg-white [&::-webkit-details-marker]:hidden"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path className="group-open:hidden" d="M4 7h16M4 12h16M4 17h16" />
+              <path className="hidden group-open:block" d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </summary>
+          <div className="absolute inset-x-4 top-[72px] z-50 rounded-[16px] border border-[#e5dfd5] bg-white p-2 shadow-[0_12px_32px_rgba(21,21,21,0.12)]">
+            {phoneMenuLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="flex h-12 items-center rounded-[10px] px-4 text-base font-medium hover:bg-[#f4f1ea]"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        </details>
+      </div>
     </nav>
   </header>
 );
 
+// A mailto link for the support address, for pages that print it as text.
+export const Post0EmailLink = ({ className }: { className?: string }) => (
+  <a href={`mailto:${POST0_SITE.email}`} className={className}>
+    {POST0_SITE.email}
+  </a>
+);
+
+// A card that links to one page of the site, with a small type label.
+export const Post0LinkCard = ({
+  href,
+  label,
+  title,
+  description,
+}: {
+  href: string;
+  label: string;
+  title: string;
+  description?: string;
+}) => (
+  <Link
+    href={href}
+    className="block rounded-[8px] border border-[#e5dfd5] bg-white p-5 hover:border-[#151515]"
+  >
+    <p className="text-xs font-semibold uppercase text-[#78716c]">{label}</p>
+    <p className="mt-1 font-semibold leading-6">{title}</p>
+    {description && (
+      <p className="mt-2 leading-7 text-[#625f58]">{description}</p>
+    )}
+  </Link>
+);
+
+// Footer columns, Post Bridge style: every public section of the site, so
+// visitors and crawlers reach the tools, comparisons and guides from any page.
+const footerColumns = [
+  {
+    title: 'Product',
+    links: [
+      { href: '/pricing', label: 'Pricing' },
+      { href: '/faq', label: 'FAQ' },
+      { href: '/mcp', label: 'MCP for AI assistants' },
+      { href: '/auth/login', label: 'Sign in' },
+    ],
+  },
+  {
+    title: 'Free tools',
+    links: POST0_TOOLS.map((tool) => ({
+      href: `/tools/${tool.slug}`,
+      label: tool.title,
+    })),
+  },
+  {
+    title: 'Compare',
+    links: POST0_COMPARISONS.map((item) => ({
+      href: `/compare/${item.slug}`,
+      label: `Post0 vs ${item.name}`,
+    })),
+  },
+  {
+    title: 'Guides',
+    links: [
+      ...POST0_GUIDES.map((guide) => ({
+        href: `/guides/${guide.slug}`,
+        label: guide.title,
+      })),
+      { href: '/cross-post', label: 'Cross-post guides' },
+      { href: '/blog', label: 'Blog' },
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      { href: '/privacy', label: 'Privacy' },
+      { href: '/terms', label: 'Terms' },
+      // The studio that makes Post0 and its other apps.
+      { href: 'https://www.theacorn.studio', label: 'The Acorn Studio' },
+    ],
+  },
+];
+
+// Phones get 44px rows; long titles wrap inside their row.
+const footerLinkClassName =
+  'flex min-h-11 items-center py-2 leading-5 hover:text-[#151515] md:min-h-0 md:py-0';
+
 export const Post0SiteFooter = () => (
-  <footer className="border-t border-[#e5dfd5] bg-white px-6 py-8 md:px-12">
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 text-sm text-[#625f58] md:flex-row md:items-center md:justify-between">
-      <div className="flex items-center gap-2">
-        <Image
-          src="/post0/logo.svg"
-          alt="Post0 logo"
-          width={24}
-          height={24}
-          className="h-6 w-6"
-        />
-        <span>
-          Post0 is operated by {POST0_SITE.operator}, {POST0_SITE.operatorLocation}, as part of{' '}
-          <a href="https://www.theacorn.studio" className="underline hover:text-[#151515]">
-            The Acorn Studio
-          </a>
-          .
-        </span>
+  <footer className="border-t border-[#e5dfd5] bg-white px-6 pb-10 pt-14 md:px-12">
+    <div className="mx-auto grid max-w-6xl gap-10 text-sm text-[#625f58] lg:grid-cols-[1.1fr_3fr]">
+      <div className="max-w-xs">
+        <Link href="/" className="flex items-center gap-2 text-[#151515]">
+          <Image
+            src="/post0/logo.svg"
+            alt="Post0 logo"
+            width={28}
+            height={28}
+            className="h-7 w-7"
+          />
+          <span className="text-base font-semibold">{POST0_SITE.name}</span>
+        </Link>
+        <p className="mt-4 leading-6">{POST0_SITE.tagline}</p>
+        <Post0EmailLink className="mt-3 inline-flex min-h-11 items-center font-medium text-[#151515] underline underline-offset-4 md:min-h-0" />
       </div>
-      <div className="flex flex-wrap gap-5">
-        <Link href="/guides" className="hover:text-[#151515]">
-          Guides
-        </Link>
-        <Link href="/blog" className="hover:text-[#151515]">
-          Blog
-        </Link>
-        <Link href="/compare" className="hover:text-[#151515]">
-          Compare
-        </Link>
-        <Link href="/tools/video-spec-checker" className="hover:text-[#151515]">
-          Video spec checker
-        </Link>
-        <Link href="/pricing" className="hover:text-[#151515]">
-          Pricing
-        </Link>
-        <Link href="/faq" className="hover:text-[#151515]">
-          FAQ
-        </Link>
-        <Link href="/mcp" className="hover:text-[#151515]">
-          MCP
-        </Link>
-        <Link href="/privacy" className="hover:text-[#151515]">
-          Privacy
-        </Link>
-        <Link href="/terms" className="hover:text-[#151515]">
-          Terms
-        </Link>
-        <a href={`mailto:${POST0_SITE.email}`} className="hover:text-[#151515]">
-          {POST0_SITE.email}
-        </a>
+      {/* Two columns on phones, all five side by side from md up */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-5">
+        {footerColumns.map((column) => (
+          <div key={column.title} className="min-w-0">
+            <p className="text-xs font-semibold uppercase text-[#78716c]">
+              {column.title}
+            </p>
+            <ul className="mt-3 md:space-y-3">
+              {column.links.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className={footerLinkClassName}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </div>
+    <p className="mx-auto mt-12 max-w-6xl border-t border-[#e5dfd5] pt-6 text-xs leading-5 text-[#78716c]">
+      Post0 is operated by {POST0_SITE.operator}, {POST0_SITE.operatorLocation}.
+    </p>
   </footer>
 );
 

@@ -64,7 +64,7 @@ export class InstagramStandaloneProvider
     if (firstPost?.some((f) => (f?.alt?.length ?? 0) > 1000)) {
       return 'Instagram alt text can be up to 1000 characters';
     }
-    return true;
+    return instagramProvider.checkFeedAspectRatio(firstPost, settings);
   }
 
   public override handleErrors(
@@ -103,6 +103,20 @@ export class InstagramStandaloneProvider
       accessToken: access_token,
       refreshToken: access_token,
       expiresIn: dayjs().add(58, 'days').unix() - dayjs().unix(),
+      picture: profile_picture_url || '',
+      username,
+    };
+  }
+
+  async channelInformation(accessToken: string) {
+    const { name, username, profile_picture_url } = await (
+      await fetch(
+        `https://graph.instagram.com/${META_GRAPH_API_VERSION}/me?fields=username,name,profile_picture_url&access_token=${accessToken}`
+      )
+    ).json();
+
+    return {
+      name: name || username,
       picture: profile_picture_url || '',
       username,
     };

@@ -11,6 +11,10 @@ enum ComposerValidationIssue: Error, Equatable {
     case tiktokPrivacyRequired
     case tiktokCommercialIdentityRequired
     case tiktokBrandedContentCannotBePrivate
+    case pinterestBoardRequired
+    case titleTooLong(provider: Provider, maximum: Int)
+    case firstCommentTooLong(provider: Provider, maximum: Int)
+    case instagramTooManyCollaborators(maximum: Int)
 
     var message: String {
         switch self {
@@ -23,7 +27,7 @@ enum ComposerValidationIssue: Error, Equatable {
         case .unavailableDestination:
             "Reconnect unavailable accounts before publishing."
         case .youtubeTitleInvalid:
-            "The first nonempty line must be a YouTube title of 2 to 100 characters."
+            "Add a YouTube title of 2 to 100 characters."
         case .postTextTooLong(let provider, let maximum):
             "\(provider.displayName) allows up to \(maximum) characters."
         case .videoTooLong(let provider, let maximumSeconds):
@@ -33,7 +37,15 @@ enum ComposerValidationIssue: Error, Equatable {
         case .tiktokCommercialIdentityRequired:
             "Choose Your brand, Branded content, or both for commercial content."
         case .tiktokBrandedContentCannotBePrivate:
-            "TikTok branded content cannot use Self only visibility."
+            "Branded content can\u{2019}t be visible to Only me. Choose another audience."
+        case .pinterestBoardRequired:
+            "Choose a board for each Pinterest account."
+        case .titleTooLong(let provider, let maximum):
+            "\(provider.displayName) titles can be up to \(maximum) characters."
+        case .firstCommentTooLong(let provider, let maximum):
+            "\(provider.displayName) comments can be up to \(maximum) characters."
+        case .instagramTooManyCollaborators(let maximum):
+            "Invite up to \(maximum) Instagram collaborators."
         }
     }
 }
@@ -53,8 +65,20 @@ struct ComposerFormState: Equatable {
     var text = ""
     var selectedAccountIDs: Set<AccountID> = []
     var tiktokSettingsByAccount: [AccountID: TikTokComposerSettings] = [:]
+    var youtubeTitleOverride: String?
     var youtubeVisibility: YouTubeVisibility = .private
     var youtubeMadeForKids = false
+    var facebookTitle = ""
+    var xReplyAudience: XReplyAudience = .everyone
+    var pinterestBoardByAccount: [AccountID: PinterestBoard] = [:]
+    var pinterestTitle = ""
+    var instagramTrialReel = false
+    /// Usernames separated by commas or spaces; a leading @ is optional.
+    var instagramCollaboratorsText = ""
+    var firstComment = ""
+
+    static let facebookTitleMaximum = 255
+    static let pinterestTitleMaximum = 100
 
     func isSelected(_ account: ConnectedAccount) -> Bool {
         selectedAccountIDs.contains(account.id)
@@ -72,6 +96,7 @@ struct ComposerFormState: Equatable {
             }
         } else {
             selectedAccountIDs.remove(account.id)
+            pinterestBoardByAccount.removeValue(forKey: account.id)
         }
     }
 
@@ -100,16 +125,28 @@ struct ComposerFormState: Equatable {
         )
     }
 
-    func youtubeTitle(accounts: [ConnectedAccount]) -> String? {
-        guard selectedAccounts(from: accounts).contains(where: { $0.provider == .youtube }),
-              let postText = try? PostText(text) else {
-            return nil
-        }
-        return try? postText.youtubeTitle()
+    var instagramCollaborators: [String] {
+        instagramCollaboratorsText
+            .split(whereSeparator: { $0 == "," || $0.isWhitespace })
+            .map { $0.hasPrefix("@") ? String($0.dropFirst()) : String($0) }
+            .filter { !$0.isEmpty }
     }
 
-    func hasSelectedAccount(for provider: Provider, accounts: [ConnectedAccount]) -> Bool {
-        selectedAccounts(from: accounts).contains { $0.provider == provider }
+    var firstCommentText: PostText? {
+        Self.trimmed(firstComment).flatMap { try? PostText($0) }
+    }
+
+    /// The caption's first line, used as the YouTube title until the person edits it.
+    var suggestedYouTubeTitle: String? {
+        (try? PostText(text)).flatMap { try? $0.suggestedYouTubeTitle() }?.rawValue
+    }
+
+    var youtubeTitleText: String {
+        youtubeTitleOverride ?? suggestedYouTubeTitle ?? ""
+    }
+
+    var youtubeTitle: YouTubeTitle? {
+        try? YouTubeTitle(youtubeTitleText)
     }
 
     func validationIssue(video: LocalVideo?, accounts: [ConnectedAccount]) -> ComposerValidationIssue? {
@@ -131,10 +168,33 @@ struct ComposerFormState: Equatable {
         if selected.contains(where: { $0.provider == .instagram }), video.durationSeconds > 180 {
             return .videoTooLong(provider: .instagram, maximumSeconds: 180)
         }
+        if selected.contains(where: { $0.provider == .instagram }),
+           instagramCollaborators.count > InstagramConfiguration.maximumCollaborators {
+            return .instagramTooManyCollaborators(maximum: InstagramConfiguration.maximumCollaborators)
+        }
+        if let comment = firstCommentText {
+            for provider in Provider.allCases
+            where provider.supportsFirstComment && selected.contains(where: { $0.provider == provider }) {
+                if comment.value.utf16.count > provider.maximumPostTextLength {
+                    return .firstCommentTooLong(provider: provider, maximum: provider.maximumPostTextLength)
+                }
+            }
+        }
 
-        if selected.contains(where: { $0.provider == .youtube }),
-           (try? postText.youtubeTitle()) == nil {
+        if selected.contains(where: { $0.provider == .youtube }), youtubeTitle == nil {
             return .youtubeTitleInvalid
+        }
+        if selected.contains(where: { $0.provider == .facebook }),
+           facebookTitle.utf16.count > Self.facebookTitleMaximum {
+            return .titleTooLong(provider: .facebook, maximum: Self.facebookTitleMaximum)
+        }
+        if selected.contains(where: { $0.provider == .pinterest }) {
+            if selected.contains(where: { $0.provider == .pinterest && pinterestBoardByAccount[$0.id] == nil }) {
+                return .pinterestBoardRequired
+            }
+            if pinterestTitle.utf16.count > Self.pinterestTitleMaximum {
+                return .titleTooLong(provider: .pinterest, maximum: Self.pinterestTitleMaximum)
+            }
         }
         for account in selected where account.provider == .tiktok {
             let settings = tiktokSettings(for: account.id)
@@ -158,7 +218,8 @@ struct ComposerFormState: Equatable {
         let destinations = try selectedAccounts(from: accounts).map { account in
             try Destination(account: account, configuration: try configuration(for: account))
         }
-        return try DraftPost(video: video, text: postText, destinations: destinations)
+        return try DraftPost(video: video, text: postText, destinations: destinations,
+                             firstComment: firstCommentText)
     }
 
     private func selectedAccounts(from accounts: [ConnectedAccount]) -> [ConnectedAccount] {
@@ -168,11 +229,44 @@ struct ComposerFormState: Equatable {
     private func configuration(for account: ConnectedAccount) throws -> ProviderConfiguration {
         switch account.provider {
         case .instagram:
-            return .instagram
+            return .instagram(.init(trialReel: instagramTrialReel, collaborators: instagramCollaborators))
         case .tiktok:
             return .tiktok(try tiktokConfiguration(for: account.id))
         case .youtube:
-            return .youtube(.init(visibility: youtubeVisibility, madeForKids: youtubeMadeForKids))
+            guard let title = youtubeTitle else { throw ComposerValidationIssue.youtubeTitleInvalid }
+            return .youtube(.init(title: title, visibility: youtubeVisibility, madeForKids: youtubeMadeForKids))
+        case .facebook:
+            return .facebook(.init(title: Self.trimmed(facebookTitle)))
+        case .threads:
+            return .threads
+        case .linkedin:
+            return .linkedin
+        case .x:
+            return .x(.init(whoCanReply: xReplyAudience))
+        case .pinterest:
+            guard let board = pinterestBoardByAccount[account.id] else {
+                throw ComposerValidationIssue.pinterestBoardRequired
+            }
+            return .pinterest(.init(board: board, title: Self.trimmed(pinterestTitle)))
+        }
+    }
+}
+
+extension ComposerFormState {
+    static func trimmed(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+extension XReplyAudience {
+    var composerLabel: String {
+        switch self {
+        case .everyone: "Everyone"
+        case .following: "Accounts you follow"
+        case .mentionedUsers: "Accounts you mention"
+        case .subscribers: "Subscribers"
+        case .verified: "Verified accounts"
         }
     }
 }
@@ -180,10 +274,10 @@ struct ComposerFormState: Equatable {
 extension TikTokPrivacy {
     var composerLabel: String {
         switch self {
-        case .publicToEveryone: "Public to everyone"
-        case .mutualFollowFriends: "Mutual follow friends"
+        case .publicToEveryone: "Everyone"
+        case .mutualFollowFriends: "Friends"
         case .followerOfCreator: "Followers"
-        case .selfOnly: "Self only"
+        case .selfOnly: "Only me"
         }
     }
 }
@@ -197,3 +291,4 @@ extension YouTubeVisibility {
         }
     }
 }
+

@@ -11,7 +11,6 @@ import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.u
 import { GithubProvider } from '@post0/frontend/components/auth/providers/github.provider';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LoadingComponent } from '@post0/frontend/components/layout/loading';
-import clsx from 'clsx';
 import { GoogleProvider } from '@post0/frontend/components/auth/providers/google.provider';
 import { AppleProvider } from '@post0/frontend/components/auth/providers/apple.provider';
 import { OauthProvider } from '@post0/frontend/components/auth/providers/oauth.provider';
@@ -32,6 +31,9 @@ const WalletProvider = dynamic(
     loading: () => <WalletUiProvider />,
   }
 );
+// The name every new organization gets when none is given, as the backend uses
+// for sign-ups from the iPhone app.
+const DEFAULT_WORKSPACE_NAME = 'My workspace';
 type Inputs = {
   email: string;
   password: string;
@@ -110,7 +112,19 @@ export function RegisterAfter({
     return !!token && !!provider;
   }, [token, provider]);
   const resolver = useMemo(() => {
-    return classValidatorResolver(CreateOrgUserDto);
+    const validate = classValidatorResolver(CreateOrgUserDto);
+    // The workspace name is optional here, but the API wants one, so a blank
+    // field is checked (and sent) as the default name.
+    const resolve: typeof validate = (values, context, options) =>
+      validate(
+        {
+          ...values,
+          company: values.company?.trim() || DEFAULT_WORKSPACE_NAME,
+        },
+        context,
+        options
+      );
+    return resolve;
   }, []);
   const form = useForm<Inputs>({
     resolver,
@@ -126,6 +140,7 @@ export function RegisterAfter({
       method: 'POST',
       body: JSON.stringify({
         ...data,
+        company: data.company?.trim() || DEFAULT_WORKSPACE_NAME,
         datafast_visitor_id,
         attribution: getAttribution(),
       }),
@@ -160,20 +175,21 @@ export function RegisterAfter({
     <FormProvider {...form}>
       <form className="flex-1 flex" onSubmit={form.handleSubmit(onSubmit)}>
         <div className="flex flex-col flex-1">
-          <div>
-            <h1 className="text-[40px] font-[500] -tracking-[0.8px] text-start cursor-pointer">
-              {t('sign_up', 'Sign Up')}
-            </h1>
-          </div>
-          <div className="text-[14px] mt-[32px] mb-[12px]">
-            {t('continue_with', 'Continue With')}
-          </div>
+          <h1 className="text-[26px] font-[700] tracking-[-0.02em]">
+            {t('create_your_account', 'Create your account')}
+          </h1>
+          <p className="mt-[6px] mb-[24px] text-[14px] text-post0-muted">
+            {t(
+              'start_posting_everywhere',
+              'Post one video everywhere, starting today.'
+            )}
+          </p>
           <div className="flex flex-col text-[14px]">
             {!isAfterProvider &&
               (!isGeneral ? (
                 <GithubProvider />
               ) : (
-                <div className="gap-[8px] flex">
+                <div className="flex flex-col gap-[10px]">
                   {genericOauth && isGeneral ? (
                     <OauthProvider />
                   ) : (
@@ -185,13 +201,10 @@ export function RegisterAfter({
                 </div>
               ))}
             {!isAfterProvider && (
-              <div className="h-[20px] mb-[24px] mt-[24px] relative">
-                <div className="absolute w-full h-[1px] bg-fifth top-[50%] -translate-y-[50%]" />
-                <div
-                  className={`absolute z-[1] justify-center items-center w-full start-0 -top-[4px] flex`}
-                >
-                  <div className="px-[16px]">{t('or', 'or')}</div>
-                </div>
+              <div className="my-[20px] flex items-center gap-[12px] text-[12px] text-post0-muted">
+                <div className="flex-1 h-[1px] bg-post0-hair" />
+                {t('or', 'or')}
+                <div className="flex-1 h-[1px] bg-post0-hair" />
               </div>
             )}
             <div className="flex flex-col gap-[12px]">
@@ -203,7 +216,6 @@ export function RegisterAfter({
                       translationKey="label_email"
                       {...form.register('email')}
                       type="email"
-                      placeholder={t('email_address', 'Email Address')}
                     />
                     <Input
                       label="Password"
@@ -211,20 +223,19 @@ export function RegisterAfter({
                       {...form.register('password')}
                       autoComplete="off"
                       type="password"
-                      placeholder={t('label_password', 'Password')}
                     />
                   </>
                 )}
                 <Input
-                  label="Company"
-                  translationKey="label_company"
+                  label="Workspace name (optional)"
+                  translationKey="workspace_name_optional"
                   {...form.register('company')}
                   autoComplete="off"
                   type="text"
-                  placeholder={t('label_company', 'Company')}
+                  placeholder={t('my_workspace', DEFAULT_WORKSPACE_NAME)}
                 />
               </div>
-              <div className={clsx('text-[12px]')}>
+              <div className="text-[12px] text-post0-muted">
                 {t(
                   'by_registering_you_agree_to_our',
                   'By registering you agree to our'
@@ -254,20 +265,20 @@ export function RegisterAfter({
                 <div className="w-full flex">
                   <Button
                     type="submit"
-                    className="flex-1 rounded-[10px] !h-[52px]"
+                    className="flex-1 rounded-full !h-[46px]"
                     loading={loading}
                   >
-                    {t('create_account', 'Create Account')}
+                    {t('create_account', 'Create account')}
                   </Button>
                 </div>
-                <p className="mt-4 text-sm">
-                  {t('already_have_an_account', 'Already Have An Account?')}
+                <p className="mt-[8px] flex items-center justify-center text-[13px] text-post0-muted">
+                  {t('already_have_an_account', 'Already have an account?')}
                   &nbsp;
                   <Link
                     href="/auth/login"
-                    className="underline  cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center font-[600] text-post0-ink"
                   >
-                    {t('sign_in', 'Sign In')}
+                    {t('sign_in_1', 'Sign in')}
                   </Link>
                 </p>
               </div>

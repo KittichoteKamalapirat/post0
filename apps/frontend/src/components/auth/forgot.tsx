@@ -40,8 +40,8 @@ export function Forgot() {
       <FormProvider {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <div>
-            <h1 className="text-3xl font-bold text-start mb-4 cursor-pointer">
-              {t('forgot_password_1', 'Forgot Password')}
+            <h1 className="text-[26px] font-[700] tracking-[-0.02em] mb-[24px]">
+              {t('forgot_password', 'Forgot password')}
             </h1>
           </div>
           {!state ? (
@@ -52,20 +52,23 @@ export function Forgot() {
                   translationKey="label_email"
                   {...form.register('email')}
                   type="email"
-                  placeholder={t('email_address', 'Email Address')}
                 />
               </div>
               <div className="text-center mt-6">
                 <div className="w-full flex">
-                  <Button type="submit" className="flex-1 !h-[52px] !rounded-[10px]" loading={loading}>
-                    {t(
-                      'send_password_reset_email',
-                      'Send Password Reset Email'
-                    )}
+                  <Button
+                    type="submit"
+                    className="flex-1 rounded-full !h-[46px]"
+                    loading={loading}
+                  >
+                    {t('send_reset_link', 'Send reset link')}
                   </Button>
                 </div>
-                <p className="mt-4 text-sm">
-                  <Link href="/auth/login" className="underline cursor-pointer">
+                <p className="mt-2 text-sm">
+                  <Link
+                    href="/auth/login"
+                    className="inline-flex min-h-[44px] items-center underline cursor-pointer"
+                  >
                     {t('go_back_to_login', 'Go back to login')}
                   </Link>
                 </p>
@@ -76,11 +79,14 @@ export function Forgot() {
               <div className="text-start mt-6">
                 {t(
                   'we_have_send_you_an_email_with_a_link_to_reset_your_password',
-                  'We have send you an email with a link to reset your password.'
+                  'We sent you an email with a link to reset your password.'
                 )}
               </div>
-              <p className="mt-4 text-sm">
-                <Link href="/auth/login" className="underline cursor-pointer">
+              <p className="mt-2 text-sm">
+                <Link
+                  href="/auth/login"
+                  className="inline-flex min-h-[44px] items-center underline cursor-pointer"
+                >
                   {t('go_back_to_login', 'Go back to login')}
                 </Link>
               </p>

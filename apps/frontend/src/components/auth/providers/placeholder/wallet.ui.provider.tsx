@@ -5,12 +5,12 @@ export const WalletUiProvider: FC = () => {
   const t = useT();
   return (
     <div
-      className={`cursor-pointer bg-white flex-1 h-[52px] rounded-[10px] flex justify-center items-center text-[#0E0E0E] gap-[5px]`}
+      className="cursor-pointer w-full h-[46px] rounded-full bg-white border border-post0-hair-strong flex justify-center items-center gap-[10px] text-[14.5px] font-[600] text-post0-ink hover:bg-post0-hover transition-colors"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        width="24"
-        height="24"
+        width="18"
+        height="18"
         viewBox="0 0 24 24"
         fill="none"
       >
@@ -23,7 +23,7 @@ export const WalletUiProvider: FC = () => {
           fill="#0E0E0E"
         />
       </svg>
-      <div className="block xs:hidden">Wallet</div>
+      <div>{t('continue_with_wallet', 'Continue with Wallet')}</div>
     </div>
   );
 };

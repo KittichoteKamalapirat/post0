@@ -12,6 +12,10 @@ import {
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { POST0_SAFE_SPEC } from '@post0/frontend/components/post0-site/post0-video-specs';
+import {
+  POST0_FREE,
+  POST0_PRO_PLANS,
+} from '@post0/frontend/components/post0-site/post0-site.config';
 
 const guide = POST0_GUIDES.find(
   (item) => item.slug === 'post-one-video-to-tiktok-instagram-youtube'
@@ -136,7 +140,7 @@ export default function CrossPostGuide() {
       <Table
         head={['', 'By hand', 'Cross-posting app']}
         rows={[
-          ['Cost', 'Free', 'Post0: first batch free, then $14.99/month'],
+          ['Cost', 'Free', `Post0: ${POST0_FREE.videosPerMonth} videos a month free, then ${POST0_PRO_PLANS[0].price}/month`],
           ['Time per video', '10–15 minutes', '1–2 minutes'],
           ['Scheduling', 'Only in some apps, one at a time', 'All platforms at once'],
           ['Best for', '1–2 posts a week', '3 or more posts a week'],

@@ -117,6 +117,49 @@ export default withProvider<InstagramDto>({
   SettingsComponent: InstagramCollaborators,
   CustomPreviewComponent: InstagramPreview,
   dto: InstagramDto,
+  about: {
+    text: 'Reels, posts and Stories on a Business or Creator account.',
+    kinds: ['Video', 'Images'],
+  },
+  describe: ({ settings, media }) => {
+    const story = settings.post_type === 'story';
+    const video = media.length === 1 && media[0].video;
+    const feedFormat =
+      media.length > 1 ? 'Carousel' : video ? 'Reel' : 'Post';
+    return {
+      format: story ? 'Story' : feedFormat,
+      caption: story
+        ? "Stories don't show a caption."
+        : 'Your caption is the caption.',
+      captionHidden: story,
+      formats: [
+        { label: feedFormat, settings: { post_type: 'post' }, active: !story },
+        { label: 'Story', settings: { post_type: 'story' }, active: story },
+      ],
+    };
+  },
   maximumCharacters: 2200,
-  comments: 'no-media'
+  comments: 'no-media',
+  // https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+  mediaFit: (media, total, settings) => {
+    const ratio = media.width / media.height;
+    if (media.video || settings?.post_type === 'story') {
+      return Math.abs(ratio - 9 / 16) < 0.02
+        ? { status: 'fits', message: 'Fills the screen.' }
+        : {
+            status: 'bars',
+            frame: 9 / 16,
+            message:
+              'Not 9:16, so Instagram shows it with blank space around it.',
+          };
+    }
+    if (ratio < 0.8 || ratio > 1.91) {
+      return {
+        status: 'rejected',
+        message:
+          'Instagram only accepts feed images from 4:5 (tall) to 1.91:1 (wide), so this post will fail. Crop it first.',
+      };
+    }
+    return { status: 'fits', message: 'Shown in full in the feed.' };
+  },
 });

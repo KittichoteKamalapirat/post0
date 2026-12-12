@@ -158,7 +158,8 @@ export class PostsRepository {
   async getPosts(
     orgId: string,
     query: GetPostsDto,
-    includeFailureDetails = false
+    includeFailureDetails = false,
+    includeMedia = false
   ) {
     // Use the provided start and end dates directly
     const startDate = dayjs.utc(query.startDate).toDate();
@@ -210,6 +211,7 @@ export class PostsRepository {
         group: true,
         creationMethod: true,
         settings: true,
+        image: includeMedia,
         tags: {
           where: {
             tag: {
@@ -854,6 +856,25 @@ export class PostsRepository {
         lastMessageId: messageId,
       },
     });
+  }
+
+  // The saves (Post.batchId) that posts with these ids or groups belong to,
+  // matched the way createOrUpdatePost keeps an edited post in its batch.
+  async getBatchIds(orgId: string, ids: string[], groups: string[]) {
+    if (!ids.length && !groups.length) {
+      return [];
+    }
+    const posts = await this._post.model.post.findMany({
+      where: {
+        organizationId: orgId,
+        deletedAt: null,
+        batchId: { not: null },
+        OR: [{ id: { in: ids } }, { group: { in: groups } }],
+      },
+      distinct: ['batchId'],
+      select: { batchId: true },
+    });
+    return posts.map((post) => post.batchId!);
   }
 
   getPostById(id: string, org?: string) {

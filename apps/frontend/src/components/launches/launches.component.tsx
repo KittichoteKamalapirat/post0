@@ -6,11 +6,14 @@ import {
   CustomVariables,
 } from '@post0/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
-import { capitalize, groupBy, orderBy } from 'lodash';
-import { CalendarWeekProvider } from '@post0/frontend/components/launches/calendar.context';
+import { groupBy, orderBy } from 'lodash';
+import {
+  CalendarWeekProvider,
+  useCalendar,
+} from '@post0/frontend/components/launches/calendar.context';
+import { CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
 import { Filters } from '@post0/frontend/components/launches/filters';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
-import { LoadingComponent } from '@post0/frontend/components/layout/loading';
 import clsx from 'clsx';
 import { useUser } from '../layout/user.context';
 import { Menu } from '@post0/frontend/components/launches/menu/menu';
@@ -19,15 +22,14 @@ import { Integration } from '@prisma/client';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
-import { Calendar } from './calendar';
+import { Calendar, CalendarEmpty } from './calendar';
+import { Skeleton } from '@post0/frontend/components/design/primitives';
+import { PlusIcon } from '@post0/frontend/components/ui/icons';
 import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
-import { GeneratorComponent } from './generator/generator';
-import { useVariables } from '@post0/react/helpers/variable.context';
-import { NewPost } from '@post0/frontend/components/launches/new.post';
+import { HeaderNewPost } from '@post0/frontend/components/launches/new.post';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
-import useCookie from 'react-use-cookie';
 import { Onboarding } from '@post0/frontend/components/onboarding/onboarding';
 import { TikTokProfilePopover } from './tiktok-profile-popover';
 import { ChannelsAfterPayment } from '@post0/frontend/components/layout/check.payment';
@@ -48,36 +50,8 @@ export const SVGLine = () => {
     >
       <path
         d="M0.5 4C0.5 1.79086 2.29086 0 4.5 0V52C2.29086 52 0.5 50.2091 0.5 48V4Z"
-        fill="url(#paint0_linear_1930_1119)"
+        fill="var(--post0-ink)"
       />
-      <path
-        d="M0.5 4C0.5 1.79086 2.29086 0 4.5 0V52C2.29086 52 0.5 50.2091 0.5 48V4Z"
-        fill="url(#paint1_radial_1930_1119)"
-      />
-      <defs>
-        <linearGradient
-          id="paint0_linear_1930_1119"
-          x1="-7"
-          y1="-27.7727"
-          x2="-2.58929"
-          y2="-28.6843"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#662FDA" />
-          <stop offset="1" stopColor="#5720CB" />
-        </linearGradient>
-        <radialGradient
-          id="paint1_radial_1930_1119"
-          cx="0"
-          cy="0"
-          r="1"
-          gradientUnits="userSpaceOnUse"
-          gradientTransform="translate(1.19333 7.45342) rotate(21.2064) scale(16.1503 188.627)"
-        >
-          <stop stopColor="#8C66FF" />
-          <stop offset="1" stopColor="#8C66FF" stopOpacity="0" />
-        </radialGradient>
-      </defs>
     </svg>
   );
 };
@@ -87,7 +61,6 @@ interface MenuComponentInterface {
       identifier: string;
     }
   ) => () => void;
-  collapsed: boolean;
   continueIntegration: (integration: Integration) => () => void;
   totalNonDisabledChannels: number;
   mutate: (shouldReload?: boolean) => void;
@@ -204,7 +177,6 @@ export const MenuGroupComponent: FC<
     totalNonDisabledChannels,
     refreshChannel,
     changeItemGroup,
-    collapsed,
   } = props;
   const t = useT();
   const modals = useModals();
@@ -261,55 +233,31 @@ export const MenuGroupComponent: FC<
   }));
   return (
     <div
-      className="gap-[16px] flex flex-col relative"
+      className={clsx(
+        'flex flex-col gap-[2px] rounded-[10px]',
+        collectedProps.isOver && 'bg-post0-fill'
+      )}
       // @ts-ignore
       ref={drop}
     >
-      {collectedProps.isOver && (
-        <div className="absolute start-0 top-0 w-full h-full pointer-events-none">
-          <div className="w-full h-full start-0 top-0 relative">
-            <div className="bg-white/30 w-full h-full p-[8px] box-content rounded-md" />
-          </div>
-        </div>
-      )}
       {!!group.name && (
         <div
-          className="flex items-center gap-[5px] cursor-pointer group"
+          className="group h-[28px] flex items-center gap-[6px] px-[10px] text-[12px] font-[600] text-post0-muted cursor-pointer"
           onClick={changeOpenClose}
         >
-          <div>
-            <OpenClose isOpen={isOpen} />
-          </div>
-          <div
-            className="line-clamp-1"
-            {...(collapsed
-              ? {
-                  'data-tooltip-id': 'tooltip',
-                  'data-tooltip-content': group.name,
-                }
-              : {})}
+          <OpenClose isOpen={isOpen} />
+          <span className="flex-1 min-w-0 truncate">{group.name}</span>
+          <span
+            className="hidden group-hover:block hover:text-post0-ink"
+            onClick={editGroupName}
           >
-            {group.name}
-          </div>
-          {!collapsed && (
-            <div
-              className="hidden group-hover:block hover:opacity-70"
-              onClick={editGroupName}
-            >
-              <EditPencil />
-            </div>
-          )}
+            <EditPencil />
+          </span>
         </div>
       )}
-      <div
-        className={clsx(
-          'gap-[12px] flex flex-col relative',
-          !isOpen && 'hidden'
-        )}
-      >
+      <div className={clsx('flex flex-col gap-[2px]', !isOpen && 'hidden')}>
         {group.values.map((integration) => (
           <MenuComponent
-            collapsed={collapsed}
             key={integration.id}
             integration={integration}
             mutate={mutate}
@@ -341,82 +289,66 @@ export const MenuComponent: FC<
     mutate,
     update,
     integration,
-    collapsed,
   } = props;
   const user = useUser();
   const t = useT();
-  const [collected, drag, dragPreview] = useDrag(() => ({
+  const { channelCounts, selectedChannels, setSelectedChannels, display } =
+    useCalendar();
+  const [, drag, dragPreview] = useDrag(() => ({
     type: 'menu',
     item: {
       id: integration.id,
     },
   }));
+  const needsFix = integration.inBetweenSteps || integration.refreshNeeded;
+  const active =
+    selectedChannels?.length === 1 && selectedChannels[0] === integration.id;
+  // a channel row filters the calendar to that channel, again to show all
+  const choose = needsFix
+    ? integration.refreshNeeded
+      ? refreshChannel(integration)
+      : continueIntegration(integration)
+    : () => setSelectedChannels(active ? null : [integration.id]);
+
+  // the account's handle, when the platform gives one that isn't the name
+  const handle = integration.display?.replace(/^@/, '');
+  const showHandle =
+    !!handle && handle.toLowerCase() !== integration.name.toLowerCase();
+  const count = channelCounts[integration.id] || 0;
+
   return (
     <div
       // @ts-ignore
       ref={dragPreview}
-      {...(integration.refreshNeeded && {
-        onClick: refreshChannel(integration),
-        'data-tooltip-id': 'tooltip',
-        'data-tooltip-content': t(
-          'channel_disconnected_click_to_reconnect',
-          'Channel disconnected, click to reconnect.'
-        ),
-      })}
-      {...(collapsed
-        ? {
-            'data-tooltip-id': 'tooltip',
-            'data-tooltip-content': integration.name,
-          }
-        : {})}
       className={clsx(
-        'flex gap-[12px] items-center bg-newBgColorInner hover:bg-boxHover group/profile transition-all rounded-e-[8px]',
-        integration.refreshNeeded && 'cursor-pointer'
+        'group/profile relative min-h-[44px] flex items-center gap-[10px] ps-[8px] pe-[6px] py-[5px] rounded-[8px] text-[14px] transition-colors',
+        active ? 'bg-post0-fill-strong font-[600]' : 'hover:bg-post0-hover'
       )}
     >
-      {/* a paused channel fades its avatar and name, never the platform icon */}
-      <div className="relative gap-[6px] flex justify-center items-center">
-        <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
-          <SVGLine />
-        </div>
-        {(integration.inBetweenSteps || integration.refreshNeeded) && (
-          <div
-            className="absolute start-0 top-0 w-[44px] h-[44px] cursor-pointer"
-            onClick={
-              integration.refreshNeeded
-                ? refreshChannel(integration)
-                : continueIntegration(integration)
-            }
-          >
-            <div className="bg-red-500 w-[15px] h-[15px] rounded-full start-[5px] top-[5px] absolute z-[200] text-[10px] flex justify-center items-center">
-              !
-            </div>
-            <div className="bg-primary/60 w-[44px] h-[44px] start-0 top-0 absolute rounded-[8px] z-[199]" />
-          </div>
-        )}
-        <ImageWithFallback
-          fallbackSrc={'/no-picture.jpg'}
-          src={integration.picture || '/no-picture.jpg'}
-          className={clsx(
-            'rounded-[8px] min-w-[44px] min-h-[44px]',
-            integration.disabled && 'opacity-50'
-          )}
-          alt={integration.identifier}
-          width={44}
-          height={44}
-        />
-        <PlatformIcon
-          identifier={integration.identifier}
-          size={20}
-          className="absolute z-10 -bottom-[4px] -end-[8px]"
-          tileClassName="rounded-[8px] border border-fifth"
-        />
-      </div>
       <div
         // @ts-ignore
         ref={drag}
-        {...(integration.disabled &&
-        totalNonDisabledChannels === user?.totalChannels
+        onClick={choose}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            choose();
+          }
+        }}
+        {...(needsFix
+          ? {
+              'data-tooltip-id': 'tooltip',
+              'data-tooltip-content': integration.refreshNeeded
+                ? t(
+                    'channel_disconnected_click_to_reconnect',
+                    'Channel disconnected, click to reconnect.'
+                  )
+                : t('continue_setup', 'Finish setting up this channel'),
+            }
+          : integration.disabled &&
+            totalNonDisabledChannels === user?.totalChannels
           ? {
               'data-tooltip-id': 'tooltip',
               'data-tooltip-content': t(
@@ -425,59 +357,152 @@ export const MenuComponent: FC<
               ),
             }
           : {})}
-        role="Handle"
         className={clsx(
-          'group-[.sidebar]:hidden flex-1 min-w-0 overflow-hidden cursor-move',
-          integration.disabled && 'opacity-50'
+          'flex-1 min-w-0 h-full flex items-center gap-[14px] cursor-pointer rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink'
         )}
       >
-        <div className="whitespace-nowrap text-ellipsis overflow-hidden">
-          {integration.name}
-        </div>
-        {integration.identifier === 'tiktok' && !!integration.display && (
-          <div className="text-[12px] text-textColor/60 whitespace-nowrap text-ellipsis overflow-hidden">
-            @{integration.display}
-          </div>
-        )}
+        <span className="relative shrink-0">
+          <ImageWithFallback
+            fallbackSrc="/no-picture.jpg"
+            src={integration.picture || '/no-picture.jpg'}
+            className={clsx(
+              'rounded-full w-[52px] h-[52px] object-cover',
+              integration.disabled && 'opacity-50'
+            )}
+            alt={integration.name}
+            width={52}
+            height={52}
+          />
+          {/* the ring takes the row's colour so the badge reads as cut out;
+              a paused channel fades its avatar and name, never the badge */}
+          <PlatformIcon
+            identifier={integration.identifier}
+            size={20}
+            className="absolute -bottom-[4px] -end-[8px]"
+            tileClassName={clsx(
+              'rounded-[6px] ring-2 transition-colors',
+              active
+                ? 'ring-post0-fill-strong'
+                : 'ring-post0-canvas group-hover/profile:ring-post0-hover'
+            )}
+          />
+          {needsFix && (
+            <span className="absolute -top-[3px] -end-[3px] w-[13px] h-[13px] rounded-full bg-post0-accent text-white text-[9px] font-[700] flex items-center justify-center">
+              !
+            </span>
+          )}
+        </span>
+        <span
+          className={clsx(
+            'flex-1 min-w-0 flex flex-col leading-[1.25]',
+            integration.disabled && 'opacity-50'
+          )}
+        >
+          <span className="truncate">{integration.name}</span>
+          {showHandle && (
+            <span className="truncate text-[12px] font-[400] text-post0-muted">
+              @{handle}
+            </span>
+          )}
+        </span>
       </div>
-      {integration.identifier === 'tiktok' && !integration.refreshNeeded && (
-        <TikTokProfilePopover
-          id={integration.id}
-          name={integration.name}
-          picture={integration.picture || '/no-picture.jpg'}
-          username={integration.display}
-        />
+      {/* posts on the calendar range in view; the list view loads pages, not a range */}
+      {display !== 'list' && count > 0 && (
+        <span
+          data-tooltip-id="tooltip"
+          data-tooltip-content={t(
+            'channel_posts_in_view',
+            '{{count}} posts in this calendar view',
+            { count }
+          )}
+          className="text-[12px] text-post0-muted tabular-nums group-hover/profile:invisible"
+        >
+          {count}
+        </span>
       )}
-      <Menu
-        canChangeProfilePicture={integration.changeProfilePicture}
-        canChangeNickName={integration.changeNickName}
-        refreshChannel={refreshChannel}
-        mutate={mutate}
-        onChange={update}
-        id={integration.id}
-        canEnable={
-          user?.totalChannels! > totalNonDisabledChannels &&
-          integration.disabled
-        }
-        canDisable={!integration.disabled}
-      />
+      <div className="absolute end-[4px] top-0 h-full flex items-center gap-[2px] opacity-0 group-hover/profile:opacity-100 focus-within:opacity-100 [&_svg]:w-[18px] [&_svg]:h-[18px]">
+        {integration.identifier === 'tiktok' && !integration.refreshNeeded && (
+          <TikTokProfilePopover
+            id={integration.id}
+            name={integration.name}
+            picture={integration.picture || '/no-picture.jpg'}
+            username={integration.display}
+          />
+        )}
+        <Menu
+          canChangeProfilePicture={integration.changeProfilePicture}
+          canChangeNickName={integration.changeNickName}
+          refreshChannel={refreshChannel}
+          mutate={mutate}
+          onChange={update}
+          id={integration.id}
+          canEnable={
+            user?.totalChannels! > totalNonDisabledChannels &&
+            integration.disabled
+          }
+          canDisable={!integration.disabled}
+        />
+      </div>
     </div>
   );
 };
+// reconnects a channel whose token stopped working
+export const useRefreshChannel = () => {
+  const fetch = useFetch();
+  const modal = useModals();
+  const router = useRouter();
+  const t = useT();
+  return useCallback(
+    (
+        integration: Integration & {
+          identifier: string;
+          isCustomFields?: boolean;
+          customFields?: any[];
+        }
+      ) =>
+      async () => {
+        // Custom-fields providers (Bluesky, etc.) have no OAuth URL to redirect
+        // to: reconnect by re-entering the credentials, like the menu does.
+        if (integration.isCustomFields) {
+          modal.openModal({
+            title: t('custom_url', 'Custom URL'),
+            withCloseButton: false,
+            classNames: {
+              modal: 'md',
+            },
+            children: (
+              <CustomVariables
+                identifier={integration.identifier}
+                gotoUrl={(url: string) => router.push(url)}
+                variables={integration.customFields || []}
+              />
+            ),
+          });
+          return;
+        }
+
+        const { url } = await (
+          await fetch(
+            `/integrations/social/${integration.identifier}?refresh=${integration.internalId}`,
+            {
+              method: 'GET',
+            }
+          )
+        ).json();
+        window.location.href = url;
+      },
+    []
+  );
+};
+
 export const LaunchesComponent = () => {
   const fetch = useFetch();
-  const user = useUser();
-  const { billingEnabled } = useVariables();
   const router = useRouter();
   const search = useSearchParams();
   const toast = useToaster();
   const fireEvents = useFireEvents();
   const t = useT();
-  const modal = useModals();
   const [reload, setReload] = useState(false);
-  const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
-  const [channelsOpen, setChannelsOpen] = useState(false);
-  const [mode] = useCookie('mode', 'dark');
   const { isLoading, data: integrations, mutate } = useIntegrationList();
 
   const totalNonDisabledChannels = useMemo(() => {
@@ -554,47 +579,7 @@ export const LaunchesComponent = () => {
     },
     []
   );
-  const refreshChannel = useCallback(
-    (
-        integration: Integration & {
-          identifier: string;
-          isCustomFields?: boolean;
-          customFields?: any[];
-        }
-      ) =>
-      async () => {
-        // Custom-fields providers (Bluesky, etc.) have no OAuth URL to redirect
-        // to: reconnect by re-entering the credentials, like the menu does.
-        if (integration.isCustomFields) {
-          modal.openModal({
-            title: t('custom_url', 'Custom URL'),
-            withCloseButton: false,
-            classNames: {
-              modal: 'md',
-            },
-            children: (
-              <CustomVariables
-                identifier={integration.identifier}
-                gotoUrl={(url: string) => router.push(url)}
-                variables={integration.customFields || []}
-              />
-            ),
-          });
-          return;
-        }
-
-        const { url } = await (
-          await fetch(
-            `/integrations/social/${integration.identifier}?refresh=${integration.internalId}`,
-            {
-              method: 'GET',
-            }
-          )
-        ).json();
-        window.location.href = url;
-      },
-    []
-  );
+  const refreshChannel = useRefreshChannel();
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;
@@ -623,10 +608,29 @@ export const LaunchesComponent = () => {
       window.close();
     }
   }, []);
+  // the calendar's shape while the channels load, instead of a lone spinner
   if (isLoading || reload) {
     return (
-      <div className="bg-newBgColorInner p-[20px] flex flex-1 flex-col gap-[15px] transition-all items-center justify-center">
-        <LoadingComponent />
+      <div
+        className="flex-1 min-w-0 flex flex-col gap-[20px] pt-[4px]"
+        aria-busy="true"
+      >
+        <Skeleton className="h-[34px] w-[320px] max-w-full rounded-full" />
+        <Skeleton className="h-[48px] w-[240px] max-w-full" />
+        <div className="grid grid-cols-7 gap-[10px] mobile:hidden">
+          {[0, 1, 2, 3, 4, 5, 6].map((column) => (
+            <div key={column} className="flex flex-col gap-[16px]">
+              <Skeleton className="h-[30px]" />
+              <Skeleton className="aspect-[3/4] rounded-[14px]" />
+              <Skeleton className="aspect-[3/4] rounded-[14px]" />
+            </div>
+          ))}
+        </div>
+        <div className="hidden mobile:flex flex-col gap-[10px]">
+          {[0, 1, 2, 3].map((row) => (
+            <Skeleton key={row} className="h-[72px] rounded-[12px]" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -638,170 +642,41 @@ export const LaunchesComponent = () => {
       <ChannelsAfterPayment integrations={integrations} />
       <HubspotInstalled />
       <CalendarWeekProvider integrations={sortedIntegrations}>
-        {channelsOpen && (
-          <div
-            className="hidden mobile:block fixed inset-0 bg-newBackdrop opacity-60 z-[149]"
-            onClick={() => setChannelsOpen(false)}
-          />
-        )}
-        <div
-          className={clsx(
-            'flex relative flex-col',
-            collapseMenu === '1' && !channelsOpen
-              ? 'group sidebar w-[100px]'
-              : 'w-[260px]',
-            channelsOpen
-              ? 'mobile:fixed mobile:inset-x-0 mobile:bottom-0 mobile:z-[150] mobile:w-full mobile:max-h-[80vh] mobile:rounded-t-[16px] mobile:overflow-hidden'
-              : 'mobile:hidden'
-          )}
-        >
-          <div
-            className={clsx(
-              'bg-newBgColorInner p-[20px] flex flex-col gap-[15px] transition-all absolute start-0 top-0 w-full h-full mobile:static mobile:h-auto mobile:max-h-[80vh] mobile:pb-[80px] overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor'
-            )}
-          >
-            <div className="flex items-center">
-              <h2 className="group-[.sidebar]:hidden flex-1 text-[20px] font-[500]">
-                {t('channels')}
-              </h2>
-              <div
-                onClick={() => setChannelsOpen(false)}
-                className="hidden mobile:flex text-btnText bg-btnSimple rounded-[6px] w-[28px] h-[28px] items-center justify-center cursor-pointer select-none"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                >
-                  <path
-                    d="M1 1L11 11M11 1L1 11"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-              <div
-                onClick={() =>
-                  setCollapseMenu(collapseMenu === '1' ? '0' : '1')
-                }
-                className="group-[.sidebar]:rotate-[180deg] group-[.sidebar]:mx-auto mobile:hidden text-btnText bg-btnSimple rounded-[6px] w-[24px] h-[24px] flex items-center justify-center cursor-pointer select-none"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="7"
-                  height="13"
-                  viewBox="0 0 7 13"
-                  fill="none"
-                >
-                  <path
-                    d="M6 11.5L1 6.5L6 1.5"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-            </div>
-            <div className="flex flex-col gap-[8px] group-[.sidebar]:mx-auto group-[.sidebar]:w-[44px]">
-              <AddProviderButton update={() => update(true)} />
-              <div className="flex gap-[8px] group-[.sidebar]:flex-col mobile:hidden">
-                {sortedIntegrations?.length > 0 && <NewPost />}
-                {sortedIntegrations?.length > 0 &&
-                  user?.tier?.ai &&
-                  billingEnabled && <GeneratorComponent />}
-              </div>
-            </div>
-            <div className="gap-[32px] flex flex-col select-none flex-1">
-              {sortedIntegrations.length === 0 &&
-                (collapseMenu === '0' || channelsOpen) && (
-                  <div className="flex-1 max-h-[500px] justify-center items-center flex">
-                    <div className="flex flex-col gap-[12px] text-center">
-                      <img
-                        src={
-                          mode === 'dark'
-                            ? '/no-channels.svg'
-                            : '/no-channels-colors.svg'
-                        }
-                        alt="No channels"
-                        className="mx-auto min-w-[100%]"
-                      />
-                      <div className="font-[600] text-[20px]">
-                        {t('no_channels', 'No channels yet')}
-                      </div>
-                      <div className="text-[14px]">
-                        {t('connect_your_accounts')}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              {menuIntegrations.map((menu) => (
-                <MenuGroupComponent
-                  collapsed={collapseMenu === '1' && !channelsOpen}
-                  changeItemGroup={changeItemGroup}
-                  key={menu.name}
-                  group={menu}
-                  mutate={mutate}
-                  continueIntegration={continueIntegration}
-                  update={update}
-                  refreshChannel={refreshChannel}
-                  totalNonDisabledChannels={totalNonDisabledChannels}
-                />
-              ))}
-            </div>
-            <div className="mt-[5px] text-center flex flex-col mobile:hidden">
-              {billingEnabled && user?.isLifetime && (
-                <div>{capitalize(user?.tier?.current || '')} tier</div>
+        <CalendarNav update={() => update(true)}>
+          {menuIntegrations.map((menu) => (
+            <MenuGroupComponent
+              changeItemGroup={changeItemGroup}
+              key={menu.name}
+              group={menu}
+              mutate={mutate}
+              continueIntegration={continueIntegration}
+              update={update}
+              refreshChannel={refreshChannel}
+              totalNonDisabledChannels={totalNonDisabledChannels}
+            />
+          ))}
+        </CalendarNav>
+        <div className="flex-1 min-w-0 flex flex-col gap-[20px] pt-[4px] mobile:min-h-[600px]">
+          {sortedIntegrations.length === 0 ? (
+            <CalendarEmpty
+              icon={<PlusIcon size={20} />}
+              title={t('no_channels', 'No channels yet')}
+              hint={t(
+                'connect_a_channel_hint',
+                'Connect TikTok, Instagram or YouTube to start scheduling.'
               )}
-              <div>
-                {process.env.NEXT_PUBLIC_VERSION
-                  ? process.env.NEXT_PUBLIC_VERSION
-                  : ''}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[12px] mobile:min-h-[600px]">
-          <div className="hidden mobile:flex gap-[8px]">
-            <div
-              onClick={() => setChannelsOpen(true)}
-              className="cursor-pointer h-[44px] px-[12px] bg-btnSimple text-btnText rounded-[8px] flex items-center gap-[8px] select-none"
             >
-              <div className="flex -space-x-[10px] rtl:space-x-reverse">
-                {sortedIntegrations.slice(0, 3).map((integration: any) => (
-                  <ImageWithFallback
-                    key={integration.id}
-                    fallbackSrc={`/icons/platforms/${integration.identifier}.png`}
-                    src={integration.picture}
-                    className="rounded-full border-2 border-btnSimple"
-                    alt={integration.identifier}
-                    width={24}
-                    height={24}
-                  />
-                ))}
+              <AddProviderButton update={() => update(true)} />
+            </CalendarEmpty>
+          ) : (
+            <>
+              <HeaderNewPost />
+              <Filters />
+              <div className="flex-1 flex min-w-0">
+                <Calendar />
               </div>
-              <div className="text-[14px] font-[500]">
-                {sortedIntegrations.length || t('channels')}
-              </div>
-            </div>
-            {sortedIntegrations?.length > 0 ? (
-              <>
-                <NewPost />
-                {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
-              </>
-            ) : (
-              <div className="flex-1">
-                <AddProviderButton update={() => update(true)} />
-              </div>
-            )}
-          </div>
-          <Filters />
-          <div className="flex-1 flex">
-            <Calendar />
-          </div>
+            </>
+          )}
         </div>
       </CalendarWeekProvider>
     </DNDProvider>

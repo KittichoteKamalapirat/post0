@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howToScheduleInstagramReels: Post0BlogPost = {
   slug: 'how-to-schedule-instagram-reels',
-  title: 'How to Schedule a Reel on Instagram',
+  title: 'How to Schedule a Reel on Instagram: Use Advanced Settings',
   description:
     'Schedule a Reel in the Instagram app from the Advanced settings screen, or with a scheduling app. Steps, limits, and why you need a professional account.',
   keyword: 'how to schedule a reel on instagram',

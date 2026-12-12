@@ -23,7 +23,7 @@ describe('IntegrationService Post0 platform policy', () => {
           integration('ig', 'instagram-standalone'),
           integration('legacy-ig', 'instagram'),
           integration('tt', 'tiktok'),
-          integration('fb', 'facebook'),
+          integration('md', 'mastodon'),
           integration('yt', 'youtube'),
         ]),
     };
@@ -49,7 +49,7 @@ describe('IntegrationService Post0 platform policy', () => {
     const repository = {
       getIntegrationById: jest
         .fn()
-        .mockResolvedValue(integration('legacy', 'facebook')),
+        .mockResolvedValue(integration('legacy', 'mastodon')),
     };
 
     await expect(
@@ -77,15 +77,15 @@ describe('IntegrationService Post0 platform policy', () => {
         undefined,
         false,
         'org',
-        'Facebook Page',
+        'Mastodon',
         'https://example.com/picture.jpg',
         'social',
         'external-id',
-        'facebook',
+        'mastodon',
         'token'
       )
     ).rejects.toThrow(
-      new BadRequestException('Unsupported Post0 platform: facebook')
+      new BadRequestException('Unsupported Post0 platform: mastodon')
     );
     expect(repository.createOrUpdateIntegration).not.toHaveBeenCalled();
   });

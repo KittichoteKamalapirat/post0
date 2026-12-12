@@ -4,25 +4,26 @@ import { FC, useCallback } from 'react';
 import clsx from 'clsx';
 export const Slider: FC<{
   value: 'on' | 'off';
-  fill?: boolean;
   onChange: (value: 'on' | 'off') => void;
 }> = (props) => {
-  const { value, onChange, fill } = props;
+  const { value, onChange } = props;
   const change = useCallback(() => {
     onChange(value === 'on' ? 'off' : 'on');
   }, [value]);
   return (
     <div
+      role="switch"
+      aria-checked={value === 'on'}
       className={clsx(
-        'w-[57px] h-[34px] p-[4px] border-fifth border rounded-[100px]',
-        value === 'on' && fill && 'bg-customColor4'
+        'shrink-0 w-[36px] h-[22px] p-[2px] rounded-full cursor-pointer transition-colors',
+        value === 'on' ? 'bg-post0-ink' : 'bg-post0-fill-strong'
       )}
       onClick={change}
     >
-      <div className="w-full h-full relative rounded-[100px]">
+      <div className="w-full h-full relative">
         <div
           className={clsx(
-            'absolute left-0 top-0 w-[24px] h-[24px] bg-customColor5 rounded-full transition-all cursor-pointer',
+            'absolute top-0 w-[18px] h-[18px] bg-white rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-all',
             value === 'on' ? 'left-[100%] -translate-x-[100%]' : 'left-0'
           )}
         />

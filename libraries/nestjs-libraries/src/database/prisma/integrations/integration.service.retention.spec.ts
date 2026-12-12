@@ -83,7 +83,7 @@ describe('IntegrationService channel data retention', () => {
     expect(storage.removeFile).toHaveBeenCalledWith(stored);
   });
 
-  it('refreshes name and avatar, renewing an expired token first', async () => {
+  it('refreshes name and avatar, renewing an expired token that stopped working', async () => {
     const repository = {
       getIntegrationById: jest.fn().mockResolvedValue({
         id: 'yt',
@@ -97,7 +97,10 @@ describe('IntegrationService channel data retention', () => {
       countPictureUsage: jest.fn().mockResolvedValue(0),
     };
     const provider = {
-      channelInformation: jest.fn().mockResolvedValue({ name: 'New name', picture: 'https://yt3.ggpht.com/new.png' }),
+      channelInformation: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('expired'))
+        .mockResolvedValueOnce({ name: 'New name', picture: 'https://yt3.ggpht.com/new.png' }),
     };
     const refresh = jest.fn().mockResolvedValue({ accessToken: 'fresh' });
     storage.uploadSimple.mockResolvedValue(`${BUCKET}/new.png`);
@@ -111,6 +114,74 @@ describe('IntegrationService channel data retention', () => {
       picture: `${BUCKET}/new.png`,
     });
     expect(storage.removeFile).toHaveBeenCalledWith(stored);
+  });
+
+  it('stores the current handle and keeps the avatar when the platform sends none', async () => {
+    const repository = {
+      getIntegrationById: jest.fn().mockResolvedValue({
+        id: 'tt',
+        internalId: 'open123',
+        providerIdentifier: 'tiktok',
+        token: 'token',
+        tokenExpiration: new Date(Date.now() + 60_000),
+        picture: stored,
+      }),
+      updateChannelInformation: jest.fn().mockResolvedValue({ id: 'tt' }),
+    };
+    const provider = {
+      channelInformation: jest.fn().mockResolvedValue({
+        name: 'Piiman | Easy Recipes',
+        picture: '',
+        username: 'piiman',
+      }),
+    };
+
+    await expect(createService(repository, provider).refreshChannelInformation('org', 'tt')).resolves.toBe(true);
+    expect(provider.channelInformation).toHaveBeenCalledWith('token', 'open123');
+    expect(repository.updateChannelInformation).toHaveBeenCalledWith('tt', {
+      name: 'Piiman | Easy Recipes',
+      profile: 'piiman',
+    });
+    expect(storage.removeFile).not.toHaveBeenCalled();
+  });
+
+  it('reads with a token past its stored expiry before trying to renew it', async () => {
+    const repository = {
+      getIntegrationById: jest.fn().mockResolvedValue({
+        id: 'fb',
+        internalId: 'page1',
+        providerIdentifier: 'facebook',
+        token: 'page-token',
+        tokenExpiration: new Date(Date.now() - 1000),
+      }),
+      updateChannelInformation: jest.fn().mockResolvedValue({ id: 'fb' }),
+    };
+    const provider = {
+      channelInformation: jest.fn().mockResolvedValue({ name: 'My Page', picture: '', username: 'mypage' }),
+    };
+    const refresh = jest.fn();
+
+    await expect(createService(repository, provider, refresh).refreshChannelInformation('org', 'fb')).resolves.toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(repository.updateChannelInformation).toHaveBeenCalledWith('fb', { name: 'My Page', profile: 'mypage' });
+  });
+
+  it('never overwrites a stored name with an empty one', async () => {
+    const repository = {
+      getIntegrationById: jest.fn().mockResolvedValue({
+        id: 'ig',
+        providerIdentifier: 'instagram-standalone',
+        token: 'token',
+        tokenExpiration: new Date(Date.now() + 60_000),
+      }),
+      updateChannelInformation: jest.fn(),
+    };
+    const provider = {
+      channelInformation: jest.fn().mockResolvedValue({ name: undefined, picture: '' }),
+    };
+
+    await expect(createService(repository, provider).refreshChannelInformation('org', 'ig')).resolves.toBe(false);
+    expect(repository.updateChannelInformation).not.toHaveBeenCalled();
   });
 
   it('skips channels whose provider cannot report channel details', async () => {

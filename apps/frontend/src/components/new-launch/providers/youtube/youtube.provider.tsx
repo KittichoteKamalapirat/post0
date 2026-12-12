@@ -100,5 +100,47 @@ export default withProvider({
   SettingsComponent: YoutubeSettings,
   CustomPreviewComponent: YoutubePreview,
   dto: YoutubeSettingsDto,
+  about: {
+    text: 'Shorts and videos on your channel.',
+    kinds: ['Video'],
+  },
+  describe: ({ media }) => {
+    const [video] = media;
+    const short =
+      !!video?.width &&
+      video.width <= (video.height || 0) &&
+      (video.duration || 0) <= 180;
+    return {
+      format: short ? 'Short' : 'Video',
+      caption: 'Your caption is the description. YouTube also needs a title.',
+    };
+  },
   maximumCharacters: 5000,
+  // https://support.google.com/youtube/answer/12779649
+  mediaFit: (media) => {
+    if (!media.video) {
+      return {
+        status: 'rejected',
+        message: 'YouTube needs a video, an image can not be posted.',
+      };
+    }
+    if (media.width > media.height) {
+      return {
+        status: 'info',
+        message:
+          'Horizontal, so it posts as a regular YouTube video, not a Short.',
+      };
+    }
+    if ((media.duration || 0) > 180) {
+      return {
+        status: 'info',
+        message:
+          'Longer than 3 minutes, so it posts as a regular YouTube video, not a Short.',
+      };
+    }
+    return {
+      status: 'fits',
+      message: 'Square or vertical and up to 3 minutes, so it becomes a Short.',
+    };
+  },
 });

@@ -1,8 +1,9 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, Type } from '@nestjs/common';
 import { AuthController } from '@post0/backend/api/routes/auth.controller';
 import { AuthService } from '@post0/backend/services/auth/auth.service';
 import { UsersController } from '@post0/backend/api/routes/users.controller';
 import { AuthMiddleware } from '@post0/backend/services/auth/auth.middleware';
+import { GuestMiddleware } from '@post0/backend/services/auth/guest.middleware';
 import { StripeService } from '@post0/nestjs-libraries/services/stripe.service';
 import { PaymentController } from '@post0/backend/api/routes/payment.controller';
 import { PaymentService } from '@post0/nestjs-libraries/services/payment/payment.service';
@@ -82,6 +83,23 @@ const authenticatedController = [
   AnnouncementsController,
   AdminController,
 ];
+
+// What a guest workspace may call, every other authenticated controller is
+// denied to it by default
+const guestController: Type[] = [
+  UsersController,
+  IntegrationsController,
+  PostsController,
+  Post0BatchesController,
+  MediaController,
+  BillingController,
+  NotificationsController,
+  AnalyticsController,
+  AnnouncementsController,
+];
+const restrictedController = authenticatedController.filter(
+  (c) => !guestController.includes(c)
+);
 @Module({
   imports: [UploadModule],
   controllers: process.env.MCP_ONLY
@@ -137,6 +155,7 @@ const authenticatedController = [
 export class ApiModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(AuthMiddleware).forRoutes(...authenticatedController);
+    consumer.apply(GuestMiddleware).forRoutes(...restrictedController);
     consumer.apply(UploadWidgetAuthMiddleware).forRoutes(MediaWidgetController);
     consumer
       .apply(ClippingWidgetAuthMiddleware)

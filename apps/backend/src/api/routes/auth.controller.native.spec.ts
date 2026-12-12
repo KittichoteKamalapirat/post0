@@ -37,12 +37,12 @@ describe('AuthController native authentication', () => {
       'auth',
       'app-session',
       expect.objectContaining({
-        domain: '.post0.ai',
         secure: true,
         httpOnly: true,
         sameSite: 'none',
       })
     );
+    expect(response.cookie.mock.calls[0][2]).not.toHaveProperty('domain');
     expect(response.header).toHaveBeenCalledWith('reload', 'true');
     expect(response.status).toHaveBeenCalledWith(200);
     expect(response.json).toHaveBeenCalledWith({ login: true });

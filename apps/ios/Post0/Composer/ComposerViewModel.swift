@@ -10,6 +10,19 @@ enum TikTokCapabilityLoadState: Equatable {
     case failed
 }
 
+enum PinterestBoardLoadState: Equatable {
+    case idle
+    case loading
+    case loaded([PinterestBoard])
+    case failed
+}
+
+enum ChannelReadiness: Equatable {
+    case ready
+    case loading
+    case needsInput(String)
+}
+
 enum TikTokVideoCompatibility: Equatable {
     case videoRequired
     case loading(durationSeconds: Int)
@@ -20,10 +33,10 @@ enum TikTokVideoCompatibility: Equatable {
     var summary: String {
         switch self {
         case .videoRequired: "Choose a video to check TikTok's limit."
-        case .loading(let duration): "\(duration) sec · Checking TikTok limit"
-        case .unavailable(let duration): "\(duration) sec · TikTok limit unavailable"
-        case .ready(let duration, let maximum): "\(duration) sec · TikTok limit \(maximum) sec · Ready"
-        case .overLimit(let duration, let maximum): "\(duration) sec · TikTok limit \(maximum) sec · Too long"
+        case .loading(let duration): "Your video is \(duration) sec. Checking TikTok\u{2019}s limit\u{2026}"
+        case .unavailable(let duration): "Your video is \(duration) sec. TikTok\u{2019}s limit couldn\u{2019}t be checked."
+        case .ready(let duration, let maximum): "Your video is \(duration) sec. TikTok allows up to \(maximum) sec."
+        case .overLimit(let duration, let maximum): "Your video is \(duration) sec, over TikTok\u{2019}s \(maximum) sec limit."
         }
     }
 }
@@ -36,6 +49,7 @@ final class ComposerViewModel: ObservableObject {
         @escaping @MainActor (PublishState) -> Void
     ) async throws -> Void
     typealias TikTokCapabilitiesAction = @MainActor (AccountID) async throws -> TikTokCapabilities
+    typealias PinterestBoardsAction = @MainActor (AccountID) async throws -> [PinterestBoard]
 
     @Published private(set) var accounts: [ConnectedAccount]
 
@@ -47,6 +61,7 @@ final class ComposerViewModel: ObservableObject {
     @Published private(set) var hasSubmitted = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var tiktokCapabilityStates: [AccountID: TikTokCapabilityLoadState] = [:]
+    @Published private(set) var pinterestBoardStates: [AccountID: PinterestBoardLoadState] = [:]
 
     private var tiktokCapabilityGenerations: [AccountID: Int] = [:]
 
@@ -95,8 +110,160 @@ final class ComposerViewModel: ObservableObject {
         } && !isImportingVideo && !isPublishing && !hasSubmitted
     }
 
-    var selectedYouTubeTitle: String? {
-        form.youtubeTitle(accounts: accounts)
+    var selectedAccounts: [ConnectedAccount] {
+        accounts.filter { form.selectedAccountIDs.contains($0.id) }
+    }
+
+    /// The format each platform turns the video into. Only the label; nothing to choose on iOS.
+    func formatLabel(for provider: Provider) -> String? {
+        guard let video else { return nil }
+        switch provider {
+        case .instagram:
+            return "Reel"
+        case .tiktok:
+            return "Video"
+        case .youtube:
+            let isShort = video.pixelHeight > video.pixelWidth && video.durationSeconds <= 180
+            return isShort ? "Short" : "Video"
+        case .facebook, .threads, .linkedin, .x:
+            return "Video"
+        case .pinterest:
+            return "Video Pin"
+        }
+    }
+
+    /// What this channel will publish, in the person's words: where the caption goes and the key setting.
+    func channelSummary(for account: ConnectedAccount) -> String {
+        switch account.provider {
+        case .instagram:
+            let collaborators = form.instagramCollaborators
+            let parts = [
+                form.instagramTrialReel ? "Trial Reel" : nil,
+                collaborators.isEmpty ? nil
+                    : collaborators.map { "@\($0)" }.joined(separator: ", ") + " invited",
+            ].compactMap { $0 }
+            guard !parts.isEmpty else { return "Your caption is the Instagram caption." }
+            return parts.joined(separator: ". ") + "."
+        case .tiktok:
+            guard let privacy = form.tiktokSettings(for: account.id).privacy else {
+                return "Your caption is the TikTok caption."
+            }
+            return "Who can view: \(privacy.composerLabel)."
+        case .youtube:
+            let visibility = form.youtubeVisibility.composerLabel
+            guard let title = form.youtubeTitle else {
+                return "Your caption is the description. \(visibility)."
+            }
+            return "\u{201C}\(title.rawValue)\u{201D}. \(visibility)."
+        case .facebook:
+            guard let title = ComposerFormState.trimmed(form.facebookTitle) else {
+                return "Your caption is the video description."
+            }
+            return "Title: \u{201C}\(title)\u{201D}."
+        case .threads:
+            return "Your caption is the Threads post."
+        case .linkedin:
+            return "Your caption is the LinkedIn post."
+        case .x:
+            return "Your caption is the post. \(form.xReplyAudience.composerLabel) can reply."
+        case .pinterest:
+            guard let board = form.pinterestBoardByAccount[account.id] else {
+                return "Your caption is the Pin description."
+            }
+            return "Your caption is the Pin description. Board: \(board.name)."
+        }
+    }
+
+    /// Ready, loading, or what is still missing. One missing setting is named;
+    /// several read "Needs N settings".
+    func channelReadiness(for account: ConnectedAccount) -> ChannelReadiness {
+        switch missingSettings(for: account) {
+        case nil: .loading
+        case let missing? where missing.isEmpty: .ready
+        case let missing? where missing.count == 1: .needsInput(missing[0])
+        case let missing?: .needsInput("Needs \(missing.count) settings")
+        }
+    }
+
+    /// nil while the channel's options are still loading.
+    private func missingSettings(for account: ConnectedAccount) -> [String]? {
+        var missing: [String] = []
+        if form.text.utf16.count > account.provider.maximumPostTextLength {
+            missing.append("Caption over \(account.provider.maximumPostTextLength)")
+        }
+        switch account.provider {
+        case .instagram:
+            if let video, video.durationSeconds > 180 { missing.append("Video over 3 min") }
+            if form.instagramCollaborators.count > InstagramConfiguration.maximumCollaborators {
+                missing.append("Up to \(InstagramConfiguration.maximumCollaborators) collaborators")
+            }
+        case .youtube:
+            if form.youtubeTitle == nil { missing.append("Add a title") }
+        case .tiktok:
+            switch tiktokCapabilityState(for: account.id) {
+            case .idle, .loading:
+                return nil
+            case .failed:
+                return missing + ["Settings didn\u{2019}t load"]
+            case .loaded:
+                break
+            }
+            if case .overLimit = videoCompatibility(for: account.id) { missing.append("Video too long") }
+            let settings = form.tiktokSettings(for: account.id)
+            if settings.privacy == nil { missing.append("Choose who can view") }
+            if settings.discloseCommercialContent && !settings.yourBrand && !settings.brandedContent {
+                missing.append("Choose a brand option")
+            }
+            if settings.brandedContent && settings.privacy == .selfOnly {
+                missing.append("Change the audience")
+            }
+        case .facebook:
+            if form.facebookTitle.utf16.count > ComposerFormState.facebookTitleMaximum { missing.append("Title too long") }
+        case .threads, .linkedin, .x:
+            break
+        case .pinterest:
+            if form.pinterestBoardByAccount[account.id] != nil {
+                if form.pinterestTitle.utf16.count > ComposerFormState.pinterestTitleMaximum { missing.append("Title too long") }
+            } else {
+                switch pinterestBoardState(for: account.id) {
+                case .idle, .loading: return nil
+                case .failed: missing.append("Boards didn\u{2019}t load")
+                case .loaded(let boards): missing.append(boards.isEmpty ? "No boards yet" : "Choose a board")
+                }
+            }
+        }
+        return missing
+    }
+
+    var selectedPinterestAccounts: [ConnectedAccount] {
+        selectedAccounts.filter { $0.provider == .pinterest }
+    }
+
+    func pinterestBoardState(for accountID: AccountID) -> PinterestBoardLoadState {
+        pinterestBoardStates[accountID] ?? .idle
+    }
+
+    func loadSelectedPinterestBoards(using action: PinterestBoardsAction) async {
+        for account in selectedPinterestAccounts {
+            await loadPinterestBoards(for: account.id, using: action)
+        }
+    }
+
+    func loadPinterestBoards(for accountID: AccountID, force: Bool = false, using action: PinterestBoardsAction) async {
+        if !force, case .loaded = pinterestBoardStates[accountID] { return }
+        pinterestBoardStates[accountID] = .loading
+        do {
+            let boards = try await action(accountID)
+            guard form.selectedAccountIDs.contains(accountID) else { return }
+            pinterestBoardStates[accountID] = .loaded(boards)
+            if boards.count == 1, form.pinterestBoardByAccount[accountID] == nil {
+                form.pinterestBoardByAccount[accountID] = boards[0]
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            pinterestBoardStates[accountID] = .failed
+        }
     }
 
     func accounts(for provider: Provider) -> [ConnectedAccount] {
@@ -129,6 +296,9 @@ final class ComposerViewModel: ObservableObject {
 
     func setSelected(_ selected: Bool, account: ConnectedAccount) {
         form.setSelected(selected, account: account)
+        if account.provider == .pinterest, !selected {
+            pinterestBoardStates.removeValue(forKey: account.id)
+        }
         guard account.provider == .tiktok, !selected else { return }
         tiktokCapabilityGenerations[account.id, default: 0] += 1
         tiktokCapabilityStates.removeValue(forKey: account.id)
@@ -174,6 +344,8 @@ final class ComposerViewModel: ObservableObject {
         form.selectedAccountIDs.formIntersection(available)
         form.tiktokSettingsByAccount = form.tiktokSettingsByAccount.filter { available.contains($0.key) }
         tiktokCapabilityStates = tiktokCapabilityStates.filter { available.contains($0.key) }
+        form.pinterestBoardByAccount = form.pinterestBoardByAccount.filter { available.contains($0.key) }
+        pinterestBoardStates = pinterestBoardStates.filter { available.contains($0.key) }
         for accountID in Array(tiktokCapabilityGenerations.keys) where !available.contains(accountID) {
             tiktokCapabilityGenerations[accountID, default: 0] += 1
         }
@@ -242,6 +414,7 @@ final class ComposerViewModel: ObservableObject {
         form = ComposerFormState()
         tiktokCapabilityStates = [:]
         tiktokCapabilityGenerations = [:]
+        pinterestBoardStates = [:]
         publishState = nil
         errorMessage = nil
         hasSubmitted = false

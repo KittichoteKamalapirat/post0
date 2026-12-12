@@ -554,7 +554,7 @@ model Post0Batch {
   requestHash             String
   mode                    String
   state                   String       @default("PENDING")
-  freeClaimOrganizationId String?      @unique
+  usedFreeQuota           Boolean      @default(false)
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
   organization            Organization @relation(fields: [organizationId], references: [id])

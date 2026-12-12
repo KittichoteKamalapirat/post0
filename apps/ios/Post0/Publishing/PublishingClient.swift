@@ -111,7 +111,7 @@ final class PublishingClient {
         return accounts
     }
 
-    func identityScope() async throws -> String {
+    func signedInUser() async throws -> SignedInUser {
         let (data, response) = try await transport.send(URLRequest(url: configuration.apiURL(path: "user/self")))
         guard response.statusCode == 200,
               let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -121,7 +121,11 @@ final class PublishingClient {
               PublishingWire.validIdentifier(organizationID) else {
             throw PublishingError.invalidResponse
         }
-        return "\(userID)|\(organizationID)"
+        return SignedInUser(
+            scope: "\(userID)|\(organizationID)",
+            name: PublishingWire.safePlainText(value["name"] as? String, limit: 120),
+            email: PublishingWire.safePlainText(value["email"] as? String, limit: 254)
+        )
     }
 
     func upload(video: LocalVideo,
@@ -162,6 +166,20 @@ final class PublishingClient {
                 throw PublishingError.invalidProviderSettings
             }
         }
+    }
+
+    func pinterestBoards(for accountID: AccountID) async throws -> [PinterestBoard] {
+        var request = URLRequest(url: configuration.apiURL(path: "integrations/function"))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "name": "boards",
+            "id": accountID.rawValue,
+            "data": NSNull()
+        ], options: [.sortedKeys])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await transport.send(request)
+        guard (200...299).contains(response.statusCode) else { throw PublishingError.rejected }
+        return try PublishingWire.pinterestBoards(data)
     }
 
     func tiktokCapabilities(for accountID: AccountID) async throws -> TikTokCapabilities {
@@ -219,7 +237,8 @@ final class PublishingClient {
             let body: Data
             do {
                 guard media.videoID == draft.video.id else { throw PublishingError.invalidMedia }
-                body = try PublishingWire.post(text: draft.text, destination: destination, media: media, date: now())
+                body = try PublishingWire.post(text: draft.text, destination: destination, media: media, date: now(),
+                                               firstComment: draft.firstComment)
             } catch {
                 outcomes[account] = .failed(postID: nil, reason: "Review the video and platform settings.", recovery: .editDraft)
                 onEvent(.failed(account, "Review the video and platform settings.", .editDraft))
@@ -355,13 +374,22 @@ enum PublishingWire {
         return UploadedMedia(videoID: video, id: value.id, path: value.path)
     }
 
-    static func post(text: PostText, destination: Destination, media: UploadedMedia, date: Date) throws -> Data {
+    static func post(text: PostText, destination: Destination, media: UploadedMedia, date: Date,
+                     firstComment: PostText? = nil) throws -> Data {
         let settings: [String: Any]
         switch destination.configuration {
-        case .instagram:
-            settings = ["post_type": "post"]
+        case .instagram(let value):
+            var instagram: [String: Any] = ["post_type": "post"]
+            if value.trialReel {
+                instagram["is_trial_reel"] = true
+                instagram["graduation_strategy"] = "MANUAL"
+            }
+            if !value.collaborators.isEmpty {
+                instagram["collaborators"] = value.collaborators.map { ["label": $0] }
+            }
+            settings = instagram
         case .youtube(let value):
-            settings = ["title": try text.youtubeTitle(), "type": value.visibility.rawValue,
+            settings = ["title": value.title.rawValue, "type": value.visibility.rawValue,
                         "selfDeclaredMadeForKids": value.madeForKids ? "yes" : "no"]
         case .tiktok(let value):
             guard !value.brandedContent || value.privacy != .selfOnly,
@@ -373,13 +401,41 @@ enum PublishingWire {
                         "brand_content_toggle": value.brandedContent, "brand_organic_toggle": value.yourBrand,
                         "disclose": value.discloseCommercialContent, "video_made_with_ai": value.aiGenerated,
                         "autoAddMusic": "no"]
+        case .facebook(let value):
+            settings = value.title.map { ["post_type": "post", "title": $0] } ?? ["post_type": "post"]
+        case .threads, .linkedin:
+            settings = [:]
+        case .x(let value):
+            settings = ["post_type": "post", "who_can_reply_post": value.whoCanReply.rawValue]
+        case .pinterest(let value):
+            settings = value.title.map { ["board": value.board.id, "title": $0] } ?? ["board": value.board.id]
+        }
+        var value: [[String: Any]] = [["content": text.value, "image": [["id": media.id, "path": media.path]]]]
+        if let firstComment, destination.account.provider.supportsFirstComment {
+            value.append(["content": firstComment.value, "image": [[String: Any]]()])
         }
         return try JSONSerialization.data(withJSONObject: [
             "type": "now", "shortLink": false, "date": ISO8601DateFormatter().string(from: date), "tags": [],
             "posts": [["integration": ["id": destination.account.id.rawValue],
-                       "value": [["content": text.value, "image": [["id": media.id, "path": media.path]]]],
+                       "value": value,
                        "settings": settings]]
         ], options: [.sortedKeys])
+    }
+
+    static func pinterestBoards(_ data: Data) throws -> [PinterestBoard] {
+        let values: [PinterestBoardDTO]
+        do {
+            values = try JSONDecoder().decode([PinterestBoardDTO].self, from: data)
+        } catch {
+            throw PublishingError.invalidResponse
+        }
+        return try values.map { value in
+            do {
+                return try PinterestBoard(id: value.id, name: value.name)
+            } catch {
+                throw PublishingError.invalidResponse
+            }
+        }
     }
 
     static func acceptance(_ data: Data, account: AccountID) throws -> PostID {
@@ -536,7 +592,7 @@ enum PublishingWire {
         return fractional.date(from: value) ?? ISO8601DateFormatter().date(from: value)
     }
 
-    private static func safePlainText(_ value: String?, limit: Int) -> String {
+    static func safePlainText(_ value: String?, limit: Int) -> String {
         guard var result = value else { return "" }
         for pattern in ["(?is)<script\\b[^>]*>.*?</script\\s*>", "(?is)<style\\b[^>]*>.*?</style\\s*>"] {
             result = result.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
@@ -628,6 +684,11 @@ private struct HistoryCandidate: Equatable {
     let isRecurring: Bool
     let failureCode: String?
 }
+private struct PinterestBoardDTO: Decodable {
+    let id: String
+    let name: String
+}
+
 private struct TikTokCreatorInfoDTO: Decodable {
     let creatorNickname: String
     let creatorUsername: String?

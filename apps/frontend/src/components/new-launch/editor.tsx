@@ -21,8 +21,11 @@ import { SignatureBox } from '@post0/frontend/components/signature';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   SelectedIntegrations,
+  useEditingChannel,
   useLaunchStore,
 } from '@post0/frontend/components/new-launch/store';
+import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
+import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
 import { useShallow } from 'zustand/react/shallow';
 import { AddPostButton } from '@post0/frontend/components/new-launch/add.post.button';
 import { MultiMediaComponent } from '@post0/frontend/components/media/media.component';
@@ -150,6 +153,7 @@ export const EditorWrapper: FC<{
   globalFollowUpPolicy: FollowUpPolicy;
 }> = ({ globalFollowUpPolicy }) => {
   const t = useT();
+  const editingChannel = useEditingChannel();
   const {
     setGlobalValueText,
     setInternalValueText,
@@ -174,22 +178,26 @@ export const EditorWrapper: FC<{
     setGlobalDelay,
     internalFromAll,
     totalChars,
-    postComment,
+    postComment: storePostComment,
     dummy,
-    editor,
+    editor: storeEditor,
     inlineImages,
     loadedState,
     setLoadedState,
     selectedIntegration,
     chars,
-    comments,
+    comments: storeComments,
   } = useLaunchStore(
     useShallow((state) => ({
-      internal: state.internal.find((p) => p.integration.id === state.current),
-      internalFromAll: state.integrations.find((p) => p.id === state.current),
+      internal: state.internal.find(
+        (p) => p.integration.id === (editingChannel ?? state.current)
+      ),
+      internalFromAll: state.integrations.find(
+        (p) => p.id === (editingChannel ?? state.current)
+      ),
       global: state.global,
       comments: state.comments,
-      current: state.current,
+      current: editingChannel ?? state.current,
       addRemoveInternal: state.addRemoveInternal,
       dummy: state.dummy,
       setInternalValueText: state.setInternalValueText,
@@ -207,18 +215,35 @@ export const EditorWrapper: FC<{
       setInternalValue: state.setInternalValue,
       setGlobalDelay: state.setGlobalDelay,
       setInternalDelay: state.setInternalDelay,
-      totalChars: state.totalChars,
+      totalChars: editingChannel
+        ? state.chars[editingChannel] || 0
+        : state.totalChars,
       appendInternalValueMedia: state.appendInternalValueMedia,
       appendGlobalValueMedia: state.appendGlobalValueMedia,
       postComment: state.postComment,
       editor: state.editor,
-      inlineImages: state.inlineImages,
+      inlineImages: !editingChannel && state.inlineImages,
       loadedState: state.loaded,
       setLoadedState: state.setLoaded,
       selectedIntegration: state.selectedIntegrations,
       chars: state.chars,
     }))
   );
+
+  // a channel edited in place brings its own editor rules
+  const channelMeta = useMemo(
+    () =>
+      editingChannel
+        ? getProviderSettingsMeta(
+            Providers.find((p) => p.identifier === internalFromAll?.identifier)
+              ?.component
+          )
+        : undefined,
+    [editingChannel, internalFromAll?.identifier]
+  );
+  const comments = channelMeta ? channelMeta.comments : storeComments;
+  const postComment = channelMeta ? channelMeta.postComment : storePostComment;
+  const editor = editingChannel ? internalFromAll?.editor : storeEditor;
 
   const existingData = useExistingData();
   const [loaded, setLoaded] = useState(true);
@@ -281,13 +306,16 @@ export const EditorWrapper: FC<{
     [internal, items]
   );
 
+  // the agent writes the main caption, never a channel's own one
   useCopilotReadable({
     description: 'Current content of posts',
     value: items.map((p) => p.content),
+    available: editingChannel ? 'disabled' : 'enabled',
   });
 
   useCopilotAction({
     name: 'setPosts',
+    available: editingChannel ? 'disabled' : 'enabled',
     description: 'a thread of posts',
     parameters: [
       {
@@ -403,10 +431,13 @@ export const EditorWrapper: FC<{
       if (
         !(await deleteDialog(
           t(
-            'are_you_sure_delete_this_post',
-            'Are you sure you want to delete this post?'
+            'delete_post_text',
+            "This removes the post from Post0. It can't be undone."
           ),
-          t('yes_delete_it', 'Yes, delete it!')
+          undefined,
+          t('delete_post_title', 'Delete this post?'),
+          undefined,
+          true
         ))
       ) {
         return;
@@ -436,13 +467,13 @@ export const EditorWrapper: FC<{
           />
         )}
       </div>
-      {!!internal && !existingData?.integration && (
+      {!!internal && !existingData?.integration && !editingChannel && (
         <div
           className="mt-[12px] flex gap-[20px] items-center cursor-pointer select-none mobile:mt-0 mobile:w-[40px] mobile:h-[40px] mobile:justify-center mobile:rounded-[8px] mobile:bg-btnSimple"
           onClick={goBackToGlobal}
         >
           <div className="flex gap-[6px] items-center mobile:hidden">
-            <div className="w-[8px] h-[8px] rounded-full bg-[#FC69FF]" />
+            <div className="w-[8px] h-[8px] rounded-full bg-post0-accent" />
             <div className="text-[14px] font-[600]">
               {t('editing_a_specific_network', 'Editing a Specific Network')}
             </div>
@@ -470,8 +501,7 @@ export const EditorWrapper: FC<{
         // on phones the toolbar is fixed at the bottom, the posts leave room for it
         'relative flex-col gap-[20px] flex-1 min-w-0 mobile:flex mobile:gap-0 mobile:pb-[64px]',
         (items.length === 1 || !canEdit || !followUpComments) && 'flex',
-        ((!canEdit && !isCreateSet) || !followUpComments) &&
-          'bg-newSettings mobile:bg-transparent rounded-[12px]'
+        !canEdit && !isCreateSet && 'rounded-[12px]'
       )}
     >
       {isCreateSet && current !== 'global' && (
@@ -527,10 +557,8 @@ export const EditorWrapper: FC<{
         <div
           key={g.id}
           className={clsx(
-            'relative flex flex-col gap-[20px] flex-1 bg-newSettings mobile:bg-transparent',
+            'relative flex flex-col gap-[20px] flex-1 bg-white border border-post0-line rounded-[12px] mobile:px-[12px] mobile:py-[10px]',
             index !== last && 'mobile:flex-none',
-            index === 0 && 'rounded-t-[12px]',
-            (index === items.length - 1 || !followUpComments) && 'rounded-b-[12px]',
             !canEdit && !isCreateSet && 'blur-s',
             ((!canEdit && index > 0) || (!followUpComments && index > 0)) && 'hidden'
           )}
@@ -560,6 +588,8 @@ export const EditorWrapper: FC<{
                 totalPosts={global.length}
                 value={g.content}
                 pictures={g.media}
+                // the post's own media is step 1 of the composer
+                hideMedia={index === 0 && !editingChannel}
                 setImages={changeImages(index)}
                 autoComplete={canEdit}
                 validateChars={true}
@@ -577,7 +607,7 @@ export const EditorWrapper: FC<{
                 toolBarEnd={active === index ? postButtons(index) : undefined}
               />
             </div>
-            {followUpComments && (
+            {followUpComments && items.length > 1 && (
               <div
                 className={clsx(
                   // on phones the icons sit in the corner, next to the first line
@@ -612,13 +642,20 @@ export const EditorWrapper: FC<{
           </div>
         </div>
       ))}
-      {!!unsupportedFollowUpNames.length && (
-        <div className="px-[12px] pb-[12px] text-[13px] text-orange-400">
+      {/* it matters once there is a follow-up to leave out */}
+      {!!unsupportedFollowUpNames.length && items.length > 1 && (
+        <div className="px-[12px] pb-[12px] text-[12.5px] text-post0-muted">
           {t(
             'follow_ups_will_not_be_published_to',
             'Follow-ups will not be published to'
           )}{' '}
-          {unsupportedFollowUpNames.join(', ')}.
+          {unsupportedFollowUpNames.length > 1
+            ? `${unsupportedFollowUpNames.slice(0, -1).join(', ')} ${t(
+                'and',
+                'and'
+              )} ${unsupportedFollowUpNames[unsupportedFollowUpNames.length - 1]}`
+            : unsupportedFollowUpNames[0]}
+          .
         </div>
       )}
     </div>
@@ -638,6 +675,7 @@ export const Editor: FC<{
   value: string;
   num?: number;
   pictures?: any[];
+  hideMedia?: boolean;
   allValues?: any[];
   onChange: (value: string) => void;
   setImages?: (value: any[]) => void;
@@ -911,6 +949,23 @@ export const Editor: FC<{
     editorRef?.current?.editor?.commands?.focus('end');
   }, []);
 
+  // phones: the toolbar shows while the caption is being typed in. A tap on a
+  // tool blurs the caption just before it is handled, so hiding is delayed
+  const [typing, setTyping] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  const trackFocus = useCallback((hasFocus: boolean) => {
+    clearTimeout(blurTimer.current);
+    if (hasFocus) {
+      setTyping(true);
+      return;
+    }
+    blurTimer.current = setTimeout(() => setTyping(false), 250);
+  }, []);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+  const showToolbar = !!active && (typing || emojiPickerOpen || loading);
+
   // phones: the toolbar of the edited post sits right above the on-screen keyboard
   const [keyboard, setKeyboard] = useState(0);
   useEffect(() => {
@@ -983,6 +1038,7 @@ export const Editor: FC<{
                 onChange={props.onChange}
                 paste={paste}
                 autoFocus={autoFocus}
+                onFocusChange={trackFocus}
                 ref={editorRef}
               />
             </div>
@@ -998,7 +1054,14 @@ export const Editor: FC<{
                 editorRef?.current?.editor?.commands?.focus('end');
               }}
             />
-            <div className="w-full pointer-events-none">
+            <div
+              className={clsx(
+                'w-full pointer-events-none',
+                // with no space under it on phones, the idle panel would hang
+                // over the caption card's bottom border
+                flat && !loading && 'mobile:hidden'
+              )}
+            >
               <div className="w-full h-[46px] overflow-hidden absolute left-0 bg-newBgColorInner uppyChange mobile:isolate">
                 <Dashboard
                   height={46}
@@ -1036,8 +1099,10 @@ export const Editor: FC<{
                     label={t('attachments', 'Attachments')}
                     description=""
                     value={props.pictures}
+                    hideMedia={props.hideMedia}
                     dummy={dummy}
                     name="image"
+                    channelCheck={true}
                     mediaSummary={
                       <MediaCompatibilitySummary
                         media={props.pictures || []}
@@ -1092,13 +1157,22 @@ export const Editor: FC<{
                             </>
                           )}
                         <div
+                          role="button"
+                          aria-label={t('insert_emoji', 'Insert Emoji')}
                           data-tooltip-id="tooltip"
                           data-tooltip-content={t(
                             'insert_emoji',
                             'Insert Emoji'
                           )}
-                          className="select-none cursor-pointer rounded-[6px] mobile:rounded-[8px] w-[30px] h-[30px] mobile:w-[40px] mobile:h-[40px] bg-newColColor mobile:bg-newSettings flex justify-center items-center"
+                          className="select-none cursor-pointer rounded-[8px] w-[32px] h-[32px] mobile:w-[40px] mobile:h-[40px] shrink-0 text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors flex justify-center items-center outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
                           onClick={() => setEmojiPickerOpen(!emojiPickerOpen)}
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setEmojiPickerOpen(!emojiPickerOpen);
+                            }
+                          }}
                         >
                           <EmojiIcon className="mobile:w-[20px] mobile:h-[20px]" />
                         </div>
@@ -1124,10 +1198,7 @@ export const Editor: FC<{
                           >
                             <EmojiPicker
                               height={400}
-                              theme={
-                                (localStorage.getItem('mode') as Theme) ||
-                                Theme.DARK
-                              }
+                              theme={Theme.LIGHT}
                               onEmojiClick={(e) => {
                                 addText(e.emoji);
                                 setEmojiPickerOpen(false);
@@ -1140,7 +1211,7 @@ export const Editor: FC<{
                     }
                     toolsClassName={
                       flat
-                        ? active
+                        ? showToolbar
                           ? clsx(
                               'post-toolbar mobile:fixed mobile:bottom-0 mobile:inset-x-0 mobile:items-center mobile:px-[16px] mobile:py-[12px] mobile:bg-newBgColorInner',
                               // the picker opens from the bar and has to cover the top bar
@@ -1150,10 +1221,12 @@ export const Editor: FC<{
                         : undefined
                     }
                     toolsStyle={
-                      flat && active && keyboard ? { bottom: keyboard } : undefined
+                      flat && showToolbar && keyboard
+                        ? { bottom: keyboard }
+                        : undefined
                     }
                     toolBarEnd={
-                      flat && active ? (
+                      flat && showToolbar ? (
                         <div className="hidden mobile:flex">{toolBarEnd}</div>
                       ) : undefined
                     }
@@ -1183,14 +1256,18 @@ export const OnlyEditor = forwardRef<
     onChange: (value: string) => void;
     paste?: (event: ClipboardEvent | File[], slice?: Slice) => boolean;
     autoFocus?: boolean;
+    onFocusChange?: (focused: boolean) => void;
   }
->(({ editorType, inlineImages, value, onChange, paste, autoFocus }, ref) => {
+>(({ editorType, inlineImages, value, onChange, paste, autoFocus, onFocusChange }, ref) => {
   const t = useT();
   const fetch = useFetch();
 
+  const editingChannel = useEditingChannel();
   const { internal } = useLaunchStore(
     useShallow((state) => ({
-      internal: state.internal.find((p) => p.integration.id === state.current),
+      internal: state.internal.find(
+        (p) => p.integration.id === (editingChannel ?? state.current)
+      ),
     }))
   );
 
@@ -1399,6 +1476,8 @@ export const OnlyEditor = forwardRef<
     onUpdate: (innerProps) => {
       onChange?.(innerProps.editor.getHTML());
     },
+    onFocus: () => onFocusChange?.(true),
+    onBlur: () => onFocusChange?.(false),
   });
 
   useImperativeHandle(ref, () => ({

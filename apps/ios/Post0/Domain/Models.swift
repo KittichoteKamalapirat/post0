@@ -5,6 +5,7 @@ enum DomainError: Error, Equatable {
     case invalidVideo
     case emptyPostText
     case invalidYouTubeTitle
+    case invalidPinterestBoard
     case postTextTooLong(provider: Provider, maximum: Int)
     case videoTooLong(provider: Provider, maximumSeconds: Int)
     case unavailableAccount
@@ -146,12 +147,30 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
     case instagram
     case tiktok
     case youtube
+    case facebook
+    case threads
+    case linkedin
+    case x
+    case pinterest
 
     var displayName: String {
         switch self {
         case .instagram: "Instagram"
         case .tiktok: "TikTok"
         case .youtube: "YouTube"
+        case .facebook: "Facebook"
+        case .threads: "Threads"
+        case .linkedin: "LinkedIn"
+        case .x: "X"
+        case .pinterest: "Pinterest"
+        }
+    }
+
+    /// Platforms where Post0 can post a first comment right after the video.
+    var supportsFirstComment: Bool {
+        switch self {
+        case .instagram, .facebook, .threads, .linkedin, .x: true
+        case .tiktok, .youtube, .pinterest: false
         }
     }
 
@@ -160,6 +179,11 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
         case .instagram: 2_200
         case .tiktok: 2_000
         case .youtube: 5_000
+        case .facebook: 63_206
+        case .threads: 500
+        case .linkedin: 3_000
+        case .x: 280
+        case .pinterest: 500
         }
     }
 }
@@ -168,6 +192,14 @@ enum AccountAvailability: Equatable, Sendable {
     case ready
     case reconnectRequired
     case unavailable(reason: String)
+}
+
+/// Who is signed in, from `user/self`. `scope` keys per-user data such as
+/// pending publications; name and email are shown on the Account tab.
+struct SignedInUser: Equatable, Sendable {
+    let scope: String
+    let name: String
+    let email: String
 }
 
 struct ConnectedAccount: Identifiable, Equatable, Sendable {
@@ -236,7 +268,7 @@ struct PostText: Equatable, Sendable {
         self.value = value
     }
 
-    func youtubeTitle() throws -> String {
+    func suggestedYouTubeTitle() throws -> YouTubeTitle {
         guard let line = value.split(whereSeparator: \.isNewline)
             .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
             .first(where: { !$0.isEmpty }) else {
@@ -249,11 +281,7 @@ struct PostText: Equatable, Sendable {
             utf16Length = nextLength
             return true
         }
-        let title = String(scalars)
-        guard (2...100).contains(title.utf16.count) else {
-            throw DomainError.invalidYouTubeTitle
-        }
-        return title
+        return try YouTubeTitle(String(scalars))
     }
 
     func validate(for provider: Provider) throws {
@@ -287,21 +315,87 @@ enum YouTubeVisibility: String, Equatable, Sendable {
     case `private`
 }
 
+struct YouTubeTitle: Equatable, Sendable {
+    let rawValue: String
+
+    init(_ value: String) throws {
+        let title = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (2...100).contains(title.utf16.count) else {
+            throw DomainError.invalidYouTubeTitle
+        }
+        rawValue = title
+    }
+}
+
 struct YouTubeConfiguration: Equatable, Sendable {
+    let title: YouTubeTitle
     let visibility: YouTubeVisibility
     let madeForKids: Bool
 }
 
+struct InstagramConfiguration: Equatable, Sendable {
+    static let maximumCollaborators = 3
+
+    /// A Trial Reel is shown to people who don't follow the account first.
+    var trialReel = false
+    /// Instagram usernames invited as collaborators, without the @.
+    var collaborators: [String] = []
+}
+
+struct FacebookConfiguration: Equatable, Sendable {
+    /// Optional video title. The caption is sent as the video description.
+    let title: String?
+}
+
+enum XReplyAudience: String, CaseIterable, Equatable, Sendable {
+    case everyone
+    case following
+    case mentionedUsers
+    case subscribers
+    case verified
+}
+
+struct XConfiguration: Equatable, Sendable {
+    let whoCanReply: XReplyAudience
+}
+
+struct PinterestBoard: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+
+    init(id: String, name: String) throws {
+        guard !id.isEmpty, id.allSatisfy(\.isNumber) else { throw DomainError.invalidPinterestBoard }
+        self.id = id
+        self.name = name
+    }
+}
+
+struct PinterestConfiguration: Equatable, Sendable {
+    let board: PinterestBoard
+    /// Optional Pin title, up to 100 characters. The caption is sent as the Pin description.
+    let title: String?
+}
+
 enum ProviderConfiguration: Equatable, Sendable {
-    case instagram
+    case instagram(InstagramConfiguration)
     case tiktok(TikTokConfiguration)
     case youtube(YouTubeConfiguration)
+    case facebook(FacebookConfiguration)
+    case threads
+    case linkedin
+    case x(XConfiguration)
+    case pinterest(PinterestConfiguration)
 
     var provider: Provider {
         switch self {
         case .instagram: .instagram
         case .tiktok: .tiktok
         case .youtube: .youtube
+        case .facebook: .facebook
+        case .threads: .threads
+        case .linkedin: .linkedin
+        case .x: .x
+        case .pinterest: .pinterest
         }
     }
 }
@@ -326,8 +420,11 @@ struct DraftPost: Equatable, Sendable {
     let video: LocalVideo
     let text: PostText
     let destinations: [Destination]
+    /// Posted as a reply right after the video, on destinations whose
+    /// platform supports it.
+    let firstComment: PostText?
 
-    init(video: LocalVideo, text: PostText, destinations: [Destination]) throws {
+    init(video: LocalVideo, text: PostText, destinations: [Destination], firstComment: PostText? = nil) throws {
         guard !destinations.isEmpty else { throw DomainError.noDestinations }
         guard Set(destinations.map(\.account.id)).count == destinations.count else {
             throw DomainError.duplicateDestination
@@ -337,15 +434,16 @@ struct DraftPost: Equatable, Sendable {
         }
         for provider in providers {
             try text.validate(for: provider)
+            if provider.supportsFirstComment {
+                try firstComment?.validate(for: provider)
+            }
         }
         if providers.contains(.instagram), video.durationSeconds > 180 {
             throw DomainError.videoTooLong(provider: .instagram, maximumSeconds: 180)
         }
-        if providers.contains(.youtube) {
-            _ = try text.youtubeTitle()
-        }
         self.video = video
         self.text = text
         self.destinations = destinations
+        self.firstComment = firstComment
     }
 }

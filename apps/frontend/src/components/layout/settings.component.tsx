@@ -19,7 +19,7 @@ import { useSWRConfig } from 'swr';
 import clsx from 'clsx';
 import { TeamsComponent } from '@post0/frontend/components/settings/teams.component';
 import { useUser } from '@post0/frontend/components/layout/user.context';
-import { LogoutComponent } from '@post0/frontend/components/layout/logout.component';
+import { ListRow } from '@post0/frontend/components/design/primitives';
 import { useSearchParams } from 'next/navigation';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { PublicComponent } from '@post0/frontend/components/public-api/public.component';
@@ -29,15 +29,15 @@ import { Sets } from '@post0/frontend/components/sets/sets';
 import { SignaturesComponent } from '@post0/frontend/components/settings/signatures.component';
 import { Autopost } from '@post0/frontend/components/autopost/autopost';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { SVGLine } from '@post0/frontend/components/launches/launches.component';
 import { GlobalSettings } from '@post0/frontend/components/settings/global.settings';
 import { AppsComponent } from '@post0/frontend/components/settings/apps.component';
 import { ThirdPartyComponent } from '@post0/frontend/components/third-parties/third-party.component';
 import { Plugs } from '@post0/frontend/components/plugs/plugs';
+import { Post0Paywall } from '@post0/frontend/components/billing/post0.paywall';
 export const SettingsPopup: FC<{
   getRef?: Ref<any>;
 }> = (props) => {
-  const { isGeneral } = useVariables();
+  const { isGeneral, post0RevenueCatKey } = useVariables();
   const { getRef } = props;
   const fetch = useFetch();
   const toast = useToaster();
@@ -55,7 +55,9 @@ export const SettingsPopup: FC<{
     return modal.closeAll();
   }, []);
   const url = useSearchParams();
-  const showLogout = !url.get('onboarding') || user?.tier?.current === 'FREE';
+  // the developer tab stays out of onboarding
+  const outsideOnboarding =
+    !url.get('onboarding') || user?.tier?.current === 'FREE';
   const loadProfile = useCallback(async () => {
     const personal = await (await fetch('/user/personal')).json();
     form.setValue('fullname', personal.name || '');
@@ -86,9 +88,12 @@ export const SettingsPopup: FC<{
   const t = useT();
   const list = useMemo(() => {
     const arr = [];
-    arr.push({ tab: 'global_settings', label: t('global_settings', 'Global Settings') });
+    arr.push({
+      tab: 'global_settings',
+      label: t('settings_general', 'General'),
+    });
     // Populate tabs based on user permissions
-    if (user?.tier?.public_api && isGeneral && showLogout) {
+    if (user?.tier?.public_api && isGeneral && outsideOnboarding) {
       arr.push({ tab: 'agents', label: t('agents_dev', 'Agents / Dev') });
     }
     if (user?.tier?.team_members && isGeneral && user?.role !== 'USER') {
@@ -98,7 +103,7 @@ export const SettingsPopup: FC<{
       arr.push({ tab: 'webhooks', label: t('webhooks_1', 'Webhooks') });
     }
     if (user?.tier?.autoPost) {
-      arr.push({ tab: 'autopost', label: t('auto_post', 'Auto Post') });
+      arr.push({ tab: 'autopost', label: t('autopost', 'Autopost') });
     }
     if (user?.tier.current !== 'FREE') {
       arr.push({ tab: 'sets', label: t('sets', 'Sets') });
@@ -109,9 +114,12 @@ export const SettingsPopup: FC<{
     arr.push({ tab: 'integrations', label: t('integrations', 'Integrations') });
     arr.push({ tab: 'plugs', label: t('plugs', 'Plugs') });
     arr.push({ tab: 'apps', label: t('apps', 'Apps') });
+    if (post0RevenueCatKey) {
+      arr.push({ tab: 'plan', label: t('plan', 'Plan') });
+    }
 
     return arr;
-  }, [user, isGeneral, showLogout, t]);
+  }, [user, isGeneral, outsideOnboarding, post0RevenueCatKey, t]);
 
   const [tab, setTab] = useState(() => {
     const requested = url.get('tab');
@@ -126,116 +134,123 @@ export const SettingsPopup: FC<{
 
   return (
     <>
-      <div className="bg-newBgColorInner p-[20px] mobile:p-[12px] flex flex-col transition-all w-[260px] mobile:w-full">
-        <div className="flex flex-1 flex-col gap-[15px] mobile:flex-row mobile:gap-[8px] mobile:overflow-x-auto mobile:pb-[6px] scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+      <div className="flex-1 min-w-0 flex gap-[32px] pt-[4px] pb-[40px] mobile:flex-col mobile:gap-[20px]">
+        {/* desktop: a quiet list beside the content, like the app sidebar */}
+        <nav className="w-[200px] shrink-0 flex flex-col gap-[2px] mobile:hidden">
           {list.map(({ tab: tabKey, label }) => (
-            <div
+            <ListRow
               key={tabKey}
-              className={clsx(
-                'cursor-pointer flex items-center gap-[12px] group/profile hover:bg-boxHover rounded-e-[8px] mobile:shrink-0 mobile:whitespace-nowrap mobile:rounded-[8px] mobile:px-[12px] mobile:py-[8px]',
-                tabKey === tab && 'bg-boxHover'
-              )}
+              label={label}
+              active={tabKey === tab}
               onClick={() => setTab(tabKey)}
+            />
+          ))}
+        </nav>
+        {/* phones: one row of chips that scrolls sideways, never wraps */}
+        <nav className="hidden mobile:flex gap-[6px] -mx-[12px] px-[12px] overflow-x-auto scrollbar-none">
+          {list.map(({ tab: tabKey, label }) => (
+            <button
+              key={tabKey}
+              type="button"
+              aria-pressed={tabKey === tab}
+              onClick={() => setTab(tabKey)}
+              className={clsx(
+                'shrink-0 h-[34px] px-[14px] rounded-full whitespace-nowrap text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink',
+                tabKey === tab
+                  ? 'bg-post0-ink text-white font-[600]'
+                  : 'bg-white border border-post0-line text-post0-ink'
+              )}
             >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="flex-1 min-w-0 max-w-[720px]">
+          <FormProvider {...form}>
+            <form onSubmit={form.handleSubmit(submit)}>
+              {!!getRef && (
+                <button type="submit" className="hidden" ref={getRef}></button>
+              )}
               <div
                 className={clsx(
-                  'h-full w-[4px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity mobile:hidden',
-                  tabKey === tab && 'opacity-100'
+                  'w-full mx-auto gap-[24px] flex flex-col relative',
+                  !getRef && 'rounded-[4px]'
                 )}
               >
-                <SVGLine />
+                {tab === 'global_settings' && (
+                  <div>
+                    <GlobalSettings />
+                  </div>
+                )}
+                {tab === 'teams' &&
+                  !!user?.tier?.team_members &&
+                  isGeneral &&
+                  user?.role !== 'USER' && (
+                    <div>
+                      <TeamsComponent />
+                    </div>
+                  )}
+
+                {tab === 'webhooks' && !!user?.tier?.webhooks && (
+                  <div>
+                    <Webhooks />
+                  </div>
+                )}
+
+                {tab === 'autopost' && !!user?.tier?.autoPost && (
+                  <div>
+                    <Autopost />
+                  </div>
+                )}
+
+                {tab === 'sets' && user?.tier.current !== 'FREE' && (
+                  <div>
+                    <Sets />
+                  </div>
+                )}
+
+                {tab === 'signatures' && user?.tier.current !== 'FREE' && (
+                  <div>
+                    <SignaturesComponent />
+                  </div>
+                )}
+
+                {tab === 'integrations' && (
+                  <div>
+                    <ThirdPartyComponent />
+                  </div>
+                )}
+
+                {tab === 'plugs' && (
+                  <div>
+                    <Plugs />
+                  </div>
+                )}
+
+                {tab === 'agents' &&
+                  !!user?.tier?.public_api &&
+                  isGeneral &&
+                  outsideOnboarding && (
+                    <div>
+                      <PublicComponent />
+                    </div>
+                  )}
+
+                {tab === 'apps' && (
+                  <div>
+                    <AppsComponent />
+                  </div>
+                )}
+
+                {tab === 'plan' && !!post0RevenueCatKey && (
+                  <div>
+                    <Post0Paywall />
+                  </div>
+                )}
               </div>
-              {label}
-            </div>
-          ))}
+            </form>
+          </FormProvider>
         </div>
-        <div>
-          {showLogout && (
-            <div className="mt-4 mobile:mt-[8px]">
-              <LogoutComponent />
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="bg-newBgColorInner flex-1 min-w-0 flex-col flex p-[20px] mobile:p-[12px] gap-[12px]">
-        <FormProvider {...form}>
-          <form onSubmit={form.handleSubmit(submit)}>
-            {!!getRef && (
-              <button type="submit" className="hidden" ref={getRef}></button>
-            )}
-            <div
-              className={clsx(
-                'w-full mx-auto gap-[24px] flex flex-col relative',
-                !getRef && 'rounded-[4px]'
-              )}
-            >
-              {tab === 'global_settings' && (
-                <div>
-                  <GlobalSettings />
-                </div>
-              )}
-              {tab === 'teams' &&
-                !!user?.tier?.team_members &&
-                isGeneral &&
-                user?.role !== 'USER' && (
-                  <div>
-                    <TeamsComponent />
-                  </div>
-                )}
-
-              {tab === 'webhooks' && !!user?.tier?.webhooks && (
-                <div>
-                  <Webhooks />
-                </div>
-              )}
-
-              {tab === 'autopost' && !!user?.tier?.autoPost && (
-                <div>
-                  <Autopost />
-                </div>
-              )}
-
-              {tab === 'sets' && user?.tier.current !== 'FREE' && (
-                <div>
-                  <Sets />
-                </div>
-              )}
-
-              {tab === 'signatures' && user?.tier.current !== 'FREE' && (
-                <div>
-                  <SignaturesComponent />
-                </div>
-              )}
-
-              {tab === 'integrations' && (
-                <div>
-                  <ThirdPartyComponent />
-                </div>
-              )}
-
-              {tab === 'plugs' && (
-                <div>
-                  <Plugs />
-                </div>
-              )}
-
-              {tab === 'agents' &&
-                !!user?.tier?.public_api &&
-                isGeneral &&
-                showLogout && (
-                  <div>
-                    <PublicComponent />
-                  </div>
-                )}
-
-              {tab === 'apps' && (
-                <div>
-                  <AppsComponent />
-                </div>
-              )}
-            </div>
-          </form>
-        </FormProvider>
       </div>
     </>
   );

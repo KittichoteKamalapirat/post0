@@ -74,6 +74,23 @@ module.exports = {
         customColor55: 'var(--color-custom55)',
         modalCustom: 'var(--color-modalCustom)',
 
+        post0: {
+          ink: 'var(--post0-ink)',
+          muted: 'var(--post0-muted)',
+          accent: 'var(--post0-accent)',
+          canvas: 'var(--post0-canvas)',
+          line: 'var(--post0-line)',
+          hair: 'var(--post0-hair)',
+          'hair-strong': 'var(--post0-hair-strong)',
+          fill: 'var(--post0-fill)',
+          'fill-strong': 'var(--post0-fill-strong)',
+          tint: 'var(--post0-tint)',
+          hover: 'var(--post0-row-hover)',
+          placeholder: 'var(--post0-placeholder)',
+          chevron: 'var(--post0-chevron)',
+          green: 'var(--post0-green)',
+          amber: 'var(--post0-amber)',
+        },
         newBgColor: 'var(--new-bgColor)',
         newBackdrop: 'var(--new-back-drop)',
         newSep: 'var(--new-sep)',
@@ -132,6 +149,7 @@ module.exports = {
         newMessages: 'newMessages 1s ease-in-out 4s forwards',
         marqueeUp: 'marquee-up 100s linear infinite',
         marqueeDown: 'marquee-down 100s linear infinite',
+        sheetUp: 'sheetUp 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
       },
       boxShadow: {
         yellow: '0 0 60px 20px #6b6237',
@@ -149,6 +167,14 @@ module.exports = {
       },
       // that is actual animation
       keyframes: (theme) => ({
+        sheetUp: {
+          '0%': {
+            transform: 'translateY(100%)',
+          },
+          '100%': {
+            transform: 'translateY(0)',
+          },
+        },
         fadeOut: {
           '0%': {
             opacity: 0,

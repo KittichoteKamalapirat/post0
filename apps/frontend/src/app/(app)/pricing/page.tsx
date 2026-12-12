@@ -4,11 +4,12 @@ import {
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
+  post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
   POST0_CORE_PLATFORMS,
   POST0_FAQ,
-  POST0_LIMITS,
+  POST0_FREE,
   POST0_PRO_PLANS,
   POST0_SITE,
   joinWithAnd,
@@ -19,29 +20,19 @@ import {
   post0PageMetadata,
   post0SoftwareSchema,
 } from '@post0/frontend/components/post0-site/post0-site.schema';
+import {
+  Post0PricingCards,
+  Post0PricingLink,
+} from '@post0/frontend/components/billing/post0.pricing';
 
 export const metadata: Metadata = post0PageMetadata({
-  title: `Post0 Pricing: First Video Free, Pro ${POST0_PRO_PLANS[0].price}/month`,
-  description: `Post your first video to TikTok, Reels and Shorts for free. Post0 Pro adds scheduling and unlimited batches for ${POST0_PRO_PLANS[0].price} a month or ${POST0_PRO_PLANS[1].price} a year.`,
+  title: `Post0 Pricing: ${POST0_FREE.videosPerMonth} Free Videos a Month, Pro ${POST0_PRO_PLANS[0].price}/month`,
+  description: `Post ${POST0_FREE.videosPerMonth} videos a month to TikTok, Reels and Shorts for free, on as many channels as you like. Post0 Pro removes the limit for ${POST0_PRO_PLANS[0].price} a month or ${POST0_PRO_PLANS[1].price} a year.`,
   path: '/pricing',
 });
 
 const appLive = !!POST0_SITE.appStoreUrl;
-
-const freeFeatures = [
-  'Your first successful video batch',
-  `Up to ${POST0_LIMITS.destinationsPerBatch} destinations in that batch`,
-  'Unlimited drafts',
-  'Official OAuth sign-in for every account',
-];
-
-const proFeatures = [
-  'Unlimited video batches',
-  'Schedule posts for later',
-  `Up to ${POST0_LIMITS.destinationsPerBatch} destinations per batch`,
-  'Per-platform settings and results',
-  'Prepare posts from ChatGPT and other MCP clients',
-];
+const [monthlyPlan, yearlyPlan] = POST0_PRO_PLANS;
 
 const pricingQuestions = POST0_FAQ.filter((item) =>
   [
@@ -65,84 +56,59 @@ export default function Post0PricingPage() {
             Post0 pricing
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-[#625f58]">
-            Your first video batch is free. Post0 Pro is {POST0_PRO_PLANS[0].price}{' '}
-            a month or {POST0_PRO_PLANS[1].price} a year and adds scheduling and
-            unlimited batches to {joinWithAnd(POST0_CORE_PLATFORMS)}.
+            Post {POST0_FREE.videosPerMonth} videos a month to{' '}
+            {joinWithAnd(POST0_CORE_PLATFORMS)} for free, on as many channels as
+            you like. Post0 Pro is {POST0_PRO_PLANS[0].price} a month or{' '}
+            {POST0_PRO_PLANS[1].price} a year and removes the limit.
             {appLive
               ? ' Pro is billed through Apple in the Post0 iPhone app.'
               : ' Pro launches with the Post0 iPhone app, which is coming soon to the App Store.'}
           </p>
 
-          <div className="mt-12 grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-            <article className="rounded-[8px] border border-[#e5dfd5] bg-white p-8 shadow-sm">
-              <h2 className="text-2xl font-bold">Free</h2>
-              <p className="mt-2 text-4xl font-bold">$0</p>
-              <p className="mt-2 text-[#625f58]">
-                Try the whole flow on one real video.
-              </p>
-              <ul className="mt-6 space-y-3 text-[#3f3b35]">
-                {freeFeatures.map((feature) => (
-                  <li key={feature} className="flex gap-3">
-                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#18b66a]" />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href="/auth/login"
-                className="mt-8 inline-flex w-full items-center justify-center rounded-[6px] border border-[#d9d4ca] bg-white px-6 py-3 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#f4f1ea]"
-              >
-                Start free
-              </Link>
-            </article>
-
-            <article className="rounded-[8px] border border-[#151515] bg-white p-8 shadow-sm">
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="text-2xl font-bold">Post0 Pro</h2>
-                {!appLive && (
-                  <span className="rounded-full bg-[#f4f1ea] px-3 py-1 text-xs font-semibold text-[#5b554c]">
-                    Coming with the iPhone app
-                  </span>
-                )}
-              </div>
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                {POST0_PRO_PLANS.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className="rounded-[6px] border border-[#e5dfd5] bg-[#fbfaf7] p-4"
-                  >
-                    <p className="text-sm font-semibold text-[#78716c]">
-                      {plan.label}
-                    </p>
-                    <p className="mt-1 text-2xl font-bold">
-                      {plan.price}
-                      <span className="text-sm font-medium text-[#78716c]">
-                        /{plan.period}
-                      </span>
-                    </p>
-                    <p className="mt-2 text-sm leading-6 text-[#625f58]">
-                      {plan.note}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <ul className="mt-6 grid gap-3 text-[#3f3b35] sm:grid-cols-2">
-                {proFeatures.map((feature) => (
-                  <li key={feature} className="flex gap-3">
-                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#151515]" />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-              {appLive && (
-                <a
-                  href={POST0_SITE.appStoreUrl!}
-                  className="mt-8 inline-flex w-full items-center justify-center rounded-[6px] bg-[#151515] px-6 py-3 text-sm font-semibold text-white hover:opacity-90"
+          <div className="mt-12 max-w-4xl">
+            <Post0PricingCards
+              prices={{
+                monthly: {
+                  price: monthlyPlan.price,
+                  amount: monthlyPlan.priceValue,
+                  period: monthlyPlan.period,
+                  note: monthlyPlan.note,
+                },
+                yearly: {
+                  price: yearlyPlan.price,
+                  amount: yearlyPlan.priceValue,
+                  period: yearlyPlan.period,
+                  note: yearlyPlan.note,
+                },
+              }}
+              proBadge={appLive ? undefined : 'Coming with the iPhone app'}
+              freeAction={
+                <Link
+                  href="/auth/login"
+                  className={`${post0SecondaryButton} w-full`}
                 >
-                  Get Post0 on the App Store
-                </a>
-              )}
-            </article>
+                  Start free
+                </Link>
+              }
+              proAction={
+                appLive ? (
+                  <Post0PricingLink href={POST0_SITE.appStoreUrl!} pro={true}>
+                    Get Post0 on the App Store
+                  </Post0PricingLink>
+                ) : (
+                  <Post0PricingLink
+                    href={`mailto:${
+                      POST0_SITE.email
+                    }?subject=${encodeURIComponent(
+                      'Tell me when Post0 Pro launches'
+                    )}`}
+                    pro={true}
+                  >
+                    Email me when Pro launches
+                  </Post0PricingLink>
+                )
+              }
+            />
           </div>
 
           <p className="mt-6 text-sm text-[#78716c]">

@@ -13,8 +13,6 @@ import { useClickOutside } from '@mantine/hooks';
 import clsx from 'clsx';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
 import {
-  TagIcon,
-  DropdownArrowIcon,
   PlusIcon,
   CheckmarkIcon,
   PencilIcon,
@@ -269,56 +267,48 @@ export const TagsComponentInner: FC<{
   }
 
   return (
-    <div
-      ref={ref}
-      className={clsx(
-        'border rounded-[8px] justify-center flex items-center relative h-[44px] text-[15px] font-[600] select-none',
-        isOpen ? 'border-[#612BD3]' : 'border-newTextColor/10'
-      )}
-    >
-      <div
+    <div ref={ref} className="relative select-none">
+      <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="px-[16px] justify-center flex gap-[8px] items-center h-full select-none flex-1"
+        className={clsx(
+          'inline-flex items-center gap-[6px] h-[36px] px-[14px] rounded-full border bg-white text-[13px] font-[500] whitespace-nowrap transition-colors hover:bg-post0-hover mobile:h-[40px]',
+          isOpen ? 'border-post0-ink' : 'border-post0-line'
+        )}
       >
-        <div className="cursor-pointer">
-          <TagIcon />
-        </div>
-        <div className="cursor-pointer flex gap-[4px]">
-          {tagValue.length === 0 ? (
-            t('add_new_tag', 'Add New Tag')
-          ) : (
-            <>
-              <div
-                className="h-full flex justify-center items-center px-[8px] rounded-[4px]"
-                style={{ backgroundColor: tagValue[0].color }}
-              >
-                <span className="text-shadow-tags text-[#fff]">
-                  {tagValue[0].name}
-                </span>
-              </div>
-              {tagValue.length > 1 ? <span>+{tagValue.length - 1}</span> : null}
-            </>
-          )}
-        </div>
-        <div className="cursor-pointer">
-          <DropdownArrowIcon rotated={isOpen} />
-        </div>
-      </div>
+        {tagValue.length === 0 ? (
+          <>
+            <PlusIcon size={14} />
+            {t('tag', 'Tag')}
+          </>
+        ) : (
+          <>
+            <span
+              className="w-[10px] h-[10px] rounded-full shrink-0"
+              style={{ backgroundColor: tagValue[0].color }}
+            />
+            <span className="max-w-[160px] truncate">{tagValue[0].name}</span>
+            {tagValue.length > 1 && (
+              <span className="text-post0-muted">+{tagValue.length - 1}</span>
+            )}
+          </>
+        )}
+      </button>
       {isOpen && (
-        <div className="z-[300] absolute start-0 bottom-[100%] w-[240px] bg-newBgColorInner p-[12px] menu-shadow -translate-y-[10px] flex flex-col">
+        <div className="z-[300] absolute start-0 bottom-[calc(100%+8px)] w-[260px] bg-white border border-post0-line rounded-[16px] p-[8px] shadow-[0_18px_40px_rgba(36,43,46,0.14)] flex flex-col">
           {(data?.tags || []).map((p: any) => (
             <div
               onClick={toggleTag(p)}
               key={p.name}
-              className="min-h-[40px] py-[8px] px-[20px] -mx-[12px] flex gap-[8px] items-center group"
+              className="min-h-[40px] px-[8px] rounded-[10px] flex gap-[10px] items-center cursor-pointer hover:bg-post0-hover"
             >
               <Check
                 onChange={() => {}}
                 value={!!tagValue.find((a) => a.id === p.id)}
               />
-              <div className="h-full flex items-center flex-1 break-all">
+              <div className="h-full flex items-center flex-1 min-w-0 break-all">
                 <span
-                  className="text-[#fff] px-[8px] rounded-[8px] text-shadow-tags"
+                  className="text-[13px] font-[500] text-[#fff] px-[8px] rounded-full text-shadow-tags"
                   style={{ backgroundColor: p.color }}
                 >
                   {p.name}
@@ -326,14 +316,14 @@ export const TagsComponentInner: FC<{
               </div>
               <div
                 onClick={(e) => editTag(p, e)}
-                className="ms-auto me-[12px] transition-opacity cursor-pointer opacity-60 hover:opacity-100"
+                className="transition-opacity cursor-pointer opacity-60 hover:opacity-100"
               >
                 <PencilIcon size={12} />
               </div>
               {!tagValue.find((a) => a.id === p.id) && (
                 <div
                   onClick={(e) => deleteTag(p, e)}
-                  className="transition-opacity cursor-pointer text-red-500 text-[14px] font-[600]"
+                  className="transition-colors cursor-pointer text-post0-muted hover:text-post0-accent text-[16px] leading-none"
                 >
                   ×
                 </div>
@@ -342,14 +332,13 @@ export const TagsComponentInner: FC<{
           ))}
           <div
             onClick={addTag}
-            className="cursor-pointer gap-[8px] flex w-full h-[34px] rounded-[8px] mt-[12px] px-[16px] justify-center items-center bg-[#612BD3] text-white"
+            className={clsx(
+              'cursor-pointer gap-[8px] flex w-full h-[40px] rounded-[10px] px-[8px] items-center text-[13px] font-[500] hover:bg-post0-hover',
+              !!data?.tags?.length && 'mt-[4px] border-t border-post0-hair rounded-t-none'
+            )}
           >
-            <div>
-              <PlusIcon />
-            </div>
-            <div className="text-[13px] font-[600]">
-              {t('add_new_tag', 'Add New Tag')}
-            </div>
+            <PlusIcon size={14} />
+            {t('new_tag', 'New tag')}
           </div>
         </div>
       )}
@@ -366,7 +355,7 @@ export const Check: FC<{
       onClick={() => onChange(!value)}
       className={clsx(
         'text-[10px] font-[500] text-center flex border border-btnSimple rounded-[6px] min-w-[20px] min-h-[20px] w-[20px] h-[20px] justify-center items-center',
-        value && 'bg-[#612BD3]'
+        value && 'bg-btnPrimary'
       )}
     >
       {value ? <CheckmarkIcon className="text-white" /> : ''}

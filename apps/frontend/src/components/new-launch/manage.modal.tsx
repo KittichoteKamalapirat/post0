@@ -1,9 +1,7 @@
 'use client';
 
-import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
-  ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -13,65 +11,51 @@ import React, {
 import { AddEditModalProps } from '@post0/frontend/components/new-launch/add.edit.modal';
 import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { PicksSocialsComponent } from '@post0/frontend/components/new-launch/picks.socials.component';
-import { EditorWrapper } from '@post0/frontend/components/new-launch/editor';
-import { SelectCurrent } from '@post0/frontend/components/new-launch/select.current';
 import {
   Providers,
   ShowAllProviders,
 } from '@post0/frontend/components/new-launch/providers/show.all.providers';
 import { useExistingData } from '@post0/frontend/components/launches/helpers/use.existing.data';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
-import {
-  DatePicker,
-  DatePickerPanel,
-} from '@post0/frontend/components/launches/helpers/date.picker';
 import { useShallow } from 'zustand/react/shallow';
-import { RepeatComponent } from '@post0/frontend/components/launches/repeat.component';
-import { TagsComponent } from '@post0/frontend/components/launches/tags.component';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
-import { capitalize } from 'lodash';
 import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
 import { CopilotPopup } from '@copilotkit/react-ui';
+import { useClickOutside } from '@mantine/hooks';
+import {
+  MoreIcon,
+  SparkleIcon,
+} from '@post0/frontend/components/ui/icons';
 import { DummyCodeComponent } from '@post0/frontend/components/new-launch/dummy.code.component';
 import { CreationMethodBadge } from '@post0/frontend/components/launches/creation.method.badge';
-import {
-  SettingsIcon,
-  SettingsOutlineIcon,
-  ChevronDownIcon,
-  CloseIcon,
-  TrashIcon,
-  DropdownArrowSmallIcon,
-  PlusIcon,
-  EyeIcon,
-  TagIcon,
-  RepeatIcon,
-} from '@post0/frontend/components/ui/icons';
-import {
-  MobileTopBar,
-  MobileTopBarAction,
-} from '@post0/frontend/components/new-launch/mobile.top.bar';
-import {
-  BottomSheet,
-  BottomSheetButton,
-  BottomSheetHeader,
-  BottomSheetRow,
-} from '@post0/frontend/components/ui/bottom.sheet.component';
-import { useHasScroll } from '@post0/frontend/components/ui/is.scroll.hook';
+import { useCalendarLabel } from '@post0/frontend/components/layout/top.menu';
 import { useShortlinkPreference } from '@post0/frontend/components/settings/shortlink-preference.component';
 import dayjs from 'dayjs';
 import { Button } from '@post0/react/form/button';
-import { getProviderSettingsMeta } from '@post0/frontend/components/new-launch/providers/high.order.provider';
-import { deriveFollowUpPolicy } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
-import { useClickOutside } from '@mantine/hooks';
 import {
-  MediaSettingsSection,
-  useMediaSettingsValues,
-} from '@post0/frontend/components/new-launch/media.settings.section';
+  getProviderSettingsMeta,
+  platformName,
+} from '@post0/frontend/components/new-launch/providers/high.order.provider';
+import { deriveFollowUpPolicy } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
+import {
+  CaptionStep,
+  ChannelsStep,
+  MediaStep,
+  PostToStep,
+  readLastChannels,
+  saveLastChannels,
+  WhenStep,
+} from '@post0/frontend/components/new-launch/composer.steps';
+import {
+  ComposerRail,
+  leftCount,
+  usePreflight,
+} from '@post0/frontend/components/new-launch/composer.rail';
+import { PostStart } from '@post0/frontend/components/new-launch/post.start';
 
 export const ManageModal: FC<AddEditModalProps> = (props) => {
   const t = useT();
@@ -81,50 +65,59 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const [loading, setLoading] = useState(false);
   const toaster = useToaster();
   const modal = useModals();
-  const [showSettings, setShowSettings] = useState(false);
-  const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit');
-  const [mobileSheet, setMobileSheet] = useState<
-    'channels' | 'settings' | 'tags' | 'repeat' | 'date' | null
-  >(null);
-  const [showPostNow, setShowPostNow] = useState(false);
-  const postNowRef = useClickOutside<HTMLDivElement>(() => {
-    setShowPostNow(false);
-  });
   const { data: shortlinkPreferenceData } = useShortlinkPreference();
 
   const { addEditSets, mutate, customClose, dummy } = props;
+  const calendarLabel = useCalendarLabel();
+  // a new post starts from "What are you posting?"
+  const [started, setStarted] = useState(() => {
+    const first = useLaunchStore.getState().global[0];
+    return (
+      !!existingData.integration ||
+      !!addEditSets ||
+      !!dummy ||
+      !!first?.content ||
+      !!first?.media?.length
+    );
+  });
+  const [postNow, setPostNow] = useState(false);
+  // the assistant opens by remounting its popup, run is part of the key
+  const [assistant, setAssistant] = useState({ open: false, run: 0 });
+  const openAssistant = useCallback(
+    () => setAssistant((a) => ({ open: true, run: a.run + 1 })),
+    []
+  );
+  // phones keep the secondary actions in a menu
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useClickOutside(() => setMenuOpen(false));
+  // the checks only turn red once the person tried to schedule
+  const [attempted, setAttempted] = useState(false);
 
   const {
     selectedIntegrations,
     publishingBlocks,
-    hide,
     date,
     setDate,
     repeater,
-    setRepeater,
     tags,
-    setTags,
     integrations,
     setSelectedIntegrations,
     locked,
     current,
+    setCurrent,
     activateExitButton,
-    setHide,
     channelDates,
     setChannelDate,
   } = useLaunchStore(
     useShallow((state) => ({
-      hide: state.hide,
-      setHide: state.setHide,
       date: state.date,
       setDate: state.setDate,
       channelDates: state.channelDates,
       setChannelDate: state.setChannelDate,
       current: state.current,
+      setCurrent: state.setCurrent,
       repeater: state.repeater,
-      setRepeater: state.setRepeater,
       tags: state.tags,
-      setTags: state.setTags,
       selectedIntegrations: state.selectedIntegrations,
       publishingBlocks: state.publishingBlocks,
       integrations: state.integrations,
@@ -147,9 +140,6 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     [channelDate, current]
   );
 
-  // the date sheet applies its changes only on save
-  const [dateDraft, setDateDraft] = useState(date);
-
   // the channels the post already has, each with its own post
   const existingPosts = [existingData, ...(existingData.siblings || [])];
   // the channel in view, or the one that was opened
@@ -170,46 +160,6 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     locked ||
     Boolean(publishingBlockReason);
 
-  useEffect(() => {
-    if (hide) {
-      setHide(false);
-    }
-  }, [hide]);
-
-  const currentIntegrationText = useMemo(() => {
-    if (current === 'global') {
-      return (
-        <div className="flex items-center gap-[10px]">
-          <div className="relative mobile:hidden">
-            <SettingsIcon size={15} className="text-white" />
-          </div>
-          <div>{t('settings', 'Settings')}</div>
-        </div>
-      );
-    }
-
-    const currentIntegration = integrations.find((p) => p.id === current)!;
-
-    return (
-      <div className="flex items-center gap-[10px]">
-        <div className="relative mobile:hidden">
-          <PlatformIcon
-            identifier={currentIntegration.identifier}
-            size={20}
-            tileClassName="w-[20px] h-[20px] rounded-[4px]"
-          />
-          <SettingsIcon
-            size={15}
-            className="text-white absolute -end-[5px] -bottom-[5px]"
-          />
-        </div>
-        <div>
-          {currentIntegration.name} {t('channel_settings', 'Settings')}
-        </div>
-      </div>
-    );
-  }, [current]);
-
   const globalFollowUpPolicy = useMemo(
     () =>
       deriveFollowUpPolicy(
@@ -219,7 +169,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           );
 
           return {
-            name: capitalize(integration.identifier.split('-')[0]),
+            name: platformName(integration.identifier),
             comments:
               getProviderSettingsMeta(provider?.component)?.comments ?? true,
           };
@@ -243,6 +193,29 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     [integrations]
   );
 
+  // a new post starts with the channels used last time
+  useEffect(() => {
+    if (existingData.integration || dummy || addEditSets) {
+      return;
+    }
+    // the shared caption is step 3, a channel's own is in its row
+    if (current !== 'global') {
+      setCurrent('global');
+    }
+    if (useLaunchStore.getState().selectedIntegrations.length) {
+      return;
+    }
+    const last = readLastChannels();
+    const usual = integrations.filter(
+      (p) => last.includes(p.id) && !p.disabled && !p.inBetweenSteps
+    );
+    if (usual.length) {
+      setSelectedIntegrations(
+        usual.map((p) => ({ selectedIntegrations: p, settings: {} }))
+      );
+    }
+  }, []);
+
   const askClose = useCallback(async () => {
     if (!activateExitButton || dummy) {
       return;
@@ -250,11 +223,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
     if (
       await deleteDialog(
-        t(
-          'are_you_sure_you_want_to_close_this_modal_all_data_will_be_lost',
-          'Are you sure you want to close this modal? (all data will be lost)'
-        ),
-        t('yes_close_it', 'Yes, close it!')
+        t('discard_changes_text', "Anything you haven't saved will be lost."),
+        t('discard', 'Discard'),
+        t('discard_post_title', 'Discard this post?'),
+        t('keep_editing', 'Keep editing'),
+        true
       )
     ) {
       if (customClose) {
@@ -337,10 +310,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     if (
       !(await deleteDialog(
         t(
-          'are_you_sure_you_want_to_delete_post',
-          'Are you sure you want to delete this post?'
+          'delete_post_text',
+          "This removes the post from Post0. It can't be undone."
         ),
-        t('yes_delete_it', 'Yes, delete it!')
+        undefined,
+        t('delete_post_title', 'Delete this post?'),
+        undefined,
+        true
       ))
     ) {
       setLoading(false);
@@ -356,6 +332,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
   const schedule = useCallback(
     (type: 'draft' | 'now' | 'schedule' | 'update') => async () => {
+      if (type !== 'draft') {
+        setAttempted(true);
+      }
       let republish = false;
       // the channels saved as another type, the rest are saved as `type`
       const saveAs: Record<string, 'draft' | 'schedule' | 'update'> = {};
@@ -641,7 +620,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           if (result && result !== true) {
             const item = integrationById(post.id)?.integration;
             toaster.show(
-              `${capitalize((item?.identifier || '').split('-')[0])} (${
+              `${platformName(item?.identifier || '')} (${
                 item?.name || ''
               }): ${result}`,
               'warning'
@@ -683,7 +662,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
         for (const item of notEnoughChars) {
           toaster.show(
-            `${capitalize(item.identifier.split('-')[0])} (${item.name}):` +
+            `${platformName(item.identifier)} (${item.name}):` +
               ' ' +
               t(
                 'post_needs_content_or_image',
@@ -704,7 +683,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         for (const item of notDrafts) {
           if (item.valid === false) {
             toaster.show(
-              `${capitalize(item.identifier.split('-')[0])} (${item.name}): ${
+              `${platformName(item.identifier)} (${item.name}): ${
                 item.settingsError ||
                 t('please_fix_your_settings', 'Please fix your settings')
               }`,
@@ -712,20 +691,18 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             );
             focus(item.id, 'fix');
             setLoading(false);
-            setShowSettings(true);
             return;
           }
 
           if (item.errors !== true) {
             toaster.show(
-              `${capitalize(item.identifier.split('-')[0])} (${item.name}): ${
+              `${platformName(item.identifier)} (${item.name}): ${
                 item.errors
               }`,
               'warning'
             );
             focus(item.id, 'preview');
             setLoading(false);
-            setShowSettings(false);
             return;
           }
 
@@ -889,559 +866,234 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     ]
   );
 
-  const scheduleLabel = dummy
+  const checks = usePreflight();
+  const left = leftCount(checks);
+
+  const title = dummy
     ? t('create_output', 'Create output')
-    : !existingData?.integration
-    ? t('add_to_calendar', 'Add to calendar')
-    : existingData?.posts?.[0]?.state === 'DRAFT'
-    ? t('schedule', 'Schedule')
-    : t('update', 'Update');
+    : addEditSets
+    ? props.set
+      ? t('edit_set', 'Edit set')
+      : t('new_set', 'New set')
+    : existingData?.integration
+    ? t('edit_post', 'Edit post')
+    : t('new_post', 'New post');
 
-  const mobileActions: MobileTopBarAction[] = addEditSets
-    ? [
-        {
-          label: t('save_set', 'Save Set'),
-          variant: 'primary',
-          onClick: schedule('draft'),
-        },
-      ]
-    : [
-        {
-          label: scheduleLabel,
-          variant: 'primary',
-          onClick: schedule('schedule'),
-        },
-        ...(!dummy
-          ? [
-              {
-                label: t('post_now', 'Post Now'),
-                variant: 'secondary' as const,
-                onClick: schedule('now'),
-              },
-            ]
-          : []),
-        {
-          label: t('save_as_draft', 'Save as Draft'),
-          variant: 'tertiary',
-          onClick: schedule('draft'),
-        },
-      ];
+  const primary = addEditSets
+    ? { label: t('save_set', 'Save set'), type: 'draft' as const }
+    : dummy
+    ? { label: t('create_output', 'Create output'), type: 'schedule' as const }
+    : postNow
+    ? { label: t('post_now', 'Post now'), type: 'now' as const }
+    : existingData?.integration && existingData?.posts?.[0]?.state !== 'DRAFT'
+    ? { label: t('update', 'Update'), type: 'schedule' as const }
+    : {
+        label: `${t('schedule_for', 'Schedule for')} ${pickerDate.format(
+          'ddd h:mm A'
+        )}`,
+        // phones have no room for the date, step 5 shows it
+        shortLabel: t('schedule', 'Schedule'),
+        type: 'schedule' as const,
+      };
 
-  // the settings sheet links to the channel settings only when there are any
-  const hasChannelSettings = useMemo(() => {
-    const identifiers =
-      current === 'global'
-        ? selectedIntegrations.map((p) => p.integration.identifier)
-        : [integrations.find((p) => p.id === current)?.identifier];
+  const runPrimary = () => {
+    if (!existingData?.integration && !dummy) {
+      saveLastChannels(selectedIntegrations.map((p) => p.integration.id));
+    }
+    return schedule(primary.type)();
+  };
 
-    return identifiers.some(
-      (identifier) =>
-        !!getProviderSettingsMeta(
-          Providers.find((p) => p.identifier === identifier)?.component
-        )?.SettingsComponent
-    );
-  }, [current, selectedIntegrations, integrations]);
-
-  const mediaSettingsValues = useMediaSettingsValues();
-  const hasMediaSettings = mediaSettingsValues.some((p) => p.media?.length);
-
-  // on phones, the settings, tags, repeat and delete live in a settings sheet
-  const settingsButton = !dummy && (
-    <div
-      onClick={() => setMobileSheet('settings')}
-      className="hidden mobile:flex shrink-0 w-[32px] h-[44px] justify-end items-center cursor-pointer text-[#A3A3A3]"
-    >
-      <SettingsOutlineIcon />
-    </div>
-  );
-
-  // phones have no room for the preview column, it replaces the editor instead
-  const previewButton = (
-    <div
-      onClick={() => setMobileTab(mobileTab === 'preview' ? 'edit' : 'preview')}
-      className={clsx(
-        'hidden mobile:flex shrink-0 w-[32px] h-[44px] justify-end items-center cursor-pointer',
-        mobileTab === 'preview' ? 'text-[#FC69FF]' : 'text-[#A3A3A3]'
-      )}
-    >
-      <EyeIcon />
-    </div>
-  );
+  const disabled = selectedIntegrations.length === 0 || loading || locked;
 
   return (
-    <div className="w-full h-full flex-1 p-[40px] mobile:p-0 mobile:h-auto mobile:min-h-full flex relative">
-      <div className="flex flex-1 min-w-0 bg-newBgColorInner rounded-[20px] mobile:rounded-none flex-col">
-        <MobileTopBar
-          onBack={askClose}
-          actions={mobileActions}
-          disabled={selectedIntegrations.length === 0 || loading || locked}
-          loading={loading}
+    <div className="w-full h-full flex-1 flex flex-col min-h-0 bg-post0-canvas text-post0-ink">
+      <header className="h-[60px] shrink-0 flex items-center gap-[12px] px-[28px] border-b border-post0-hair mobile:h-[56px] mobile:px-[16px]">
+        <button
+          type="button"
+          onClick={askClose}
+          aria-label={t('back', 'Back')}
+          className="flex items-center gap-[6px] text-post0-muted hover:text-post0-ink mobile:w-[40px] mobile:h-[40px] mobile:-ms-[10px] mobile:justify-center"
         >
-          <DatePicker
-            onChange={setPickerDate}
-            date={pickerDate}
-            onOpen={() => {
-              setDateDraft(pickerDate);
-              setMobileSheet('date');
-            }}
-          />
-        </MobileTopBar>
-        <div className="flex-1 flex mobile:contents">
-          <div
-            className={clsx(
-              'flex flex-col flex-1 min-w-0 border-e border-newBorder mobile:border-e-0',
-              mobileTab === 'preview' && 'mobile:flex-none'
-            )}
-          >
-            <div className="bg-newBgColor h-[65px] rounded-s-[20px] !rounded-b-[0] mobile:hidden flex items-center gap-[12px] px-[20px] text-[20px] font-[600]">
-              {t('create_post_title', 'Create Post')}
-              <CreationMethodBadge
-                creationMethod={existingData?.posts?.[0]?.creationMethod}
-                size="sm"
-              />
-            </div>
-            <div className="flex-1 flex flex-col gap-[16px]">
-              <div
-                className={clsx(
-                  // mobile:flex wins over hidden, the settings sheet opens above the editor on phones
-                  'flex-1 relative mobile:flex mobile:flex-col',
-                  showSettings && 'hidden'
-                )}
-              >
-                <div
-                  id="social-content"
-                  className="gap-[32px] mobile:gap-[16px] flex flex-col pe-[8px] pt-[20px] ps-[20px] mobile:px-[16px] mobile:pt-[12px] mobile:static mobile:flex-1 absolute top-0 left-0 w-full h-full mobile:h-auto overflow-x-hidden overflow-y-scroll mobile:overflow-y-visible scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner"
-                >
-                  <div
-                    className={clsx(
-                      'flex w-full',
-                      !existingData.integration && 'mobile:hidden'
-                    )}
-                  >
-                    <div className="flex flex-1">
-                      <PicksSocialsComponent toolTip={true} />
-                    </div>
-                    <div className="mobile:hidden">
-                      {/* an existing post keeps its channels */}
-                      {!dummy && !existingData.integration && (
-                        <SelectCustomer
-                          onChange={changeCustomer}
-                          integrations={integrations}
-                        />
-                      )}
-                    </div>
-                    {!!existingData.integration && (
-                      <>
-                        <div className="hidden mobile:flex items-center">
-                          <CreationMethodBadge
-                            creationMethod={
-                              existingData?.posts?.[0]?.creationMethod
-                            }
-                            size="sm"
-                          />
-                        </div>
-                        {previewButton}
-                        {settingsButton}
-                      </>
-                    )}
-                  </div>
-                  <div className="flex flex-1 gap-[6px] mobile:gap-[16px] flex-col">
-                    <div className="flex mobile:items-center mobile:gap-[4px]">
-                      <div className="flex-1 mobile:flex-initial mobile:min-w-0">
-                        {(!existingData.integration ||
-                          !!existingData.siblings?.length) && <SelectCurrent />}
-                      </div>
-                      {!existingData.integration && (
-                        <>
-                          <div
-                            onClick={() => setMobileSheet('channels')}
-                            className="hidden mobile:flex shrink-0 w-[44px] h-[44px] rounded-[8px] bg-btnSimple justify-center items-center cursor-pointer"
-                          >
-                            <PlusIcon size={24} />
-                          </div>
-                          <div className="hidden mobile:block flex-1" />
-                          {previewButton}
-                          {settingsButton}
-                        </>
-                      )}
-                    </div>
-                    <div
-                      className={clsx(
-                        'flex-1 flex',
-                        mobileTab === 'preview' && 'mobile:hidden'
-                      )}
-                    >
-                      {!hide && (
-                        <EditorWrapper
-                          totalPosts={1}
-                          value=""
-                          globalFollowUpPolicy={globalFollowUpPolicy}
-                        />
-                      )}
-                    </div>
-                    <div
-                      id="social-empty"
-                      className={clsx(
-                        'pb-[16px] mobile:pb-0'
-                        // current !== 'global' && 'hidden'
-                      )}
-                    />
-                  </div>
-                </div>
-              </div>
-              {/* on phones the settings open as a bottom sheet */}
-              <div
-                className={clsx('contents', !showSettings && 'mobile:hidden')}
-              >
-                {showSettings && (
-                  <div
-                    onClick={() => setShowSettings(false)}
-                    className="hidden mobile:block fixed inset-0 z-[599] bg-popup backdrop-blur-[8px] animate-fadeIn touch-none"
-                  />
-                )}
-                <div
-                  id="wrapper-settings"
-                  className={clsx(
-                    'pb-[20px] px-[20px] select-none',
-                    showSettings &&
-                      'flex-1 flex pt-[20px] mobile:fixed mobile:inset-x-0 mobile:bottom-0 mobile:z-[600] mobile:max-h-[90%] mobile:p-0',
-                    current === 'global' && !hasMediaSettings && 'hidden'
-                  )}
-                >
-                  <div className="flex-1 flex flex-col rounded-[12px] gap-[12px] overflow-hidden bg-newSettings mobile:rounded-none mobile:rounded-t-[24px] mobile:gap-0 mobile:pt-[8px] mobile:pb-[24px] mobile:bg-newBgColorInner mobile:animate-fade">
-                    <div className="hidden mobile:contents">
-                      <BottomSheetHeader
-                        title={currentIntegrationText}
-                        onClose={() => setShowSettings(false)}
-                      />
-                    </div>
-                    <div
-                      onClick={() => setShowSettings(!showSettings)}
-                      className={clsx(
-                        'bg-[#612BD3] rounded-[12px] flex items-center gap-[8px] cursor-pointer p-[12px] mobile:hidden',
-                        showSettings ? '!rounded-b-none' : ''
-                      )}
-                    >
-                      <div className="flex-1 text-[14px] font-[600] text-white">
-                        {currentIntegrationText}
-                      </div>
-                      <div>
-                        <ChevronDownIcon
-                          rotated={showSettings}
-                          className="text-white"
-                        />
-                      </div>
-                    </div>
-                    <div
-                      className={clsx(
-                        !showSettings ? 'hidden' : 'flex-1',
-                        'text-[14px] text-textColor font-[500] relative mobile:min-h-0 mobile:overflow-y-auto mobile:overscroll-contain'
-                      )}
-                    >
-                      <div className="absolute mobile:static left-0 top-0 w-full h-full mobile:h-auto flex flex-col overflow-x-hidden overflow-y-auto scrollbar scrollbar-thumb-newBgColorInner scrollbar-track-newColColor">
-                        <MediaSettingsSection />
-                        <div
-                          id="social-settings"
-                          className="flex flex-col gap-[20px] bg-newBgColor mobile:bg-transparent"
-                        />
-                      </div>
-                    </div>
-                    <div className="hidden mobile:contents">
-                      <BottomSheetButton
-                        label={t('done', 'Done')}
-                        onClick={() => setShowSettings(false)}
-                      />
-                    </div>
-                    <style>
-                      {`#social-settings [data-id="${current}"] {display: block !important;}`}
-                    </style>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div
-            className={clsx(
-              'w-[580px] tablet:w-[440px] mobile:!w-full flex flex-col mobile:flex-1',
-              mobileTab === 'edit' && 'mobile:hidden'
-            )}
-          >
-            <div className="bg-newBgColor h-[65px] rounded-e-[20px] !rounded-b-[0] mobile:hidden flex items-center px-[20px] text-[20px] font-[600]">
-              <div className="flex-1">{t('post_preview', 'Post Preview')}</div>
-              <div className="cursor-pointer mobile:hidden">
-                <CloseIcon onClick={askClose} className="text-[#A3A3A3]" />
-              </div>
-            </div>
-            <div className="flex-1 relative">
-              <Scrollable
-                scrollClasses="!pe-[20px]"
-                className="absolute mobile:static top-0 p-[20px] pe-[8px] mobile:p-[16px] left-0 w-full h-full mobile:h-auto overflow-x-hidden overflow-y-scroll mobile:overflow-y-visible scrollbar scrollbar-thumb-newColColor scrollbar-track-newBgColorInner"
-              >
-                <ShowAllProviders ref={ref} />
-              </Scrollable>
-            </div>
-          </div>
-        </div>
-        <div className="select-none h-[84px] py-[20px] border-t border-newBorder flex items-center mobile:hidden">
-          <div className="flex-1 flex ps-[20px] gap-[8px]">
-            {/* keep a single tags component mounted, the tags sheet has its own */}
-            {!dummy && mobileSheet !== 'tags' && (
-              <TagsComponent
-                name="tags"
-                label={t('tags', 'Tags')}
-                initial={tags}
-                onChange={(e) => {
-                  setTags(e.target.value);
-                }}
-              />
-            )}
-
-            {!dummy && (
-              <RepeatComponent repeat={repeater} onChange={setRepeater} />
-            )}
-          </div>
-          <div className="pe-[20px] flex items-center justify-end gap-[8px]">
+          ←
+          <span className="mobile:hidden">
+            {addEditSets ? t('settings', 'Settings') : calendarLabel}
+          </span>
+        </button>
+        <span className="text-post0-hair-strong mobile:hidden">/</span>
+        <h2 className="text-[15px] font-[600] truncate min-w-0 mobile:text-[16px] mobile:-ms-[4px]">
+          {title}
+        </h2>
+        <CreationMethodBadge
+          creationMethod={existingData?.posts?.[0]?.creationMethod}
+          size="sm"
+        />
+        <div className="flex-1" />
+        {started && (
+          <div className="shrink-0 flex items-center gap-[8px] whitespace-nowrap mobile:gap-[4px]">
+            {/* the floating assistant button is hidden on phones */}
+            <button
+              type="button"
+              onClick={openAssistant}
+              aria-label={t('post0_assistant_title', 'Post0 assistant')}
+              className="hidden mobile:flex w-[40px] h-[40px] items-center justify-center rounded-full text-post0-ink"
+            >
+              <SparkleIcon size={20} />
+            </button>
             {existingData?.integration && (
               <button
+                type="button"
                 onClick={deletePost}
-                className="cursor-pointer flex text-[#FF3F3F] gap-[8px] items-center text-[15px] font-[600]"
+                disabled={loading}
+                className="h-[36px] px-[12px] text-[13px] font-[600] text-post0-accent mobile:hidden"
               >
-                <div>
-                  <TrashIcon />
-                </div>
-                <div>{t('delete_post', 'Delete Post')}</div>
+                {t('delete', 'Delete')}
               </button>
             )}
-            <DatePicker onChange={setPickerDate} date={pickerDate} />
-            {!addEditSets && (
+            {!addEditSets && !dummy && (
               <button
-                disabled={
-                  selectedIntegrations.length === 0 || loading || locked
-                }
+                type="button"
+                disabled={disabled}
                 onClick={schedule('draft')}
-                className="relative cursor-pointer disabled:cursor-not-allowed px-[20px] h-[44px] bg-btnSimple justify-center items-center flex rounded-[8px] text-[15px] font-[600]"
+                className="h-[36px] px-[16px] rounded-full bg-white border border-post0-line text-[13px] font-[600] disabled:opacity-50 disabled:cursor-not-allowed mobile:hidden"
               >
-                {loading && (
-                  <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
-                    <div className="animate-spin h-[20px] w-[20px] border-4 border-textColor border-t-transparent rounded-full" />
-                  </div>
-                )}
-                <div className={clsx(loading && 'invisible')}>
-                  {t('save_as_draft', 'Save as Draft')}
-                </div>
+                {t('save_draft', 'Save draft')}
               </button>
             )}
-            {addEditSets && (
-              <button
-                className="text-white text-[15px] font-[600] min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-[8px] bg-[#612BD3] ps-[20px] pe-[16px]"
-                disabled={
-                  selectedIntegrations.length === 0 || loading || locked
-                }
-                onClick={schedule('draft')}
-              >
-                Save Set
-              </button>
-            )}
-            {!addEditSets && (
-              <div
-                ref={postNowRef}
-                className="group cursor-pointer relative"
-                tabIndex={publishingBlockReason ? 0 : undefined}
-                aria-describedby={
-                  publishingBlockReason ? 'publishing-block-reason' : undefined
-                }
-              >
+            {((!addEditSets && !dummy) || existingData?.integration) && (
+              <div ref={menuRef} className="relative hidden mobile:block">
                 <button
-                  disabled={publishingDisabled}
-                  onClick={schedule('schedule')}
-                  className="text-white relative min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-[8px] bg-[#612BD3] ps-[20px] pe-[16px]"
+                  type="button"
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  aria-label={t('more_actions', 'More actions')}
+                  aria-expanded={menuOpen}
+                  className="w-[40px] h-[40px] flex items-center justify-center rounded-full text-post0-ink"
                 >
-                  {loading && (
-                    <div className="absolute left-[50%] top-[50%] -translate-y-[50%] -translate-x-[50%]">
-                      <div className="animate-spin h-[20px] w-[20px] border-4 border-white border-t-transparent rounded-full" />
-                    </div>
-                  )}
-                  <div
-                    className={clsx(
-                      'text-[15px] font-[600]',
-                      loading && 'invisible'
-                    )}
-                  >
-                    {selectedIntegrations.length === 0
-                      ? t('check_circles_above', 'Check the circles above')
-                      : scheduleLabel}
-                  </div>
-                  {!dummy && (
-                    <div
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowPostNow(!showPostNow);
-                      }}
-                      className="flex justify-center items-center h-[20px] w-[20px] pt-[4px] arrow-change"
-                    >
-                      <DropdownArrowSmallIcon
-                        className={clsx(
-                          'group-hover:rotate-180 text-white',
-                          showPostNow && 'rotate-180'
-                        )}
-                      />
-                    </div>
-                  )}
+                  <MoreIcon />
                 </button>
-
-                {!dummy && !publishingBlockReason && (
-                  <button
-                    onClick={schedule('now')}
-                    disabled={publishingDisabled}
-                    className={clsx(
-                      'rounded-[8px] z-[300] disabled:cursor-not-allowed disabled:opacity-80 absolute bottom-[100%] -left-[12px] p-[12px] w-[206px] bg-newBgColorInner',
-                      showPostNow ? 'flex' : 'hidden group-hover:flex'
+                {menuOpen && (
+                  <div className="absolute end-0 top-[44px] z-[460] w-[200px] p-[6px] rounded-[12px] bg-white border border-post0-line shadow-[0_8px_28px_rgba(36,43,46,0.14)] flex flex-col">
+                    {!addEditSets && !dummy && (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          schedule('draft')();
+                        }}
+                        className="h-[44px] px-[12px] rounded-[8px] text-start text-[14px] font-[500] hover:bg-post0-hover disabled:opacity-50"
+                      >
+                        {t('save_draft', 'Save draft')}
+                      </button>
                     )}
-                  >
-                    <div className="text-white rounded-[8px] bg-[#D82D7E] h-[44px] w-full flex justify-center items-center post-now">
-                      {t('post_now', 'Post Now')}
-                    </div>
-                  </button>
-                )}
-                {publishingBlockReason && (
-                  <div
-                    id="publishing-block-reason"
-                    role="tooltip"
-                    className="pointer-events-none absolute bottom-[calc(100%+8px)] right-0 z-[300] w-[280px] rounded-[8px] bg-newBgColorInner p-[12px] text-[13px] font-normal text-textColor opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-                  >
-                    {publishingBlockReason}
+                    {existingData?.integration && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          deletePost();
+                        }}
+                        className="h-[44px] px-[12px] rounded-[8px] text-start text-[14px] font-[500] text-post0-accent hover:bg-post0-hover disabled:opacity-50"
+                      >
+                        {t('delete', 'Delete')}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
             )}
+            <button
+              type="button"
+              disabled={
+                primary.type === 'draft' ? disabled : publishingDisabled
+              }
+              title={publishingBlockReason || undefined}
+              onClick={runPrimary}
+              className="relative h-[36px] px-[16px] rounded-full bg-black text-white text-[13px] font-[600] flex items-center gap-[8px] disabled:opacity-60 disabled:cursor-not-allowed mobile:h-[34px] mobile:px-[14px] mobile:text-[13px]"
+            >
+              {loading && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <span className="animate-spin h-[16px] w-[16px] border-[3px] border-white border-t-transparent rounded-full" />
+                </span>
+              )}
+              <span className={clsx(loading && 'invisible')}>
+                {'shortLabel' in primary ? (
+                  <>
+                    <span className="mobile:hidden">{primary.label}</span>
+                    <span className="hidden mobile:inline">
+                      {primary.shortLabel}
+                    </span>
+                  </>
+                ) : (
+                  primary.label
+                )}
+              </span>
+              {!!left && (
+                <span
+                  className={clsx(
+                    'bg-white/[0.18] rounded-full px-[7px] text-[11px] mobile:hidden',
+                    loading && 'invisible'
+                  )}
+                >
+                  {left} {t('to_fix', 'to fix')}
+                </span>
+              )}
+            </button>
           </div>
-        </div>
-      </div>
-      {mobileSheet === 'channels' && (
-        <BottomSheet
-          title={t('select_channels', 'Select Channels')}
-          onClose={() => setMobileSheet(null)}
-          button={{
-            label: t('done', 'Done'),
-            onClick: () => setMobileSheet(null),
-            disabled: selectedIntegrations.length === 0,
-          }}
+        )}
+      </header>
+      {started ? (
+        <div
+          id="social-content"
+          className="flex-1 min-h-0 overflow-y-auto scrollbar scrollbar-thumb-post0-fill-strong scrollbar-track-transparent"
         >
-          {!dummy && (
-            <div className="flex pb-[8px] empty:hidden">
-              <SelectCustomer
-                onChange={changeCustomer}
-                integrations={integrations}
+          <div className="flex justify-center gap-[40px] px-[28px] pt-[28px] pb-[40px] mobile:flex-col mobile:gap-[14px] mobile:px-[12px] mobile:pt-[14px] mobile:pb-[90px]">
+            <div className="w-[640px] min-w-0 flex flex-col gap-[14px] mobile:w-auto">
+              <MediaStep n={1} />
+              <PostToStep
+                n={2}
+                customer={
+                  !dummy &&
+                  !existingData.integration && (
+                    <SelectCustomer
+                      onChange={changeCustomer}
+                      integrations={integrations}
+                    />
+                  )
+                }
+              />
+              <CaptionStep n={3} globalFollowUpPolicy={globalFollowUpPolicy} />
+              <ChannelsStep n={4} globalFollowUpPolicy={globalFollowUpPolicy} />
+              <WhenStep
+                n={selectedIntegrations.length ? 5 : 4}
+                date={pickerDate}
+                setDate={setPickerDate}
+                now={postNow}
+                setNow={setPostNow}
+                showRepeat={!dummy}
+                showNow={!dummy && !addEditSets}
               />
             </div>
-          )}
-          <PicksSocialsComponent list={true} />
-        </BottomSheet>
-      )}
-      {mobileSheet === 'settings' && (
-        <BottomSheet
-          title={t('settings', 'Settings')}
-          onClose={() => setMobileSheet(null)}
-        >
-          <div className="flex flex-col gap-[12px] pb-[30px]">
-            {(hasChannelSettings || hasMediaSettings) && (
-              <BottomSheetRow
-                icon={<SettingsOutlineIcon size={24} />}
-                label={
-                  current === 'global'
-                    ? t('channels_settings', 'Channel Settings')
-                    : `${integrations.find((p) => p.id === current)?.name} ${t(
-                        'channel_settings',
-                        'Settings'
-                      )}`
-                }
-                onClick={() => {
-                  setMobileSheet(null);
-                  setShowSettings(true);
-                }}
-              />
-            )}
-            <BottomSheetRow
-              icon={<TagIcon width={24} height={24} />}
-              label={t('add_tag', 'Add Tag')}
-              onClick={() => setMobileSheet('tags')}
-            />
-            <BottomSheetRow
-              icon={<RepeatIcon size={24} />}
-              label={t('repeat_post', 'Repeat Post')}
-              onClick={() => setMobileSheet('repeat')}
-            />
-            {existingData?.integration && (
-              <div
-                onClick={deletePost}
-                className="flex items-center gap-[12px] py-[8px] cursor-pointer text-[#FF3F3F]"
-              >
-                <TrashIcon size={24} />
-                <div className="text-[15px] font-[600]">
-                  {t('delete_post', 'Delete Post')}
-                </div>
-              </div>
-            )}
+            <ComposerRail checks={checks} attempted={attempted} />
           </div>
-        </BottomSheet>
-      )}
-      {mobileSheet === 'tags' && (
-        <BottomSheet
-          title={t('add_tag', 'Add Tag')}
-          onClose={() => setMobileSheet(null)}
-          button={{
-            label: t('done', 'Done'),
-            onClick: () => setMobileSheet(null),
+        </div>
+      ) : (
+        <PostStart
+          onStart={(agent) => {
+            setStarted(true);
+            if (agent) {
+              openAssistant();
+            }
           }}
-        >
-          <TagsComponent
-            name="tags"
-            label={t('tags', 'Tags')}
-            initial={tags}
-            onChange={(e) => {
-              setTags(e.target.value);
-            }}
-            list={true}
-          />
-        </BottomSheet>
+        />
       )}
-      {mobileSheet === 'date' && (
-        <BottomSheet
-          title={t('change_date_or_time', 'Change Date or Time')}
-          onClose={() => setMobileSheet(null)}
-          button={{
-            label: t('save', 'Save'),
-            onClick: () => {
-              setPickerDate(dateDraft);
-              setMobileSheet(null);
-            },
-          }}
-        >
-          <DatePickerPanel
-            date={dateDraft}
-            onChange={setDateDraft}
-            sheet={true}
-          />
-        </BottomSheet>
-      )}
-      {mobileSheet === 'repeat' && (
-        <BottomSheet
-          title={t('repeat_post', 'Repeat Post')}
-          onClose={() => setMobileSheet(null)}
-          button={{
-            label: t('done', 'Done'),
-            onClick: () => setMobileSheet(null),
-          }}
-        >
-          <RepeatComponent
-            repeat={repeater}
-            onChange={setRepeater}
-            list={true}
-          />
-        </BottomSheet>
-      )}
+      <div className="hidden">
+        <ShowAllProviders ref={ref} />
+      </div>
       <CopilotPopup
-        className="mobile:!z-[460] mobile:!bottom-[112px]"
+        key={`assistant-${assistant.run}`}
+        defaultOpen={assistant.open}
+        className="post0-assistant mobile:!z-[460]"
         hitEscapeToClose={false}
         clickOutsideToClose={true}
         instructions={`
@@ -1455,28 +1107,19 @@ Here are the things you can do:
 Post content can be added using the addPostContentFor{num} function.
 After using the addPostFor{num} it will create a new addPostContentFor{num+ 1} function.
 `}
+        icons={{ openIcon: <SparkleIcon size={24} /> }}
         labels={{
-          title: t('your_assistant', 'Your Assistant'),
+          title: t('post0_assistant_title', 'Post0 assistant'),
           initial: t(
-            'assistant_initial_message',
-            'Hi! I can help you to refine your social media posts.'
+            'post0_assistant_intro',
+            "Tell me what this post is about and I'll draft a caption."
+          ),
+          placeholder: t(
+            'post0_assistant_placeholder',
+            'Ask for a caption, hashtags or a rewrite'
           ),
         }}
       />
-    </div>
-  );
-};
-
-const Scrollable: FC<{
-  className: string;
-  scrollClasses: string;
-  children: ReactNode;
-}> = ({ className, scrollClasses, children }) => {
-  const ref = useRef(undefined);
-  const hasScroll = useHasScroll(ref);
-  return (
-    <div className={clsx(className, hasScroll && scrollClasses)} ref={ref}>
-      {children}
     </div>
   );
 };

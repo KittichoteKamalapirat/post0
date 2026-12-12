@@ -6,6 +6,7 @@ import {
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { validate } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
 import {
@@ -39,7 +40,7 @@ const publicFileParameterSchema = z
     download_url: z
       .string()
       .url()
-      .describe('Public HTTPS link to the MP4 video file (max 1 GB).'),
+      .describe('Public HTTPS link to the MP4 video file (max 1 GB), or the path of a video uploaded with uploadWidgetTool.'),
     file_id: z
       .string()
       .describe('Any short label for the video, for example its file name.'),
@@ -53,7 +54,7 @@ const publicImageParameterSchema = z
     download_url: z
       .string()
       .url()
-      .describe('Public HTTPS link to a JPEG, PNG, or WebP image (max 10 MB).'),
+      .describe('Public HTTPS link to a JPEG, PNG, or WebP image (max 10 MB), or the path of an image uploaded with uploadWidgetTool.'),
     file_id: z.string().describe('Any short label for the image.'),
     mime_type: z.string().optional(),
     file_name: z.string().optional(),
@@ -65,7 +66,7 @@ const publicPinterestMediaParameterSchema = z
     download_url: z
       .string()
       .url()
-      .describe('Public HTTPS link to a JPEG, PNG, WebP, or MP4 file.'),
+      .describe('Public HTTPS link to a JPEG, PNG, WebP, or MP4 file, or the path of a file uploaded with uploadWidgetTool.'),
     file_id: z.string().describe('Any short label for the media file.'),
     mime_type: z.string().optional(),
     file_name: z.string().optional(),
@@ -73,7 +74,8 @@ const publicPinterestMediaParameterSchema = z
   .strict();
 
 /**
- * chatgpt: the reviewed ChatGPT app surface (keep its schema stable).
+ * chatgpt: the ChatGPT plugin surface. Its tools and schemas are what OpenAI
+ *   reviewed, so change them only together with a new plugin version.
  * public: the same tools for every other MCP client.
  */
 export type Post0ToolsVariant = 'chatgpt' | 'public';
@@ -111,6 +113,11 @@ function organizationId(input: unknown, context: unknown): string {
   return authenticatedOrganization(input, context).id;
 }
 
+// Chat attachments never reach an MCP server, so on the public surface the
+// post tools send the model to the upload widget for files the user attached
+const ATTACHMENT_HINT =
+  ' If the user attached an image or video in the chat, or wants to use a file from their device, it cannot be passed here directly: call uploadWidgetTool first, ask the user to drop the same file into the upload box, then use the path it returns as download_url.';
+
 function contentHtml(title: string, description: string) {
   const escape = (value: string) =>
     value.replace(
@@ -137,6 +144,40 @@ function isMcpConnectablePlatform(identifier: string): boolean {
       .find((provider) => provider.identifier === identifier)
       ?.isConnectable()
   );
+}
+
+// The first comment goes out as a reply right after the post, on platforms
+// whose provider can comment (Instagram, Facebook, Threads, LinkedIn, X).
+const firstCommentSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2200)
+  .optional()
+  .describe(
+    'Optional first comment, posted right after the post. Only for channels that support comments: Instagram, Facebook, Threads, LinkedIn and X.'
+  );
+
+function firstCommentValue(
+  providerIdentifier: string,
+  firstComment: string | undefined
+) {
+  if (!firstComment) return [];
+  const provider = socialIntegrationList.find(
+    (item) => item.identifier === providerIdentifier
+  );
+  if (!provider?.comment)
+    throw new BadRequestException(
+      'This channel does not support a first comment.'
+    );
+  return [
+    {
+      content: contentHtml('', firstComment),
+      id: makeId(10),
+      delay: 0,
+      image: [] as { id: string; path: string }[],
+    },
+  ];
 }
 
 @Injectable()
@@ -287,7 +328,11 @@ export class Post0McpToolsService {
             org,
             input.channelId
           );
-          if (!channel || !isMcpConnectablePlatform(channel.providerIdentifier))
+          if (
+            !channel ||
+            channel.deletedAt ||
+            !isMcpConnectablePlatform(channel.providerIdentifier)
+          )
             throw new BadRequestException('Post0 channel not found.');
           const provider = socialIntegrationList.find(
             (item) => item.identifier === channel.providerIdentifier
@@ -316,8 +361,9 @@ export class Post0McpToolsService {
         id: 'createPost0VideoPost',
         description:
           variant === 'chatgpt'
-            ? 'Create a Post0 video draft, scheduled post, or immediate post for one connected Instagram, TikTok, or YouTube channel. Inspect the channel first and provide its required settings.'
-            : 'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings.',
+            ? 'Create a Post0 video draft, scheduled post, or immediate post for one connected Instagram, TikTok, or YouTube channel. Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and attach an image as coverFile to set the Instagram Reel cover or YouTube thumbnail.'
+            : 'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and coverFile to set the Instagram Reel cover or YouTube thumbnail.' +
+              ATTACHMENT_HINT,
         mcp: {
           annotations: {
             title: 'Create Post0 video post',
@@ -327,7 +373,7 @@ export class Post0McpToolsService {
             openWorldHint: true,
           },
           _meta: {
-            'openai/fileParams': ['file'],
+            'openai/fileParams': ['file', 'coverFile'],
             securitySchemes: [
               { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
             ],
@@ -341,6 +387,12 @@ export class Post0McpToolsService {
           type: z.enum(['draft', 'schedule', 'now']).default('draft'),
           date: z.string().datetime().optional(),
           settings: settingsSchema,
+          firstComment: firstCommentSchema,
+          coverFile: imageFileSchema
+            .optional()
+            .describe(
+              'Optional JPEG or PNG cover image: the Instagram Reel cover or the YouTube thumbnail. Other platforms ignore it.'
+            ),
         }),
         outputSchema: z.object({
           posts: z.array(
@@ -364,6 +416,7 @@ export class Post0McpToolsService {
           );
           if (
             !channel ||
+            channel.deletedAt ||
             !isMcpConnectablePlatform(channel.providerIdentifier) ||
             channel.providerIdentifier === 'pinterest'
           )
@@ -384,7 +437,7 @@ export class Post0McpToolsService {
           } as AllProvidersSettings;
           if (provider.dto) {
             const errors = await validate(
-              Object.assign(new provider.dto(), providerSettings)
+              plainToInstance(provider.dto, providerSettings)
             );
             if (errors.length) {
               throw new BadRequestException({
@@ -397,6 +450,14 @@ export class Post0McpToolsService {
             }
           }
 
+          const comment = firstCommentValue(
+            channel.providerIdentifier,
+            input.firstComment
+          );
+          // The small cover first, so a bad cover doesn't leave a video behind
+          const cover = input.coverFile
+            ? await this.fileIngestion.ingestImage(org, input.coverFile)
+            : undefined;
           const media = await this.fileIngestion.ingestVideo(org, input.file);
           const posts = await this.postsService.createPost(
             org,
@@ -415,8 +476,15 @@ export class Post0McpToolsService {
                       content: contentHtml(input.title, input.description),
                       id: makeId(10),
                       delay: 0,
-                      image: [{ id: media.id, path: media.path }],
+                      image: [
+                        {
+                          id: media.id,
+                          path: media.path,
+                          ...(cover ? { thumbnail: cover.path } : {}),
+                        },
+                      ],
                     },
+                    ...comment,
                   ],
                 },
               ],
@@ -432,7 +500,8 @@ export class Post0McpToolsService {
       createPost0PinterestPin: createTool({
         id: 'createPost0PinterestPin',
         description:
-          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Inspect the channel and use its boards tool to get a board ID first.',
+          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Inspect the channel and use its boards tool to get a board ID first.' +
+          (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
             title: 'Create Pinterest Pin',
@@ -499,6 +568,7 @@ export class Post0McpToolsService {
           );
           if (
             !channel ||
+            channel.deletedAt ||
             channel.providerIdentifier !== 'pinterest' ||
             !isMcpConnectablePlatform(channel.providerIdentifier)
           )
@@ -515,7 +585,7 @@ export class Post0McpToolsService {
             ...(input.link ? { link: input.link } : {}),
           } as AllProvidersSettings;
           const errors = await validate(
-            Object.assign(new PinterestSettingsDto(), providerSettings)
+            plainToInstance(PinterestSettingsDto, providerSettings)
           );
           if (errors.length) {
             throw new BadRequestException({
@@ -568,61 +638,11 @@ export class Post0McpToolsService {
           };
         },
       }),
-      // Not on the reviewed ChatGPT app: its schema stays as submitted
-      ...(variant === 'public' ? this.publicOnlyTools() : {}),
-    };
-  }
-
-  private publicOnlyTools() {
-    return {
-      createPost0UploadUrl: createTool({
-        id: 'createPost0UploadUrl',
-        description:
-          'Get a temporary upload link for a local image or video. PUT the file bytes to uploadUrl with the returned headers (for example: curl -X PUT -H "Content-Type: image/jpeg" --data-binary @slide1.jpg "<uploadUrl>"), then pass fileUrl as download_url to createPost0PhotoPost, createPost0VideoPost or createPost0PinterestPin. The link expires after 3 hours and only accepts a file of exactly the declared type and size.',
-        mcp: {
-          annotations: {
-            title: 'Get Post0 upload link',
-            readOnlyHint: false,
-            destructiveHint: false,
-            idempotentHint: false,
-            openWorldHint: false,
-          },
-          _meta: {
-            securitySchemes: [
-              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
-            ],
-          },
-        },
-        inputSchema: z.object({
-          mimeType: z
-            .enum(MCP_UPLOAD_MIME_TYPES)
-            .describe('image/jpeg, image/png, image/webp or video/mp4.'),
-          size: z
-            .number()
-            .int()
-            .positive()
-            .describe(
-              'Exact file size in bytes (images up to 10 MB, videos up to 1 GB).'
-            ),
-        }),
-        outputSchema: z.object({
-          uploadUrl: z.string(),
-          method: z.literal('PUT'),
-          headers: z.record(z.string()),
-          fileUrl: z.string(),
-          expiresAt: z.string(),
-        }),
-        execute: async (input, context) =>
-          this.fileIngestion.createUploadUrl(
-            organizationId(input, context),
-            input.mimeType,
-            input.size
-          ),
-      }),
       createPost0PhotoPost: createTool({
         id: 'createPost0PhotoPost',
         description:
-          'Create a Post0 photo post (a single image or a photo carousel / slideshow, in order) as a draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it.',
+          'Create a Post0 photo post (a single image or a photo carousel / slideshow, in order) as a draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it. Add firstComment to post a comment right after the photos.' +
+          (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
             title: 'Create Post0 photo post',
@@ -632,6 +652,7 @@ export class Post0McpToolsService {
             openWorldHint: true,
           },
           _meta: {
+            'openai/fileParams': ['images'],
             securitySchemes: [
               { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
             ],
@@ -640,7 +661,7 @@ export class Post0McpToolsService {
         inputSchema: z.object({
           channelId: z.string(),
           images: z
-            .array(publicImageParameterSchema)
+            .array(imageFileSchema)
             .min(1)
             .max(35)
             .describe('The images in slide order.'),
@@ -653,6 +674,7 @@ export class Post0McpToolsService {
           type: z.enum(['draft', 'schedule', 'now']).default('draft'),
           date: z.string().datetime().optional(),
           settings: settingsSchema,
+          firstComment: firstCommentSchema,
         }),
         outputSchema: z.object({
           posts: z.array(
@@ -661,6 +683,12 @@ export class Post0McpToolsService {
           media: z.array(
             z.object({ id: z.string(), path: z.string(), name: z.string() })
           ),
+          warning: z
+            .string()
+            .optional()
+            .describe(
+              'Set when the post was saved as a draft but would be refused on publish, for example an image Instagram cannot take. Tell the user.'
+            ),
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
@@ -674,6 +702,7 @@ export class Post0McpToolsService {
           );
           if (
             !channel ||
+            channel.deletedAt ||
             !isMcpConnectablePlatform(channel.providerIdentifier) ||
             channel.providerIdentifier === 'pinterest'
           )
@@ -686,6 +715,10 @@ export class Post0McpToolsService {
             __type: channel.providerIdentifier,
           } as AllProvidersSettings;
           const content = contentHtml(input.title, input.description);
+          const comment = firstCommentValue(
+            channel.providerIdentifier,
+            input.firstComment
+          );
 
           // Settings first, so a bad request doesn't leave images behind
           const provider = socialIntegrationList.find(
@@ -761,6 +794,7 @@ export class Post0McpToolsService {
                       delay: 0,
                       image: images,
                     },
+                    ...comment,
                   ],
                 },
               ],
@@ -770,8 +804,63 @@ export class Post0McpToolsService {
           return {
             posts,
             media: media.map(({ id, path, name }) => ({ id, path, name })),
+            // A draft is saved anyway; say now what would block publishing
+            ...(validation.errors !== true
+              ? { warning: `${validation.name}: ${validation.errors}` }
+              : {}),
           };
         },
+      }),
+      // Shell agents PUT local files here; ChatGPT attaches files instead
+      ...(variant === 'public' ? this.publicOnlyTools() : {}),
+    };
+  }
+
+  private publicOnlyTools() {
+    return {
+      createPost0UploadUrl: createTool({
+        id: 'createPost0UploadUrl',
+        description:
+          'Get a temporary upload link for a local image or video. PUT the file bytes to uploadUrl with the returned headers (for example: curl -X PUT -H "Content-Type: image/jpeg" --data-binary @slide1.jpg "<uploadUrl>"), then pass fileUrl as download_url to createPost0PhotoPost, createPost0VideoPost or createPost0PinterestPin. The link expires after 3 hours and only accepts a file of exactly the declared type and size.',
+        mcp: {
+          annotations: {
+            title: 'Get Post0 upload link',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          mimeType: z
+            .enum(MCP_UPLOAD_MIME_TYPES)
+            .describe('image/jpeg, image/png, image/webp or video/mp4.'),
+          size: z
+            .number()
+            .int()
+            .positive()
+            .describe(
+              'Exact file size in bytes (images up to 10 MB, videos up to 1 GB).'
+            ),
+        }),
+        outputSchema: z.object({
+          uploadUrl: z.string(),
+          method: z.literal('PUT'),
+          headers: z.record(z.string()),
+          fileUrl: z.string(),
+          expiresAt: z.string(),
+        }),
+        execute: async (input, context) =>
+          this.fileIngestion.createUploadUrl(
+            organizationId(input, context),
+            input.mimeType,
+            input.size
+          ),
       }),
     };
   }

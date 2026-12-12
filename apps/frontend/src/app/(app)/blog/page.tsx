@@ -1,14 +1,19 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import {
+  Post0LinkCard,
   Post0SiteFooter,
   Post0SiteHeader,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
+  post0BlogPlatforms,
+  post0BlogPublishedLabel,
   post0BlogPublishedOn,
   post0LiveBlogPosts,
 } from '@post0/frontend/components/post0-site/blog/post0-blog';
+import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const dynamic = 'force-dynamic';
@@ -27,11 +32,11 @@ const startHere = [
     label: 'Guide',
     title: guide.title,
   })),
-  {
-    href: '/tools/video-spec-checker',
+  ...POST0_TOOLS.map((tool) => ({
+    href: `/tools/${tool.slug}`,
     label: 'Free tool',
-    title: 'Check if your video fits TikTok, Reels and Shorts',
-  },
+    title: tool.title,
+  })),
   {
     href: '/compare',
     label: 'Compare',
@@ -59,15 +64,31 @@ export default function Post0BlogIndex() {
                 <Link
                   key={post.slug}
                   href={`/blog/${post.slug}`}
-                  className="rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm hover:border-[#151515]"
+                  className="block rounded-[8px] border border-[#e5dfd5] bg-white p-5 shadow-sm hover:border-[#151515] sm:p-6"
                 >
-                  <p className="text-sm text-[#78716c]">
-                    <time dateTime={post0BlogPublishedOn(post)}>
-                      {post0BlogPublishedOn(post)}
-                    </time>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm text-[#78716c]">
+                      <time dateTime={post0BlogPublishedOn(post)}>
+                        {post0BlogPublishedLabel(post)}
+                      </time>
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      {post0BlogPlatforms(post).map((identifier) => (
+                        <PlatformIcon
+                          key={identifier}
+                          identifier={identifier}
+                          size={29}
+                          tileClassName="rounded-[6px]"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <h2 className="mt-2 text-lg font-semibold leading-snug sm:text-xl">
+                    {post.title}
+                  </h2>
+                  <p className="mt-2 line-clamp-2 leading-7 text-[#625f58]">
+                    {post.answer}
                   </p>
-                  <h2 className="mt-1 text-xl font-semibold">{post.title}</h2>
-                  <p className="mt-2 leading-7 text-[#625f58]">{post.answer}</p>
                 </Link>
               ))}
             </div>
@@ -76,16 +97,7 @@ export default function Post0BlogIndex() {
           <h2 className="mt-14 text-2xl font-bold">Start here</h2>
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             {startHere.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="rounded-[8px] border border-[#e5dfd5] bg-white p-5 hover:border-[#151515]"
-              >
-                <p className="text-xs font-semibold uppercase text-[#78716c]">
-                  {item.label}
-                </p>
-                <p className="mt-1 font-semibold leading-6">{item.title}</p>
-              </Link>
+              <Post0LinkCard key={item.href} {...item} />
             ))}
           </div>
         </div>

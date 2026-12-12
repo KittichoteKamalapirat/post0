@@ -5,9 +5,9 @@ import { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import loadDynamic from 'next/dynamic';
-import { TestimonialComponent } from '@post0/frontend/components/auth/testimonial.component';
+import { WeekGlimpse } from '@post0/frontend/components/auth/week.glimpse';
 import { AttributionComponent } from '@post0/frontend/components/auth/attribution.component';
-import { LogoTextComponent } from '@post0/frontend/components/ui/logo-text.component';
+import { Brand } from '@post0/frontend/components/design/primitives';
 import { MantineWrapper } from '@post0/react/helpers/mantine.wrapper';
 import { Toaster } from '@post0/react/toaster/toaster';
 import {
@@ -27,41 +27,46 @@ export default async function AuthLayout({
   return (
     <MantineWrapper>
       <Toaster />
-      <div className="bg-[#0E0E0E] flex flex-col flex-1 p-[12px] gap-[12px] min-h-screen w-screen text-white">
-        {/*<style>{`html, body {overflow-x: hidden;}`}</style>*/}
-        <ReturnUrlComponent />
-        <AttributionComponent />
-        <div className="flex flex-1 gap-[12px]">
-          <div className="flex flex-col py-[40px] px-[20px] flex-1 lg:w-[600px] lg:flex-none rounded-[12px] text-white p-[12px] bg-[#1A1919]">
-            <div className="w-full max-w-[440px] mx-auto justify-center gap-[20px] h-full flex flex-col text-white">
-              <LogoTextComponent />
-              <div className="flex">{children}</div>
-            </div>
-          </div>
-          <div className="text-[36px] flex-1 pt-[88px] hidden lg:flex flex-col items-center">
-            <div className="text-center">
-              Over <span className="text-[42px] text-[#FC69FF]">20,000+</span>{' '}
-              Entrepreneurs use
+      <ReturnUrlComponent />
+      <AttributionComponent />
+      <div className="min-h-screen w-screen flex bg-post0-canvas text-post0-ink mobile:flex-col">
+        <section className="flex-1 min-w-0 flex flex-col px-[48px] py-[36px] mobile:px-[20px] mobile:py-[24px] mobile:flex-none">
+          <Brand name={CUSTOMER_BRAND_NAME} />
+          {/* The pitch and the sample week sit centred in the panel on
+              desktop. Phones keep just the logo, so the form's own heading
+              is the only headline. */}
+          <div className="my-auto w-full max-w-[640px] self-center py-[40px] mobile:hidden">
+            <h1 className="text-[44px] font-[700] tracking-[-0.03em] leading-[1.02]">
+              {t('one_video', 'One video.')}
               <br />
-              {CUSTOMER_BRAND_NAME} To Grow Their Social Presence
-            </div>
-            <TestimonialComponent />
+              {t('everywhere_you_post', 'Everywhere you post.')}
+            </h1>
+            <p className="mt-[14px] max-w-[410px] text-[16px] text-post0-muted">
+              {t(
+                'auth_intro',
+                'Make it once, pick your channels, pick a time. Your week stays full while you get back to work.'
+              )}
+            </p>
+            <WeekGlimpse
+              title={t('your_week_at_a_glance', 'Your week, at a glance')}
+              className="mt-[36px]"
+            />
           </div>
-        </div>
-        <footer className="text-[12px] text-white/50 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-3">
-          <span>
-            © {new Date().getFullYear()} {CUSTOMER_LEGAL_NAME}. All rights
-            reserved.
-          </span>
-          <span className="hidden sm:inline">·</span>
-          <Link href="/terms" className="hover:text-white underline">
-            Terms of Service
-          </Link>
-          <span className="hidden sm:inline">·</span>
-          <Link href="/privacy" className="hover:text-white underline">
-            Privacy Policy
-          </Link>
-        </footer>
+          <footer className="pt-[8px] flex flex-wrap gap-x-[14px] gap-y-[4px] text-[12.5px] text-post0-muted mobile:hidden">
+            <span>
+              © {new Date().getFullYear()} {CUSTOMER_LEGAL_NAME}
+            </span>
+            <Link href="/terms" className="hover:text-post0-ink">
+              {t('terms_of_service', 'Terms of Service')}
+            </Link>
+            <Link href="/privacy" className="hover:text-post0-ink">
+              {t('privacy_policy', 'Privacy Policy')}
+            </Link>
+          </footer>
+        </section>
+        <section className="w-[520px] shrink-0 bg-white border-s border-post0-hair flex items-center justify-center px-[40px] py-[48px] mobile:w-full mobile:flex-1 mobile:items-start mobile:border-s-0 mobile:border-t mobile:px-[20px] mobile:py-[28px]">
+          <div className="w-full max-w-[340px] flex">{children}</div>
+        </section>
       </div>
     </MantineWrapper>
   );

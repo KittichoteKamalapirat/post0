@@ -13,14 +13,14 @@ export const AppleProvider = () => {
   return (
     <div
       onClick={gotoLogin}
-      className={`cursor-pointer flex-1 bg-white h-[52px] rounded-[10px] flex justify-center items-center text-[#0E0E0E] gap-[5px]`}
+      className="cursor-pointer w-full h-[46px] rounded-full bg-white border border-post0-hair-strong flex justify-center items-center gap-[10px] text-[14.5px] font-[600] text-post0-ink hover:bg-post0-hover transition-colors"
     >
       <div>
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
-          width="21px"
-          height="21px"
+          width="18px"
+          height="18px"
         >
           <path
             fill="#000000"
@@ -28,7 +28,7 @@ export const AppleProvider = () => {
           />
         </svg>
       </div>
-      <div className="block xs:hidden">{t('apple', 'Apple')}</div>
+      <div>{t('continue_with_apple', 'Continue with Apple')}</div>
     </div>
   );
 };

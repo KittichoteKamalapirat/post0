@@ -15,6 +15,26 @@ export const post0BlogIsLive = (post: Post0BlogPost, now = post0BlogNow()) =>
 export const post0BlogPublishedOn = (post: Post0BlogPost) =>
   post.publishAt.slice(0, 10);
 
+// "Dec 2, 2026"
+export const post0BlogPublishedLabel = (post: Post0BlogPost) =>
+  new Date(`${post0BlogPublishedOn(post)}T00:00:00Z`).toLocaleDateString(
+    'en-US',
+    { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }
+  );
+
+// The platforms a post is about, read from its title, as PlatformIcon
+// identifiers. A post about all three lists all three.
+const POST0_BLOG_PLATFORMS = [
+  { identifier: 'tiktok', pattern: /tiktok/i },
+  { identifier: 'instagram-standalone', pattern: /instagram|reels?\b/i },
+  { identifier: 'youtube', pattern: /youtube|\bshorts\b/i },
+];
+
+export const post0BlogPlatforms = (post: Post0BlogPost) =>
+  POST0_BLOG_PLATFORMS.filter(({ pattern }) => pattern.test(post.title)).map(
+    ({ identifier }) => identifier
+  );
+
 export const post0BlogUpdatedOn = (post: Post0BlogPost) =>
   post.updatedOn ?? post0BlogPublishedOn(post);
 

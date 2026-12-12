@@ -42,7 +42,6 @@ export const ThreadFinisher = ({
           <Slider
             value={slider ? 'on' : 'off'}
             onChange={(p) => setValue('active_thread_finisher', p === 'on')}
-            fill={true}
           />
         </div>
       </div>

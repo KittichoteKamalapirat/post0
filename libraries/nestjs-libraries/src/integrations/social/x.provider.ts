@@ -301,10 +301,10 @@ export class XProvider extends SocialAbstract implements SocialProvider {
 
   @Plug({
     identifier: 'x-autoRepostPost',
-    title: 'Auto Repost Posts',
+    title: 'Auto repost',
     disabled: !!process.env.DISABLE_X_ANALYTICS,
     description:
-      'When a post reached a certain number of likes, repost it to increase engagement (1 week old posts)',
+      'When a post reaches a certain number of likes, repost it to increase engagement (1 week old posts).',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
@@ -378,10 +378,10 @@ export class XProvider extends SocialAbstract implements SocialProvider {
 
   @Plug({
     identifier: 'x-autoPlugPost',
-    title: 'Auto plug post',
+    title: 'Auto plug',
     disabled: !!process.env.DISABLE_X_ANALYTICS,
     description:
-      'When a post reached a certain number of likes, add another post to it so you followers get a notification about your promotion',
+      'When a post reaches a certain number of likes, reply with another post so your followers get notified about your promotion.',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
@@ -443,6 +443,17 @@ export class XProvider extends SocialAbstract implements SocialProvider {
       picture: '',
       username: '',
     };
+  }
+
+  async channelInformation(accessToken: string) {
+    const client = await this.getClient(accessToken);
+    const {
+      data: { username, profile_image_url, name },
+    } = await client.v2.me({
+      'user.fields': ['username', 'profile_image_url', 'name'],
+    });
+
+    return { name, picture: profile_image_url || '', username };
   }
 
   async generateAuthUrl() {

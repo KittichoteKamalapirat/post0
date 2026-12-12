@@ -1,10 +1,9 @@
 'use client';
 
-import { FC, ReactNode } from 'react';
+import { ReactNode } from 'react';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { MenuItem } from '@post0/frontend/components/new-layout/menu-item';
 
 interface MenuItemInterface {
   name: string;
@@ -16,13 +15,21 @@ interface MenuItemInterface {
   onClick?: () => void;
 }
 
-export const useMenuItem = () => {
+// What the main screen is called: the sidebar, the page title, the phone tab
+// and every back link to it use this one name.
+export const useCalendarLabel = () => {
   const { isGeneral } = useVariables();
   const t = useT();
+  return isGeneral ? t('calendar', 'Calendar') : t('launches', 'Launches');
+};
+
+export const useMenuItem = () => {
+  const t = useT();
+  const calendarLabel = useCalendarLabel();
 
   const firstMenu = [
     {
-      name: isGeneral ? t('calendar', 'Calendar') : t('launches', 'Launches'),
+      name: calendarLabel,
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -83,6 +90,27 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/media',
+    },
+    {
+      name: t('channels', 'Channels'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M7.5 12.5L12.5 7.5M8.33 5L9.4 3.93a3.54 3.54 0 0 1 5 5L13.33 10M11.67 15l-1.07 1.07a3.54 3.54 0 0 1-5-5L6.67 10"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/channels',
     },
   ] satisfies MenuItemInterface[] as MenuItemInterface[];
 
@@ -148,72 +176,30 @@ export const useMenuItem = () => {
   };
 };
 
-export const TopMenu: FC = () => {
+export const useVisibleMenu = () => {
   const user = useUser();
   const { firstMenu, secondMenu } = useMenuItem();
   const { isGeneral, billingEnabled } = useVariables();
-  return (
-    <>
-      <div className="flex flex-1 flex-col minCustom:gap-[20px] custom:gap-[8px] blurMe">
-        {
-          // @ts-ignore
-          user?.orgId &&
-            // @ts-ignore
-            (user.tier !== 'FREE' || !isGeneral || !billingEnabled) &&
-            firstMenu
-              .filter((f) => {
-                if (f.hide) {
-                  return false;
-                }
-                if (f.requireBilling && !billingEnabled) {
-                  return false;
-                }
-                if (f.name === 'Billing' && user?.isLifetime) {
-                  return false;
-                }
-                if (f.role) {
-                  return f.role.includes(user?.role!);
-                }
-                return true;
-              })
-              .map((item, index) => (
-                <MenuItem
-                  path={item.path}
-                  label={item.name}
-                  icon={item.icon}
-                  key={item.name}
-                  onClick={item.onClick}
-                />
-              ))
-        }
-      </div>
-      <div className="flex flex-col minCustom:gap-[20px] custom:gap-[8px] blurMe">
-        {secondMenu
-          .filter((f) => {
-            if (f.hide) {
-              return false;
-            }
-            if (f.requireBilling && !billingEnabled) {
-              return false;
-            }
-            if (f.name === 'Billing' && user?.isLifetime) {
-              return false;
-            }
-            if (f.role) {
-              return f.role.includes(user?.role!);
-            }
-            return true;
-          })
-          .map((item, index) => (
-            <MenuItem
-              path={item.path}
-              label={item.name}
-              icon={item.icon}
-              key={item.name}
-              onClick={item.onClick}
-            />
-          ))}
-      </div>
-    </>
-  );
+  const visible = (item: MenuItemInterface) => {
+    if (item.hide) {
+      return false;
+    }
+    if (item.requireBilling && !billingEnabled) {
+      return false;
+    }
+    if (item.name === 'Billing' && user?.isLifetime) {
+      return false;
+    }
+    if (item.role) {
+      return item.role.includes(user?.role!);
+    }
+    return true;
+  };
+  const canUseApp =
+    // @ts-ignore
+    user?.orgId && (user.tier !== 'FREE' || !isGeneral || !billingEnabled);
+  return {
+    primary: canUseApp ? firstMenu.filter(visible) : [],
+    secondary: secondMenu.filter(visible),
+  };
 };

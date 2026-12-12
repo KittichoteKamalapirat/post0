@@ -2,13 +2,13 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howOftenToPostOnTiktok: Post0BlogPost = {
   slug: 'how-often-to-post-on-tiktok',
-  title: 'How Often Should You Post on TikTok? A Schedule You Can Keep',
+  title: 'How Often Should You Post on TikTok? 3–5 Times a Week',
   description:
     'How often to post on TikTok as a solo creator: why consistency beats volume, a starting schedule, and how to reuse each video on Reels and Shorts.',
   keyword: 'how often should i post on tiktok',
   publishAt: '2026-12-11T14:00:00Z',
   answer:
-    'Post as often as you can keep up without the videos getting worse. For most solo creators that is 3–5 times a week. Each video gets its own chance in the For You feed, so more good videos means more chances, but a steady schedule you keep for months beats a burst of daily posts that stops after two weeks.',
+    'Most solo creators should post 3–5 times a week: as often as they can keep up without the videos getting worse. Each video gets its own chance in the For You feed, so more good videos means more chances, but a steady schedule you keep for months beats a burst of daily posts that stops after two weeks.',
   shareLine: '3–5 good videos a week beats a burst that stops.',
   body: `
 ## Why frequency helps, up to a point

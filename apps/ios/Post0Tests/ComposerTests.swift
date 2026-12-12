@@ -47,18 +47,76 @@ final class ComposerTests: XCTestCase {
         XCTAssertEqual(form.validationIssue(video: try video(), accounts: [account]), .destinationsRequired)
     }
 
-    func testYouTubeTitleIsDerivedAndValidatedWithoutASecondField() throws {
+    func testYouTubeTitleIsSuggestedFromTheCaptionUntilEdited() throws {
         let youtube = try readyAccount(.youtube, id: "yt")
         var form = ComposerFormState(text: "A")
         form.setSelected(true, account: youtube)
 
-        XCTAssertNil(form.youtubeTitle(accounts: [youtube]))
+        XCTAssertNil(form.youtubeTitle)
         XCTAssertEqual(form.validationIssue(video: try video(), accounts: [youtube]), .youtubeTitleInvalid)
 
         form.text = "  Launch video  \nFull description"
-
-        XCTAssertEqual(form.youtubeTitle(accounts: [youtube]), "Launch video")
+        XCTAssertEqual(form.youtubeTitle?.rawValue, "Launch video")
         XCTAssertNil(form.validationIssue(video: try video(), accounts: [youtube]))
+
+        form.youtubeTitleOverride = "Behind the scenes"
+        form.text = "Something else entirely"
+        XCTAssertEqual(form.youtubeTitle?.rawValue, "Behind the scenes")
+
+        form.youtubeTitleOverride = "A"
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [youtube]), .youtubeTitleInvalid)
+
+        form.youtubeTitleOverride = nil
+        XCTAssertEqual(form.youtubeTitle?.rawValue, "Something else entirely")
+    }
+
+    func testDraftSendsTheEditedYouTubeTitle() throws {
+        let youtube = try readyAccount(.youtube, id: "yt")
+        var form = ComposerFormState(text: "Caption first line\nMore")
+        form.setSelected(true, account: youtube)
+        form.youtubeTitleOverride = "My own title"
+
+        let draft = try form.makeDraft(video: try video(), accounts: [youtube])
+
+        guard case .youtube(let configuration) = draft.destinations.first?.configuration else {
+            return XCTFail("Expected a YouTube destination")
+        }
+        XCTAssertEqual(configuration.title.rawValue, "My own title")
+    }
+
+    func testPinterestNeedsABoardPerAccountAndKeepsTheCaptionAsDescription() throws {
+        let pinterest = try readyAccount(.pinterest, id: "pin")
+        var form = ComposerFormState(text: "Fresh sourdough")
+        form.setSelected(true, account: pinterest)
+
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [pinterest]), .pinterestBoardRequired)
+
+        let board = try PinterestBoard(id: "1001", name: "Recipes")
+        form.pinterestBoardByAccount[pinterest.id] = board
+        XCTAssertNil(form.validationIssue(video: try video(), accounts: [pinterest]))
+
+        form.pinterestTitle = String(repeating: "a", count: 101)
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [pinterest]), .titleTooLong(provider: .pinterest, maximum: 100))
+
+        form.pinterestTitle = "  "
+        let draft = try form.makeDraft(video: try video(), accounts: [pinterest])
+        XCTAssertEqual(draft.destinations.first?.configuration, .pinterest(.init(board: board, title: nil)))
+        XCTAssertEqual(draft.text.value, "Fresh sourdough")
+
+        form.setSelected(false, account: pinterest)
+        XCTAssertNil(form.pinterestBoardByAccount[pinterest.id])
+    }
+
+    func testXUsesTheChosenReplyAudienceAndItsCharacterLimit() throws {
+        let x = try readyAccount(.x, id: "x")
+        var form = ComposerFormState(text: String(repeating: "a", count: 281))
+        form.setSelected(true, account: x)
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [x]), .postTextTooLong(provider: .x, maximum: 280))
+
+        form.text = "Short post"
+        form.xReplyAudience = .verified
+        let draft = try form.makeDraft(video: try video(), accounts: [x])
+        XCTAssertEqual(draft.destinations.first?.configuration, .x(.init(whoCanReply: .verified)))
     }
 
     func testTikTokCommercialContentRequiresIdentityAndNonprivateBrandedVisibility() throws {
@@ -106,6 +164,42 @@ final class ComposerTests: XCTestCase {
         )
     }
 
+    func testInstagramTrialReelCollaboratorsAndFirstCommentReachTheDraft() throws {
+        let instagram = try readyAccount(.instagram, id: "ig")
+        let youtube = try readyAccount(.youtube, id: "yt")
+        var form = ComposerFormState(text: "Launch video")
+        [instagram, youtube].forEach { form.setSelected(true, account: $0) }
+        form.instagramTrialReel = true
+        form.instagramCollaboratorsText = "@studio, friend  partner"
+        form.firstComment = "  Recipe in bio  "
+
+        let draft = try form.makeDraft(video: video(), accounts: [instagram, youtube])
+
+        XCTAssertEqual(
+            draft.destinations[0].configuration,
+            .instagram(.init(trialReel: true, collaborators: ["studio", "friend", "partner"]))
+        )
+        XCTAssertEqual(draft.firstComment?.value, "Recipe in bio")
+
+        form.instagramCollaboratorsText = "a, b, c, d"
+        XCTAssertEqual(
+            form.validationIssue(video: try video(), accounts: [instagram, youtube]),
+            .instagramTooManyCollaborators(maximum: 3)
+        )
+    }
+
+    func testFirstCommentIsCheckedAgainstPlatformsThatPostIt() throws {
+        let x = try readyAccount(.x, id: "x")
+        var form = ComposerFormState(text: "Post")
+        form.setSelected(true, account: x)
+        form.firstComment = String(repeating: "a", count: 281)
+
+        XCTAssertEqual(
+            form.validationIssue(video: try video(), accounts: [x]),
+            .firstCommentTooLong(provider: .x, maximum: 280)
+        )
+    }
+
     func testDraftMapsSharedAndProviderSpecificSettings() throws {
         let instagram = try readyAccount(.instagram, id: "ig")
         let tiktok = try readyAccount(.tiktok, id: "tt")
@@ -126,7 +220,7 @@ final class ComposerTests: XCTestCase {
 
         XCTAssertEqual(draft.text.value, "Launch video\nDescription")
         XCTAssertEqual(draft.destinations.map(\.account.id), [instagram.id, tiktok.id, youtube.id])
-        XCTAssertEqual(draft.destinations[0].configuration, .instagram)
+        XCTAssertEqual(draft.destinations[0].configuration, .instagram(.init()))
         XCTAssertEqual(
             draft.destinations[1].configuration,
             .tiktok(.init(
@@ -142,7 +236,7 @@ final class ComposerTests: XCTestCase {
         )
         XCTAssertEqual(
             draft.destinations[2].configuration,
-            .youtube(.init(visibility: .unlisted, madeForKids: true))
+            .youtube(.init(title: try YouTubeTitle("Launch video"), visibility: .unlisted, madeForKids: true))
         )
     }
 

@@ -233,14 +233,15 @@ export const CopyButton = ({
   label: string;
 }) => {
   const toaster = useToaster();
+  const t = useT();
   return (
     <button
       type="button"
       onClick={() => {
         copy(text);
-        toaster.show(`${label} copied to clipboard`, 'success');
+        toaster.show(t('copied_to_clipboard', 'Copied to clipboard'), 'success');
       }}
-      className="cursor-pointer px-[16px] h-[36px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px]"
+      className="cursor-pointer px-[16px] h-[36px] mobile:h-[40px] bg-white border border-post0-line text-post0-ink hover:bg-post0-hover transition-colors rounded-full text-[13px] font-[600] flex items-center gap-[6px]"
     >
       <svg
         width="14"
@@ -291,15 +292,17 @@ const McpSection = ({
 
   return (
     <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
-      <div className="bg-newBgColorInner px-[20px] mobile:px-[14px] py-[14px] border-b border-newBorder">
-        <div className="text-[15px] font-[600]">
-          {t('mcp_client_configuration', 'MCP Client Configuration')}
-        </div>
-        <div className="text-[13px] text-customColor18 mt-[2px]">
-          {t(
-            'connect_your_mcp_client_to_post0_to_schedule_your_posts_faster',
-            'Connect Post0 MCP server to your client (Http streaming) to schedule your posts faster.'
-          )}
+      <div className="bg-newBgColorInner px-[20px] mobile:px-[14px] py-[14px] border-b border-newBorder flex items-start justify-between gap-[12px] mobile:flex-col">
+        <div>
+          <div className="text-[15px] font-[600]">
+            {t('mcp_client_configuration', 'MCP Client Configuration')}
+          </div>
+          <div className="text-[13px] text-customColor18 mt-[2px]">
+            {t(
+              'connect_your_mcp_client_to_post0_to_schedule_your_posts_faster',
+              'Connect Post0 MCP server to your client (Http streaming) to schedule your posts faster.'
+            )}
+          </div>
         </div>
       </div>
       <div className="p-[20px] mobile:p-[14px] flex flex-col gap-[16px]">
@@ -316,7 +319,7 @@ const McpSection = ({
                   className={clsx(
                     'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
                     auth === m
-                      ? 'bg-[#612BD3] text-white'
+                      ? 'bg-btnPrimary text-white'
                       : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
                   )}
                   onClick={() => setAuth(m)}
@@ -341,7 +344,7 @@ const McpSection = ({
                 className={clsx(
                   'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors flex items-center gap-[8px]',
                   activeClient === client
-                    ? 'bg-[#612BD3] text-white'
+                    ? 'bg-btnPrimary text-white'
                     : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
                 )}
                 onClick={() => setActiveClient(client as AnyMcpClient)}
@@ -579,6 +582,7 @@ const PublicApiContent = () => {
           </div>
         </div>
       </div>
+
 
       <McpSection user={user} mcpBase={mcpBase} />
     </div>

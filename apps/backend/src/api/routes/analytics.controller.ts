@@ -22,6 +22,15 @@ export class AnalyticsController {
     return this._integrationService.checkAnalytics(org, integration, date);
   }
 
+  @Get('/post/:postId/channels')
+  async getBatchAnalytics(
+    @GetOrgFromRequest() org: Organization,
+    @Param('postId') postId: string,
+    @Query('date') date: string
+  ) {
+    return this._postsService.checkBatchAnalytics(org.id, postId, +date);
+  }
+
   @Get('/post/:postId')
   async getPostAnalytics(
     @GetOrgFromRequest() org: Organization,

@@ -14,6 +14,12 @@ permissions:
   contents: read
   packages: write
 
+# A newer push to the same branch replaces an image build still in progress,
+# since only the newest commit gets deployed.
+concurrency:
+  group: build-containers-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   # GHCR names must be lowercase. Railway pulls this image.
   IMAGE_NAME: ghcr.io/kittichotekamalapirat/post0
@@ -45,30 +51,46 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Build and Push Image
+      - name: Image tags
+        id: tags
         env:
           CONTAINERVER: ${{ steps.getcontainerver.outputs.containerver }}
-          NEXT_PUBLIC_VERSION: ${{ github.ref_name }}
         run: |
-          TAGS="-t ${{ env.IMAGE_NAME }}:${CONTAINERVER}"
-          # Keep manual branch builds isolated from the production image tag.
-          if [[ "${{ github.ref }}" == "refs/heads/main" || "${{ github.ref_type }}" == "tag" ]]; then
-            TAGS="$TAGS -t ${{ env.IMAGE_NAME }}:latest"
-          elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
-            # The Railway "develop" environment (dev.post0.ai) runs this tag.
-            TAGS="$TAGS -t ${{ env.IMAGE_NAME }}:develop"
-          fi
-          docker buildx build --platform linux/amd64 \
-            -f Dockerfile.dev \
-            $TAGS \
-            --build-arg NEXT_PUBLIC_VERSION=${NEXT_PUBLIC_VERSION} \
-            --build-arg IMAGE_SOURCE=${{ github.server_url }}/${{ github.repository }} \
-            --build-arg IMAGE_REVISION=${{ github.sha }} \
-            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
-            --label org.opencontainers.image.revision=${{ github.sha }} \
-            --pull \
-            --provenance=false --sbom=false \
-            --push .
+          {
+            echo "tags<<EOF"
+            echo "${{ env.IMAGE_NAME }}:${CONTAINERVER}"
+            # Keep manual branch builds isolated from the production image tag.
+            if [[ "${{ github.ref }}" == "refs/heads/main" || "${{ github.ref_type }}" == "tag" ]]; then
+              echo "${{ env.IMAGE_NAME }}:latest"
+            elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
+              # The Railway "develop" environment (dev.post0.ai) runs this tag.
+              echo "${{ env.IMAGE_NAME }}:develop"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # Layers are cached in the GitHub Actions cache, so a commit that leaves
+      # the lockfile alone reuses the dependency install instead of redoing it.
+      - name: Build and Push Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.dev
+          platforms: linux/amd64
+          push: true
+          pull: true
+          provenance: false
+          sbom: false
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            NEXT_PUBLIC_VERSION=${{ github.ref_name }}
+            IMAGE_SOURCE=${{ github.server_url }}/${{ github.repository }}
+            IMAGE_REVISION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=post0-image
+          cache-to: type=gha,scope=post0-image,mode=max
 
       - name: Verify Image
         run: |
@@ -77,21 +99,33 @@ jobs:
   redeploy-railway:
     needs: build-container
     runs-on: ubuntu-latest
-    # Only auto-deploy real pushes to main / tags, not manual re-runs of old shas.
-    # Pushes to develop only build the :develop image; production is never redeployed for them.
-    if: github.event_name == 'push' && github.ref != 'refs/heads/develop'
+    # Only auto-deploy real pushes, not manual re-runs of old shas.
+    # develop redeploys dev.post0.ai; main and tags redeploy production.
+    if: github.event_name == 'push'
+    # Each GitHub environment holds its own RAILWAY_TOKEN, a Railway project token
+    # scoped to the Railway environment of the same name.
+    environment: ${{ github.ref == 'refs/heads/develop' && 'develop' || 'production' }}
     steps:
       - name: Trigger Railway redeploy
         env:
-          # Project token (scoped to one project + environment). Add it under
-          # repo Settings > Secrets and variables > Actions.
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           # Service name as shown in the Railway dashboard.
           RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE_NAME }}
+          TARGET_ENVIRONMENT: ${{ github.ref == 'refs/heads/develop' && 'develop' || 'production' }}
         run: |
           if [[ -z "$RAILWAY_TOKEN" || -z "$RAILWAY_SERVICE" ]]; then
             echo "::notice::RAILWAY_TOKEN or RAILWAY_SERVICE_NAME is not set; redeploy the source image in Railway."
             exit 0
+          fi
+          # A missing environment secret silently falls back to a repository secret
+          # of the same name, so confirm the token deploys the environment we expect.
+          TOKEN_ENVIRONMENT=$(curl -sS https://backboard.railway.com/graphql/v2 \
+            -H "Project-Access-Token: $RAILWAY_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"query":"{ projectToken { environment { name } } }"}' \
+            | jq -r '.data.projectToken.environment.name // empty')
+          if [[ "$TOKEN_ENVIRONMENT" != "$TARGET_ENVIRONMENT" ]]; then
+            echo "::error::RAILWAY_TOKEN deploys Railway environment '${TOKEN_ENVIRONMENT:-unknown}', expected '$TARGET_ENVIRONMENT'. Set it in the '$TARGET_ENVIRONMENT' GitHub environment."
+            exit 1
           fi
           npm i -g @railway/cli
           railway redeploy --service "$RAILWAY_SERVICE" --yes

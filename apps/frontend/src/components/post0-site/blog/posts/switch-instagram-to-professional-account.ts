@@ -2,7 +2,7 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const switchInstagramToProfessionalAccount: Post0BlogPost = {
   slug: 'switch-instagram-to-professional-account',
-  title: 'How to Switch to an Instagram Professional Account',
+  title: 'How to Switch to an Instagram Professional Account (Free)',
   description:
     'Switch to a free Instagram professional account in Settings under account type and tools. Creator vs Business, what you gain, and what changes.',
   keyword: 'how to switch to professional account on instagram',

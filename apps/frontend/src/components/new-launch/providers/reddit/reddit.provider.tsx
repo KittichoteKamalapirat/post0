@@ -130,8 +130,8 @@ const RedditPreview: FC = (props) => {
                       />
                       <PlatformIcon
                         identifier={integration?.identifier!}
-                        size={24}
-                        className="absolute -end-[5px] -bottom-[5px] z-[2]"
+                        size={20}
+                        className="absolute -end-[8px] -bottom-[4px] z-[2]"
                         tileClassName="rounded-full"
                       />
                     </div>
