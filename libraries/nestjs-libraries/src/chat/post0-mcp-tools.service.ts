@@ -683,6 +683,12 @@ export class Post0McpToolsService {
           media: z.array(
             z.object({ id: z.string(), path: z.string(), name: z.string() })
           ),
+          warning: z
+            .string()
+            .optional()
+            .describe(
+              'Set when the post was saved as a draft but would be refused on publish, for example an image Instagram cannot take. Tell the user.'
+            ),
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
@@ -798,6 +804,10 @@ export class Post0McpToolsService {
           return {
             posts,
             media: media.map(({ id, path, name }) => ({ id, path, name })),
+            // A draft is saved anyway; say now what would block publishing
+            ...(validation.errors !== true
+              ? { warning: `${validation.name}: ${validation.errors}` }
+              : {}),
           };
         },
       }),

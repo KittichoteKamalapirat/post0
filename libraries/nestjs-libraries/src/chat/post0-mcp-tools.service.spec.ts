@@ -350,6 +350,25 @@ describe('Post0McpToolsService', () => {
       expect(postsService.createPost).not.toHaveBeenCalled();
     });
 
+    it('saves a draft the channel rules reject, with a warning', async () => {
+      const { service, postsService } = setup({
+        name: 'Amy Jones',
+        errors: 'Image 2 is 721x142',
+      });
+      const tool = service.tools('chatgpt').createPost0PhotoPost as any;
+      const result = await tool.execute(
+        tool.inputSchema.parse({
+          channelId: 'tt',
+          images,
+          type: 'draft',
+          settings: tiktokUpload,
+        }),
+        context
+      );
+      expect(postsService.createPost).toHaveBeenCalled();
+      expect(result.warning).toBe('Amy Jones: Image 2 is 721x142');
+    });
+
     it('checks the channel settings before downloading any image', async () => {
       const { service, fileIngestion } = setup();
       const tool = service.tools('public').createPost0PhotoPost as any;
