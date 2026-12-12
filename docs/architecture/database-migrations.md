@@ -25,6 +25,8 @@ Prod and dev were created by `db push` and have no migration history, so `migrat
 
 After that, `_prisma_migrations` exists and every boot is a plain `migrate deploy`.
 
+If the database already matches an older migration and a newer one does more than change the schema (a backfill, or a drop that `db push` would refuse as data loss), set `PRISMA_BASELINE_THROUGH` to the name of the last migration it matches before that first boot. The script then marks the migrations up to it as applied and lets `migrate deploy` run the rest with their own SQL, instead of running `db push`. Prod, which runs `main`'s `schema.prisma` through `db push`, matches `20261201120000_oauth_refresh_tokens` until develop is merged into main. The variable does nothing once the database has a migration history, so it can be removed after that boot.
+
 ## Mastra tables
 
 Mastra (`@mastra/pg`) creates and alters its own tables in the `mastra` Postgres schema. Prisma only manages `public`, so migrations never touch them. `prisma-move-mastra` still runs before migrations to move any old `public.mastra_*` tables there.

@@ -29,6 +29,24 @@ case "$output" in
 esac
 
 echo "Database has no migration history. Baselining it once."
+
+# PRISMA_BASELINE_THROUGH names the last migration the database already
+# matches. Those are marked as applied and migrate deploy runs the rest, so a
+# later migration's own SQL (backfills included) runs instead of db push.
+if [ -n "$PRISMA_BASELINE_THROUGH" ]; then
+  if [ ! -d "$MIGRATIONS/$PRISMA_BASELINE_THROUGH" ]; then
+    echo "PRISMA_BASELINE_THROUGH=$PRISMA_BASELINE_THROUGH is not a migration folder."
+    exit 1
+  fi
+  for dir in "$MIGRATIONS"/*/; do
+    name=$(basename "$dir")
+    $PRISMA migrate resolve --applied "$name" --schema "$SCHEMA"
+    [ "$name" = "$PRISMA_BASELINE_THROUGH" ] && break
+  done
+  $PRISMA migrate deploy --schema "$SCHEMA"
+  exit 0
+fi
+
 $PRISMA db push --skip-generate --schema "$SCHEMA"
 for dir in "$MIGRATIONS"/*/; do
   $PRISMA migrate resolve --applied "$(basename "$dir")" --schema "$SCHEMA"
