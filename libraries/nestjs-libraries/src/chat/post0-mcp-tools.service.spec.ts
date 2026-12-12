@@ -3,13 +3,14 @@ import { Post0McpToolsService } from './post0-mcp-tools.service';
 describe('Post0McpToolsService', () => {
   const tools = new Post0McpToolsService(null!, null!, null!, null!).tools();
 
-  it('exposes the profile tool, existing tools, and Pinterest image publishing', () => {
+  it('exposes the profile tool, existing tools, photo posts and Pinterest image publishing', () => {
     expect(Object.keys(tools)).toEqual([
       'getPost0Profile',
       'listPost0Channels',
       'inspectPost0Channel',
       'createPost0VideoPost',
       'createPost0PinterestPin',
+      'createPost0PhotoPost',
     ]);
   });
 
@@ -39,7 +40,7 @@ describe('Post0McpToolsService', () => {
     });
     const file = jsonSchema.properties.file;
 
-    expect(tool.mcp._meta['openai/fileParams']).toEqual(['file']);
+    expect(tool.mcp._meta['openai/fileParams']).toEqual(['file', 'coverFile']);
     expect(Object.keys(file.properties)).toEqual([
       'download_url',
       'file_id',
@@ -48,7 +49,29 @@ describe('Post0McpToolsService', () => {
     ]);
     expect(file.required).toEqual(['download_url', 'file_id']);
     expect(file.additionalProperties).toBe(false);
+    expect(jsonSchema.properties.coverFile.required).toEqual([
+      'download_url',
+      'file_id',
+    ]);
     expect(tool.mcp.annotations.destructiveHint).toBe(true);
+  });
+
+  it('declares the photo post images as an array of OpenAI files', () => {
+    const tool = tools.createPost0PhotoPost as any;
+    const images = tool.inputSchema['~standard'].jsonSchema.input({
+      target: 'draft-07',
+    }).properties.images;
+
+    expect(tool.mcp._meta['openai/fileParams']).toEqual(['images']);
+    expect(images.type).toBe('array');
+    expect(Object.keys(images.items.properties)).toEqual([
+      'download_url',
+      'file_id',
+      'mime_type',
+      'file_name',
+    ]);
+    expect(images.items.required).toEqual(['download_url', 'file_id']);
+    expect(images.items.additionalProperties).toBe(false);
   });
 
   it('gives non-ChatGPT clients the same tools with a described video link', () => {
@@ -61,7 +84,6 @@ describe('Post0McpToolsService', () => {
     expect(Object.keys(publicTools)).toEqual([
       ...Object.keys(tools),
       'createPost0UploadUrl',
-      'createPost0PhotoPost',
     ]);
 
     const file = (publicTools.createPost0VideoPost as any).inputSchema[
@@ -268,9 +290,12 @@ describe('Post0McpToolsService', () => {
       file_id: `${i}.jpg`,
     }));
 
-    it('only adds the upload and photo tools to the public variant', () => {
+    it('only adds the upload link tool to the public variant', () => {
       const { service } = setup();
       expect(Object.keys(service.tools('chatgpt'))).not.toContain(
+        'createPost0UploadUrl'
+      );
+      expect(Object.keys(service.tools('chatgpt'))).toContain(
         'createPost0PhotoPost'
       );
       expect(Object.keys(service.tools('public'))).toEqual(
@@ -477,12 +502,12 @@ describe('Post0McpToolsService', () => {
       expect(postsService.createPost).not.toHaveBeenCalled();
     });
 
-    it('keeps the reviewed ChatGPT schema without the new fields', () => {
+    it('offers the first comment and cover on the ChatGPT schema too', () => {
       const properties = (tools.createPost0VideoPost as any).inputSchema[
         '~standard'
       ].jsonSchema.input({ target: 'draft-07' }).properties;
-      expect(properties.firstComment).toBeUndefined();
-      expect(properties.coverFile).toBeUndefined();
+      expect(properties.firstComment.maxLength).toBe(2200);
+      expect(properties.coverFile.required).toEqual(['download_url', 'file_id']);
     });
   });
 });
