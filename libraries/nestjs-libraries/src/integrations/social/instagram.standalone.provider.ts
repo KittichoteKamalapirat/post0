@@ -64,7 +64,7 @@ export class InstagramStandaloneProvider
     if (firstPost?.some((f) => (f?.alt?.length ?? 0) > 1000)) {
       return 'Instagram alt text can be up to 1000 characters';
     }
-    return true;
+    return instagramProvider.checkFeedAspectRatio(firstPost, settings);
   }
 
   public override handleErrors(
