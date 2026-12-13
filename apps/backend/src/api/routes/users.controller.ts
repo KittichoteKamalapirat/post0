@@ -96,6 +96,7 @@ export class UsersController {
     return {
       ...user,
       orgId: organization.id,
+      post0Guest: user.post0Guest || organization.post0Guest === true,
       unlimitedChannels: hasUnlimitedChannels(organization.post0Guest),
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000

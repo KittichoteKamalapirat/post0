@@ -4,6 +4,7 @@ import React, { FC, useCallback, useState } from 'react';
 import useSWR from 'swr';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
+import { canPurchase } from './purchase-access';
 import type {
   Package,
   Period,
@@ -161,6 +162,22 @@ const UsageMeter: FC<{ used: number; limit: number }> = ({ used, limit }) => {
 };
 
 export const Post0Paywall: FC = () => {
+  const user = useUser();
+  const t = useT();
+  if (!canPurchase(user)) {
+    return (
+      <SettingsEmpty>
+        <a href="/auth/login" className={post0ProButtonClassName}>
+          {t('post0_sign_in_to_upgrade', 'Sign in to upgrade')}
+        </a>
+      </SettingsEmpty>
+    );
+  }
+  return <SignedInPaywall key={user.id} />;
+};
+
+const SignedInPaywall: FC = () => {
+  const fetch = useFetch();
   const t = useT();
   const toaster = useToaster();
   const user = useUser();
@@ -171,14 +188,31 @@ export const Post0Paywall: FC = () => {
 
   const buy = useCallback(
     async (rcPackage: Package) => {
+      if (buying || !canPurchase(user) || plan?.pro) return;
       setBuying(rcPackage.identifier);
       const { ErrorCode, PurchasesError } = await import(
         '@revenuecat/purchases-js'
       );
       try {
-        await (
-          await post0Purchases(post0RevenueCatKey!, user!.id)
-        ).purchase({ rcPackage, customerEmail: user?.email || undefined });
+        // A sign-out or account switch in another tab can leave a stale paywall.
+        const response = await fetch('/user/self', { cache: 'no-store' });
+        const current = response.ok ? await response.json() : null;
+        if (!canPurchase(current) || current.id !== user.id) {
+          window.location.assign('/auth/login');
+          return;
+        }
+        const purchases = await post0Purchases(post0RevenueCatKey!, user.id);
+        const info = await purchases.getCustomerInfo();
+        if (info.entitlements.active[PRO_ENTITLEMENT]) {
+          await mutate();
+          return;
+        }
+        if (purchases.getAppUserId() !== user.id)
+          throw new Error('Account changed');
+        await purchases.purchase({
+          rcPackage,
+          customerEmail: user.email || undefined,
+        });
         await mutate();
         toaster.show(
           t('post0_pro_active', 'Post0 Pro is active. Save your post again.'),
@@ -198,7 +232,7 @@ export const Post0Paywall: FC = () => {
         setBuying('');
       }
     },
-    [post0RevenueCatKey, user, mutate, toaster, t]
+    [post0RevenueCatKey, user, mutate, toaster, t, buying, fetch, plan?.pro]
   );
 
   if (error) {

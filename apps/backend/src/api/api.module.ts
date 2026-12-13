@@ -92,7 +92,6 @@ const guestController: Type[] = [
   PostsController,
   Post0BatchesController,
   MediaController,
-  BillingController,
   NotificationsController,
   AnalyticsController,
   AnnouncementsController,
