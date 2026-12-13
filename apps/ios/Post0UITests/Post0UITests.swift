@@ -345,7 +345,7 @@ final class Post0UITests: XCTestCase {
 
     func testUploadingComposerFixtureScreen() {
         let app = launchScenario("composerUploading")
-        XCTAssertTrue(app.switches["accountToggle.fixture-instagram"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["composerUploadProgress"].waitForExistence(timeout: 5))
         let publish = app.buttons["publishNowButton"]
         scrollTo(publish, in: app)
         XCTAssertTrue(publish.isHittable)
@@ -354,11 +354,15 @@ final class Post0UITests: XCTestCase {
         scrollTo(progress, in: app)
         XCTAssertTrue(progress.isHittable)
         attachScreenshot(named: "composer-uploading")
+        let instagram = app.switches["accountToggle.fixture-instagram"]
+        scrollTo(instagram, in: app)
+        XCTAssertTrue(instagram.exists)
+        XCTAssertFalse(instagram.isEnabled)
     }
 
     func testResultsComposerFixtureScreen() {
         let app = launchScenario("composerResults")
-        XCTAssertTrue(app.switches["accountToggle.fixture-instagram"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["destinationResult.fixture-instagram"].waitForExistence(timeout: 5))
         let result = app.descendants(matching: .any)["destinationResult.fixture-instagram"]
         scrollTo(result, in: app)
         XCTAssertTrue(result.exists)
