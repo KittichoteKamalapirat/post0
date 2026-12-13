@@ -302,7 +302,6 @@ export const ContinueIntegration: FC<{
   if (successState) {
     return (
       <div className="flex flex-1 min-h-screen items-center justify-center bg-post0-canvas text-post0-ink relative overflow-hidden px-[16px]">
-
         <div className="relative z-10 text-center">
           <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-green-500/20 flex items-center justify-center">
             <svg
@@ -361,7 +360,15 @@ export const ContinueIntegration: FC<{
             <Provider
               onSave={onSave}
               existingId={[]}
-              initialData={twoStepState.pages}
+              initialData={
+                provider === 'youtube' &&
+                logged &&
+                !twoStepState.returnURL &&
+                !twoStepState.onboarding &&
+                !twoStepState.pages.length
+                  ? undefined
+                  : twoStepState.pages
+              }
               isSaving={isSaving}
             />
           </IntegrationContext.Provider>
@@ -430,7 +437,6 @@ export const ContinueIntegration: FC<{
   // Loading state
   return (
     <div className="flex flex-1 min-h-screen items-center justify-center bg-post0-canvas text-post0-ink relative overflow-hidden px-[16px]">
-
       <div className="relative z-10 text-center">
         <div className="text-[28px] font-semibold mb-[12px]">
           {t('adding_channel', 'Adding Channel')}

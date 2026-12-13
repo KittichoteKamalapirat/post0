@@ -1,6 +1,7 @@
 'use client';
 
 import { FC, useId, useCallback, useMemo, useState } from 'react';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
 import useSWR from 'swr';
 import clsx from 'clsx';
 import { Button } from '@post0/react/form/button';
@@ -34,7 +35,13 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   swrKey: string;
   titleKey: string;
   titleDefault: string;
-  emptyStateMessages: EmptyStateMessage[];
+  emptyStateMessages?: EmptyStateMessage[];
+  EmptyState?: FC<{
+    alreadyConnected: boolean;
+    retry?: () => void;
+    checking: boolean;
+    failed: boolean;
+  }>;
   getSelectionValue: (item: TItem) => TSelection;
   transformSaveData: (selection: TSelection) => any;
   isSelected: (item: TItem, selection: TSelection | null) => boolean;
@@ -57,7 +64,8 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
     swrKey,
     titleKey,
     titleDefault,
-    emptyStateMessages,
+    emptyStateMessages = [],
+    EmptyState,
     getSelectionValue,
     transformSaveData,
     isSelected,
@@ -66,27 +74,20 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
 
   return function ContinueProviderComponent(props: ContinueProviderProps) {
     const { onSave, existingId, initialData, isSaving } = props;
+    const { integration } = useIntegration();
     const call = useCustomProviderFunction();
     const t = useT();
     const group = useId();
     const [selection, setSelection] = useState<TSelection | null>(null);
 
-    const loadData = useCallback(async () => {
-      // Skip fetch if initial data was provided
-      if (initialData) {
-        return initialData;
-      }
-      try {
-        return await call.get(endpoint);
-      } catch (e) {
-        // Handle error silently
-      }
-    }, [initialData]);
-
-    const { data, isLoading } = useSWR(
-      initialData ? null : swrKey,
-      loadData,
-      SWR_OPTIONS
+    const { data, isLoading, isValidating, mutate, error } = useSWR(
+      initialData ? null : [swrKey, integration?.id],
+      async () => {
+        const items = await call.get(endpoint);
+        if (!Array.isArray(items)) throw new Error('Invalid channel list');
+        return items as TItem[];
+      },
+      { ...SWR_OPTIONS, shouldRetryOnError: false }
     );
 
     const resolvedData = initialData || data;
@@ -111,6 +112,17 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
         ) || []
       );
     }, [resolvedData, existingId]);
+
+    if (!filteredData.length && EmptyState) {
+      return (
+        <EmptyState
+          alreadyConnected={!!resolvedData?.length}
+          retry={initialData ? undefined : () => void mutate().catch(() => {})}
+          checking={isValidating}
+          failed={!!error}
+        />
+      );
+    }
 
     if (!isLoading && !filteredData.length) {
       return (
