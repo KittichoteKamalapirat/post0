@@ -63,7 +63,7 @@ const draft = draftRef.partial({ version: true }).extend({
 });
 export type DraftInput = z.infer<typeof draft>;
 
-function normalizeSettings(provider: string, raw: unknown) {
+function normalizeSettings(provider: string, raw: unknown, stored = false) {
   if (
     !Object.prototype.hasOwnProperty.call(settings, provider) ||
     !raw ||
@@ -74,6 +74,16 @@ function normalizeSettings(provider: string, raw: unknown) {
   const schema = settings[provider as Platform];
   const entries = Object.entries(raw).filter(([key, value]) => {
     if (key === '__type') return false;
+    // The web editor stores the closing-reply template even with its switch off.
+    if (
+      stored &&
+      provider === 'threads' &&
+      key === 'thread_finisher' &&
+      typeof value === 'string' &&
+      'active_thread_finisher' in raw &&
+      raw.active_thread_finisher === false
+    )
+      return false;
     if (Object.prototype.hasOwnProperty.call(schema.shape, key)) return true;
     if (
       [
@@ -216,7 +226,7 @@ export function sharedDraft(rows: DraftRow[]) {
     rows.length <= POST0_PLATFORM_IDENTIFIERS.length;
   const destinations = rows.map((row) => {
     const provider = row.integration.providerIdentifier;
-    const values = normalizeSettings(provider, decode(row.settings, {}));
+    const values = normalizeSettings(provider, decode(row.settings, {}), true);
     if (
       !values ||
       row.content !== first.content ||

@@ -141,6 +141,9 @@ struct ComposerView: View {
             if let media = model.video {
                 MediaPreview(media: media)
                 if media.isPhoto && model.canEditMedia {
+                    Text("\(media.fileURLs.count) of \(LocalMedia.maxPhotos) photos")
+                        .font(.subheadline.weight(.medium))
+                        .accessibilityIdentifier("photoCount")
                     carousel(media)
                 } else if !media.isPhoto {
                     HStack(spacing: 10) {
@@ -186,9 +189,11 @@ struct ComposerView: View {
                     .accessibilityIdentifier("choosePhotosButton")
                 }
                 .buttonStyle(.plain)
-                if empty && !model.form.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("Save text as a draft or finish it on the web. Add media to publish here.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                if let message = model.mediaError {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Post0Design.failure)
+                        .accessibilityIdentifier("mediaImportError")
                 }
             }
         }
@@ -204,12 +209,8 @@ struct ComposerView: View {
                     .foregroundStyle(Post0Design.ink)
                     .background(Post0Design.quietFill, in: Circle())
                 Text(title).font(.headline)
-                Text(symbol == "video" ? "MP4 or MOV · 200 MB" : "Up to \(LocalMedia.maxPhotos) · 10 MB each")
-                    .multilineTextAlignment(.center)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
-            .padding(.vertical, 16)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .editorCard()
             .contentShape(Rectangle())
@@ -281,6 +282,8 @@ struct ComposerView: View {
             }
             .padding(.horizontal, 5)
             TextEditor(text: formBinding(\.text))
+                .foregroundColor(Post0Design.ink)
+                .tint(Post0Design.ink)
                 .focused($writingCaption)
                 .disabled(model.hasSubmitted)
                 .scrollContentBackground(.hidden)
@@ -298,6 +301,11 @@ struct ComposerView: View {
                 .accessibilityLabel("Post text")
                 .accessibilityHint("Shared across all selected channels.")
                 .accessibilityIdentifier("postTextField")
+            if model.video == nil && !model.form.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("Save text as a draft or finish it on the web. Add media to publish here.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+            }
             if model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts) {
                 Text("Your first line is the YouTube title.")
                     .font(.footnote)

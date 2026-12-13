@@ -9,6 +9,7 @@ struct PostsWorkspaceView: View {
     let canCompose: Bool
     let onCompose: () -> Void
     let onRefresh: () async -> Void
+    let onRefreshDrafts: () async -> Void
     let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
     let onManage: (PublicationRow) -> Void
     let onOpenDraft: (LocalDraft) -> Void
@@ -37,6 +38,9 @@ struct PostsWorkspaceView: View {
         }
         .background(Post0Design.canvas.ignoresSafeArea())
         .foregroundStyle(Post0Design.ink)
+        .onChange(of: !showsCalendar && filter == .drafts) { _, visible in
+            if visible { Task { await onRefreshDrafts() } }
+        }
         .onChange(of: drafts) {
             if let draftToDelete, !drafts.contains(draftToDelete) { self.draftToDelete = nil }
         }

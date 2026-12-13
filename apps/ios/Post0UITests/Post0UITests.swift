@@ -345,7 +345,7 @@ final class Post0UITests: XCTestCase {
 
     func testUploadingComposerFixtureScreen() {
         let app = launchScenario("composerUploading")
-        XCTAssertTrue(app.switches["accountToggle.fixture-instagram"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["composerUploadProgress"].waitForExistence(timeout: 5))
         let publish = app.buttons["publishNowButton"]
         scrollTo(publish, in: app)
         XCTAssertTrue(publish.isHittable)
@@ -354,11 +354,15 @@ final class Post0UITests: XCTestCase {
         scrollTo(progress, in: app)
         XCTAssertTrue(progress.isHittable)
         attachScreenshot(named: "composer-uploading")
+        let instagram = app.switches["accountToggle.fixture-instagram"]
+        scrollTo(instagram, in: app)
+        XCTAssertTrue(instagram.exists)
+        XCTAssertFalse(instagram.isEnabled)
     }
 
     func testResultsComposerFixtureScreen() {
         let app = launchScenario("composerResults")
-        XCTAssertTrue(app.switches["accountToggle.fixture-instagram"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["destinationResult.fixture-instagram"].waitForExistence(timeout: 5))
         let result = app.descendants(matching: .any)["destinationResult.fixture-instagram"]
         scrollTo(result, in: app)
         XCTAssertTrue(result.exists)
@@ -482,6 +486,8 @@ final class Post0UITests: XCTestCase {
 
     func testPhotoCarouselDraft() {
         let app = launchScenario("composerPhotos")
+        XCTAssertTrue(app.staticTexts["photoCount"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "photo-count")
         let youtube = app.switches["accountToggle.fixture-youtube"]
         XCTAssertTrue(youtube.waitForExistence(timeout: 5))
         XCTAssertFalse(youtube.isEnabled)
@@ -507,6 +513,14 @@ final class Post0UITests: XCTestCase {
         attachScreenshot(named: "carousel-landscape")
         preview.withOffset(CGVector(dx: -145, dy: 0)).press(forDuration: 0.08, thenDragTo: preview.withOffset(CGVector(dx: 155, dy: 0)))
         XCTAssertTrue(counter.waitForExistence(timeout: 3))
+        // The portrait cover is too tall for an Instagram feed post.
+        let instagram = app.switches["accountToggle.fixture-instagram"]
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["composerValidation"].label.contains("Instagram"))
+        XCTAssertFalse(app.buttons["publishNowButton"].isEnabled)
+        instagram.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        XCTAssertEqual(instagram.value as? String, "0")
+        XCTAssertTrue(app.buttons["publishNowButton"].isEnabled)
         app.buttons["publishNowButton"].tap()
         XCTAssertTrue(app.staticTexts["Ready to share?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["2 photos"].exists)
@@ -521,6 +535,8 @@ final class Post0UITests: XCTestCase {
         caption.tap()
         let text = "Friday practice"
         caption.typeText(text)
+        XCTAssertEqual(caption.value as? String, text)
+        attachScreenshot(named: "caption-during-input")
         app.buttons["saveDraftButton"].tap()
         let draft = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'draftRow.'")).firstMatch
         XCTAssertTrue(draft.waitForExistence(timeout: 5))

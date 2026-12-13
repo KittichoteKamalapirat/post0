@@ -76,6 +76,7 @@ final class ComposerViewModel: ObservableObject {
     @Published private(set) var isPublishing = false
     @Published private(set) var hasSubmitted = false
     @Published var scheduledFor: Date?
+    @Published private(set) var mediaError: String?
     @Published private(set) var errorMessage: String?
 
     init(
@@ -199,6 +200,7 @@ final class ComposerViewModel: ObservableObject {
         guard !isImportingMedia, !isPublishing else { return }
         isImportingMedia = true
         errorMessage = nil
+        mediaError = nil
         defer { isImportingMedia = false }
         do {
             let imported = try await action()
@@ -213,7 +215,11 @@ final class ComposerViewModel: ObservableObject {
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = error.localizedDescription
+            if hasSubmitted {
+                errorMessage = error.localizedDescription
+            } else {
+                mediaError = error.localizedDescription
+            }
         }
     }
 
@@ -230,6 +236,7 @@ final class ComposerViewModel: ObservableObject {
     func removeMedia(_ url: URL, discard: @MainActor (LocalVideo) async -> Void) async {
         guard let video, canEditMedia, video.fileURLs.contains(url) else { return }
         if video.fileURLs.count == 1 {
+            mediaError = nil
             self.video = nil
             errorMessage = nil
             await discard(video)
@@ -284,6 +291,7 @@ final class ComposerViewModel: ObservableObject {
     func resetForNewPost() -> LocalVideo? {
         guard !isPublishing else { return nil }
         let previous = video
+        mediaError = nil
         video = nil
         form = ComposerFormState()
         initialForm = form

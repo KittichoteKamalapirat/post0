@@ -208,6 +208,28 @@ final class ComposerTests: XCTestCase {
         }
     }
 
+    func testYouTubeAcceptsTwentyMinuteVideo() throws {
+        let account = try readyAccount(.youtube, id: "yt")
+        let form = ComposerFormState(text: "Practice", selectedAccountIDs: [account.id])
+        XCTAssertNil(form.validationIssue(video: try video(durationSeconds: 1200), accounts: [account]))
+    }
+
+    func testOversizedImportShowsInlineErrorAndAllowsRetry() async throws {
+        let model = ComposerViewModel(accounts: [], form: ComposerFormState(text: "Practice"))
+        let policy = VideoImportPolicy()
+        try policy.validate(byteCount: 1_073_741_824)
+        await model.importMedia {
+            try policy.validate(byteCount: 1_073_741_825)
+            return try video()
+        }
+        XCTAssertNil(model.video)
+        XCTAssertTrue(model.mediaError?.contains("1 GB") == true)
+        XCTAssertEqual(model.form.text, "Practice")
+        await model.importMedia { try video() }
+        XCTAssertNil(model.mediaError)
+        XCTAssertNotNil(model.video)
+    }
+
     func testXAndThreadsVideoLimits() throws {
         for (provider, seconds) in [(Provider.x, 140), (.threads, 300)] {
             let account = try readyAccount(provider, id: provider.rawValue)

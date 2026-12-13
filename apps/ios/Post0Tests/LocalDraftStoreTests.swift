@@ -8,6 +8,20 @@ final class LocalDraftStoreTests: XCTestCase {
     private let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     private let owner = "creator|studio"
 
+    func testCachedDraftFollowsWebVersionAndRespectsDeletionAndReadOnlyState() {
+        let cached = LocalDraft(id: UUID(), text: "First", updatedAt: .now, photoCount: 0,
+                                hasVideo: false, selectedAccountIDs: [], syncStatus: .synced,
+                                base: DraftReference(id: "shared", version: "1"))
+        let updated = LocalDraft(id: UUID(), text: "Edited", updatedAt: .now, photoCount: 0,
+                                 hasVideo: false, selectedAccountIDs: [], syncStatus: .webOnly,
+                                 base: DraftReference(id: "shared", version: "2"))
+        XCTAssertEqual(cached.refreshed(in: [updated]), updated)
+        XCTAssertNil(cached.refreshed(in: []))
+        var pending = cached
+        pending.syncStatus = .pending
+        XCTAssertEqual(pending.refreshed(in: [updated, pending]), pending)
+    }
+
     override func tearDown() {
         try? FileManager.default.removeItem(at: root)
         super.tearDown()

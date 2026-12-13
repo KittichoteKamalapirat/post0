@@ -229,7 +229,7 @@ struct DraftClient {
     let transport: any PublishingTransport
 
     func list() async throws -> [SharedDraft] {
-        let data = try await request(URLRequest(url: configuration.apiURL(path: "posts/drafts")))
+        let data = try await request(URLRequest(url: configuration.apiURL(path: "posts/drafts"), cachePolicy: .reloadIgnoringLocalCacheData))
         let drafts = try JSONDecoder().decode(SharedDraft.List.self, from: data).drafts
         guard Set(drafts.map(\.id)).count == drafts.count else { throw DraftSyncError.invalid }
         return drafts
