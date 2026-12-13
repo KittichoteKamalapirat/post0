@@ -137,6 +137,12 @@ function contentHtml(title: string, description: string) {
     .join('');
 }
 
+// Video and Pin titles are their own field (the YouTube or Pin title), so the
+// caption is the description alone; the title stands in only when it is empty
+function captionHtml(title: string, description: string) {
+  return contentHtml('', description || title);
+}
+
 function isMcpConnectablePlatform(identifier: string): boolean {
   return (
     isPost0Platform(identifier) &&
@@ -382,8 +388,17 @@ export class Post0McpToolsService {
         inputSchema: z.object({
           channelId: z.string(),
           file: fileSchema,
-          title: z.string().min(2).max(100),
-          description: z.string().default(''),
+          title: z
+            .string()
+            .min(2)
+            .max(100)
+            .describe(
+              'The video title: used as the YouTube title, and as the caption only when description is empty.'
+            ),
+          description: z
+            .string()
+            .default('')
+            .describe('The caption. Do not repeat the title in it.'),
           type: z.enum(['draft', 'schedule', 'now']).default('draft'),
           date: z.string().datetime().optional(),
           settings: settingsSchema,
@@ -473,7 +488,7 @@ export class Post0McpToolsService {
                   settings: providerSettings,
                   value: [
                     {
-                      content: contentHtml(input.title, input.description),
+                      content: captionHtml(input.title, input.description),
                       id: makeId(10),
                       delay: 0,
                       image: [
@@ -618,7 +633,7 @@ export class Post0McpToolsService {
                   settings: providerSettings,
                   value: [
                     {
-                      content: contentHtml(input.title, input.description),
+                      content: captionHtml(input.title, input.description),
                       id: makeId(10),
                       delay: 0,
                       image: [

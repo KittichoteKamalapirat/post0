@@ -502,6 +502,43 @@ describe('Post0McpToolsService', () => {
       });
     });
 
+    it('captions the video with the description alone, not the title too', async () => {
+      const { tool, postsService } = setup('instagram-standalone');
+      await tool.execute(
+        tool.inputSchema.parse({
+          channelId: 'channel-1',
+          file,
+          title: 'pm2.5 is coming again',
+          description: 'pm2.5 is coming again #pm2.5 #tennis',
+          type: 'now',
+          settings: { post_type: 'post' },
+        }),
+        context
+      );
+
+      const [, body] = postsService.createPost.mock.calls[0];
+      expect(body.posts[0].value[0].content).toBe(
+        '<p>pm2.5 is coming again #pm2.5 #tennis</p>'
+      );
+    });
+
+    it('captions the video with the title when there is no description', async () => {
+      const { tool, postsService } = setup('instagram-standalone');
+      await tool.execute(
+        tool.inputSchema.parse({
+          channelId: 'channel-1',
+          file,
+          title: 'My video',
+          type: 'now',
+          settings: { post_type: 'post' },
+        }),
+        context
+      );
+
+      const [, body] = postsService.createPost.mock.calls[0];
+      expect(body.posts[0].value[0].content).toBe('<p>My video</p>');
+    });
+
     it('refuses a first comment on a channel that cannot comment, before downloading', async () => {
       const { tool, postsService, fileIngestion } = setup('youtube');
       await expect(
