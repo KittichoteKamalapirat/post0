@@ -156,7 +156,11 @@ export class SharedDraftRepository {
           batchId: id,
           content: draftHTML(text),
           image: JSON.stringify(media),
-          settings: JSON.stringify({ ...settings, __type: provider }),
+          // Threads has no native options. Preserve the disabled web reply template.
+          settings:
+            provider === 'threads' && previous?.settings
+              ? previous.settings
+              : JSON.stringify({ ...settings, __type: provider }),
         };
         if (previous) {
           await tx.post.update({
