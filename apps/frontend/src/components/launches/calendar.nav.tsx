@@ -1,6 +1,7 @@
 'use client';
 
 import { FC, ReactNode, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import {
   ListStateFilter,
@@ -10,10 +11,7 @@ import {
 import { NewPost } from '@post0/frontend/components/launches/new.post';
 import { BulkVideos } from '@post0/frontend/components/launches/bulk.videos';
 import { useAddProvider } from '@post0/frontend/components/launches/add.provider.component';
-import {
-  ListRow,
-  SectionLabel,
-} from '@post0/frontend/components/design/primitives';
+import { SectionLabel } from '@post0/frontend/components/design/primitives';
 import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useUser } from '@post0/frontend/components/layout/user.context';
@@ -32,14 +30,24 @@ const Glyph: FC<{ d: string }> = ({ d }) => (
   </svg>
 );
 
-const glyphs = {
-  week: 'M2.5 6h11M5 1.5v2.5M11 1.5v2.5M3.5 3h9a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z',
-  scheduled: 'M8 4.5V8l2.5 1.5M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0Z',
-  draft:
-    'M9.5 1.5H4.5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-9l-3-3Zm0 0v3h3',
-  published: 'M3 8.5l3 3 7-7',
-  add: 'M8 3v10M3 8h10',
-};
+const FilterButton: FC<{
+  label: string;
+  count?: number;
+  active: boolean;
+  onClick: () => void;
+}> = ({ label, count, active, onClick }) => (
+  <button
+    type="button"
+    aria-pressed={active}
+    onClick={onClick}
+    className="flex items-center gap-[6px] h-[38px] border-b-2 border-transparent text-[14px] text-post0-muted hover:text-post0-ink aria-pressed:border-post0-ink aria-pressed:text-post0-ink aria-pressed:font-[600] focus-visible:ring-2 focus-visible:ring-post0-ink"
+  >
+    {label}
+    {count !== undefined && (
+      <span className="text-[12px] tabular-nums">{count}</span>
+    )}
+  </button>
+);
 
 const SmartList: FC<{
   state: Exclude<ListStateFilter, 'all'>;
@@ -48,8 +56,7 @@ const SmartList: FC<{
   const calendar = useCalendar();
   const { data } = usePostsListHead(state, calendar.customer);
   return (
-    <ListRow
-      icon={<Glyph d={glyphs[state]} />}
+    <FilterButton
       label={label}
       count={data?.total}
       active={calendar.display === 'list' && calendar.listState === state}
@@ -66,26 +73,9 @@ const SmartList: FC<{
   );
 };
 
-// The calendar's part of the sidebar: new post, the lists and the channels
-export const CalendarNav: FC<{
-  update: () => void;
-  children: ReactNode;
-}> = ({ update, children }) => {
-  const t = useT();
-  const user = useUser();
-  const { billingEnabled } = useVariables();
+export const CalendarLists: FC = () => {
   const calendar = useCalendar();
-  const addChannel = useAddProvider(update);
-  const invite = useAddProvider(update, true);
-  const [target, setTarget] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    setTarget(document.getElementById('app-shell-nav'));
-  }, []);
-
-  if (!target) {
-    return null;
-  }
-
+  const t = useT();
   const weekStart = newDayjs().startOf('isoWeek');
   const thisWeek =
     calendar.display === 'week' &&
@@ -96,17 +86,9 @@ export const CalendarNav: FC<{
     0
   );
 
-  return createPortal(
-    <>
-      {!!calendar.integrations.length && (
-        <div className="pb-[14px] flex gap-[8px] shrink-0">
-          <NewPost />
-          <BulkVideos />
-          {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
-        </div>
-      )}
-      <ListRow
-        icon={<Glyph d={glyphs.week} />}
+  return (
+    <div className="flex gap-[24px] border-b border-post0-hair mobile:hidden">
+      <FilterButton
         label={t('this_week', 'This week')}
         count={thisWeek && !calendar.loading ? weekCount : undefined}
         active={thisWeek}
@@ -122,37 +104,88 @@ export const CalendarNav: FC<{
       <SmartList state="scheduled" label={t('upcoming', 'Upcoming')} />
       <SmartList state="draft" label={t('drafts', 'Drafts')} />
       <SmartList state="published" label={t('published', 'Published')} />
-      <div className="flex items-center gap-[4px] ps-[10px] pe-[4px] pt-[18px] pb-[6px] shrink-0">
-        <SectionLabel className="flex-1">
-          {t('channels', 'Channels')}
-        </SectionLabel>
-        <button
-          type="button"
-          onClick={invite}
-          data-tooltip-id="tooltip"
-          data-tooltip-content={t(
-            'invite_link',
-            'Send Invite Link to a customer to add channel'
-          )}
-          aria-label={t(
-            'invite_link',
-            'Send Invite Link to a customer to add channel'
-          )}
-          className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-post0-muted hover:text-post0-ink hover:bg-post0-hover [&_svg]:w-[13px] [&_svg]:h-[13px]"
-        >
-          <Glyph d="M6.7 9.3a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8M9.3 6.7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8" />
-        </button>
-      </div>
-      {/* only the channels scroll: the lists above and Workspace below stay in place */}
-      <div className="flex flex-col gap-[2px] flex-1 min-h-[132px] overflow-y-auto [scrollbar-width:thin]">
-        {children}
-      </div>
-      <ListRow
-        icon={<Glyph d={glyphs.add} />}
-        label={t('add_channel', 'Add Channel')}
-        onClick={addChannel}
-      />
-    </>,
-    target
+    </div>
+  );
+};
+export const CalendarNav: FC<{
+  update: () => void;
+  children: ReactNode;
+}> = ({ update, children }) => {
+  const t = useT();
+  const user = useUser();
+  const { billingEnabled } = useVariables();
+  const calendar = useCalendar();
+  const addChannel = useAddProvider(update);
+  const invite = useAddProvider(update, true);
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const [compose, setCompose] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setCompose(document.getElementById('app-shell-compose'));
+    setTarget(document.getElementById('app-shell-nav'));
+  }, []);
+
+  if (!target) {
+    return null;
+  }
+
+  return (
+    <>
+      {compose &&
+        createPortal(
+          calendar.integrations.length > 0 && (
+            <div className="pb-[14px] flex gap-[8px]">
+              <NewPost />
+              <BulkVideos />
+              {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
+            </div>
+          ),
+          compose
+        )}
+      {createPortal(
+        <>
+          <div className="flex items-center gap-[4px] ps-[10px] pe-[4px] pt-[18px] pb-[6px] shrink-0">
+            <Link
+              href="/channels"
+              className="group flex flex-1 items-center gap-[6px] py-[6px] hover:underline"
+            >
+              <SectionLabel>{t('channels', 'Channels')}</SectionLabel>
+              <span className="w-[15px] text-post0-muted">
+                <Glyph d="M2 5h3m3 0h6M2 11h6m3 0h3M5 3.5h3v3H5zM8 9.5h3v3H8z" />
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={invite}
+              data-tooltip-id="tooltip"
+              data-tooltip-content={t(
+                'invite_link',
+                'Send Invite Link to a customer to add channel'
+              )}
+              aria-label={t(
+                'invite_link',
+                'Send Invite Link to a customer to add channel'
+              )}
+              className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-post0-muted hover:text-post0-ink hover:bg-post0-hover [&_svg]:w-[13px] [&_svg]:h-[13px]"
+            >
+              <Glyph d="M6.7 9.3a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8M9.3 6.7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8" />
+            </button>
+          </div>
+          <div className="min-h-0 overflow-y-auto pb-[10px] [scrollbar-width:thin]">
+            {children}
+            <button
+              type="button"
+              onClick={addChannel}
+              className="flex w-full items-center gap-[10px] mt-[4px] px-[8px] py-[6px] rounded-[10px] text-[14px] font-[600] hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink"
+            >
+              <span className="grid place-items-center w-[40px] h-[38px] border border-dashed border-post0-chevron rounded-[12px] [&_svg]:w-[18px]">
+                <Glyph d="M8 3v10M3 8h10" />
+              </span>
+              {t('add_channel', 'Add channel')}
+            </button>
+          </div>
+        </>,
+        target
+      )}
+    </>
   );
 };

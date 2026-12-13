@@ -11,7 +11,7 @@ import {
   CalendarWeekProvider,
   useCalendar,
 } from '@post0/frontend/components/launches/calendar.context';
-import { CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
+import { CalendarLists, CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
 import { Filters } from '@post0/frontend/components/launches/filters';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import clsx from 'clsx';
@@ -327,7 +327,7 @@ export const MenuComponent: FC<
   } = props;
   const user = useUser();
   const t = useT();
-  const { channelCounts, selectedChannels, setSelectedChannels, display } =
+  const { selectedChannels, setSelectedChannels } =
     useCalendar();
   const { index, groupId, move } = props;
   const [, drag, dragPreview] = useDrag(() => ({
@@ -358,18 +358,14 @@ export const MenuComponent: FC<
       : continueIntegration(integration)
     : () => setSelectedChannels(active ? null : [integration.id]);
 
-  // the account's handle, when the platform gives one that isn't the name
-  const handle = integration.display?.replace(/^@/, '');
-  const showHandle =
-    !!handle && handle.toLowerCase() !== integration.name.toLowerCase();
-  const count = channelCounts[integration.id] || 0;
+  const handle = integration.display?.trim().replace(/^@+/, '');
 
   return (
     <div
       ref={(node) => { dropRow(dragPreview(node)); }}
       style={edge ? { boxShadow: 'inset 0 ' + (edge === 'top' ? 2 : -2) + 'px currentColor' } : undefined}
       className={clsx(
-        'group/profile relative min-h-[44px] flex items-center gap-[10px] ps-[8px] pe-[6px] py-[5px] rounded-[8px] text-[14px] transition-colors',
+        'group/profile relative min-h-[60px] flex items-center gap-[10px] ps-[8px] pe-[6px] py-[5px] rounded-[8px] text-[14px] transition-colors',
         active ? 'bg-post0-fill-strong font-[600]' : 'hover:bg-post0-hover'
       )}
     >
@@ -413,7 +409,7 @@ export const MenuComponent: FC<
             }
           : {})}
         className={clsx(
-          'flex-1 min-w-0 h-full flex items-center gap-[14px] cursor-grab active:cursor-grabbing rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink'
+          'flex-1 min-w-0 h-full flex items-center gap-[10px] cursor-grab active:cursor-grabbing rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink'
         )}
       >
         <span className="relative shrink-0 pointer-events-none">
@@ -421,25 +417,12 @@ export const MenuComponent: FC<
             fallbackSrc="/no-picture.jpg"
             src={integration.picture || '/no-picture.jpg'}
             className={clsx(
-              'rounded-full w-[52px] h-[52px] object-cover',
+              'rounded-full w-[40px] h-[40px] object-cover',
               integration.disabled && 'opacity-50'
             )}
             alt={integration.name}
-            width={52}
-            height={52}
-          />
-          {/* the ring takes the row's colour so the badge reads as cut out;
-              a paused channel fades its avatar and name, never the badge */}
-          <PlatformIcon
-            identifier={integration.identifier}
-            size={20}
-            className="absolute -bottom-[4px] -end-[8px]"
-            tileClassName={clsx(
-              'ring-2 transition-colors',
-              active
-                ? 'ring-post0-fill-strong'
-                : 'ring-post0-canvas group-hover/profile:ring-post0-hover'
-            )}
+            width={40}
+            height={40}
           />
           {needsFix && (
             <span className="absolute -top-[3px] -end-[3px] w-[13px] h-[13px] rounded-full bg-post0-accent text-white text-[9px] font-[700] flex items-center justify-center">
@@ -453,29 +436,21 @@ export const MenuComponent: FC<
             integration.disabled && 'opacity-50'
           )}
         >
-          <span className="truncate">{integration.name}</span>
-          {showHandle && (
-            <span className="truncate text-[12px] font-[400] text-post0-muted">
+          <span className="truncate font-[600]" title={integration.name}>{integration.name}</span>
+          {handle && (
+            <span title={'@' + handle} className="truncate text-[12px] mt-[3px] font-[400] text-post0-muted">
               @{handle}
             </span>
           )}
         </span>
-      </div>
-      {/* posts on the calendar range in view; the list view loads pages, not a range */}
-      {display !== 'list' && count > 0 && (
-        <span
-          data-tooltip-id="tooltip"
-          data-tooltip-content={t(
-            'channel_posts_in_view',
-            '{{count}} posts in this calendar view',
-            { count }
-          )}
-          className="text-[12px] text-post0-muted tabular-nums group-hover/profile:invisible"
-        >
-          {count}
+        <span className="pointer-events-none grid w-[32px] shrink-0 place-items-center">
+          <PlatformIcon identifier={integration.identifier} size={29} />
         </span>
-      )}
-      <div className="absolute end-[4px] top-0 h-full flex items-center gap-[2px] opacity-0 group-hover/profile:opacity-100 focus-within:opacity-100 [&_svg]:w-[18px] [&_svg]:h-[18px]">
+      </div>
+      <div className={clsx(
+        'absolute end-[42px] top-0 h-full flex items-center gap-[2px] opacity-0 pointer-events-none group-hover/profile:pointer-events-auto group-hover/profile:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_svg]:w-[18px] [&_svg]:h-[18px]',
+        active ? 'bg-post0-fill-strong' : 'bg-post0-hover'
+      )}>
         {integration.identifier === 'tiktok' && !integration.refreshNeeded && (
           <TikTokProfilePopover
             id={integration.id}
@@ -727,6 +702,7 @@ export const LaunchesComponent = () => {
           ) : (
             <>
               <HeaderNewPost />
+              <CalendarLists />
               <Filters />
               <div className="flex-1 flex min-w-0">
                 <Calendar />
