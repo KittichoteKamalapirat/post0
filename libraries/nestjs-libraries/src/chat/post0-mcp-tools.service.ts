@@ -473,7 +473,7 @@ export class Post0McpToolsService {
                   settings: providerSettings,
                   value: [
                     {
-                      content: contentHtml(input.title, input.description),
+                      content: contentHtml('', input.description || input.title),
                       id: makeId(10),
                       delay: 0,
                       image: [
@@ -618,7 +618,7 @@ export class Post0McpToolsService {
                   settings: providerSettings,
                   value: [
                     {
-                      content: contentHtml(input.title, input.description),
+                      content: contentHtml('', input.description || input.title),
                       id: makeId(10),
                       delay: 0,
                       image: [
