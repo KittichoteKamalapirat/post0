@@ -137,10 +137,10 @@ struct Post0PaywallView: View {
     }
 
     @ViewBuilder private var plans: some View {
-        hero("Post on your schedule.", pose: .flying)
+        hero("Post unlimited videos.", pose: .flying)
         VStack(alignment: .leading, spacing: 12) {
-            benefit("calendar", "Publish without a monthly post limit.")
-            benefit("square.stack.3d.up", "Schedule posts beyond your monthly allowance.")
+            benefit("video", "Free includes 5 videos a month per workspace. Pro removes the limit.")
+            benefit("calendar", "Both plans include scheduling and unlimited connected accounts.")
         }
         if !preview && store.isLoading {
             ProgressView("Checking App Store prices…")
@@ -214,7 +214,7 @@ struct Post0PaywallView: View {
     @ViewBuilder private func trialDetails(_ trial: Post0Trial, price: String) -> some View {
         hero("Your \(trial.durationAdjective) free trial", pose: .cheering)
         VStack(alignment: .leading, spacing: 0) {
-            milestone("Today", "Start scheduling with Pro. No charge today.", symbol: "sparkles")
+            milestone("Today", "Post unlimited videos. No charge today.", symbol: "sparkles")
             milestone("Before your trial ends", "You can cancel in App Store subscriptions.", symbol: "calendar")
             milestone(trial.estimatedEnd?.formatted(.dateTime.day().month(.wide)) ?? "After the trial",
                       "Your \(selected.title.lowercased()) plan starts at \(price) per \(selected.cadence).",
