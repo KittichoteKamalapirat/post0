@@ -143,7 +143,7 @@ export const Post0PricingCards: FC<{
           >
             {option === 'monthly' ? 'Monthly' : 'Yearly'}
             {option === 'yearly' && !!yearlySaving && (
-              <span className="text-[12px] text-post0-green">
+              <span className="text-[12px] text-post0-green-ink">
                 Save {yearlySaving}%
               </span>
             )}

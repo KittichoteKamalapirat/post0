@@ -751,7 +751,6 @@ export const AddProviderComponent: FC<{
                       <PlatformIcon
                         identifier={item.identifier}
                         size={32}
-                        tileClassName="rounded-[8px]"
                       />
                     </span>
                     {item.name}
@@ -825,9 +824,6 @@ export const AddProviderComponent: FC<{
                   <PlatformIcon
                     identifier={item.identifier}
                     size={32}
-                    tileClassName={clsx(
-                      item.identifier !== 'google_my_business' && 'rounded-full'
-                    )}
                   />
                 </div>
                 <div

@@ -258,7 +258,7 @@ export const PickPlatforms: FC<{
                           identifier={integration.identifier}
                           size={20}
                           className="absolute z-10 -bottom-[4px] -end-[8px]"
-                          tileClassName="rounded-full border border-fifth"
+                          tileClassName="border border-fifth"
                         />
                       </div>
                     </div>
@@ -288,7 +288,7 @@ export const PickPlatforms: FC<{
                               identifier={integration.identifier}
                               size={20}
                               className="absolute z-10 -bottom-[4px] -end-[8px]"
-                              tileClassName="rounded-full border border-fifth"
+                              tileClassName="border border-fifth"
                             />
                           </div>
                           <div>

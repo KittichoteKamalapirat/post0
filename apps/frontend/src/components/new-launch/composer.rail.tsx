@@ -161,7 +161,7 @@ const Mark: FC<{ level: Check['level'] }> = ({ level }) => (
   <span
     className={clsx(
       'w-[16px] h-[16px] shrink-0 rounded-full flex items-center justify-center text-[10px] font-[700]',
-      level === 'ok' && 'bg-[rgba(47,138,91,0.12)] text-post0-green',
+      level === 'ok' && 'bg-[rgba(0,188,125,0.12)] text-post0-green-ink',
       level === 'warn' && 'bg-[rgba(183,121,31,0.14)] text-post0-amber',
       level === 'bad' && 'bg-[rgba(209,51,61,0.12)] text-post0-accent'
     )}
@@ -270,7 +270,6 @@ const Tab: FC<{ id: string; on: boolean; onClick: () => void }> = ({
       <PlatformIcon
         identifier={channel.integration.identifier}
         size={20}
-        tileClassName="rounded-[4px]"
       />
       {channel.brief.format}
     </button>

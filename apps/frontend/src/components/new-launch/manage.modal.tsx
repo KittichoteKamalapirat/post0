@@ -216,12 +216,33 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     }
   }, []);
 
+  // Capture the defaults after restoring the last used channels.
+  const initial = useRef(useLaunchStore.getState());
+  useEffect(() => {
+    initial.current = useLaunchStore.getState();
+  }, []);
+
   const askClose = useCallback(async () => {
     if (!activateExitButton || dummy) {
       return;
     }
 
+    const state = useLaunchStore.getState();
+    const baseline = initial.current;
+    const channels = (value: typeof state) =>
+      value.selectedIntegrations.map(({ integration }) => integration.id).sort();
+    const dirty = existingData.integration || addEditSets || postNow ||
+      state.date.valueOf() !== baseline.date.valueOf() ||
+      state.repeater !== baseline.repeater ||
+      JSON.stringify(state.tags) !== JSON.stringify(baseline.tags) ||
+      JSON.stringify(channels(state)) !== JSON.stringify(channels(baseline)) ||
+      state.selectedIntegrations.some(({ integration }) => state.channelState[integration.id]?.dirty) ||
+      [...state.global, ...state.internal.flatMap((item) => item.integrationValue)].some(
+        (entry) => entry.content?.trim() || entry.media?.length || entry.delay
+      );
+
     if (
+      !dirty ||
       await deleteDialog(
         t('discard_changes_text', "Anything you haven't saved will be lost."),
         t('discard', 'Discard'),
@@ -236,7 +257,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       }
       modal.closeAll();
     }
-  }, [activateExitButton, dummy]);
+  }, [activateExitButton, dummy, existingData.integration, addEditSets, postNow, customClose, modal, t]);
 
   const deletePost = useCallback(async () => {
     setLoading(true);

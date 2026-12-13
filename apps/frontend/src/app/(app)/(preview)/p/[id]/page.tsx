@@ -121,7 +121,7 @@ export default async function Auth(
                         identifier={post[0].integration.providerIdentifier}
                         size={20}
                         className="absolute -end-[8px] -bottom-[4px] z-[20]"
-                        tileClassName="bg-newBgColor aspect-square rounded-full"
+                        tileClassName="bg-newBgColor aspect-square"
                       />
                     </div>
                   </div>

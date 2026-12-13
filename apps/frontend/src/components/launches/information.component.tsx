@@ -244,7 +244,7 @@ export const InformationComponent: FC<{
                     <PlatformIcon
                       identifier={p.integration.identifier}
                       size={20}
-                      tileClassName="rounded-[4px] min-w-[20px] min-h-[20px]"
+                      tileClassName="min-w-[20px] min-h-[20px]"
                     />
                   </div>
                   <div

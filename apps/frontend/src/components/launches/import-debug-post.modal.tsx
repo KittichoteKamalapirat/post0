@@ -234,7 +234,6 @@ export const ImportDebugPostModal: FC<{ close: () => void }> = ({ close }) => {
                       identifier={integration.identifier}
                       size={20}
                       className="ml-auto"
-                      tileClassName="rounded-[4px]"
                     />
                   </div>
                 ))}

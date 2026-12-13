@@ -1415,7 +1415,7 @@ const CalendarItem: FC<{
             identifier={post.integration?.providerIdentifier}
             size={20}
             className="absolute z-10 -bottom-[4px] -end-[8px]"
-            tileClassName="rounded-[6px] border border-fifth"
+            tileClassName="border border-fifth"
           />
         </div>
         <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
@@ -1568,7 +1568,7 @@ const PostStatusMark: FC<{ state: State }> = ({ state }) => {
     <span
       className={clsx(
         'absolute top-[8px] end-[8px] w-[18px] h-[18px] rounded-full bg-white flex items-center justify-center text-[11px] font-[700] shadow-[0_1px_2px_rgba(0,0,0,0.15)]',
-        state === 'PUBLISHED' ? 'text-post0-green' : 'text-post0-accent'
+        state === 'PUBLISHED' ? 'text-post0-green-ink' : 'text-post0-accent'
       )}
     >
       {state === 'PUBLISHED' ? (
@@ -1641,7 +1641,6 @@ const MonthChip: FC<{
         identifier={post.integration.providerIdentifier}
         size={20}
         className="shrink-0"
-        tileClassName="rounded-[6px]"
       />
       <span className="flex-1 min-w-0 truncate mobile:hidden">{text}</span>
       <span
@@ -1718,7 +1717,7 @@ const PosterItem: FC<{
           identifier={post.integration.providerIdentifier}
           size={20}
           className="absolute top-[8px] start-[8px]"
-          tileClassName="rounded-[6px] shadow-[0_0_0_1.5px_white]"
+          tileClassName="shadow-[0_0_0_1.5px_white]"
         />
         <PostStatusMark state={post.state} />
         {duration !== undefined && (
@@ -1848,7 +1847,6 @@ export const CalendarInspector: FC = () => {
           <PlatformIcon
             identifier={post.integration.providerIdentifier}
             size={20}
-            tileClassName="rounded-[4px]"
           />
           <span className="truncate">{post.integration.name}</span>
         </Fact>

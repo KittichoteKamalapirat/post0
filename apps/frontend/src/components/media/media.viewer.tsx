@@ -547,7 +547,6 @@ export const MediaViewer: FC<{
                   <PlatformIcon
                     identifier={p.integration.identifier}
                     size={20}
-                    tileClassName="rounded-full"
                   />
                   <span className="max-w-[120px] truncate">
                     {p.integration.name}

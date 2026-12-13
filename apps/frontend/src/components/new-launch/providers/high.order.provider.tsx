@@ -264,6 +264,7 @@ export const withProvider = function <T extends object>(params: {
       reValidateMode: 'onChange',
     });
 
+    const { isDirty } = form.formState;
     const values = useWatch({ control: form.control });
 
     // the composer shows each channel's format and what it still needs
@@ -280,6 +281,7 @@ export const withProvider = function <T extends object>(params: {
       check.then(({ errors }) => {
         if (active) {
           setChannelState(props.id, {
+            dirty: isDirty,
             settings,
             missing: Object.keys(errors || {}),
           });
@@ -288,7 +290,7 @@ export const withProvider = function <T extends object>(params: {
       return () => {
         active = false;
       };
-    }, [values]);
+    }, [values, isDirty]);
 
     // the post settings can turn inline images on, like an X article
     const inlineImages =

@@ -236,7 +236,6 @@ export default function Post0PublicHome() {
                   key={identifier}
                   identifier={identifier}
                   size={29}
-                  tileClassName="rounded-[7px]"
                 />
               ))}
             </div>
