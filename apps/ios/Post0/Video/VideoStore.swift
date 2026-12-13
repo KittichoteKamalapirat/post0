@@ -1,13 +1,17 @@
 import AVFoundation
 import CoreTransferable
 import Foundation
+import ImageIO
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
 enum VideoImportError: LocalizedError, Equatable {
+    case invalidSelection
+    case invalidPhoto
+    case photoTooLarge(slide: Int)
     case missingFile
-    case unsupportedExtension
+    case unsupportedFormat
     case invalidMP4Container
     case emptyFile
     case exceedsMVPSizeLimit(maximumBytes: Int64)
@@ -20,11 +24,14 @@ enum VideoImportError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .missingFile: "The selected video is no longer available. Please select it again."
-        case .unsupportedExtension: "Select an MP4 video."
+        case .invalidSelection: "Choose one video or up to \(LocalMedia.maxPhotos) photos."
+        case .photoTooLarge(let slide): "Photo \(slide) is over 10 MB. Choose a smaller copy."
+        case .invalidPhoto: "A photo could not be imported. Choose a different photo."
+        case .missingFile: "Your media is no longer available. Please select it again."
+        case .unsupportedFormat: "This video format is not supported. Choose a different video."
         case .invalidMP4Container: "This file is not a valid MP4 video."
         case .emptyFile: "The selected video is empty."
-        case .exceedsMVPSizeLimit: "This video exceeds the current upload size limit."
+        case .exceedsMVPSizeLimit(let maximumBytes): "Choose a video under \(ByteCountFormatter.string(fromByteCount: maximumBytes, countStyle: .binary))."
         case .missingVideoTrack: "This file does not contain a video track."
         case .invalidDuration: "The video's duration could not be read."
         case .invalidDimensions: "The video's dimensions could not be read."
@@ -131,25 +138,24 @@ actor VideoStore {
     }
 
     func importFile(at sourceURL: URL) async throws -> LocalVideo {
-        guard sourceURL.isFileURL,
-              sourceURL.pathExtension.lowercased() == "mp4" else {
-            throw VideoImportError.unsupportedExtension
-        }
+        guard sourceURL.isFileURL else { throw VideoImportError.unsupportedFormat }
         try validateSize(at: sourceURL)
 
         let id = try VideoID(UUID().uuidString)
         let destination = directoryURL.appendingPathComponent(id.rawValue).appendingPathExtension("mp4")
-        do {
-            try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: sourceURL, to: destination)
-        } catch {
-            try? FileManager.default.removeItem(at: destination)
-            throw VideoImportError.fileOperationFailed
-        }
-
         importsInProgress.insert(destination)
         defer { importsInProgress.remove(destination) }
         do {
+            if sourceURL.pathExtension.lowercased() == "mp4" {
+                do {
+                    try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+                    try FileManager.default.copyItem(at: sourceURL, to: destination)
+                } catch {
+                    throw VideoImportError.fileOperationFailed
+                }
+            } else {
+                try await convertToMP4(from: sourceURL, to: destination)
+            }
             return try await inspect(destination, id: id)
         } catch {
             try? FileManager.default.removeItem(at: destination)
@@ -170,6 +176,85 @@ actor VideoStore {
         return try await importPickedVideo(picked)
     }
 
+    func importPickerItems(_ items: [PhotosPickerItem]) async throws -> LocalMedia {
+        if items.count == 1, let item = items.first,
+           item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+            return try await importPickerItem(item)
+        }
+        guard items.allSatisfy({ item in
+            item.supportedContentTypes.contains { $0.conforms(to: .image) }
+        }) else { throw VideoImportError.invalidSelection }
+        return try await importAlbum(count: items.count) { index, destination in
+            guard let data = try await items[index].loadTransferable(type: Data.self),
+                  let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+                throw VideoImportError.invalidPhoto
+            }
+            try Self.writeJPEG(source, to: destination)
+        }
+    }
+
+    func importPhotos(at urls: [URL]) async throws -> LocalMedia {
+        try await importAlbum(count: urls.count) { index, destination in
+            let url = urls[index]
+            guard url.isFileURL, let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+                throw VideoImportError.invalidPhoto
+            }
+            if CGImageSourceGetType(source) as String? == UTType.jpeg.identifier {
+                try FileManager.default.copyItem(at: url, to: destination)
+            } else {
+                try Self.writeJPEG(source, to: destination)
+            }
+        }
+    }
+
+    private func importAlbum(
+        count: Int,
+        write: (_ index: Int, _ destination: URL) async throws -> Void
+    ) async throws -> LocalMedia {
+        guard (1...LocalMedia.maxPhotos).contains(count) else { throw VideoImportError.invalidSelection }
+        let id = try VideoID(UUID().uuidString)
+        let album = directoryURL.appendingPathComponent(id.rawValue + ".photos", isDirectory: true)
+        importsInProgress.insert(album)
+        defer { importsInProgress.remove(album) }
+        try FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+        var photos: [LocalMedia.File] = []
+        do {
+            for index in 0..<count {
+                try Task.checkCancellation()
+                let file = album.appendingPathComponent("\(index).jpg")
+                try await write(index, file)
+                try Task.checkCancellation()
+                guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+                      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                      let width = properties[kCGImagePropertyPixelWidth] as? Int,
+                      let height = properties[kCGImagePropertyPixelHeight] as? Int,
+                      let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize else { throw VideoImportError.invalidPhoto }
+                guard Int64(bytes) <= LocalMedia.maxPhotoBytes else { throw VideoImportError.photoTooLarge(slide: index + 1) }
+                let rotated = (5...8).contains(properties[kCGImagePropertyOrientation] as? Int ?? 1)
+                photos.append(.init(url: file, byteCount: Int64(bytes), width: rotated ? height : width,
+                                    height: rotated ? width : height))
+            }
+            return try LocalMedia(id: id, photos: photos)
+        } catch {
+            try? FileManager.default.removeItem(at: album)
+            throw error
+        }
+    }
+
+    private static func writeJPEG(_ source: CGImageSource, to file: URL) throws {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1920
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw VideoImportError.invalidPhoto
+        }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw VideoImportError.invalidPhoto }
+    }
+
     func replace(current: LocalVideo?, with sourceURL: URL) async throws -> LocalVideo {
         let replacement = try await importFile(at: sourceURL)
         if let current {
@@ -185,7 +270,7 @@ actor VideoStore {
 
     func acquireLease(for video: LocalVideo) throws -> VideoLease {
         guard isOwned(video) else { throw VideoImportError.videoNotOwned }
-        guard FileManager.default.fileExists(atPath: video.fileURL.path),
+        guard video.fileURLs.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }),
               !pendingDiscard.contains(video.id) else {
             throw VideoImportError.missingFile
         }
@@ -235,7 +320,7 @@ actor VideoStore {
             throw VideoImportError.fileOperationFailed
         }
         var removed = 0
-        for file in files where file.pathExtension.lowercased() == "mp4" {
+        for file in files where ["mp4", "photos"].contains(file.pathExtension.lowercased()) {
             let name = file.deletingPathExtension().lastPathComponent
             guard let uuid = UUID(uuidString: name), uuid.uuidString == name,
                   let id = try? VideoID(name),
@@ -324,6 +409,25 @@ actor VideoStore {
         )
     }
 
+    private func convertToMP4(from sourceURL: URL, to destination: URL) async throws {
+        do {
+            try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        } catch {
+            throw VideoImportError.fileOperationFailed
+        }
+        let asset = AVURLAsset(url: sourceURL)
+        for preset in [AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality] {
+            try? FileManager.default.removeItem(at: destination)
+            guard let session = AVAssetExportSession(asset: asset, presetName: preset) else { continue }
+            session.outputURL = destination
+            session.outputFileType = .mp4
+            session.shouldOptimizeForNetworkUse = true
+            await session.export()
+            if session.status == .completed { return }
+        }
+        throw VideoImportError.unsupportedFormat
+    }
+
     @discardableResult
     private func validateSize(at url: URL) throws -> Int64 {
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
@@ -362,6 +466,10 @@ actor VideoStore {
     private func isOwned(_ video: LocalVideo) -> Bool {
         guard let uuid = UUID(uuidString: video.id.rawValue),
               uuid.uuidString == video.id.rawValue else { return false }
+        if video.isPhoto {
+            let album = directoryURL.appendingPathComponent(video.id.rawValue + ".photos", isDirectory: true)
+            return video.fileURLs.allSatisfy { $0.standardizedFileURL.deletingLastPathComponent() == album }
+        }
         let expected = directoryURL
             .appendingPathComponent(video.id.rawValue)
             .appendingPathExtension("mp4")
@@ -376,12 +484,14 @@ actor VideoStore {
     }
 
     private func removeOwnedFile(id: VideoID) throws {
-        let file = directoryURL.appendingPathComponent(id.rawValue).appendingPathExtension("mp4")
-        guard FileManager.default.fileExists(atPath: file.path) else { return }
-        do {
-            try FileManager.default.removeItem(at: file)
-        } catch {
-            throw VideoImportError.fileOperationFailed
+        for suffix in ["mp4", "photos"] {
+            let file = directoryURL.appendingPathComponent(id.rawValue).appendingPathExtension(suffix)
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch {
+                throw VideoImportError.fileOperationFailed
+            }
         }
     }
 }

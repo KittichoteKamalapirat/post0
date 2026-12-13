@@ -1,4 +1,6 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { SubscriptionRepository } from '../subscriptions/subscription.repository';
+import { STRIPE_PROVIDER } from '@post0/nestjs-libraries/services/payment/payment.providers';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { uniqBy } from 'lodash';
@@ -7,6 +9,7 @@ import { Post0BatchRepository } from './post0-batch.repository';
 dayjs.extend(utc);
 
 type Subscription = {
+  store?: string;
   gives_access?: boolean;
   current_period_ends_at?: number | null;
   entitlements?: { items?: Array<{ id?: string }> };
@@ -14,7 +17,10 @@ type Subscription = {
 
 @Injectable()
 export class Post0AccessService {
-  constructor(private batches: Post0BatchRepository) {}
+  constructor(
+    private batches: Post0BatchRepository,
+    private subscriptions: SubscriptionRepository
+  ) {}
 
   enabled() {
     return process.env.POST0_ENABLED === 'true';
@@ -31,10 +37,10 @@ export class Post0AccessService {
   }
 
   // Videos counted against the free quota in the current UTC month.
-  async usage(organizationId: string) {
+  async usage(organizationId: string, now = new Date()) {
     this.assertEnabled();
     return {
-      used: await this.batches.countVideos(organizationId, new Date()),
+      used: await this.batches.countVideos(organizationId, now),
       limit: this.freeVideosPerMonth(),
     };
   }
@@ -50,7 +56,28 @@ export class Post0AccessService {
     return true;
   }
 
-  async hasActivePro(userId: string): Promise<boolean> {
+  async hasActivePro(organizationId: string): Promise<boolean> {
+    return (await this.workspacePlan(organizationId)) !== 'free';
+  }
+
+  async displayPlan(organizationId: string) {
+    try {
+      return await this.workspacePlan(organizationId);
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) return 'unavailable';
+      throw error;
+    }
+  }
+
+  async workspacePlan(organizationId: string): Promise<'stripe' | 'apple' | 'free'> {
+    this.assertEnabled();
+    const subscription = await this.subscriptions.getSubscriptionByOrganizationId(organizationId);
+    if (subscription?.provider === STRIPE_PROVIDER) return 'stripe';
+    return this.revenueCatPlan(organizationId);
+  }
+
+  async revenueCatPlan(organizationId: string): Promise<'stripe' | 'apple' | 'free'> {
+    const customer = encodeURIComponent('workspace:' + organizationId);
     this.assertEnabled();
     const key = process.env.POST0_REVENUECAT_SECRET_KEY;
     const project = process.env.POST0_REVENUECAT_PROJECT_ID;
@@ -62,7 +89,7 @@ export class Post0AccessService {
 
     let url: string | null =
       `https://api.revenuecat.com/v2/projects/${encodeURIComponent(project)}` +
-      `/customers/${encodeURIComponent(userId)}/subscriptions?environment=${environment}&limit=100`;
+      `/customers/${customer}/subscriptions?environment=${environment}&limit=100`;
     for (let page = 0; url && page < 10; page++) {
       let response: Response;
       try {
@@ -73,7 +100,7 @@ export class Post0AccessService {
       } catch {
         throw new ServiceUnavailableException('Could not verify Post0 subscription.');
       }
-      if (response.status === 404) return false;
+      if (response.status === 404) return 'free';
       if (!response.ok) {
         throw new ServiceUnavailableException('Could not verify Post0 subscription.');
       }
@@ -86,16 +113,17 @@ export class Post0AccessService {
       if (!Array.isArray(body.items)) {
         throw new ServiceUnavailableException('Could not verify Post0 subscription.');
       }
-      if (body.items.some((item) =>
+      const active = body.items.find((item) =>
         item.gives_access === true &&
         typeof item.current_period_ends_at === 'number' &&
         item.current_period_ends_at > Date.now() &&
         item.entitlements?.items?.some((entry) => entry.id === entitlement)
-      )) return true;
-      if (!body.next_page) return false;
+      );
+      if (active) return active.store === 'app_store' ? 'apple' : 'stripe';
+      if (!body.next_page) return 'free';
       const next = new URL(body.next_page, 'https://api.revenuecat.com');
       if (next.origin !== 'https://api.revenuecat.com' ||
-          !next.pathname.startsWith(`/v2/projects/${encodeURIComponent(project)}/customers/${encodeURIComponent(userId)}/subscriptions`)) {
+          next.pathname !== `/v2/projects/${encodeURIComponent(project)}/customers/${customer}/subscriptions`) {
         throw new ServiceUnavailableException('Could not verify Post0 subscription.');
       }
       next.searchParams.set('environment', environment);

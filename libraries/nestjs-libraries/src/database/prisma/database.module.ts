@@ -59,6 +59,8 @@ import { AuthIdentityRepository } from '@post0/nestjs-libraries/database/prisma/
 import { AuthIdentityService } from '@post0/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { Post0BatchRepository } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.repository';
+import { SharedDraftService } from './post0/shared-draft.service';
+import { SharedDraftRepository } from './post0/shared-draft.repository';
 import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
 import { AdminStatsRepository } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
 import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
@@ -127,6 +129,8 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     Post0AccessService,
     Post0BatchRepository,
     Post0BatchService,
+    SharedDraftService,
+    SharedDraftRepository,
     AdminStatsRepository,
     AdminStatsService,
   ],

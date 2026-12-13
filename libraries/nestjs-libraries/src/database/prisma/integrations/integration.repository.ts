@@ -1,5 +1,6 @@
 import { PrismaRepository, PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { POST0_PLATFORM_IDENTIFIERS } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { createHash } from 'crypto';
 import dayjs from 'dayjs';
 import { Integration, Prisma } from '@prisma/client';
@@ -35,6 +36,48 @@ export class IntegrationRepository {
     private _mentions: PrismaRepository<'mentions'>,
     private _prisma: PrismaService
   ) {}
+
+  async channelOrder(organizationId: string, userId: string, ids?: string[]) {
+    const membership = await this._prisma.userOrganization.findFirst({
+      where: { organizationId, userId, disabled: false },
+      select: {
+        id: true,
+        channelOrder: true,
+        organization: {
+          select: {
+            Integration: {
+              where: { deletedAt: null, providerIdentifier: { in: [...POST0_PLATFORM_IDENTIFIERS] } },
+              select: { id: true },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            },
+          },
+        },
+      },
+    });
+    if (!membership) throw new ForbiddenException('Workspace membership required.');
+    const active = new Set(membership.organization.Integration.map(channel => channel.id));
+    const saved = membership.channelOrder.filter(id => active.has(id));
+    if (!ids) return { organizationId, userId, ids: saved };
+
+    const moved = new Set(ids);
+    if (!ids.length || moved.size !== ids.length || ids.some(id => !active.has(id))) {
+      throw new BadRequestException('Channel list changed. Refresh and try again.');
+    }
+
+    // A web group or the iOS grid can omit channels. Only reorder the submitted slots.
+    const all = [...new Set([...saved, ...active])];
+    let index = 0;
+    const channelOrder = all.map(id => moved.has(id) ? ids[index++] : id);
+    const update = await this._prisma.userOrganization.updateMany({
+      where: {
+        id: membership.id, organizationId, userId, disabled: false,
+        channelOrder: { equals: membership.channelOrder },
+      },
+      data: { channelOrder },
+    });
+    if (!update.count) throw new ConflictException('Channel order changed. Refresh and try again.');
+    return { organizationId, userId, ids: channelOrder };
+  }
 
   getMentions(platform: string, q: string) {
     return this._mentions.model.mentions.findMany({

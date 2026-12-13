@@ -33,3 +33,43 @@ export const requirePost0Platform = (
 
 export const hasUnlimitedChannels = (post0Guest = false) =>
   post0Guest || process.env.POST0_ENABLED === 'true';
+
+export const POST0_CAPTION_LIMITS: Record<Post0PlatformIdentifier, number> = {
+  'instagram-standalone': 2200,
+  tiktok: 2000,
+  youtube: 5000,
+  facebook: 63206,
+  threads: 500,
+  linkedin: 3000,
+  x: 280,
+  pinterest: 800,
+};
+
+export function containsVideo(image: string | null | undefined | { path?: string }[]): boolean {
+  if (!image) return false;
+  try {
+    const files = typeof image === 'string' ? JSON.parse(image) : image;
+    return Array.isArray(files) && files.some(file =>
+      typeof file?.path === 'string' && /\.mp4$/i.test(file.path.split(/[?#]/)[0])
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function validateBatchPhotos(
+  provider: Post0PlatformIdentifier,
+  settings: { post_type?: string },
+  count: number
+) {
+  if (provider === 'youtube' ||
+      (provider === 'instagram-standalone' && settings.post_type !== 'post')) {
+    throw new BadRequestException('Photos require a photo channel and Instagram feed posts.');
+  }
+  if (provider === 'x' && count > 4) {
+    throw new BadRequestException('X accepts up to four photos.');
+  }
+  if (provider === 'pinterest' && count > 1) {
+    throw new BadRequestException('Choose one image for a Pin.');
+  }
+}

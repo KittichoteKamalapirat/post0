@@ -3,7 +3,7 @@ set -euo pipefail
 
 ios_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project="$ios_root/Post0.xcodeproj"
-derived_data="$(mktemp -d "${TMPDIR:-/tmp}/post0-ios-mvp-derived-data.XXXXXX")"
+derived_data="$(mktemp -d "${TMPDIR:-/tmp}/postiz-ios-mvp-derived-data.XXXXXX")"
 trap 'rm -rf -- "$derived_data"' EXIT
 
 if ! xcodebuild -quiet -project "$project" -scheme Post0 -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO build; then

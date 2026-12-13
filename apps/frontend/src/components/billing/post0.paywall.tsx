@@ -1,7 +1,7 @@
 'use client';
 
 import React, { FC, useCallback, useState } from 'react';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import { canPurchase } from './purchase-access';
@@ -33,9 +33,24 @@ import {
 export const POST0_PRO_REQUIRED = 'Post0 Pro is required.';
 const PRO_ENTITLEMENT = 'pro';
 
-// RevenueCat's app user id is the Post0 user id, the same id the backend
-// checks Pro against. The SDK loads on first use, so pages that never show
-// the paywall don't download it.
+const customerID = (orgId: string) => 'workspace:' + orgId;
+type WorkspacePlan = 'stripe' | 'apple' | 'free';
+
+const useVerifiedPlan = () => {
+  const user = useUser();
+  const fetch = useFetch();
+  return useCallback(async (): Promise<WorkspacePlan> => {
+    const response = await fetch('/user/self', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Workspace verification failed.');
+    const identity = await response.json();
+    if (!user?.orgId || identity.id !== user.id || identity.orgId !== user.orgId ||
+        !['stripe', 'apple', 'free'].includes(identity.workspacePlan)) {
+      throw new Error('Workspace verification failed.');
+    }
+    return identity.workspacePlan;
+  }, [fetch, user?.orgId, user?.id]);
+};
+
 const post0Purchases = async (
   apiKey: string,
   appUserId: string
@@ -53,6 +68,7 @@ const post0Purchases = async (
 
 type Post0Plan = {
   pro: boolean;
+  source: WorkspacePlan;
   renewsAt: Date | null;
   willRenew: boolean;
   managementURL: string | null;
@@ -62,37 +78,46 @@ type Post0Plan = {
 const usePost0Plan = () => {
   const { post0RevenueCatKey } = useVariables();
   const user = useUser();
+  const verify = useVerifiedPlan();
   const load = useCallback(async (): Promise<Post0Plan> => {
-    const purchases = await post0Purchases(post0RevenueCatKey!, user!.id);
+    const source = await verify();
+    const id = customerID(user!.orgId);
+    const purchases = await post0Purchases(post0RevenueCatKey!, id);
     const [offerings, customerInfo] = await Promise.all([
       purchases.getOfferings(),
       purchases.getCustomerInfo(),
     ]);
+    if (purchases.getAppUserId() !== id) throw new Error('Workspace changed.');
     const entitlement = customerInfo.entitlements.active[PRO_ENTITLEMENT];
     return {
-      pro: !!entitlement,
+      source,
+      pro: source !== 'free',
       renewsAt: entitlement?.expirationDate || null,
       willRenew: !!entitlement?.willRenew,
-      managementURL: customerInfo.managementURL,
+      managementURL: source === 'stripe' && user?.role === 'SUPERADMIN'
+        ? customerInfo.managementURL : null,
       packages: offerings.current?.availablePackages || [],
     };
-  }, [post0RevenueCatKey, user?.id]);
+  }, [post0RevenueCatKey, user?.orgId, user?.role, verify]);
   return useSWR(
-    post0RevenueCatKey && user?.id ? ['post0-plan', user.id] : null,
+    post0RevenueCatKey && user?.orgId && !user.post0Guest
+      ? ['post0-plan', user.orgId, user.id, user.role] : null,
     load,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true }
   );
 };
 
 const usePost0Usage = () => {
+  const user = useUser();
   const fetch = useFetch();
   const load = useCallback(async () => {
-    return (await fetch('/post0/video-batches/usage')).json() as Promise<{
-      used: number;
-      limit: number;
-    }>;
-  }, []);
-  return useSWR('post0-usage', load);
+    const response = await fetch('/post0/video-batches/usage');
+    if (!response.ok) throw new Error('Usage unavailable.');
+    const usage: { orgId: string; used: number; limit: number; resetsAt: string } = await response.json();
+    if (usage.orgId !== user?.orgId) throw new Error('Workspace changed.');
+    return usage;
+  }, [fetch, user?.orgId]);
+  return useSWR(user?.orgId ? ['post0-usage', user.orgId] : null, load);
 };
 
 const trialDays = (period: Period | undefined) =>
@@ -122,7 +147,7 @@ const packageFor = (packages: Package[], period: Post0BillingPeriod) =>
   );
 
 // How far into the free videos of the month the user is.
-const UsageMeter: FC<{ used: number; limit: number }> = ({ used, limit }) => {
+const UsageMeter: FC<{ used: number; limit: number; resetsAt: string }> = ({ used, limit, resetsAt }) => {
   const t = useT();
   const full = used >= limit;
   return (
@@ -149,11 +174,18 @@ const UsageMeter: FC<{ used: number; limit: number }> = ({ used, limit }) => {
           }}
         />
       </div>
+      <p className="text-[13px] text-post0-muted">
+        {t('post0_usage_reset', 'Resets {{date}}', {
+          date: new Date(resetsAt).toLocaleString(undefined, {
+            month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+          }),
+        })}
+      </p>
       {full && (
         <p className="text-[13px] text-post0-muted">
           {t(
             'post0_free_limit_reached',
-            'You have used every free video this month. Upgrade to keep posting.'
+            'You’ve used this month’s video allowance. Upgrade or schedule for another month.'
           )}
         </p>
       )}
@@ -173,7 +205,7 @@ export const Post0Paywall: FC = () => {
       </SettingsEmpty>
     );
   }
-  return <SignedInPaywall key={user.id} />;
+  return <SignedInPaywall key={user.id + user.orgId} />;
 };
 
 const SignedInPaywall: FC = () => {
@@ -184,6 +216,8 @@ const SignedInPaywall: FC = () => {
   const { post0RevenueCatKey } = useVariables();
   const { data: plan, error, mutate } = usePost0Plan();
   const { data: usage } = usePost0Usage();
+  const verify = useVerifiedPlan();
+  const { mutate: refresh } = useSWRConfig();
   const [buying, setBuying] = useState('');
 
   const buy = useCallback(
@@ -193,27 +227,39 @@ const SignedInPaywall: FC = () => {
       const { ErrorCode, PurchasesError } = await import(
         '@revenuecat/purchases-js'
       );
+      let submitted = false;
       try {
         // A sign-out or account switch in another tab can leave a stale paywall.
         const response = await fetch('/user/self', { cache: 'no-store' });
         const current = response.ok ? await response.json() : null;
-        if (!canPurchase(current) || current.id !== user.id) {
+        if (!current || current.post0Guest !== false || current.id !== user.id) {
           window.location.assign('/auth/login');
           return;
         }
-        const purchases = await post0Purchases(post0RevenueCatKey!, user.id);
+        if (current.orgId !== user.orgId || current.workspacePlan !== 'free') {
+          await mutate();
+          return;
+        }
+        const id = customerID(user.orgId);
+        const purchases = await post0Purchases(post0RevenueCatKey!, id);
         const info = await purchases.getCustomerInfo();
         if (info.entitlements.active[PRO_ENTITLEMENT]) {
           await mutate();
           return;
         }
-        if (purchases.getAppUserId() !== user.id)
+        if (purchases.getAppUserId() !== id)
           throw new Error('Account changed');
         await purchases.purchase({
           rcPackage,
           customerEmail: user.email || undefined,
         });
-        await mutate();
+        submitted = true;
+        const updated = await mutate();
+        await refresh('/user/self');
+        if (!updated?.pro || await verify() === 'free') {
+          toaster.show(t('post0_purchase_pending', 'We’re confirming your purchase. Check your plan again shortly.'), 'warning');
+          return;
+        }
         toaster.show(
           t('post0_pro_active', 'Post0 Pro is active. Save your post again.'),
           'success'
@@ -224,7 +270,9 @@ const SignedInPaywall: FC = () => {
           e.errorCode !== ErrorCode.UserCancelledError
         ) {
           toaster.show(
-            t('post0_purchase_failed', 'The purchase did not go through.'),
+            submitted
+              ? t('post0_purchase_pending', 'We’re confirming your purchase. Check your plan again shortly.')
+              : t('post0_purchase_failed', 'The purchase did not go through.'),
             'warning'
           );
         }
@@ -232,7 +280,7 @@ const SignedInPaywall: FC = () => {
         setBuying('');
       }
     },
-    [post0RevenueCatKey, user, mutate, toaster, t, buying, fetch, plan?.pro]
+    [post0RevenueCatKey, user, mutate, toaster, t, buying, fetch, plan?.pro, verify, refresh]
   );
 
   if (error) {
@@ -249,6 +297,9 @@ const SignedInPaywall: FC = () => {
   const monthly = plan && packageFor(plan.packages, 'monthly');
   const yearly = plan && packageFor(plan.packages, 'yearly');
 
+  if (plan?.pro && (!monthly || !yearly)) {
+    return <SettingsHeader title="Post0 Pro" description={t('post0_workspace_pro', 'This workspace has Post0 Pro.')} />;
+  }
   if (!plan || !monthly || !yearly) {
     return plan ? (
       <SettingsEmpty>
@@ -311,6 +362,13 @@ const SignedInPaywall: FC = () => {
           ) : undefined
         }
       />
+      {plan.pro && (
+        <p className="text-sm text-post0-muted">
+          {plan.source === 'apple'
+            ? 'This workspace has Pro through the App Store. The purchaser can manage it in Apple subscriptions.'
+            : 'This workspace has Pro through web billing.'}
+        </p>
+      )}
       {!plan.pro && !!usage && <UsageMeter {...usage} />}
       <Post0PricingCards
         prices={{

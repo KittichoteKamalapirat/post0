@@ -1,9 +1,14 @@
-import { PrismaRepository } from '@post0/nestjs-libraries/database/prisma/prisma.service';
-import { Injectable } from '@nestjs/common';
+import { POST0_PLATFORM_IDENTIFIERS } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
+import {
+  PrismaRepository,
+  PrismaTransaction,
+} from '@post0/nestjs-libraries/database/prisma/prisma.service';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { Post as PostBody } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 import {
   APPROVED_SUBMIT_FOR_ORDER,
   CreationMethod,
+  Prisma,
   Post,
   State,
 } from '@prisma/client';
@@ -30,7 +35,8 @@ export class PostsRepository {
     private _comments: PrismaRepository<'comments'>,
     private _tags: PrismaRepository<'tags'>,
     private _tagsPosts: PrismaRepository<'tagsPosts'>,
-    private _errors: PrismaRepository<'errors'>
+    private _errors: PrismaRepository<'errors'>,
+    private transactions: PrismaTransaction
   ) {}
 
   searchForMissingThreeHoursPosts() {
@@ -308,9 +314,8 @@ export class PostsRepository {
         },
       ],
       ...stateAndDate,
-      // Published posts were already posted (publishDate in the past), so fetch
-      // all of them; everything else stays upcoming. Ordering handles the rest.
-      ...(stateFilter === 'published'
+      // A saved draft may have a date in the past.
+      ...(stateFilter === 'published' || stateFilter === 'draft'
         ? {}
         : { publishDate: { gte: dayjs.utc().toDate() } }),
       deletedAt: null as Date | null,
@@ -351,6 +356,7 @@ export class PostsRepository {
           intervalInDays: true,
           group: true,
           creationMethod: true,
+          image: true,
           tags: {
             where: {
               tag: {
@@ -383,21 +389,107 @@ export class PostsRepository {
     };
   }
 
+  private scheduledDestination(
+    organizationId: string,
+    userId: string,
+    id: string | { in: string[] }
+  ): Prisma.PostWhereInput {
+    return {
+      organizationId,
+      id,
+      OR: [
+        {
+          creationMethod: 'POST0',
+          post0Batch: { organizationId, userId, mode: 'schedule' },
+        },
+        { creationMethod: 'WEB', post0BatchId: null },
+      ],
+      submittedForOrderId: null,
+      submittedForOrganizationId: null,
+      childrenPost: { none: { deletedAt: null } },
+      state: 'QUEUE',
+      deletedAt: null,
+      releaseId: null,
+      parentPostId: null,
+      intervalInDays: null,
+      publishDate: { gt: new Date() },
+      integration: {
+        organizationId,
+        deletedAt: null,
+        providerIdentifier: { in: [...POST0_PLATFORM_IDENTIFIERS] },
+      },
+    };
+  }
+
+  async editableScheduleIds(orgId: string, userId: string, ids: string[]) {
+    if (!ids.length) return new Set<string>();
+    const matches = await this._post.model.post.findMany({
+      where: this.scheduledDestination(orgId, userId, { in: ids }),
+      select: { id: true },
+    });
+    return new Set(matches.map(({ id }) => id));
+  }
+
+  getScheduledPost(orgId: string, userId: string, id: string) {
+    return this._post.model.post.findFirst({
+      where: this.scheduledDestination(orgId, userId, id),
+      select: {
+        id: true,
+        integrationId: true,
+        content: true,
+        creationMethod: true,
+        batchId: true,
+        post0BatchId: true,
+        image: true,
+        publishDate: true,
+        updatedAt: true,
+        integration: { select: { providerIdentifier: true } },
+      },
+    });
+  }
+
+  updateScheduledPost(
+    orgId: string,
+    userId: string,
+    id: string,
+    updatedAt: Date,
+    data:
+      | { deletedAt: Date }
+      | { publishDate: Date; content: string; updatedAt?: Date },
+    minimumLeadTimeMs = 0,
+    tx?: Prisma.TransactionClient
+  ) {
+    return (tx?.post ?? this._post.model.post).updateMany({
+      where: {
+        ...this.scheduledDestination(orgId, userId, id),
+        updatedAt,
+        publishDate: { gt: new Date(Date.now() + minimumLeadTimeMs) },
+      },
+      data,
+    });
+  }
+
   async deletePost(orgId: string, group: string) {
-    await this._post.model.post.updateMany({
+    const result = await this._post.model.post.updateMany({
       where: {
         organizationId: orgId,
         group,
+        creationMethod: { not: 'POST0' },
       },
       data: {
         deletedAt: new Date(),
       },
     });
 
+    if (!result.count)
+      throw new ConflictException(
+        'Refresh the calendar and select a single destination.'
+      );
     return this._post.model.post.findFirst({
       where: {
         organizationId: orgId,
         group,
+        creationMethod: { not: 'POST0' },
         parentPostId: null,
       },
       select: {
@@ -532,8 +624,14 @@ export class PostsRepository {
     });
   }
 
-  async changeState(id: string, state: State, err?: any, body?: any) {
-    const update = await this._post.model.post.update({
+  async changeState(
+    id: string,
+    state: State,
+    err?: any,
+    body?: any,
+    tx?: Prisma.TransactionClient
+  ) {
+    const update = await (tx?.post ?? this._post.model.post).update({
       where: {
         id,
       },
@@ -583,9 +681,10 @@ export class PostsRepository {
     id: string,
     date: string,
     isDraft: boolean,
-    action: 'schedule' | 'update' = 'schedule'
+    action: 'schedule' | 'update' = 'schedule',
+    tx?: Prisma.TransactionClient
   ) {
-    return this._post.model.post.update({
+    return (tx?.post ?? this._post.model.post).update({
       where: {
         organizationId: orgId,
         id,
@@ -627,6 +726,25 @@ export class PostsRepository {
     });
   }
 
+  async saveTogether<T>(write: (tx: Prisma.TransactionClient) => Promise<T>) {
+    try {
+      return await this.transactions.model.$transaction(write, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        timeout: 15000,
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        ['P2025', 'P2034'].includes(error.code)
+      ) {
+        throw new ConflictException(
+          'This post changed. Refresh before saving.'
+        );
+      }
+      throw error;
+    }
+  }
+
   async createOrUpdatePost(
     state: 'draft' | 'schedule' | 'now' | 'update',
     orgId: string,
@@ -641,8 +759,10 @@ export class PostsRepository {
     keepGroup = false,
     // Shared by the posts saved together for several channels, so opening one
     // of them in the editor brings the others.
-    batchId?: string
+    batchId?: string,
+    tx?: Prisma.TransactionClient
   ) {
+    const postTable = tx?.post ?? this._post.model.post;
     const posts: Post[] = [];
     const uuid = uuidv4();
     const group = keepGroup && body.group ? body.group : uuid;
@@ -653,7 +773,7 @@ export class PostsRepository {
     const existingBatchId =
       body.group || ids.length
         ? (
-            await this._post.model.post.findFirst({
+            await postTable.findFirst({
               where: {
                 organizationId: orgId,
                 deletedAt: null,
@@ -718,26 +838,31 @@ export class PostsRepository {
         },
       });
 
+      const where = {
+        id: value.id || uuidv4(),
+        organizationId: orgId,
+        deletedAt: null as Date | null,
+      };
+      const update = {
+        ...updateData('update'),
+        lastMessage: { disconnect: true },
+        submittedForOrder: { disconnect: true },
+      };
       posts.push(
-        await this._post.model.post.upsert({
-          where: {
-            id: value.id || uuidv4(),
-          },
-          create: { ...updateData('create') },
-          update: {
-            ...updateData('update'),
-            lastMessage: {
-              disconnect: true,
-            },
-            submittedForOrder: {
-              disconnect: true,
-            },
-          },
-        })
+        value.expectedUpdatedAt
+          ? await postTable.update({
+              where: { ...where, updatedAt: new Date(value.expectedUpdatedAt) },
+              data: update,
+            })
+          : await postTable.upsert({
+              where,
+              create: updateData('create'),
+              update,
+            })
       );
 
       if (posts.length === 1) {
-        await this._tagsPosts.model.tagsPosts.deleteMany({
+        await (tx?.tagsPosts ?? this._tagsPosts.model.tagsPosts).deleteMany({
           where: {
             post: {
               id: posts[0].id,
@@ -746,7 +871,7 @@ export class PostsRepository {
         });
 
         if (tags.length) {
-          const tagsList = await this._tags.model.tags.findMany({
+          const tagsList = await (tx?.tags ?? this._tags.model.tags).findMany({
             where: {
               orgId: orgId,
               deletedAt: null,
@@ -757,7 +882,7 @@ export class PostsRepository {
           });
 
           if (tagsList.length) {
-            await this._post.model.post.update({
+            await postTable.update({
               where: {
                 id: posts[posts.length - 1].id,
               },
@@ -778,9 +903,10 @@ export class PostsRepository {
 
     const previousPost = body.group
       ? (
-          await this._post.model.post.findFirst({
+          await postTable.findFirst({
             where: {
               group: body.group,
+              organizationId: orgId,
               deletedAt: null,
               parentPostId: null,
             },
@@ -792,9 +918,11 @@ export class PostsRepository {
       : undefined;
 
     if (body.group && !keepGroup) {
-      await this._post.model.post.updateMany({
+      await postTable.updateMany({
         where: {
           group: body.group,
+          creationMethod: { not: 'POST0' },
+          organizationId: orgId,
           deletedAt: null,
         },
         data: {
@@ -807,9 +935,11 @@ export class PostsRepository {
     // keepGroup: the updated rows still carry the old group, so sweep only the
     // rows dropped from it (removed comments) by id instead of by group.
     if (body.group && keepGroup) {
-      await this._post.model.post.updateMany({
+      await postTable.updateMany({
         where: {
           group: body.group,
+          creationMethod: { not: 'POST0' },
+          organizationId: orgId,
           deletedAt: null,
           id: {
             notIn: posts.map((p) => p.id),

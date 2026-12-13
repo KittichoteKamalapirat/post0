@@ -10,6 +10,7 @@ export const UserContext = createContext<
   | undefined
   | (User & {
       orgId: string;
+      workspacePlan?: 'stripe' | 'apple' | 'free' | 'unavailable';
       tier: PricingInnerInterface;
       publicApi: string;
       role: 'USER' | 'ADMIN' | 'SUPERADMIN';

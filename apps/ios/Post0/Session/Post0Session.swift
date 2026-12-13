@@ -2,11 +2,25 @@ import Foundation
 import Observation
 import WebKit
 
+struct BillingIdentity: Equatable {
+    let memberID: String
+    let workspaceID: String
+    var customerID: String { "workspace:" + workspaceID }
+}
+
 enum SessionState: Equatable {
     case restoring
     case signedOut
+    case guest
     case authenticated
     case expired
+
+    func billingIdentity(for scope: String) -> BillingIdentity? {
+        guard self == .authenticated else { return nil }
+        let parts = scope.split(separator: "|", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return nil }
+        return BillingIdentity(memberID: String(parts[0]), workspaceID: String(parts[1]))
+    }
 }
 
 @MainActor
@@ -182,6 +196,13 @@ final class Post0Session {
         return result
     }
 
+    func hasSavedSession() async -> Bool {
+        let url = configuration.apiURL(path: "integrations/list")
+        return await cookies.allCookies().contains {
+            $0.name == "auth" && CookiePolicy.applies($0, to: url, now: now())
+        }
+    }
+
     func restore() async throws {
         let expectedGeneration = generation
         let previous = state
@@ -194,13 +215,28 @@ final class Post0Session {
                   payload["integrations"] is [Any] else {
                 throw SessionError.invalidResponse
             }
-            state = .authenticated
+            state = response.value(forHTTPHeaderField: "post0-guest") == "true" ? .guest : .authenticated
         } catch {
-            if generation == expectedGeneration && state == .restoring {
-                state = previous == .restoring ? .signedOut : previous
+            if generation == expectedGeneration {
+                if case SessionError.authenticationRequired = error, previous == .signedOut {
+                    state = .signedOut
+                } else if state == .restoring {
+                    state = previous == .restoring ? .signedOut : previous
+                }
             }
             throw error
         }
+    }
+
+    func beginGuest() async throws {
+        guard state == .signedOut || state == .expired else { return }
+        var request = URLRequest(url: configuration.apiURL(path: "auth/guest"))
+        request.httpMethod = "POST"
+        let (_, response) = try await send(request)
+        guard response.statusCode == 200 || response.statusCode == 201 else {
+            throw SessionError.serverUnavailable
+        }
+        state = .guest
     }
 
     @discardableResult
@@ -221,6 +257,76 @@ final class Post0Session {
         await task.value
     }
 
+    func expireWorkspaceSession() {
+        generation &+= 1
+        state = .expired
+    }
+
+    struct DeletionInfo: Decodable {
+        let hasSubscription: Bool
+        let hasAdditionalMembers: Bool
+    }
+
+    func deletionInfo() async throws -> DeletionInfo {
+        guard state == .authenticated else { throw SessionError.authenticationRequired }
+        let request = URLRequest(url: configuration.apiURL(path: "user/delete-account-info"),
+                                 cachePolicy: .reloadIgnoringLocalCacheData)
+        let (data, response) = try await send(request)
+        guard response.statusCode == 200 else { throw SessionError.invalidResponse }
+        return try JSONDecoder().decode(DeletionInfo.self, from: data)
+    }
+
+    func deleteAccount(expectedScope: String) async throws {
+        guard state == .authenticated,
+              try await PublishingClient(session: self).identityScope() == expectedScope else {
+            throw SessionError.staleSession
+        }
+        var request = URLRequest(url: configuration.apiURL(path: "user/delete-account"))
+        request.httpMethod = "POST"
+        let (_, response) = try await exchange(request, expectsLogout: true) { [executor] in
+            try await executor.execute($0)
+        }
+        guard response.statusCode == 200 else { throw SessionError.invalidResponse }
+        await signOut()
+    }
+
+    func setPaused(_ paused: Bool, account: AccountID) async throws {
+        guard state == .authenticated else { throw SessionError.authenticationRequired }
+        let path = paused ? "integrations/disable" : "integrations/enable"
+        var request = URLRequest(url: configuration.apiURL(path: path))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["id": account.rawValue])
+        let (_, response) = try await send(request)
+        guard (200...201).contains(response.statusCode) else { throw SessionError.invalidResponse }
+    }
+
+    func selectWorkspace(_ id: String) async throws {
+        guard state == .authenticated, PublishingWire.validIdentifier(id) else {
+            throw SessionError.staleSession
+        }
+        var request = URLRequest(url: configuration.apiURL(path: "user/change-org"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["id": id])
+        let (_, response) = try await send(request)
+        guard response.statusCode == 200 else { throw SessionError.serverUnavailable }
+    }
+
+    func startConnection(for provider: Provider) async throws -> URL {
+        let url = try configuration.providerAuthorizationURL(for: provider)
+        let (data, response) = try await send(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
+        if response.statusCode == 402 { throw SessionError.channelAccessDenied }
+        guard response.statusCode == 200,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let address = object["url"] as? String,
+              let authorizationURL = URL(string: address),
+              authorizationURL.scheme == "https", authorizationURL.host != nil else {
+            throw SessionError.invalidResponse
+        }
+        return authorizationURL
+    }
+
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         try await exchange(request) { [executor] in try await executor.execute($0) }
     }
@@ -233,7 +339,7 @@ final class Post0Session {
         }
     }
 
-    private func exchange(_ request: URLRequest,
+    private func exchange(_ request: URLRequest, expectsLogout: Bool = false,
                           execute: (URLRequest) async throws -> (Data, HTTPURLResponse)) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url, configuration.trustsAPI(url) else { throw SessionError.untrustedURL }
         let expectedGeneration = generation
@@ -275,7 +381,7 @@ final class Post0Session {
         await task.value
         guard generation == expectedGeneration else { throw SessionError.staleSession }
         if response.statusCode == 401 || response.statusCode == 403 ||
-            response.value(forHTTPHeaderField: "logout")?.lowercased() == "true" {
+            (!expectsLogout && response.value(forHTTPHeaderField: "logout")?.lowercased() == "true") {
             state = .expired
             throw SessionError.authenticationRequired
         }

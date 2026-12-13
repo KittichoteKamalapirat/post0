@@ -1,116 +1,38 @@
 import AuthenticationServices
+import CryptoKit
 import SwiftUI
 
-enum Post0Design {
-    static let ink = Color(red: 0.14, green: 0.17, blue: 0.18)
-    /// Errors and destructive actions only.
-    static let accent = Color(red: 0.82, green: 0.20, blue: 0.24)
-    /// #fbf9f5, the web's warm canvas.
-    static let canvas = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.08, green: 0.10, blue: 0.11, alpha: 1)
-            : UIColor(red: 0.984, green: 0.976, blue: 0.961, alpha: 1)
-    })
-    static let card = Color(uiColor: .secondarySystemGroupedBackground)
-    /// #e4e1d9 hairline.
-    static let border = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor.separator
-            : UIColor(red: 0.894, green: 0.882, blue: 0.851, alpha: 1)
-    })
-    /// #f2efe9 quiet fill for chips and placeholders.
-    static let fill = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor.tertiarySystemFill
-            : UIColor(red: 0.949, green: 0.937, blue: 0.914, alpha: 1)
-    })
-    static let cardRadius: CGFloat = 12
-    /// Platform logos never render smaller, so YouTube stays at least 20pt tall.
-    static let platformBadgeSize: CGFloat = 20
-    /// Square platform tiles in rows share this minimum.
-    static let platformTileSize: CGFloat = 29
-    static let actionFill = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark ? .white : UIColor(red: 0.14, green: 0.17, blue: 0.18, alpha: 1)
-    })
-    static let actionText = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark ? .black : .white
-    })
-}
-
-/// The one primary action on a screen: a black capsule, like the web.
-struct Post0PrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(Post0Design.actionText)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Post0Design.actionFill, in: Capsule())
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)
-            .contentShape(Capsule())
+// The top-center bird extends past both tile edges. Exclude the neighboring
+// bird's tail below the left wing without trimming either wingtip.
+private struct FlyingPoseMask: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addLines([
+            CGPoint(x: rect.minX, y: rect.minY),
+            CGPoint(x: rect.maxX, y: rect.minY),
+            CGPoint(x: rect.maxX, y: rect.maxY),
+            CGPoint(x: rect.minX + rect.width * 0.10, y: rect.maxY),
+            CGPoint(x: rect.minX + rect.width * 0.10, y: rect.midY),
+            CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.36)
+        ])
+        path.closeSubpath()
+        return path
     }
 }
 
-/// A round icon button for a screen's main action in the top bar.
-struct Post0ToolbarButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+struct Post0Logo: View {
+    let size: CGFloat
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .labelStyle(.iconOnly)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Post0Design.actionText)
-            .frame(width: 34, height: 34)
-            .background(Post0Design.actionFill, in: Circle())
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)
-            .contentShape(Circle())
-    }
-}
-
-/// Tab screens keep a compact top bar: the title at the top left and the
-/// main action, if any, at the top right (the same header as Piiman).
-private struct TabHeaderModifier<Action: View>: ViewModifier {
-    let title: String
-    let action: Action?
-
-    func body(content: Content) -> some View {
-        content
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if #available(iOS 26.0, *) {
-                    ToolbarItem(placement: .topBarLeading) { titleText }
-                        .sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .topBarLeading) { titleText }
-                }
-                if let action {
-                    if #available(iOS 26.0, *) {
-                        ToolbarItem(placement: .topBarTrailing) { action }
-                            .sharedBackgroundVisibility(.hidden)
-                    } else {
-                        ToolbarItem(placement: .topBarTrailing) { action }
-                    }
-                }
-            }
-    }
-
-    private var titleText: some View {
-        Text(title)
-            .font(.system(size: 22, weight: .bold, design: .rounded))
-            .fixedSize(horizontal: true, vertical: false)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-extension View {
-    func tabHeader(_ title: String) -> some View {
-        modifier(TabHeaderModifier<EmptyView>(title: title, action: nil))
-    }
-
-    func tabHeader(_ title: String, @ViewBuilder action: () -> some View) -> some View {
-        modifier(TabHeaderModifier(title: title, action: action()))
+    var body: some View {
+        #if DEBUG
+        let logo = Image("Post0LogoDev")
+        #else
+        let logo = Image("Post0Logo")
+        #endif
+        logo.resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 
@@ -121,19 +43,27 @@ struct SeagullMascot: View {
     let size: CGFloat
 
     var body: some View {
-        let tile: (column: CGFloat, row: CGFloat) = switch pose {
-        case .flying: (1, 0)
-        case .cheering: (1, 1)
-        case .standing: (0, 2)
+        Group {
+            if pose == .flying {
+                let tile = size / 1.10
+                Image("SeagullPoses")
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: tile * 3, height: tile * 3)
+                    .offset(x: -tile * 0.01, y: tile * 0.95)
+                    .frame(width: size, height: tile * 0.85)
+                    .clipShape(FlyingPoseMask())
+            } else {
+                Image("SeagullPoses")
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: size * 3, height: size * 3)
+                    .offset(x: pose == .cheering ? -size * 0.03 : size,
+                            y: pose == .cheering ? 0 : -size)
+                    .frame(width: size * (pose == .cheering ? 0.90 : 0.84), height: size * 0.92)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
         }
-        Image("SeagullPoses")
-            .resizable()
-            .interpolation(.high)
-            .frame(width: size * 3, height: size * 3)
-            .offset(x: (1 - tile.column) * size - (pose == .cheering ? size * 0.03 : 0), y: (1 - tile.row) * size)
-            .frame(width: size * (pose == .cheering ? 0.90 : 0.84), height: size * 0.92)
-            .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .frame(width: size, height: size)
             .blendMode(colorScheme == .dark ? .normal : .multiply)
             .accessibilityHidden(true)
@@ -141,51 +71,107 @@ struct SeagullMascot: View {
 }
 
 private enum AuthenticatedRoute: Hashable {
-    case composer
+    case composer, schedule, review, result
 }
 
-/// The signed-in tabs. Same names and order as the web's phone tab bar
-/// (Calendar, Analytics, Media, Channels, Account), minus the two screens
-/// the app doesn't have yet.
-private enum AppTab: Hashable {
-    case calendar, channels, account
+private enum FirstPostStage: Equatable {
+    case welcome, connect, compose, schedule, review, result
+
+    init?(fixture: FixtureScenario?) {
+        switch fixture {
+        case .onboardingWelcome: self = .welcome
+        case .onboardingConnect, .onboardingConnectEmpty: self = .connect
+        case .onboardingCompose: self = .compose
+        case .onboardingSchedule: self = .schedule
+        case .onboardingReview: self = .review
+        case .onboardingResult, .onboardingResultSuccess, .onboardingResultFailed: self = .result
+        default: return nil
+        }
+    }
+}
+
+private enum PreAuthStage {
+    case welcome, signIn
 }
 
 struct Post0RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .body) private var authButtonHeight = 50.0
     @ObservedObject var model: AppModel
     let fixtureMode: Bool
     let fixtureAuthenticated: Bool
-    @State private var showsSettings = false
+    let fixtureSettings: Bool
+    let fixtureScenario: FixtureScenario?
+    @State private var completedOnboardingThisSession = false
+    @State private var dismissedFixtureOnboarding = false
+    @State private var replayOnboarding = false
+    @State private var firstPostStage: FirstPostStage
+    @State private var showsSettings: Bool
+    @State private var managedPost: PublicationRow?
+    @State private var showsPro = false
+    @State private var offerAfterSignIn = false
+    @State private var savedDraftRevision = 0
     @State private var authenticatedPath: [AuthenticatedRoute] = []
-    @State private var selectedTab = AppTab.calendar
+    @State private var preAuthStage: PreAuthStage
+    @StateObject private var subscriptionStore = Post0SubscriptionStore.shared
+
+    init(model: AppModel, fixtureMode: Bool, fixtureAuthenticated: Bool, fixtureSettings: Bool, fixtureScenario: FixtureScenario? = nil) {
+        self.model = model
+        self.fixtureMode = fixtureMode
+        self.fixtureAuthenticated = fixtureAuthenticated
+        self.fixtureSettings = fixtureSettings
+        self.fixtureScenario = fixtureScenario
+        _firstPostStage = State(initialValue: FirstPostStage(fixture: fixtureScenario) ?? .welcome)
+        _showsSettings = State(initialValue: fixtureSettings)
+        _authenticatedPath = State(initialValue: fixtureScenario?.isComposer == true ? [.composer] : [])
+        let welcomePreview = ProcessInfo.processInfo.arguments.contains("-post0WelcomePreview")
+        _preAuthStage = State(initialValue: fixtureMode && !welcomePreview ? .signIn : .welcome)
+    }
 
     var body: some View {
-        Group {
-            if fixtureAuthenticated {
-                authenticated
-            } else if fixtureMode {
-                signedOut(disabled: true)
-            } else {
-                switch model.session.state {
-                case .restoring:
-                    ProgressView("Restoring Post0")
-                case .signedOut:
-                    signedOut(disabled: model.isLoading)
-                case .expired:
-                    signedOut(disabled: false, message: "Your session expired. Sign in again to continue.")
-                case .authenticated:
-                    authenticated
-                }
-            }
-        }
+        rootContent
         .task {
-            if !fixtureMode && !fixtureAuthenticated { await model.start() }
+            if !fixtureMode && !fixtureAuthenticated {
+                subscriptionStore.configure()
+                await model.start()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, !fixtureMode, !fixtureAuthenticated else { return }
             Task { await model.refreshPublicationStatuses() }
+            Task { await subscriptionStore.refreshIfIdle(model.billingIdentity) }
+        }
+        .onChange(of: model.authenticatedOwnerRevision) { _, _ in
+            authenticatedPath.removeAll()
+            managedPost = nil
+            showsPro = false
+            if model.session.state != .guest { firstPostStage = .welcome }
+            completedOnboardingThisSession = preAuthStage == .signIn
+        }
+        .onChange(of: model.onboardingOwnerScope) { _, _ in
+            if model.session.state == .guest, let key = onboardingCompletionKey,
+               UserDefaults.standard.bool(forKey: key) {
+                requestUpgradeAfterSignIn()
+            }
+        }
+        .task(id: model.billingIdentity) {
+            guard let userID = model.billingIdentity, model.session.state == .authenticated else {
+                subscriptionStore.clearIdentity()
+                showsPro = false
+                return
+            }
+            if preAuthStage == .signIn, let key = onboardingCompletionKey {
+                UserDefaults.standard.set(true, forKey: key)
+                completedOnboardingThisSession = true
+            }
+            await subscriptionStore.identify(userID, session: model.session)
+            guard !Task.isCancelled, model.billingIdentity == userID, offerAfterSignIn else { return }
+            if subscriptionStore.canBill(userID) {
+                showsPro = true
+            } else {
+                offerAfterSignIn = false
+            }
         }
         .onOpenURL { url in
             Task { await model.handleOpenURL(url) }
@@ -194,11 +180,20 @@ struct Post0RootView: View {
             providerSheet
         }
         .sheet(isPresented: $showsSettings) {
-            SettingsView(
-                configuration: model.session.configuration,
-                presentation: .sheet,
-                onSignOut: {}
-            )
+            settingsSheet
+        }
+        .sheet(item: $managedPost) { row in
+            ScheduledPostSheet(row: row, session: model.session, fixture: fixtureMode || fixtureAuthenticated) { replacement in
+                await model.scheduleChanged(row, replacement: replacement)
+            }
+        }
+        .sheet(isPresented: $showsPro, onDismiss: { offerAfterSignIn = false }) {
+            if model.session.state == .authenticated || fixtureAuthenticated {
+                Post0PaywallView(store: subscriptionStore, onFreePost: { showsPro = false },
+                                 onSubscribed: { showsPro = false }, preview: fixtureAuthenticated,
+                                 returningUser: !offerAfterSignIn, userID: model.billingIdentity)
+                    .interactiveDismissDisabled(subscriptionStore.isPurchasing)
+            }
         }
         .alert("Post0", isPresented: errorBinding) {
             Button("OK", role: .cancel) { model.errorMessage = nil }
@@ -207,58 +202,160 @@ struct Post0RootView: View {
         }
     }
 
+    @ViewBuilder
+    private var rootContent: some View {
+        Group {
+            if fixtureAuthenticated {
+                authenticated
+            } else if fixtureMode && ProcessInfo.processInfo.arguments.contains("-post0WelcomePreview") {
+                preAuthFlow
+            } else if fixtureMode && ProcessInfo.processInfo.arguments.contains("-post0PaywallPreview") {
+                Post0PaywallView(store: subscriptionStore, onFreePost: {}, onSubscribed: {}, preview: true,
+                                 previewTrial: ProcessInfo.processInfo.arguments.contains("-post0TrialPreview"))
+            } else if fixtureMode {
+                signedOut(disabled: true)
+            } else {
+                switch model.session.state {
+                case .restoring:
+                    ProgressView("Restoring Post0")
+                case .signedOut:
+                    preAuthFlow
+                case .guest:
+                    if preAuthStage == .welcome {
+                        firstPostFlow
+                    } else {
+                        preAuthFlow
+                    }
+                case .expired:
+                    signedOut(disabled: false, message: "Your session expired. Sign in again to continue.")
+                case .authenticated:
+                    authenticated
+                }
+            }
+        }
+    }
+
+    private var settingsSheet: some View {
+        SettingsView(
+            session: model.session,
+            fixture: fixtureAuthenticated || fixtureMode,
+            ownerScope: model.onboardingOwnerScope,
+            isAuthenticated: isAuthenticated,
+            onSignOut: {
+                completedOnboardingThisSession = false
+                offerAfterSignIn = false
+                await model.signOut()
+                await subscriptionStore.signOut()
+                preAuthStage = .welcome
+            },
+            onResetOnboarding: resetOnboarding,
+            onSwitchWorkspace: { id, scope in
+                try await model.switchWorkspace(to: id, from: scope)
+                replayOnboarding = false
+                completedOnboardingThisSession = true
+                if let key = onboardingCompletionKey { UserDefaults.standard.set(true, forKey: key) }
+            },
+            accounts: model.accounts,
+            onPause: model.setChannelPaused,
+            onConnect: model.beginProviderConnection,
+            onShowPro: requestUpgrade,
+            plan: fixtureAuthenticated ? .free : subscriptionStore.plan(for: model.billingIdentity)
+        )
+    }
+
+    private var preAuthFlow: some View {
+        Group {
+            switch preAuthStage {
+            case .welcome:
+                FirstPostWelcomeView(
+                    onContinue: {
+                        Task {
+                            guard !fixtureMode else { return }
+                            await model.beginGuestOnboarding()
+                            if model.session.state == .guest { firstPostStage = .connect }
+                        }
+                    },
+                    onSignIn: { preAuthStage = .signIn },
+                    isStarting: model.isLoading
+                )
+            case .signIn:
+                signedOut(disabled: model.isLoading || fixtureMode)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if preAuthStage == .welcome { settingsGear }
+        }
+    }
+
+    private var settingsGear: some View {
+        Button {
+            showsSettings = true
+        } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 18, weight: .medium))
+                .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+                .background(.white, in: Circle())
+        }
+        .accessibilityLabel("Settings")
+        .accessibilityIdentifier("settingsButton")
+        .padding(.trailing, 16)
+        .padding(.top, 4)
+    }
+
     private func signedOut(disabled: Bool, message: String? = nil) -> some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("POST0")
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
-                        .tracking(3)
-                        .foregroundStyle(.primary)
-                        .padding(.top, 24)
-
-                    SeagullMascot(pose: .standing, size: 235)
+                    Post0Logo(size: 148)
                         .frame(maxWidth: .infinity)
-                        .padding(.top, 26)
-                        .padding(.bottom, 25)
+                        .padding(.top, 16)
 
-                    Text("A simpler way to share")
+                    Text(model.session.state == .guest && firstPostStage == .connect ? "Sign in to Post0." :
+                         model.session.state == .guest || fixtureMode ? "Save your post." : "Welcome back.")
                         .font(.system(size: 37, weight: .bold, design: .rounded))
                         .tracking(-1.5)
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.primary)
-                    Text("Publish your video")
-                        .font(.title3.weight(.semibold))
-                        .padding(.top, 10)
                         .accessibilityIdentifier(fixtureMode ? "fixtureSignedOutTitle" : "signedOutTitle")
-                    Text(message ?? "One video, every channel. Bring your ideas to Instagram, TikTok, and YouTube from one calm place.")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 9)
-                        .padding(.bottom, 28)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 12)
+                        .padding(.bottom, 10)
+                    if message == nil {
+                        Text("Sign in to find your drafts, channels and scheduled posts on any device.")
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.bottom, 32)
+                    }
+                    if let message {
+                        Text(message)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 28)
+                    }
 
                     VStack(spacing: 12) {
-                    SignInWithAppleButton(.continue) { request in
+                    SignInWithAppleButton(.signIn) { request in
                         model.prepareAppleRequest(request)
                     } onCompletion: { result in
                         Task { await model.completeAppleSignIn(result) }
                     }
-                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                    .frame(height: 50)
+                    .signInWithAppleButtonStyle(.black)
+                    .frame(height: authButtonHeight)
+                    .clipShape(Capsule())
                     .accessibilityIdentifier("appleSignInButton")
                     .disabled(disabled)
 
                     GoogleSignInControl {
                         Task { await model.continueWithGoogle() }
                     }
-                    .frame(height: 50)
+                    .frame(minHeight: authButtonHeight)
                     .opacity(disabled ? 0.55 : 1)
                     .accessibilityIdentifier("googleSignInButton")
                     .disabled(disabled)
 
                     EmailSignInControl { model.beginSignIn() }
-                        .frame(height: 50)
+                        .frame(minHeight: authButtonHeight)
                         .accessibilityIdentifier("emailSignInButton")
                         .disabled(disabled)
                     }
@@ -283,88 +380,267 @@ struct Post0RootView: View {
     }
 
     private var authenticated: some View {
-        TabView(selection: $selectedTab) {
-            calendarTab
-                .tabItem { Label("Calendar", systemImage: "calendar") }
-                .tag(AppTab.calendar)
-
-            NavigationStack {
-                ChannelsView(
-                    accounts: model.accounts,
-                    onConnect: model.beginAccountConnection,
-                    onRefresh: {
-                        guard !fixtureMode && !fixtureAuthenticated else { return }
-                        await model.refreshChannels()
-                    }
-                )
-                .tabHeader("Channels") {
-                    Button(action: model.beginAccountConnection) {
-                        Label("Add", systemImage: "plus")
-                    }
-                    .buttonStyle(Post0ToolbarButtonStyle())
-                    .accessibilityLabel("Add a channel")
-                    .accessibilityIdentifier("connectAccountButton")
-                }
+        Group {
+            if !fixtureAuthenticated && model.onboardingOwnerScope == nil {
+                ProgressView("Loading workspace")
+            } else if shouldShowFirstPost {
+                firstPostFlow
+            } else {
+                workspace
             }
-            .tabItem { Label("Channels", systemImage: "person.2") }
-            .tag(AppTab.channels)
-
-            SettingsView(
-                configuration: model.session.configuration,
-                presentation: .accountTab,
-                user: model.signedInUser,
-                onSignOut: {
-                    await model.signOut()
-                    authenticatedPath.removeAll()
-                    selectedTab = .calendar
-                }
-            )
-            .tabItem { Label("Account", systemImage: "person.crop.circle") }
-            .tag(AppTab.account)
         }
-        .tint(Color.primary)
     }
 
-    private var calendarTab: some View {
-        NavigationStack(path: $authenticatedPath) {
-            PublicationHistoryView(
-                state: model.history,
-                onRefresh: { await model.refreshHistory() }
+    private var shouldShowFirstPost: Bool {
+        if replayOnboarding { return true }
+        if FirstPostStage(fixture: fixtureScenario) != nil { return !dismissedFixtureOnboarding }
+        guard !fixtureMode, !completedOnboardingThisSession,
+              let key = onboardingCompletionKey else { return false }
+        return !UserDefaults.standard.bool(forKey: key)
+    }
+
+    private var onboardingCompletionKey: String? {
+        guard let scope = model.onboardingOwnerScope else { return nil }
+        let digest = SHA256.hash(data: Data(scope.utf8))
+        return "post0.firstPostOnboardingCompleted." + digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private var firstPostFlow: some View {
+        NavigationStack {
+            firstPostStageContent
+                .animation(.easeInOut(duration: 0.25), value: firstPostStage)
+        }
+        .overlay(alignment: .topTrailing) {
+            settingsGear
+        }
+    }
+
+
+    @ViewBuilder
+    private var firstPostStageContent: some View {
+        switch firstPostStage {
+        case .welcome:
+            FirstPostWelcomeView(
+                onContinue: { firstPostStage = .connect },
+                onSignIn: model.session.state == .guest ? { preAuthStage = .signIn } : nil
             )
-            .tabHeader("Calendar") {
-                Button { authenticatedPath.append(.composer) } label: {
-                    Label("New post", systemImage: "plus")
-                }
-                .buttonStyle(Post0ToolbarButtonStyle())
-                .disabled(model.composer == nil)
-                .accessibilityHint(model.composer != nil ? "Opens the post composer" : "Channels are still loading")
-                .accessibilityIdentifier("newPostButton")
+        case .connect:
+            if let composer = model.composer {
+                FirstPostConnectView(
+                    composer: composer,
+                    connectingProvider: model.connectingProvider,
+                    onConnect: model.beginProviderConnection,
+                    onContinue: { firstPostStage = .compose },
+                    onBack: { firstPostStage = .welcome }
+                )
             }
-            .navigationDestination(for: AuthenticatedRoute.self) { route in
-                switch route {
-                case .composer:
-                    if let composer = model.composer {
-                        ComposerView(
-                            model: composer,
-                            onVideoSelected: { try await model.importVideo($0) },
-                            onTikTokCapabilities: { try await model.tiktokCapabilities(for: $0) },
-                            onPinterestBoards: { try await model.pinterestBoards(for: $0) },
-                            onPublish: { draft, update in try await model.publish(draft, update: update) },
-                            onStartNewPost: { await model.startNewPost() },
-                            onAddChannel: model.beginAccountConnection
-                        )
-                        .navigationTitle("New post")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar(.hidden, for: .tabBar)
-                        .onDisappear {
-                            guard !fixtureMode && !fixtureAuthenticated else { return }
-                            Task { await model.refreshHistory() }
-                        }
-                    } else {
-                        ProgressView("Loading channels")
+        case .compose:
+            if let composer = model.composer {
+                ComposerView(
+                    model: composer,
+                    onVideoSelected: model.importVideo,
+                    onPhotosSelected: model.importPhotos,
+                    onDiscardMedia: model.discardMedia,
+                    onStartNewPost: { await model.startNewPost() },
+                    onAddChannel: { firstPostStage = .connect },
+                    onReview: {
+                        composer.scheduledFor = nil
+                        firstPostStage = .review
+                    },
+                    onSchedule: onboardingScheduleAction,
+                    isOnboarding: true
+                )
+            } else {
+                ProgressView("Loading channels")
+            }
+        case .schedule:
+            if let composer = model.composer {
+                FirstPostScheduleView(
+                    composer: composer,
+                    onBack: { firstPostStage = .compose },
+                    onContinue: { firstPostStage = .review }
+                )
+            }
+        case .review:
+            if let composer = model.composer {
+                FirstPostReviewView(
+                    composer: composer,
+                    onPublish: submit,
+                    onBack: { firstPostStage = .compose },
+                    onSubmitted: { firstPostStage = .result }
+                )
+            }
+        case .result:
+            if let composer = model.composer {
+                FirstPostResultView(
+                    composer: composer,
+                    onDone: finishFirstPost,
+                    onRetry: { ids in
+                        composer.prepareRetry(only: ids)
+                        firstPostStage = .compose
                     }
+                )
+            }
+        }
+    }
+
+    private var onboardingScheduleAction: (@MainActor () -> Void)? {
+        guard model.session.state != .guest,
+              !(fixtureAuthenticated && ProcessInfo.processInfo.arguments.contains("-post0GuestPreview")) else { return nil }
+        return { firstPostStage = .schedule }
+    }
+
+    private func requestUpgradeAfterSignIn() {
+        offerAfterSignIn = true
+        preAuthStage = .signIn
+    }
+
+    private func requestUpgrade() {
+        if isAuthenticated {
+            showsPro = true
+        } else {
+            showsSettings = false
+            requestUpgradeAfterSignIn()
+        }
+    }
+
+    private func finishFirstPost() {
+        if let key = onboardingCompletionKey {
+            UserDefaults.standard.set(true, forKey: key)
+        }
+        completedOnboardingThisSession = true
+        replayOnboarding = false
+        dismissedFixtureOnboarding = true
+        authenticatedPath.removeAll()
+        if model.session.state == .guest {
+            requestUpgradeAfterSignIn()
+        } else {
+            Task {
+                await model.startNewPost()
+                await model.refreshHistory()
+            }
+        }
+    }
+
+    private func resetOnboarding() {
+        if let key = onboardingCompletionKey {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        completedOnboardingThisSession = false
+        replayOnboarding = true
+        dismissedFixtureOnboarding = false
+        firstPostStage = .welcome
+        preAuthStage = .welcome
+        authenticatedPath.removeAll()
+    }
+
+    private func submit(_ draft: DraftPost, update: @escaping @MainActor (PublishState) -> Void) async throws {
+        do {
+            try await model.publish(draft, update: update)
+        } catch PublishingError.subscriptionRequired {
+            requestUpgrade()
+            throw PublishingError.subscriptionRequired
+        }
+    }
+
+    private var workspace: some View {
+        NavigationStack(path: $authenticatedPath) {
+            PostsWorkspaceView(
+                state: model.history,
+                onSettings: { showsSettings = true },
+                drafts: model.drafts,
+                canCompose: model.composer != nil && !model.isWorkingOnDraft,
+                onCompose: {
+                    Task {
+                        await model.startNewPost()
+                        authenticatedPath = [.composer]
+                    }
+                },
+                onRefresh: {
+                    await model.refreshHistory()
+                    await model.reloadDrafts()
+                },
+                loadMonth: model.history(in:),
+                onManage: { managedPost = $0 },
+                onOpenDraft: { draft in
+                    Task {
+                        if await model.openDraft(draft) { authenticatedPath = [.composer] }
+                    }
+                },
+                onDeleteDraft: { draft in Task { await model.deleteDraft(id: draft.id) } },
+                savedDraftRevision: savedDraftRevision,
+                draftRefreshError: model.draftRefreshError
+            )
+            .id(model.authenticatedOwnerRevision)
+            .task { await model.reloadDrafts() }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: AuthenticatedRoute.self) { route in
+                if let composer = model.composer {
+                    destination(route, composer: composer)
+                        .toolbar(.visible, for: .navigationBar)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .navigationBarBackButtonHidden(route != .composer || model.isWorkingOnDraft || composer.hasUnsavedChanges || composer.isImportingMedia)
                 }
             }
+        }
+        .disabled(model.isWorkingOnDraft)
+        .overlay { if model.isWorkingOnDraft { ProgressView().padding().background(.regularMaterial, in: Capsule()) } }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: AuthenticatedRoute, composer: ComposerViewModel) -> some View {
+        switch route {
+        case .composer:
+            ComposerView(
+                model: composer,
+                onVideoSelected: model.importVideo,
+                onPhotosSelected: model.importPhotos,
+                onDiscardMedia: model.discardMedia,
+                onStartNewPost: model.startNewPost,
+                onAddChannel: model.beginAccountConnection,
+                onReview: {
+                    composer.scheduledFor = nil
+                    authenticatedPath.append(.review)
+                },
+                onSchedule: { authenticatedPath.append(.schedule) },
+                onSaveDraft: {
+                    Task {
+                        if await model.saveDraft() {
+                            savedDraftRevision += 1
+                            authenticatedPath.removeAll()
+                        }
+                    }
+                },
+                onRetry: { id in
+                    composer.prepareRetry(only: [id])
+                }
+            )
+        case .schedule:
+            FirstPostScheduleView(
+                composer: composer,
+                onBack: { authenticatedPath = [.composer] },
+                onContinue: { authenticatedPath = [.composer, .review] }
+            )
+        case .review:
+            FirstPostReviewView(
+                composer: composer,
+                onPublish: submit,
+                onBack: { authenticatedPath = [.composer] },
+                onSubmitted: { authenticatedPath = [.result] },
+                isOnboarding: false
+            )
+        case .result:
+            FirstPostResultView(
+                composer: composer,
+                onDone: {
+                    authenticatedPath.removeAll()
+                    Task { await model.startNewPost() }
+                },
+                onRetry: { ids in
+                    composer.prepareRetry(only: ids)
+                    authenticatedPath = [.composer]
+                }
+            )
         }
     }
 
@@ -377,6 +653,10 @@ struct Post0RootView: View {
             }
             .accessibilityIdentifier("settingsButton")
         }
+    }
+
+    private var isAuthenticated: Bool {
+        fixtureAuthenticated || model.session.state == .authenticated
     }
 
     @ViewBuilder
@@ -424,285 +704,555 @@ struct Post0RootView: View {
     }
 }
 
-private struct PublicationHistoryView: View {
-    let state: PublicationHistoryState
-    let onRefresh: () async -> Void
+private struct FirstPostPrimaryButton: View {
+    let title: String
+    let enabled: Bool
+    let action: () -> Void
 
     var body: some View {
-        List {
-            if case .loading(previous: .none) = state {
-                loadingRow
-            } else if case .idle = state {
-                loadingRow
-            } else if case .failed(previous: .none) = state {
-                initialFailure
-            } else if let snapshot = state.snapshot {
-                if case .loading = state {
-                    statusNotice("Refreshing history", systemImage: "arrow.clockwise")
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 16, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
+        }
+        .buttonStyle(Post0PrimaryButtonStyle())
+        .disabled(!enabled)
+        .accessibilityIdentifier("firstPostPrimaryButton")
+    }
+}
+
+private struct FirstPostWelcomeView: View {
+    let onContinue: () -> Void
+    var onSignIn: (() -> Void)? = nil
+    var isStarting = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Post0Logo(size: 36)
+                    Text("Post0")
+                        .font(.system(size: 25, weight: .heavy, design: .rounded))
+                        .tracking(-1)
                 }
-                if case .failed = state {
-                    retryNotice("Couldn’t refresh history")
+                .padding(.top, 6)
+                WelcomeArtwork()
+                    .frame(height: 305)
+                    .padding(.vertical, 24)
+                Text("One post.\nAll your channels.")
+                    .font(.system(size: 42, weight: .bold, design: .rounded))
+                    .tracking(-1.8)
+                    .minimumScaleFactor(0.75)
+                    .accessibilityIdentifier("firstPostWelcomeTitle")
+                Text("Share photos and videos across seven platforms. Choose when each post goes live.")
+                    .font(.body)
+                    .lineSpacing(3)
+                    .foregroundStyle(Post0Design.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 14)
+            }
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 25)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                FirstPostPrimaryButton(title: isStarting ? "Getting ready…" : "Get started",
+                                       enabled: !isStarting, action: onContinue)
+                if let onSignIn {
+                    Button(action: onSignIn) {
+                        HStack(spacing: 4) {
+                            Text("Already have an account?").foregroundStyle(Post0Design.muted)
+                            Text("Sign in").fontWeight(.semibold).underline()
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isStarting)
+                    .accessibilityLabel("Already have an account? Sign in")
+                    .accessibilityIdentifier("welcomeSignInButton")
                 }
-                if snapshot.omittedInvalidRowCount > 0 {
-                    retryNotice("Some publications couldn’t be displayed")
-                }
-                if snapshot.rows.isEmpty {
-                    emptyHistory
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 22, bottom: 8, trailing: 22))
-                    .accessibilityIdentifier("publicationHistoryEmpty")
+            }
+                .padding(.horizontal, 25)
+                .padding(.vertical, 12)
+                .background(Post0Design.canvas)
+        }
+        .foregroundStyle(Post0Design.ink)
+        .background(Post0Design.canvas.ignoresSafeArea())
+    }
+}
+
+private struct FirstPostConnectView: View {
+    @ObservedObject var composer: ComposerViewModel
+    private var accounts: [ConnectedAccount] { composer.displayAccounts }
+    let connectingProvider: Provider?
+    let onConnect: (Provider) -> Void
+    let onContinue: () -> Void
+    let onBack: () -> Void
+
+    @State private var choosingChannel = false
+    @State private var pendingProvider: Provider?
+    private var ready: Bool { accounts.contains { $0.availability == .ready } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Button(action: onBack) { Label("Back", systemImage: "arrow.left") }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: Post0Design.touchTarget)
+                    .padding(.top, 10)
+                FirstPostProgress(step: 1).padding(.top, 8)
+                if accounts.isEmpty {
+                    VStack(spacing: 18) {
+                        ZStack {
+                            SeagullMascot(pose: .flying, size: 165)
+                            ForEach(Array([Provider.instagram, .tiktok, .youtube].enumerated()), id: \.element) { index, provider in
+                                ChannelIcon(asset: "Source" + provider.displayName, size: 32)
+                                    .padding(13).background(Post0Design.card, in: Circle())
+                                    .shadow(color: .black.opacity(0.09), radius: 10, y: 4)
+                                    .offset(x: CGFloat(index - 1) * 84, y: index == 1 ? 92 : 64)
+                            }
+                        }
+                        .frame(height: 250)
+                        .accessibilityHidden(true)
+                        heading("Connect your channels")
+                        Text("Start with one account. You can add more later.")
+                            .foregroundStyle(Post0Design.muted)
+                            .frame(maxWidth: 285)
+                    }
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 20)
                 } else {
-                    ForEach(snapshot.rows) { row in
-                        PublicationHistoryRow(row: row)
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets(top: 7, leading: 22, bottom: 7, trailing: 22))
+                    heading("Your channels").padding(.top, 36)
+                    Text(ready ? "Choose where to share your post in the next step." : "Reconnect a channel or add another account to continue.")
+                        .foregroundStyle(Post0Design.muted).padding(.vertical, 16)
+                    VStack(spacing: 0) {
+                        ChannelRows(model: composer) { account in
+                            HStack(spacing: 14) {
+                                providerIcon(account.provider)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(account.displayName).font(.headline)
+                                    Text(account.provider.displayName).font(.subheadline).foregroundStyle(Post0Design.muted)
+                                }
+                                Spacer(minLength: 4)
+                                if account.availability == .ready {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(Post0Design.connected).accessibilityLabel("Connected")
+                                } else {
+                                    Button("Reconnect") { onConnect(account.provider) }
+                                        .font(.subheadline.bold()).frame(minHeight: Post0Design.touchTarget)
+                                        .disabled(connectingProvider != nil)
+                                }
+                            }
+                            .padding(.vertical, 14)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                    if ready {
+                        Button { choosingChannel = true } label: {
+                            Label("Add another channel", systemImage: "plus")
+                                .font(.subheadline.bold()).frame(minHeight: Post0Design.touchTarget)
+                        }
+                        .padding(.top, 10)
+                        .disabled(connectingProvider != nil)
+                        .accessibilityIdentifier("addAnotherChannel")
                     }
                 }
-                rangeFooter(snapshot)
+            }
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 25)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            FirstPostPrimaryButton(
+                title: connectingProvider.map { "Connecting to " + $0.displayName + "…" } ?? (ready ? "Continue" : "Add channel"),
+                enabled: connectingProvider == nil
+            ) {
+                if ready { onContinue() } else { choosingChannel = true }
+            }
+            .padding(.horizontal, 25)
+            .padding(.vertical, 12)
+            .background(Post0Design.canvas)
+        }
+        .sheet(isPresented: $choosingChannel, onDismiss: {
+            // Start the authorization session only after the sheet has closed.
+            if let provider = pendingProvider {
+                pendingProvider = nil
+                onConnect(provider)
+            }
+        }) {
+            ChannelPicker(connected: accounts.filter { $0.availability == .ready }.map(\.provider)) { provider in
+                pendingProvider = provider
+                choosingChannel = false
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
-        .refreshable { await onRefresh() }
-        .accessibilityIdentifier("publicationHistory")
     }
 
-    private var emptyHistory: some View {
-        VStack(spacing: 12) {
-            SeagullMascot(pose: .cheering, size: 180)
-            Text("No posts in this date range")
-                .font(.title3.weight(.bold))
-            Text("New publications from this organization will appear here.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(28)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
-    }
-
-    private var loadingRow: some View {
-        VStack(spacing: 14) {
-            ProgressView().controlSize(.large)
-            Text("Gathering your posts")
-                .font(.headline)
-            Text("Your publication history will be here in a moment.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 210, alignment: .center)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-        .accessibilityIdentifier("publicationHistoryLoading")
-    }
-
-    private var initialFailure: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "wifi.exclamationmark")
-                .font(.system(size: 34))
-                .foregroundStyle(.secondary)
-            Text("Couldn’t load your posts")
-                .font(.title3.weight(.bold))
-            Text("Check your connection and try again.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Button("Try again") { Task { await onRefresh() } }
-                .buttonStyle(Post0PrimaryButtonStyle())
-                .frame(maxWidth: 220)
-                .accessibilityIdentifier("publicationHistoryRetry")
-        }
-        .frame(maxWidth: .infinity)
-        .padding(28)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-        .accessibilityIdentifier("publicationHistoryFailure")
-    }
-
-    private func statusNotice(_ text: String, systemImage: String) -> some View {
-        Label(text, systemImage: systemImage)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .listRowSeparator(.hidden)
-    }
-
-    private func retryNotice(_ text: String) -> some View {
-        HStack(spacing: 12) {
-            Label(text, systemImage: "exclamationmark.circle")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Retry") { Task { await onRefresh() } }
-                .font(.footnote.weight(.medium))
-        }
-        .listRowSeparator(.hidden)
-    }
-
-    private func rangeFooter(_ snapshot: PublicationSnapshot) -> some View {
-        Text("Organization publications · \(snapshot.window.start.formatted(date: .abbreviated, time: .omitted))–\(snapshot.window.end.formatted(date: .abbreviated, time: .omitted)). Drafts excluded. Updated \(snapshot.observedAt.formatted(date: .omitted, time: .shortened)).")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .padding(.vertical, 8)
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+            .tracking(-1.3)
+            .accessibilityIdentifier("firstPostConnectScreen")
     }
 }
 
-private struct PublicationHistoryRow: View {
-    let row: PublicationRow
+private func providerIcon(_ provider: Provider) -> some View {
+    ChannelIcon(asset: "Source" + provider.displayName, size: 36)
+        .accessibilityHidden(true)
+}
+
+struct ChannelPicker: View {
+    let connected: [Provider]
+    let select: (Provider) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            channelImage
-            VStack(alignment: .leading, spacing: 7) {
-                Text(verbatim: row.preview)
-                    .font(.body.weight(.medium))
-                    .lineLimit(2)
-                Text(verbatim: "\(row.channel.name) · \(platformName)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Label(statusLabel, systemImage: statusSymbol)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(statusColor)
-                Text(dateLabel)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                if let guidance {
-                    Text(verbatim: guidance)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Add a channel").font(.title2.bold())
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.subheadline.bold())
+                            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+                    }
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("closeChannelPicker")
+                }
+                .padding(.bottom, 8)
+                ForEach(Provider.allCases, id: \.self) { provider in
+                    if provider != Provider.allCases.first { Divider().padding(.leading, 52) }
+                    Button { select(provider) } label: {
+                        HStack(spacing: 16) {
+                            providerIcon(provider)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(provider == .facebook ? "Facebook Pages" : provider.displayName).font(.headline)
+                                if connected.contains(provider) {
+                                    Text("Add another account").font(.subheadline).foregroundStyle(Post0Design.muted)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(minHeight: 72)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("connect\(provider.displayName)Button")
                 }
             }
+            .padding(.horizontal, 24).padding(.vertical, 22)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius).stroke(Post0Design.border))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(row.preview), \(row.channel.name), \(platformName), \(statusLabel), \(dateLabel)\(guidance.map { ", \($0)" } ?? "")")
-        .accessibilityIdentifier("publicationRow.\(row.id.rawValue)")
+        .buttonStyle(.plain)
+        .foregroundStyle(Post0Design.ink)
+        .presentationDragIndicator(.visible)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(610), .large])
     }
+}
 
-    private var channelImage: some View {
-        ZStack(alignment: .bottomTrailing) {
-            AsyncImage(url: row.channel.picture) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().scaledToFill()
-                } else {
-                    Image(systemName: "person.crop.square.fill")
-                        .resizable()
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.secondary)
+struct FirstPostProgress: View {
+    let step: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("\(step) of 3 · \(["Connect", "Create", "Review"][step - 1])")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Post0Design.muted)
+            HStack(spacing: 7) {
+                ForEach(1...3, id: \.self) { item in
+                    Capsule()
+                        .fill(item <= step ? Post0Design.ink : Post0Design.border)
+                        .frame(height: 5)
                 }
             }
-            .frame(width: 44, height: 44)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            switch row.channel.platform {
-            case .supported(let provider):
-                Image(provider.badgeAssetName)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 18, height: 18)
-                    .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-            case .other:
-                Image(systemName: "circle.grid.2x2.fill")
-                    .font(.system(size: 16))
-                    .foregroundStyle(.primary, .background)
-            }
-        }
-        .frame(width: 48, height: 48, alignment: .topLeading)
-        .accessibilityHidden(true)
-    }
-
-    private var platformName: String {
-        switch row.channel.platform {
-        case .supported(let provider): provider.displayName
-        case .other(let label): label
-        }
-    }
-
-    private var statusLabel: String {
-        switch row.status {
-        case .pending: "Scheduled"
-        case .processing: "Processing"
-        case .published: "Published"
-        case .failed: "Failed"
-        case .unknown(.recurringProjection): "Recurring"
-        case .unknown(.unrecognizedState): "Unknown"
-        }
-    }
-
-    private var statusSymbol: String {
-        switch row.status {
-        case .pending: "calendar.badge.clock"
-        case .processing: "clock.arrow.circlepath"
-        case .published: "checkmark.circle.fill"
-        case .failed: "exclamationmark.circle.fill"
-        case .unknown: "questionmark.circle"
-        }
-    }
-
-    private var statusColor: Color {
-        switch row.status {
-        case .pending: Color(red: 0.24, green: 0.39, blue: 0.67)
-        case .processing: Color(red: 0.67, green: 0.39, blue: 0.12)
-        case .published: Color(red: 0.13, green: 0.48, blue: 0.33)
-        case .failed: Post0Design.accent
-        case .unknown: .secondary
-        }
-    }
-
-    private var dateLabel: String {
-        let prefix: String
-        switch row.status {
-        case .pending: prefix = "Scheduled for"
-        default: prefix = "Publish time"
-        }
-        return "\(prefix) \(row.publishTime.formatted(date: .abbreviated, time: .shortened))"
-    }
-
-    private var guidance: String? {
-        switch row.status {
-        case .processing:
-            return "Queued. Post0 will update this when the platform confirms."
-        case .failed:
-            if case .supported(let provider) = row.channel.platform,
-               let code = row.failureCode.flatMap(ProviderFailureCode.init(rawValue:)),
-               case .failed(_, let reason, _) = code.failure(for: provider, postID: row.id) {
-                return reason
-            }
-            return "Review this post in Post0 before trying again."
-        case .unknown(.unrecognizedState):
-            return "Refresh or review this post in Post0 before trying again."
-        case .unknown(.recurringProjection):
-            return "This occurrence is projected from a recurring post."
-        default:
-            return nil
         }
     }
 }
 
-extension Provider {
-    var badgeAssetName: String {
-        switch self {
-        case .instagram: "PlatformInstagram"
-        case .tiktok: "PlatformTikTok"
-        case .youtube: "PlatformYouTube"
-        case .facebook: "PlatformFacebook"
-        case .threads: "PlatformThreads"
-        case .linkedin: "PlatformLinkedIn"
-        case .x: "PlatformX"
-        case .pinterest: "PlatformPinterest"
+private struct FirstPostScheduleView: View {
+    @ObservedObject var composer: ComposerViewModel
+    let onBack: () -> Void
+    let onContinue: () -> Void
+    @State private var scheduledAt = Date().addingTimeInterval(3_600)
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Button(action: onBack) { Label("Back to your post", systemImage: "arrow.left") }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.top, 18)
+                Text("Schedule your post")
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .tracking(-1.5)
+                    .accessibilityIdentifier("firstPostScheduleScreen")
+                Text("Keep Pro active until your post goes live.")
+                    .font(.body)
+                    .foregroundStyle(Post0Design.muted)
+                DatePicker("Publish at", selection: $scheduledAt,
+                           in: Date().addingTimeInterval(120)...Date().addingTimeInterval(30 * 86_400))
+                    .datePickerStyle(.graphical)
+                    .tint(Post0Design.ink)
+                    .padding(10)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 22))
+                    .overlay(RoundedRectangle(cornerRadius: 22).stroke(Post0Design.border))
+                Text(TimeZone.current.identifier.replacingOccurrences(of: "_", with: " "))
+                    .font(.footnote).foregroundStyle(Post0Design.muted)
+                if let validation = composer.validationMessage {
+                    Label(validation, systemImage: "info.circle").font(.footnote)
+                }
+            }
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 25)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            FirstPostPrimaryButton(title: "Review schedule", enabled: scheduledAt > Date().addingTimeInterval(60) && composer.canPublish) {
+                composer.scheduledFor = scheduledAt
+                onContinue()
+            }
+            .padding(.horizontal, 25)
+            .padding(.vertical, 12)
+            .background(Post0Design.canvas)
+        }
+        .foregroundStyle(Post0Design.ink)
+        .background(Post0Design.canvas.ignoresSafeArea())
+        .onAppear {
+            if let previous = composer.scheduledFor, previous > Date().addingTimeInterval(120) {
+                scheduledAt = previous
+            }
+        }
+    }
+}
+
+@MainActor
+private struct FirstPostReviewView: View {
+    @ObservedObject var composer: ComposerViewModel
+    let onPublish: ComposerViewModel.PublishAction
+    let onBack: () -> Void
+    let onSubmitted: () -> Void
+    var isOnboarding = true
+
+    private var selected: [ConnectedAccount] {
+        composer.displayAccounts.filter { composer.form.isSelected($0) }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 19) {
+                Button(action: onBack) { Label("Edit post", systemImage: "arrow.left") }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.top, 22)
+                    .disabled(composer.isPublishing)
+                if isOnboarding {
+                    FirstPostProgress(step: 3).padding(.top, 14)
+                }
+                Text(composer.scheduledFor == nil ? "Ready to share?" : "Ready to schedule?")
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .tracking(-1.5)
+                    .accessibilityIdentifier("firstPostReviewScreen")
+                if let media = composer.video {
+                    MediaPreview(media: media)
+                    if media.isPhoto {
+                        Text(media.photoCount == 1 ? "1 photo" : "\(media.photoCount) photos")
+                            .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 15) {
+                    Text(composer.form.text.isEmpty ? "No caption" : composer.form.text)
+                        .font(.body)
+
+                    if let scheduledFor = composer.scheduledFor {
+                        Divider()
+                        Label(scheduledFor.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar.badge.clock")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Divider()
+                    ForEach(selected) { account in
+                        HStack(spacing: 10) {
+                            ChannelIcon(asset: "Source\(account.provider.displayName)", size: 25)
+                            Text("\(account.provider.displayName) · \(account.displayName)")
+                                .font(.subheadline.weight(.medium))
+                        }
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: RoundedRectangle(cornerRadius: 20))
+                if composer.isPublishing, case .uploading(let fraction) = composer.publishState?.upload {
+                    ProgressView("Uploading media", value: fraction)
+                }
+                if let validation = composer.validationMessage {
+                    Label(validation, systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(Post0Design.failure)
+                }
+                if let error = composer.errorMessage {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(Post0Design.failure)
+                }
+                if composer.scheduledFor != nil {
+                    Text("Scheduled posts count toward the month they publish.")
+                        .font(.footnote)
+                        .foregroundStyle(Post0Design.muted)
+                }
+            }
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 25)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            FirstPostPrimaryButton(title: composer.isPublishing ? "Saving…" :
+                (composer.scheduledFor == nil ? "Publish now" : "Schedule post"), enabled: composer.canPublish) {
+                Task {
+                    await composer.publish(using: onPublish)
+                    if composer.hasSubmitted && !composer.isPublishing { onSubmitted() }
+                }
+            }
+            .padding(.horizontal, 25)
+            .padding(.vertical, 12)
+            .background(Post0Design.canvas)
+        }
+        .foregroundStyle(Post0Design.ink)
+        .background(Post0Design.canvas.ignoresSafeArea())
+    }
+}
+
+@MainActor
+private struct FirstPostResultView: View {
+    @ObservedObject var composer: ComposerViewModel
+    let onDone: () -> Void
+    let onRetry: (Set<AccountID>) -> Void
+
+    private var retryable: Set<AccountID> {
+        composer.publishState?.retryableAccounts ?? []
+    }
+
+    private var resultAccounts: [ConnectedAccount] {
+        composer.displayAccounts.filter { composer.publishState?.destinations[$0.id] != nil }
+    }
+
+    private var hasAcceptedDestination: Bool {
+        resultAccounts.contains { account in
+            guard let state = composer.publishState?.destinations[account.id] else { return false }
+            switch state {
+            case .accepted, .processing, .published: return true
+            default: return false
+            }
+        }
+    }
+
+    private var hasFailedDestination: Bool {
+        resultAccounts.contains { account in
+            guard let state = composer.publishState?.destinations[account.id] else { return false }
+            if case .failed = state { return true }
+            return false
+        }
+    }
+
+    private var isClearSuccess: Bool {
+        hasAcceptedDestination && !hasFailedDestination && !needsStatusCheck
+    }
+
+    private var resultHeading: String {
+        if hasFailedDestination {
+            return hasAcceptedDestination ? "Some channels need attention" : "Your post needs attention"
+        }
+        if needsStatusCheck { return "Check your post status" }
+        if isClearSuccess, composer.scheduledFor != nil { return "Your post is scheduled" }
+        return isClearSuccess ? "Your post is on its way" : "Your post needs attention"
+    }
+
+    private var needsStatusCheck: Bool {
+        resultAccounts.contains { account in
+            guard let state = composer.publishState?.destinations[account.id] else { return false }
+            switch state {
+            case .outcomeUnknown, .pending, .submitting: return true
+            default: return false
+            }
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 21) {
+                SeagullMascot(pose: isClearSuccess ? .cheering : .standing, size: 143)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: isClearSuccess ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                            .font(.title).foregroundStyle(isClearSuccess ? Post0Design.success : Post0Design.attention)
+                            .background(.white, in: Circle())
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 15)
+                Text(resultHeading)
+                    .font(.system(size: 38, weight: .bold, design: .rounded))
+                    .tracking(-1.5)
+                    .accessibilityIdentifier("firstPostResultScreen")
+                if !isClearSuccess {
+                    Text(retryable.isEmpty ? "Check the post on each channel before trying again." : "Edit the failed posts and review them before sending again.")
+                        .foregroundStyle(Post0Design.muted)
+                }
+                VStack(spacing: 0) {
+                    ForEach(resultAccounts) { account in
+                        HStack(spacing: 12) {
+                            ChannelIcon(asset: "Source\(account.provider.displayName)", size: 31)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(account.provider.displayName).font(.body.weight(.semibold))
+                                Text(status(for: account)).font(.subheadline).foregroundStyle(Post0Design.muted)
+                            }
+                            Spacer()
+                            if retryable.contains(account.id) {
+                                Button("Retry") { onRetry([account.id]) }
+                                    .font(.subheadline.weight(.semibold))
+                                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                                    .accessibilityLabel("Retry " + account.provider.displayName)
+                                    .accessibilityIdentifier("retry." + account.id.rawValue)
+                            } else if case .published = composer.publishState?.destinations[account.id] {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Post0Design.success)
+                            }
+                        }
+                        .padding(16)
+                        if account.id != resultAccounts.last?.id { Divider().padding(.leading, 58) }
+                    }
+                }
+                .background(.white, in: RoundedRectangle(cornerRadius: 20))
+            }
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 25)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            FirstPostPrimaryButton(
+                title: hasAcceptedDestination || retryable.isEmpty ? "Continue" : "Edit and retry",
+                enabled: true,
+                action: hasAcceptedDestination || retryable.isEmpty ? onDone : { onRetry(retryable) }
+            )
+                .padding(.horizontal, 25)
+                .padding(.vertical, 12)
+                .background(Post0Design.canvas)
+        }
+        .foregroundStyle(Post0Design.ink)
+        .background(Post0Design.canvas.ignoresSafeArea())
+    }
+
+    private func status(for account: ConnectedAccount) -> String {
+        guard let state = composer.publishState?.destinations[account.id] else { return "Status unavailable" }
+        switch state {
+        case .pending: return "Waiting"
+        case .submitting: return "Sending to platform"
+        case .accepted: return composer.scheduledFor?.formatted(date: .abbreviated, time: .shortened) ?? "Accepted by Post0"
+        case .processing: return "Processing on platform"
+        case .published: return "Published"
+        case .failed(_, let reason, _): return "Failed: \(reason)"
+        case .outcomeUnknown: return "Status not confirmed"
+        case .cancelled: return "Cancelled"
         }
     }
 }

@@ -7,6 +7,7 @@ enum SessionError: Error, Equatable {
     case authenticationRequired
     case staleSession
     case serverUnavailable
+    case channelAccessDenied
 }
 
 struct SessionConfiguration: Equatable {
@@ -39,12 +40,34 @@ struct SessionConfiguration: Equatable {
         apiBaseURL.appendingPathComponent(path.trimmingCharacters(in: CharacterSet(charactersIn: "/")))
     }
 
+    func providerAuthorizationURL(for provider: Provider) throws -> URL {
+        let endpoint = apiURL(path: "integrations/social/\(provider.integrationIdentifier)")
+        guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
+            throw SessionError.invalidConfiguration
+        }
+        components.queryItems = [
+            URLQueryItem(name: "redirectUrl", value: "post0://integrations"),
+            URLQueryItem(name: "onboarding", value: "true")
+        ]
+        guard let url = components.url else { throw SessionError.invalidConfiguration }
+        return url
+    }
+
+    var privacyPolicyURL: URL { frontendOriginURL(path: "privacy") }
+    var termsOfServiceURL: URL { frontendOriginURL(path: "terms") }
+
     func trustsFrontend(_ url: URL) -> Bool { Self.sameOrigin(url, frontendBaseURL) }
 
     func trustsAPI(_ url: URL) -> Bool {
         guard Self.sameOrigin(url, apiBaseURL) else { return false }
         let basePath = apiBaseURL.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         return basePath.isEmpty || url.path == "/" + basePath || url.path.hasPrefix("/" + basePath + "/")
+    }
+
+    func completesConnection(_ url: URL, for provider: Provider) -> Bool {
+        guard acceptsCallback(url), url.host == "integrations",
+              let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return false }
+        return query.filter { $0.name == "added" }.map(\.value) == [provider.integrationIdentifier]
     }
 
     func acceptsCallback(_ url: URL) -> Bool {
@@ -61,6 +84,7 @@ struct SessionConfiguration: Equatable {
     func owns(_ cookie: HTTPCookie) -> Bool {
         [frontendBaseURL, apiBaseURL].contains { url in
             guard let host = url.host else { return false }
+            if host == "dev.post0.ai" && cookie.domain.lowercased() == ".post0.ai" { return false }
             return CookiePolicy.domainMatches(cookie.domain, host: host)
         }
     }
@@ -69,6 +93,18 @@ struct SessionConfiguration: Equatable {
         guard url.user == nil, url.password == nil else { return false }
         func port(_ value: URL) -> Int { value.port ?? (value.scheme == "https" ? 443 : 80) }
         return url.scheme == base.scheme && url.host?.lowercased() == base.host?.lowercased() && port(url) == port(base)
+    }
+
+    private func frontendOriginURL(path: String) -> URL {
+        var components = URLComponents()
+        components.scheme = frontendBaseURL.scheme
+        components.host = frontendBaseURL.host
+        components.port = frontendBaseURL.port
+        components.path = path.isEmpty ? "/" : "/" + path
+        guard let url = components.url else {
+            preconditionFailure("Validated frontend origin could not form a URL")
+        }
+        return url
     }
 }
 

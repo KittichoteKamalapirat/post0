@@ -1,3 +1,4 @@
+import { ChannelOrderDto } from '@post0/nestjs-libraries/dtos/integrations/channel.order.dto';
 import {
   forwardRef,
   HttpException,
@@ -60,6 +61,13 @@ export class IntegrationService {
     }
 
     return true;
+  }
+
+  channelOrder(organizationId: string, userId: string, order?: ChannelOrderDto) {
+    if (order && (order.organizationId !== organizationId || order.userId !== userId)) {
+      throw new HttpException('Workspace changed. Refresh and try again.', HttpStatus.CONFLICT);
+    }
+    return this._integrationRepository.channelOrder(organizationId, userId, order?.ids);
   }
 
   getMentions(platform: string, q: string) {

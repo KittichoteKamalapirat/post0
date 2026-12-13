@@ -2,6 +2,7 @@ import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0
 import { Ability, AbilityBuilder, AbilityClass } from '@casl/ability';
 import { Injectable } from '@nestjs/common';
 import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
@@ -15,6 +16,7 @@ export type AppAbility = Ability<[AuthorizationActions, Sections]>;
 @Injectable()
 export class PermissionsService {
   constructor(
+    private readonly post0Access: Post0AccessService,
     private _subscriptionService: SubscriptionService,
     private _postsService: PostsService,
     private _integrationService: IntegrationService,
@@ -27,7 +29,9 @@ export class PermissionsService {
 
     const tier =
       subscription?.subscriptionTier ||
-      (!process.env.STRIPE_PUBLISHABLE_KEY ? 'PRO' : 'FREE');
+      (!process.env.STRIPE_PUBLISHABLE_KEY ||
+        (this.post0Access.enabled() && await this.post0Access.revenueCatPlan(orgId) !== 'free')
+        ? 'PRO' : 'FREE');
 
     const { channel, ...all } = pricing[tier];
     return {

@@ -23,8 +23,8 @@ def add_sources(project, target, root, folder)
 end
 
 def add_resources(project, target, root)
-  post0_group = project.main_group.groups.find { |group| group.display_name == 'Post0' }
-  resources_group = post0_group.new_group('Resources', 'Resources')
+  postiz_group = project.main_group.groups.find { |group| group.display_name == 'Post0' }
+  resources_group = postiz_group.new_group('Resources', 'Resources')
 
   Dir.glob(File.join(root, 'Post0', 'Resources', '*')).sort.each do |path|
     next if File.basename(path) == 'Info.plist' || File.basename(path).end_with?('.entitlements')
@@ -35,7 +35,6 @@ def add_resources(project, target, root)
 end
 
 app = project.new_target(:application, 'Post0', :ios, '17.0')
-app.product_reference.name = 'Post0.app'
 unit = project.new_target(:unit_test_bundle, 'Post0Tests', :ios, '17.0')
 ui = project.new_target(:ui_test_bundle, 'Post0UITests', :ios, '17.0')
 
@@ -98,6 +97,21 @@ project.root_object.package_references << google_package
   app.frameworks_build_phase.files << build_file
 end
 
+revenuecat_package = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
+revenuecat_package.repositoryURL = 'https://github.com/RevenueCat/purchases-ios.git'
+revenuecat_package.requirement = {
+  'kind' => 'upToNextMajorVersion',
+  'minimumVersion' => '5.99.0'
+}
+project.root_object.package_references << revenuecat_package
+dependency = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+dependency.package = revenuecat_package
+dependency.product_name = 'RevenueCat'
+app.package_product_dependencies << dependency
+build_file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
+build_file.product_ref = dependency
+app.frameworks_build_phase.files << build_file
+
 project.predictabilize_uuids
 project.save
 project_file = File.join(project_path, 'project.pbxproj')
@@ -109,10 +123,10 @@ stable_uuids = {
   ui_dependency.target_proxy.uuid => 'Post0UITests target proxy'
 }
 stable_uuids.each_key.with_index do |generated, index|
-  contents.gsub!(generated, "POST0UUIDPLACEHOLDER#{index}")
+  contents.gsub!(generated, "POSTIZUUIDPLACEHOLDER#{index}")
 end
 stable_uuids.each_value.with_index do |name, index|
-  contents.gsub!("POST0UUIDPLACEHOLDER#{index}", Digest::SHA256.hexdigest(name).upcase[0, 24])
+  contents.gsub!("POSTIZUUIDPLACEHOLDER#{index}", Digest::SHA256.hexdigest(name).upcase[0, 24])
 end
 contents.sub!(%r{(/\* Begin PBXContainerItemProxy section \*/\n)(.*?)(/\* End PBXContainerItemProxy section \*/)}m) do
   header = Regexp.last_match(1)

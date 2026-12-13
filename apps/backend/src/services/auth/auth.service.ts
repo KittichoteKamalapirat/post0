@@ -143,7 +143,7 @@ export class AuthService {
         addedOrg,
         jwt: await this.jwt(user),
         created: false,
-        organizationId: claimedOrganizationId,
+        organizationId: await this.afterGuestClaim(user.id, claimedOrganizationId),
       };
     }
 
@@ -171,7 +171,7 @@ export class AuthService {
       addedOrg,
       jwt: await this.jwt(resolved.user),
       created: resolved.created,
-      organizationId: claimedOrganizationId,
+      organizationId: await this.afterGuestClaim(resolved.user.id, claimedOrganizationId),
     };
   }
 
@@ -190,7 +190,22 @@ export class AuthService {
     }
 
     return { jwt: await this.jwt(resolved.user, true), created: resolved.created,
-      organizationId: resolved.organizationId };
+      organizationId: guestUserId && !resolved.created
+        ? await this.afterGuestClaim(resolved.user.id, resolved.organizationId)
+        : resolved.organizationId };
+  }
+
+  private async afterGuestClaim(member: string, claimed?: string) {
+    if (!claimed) return;
+    const memberships = await this._organizationService.getOrgsByUserId(member, true);
+    const existing = memberships.filter((org) =>
+      org.id !== claimed && org.users[0]?.disabled === false
+    );
+    // Keep the claimed workspace intact, including any drafts created before sign-in.
+    return existing.find((org) => org._count.Integration > 0)?.id
+      ?? existing.find((org) => org.subscription)?.id
+      ?? existing[0]?.id
+      ?? claimed;
   }
 
   async createPost0Guest(ip: string, userAgent: string) {

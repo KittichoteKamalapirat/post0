@@ -29,6 +29,7 @@ import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
 import { HeaderNewPost } from '@post0/frontend/components/launches/new.post';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useChannelOrder } from './helpers/use.channel.order';
 import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
 import { Onboarding } from '@post0/frontend/components/onboarding/onboarding';
 import { TikTokProfilePopover } from './tiktok-profile-popover';
@@ -155,6 +156,7 @@ const EditPencil = () => {
 
 export const MenuGroupComponent: FC<
   MenuComponentInterface & {
+    channelOrder: ReturnType<typeof useChannelOrder>;
     changeItemGroup: (id: string, group: string) => void;
     group: {
       id: string;
@@ -186,7 +188,7 @@ export const MenuGroupComponent: FC<
   );
   const user = useUser();
   const orderKey = JSON.stringify(['channel-order', user?.id, user?.orgId, group.id]);
-  const [order, setOrder] = useState<string[]>(() => {
+  const [cached, setCached] = useState<string[]>(() => {
     try {
       const ids = JSON.parse(localStorage.getItem(orderKey) || '[]');
       return Array.isArray(ids) ? ids : [];
@@ -194,6 +196,9 @@ export const MenuGroupComponent: FC<
       return [];
     }
   });
+  const [pending, setPending] = useState<string[]>();
+  const [announcement, announce] = useState('');
+  const order = pending || (props.channelOrder.ids?.length ? props.channelOrder.ids : cached);
   const ranks = new Map(order.map((id, index) => [id, index]));
   const rows = [...group.values].sort(
     (a, b) => (ranks.get(a.id) ?? order.length) - (ranks.get(b.id) ?? order.length)
@@ -204,12 +209,20 @@ export const MenuGroupComponent: FC<
     if (from < 0 || target < 0 || target >= ids.length || from === target) return;
     ids.splice(from, 1);
     ids.splice(target, 0, id);
-    setOrder(ids);
-    try {
-      localStorage.setItem(orderKey, JSON.stringify(ids));
-    } catch {
+    setPending(ids);
+    announce(rows[from].name + ' · ' + (target + 1) + ' / ' + ids.length);
+    props.channelOrder.save(ids).then(() => {
+      setCached(ids);
+      try {
+        localStorage.setItem(orderKey, JSON.stringify(ids));
+      } catch {
+        // The server already saved the order. Browser storage is optional.
+      }
+    }).catch(() => {
       toaster.show(t('order_not_saved', 'Channel order could not be saved.'), 'warning');
-    }
+    }).finally(() => {
+      setPending(current => current === ids ? undefined : current);
+    });
   };
   const editGroupName = useCallback(
     async (e: any) => {
@@ -285,6 +298,7 @@ export const MenuGroupComponent: FC<
         </div>
       )}
       <div className={clsx('flex flex-col gap-[2px]', !isOpen && 'hidden')}>
+        <span className="sr-only" role="status">{announcement}</span>
         {rows.map((integration, index) => (
           <MenuComponent
             key={integration.id}
@@ -526,6 +540,7 @@ export const useRefreshChannel = () => {
 };
 
 export const LaunchesComponent = () => {
+  const channelOrder = useChannelOrder();
   const user = useUser();
   const fetch = useFetch();
   const router = useRouter();
@@ -676,6 +691,7 @@ export const LaunchesComponent = () => {
         <CalendarNav update={() => update(true)}>
           {menuIntegrations.map((menu) => (
             <MenuGroupComponent
+              channelOrder={channelOrder}
               changeItemGroup={changeItemGroup}
               key={JSON.stringify([user?.id, user?.orgId, menu.id])}
               group={menu}

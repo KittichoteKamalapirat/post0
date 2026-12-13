@@ -25,7 +25,6 @@ enum FailureRecovery: Equatable, Sendable {
     case editDraft
     case retrySafe
     case inspectStatus
-    case contactSupport
 }
 
 struct PublishState: Equatable, Sendable {
@@ -160,5 +159,15 @@ private extension DestinationState {
         case .failed(let id, _, _), .outcomeUnknown(let id): id
         default: nil
         }
+    }
+}
+
+extension PublishState {
+    var retryableAccounts: Set<AccountID> {
+        Set(destinations.compactMap { id, state in
+            guard case .failed(_, _, let recovery) = state,
+                  recovery == .editDraft || recovery == .retrySafe else { return nil }
+            return id
+        })
     }
 }

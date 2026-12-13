@@ -5,7 +5,7 @@ struct EmailSignInControl: View {
 
     var body: some View {
         Button(action: action) {
-            Text("Continue with email")
+            Text("Sign in with email")
                 .font(.body.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: 50)
         }
@@ -20,14 +20,14 @@ private struct EmailSignInButtonStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(.primary)
             .background {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(Post0Design.card)
+                Capsule()
+                    .fill(Color(uiColor: .secondarySystemBackground))
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(Post0Design.border, lineWidth: 1)
+                Capsule()
+                    .strokeBorder(Color(uiColor: .separator), lineWidth: 1)
             }
             .opacity(isEnabled ? (configuration.isPressed ? 0.72 : 1) : 0.45)
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
     }
 }

@@ -2,6 +2,9 @@ import { ConflictException, ForbiddenException, HttpException, Injectable } from
 import { Prisma, Post0Batch, Post } from '@prisma/client';
 import { PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
+import { containsVideo } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
+import { consumeDraft } from './shared-draft.repository';
+import type { DraftRef } from './shared-draft';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 
@@ -36,27 +39,29 @@ export class Post0BatchRepository {
   ) {
     const month = dayjs.utc(date).startOf('month');
     const publishDate = { gte: month.toDate(), lt: month.add(1, 'month').toDate() };
-    const batches = await tx.post0Batch.count({
+    const rows = await tx.post.findMany({
       where: {
         organizationId,
-        id: { notIn: excludeBatchIds },
-        state: { not: 'FAILED' },
-        posts: { some: { deletedAt: null, publishDate } },
-      },
-    });
-    const saves = await tx.post.findMany({
-      where: {
-        organizationId,
+        publishDate,
         deletedAt: null,
         state: { not: 'DRAFT' },
-        creationMethod: { notIn: ['POST0', 'AUTOPOST'] },
-        batchId: { not: null, notIn: excludeBatchIds },
-        publishDate,
+        image: { contains: '.mp4', mode: 'insensitive' },
+        OR: [
+          {
+            creationMethod: 'POST0',
+            post0BatchId: { not: null, notIn: excludeBatchIds },
+            post0Batch: { state: { not: 'FAILED' } },
+          },
+          {
+            creationMethod: { notIn: ['POST0', 'AUTOPOST'] },
+            batchId: { not: null, notIn: excludeBatchIds },
+          },
+        ],
       },
-      distinct: ['batchId'],
-      select: { batchId: true },
+      select: { batchId: true, post0BatchId: true, image: true },
     });
-    return batches + saves.length;
+    return new Set(rows.filter(row => containsVideo(row.image))
+      .map(row => row.post0BatchId ?? row.batchId)).size;
   }
 
   async create(
@@ -66,7 +71,8 @@ export class Post0BatchRepository {
     requestHash: string,
     body: CreatePostDto,
     hasPro: boolean,
-    freeVideosPerMonth: number
+    freeVideosPerMonth: number,
+    sourceDraft?: DraftRef
   ): Promise<Post0BatchWithPosts> {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.post0Batch.findUnique({
@@ -86,31 +92,39 @@ export class Post0BatchRepository {
       });
       if (!membership) throw new ForbiddenException('Organization access required.');
 
-      const account = await tx.post0Account.findUnique({ where: { organizationId } });
-      if (account && account.payerUserId !== userId) {
-        throw new ForbiddenException('This Post0 workspace belongs to another account.');
+      const ready = await tx.integration.count({
+        where: {
+          organizationId,
+          id: { in: body.posts.map(post => post.integration.id) },
+          deletedAt: null, disabled: false, refreshNeeded: false, inBetweenSteps: false,
+        },
+      });
+      if (ready !== body.posts.length) {
+        throw new ForbiddenException('A channel needs to be reconnected or enabled.');
       }
+
+      const account = await tx.post0Account.findUnique({ where: { organizationId } });
       if (!account) {
         await tx.post0Account.create({ data: { organizationId, payerUserId: userId } });
       }
 
       const publishDate = body.type === 'now' ? new Date() : new Date(body.date);
-      const usedFreeQuota =
+      const requested = body.posts[0].value[0].image;
+      const usedFreeQuota = !containsVideo(requested) ||
         (await this.countVideos(organizationId, publishDate, [], tx)) < freeVideosPerMonth;
       if (!usedFreeQuota && !hasPro) {
         throw new HttpException('Post0 Pro is required.', 402);
       }
 
-      const mediaId = body.posts[0].value[0].image[0].id;
-      const media = await tx.media.findFirst({
-        where: { id: mediaId, organizationId, deletedAt: null },
+      const media = await tx.media.findMany({
+        where: { id: { in: requested.map(file => file.id) }, organizationId, deletedAt: null },
         select: { id: true, path: true },
       });
-      if (!media || !/\.mp4(?:[?#]|$)/i.test(media.path) || body.posts.some((post) =>
-        post.value[0].image[0].id !== media.id || post.value[0].image[0].path !== media.path
-      )) {
-        throw new ForbiddenException('The video does not belong to this workspace.');
+      if (media.length !== requested.length ||
+          requested.some(item => !media.some(file => file.id === item.id && file.path === item.path))) {
+        throw new ForbiddenException('The media does not belong to this workspace.');
       }
+      if (sourceDraft) await consumeDraft(tx, organizationId, sourceDraft);
 
       const batch = await tx.post0Batch.create({
         data: {

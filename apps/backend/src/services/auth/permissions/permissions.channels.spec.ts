@@ -17,6 +17,7 @@ describe('channel permissions', () => {
   ])('Post0 enabled %s, guest %s permits new channels: %s', async (enabled, guest, allowed) => {
     process.env = { ...original, POST0_ENABLED: String(enabled), STRIPE_PUBLISHABLE_KEY: 'test' };
     const service = new PermissionsService(
+      { enabled: () => enabled, revenueCatPlan: async () => 'free' } as never,
       { getSubscriptionByOrganizationId: async () => null } as never,
       {} as never,
       { getIntegrationsList: async () => Array.from({ length: 50 }, () => ({ refreshNeeded: false })) } as never,

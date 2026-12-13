@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ConflictException, ForbiddenException, HttpException,
+  BadRequestException, ConflictException, HttpException,
   Injectable, ServiceUnavailableException,
 } from '@nestjs/common';
 import { createHash } from 'crypto';
@@ -7,7 +7,8 @@ import { Post0BatchRepository } from './post0-batch.repository';
 import { Post0AccessService } from './post0-access.service';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
 import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
-import { isPost0Platform } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
+import { draftRef } from './shared-draft';
+import { isPost0Platform, POST0_CAPTION_LIMITS, validateBatchPhotos, containsVideo } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { Prisma } from '@prisma/client';
 
 export const POST0_MAX_DESTINATIONS_PER_BATCH = 10;
@@ -24,7 +25,7 @@ export class Post0BatchService {
     organizationId: string,
     userId: string,
     idempotencyKey: string,
-    rawBody: CreatePostDto
+    rawBody: CreatePostDto & { sourceDraft?: unknown }
   ) {
     this.access.assertEnabled();
     if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey || '')) {
@@ -35,23 +36,47 @@ export class Post0BatchService {
         rawBody.posts.length > POST0_MAX_DESTINATIONS_PER_BATCH ||
         rawBody.shortLink !== false || !Array.isArray(rawBody.tags) || rawBody.tags.length !== 0) {
       throw new BadRequestException(
-        `Post0 accepts one video batch of up to ${POST0_MAX_DESTINATIONS_PER_BATCH} destinations.`
+        `Post0 accepts one media batch of up to ${POST0_MAX_DESTINATIONS_PER_BATCH} destinations.`
       );
     }
-    const body = await this.posts.mapTypeToPost(rawBody, organizationId);
+    if (rawBody.posts.some(post => typeof post?.integration?.id !== 'string' ||
+        (post.type !== undefined && post.type !== rawBody.type))) {
+      throw new BadRequestException('Invalid batch destination.');
+    }
+    const { sourceDraft, ...request } = rawBody;
+    const source = draftRef.optional().safeParse(sourceDraft);
+    if (!source.success) throw new BadRequestException('Invalid source draft.');
+    const body = await this.posts.mapTypeToPost(request, organizationId);
+    const media = body.posts[0].value?.[0]?.image;
+    const isVideo = Array.isArray(media) && media.length === 1 && containsVideo(media);
+    if (!isVideo && (!Array.isArray(media) || media.length < 1 || media.length > 10 ||
+        !media.every(item => /\.(?:jpe?g|png|webp)$/i.test(item?.path?.split(/[?#]/)[0])) ||
+        new Set(media.map(item => item.id)).size !== media.length)) {
+      throw new BadRequestException('Choose one MP4 video or up to ten distinct photos.');
+    }
     const integrations = new Set<string>();
     for (const post of body.posts) {
       const platform = (post.settings as any)?.__type;
       if (!isPost0Platform(platform) || integrations.has(post.integration.id) ||
-          post.group || post.value.length !== 1 ||
-          post.value[0].id || post.value[0].image?.length !== 1) {
+          post.group || post.value?.length !== 1 ||
+          post.value[0]?.id || !Array.isArray(post.value[0]?.image)) {
         throw new BadRequestException('Choose each account once, on a supported platform.');
+      }
+      if (post.value[0].content.length > POST0_CAPTION_LIMITS[platform]) {
+        throw new BadRequestException('Invalid caption length.');
+      }
+      if (!isVideo) validateBatchPhotos(platform, post.settings as any, media.length);
+      const images = post.value[0].image;
+      if (images.length !== media.length || images.some((image, i) =>
+          image?.id !== media[i].id || image.path !== media[i].path)) {
+        throw new BadRequestException('Use the same media in the same order for each destination.');
       }
       integrations.add(post.integration.id);
     }
 
     const requestHash = createHash('sha256').update(JSON.stringify({
       type: body.type,
+      sourceDraft: source.data,
       date: body.type === 'schedule' ? body.date : null,
       posts: body.posts.map((post) => ({
         integration: post.integration.id,
@@ -67,14 +92,10 @@ export class Post0BatchService {
         Date.parse(body.date) <= Date.now() + 60_000)) {
       throw new BadRequestException('Scheduled date must be in the future.');
     }
-    const account = await this.repository.getAccount(organizationId);
-    if (account && account.payerUserId !== userId) {
-      throw new ForbiddenException('This Post0 workspace belongs to another account.');
-    }
-    const withinQuota = await this.access.withinFreeQuota(organizationId, [
+    const withinQuota = !isVideo || await this.access.withinFreeQuota(organizationId, [
       body.type === 'now' ? new Date() : new Date(body.date),
     ]);
-    const hasPro = !withinQuota && await this.access.hasActivePro(userId);
+    const hasPro = !withinQuota && await this.access.hasActivePro(organizationId);
     if (!withinQuota && !hasPro) {
       throw new HttpException('Post0 Pro is required.', 402);
     }
@@ -83,7 +104,7 @@ export class Post0BatchService {
     try {
       batch = await this.repository.create(
         organizationId, userId, idempotencyKey, requestHash, body, hasPro,
-        this.access.freeVideosPerMonth()
+        this.access.freeVideosPerMonth(), source.data
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -125,7 +146,7 @@ export class Post0BatchService {
     if (!batch) return 'inactive';
     if (batch.usedFreeQuota && batch.state !== 'FAILED') return 'allowed';
     try {
-      return await this.access.hasActivePro(batch.userId) ? 'allowed' : 'inactive';
+      return await this.access.hasActivePro(post.organizationId) ? 'allowed' : 'inactive';
     } catch (error) {
       if (error instanceof ServiceUnavailableException) return 'unavailable';
       throw error;

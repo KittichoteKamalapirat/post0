@@ -55,6 +55,7 @@ import {
   ComposerRail,
   usePreflight,
 } from '@post0/frontend/components/new-launch/composer.rail';
+import { editorSnapshot, postVersion } from './edit-session';
 import { PostStart } from '@post0/frontend/components/new-launch/post.start';
 
 export const ManageModal: FC<AddEditModalProps> = (props) => {
@@ -217,9 +218,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   }, []);
 
   // Capture the defaults after restoring the last used channels.
-  const initial = useRef(useLaunchStore.getState());
+  const initial = useRef('');
   useEffect(() => {
-    initial.current = useLaunchStore.getState();
+    initial.current = editorSnapshot(useLaunchStore.getState());
   }, []);
 
   const askClose = useCallback(async () => {
@@ -228,17 +229,12 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     }
 
     const state = useLaunchStore.getState();
-    const baseline = initial.current;
-    const channels = (value: typeof state) =>
-      value.selectedIntegrations.map(({ integration }) => integration.id).sort();
-    const dirty = existingData.integration || addEditSets || postNow ||
-      state.date.valueOf() !== baseline.date.valueOf() ||
-      state.repeater !== baseline.repeater ||
-      JSON.stringify(state.tags) !== JSON.stringify(baseline.tags) ||
-      JSON.stringify(channels(state)) !== JSON.stringify(channels(baseline)) ||
-      state.selectedIntegrations.some(({ integration }) => state.channelState[integration.id]?.dirty) ||
-      [...state.global, ...state.internal.flatMap((item) => item.integrationValue)].some(
-        (entry) => entry.content?.trim() || entry.media?.length || entry.delay
+    const dirty =
+      addEditSets ||
+      postNow ||
+      editorSnapshot(state) !== initial.current ||
+      state.selectedIntegrations.some(
+        ({ integration }) => state.channelState[integration.id]?.dirty
       );
 
     if (
@@ -316,14 +312,15 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         return;
       }
 
-      await Promise.all(
-        groups.map((group) =>
-          fetch(`/posts/${group}`, {
-            method: 'DELETE',
-          })
-        )
+      const results = await Promise.allSettled(
+        groups.map((group) => fetch(`/posts/${group}`, { method: 'DELETE' }))
       );
       mutate();
+      if (results.some((result) => result.status === 'rejected' || !result.value.ok)) {
+        toaster.show(t('post_delete_partial', 'Some channels could not be deleted. Check the calendar before trying again.'), 'warning');
+        setLoading(false);
+        return;
+      }
       modal.closeAll();
       return;
     }
@@ -343,10 +340,15 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       setLoading(false);
       return;
     }
-    await fetch(`/posts/${existingData.group}`, {
+    const response = await fetch(`/posts/${existingData.group}`, {
       method: 'DELETE',
-    });
+    }).catch(() => null);
     mutate();
+    if (!response?.ok) {
+      toaster.show(t('post_delete_failed', 'Could not delete the post. Check the calendar and try again.'), 'warning');
+      setLoading(false);
+      return;
+    }
     modal.closeAll();
     return;
   }, [existingData, mutate, modal, current, integrations]);
@@ -611,6 +613,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         settings: { ...(post.settings || {}) },
         value: post.values.map((value: any) => ({
           ...(value.id ? { id: value.id } : {}),
+          ...postVersion(existingPosts, post.id, value.id, republish),
           content: value.content,
           delay: value.delay || 0,
           image:
@@ -830,7 +833,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             });
 
             if (!response.ok) {
-              if (response.status !== 402) {
+              if (response.status === 409) {
+                toaster.show(
+                  t('post_version_conflict', 'This post changed on another device. Copy your edits and reopen the post to see the latest version.'),
+                  'warning'
+                );
+                mutate();
+              } else if (response.status !== 402) {
                 const { message } = await response.json().catch(() => ({}));
                 toaster.show(
                   typeof message === 'string'
@@ -840,7 +849,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 );
               }
               // the channels saved before the failure show in the calendar
-              if (saved) {
+              if (saved && response.status !== 409) {
                 mutate();
               }
               setLoading(false);

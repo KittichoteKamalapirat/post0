@@ -1,9 +1,57 @@
 import AVFoundation
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import Post0
 
 final class VideoTests: XCTestCase {
+    func testImportsOrderedJPEGAlbumAndKeepsItUntilUploadLeaseEnds() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let drafts = root.appendingPathComponent("Drafts", isDirectory: true)
+        let store = VideoStore(directoryURL: drafts)
+        let urls: [URL] = try [128, 256].map { width in
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: 200, bitsPerComponent: 8,
+                                                 bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            let url = root.appendingPathComponent("\(width).png")
+            let writer = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(writer, try XCTUnwrap(context.makeImage()), nil)
+            XCTAssertTrue(CGImageDestinationFinalize(writer))
+            return url
+        }
+
+        let album = try await store.importPhotos(at: urls)
+        XCTAssertTrue(album.isPhoto)
+        XCTAssertEqual(album.files.map(\.width), [128, 256])
+        for file in album.fileURLs {
+            let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
+            XCTAssertEqual(CGImageSourceGetType(source) as String?, UTType.jpeg.identifier)
+        }
+        let single = try album.replacingPhotoURLs([album.fileURLs[1]])
+        XCTAssertEqual(single.photoCount, 1)
+        XCTAssertEqual(single.pixelWidth, 256)
+        XCTAssertLessThan(single.byteCount, album.byteCount)
+        let restored = try await store.importPhotos(at: single.fileURLs)
+        XCTAssertEqual(try Data(contentsOf: restored.fileURL), try Data(contentsOf: single.fileURL))
+        let lease = try await store.acquireLease(for: single)
+        let discarded = try await store.discard(single)
+        XCTAssertFalse(discarded)
+        let removed = try await store.cleanupAbandoned(keeping: [])
+        XCTAssertEqual(removed, 1)
+        XCTAssertTrue(album.fileURLs.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+        try await store.releaseLease(lease)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: album.fileURL.deletingLastPathComponent().path))
+
+        do {
+            _ = try await store.importPhotos(at: [urls[0], root.appendingPathComponent("missing.jpg")])
+            XCTFail("A partial album must not be imported")
+        } catch VideoImportError.invalidPhoto {}
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: drafts.path).isEmpty)
+    }
+
     func testImportsRealVideo() async throws {
         let fixture = try await VideoFixture()
         defer { fixture.remove() }
@@ -21,14 +69,32 @@ final class VideoTests: XCTestCase {
         XCTAssertEqual(video.pixelHeight, 160)
     }
 
-    func testRejectsOtherFileTypes() async throws {
+    func testConvertsQuickTimeMovieToMP4() async throws {
         let fixture = try await VideoFixture()
         defer { fixture.remove() }
         let store = VideoStore(directoryURL: fixture.drafts)
-        let mov = fixture.root.appendingPathComponent("renamed.mov")
-        try FileManager.default.copyItem(at: fixture.video, to: mov)
-        await assertVideoError(.unsupportedExtension) {
-            try await store.importFile(at: mov)
+        let mov = fixture.root.appendingPathComponent("IMG_0001.MOV")
+        try await VideoFixture.writeVideo(to: mov, fileType: .mov)
+
+        let video = try await store.importFile(at: mov)
+
+        XCTAssertEqual(video.fileURL.pathExtension, "mp4")
+        XCTAssertEqual(video.fileURL.deletingLastPathComponent(), fixture.drafts)
+        XCTAssertEqual(video.pixelWidth, 120)
+        XCTAssertEqual(video.pixelHeight, 160)
+        let header = try XCTUnwrap(FileHandle(forReadingFrom: video.fileURL).read(upToCount: 12))
+        XCTAssertEqual(String(decoding: header[4..<8], as: UTF8.self), "ftyp")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: mov.path))
+    }
+
+    func testRejectsNonVideoFiles() async throws {
+        let fixture = try await VideoFixture()
+        defer { fixture.remove() }
+        let store = VideoStore(directoryURL: fixture.drafts)
+        let text = fixture.root.appendingPathComponent("notes.txt")
+        try Data("not a video".utf8).write(to: text)
+        await assertVideoError(.unsupportedFormat) {
+            try await store.importFile(at: text)
         }
 
         let fake = fixture.root.appendingPathComponent("fake.mp4")
@@ -187,7 +253,7 @@ private func writeTracklessMP4(to url: URL) async throws {
     }
 }
 
-private struct VideoFixture {
+struct VideoFixture {
     let root: URL
     let video: URL
     let drafts: URL
@@ -198,15 +264,15 @@ private struct VideoFixture {
         video = root.appendingPathComponent("source.mp4")
         drafts = root.appendingPathComponent("Drafts", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try await Self.writeMP4(to: video)
+        try await Self.writeVideo(to: video, fileType: .mp4)
     }
 
     func remove() {
         try? FileManager.default.removeItem(at: root)
     }
 
-    private static func writeMP4(to url: URL) async throws {
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+    static func writeVideo(to url: URL, fileType: AVFileType) async throws {
+        let writer = try AVAssetWriter(outputURL: url, fileType: fileType)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: 160,

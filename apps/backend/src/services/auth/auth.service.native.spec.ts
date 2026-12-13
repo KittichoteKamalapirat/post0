@@ -33,6 +33,25 @@ describe('AuthService native authentication', () => {
     return { service, resolver };
   };
 
+  it('keeps a claimed guest workspace separate from an existing active workspace', async () => {
+    const existing = user('returning');
+    const service = new AuthService(
+      {} as any,
+      { getOrgsByUserId: async () => [
+        { id: 'guest', users: [{ disabled: false }], _count: { Integration: 2 } },
+        { id: 'disabled', users: [{ disabled: true }], _count: { Integration: 7 } },
+        { id: 'empty', users: [{ disabled: false }], _count: { Integration: 0 } },
+        { id: 'company', users: [{ disabled: false }], _count: { Integration: 4 } },
+      ] } as any,
+      {} as any, {} as any,
+      { verify: async () => ({}) } as any,
+      { claimGuest: async () => ({ user: existing, created: false, organizationId: 'guest' }) } as any,
+      {} as any
+    );
+    const result = await service.routeNativeAuth({} as any, '127.0.0.1', 'iPhone', 'temporary');
+    expect(result.organizationId).toBe('company');
+  });
+
   it('returns the literal user bound to a known subject without email evidence', async () => {
     const existingUser = user('same-user-id');
     const identity = {
