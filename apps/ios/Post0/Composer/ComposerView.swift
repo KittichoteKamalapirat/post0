@@ -141,6 +141,9 @@ struct ComposerView: View {
             if let media = model.video {
                 MediaPreview(media: media)
                 if media.isPhoto && model.canEditMedia {
+                    Text("\(media.fileURLs.count) of \(LocalMedia.maxPhotos) photos")
+                        .font(.subheadline.weight(.medium))
+                        .accessibilityIdentifier("photoCount")
                     carousel(media)
                 } else if !media.isPhoto {
                     HStack(spacing: 10) {
@@ -186,6 +189,12 @@ struct ComposerView: View {
                     .accessibilityIdentifier("choosePhotosButton")
                 }
                 .buttonStyle(.plain)
+                if let message = model.mediaError {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Post0Design.failure)
+                        .accessibilityIdentifier("mediaImportError")
+                }
                 if empty && !model.form.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("Save text as a draft or finish it on the web. Add media to publish here.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -204,12 +213,8 @@ struct ComposerView: View {
                     .foregroundStyle(Post0Design.ink)
                     .background(Post0Design.quietFill, in: Circle())
                 Text(title).font(.headline)
-                Text(symbol == "video" ? "MP4 or MOV · 200 MB" : "Up to \(LocalMedia.maxPhotos) · 10 MB each")
-                    .multilineTextAlignment(.center)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
-            .padding(.vertical, 16)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .editorCard()
             .contentShape(Rectangle())

@@ -28,10 +28,10 @@ enum VideoImportError: LocalizedError, Equatable {
         case .photoTooLarge(let slide): "Photo \(slide) is over 10 MB. Choose a smaller copy."
         case .invalidPhoto: "A photo could not be imported. Choose a different photo."
         case .missingFile: "Your media is no longer available. Please select it again."
-        case .unsupportedFormat: "This video format is not supported. Choose a different video."
+        case .unsupportedFormat: "Choose an MP4 or MOV video."
         case .invalidMP4Container: "This file is not a valid MP4 video."
         case .emptyFile: "The selected video is empty."
-        case .exceedsMVPSizeLimit(let maximumBytes): "Choose a video under \(ByteCountFormatter.string(fromByteCount: maximumBytes, countStyle: .binary))."
+        case .exceedsMVPSizeLimit(let maximumBytes): "Choose a video no larger than \(ByteCountFormatter.string(fromByteCount: maximumBytes, countStyle: .binary))."
         case .missingVideoTrack: "This file does not contain a video track."
         case .invalidDuration: "The video's duration could not be read."
         case .invalidDimensions: "The video's dimensions could not be read."
@@ -43,11 +43,18 @@ enum VideoImportError: LocalizedError, Equatable {
 }
 
 struct VideoImportPolicy: Sendable {
-    static let defaultMVPMaximumBytes: Int64 = 200 * 1_024 * 1_024
+    static let defaultMaximumBytes: Int64 = 1_024 * 1_024 * 1_024
+
+    func validate(byteCount: Int64) throws {
+        guard byteCount > 0 else { throw VideoImportError.emptyFile }
+        guard byteCount <= maximumBytes else {
+            throw VideoImportError.exceedsMVPSizeLimit(maximumBytes: maximumBytes)
+        }
+    }
 
     let maximumBytes: Int64
 
-    init(maximumBytes: Int64 = Self.defaultMVPMaximumBytes) {
+    init(maximumBytes: Int64 = Self.defaultMaximumBytes) {
         precondition(maximumBytes > 0)
         self.maximumBytes = maximumBytes
     }
@@ -67,15 +74,13 @@ struct PickedVideoFile: Transferable {
         FileRepresentation(importedContentType: .movie) { received in
             let stagingDirectory = VideoStoragePaths.draftsDirectory
                 .appendingPathComponent("Incoming", isDirectory: true)
-            let maximumBytes = VideoImportPolicy.defaultMVPMaximumBytes
+            let policy = VideoImportPolicy()
             do {
                 guard let sourceSize = try received.file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                       sourceSize > 0 else {
                     throw VideoImportError.emptyFile
                 }
-                guard Int64(sourceSize) <= maximumBytes else {
-                    throw VideoImportError.exceedsMVPSizeLimit(maximumBytes: maximumBytes)
-                }
+                try policy.validate(byteCount: Int64(sourceSize))
                 try FileManager.default.createDirectory(
                     at: stagingDirectory,
                     withIntermediateDirectories: true
@@ -96,9 +101,7 @@ struct PickedVideoFile: Transferable {
                     var copied: Int64 = 0
                     while let chunk = try input.read(upToCount: 256 * 1_024), !chunk.isEmpty {
                         copied += Int64(chunk.count)
-                        guard copied <= maximumBytes else {
-                            throw VideoImportError.exceedsMVPSizeLimit(maximumBytes: maximumBytes)
-                        }
+                        try policy.validate(byteCount: copied)
                         try output.write(contentsOf: chunk)
                     }
                     guard copied == Int64(sourceSize) else { throw VideoImportError.fileOperationFailed }
@@ -434,10 +437,7 @@ actor VideoStore {
             throw VideoImportError.missingFile
         }
         let count = Int64(size)
-        guard count > 0 else { throw VideoImportError.emptyFile }
-        guard count <= policy.maximumBytes else {
-            throw VideoImportError.exceedsMVPSizeLimit(maximumBytes: policy.maximumBytes)
-        }
+        try policy.validate(byteCount: count)
         return count
     }
 
