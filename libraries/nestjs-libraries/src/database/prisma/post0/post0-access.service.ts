@@ -77,12 +77,24 @@ export class Post0AccessService {
   }
 
   async revenueCatPlan(organizationId: string): Promise<'stripe' | 'apple' | 'free'> {
+    const environment = process.env.POST0_REVENUECAT_ENVIRONMENT || 'production';
+    const plan = await this.lookupPlan(organizationId, environment);
+    // Only an explicitly configured test workspace may use App Store sandbox
+    // purchases on the live API. A real subscription always takes precedence.
+    if (plan !== 'free' || environment !== 'production' || !organizationId ||
+        organizationId !== process.env.POST0_APPLE_SANDBOX_WORKSPACE_ID?.trim()) {
+      return plan;
+    }
+    const sandbox = await this.lookupPlan(organizationId, 'sandbox');
+    return sandbox === 'apple' ? 'apple' : 'free';
+  }
+
+  private async lookupPlan(organizationId: string, environment: string): Promise<'stripe' | 'apple' | 'free'> {
     const customer = encodeURIComponent('workspace:' + organizationId);
     this.assertEnabled();
     const key = process.env.POST0_REVENUECAT_SECRET_KEY;
     const project = process.env.POST0_REVENUECAT_PROJECT_ID;
     const entitlement = process.env.POST0_REVENUECAT_ENTITLEMENT_ID;
-    const environment = process.env.POST0_REVENUECAT_ENVIRONMENT || 'production';
     if (!key || !project || !entitlement || !['production', 'sandbox'].includes(environment)) {
       throw new ServiceUnavailableException('Post0 subscription verification is not configured.');
     }

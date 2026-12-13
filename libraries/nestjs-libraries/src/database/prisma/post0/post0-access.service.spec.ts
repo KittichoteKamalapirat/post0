@@ -39,6 +39,26 @@ describe('Post0AccessService', () => {
     expect(options.headers.Authorization).toBe('Bearer test-secret');
   });
 
+  it.each([
+    ['demo', 'app_store', 'apple', 2],
+    ['demo', 'rc_billing', 'free', 2],
+    ['demo-other', 'app_store', 'free', 1],
+  ])('limits sandbox fallback to the configured workspace and Apple (%s, %s)', async (id, store, expected, calls) => {
+    process.env.POST0_REVENUECAT_ENVIRONMENT = 'production';
+    process.env.POST0_APPLE_SANDBOX_WORKSPACE_ID = 'demo';
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{
+        store, gives_access: true, current_period_ends_at: Date.now() + 86400000,
+        entitlements: { items: [{ id: 'entl_pro' }] },
+      }] }) });
+    expect(await service.workspacePlan(String(id))).toBe(expected);
+    expect(global.fetch).toHaveBeenCalledTimes(Number(calls));
+    const requests = (global.fetch as jest.Mock).mock.calls;
+    expect(requests[0][0]).toContain('environment=production');
+    if (calls === 2) expect(requests[1][0]).toContain('environment=sandbox');
+  });
+
   it('limits a direct Stripe grant to its workspace', async () => {
     getSubscriptionByOrganizationId.mockImplementation(async id => id === 'paid' ? { provider: 'stripe' } : null);
     global.fetch = jest.fn().mockResolvedValue({ status: 404, ok: false });
