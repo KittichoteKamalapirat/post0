@@ -37,12 +37,4 @@ export const LinkedinContinue = withContinueProvider<
   getSelectionValue: (item) => ({ id: item.id, pageId: item.pageId }),
   transformSaveData: (selection) => ({ page: selection.id }),
   isSelected: (item, selection) => selection?.id === item.id,
-  renderItem: (item) => (
-    <>
-      <div>
-        <img className="w-full" src={item.picture} alt="profile" />
-      </div>
-      <div>{item.name}</div>
-    </>
-  ),
 });

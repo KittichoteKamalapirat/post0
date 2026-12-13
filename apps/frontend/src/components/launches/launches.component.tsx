@@ -11,7 +11,7 @@ import {
   CalendarWeekProvider,
   useCalendar,
 } from '@post0/frontend/components/launches/calendar.context';
-import { CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
+import { CalendarLists, CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
 import { Filters } from '@post0/frontend/components/launches/filters';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import clsx from 'clsx';
@@ -29,6 +29,7 @@ import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
 import { HeaderNewPost } from '@post0/frontend/components/launches/new.post';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useChannelOrder } from './helpers/use.channel.order';
 import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
 import { Onboarding } from '@post0/frontend/components/onboarding/onboarding';
 import { TikTokProfilePopover } from './tiktok-profile-popover';
@@ -155,6 +156,7 @@ const EditPencil = () => {
 
 export const MenuGroupComponent: FC<
   MenuComponentInterface & {
+    channelOrder: ReturnType<typeof useChannelOrder>;
     changeItemGroup: (id: string, group: string) => void;
     group: {
       id: string;
@@ -184,6 +186,44 @@ export const MenuGroupComponent: FC<
   const [isOpen, setIsOpen] = useState(
     !!+(localStorage.getItem(group.name + '_isOpen') || '1')
   );
+  const user = useUser();
+  const orderKey = JSON.stringify(['channel-order', user?.id, user?.orgId, group.id]);
+  const [cached, setCached] = useState<string[]>(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem(orderKey) || '[]');
+      return Array.isArray(ids) ? ids : [];
+    } catch {
+      return [];
+    }
+  });
+  const [pending, setPending] = useState<string[]>();
+  const [announcement, announce] = useState('');
+  const order = pending || (props.channelOrder.ids?.length ? props.channelOrder.ids : cached);
+  const ranks = new Map(order.map((id, index) => [id, index]));
+  const rows = [...group.values].sort(
+    (a, b) => (ranks.get(a.id) ?? order.length) - (ranks.get(b.id) ?? order.length)
+  );
+  const move = (id: string, target: number) => {
+    const ids = rows.map((row) => row.id);
+    const from = ids.indexOf(id);
+    if (from < 0 || target < 0 || target >= ids.length || from === target) return;
+    ids.splice(from, 1);
+    ids.splice(target, 0, id);
+    setPending(ids);
+    announce(rows[from].name + ' · ' + (target + 1) + ' / ' + ids.length);
+    props.channelOrder.save(ids).then(() => {
+      setCached(ids);
+      try {
+        localStorage.setItem(orderKey, JSON.stringify(ids));
+      } catch {
+        // The server already saved the order. Browser storage is optional.
+      }
+    }).catch(() => {
+      toaster.show(t('order_not_saved', 'Channel order could not be saved.'), 'warning');
+    }).finally(() => {
+      setPending(current => current === ids ? undefined : current);
+    });
+  };
   const editGroupName = useCallback(
     async (e: any) => {
       e.stopPropagation();
@@ -225,12 +265,14 @@ export const MenuGroupComponent: FC<
       },
       monitor
     ) => {
-      changeItemGroup(item.id, group.id);
+      if (!monitor.didDrop() && !group.values.some((row) => row.id === item.id)) {
+        changeItemGroup(item.id, group.id);
+      }
     },
     collect: (monitor) => ({
       isOver: !!monitor.isOver(),
     }),
-  }));
+  }), [group, changeItemGroup]);
   return (
     <div
       className={clsx(
@@ -256,9 +298,13 @@ export const MenuGroupComponent: FC<
         </div>
       )}
       <div className={clsx('flex flex-col gap-[2px]', !isOpen && 'hidden')}>
-        {group.values.map((integration) => (
+        <span className="sr-only" role="status">{announcement}</span>
+        {rows.map((integration, index) => (
           <MenuComponent
             key={integration.id}
+            index={index}
+            move={move}
+            groupId={group.id}
             integration={integration}
             mutate={mutate}
             continueIntegration={continueIntegration}
@@ -273,6 +319,9 @@ export const MenuGroupComponent: FC<
 };
 export const MenuComponent: FC<
   MenuComponentInterface & {
+    index: number;
+    groupId: string;
+    move: (id: string, index: number) => void;
     integration: Integration & {
       identifier: string;
       changeProfilePicture: boolean;
@@ -292,14 +341,27 @@ export const MenuComponent: FC<
   } = props;
   const user = useUser();
   const t = useT();
-  const { channelCounts, selectedChannels, setSelectedChannels, display } =
+  const { selectedChannels, setSelectedChannels } =
     useCalendar();
+  const { index, groupId, move } = props;
   const [, drag, dragPreview] = useDrag(() => ({
     type: 'menu',
-    item: {
-      id: integration.id,
+    item: { id: integration.id, groupId, index },
+  }), [integration.id, groupId, index]);
+  const [{ edge }, dropRow] = useDrop(() => ({
+    accept: 'menu',
+    canDrop: (item: { id: string; groupId: string; index: number }) =>
+      item.groupId === groupId && item.id !== integration.id,
+    drop: (item) => {
+      move(item.id, index);
+      return {};
     },
-  }));
+    collect: (monitor) => ({
+      edge: monitor.isOver() && monitor.canDrop()
+        ? monitor.getItem().index < index ? 'bottom' : 'top'
+        : null,
+    }),
+  }), [groupId, integration.id, move, index]);
   const needsFix = integration.inBetweenSteps || integration.refreshNeeded;
   const active =
     selectedChannels?.length === 1 && selectedChannels[0] === integration.id;
@@ -310,28 +372,30 @@ export const MenuComponent: FC<
       : continueIntegration(integration)
     : () => setSelectedChannels(active ? null : [integration.id]);
 
-  // the account's handle, when the platform gives one that isn't the name
-  const handle = integration.display?.replace(/^@/, '');
-  const showHandle =
-    !!handle && handle.toLowerCase() !== integration.name.toLowerCase();
-  const count = channelCounts[integration.id] || 0;
+  const handle = integration.display?.trim().replace(/^@+/, '');
 
   return (
     <div
-      // @ts-ignore
-      ref={dragPreview}
+      ref={(node) => { dropRow(dragPreview(node)); }}
+      style={edge ? { boxShadow: 'inset 0 ' + (edge === 'top' ? 2 : -2) + 'px currentColor' } : undefined}
       className={clsx(
-        'group/profile relative min-h-[44px] flex items-center gap-[10px] ps-[8px] pe-[6px] py-[5px] rounded-[8px] text-[14px] transition-colors',
+        'group/profile relative min-h-[60px] flex items-center gap-[10px] ps-[8px] pe-[6px] py-[5px] rounded-[8px] text-[14px] transition-colors',
         active ? 'bg-post0-fill-strong font-[600]' : 'hover:bg-post0-hover'
       )}
     >
       <div
         // @ts-ignore
         ref={drag}
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
         onClick={choose}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
+          if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            e.preventDefault();
+            move(integration.id, index + (e.key === 'ArrowUp' ? -1 : 1));
+            return;
+          }
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             choose();
@@ -348,6 +412,7 @@ export const MenuComponent: FC<
                 : t('continue_setup', 'Finish setting up this channel'),
             }
           : integration.disabled &&
+            !user?.unlimitedChannels &&
             totalNonDisabledChannels === user?.totalChannels
           ? {
               'data-tooltip-id': 'tooltip',
@@ -358,33 +423,20 @@ export const MenuComponent: FC<
             }
           : {})}
         className={clsx(
-          'flex-1 min-w-0 h-full flex items-center gap-[14px] cursor-pointer rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink'
+          'flex-1 min-w-0 h-full flex items-center gap-[10px] cursor-grab active:cursor-grabbing rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink'
         )}
       >
-        <span className="relative shrink-0">
+        <span className="relative shrink-0 pointer-events-none">
           <ImageWithFallback
             fallbackSrc="/no-picture.jpg"
             src={integration.picture || '/no-picture.jpg'}
             className={clsx(
-              'rounded-full w-[52px] h-[52px] object-cover',
+              'rounded-full w-[40px] h-[40px] object-cover',
               integration.disabled && 'opacity-50'
             )}
             alt={integration.name}
-            width={52}
-            height={52}
-          />
-          {/* the ring takes the row's colour so the badge reads as cut out;
-              a paused channel fades its avatar and name, never the badge */}
-          <PlatformIcon
-            identifier={integration.identifier}
-            size={20}
-            className="absolute -bottom-[4px] -end-[8px]"
-            tileClassName={clsx(
-              'rounded-[6px] ring-2 transition-colors',
-              active
-                ? 'ring-post0-fill-strong'
-                : 'ring-post0-canvas group-hover/profile:ring-post0-hover'
-            )}
+            width={40}
+            height={40}
           />
           {needsFix && (
             <span className="absolute -top-[3px] -end-[3px] w-[13px] h-[13px] rounded-full bg-post0-accent text-white text-[9px] font-[700] flex items-center justify-center">
@@ -398,29 +450,21 @@ export const MenuComponent: FC<
             integration.disabled && 'opacity-50'
           )}
         >
-          <span className="truncate">{integration.name}</span>
-          {showHandle && (
-            <span className="truncate text-[12px] font-[400] text-post0-muted">
+          <span className="truncate font-[600]" title={integration.name}>{integration.name}</span>
+          {handle && (
+            <span title={'@' + handle} className="truncate text-[12px] mt-[3px] font-[400] text-post0-muted">
               @{handle}
             </span>
           )}
         </span>
-      </div>
-      {/* posts on the calendar range in view; the list view loads pages, not a range */}
-      {display !== 'list' && count > 0 && (
-        <span
-          data-tooltip-id="tooltip"
-          data-tooltip-content={t(
-            'channel_posts_in_view',
-            '{{count}} posts in this calendar view',
-            { count }
-          )}
-          className="text-[12px] text-post0-muted tabular-nums group-hover/profile:invisible"
-        >
-          {count}
+        <span className="pointer-events-none grid w-[32px] shrink-0 place-items-center">
+          <PlatformIcon identifier={integration.identifier} size={29} />
         </span>
-      )}
-      <div className="absolute end-[4px] top-0 h-full flex items-center gap-[2px] opacity-0 group-hover/profile:opacity-100 focus-within:opacity-100 [&_svg]:w-[18px] [&_svg]:h-[18px]">
+      </div>
+      <div className={clsx(
+        'absolute end-[42px] top-0 h-full flex items-center gap-[2px] opacity-0 pointer-events-none group-hover/profile:pointer-events-auto group-hover/profile:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_svg]:w-[18px] [&_svg]:h-[18px]',
+        active ? 'bg-post0-fill-strong' : 'bg-post0-hover'
+      )}>
         {integration.identifier === 'tiktok' && !integration.refreshNeeded && (
           <TikTokProfilePopover
             id={integration.id}
@@ -437,8 +481,8 @@ export const MenuComponent: FC<
           onChange={update}
           id={integration.id}
           canEnable={
-            user?.totalChannels! > totalNonDisabledChannels &&
-            integration.disabled
+            integration.disabled &&
+            (user?.unlimitedChannels || (user?.totalChannels || 0) > totalNonDisabledChannels)
           }
           canDisable={!integration.disabled}
         />
@@ -496,6 +540,8 @@ export const useRefreshChannel = () => {
 };
 
 export const LaunchesComponent = () => {
+  const channelOrder = useChannelOrder();
+  const user = useUser();
   const fetch = useFetch();
   const router = useRouter();
   const search = useSearchParams();
@@ -645,8 +691,9 @@ export const LaunchesComponent = () => {
         <CalendarNav update={() => update(true)}>
           {menuIntegrations.map((menu) => (
             <MenuGroupComponent
+              channelOrder={channelOrder}
               changeItemGroup={changeItemGroup}
-              key={menu.name}
+              key={JSON.stringify([user?.id, user?.orgId, menu.id])}
               group={menu}
               mutate={mutate}
               continueIntegration={continueIntegration}
@@ -671,6 +718,7 @@ export const LaunchesComponent = () => {
           ) : (
             <>
               <HeaderNewPost />
+              <CalendarLists />
               <Filters />
               <div className="flex-1 flex min-w-0">
                 <Calendar />

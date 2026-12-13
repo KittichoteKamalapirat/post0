@@ -41,7 +41,7 @@ describe('PostsService Post0 free quota', () => {
           ).size
       ),
     };
-    const access = new Post0AccessService(batches as any);
+    const access = new Post0AccessService(batches as any, {} as any);
     const pro = jest
       .spyOn(access, 'hasActivePro')
       .mockImplementation(hasActivePro);
@@ -51,11 +51,13 @@ describe('PostsService Post0 free quota', () => {
       _integrationManager: { getSocialIntegration: () => ({}) },
       _postRepository: {
         getBatchIds: async () => [],
+        saveTogether: (write: () => unknown) => write(),
         getPostById: async (id: string) => {
           const row = saved.find((item) => item.id === id);
           return (
             row && {
               id: row.id,
+              image: JSON.stringify([{ path: 'clip.mp4' }]),
               batchId: row.post0 ? null : row.batchId,
               post0BatchId: row.post0 ? row.batchId : null,
               creationMethod: row.post0 ? 'POST0' : 'WEB',
@@ -94,7 +96,8 @@ describe('PostsService Post0 free quota', () => {
     const save = (
       type: 'now' | 'schedule' | 'draft',
       channels = 1,
-      date = '2026-12-20T10:00:00'
+      date = '2026-12-20T10:00:00',
+      image = [{ path: 'clip.mp4' }]
     ) =>
       service.createPost(
         'org-1',
@@ -106,7 +109,7 @@ describe('PostsService Post0 free quota', () => {
           posts: Array.from({ length: channels }, (_, index) => ({
             integration: { id: `channel-${index}` },
             settings: { __type: 'tiktok' },
-            value: [{ content: 'Hello', image: [] }],
+            value: [{ content: 'Hello', image }],
           })),
         } as any,
         'WEB',
@@ -146,7 +149,15 @@ describe('PostsService Post0 free quota', () => {
 
     expect(status(await save('now').catch((e) => e))).toBe(402);
     expect(status(await save('schedule').catch((e) => e))).toBe(402);
-    expect(pro).toHaveBeenCalledWith('user-1');
+    expect(pro).toHaveBeenCalledWith('org-1');
+  });
+
+  it('allows photos and text when all monthly video slots are used', async () => {
+    const { save, pro } = setup();
+    for (let i = 0; i < 5; i++) await save('now');
+    await expect(save('now', 1, undefined, [{ path: 'photo.jpg' }])).resolves.toHaveLength(1);
+    await expect(save('now', 1, undefined, [])).resolves.toHaveLength(1);
+    expect(pro).not.toHaveBeenCalled();
   });
 
   it('does not count drafts', async () => {
@@ -162,13 +173,13 @@ describe('PostsService Post0 free quota', () => {
     await expect(save('schedule', 1, '2027-01-01T00:00:00')).resolves.toHaveLength(1);
   });
 
-  it('lets the payer with Pro post past the quota', async () => {
+  it('lets another member of a Pro workspace post past the quota', async () => {
     const { save, pro } = setup({
       account: { payerUserId: 'payer-1' },
-      hasActivePro: async (userId) => userId === 'payer-1',
+      hasActivePro: async (orgId) => orgId === 'org-1',
     });
     for (let i = 0; i < 8; i++) await save('now');
-    expect(pro).toHaveBeenCalledWith('payer-1');
+    expect(pro).toHaveBeenCalledWith('org-1');
   });
 
   it('only needs RevenueCat once the quota is used', async () => {
@@ -236,13 +247,13 @@ describe('PostsService Post0 free quota', () => {
 
     const other = post0Batch('2027-01-05T10:00:00');
     expect(status(await move(other, '2026-12-22T10:00:00').catch((e) => e))).toBe(402);
-    expect(pro).toHaveBeenCalledWith('payer-1');
+    expect(pro).toHaveBeenCalledWith('org-1');
   });
 
-  it('lets the Post0 payer with Pro move a batch into a full month', async () => {
+  it('lets any member of a Pro workspace move a batch into a full month', async () => {
     const { save, post0Batch, move } = setup({
       account: { payerUserId: 'payer-1' },
-      hasActivePro: async (userId) => userId === 'payer-1',
+      hasActivePro: async (orgId) => orgId === 'org-1',
     });
     const batch = post0Batch('2027-01-05T10:00:00');
     for (let i = 0; i < 5; i++) await save('schedule');

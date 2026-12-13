@@ -1,3 +1,4 @@
+import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { Injectable } from '@nestjs/common';
 import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { SubscriptionRepository } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.repository';
@@ -98,22 +99,13 @@ export class SubscriptionService {
     );
   }
 
-  async modifySubscriptionByOrg(
+  private async applyChannelLimit(
     organizationId: string,
     totalChannels: number,
-    billing: 'FREE' | 'STANDARD' | 'TEAM' | 'PRO' | 'ULTIMATE'
+    previousLimit: number,
+    paid: boolean
   ) {
-    if (!organizationId) {
-      return false;
-    }
-
-    const getCurrentSubscription =
-      (await this._subscriptionRepository.getSubscriptionByOrgId(
-        organizationId
-      ))!;
-
-    const from = pricing[getCurrentSubscription?.subscriptionTier || 'FREE'];
-    const to = pricing[billing];
+    if (hasUnlimitedChannels()) return;
 
     const allChannels = await this._integrationService.getIntegrationsList(
       organizationId
@@ -132,10 +124,10 @@ export class SubscriptionService {
     // enabling or same-plan updates would risk enabling channels the user
     // disabled on purpose)
     if (
-      billing !== 'FREE' &&
+      paid &&
       currentTotalChannels.length < allChannels.length &&
       allChannels.length <= totalChannels &&
-      totalChannels > (getCurrentSubscription?.totalChannels || 0)
+      totalChannels > previousLimit
     ) {
       try {
         await this._integrationService.enableAllIntegrations(organizationId);
@@ -146,6 +138,31 @@ export class SubscriptionService {
         );
       }
     }
+  }
+
+  async modifySubscriptionByOrg(
+    organizationId: string,
+    totalChannels: number,
+    billing: 'FREE' | 'STANDARD' | 'TEAM' | 'PRO' | 'ULTIMATE'
+  ) {
+    if (!organizationId) {
+      return false;
+    }
+
+    const getCurrentSubscription =
+      (await this._subscriptionRepository.getSubscriptionByOrgId(
+        organizationId
+      ))!;
+
+    const from = pricing[getCurrentSubscription?.subscriptionTier || 'FREE'];
+    const to = pricing[billing];
+
+    await this.applyChannelLimit(
+      organizationId,
+      totalChannels,
+      getCurrentSubscription?.totalChannels || 0,
+      billing !== 'FREE'
+    );
 
     if (from.team_members && !to.team_members) {
       await this._organizationService.disableOrEnableNonSuperAdminUsers(
@@ -197,39 +214,12 @@ export class SubscriptionService {
     const from = pricing[getCurrentSubscription?.subscriptionTier || 'FREE'];
     const to = pricing[billing];
 
-    const allChannels = await this._integrationService.getIntegrationsList(
-      getOrgByCustomerId?.id!
+    await this.applyChannelLimit(
+      getOrgByCustomerId.id,
+      totalChannels,
+      getCurrentSubscription?.totalChannels || 0,
+      billing !== 'FREE'
     );
-    const currentTotalChannels = allChannels.filter((f) => !f.disabled);
-
-    if (currentTotalChannels.length > totalChannels) {
-      await this._integrationService.disableIntegrations(
-        getOrgByCustomerId?.id!,
-        currentTotalChannels.length - totalChannels
-      );
-    }
-
-    // channels are auto-disabled when a subscription lapses; once the new plan
-    // can hold all of them and the limit grew, enable everything back (partial
-    // enabling or same-plan updates would risk enabling channels the user
-    // disabled on purpose)
-    if (
-      billing !== 'FREE' &&
-      currentTotalChannels.length < allChannels.length &&
-      allChannels.length <= totalChannels &&
-      totalChannels > (getCurrentSubscription?.totalChannels || 0)
-    ) {
-      try {
-        await this._integrationService.enableAllIntegrations(
-          getOrgByCustomerId?.id!
-        );
-      } catch (err) {
-        console.error(
-          'Error enabling channels after subscription change:',
-          err
-        );
-      }
-    }
 
     if (from.team_members && !to.team_members) {
       await this._organizationService.disableOrEnableNonSuperAdminUsers(

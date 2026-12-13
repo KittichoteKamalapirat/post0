@@ -1,3 +1,4 @@
+import { POST0_PLATFORM_IDENTIFIERS } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { PrismaRepository } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
@@ -276,7 +277,7 @@ export class OrganizationRepository {
     });
   }
 
-  async getOrgsByUserId(userId: string) {
+  async getOrgsByUserId(userId: string, countChannels = false) {
     return this._organization.model.organization.findMany({
       where: {
         deletedAt: null,
@@ -287,6 +288,16 @@ export class OrganizationRepository {
         },
       },
       include: {
+        _count: countChannels ? {
+          select: {
+            Integration: { where: {
+              deletedAt: null,
+              disabled: false,
+              inBetweenSteps: false,
+              providerIdentifier: { in: POST0_PLATFORM_IDENTIFIERS.filter(id => id !== 'pinterest') },
+            } },
+          },
+        } : false,
         users: {
           where: {
             userId,

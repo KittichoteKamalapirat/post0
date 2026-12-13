@@ -601,7 +601,7 @@ const CalendarSummary: FC = () => {
           onClick={showNext}
           className="min-w-0 mobile:w-full flex items-center gap-[10px] px-[14px] py-[9px] rounded-[14px] bg-white border border-post0-line text-start hover:bg-post0-hover"
         >
-          <span className="w-[8px] h-[8px] shrink-0 rounded-full bg-post0-green shadow-[0_0_0_3px_rgba(47,138,91,0.18)]" />
+          <span className="w-[8px] h-[8px] shrink-0 rounded-full bg-post0-green shadow-[0_0_0_3px_rgba(0,188,125,0.18)]" />
           <span className="min-w-0">
             <b className="block text-[14px] font-[600]">
               {t('next_post_in', 'Next post in')} {countdown(nextDate.diff(now))}

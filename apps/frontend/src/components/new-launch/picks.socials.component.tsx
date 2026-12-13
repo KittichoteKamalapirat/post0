@@ -14,7 +14,7 @@ export const PlatformBadge: FC<{ integration: Integrations }> = ({ integration }
       identifier={integration.identifier}
       size={20}
       className="absolute z-10 -bottom-[4px] -end-[8px]"
-      tileClassName="rounded-[6px] border border-fifth"
+      tileClassName="border border-fifth"
     />
   );
 };

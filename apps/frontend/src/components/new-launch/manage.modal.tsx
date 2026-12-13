@@ -51,10 +51,11 @@ import {
   WhenStep,
 } from '@post0/frontend/components/new-launch/composer.steps';
 import {
+  ActionStatus,
   ComposerRail,
-  leftCount,
   usePreflight,
 } from '@post0/frontend/components/new-launch/composer.rail';
+import { editorSnapshot, postVersion } from './edit-session';
 import { PostStart } from '@post0/frontend/components/new-launch/post.start';
 
 export const ManageModal: FC<AddEditModalProps> = (props) => {
@@ -216,12 +217,28 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     }
   }, []);
 
+  // Capture the defaults after restoring the last used channels.
+  const initial = useRef('');
+  useEffect(() => {
+    initial.current = editorSnapshot(useLaunchStore.getState());
+  }, []);
+
   const askClose = useCallback(async () => {
     if (!activateExitButton || dummy) {
       return;
     }
 
+    const state = useLaunchStore.getState();
+    const dirty =
+      addEditSets ||
+      postNow ||
+      editorSnapshot(state) !== initial.current ||
+      state.selectedIntegrations.some(
+        ({ integration }) => state.channelState[integration.id]?.dirty
+      );
+
     if (
+      !dirty ||
       await deleteDialog(
         t('discard_changes_text', "Anything you haven't saved will be lost."),
         t('discard', 'Discard'),
@@ -236,7 +253,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       }
       modal.closeAll();
     }
-  }, [activateExitButton, dummy]);
+  }, [activateExitButton, dummy, existingData.integration, addEditSets, postNow, customClose, modal, t]);
 
   const deletePost = useCallback(async () => {
     setLoading(true);
@@ -295,14 +312,15 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         return;
       }
 
-      await Promise.all(
-        groups.map((group) =>
-          fetch(`/posts/${group}`, {
-            method: 'DELETE',
-          })
-        )
+      const results = await Promise.allSettled(
+        groups.map((group) => fetch(`/posts/${group}`, { method: 'DELETE' }))
       );
       mutate();
+      if (results.some((result) => result.status === 'rejected' || !result.value.ok)) {
+        toaster.show(t('post_delete_partial', 'Some channels could not be deleted. Check the calendar before trying again.'), 'warning');
+        setLoading(false);
+        return;
+      }
       modal.closeAll();
       return;
     }
@@ -322,10 +340,15 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       setLoading(false);
       return;
     }
-    await fetch(`/posts/${existingData.group}`, {
+    const response = await fetch(`/posts/${existingData.group}`, {
       method: 'DELETE',
-    });
+    }).catch(() => null);
     mutate();
+    if (!response?.ok) {
+      toaster.show(t('post_delete_failed', 'Could not delete the post. Check the calendar and try again.'), 'warning');
+      setLoading(false);
+      return;
+    }
     modal.closeAll();
     return;
   }, [existingData, mutate, modal, current, integrations]);
@@ -590,6 +613,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         settings: { ...(post.settings || {}) },
         value: post.values.map((value: any) => ({
           ...(value.id ? { id: value.id } : {}),
+          ...postVersion(existingPosts, post.id, value.id, republish),
           content: value.content,
           delay: value.delay || 0,
           image:
@@ -809,7 +833,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             });
 
             if (!response.ok) {
-              if (response.status !== 402) {
+              if (response.status === 409) {
+                toaster.show(
+                  t('post_version_conflict', 'This post changed on another device. Copy your edits and reopen the post to see the latest version.'),
+                  'warning'
+                );
+                mutate();
+              } else if (response.status !== 402) {
                 const { message } = await response.json().catch(() => ({}));
                 toaster.show(
                   typeof message === 'string'
@@ -819,7 +849,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 );
               }
               // the channels saved before the failure show in the calendar
-              if (saved) {
+              if (saved && response.status !== 409) {
                 mutate();
               }
               setLoading(false);
@@ -867,7 +897,6 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   );
 
   const checks = usePreflight();
-  const left = leftCount(checks);
 
   const title = dummy
     ? t('create_output', 'Create output')
@@ -929,7 +958,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         />
         <div className="flex-1" />
         {started && (
-          <div className="shrink-0 flex items-center gap-[8px] whitespace-nowrap mobile:gap-[4px]">
+          <div className="shrink-0 flex items-center gap-[4px] whitespace-nowrap">
             {/* the floating assistant button is hidden on phones */}
             <button
               type="button"
@@ -940,26 +969,6 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               <SparkleIcon size={20} />
             </button>
             {existingData?.integration && (
-              <button
-                type="button"
-                onClick={deletePost}
-                disabled={loading}
-                className="h-[36px] px-[12px] text-[13px] font-[600] text-post0-accent mobile:hidden"
-              >
-                {t('delete', 'Delete')}
-              </button>
-            )}
-            {!addEditSets && !dummy && (
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={schedule('draft')}
-                className="h-[36px] px-[16px] rounded-full bg-white border border-post0-line text-[13px] font-[600] disabled:opacity-50 disabled:cursor-not-allowed mobile:hidden"
-              >
-                {t('save_draft', 'Save draft')}
-              </button>
-            )}
-            {((!addEditSets && !dummy) || existingData?.integration) && (
               <div ref={menuRef} className="relative hidden mobile:block">
                 <button
                   type="button"
@@ -972,73 +981,21 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                 </button>
                 {menuOpen && (
                   <div className="absolute end-0 top-[44px] z-[460] w-[200px] p-[6px] rounded-[12px] bg-white border border-post0-line shadow-[0_8px_28px_rgba(36,43,46,0.14)] flex flex-col">
-                    {!addEditSets && !dummy && (
-                      <button
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          schedule('draft')();
-                        }}
-                        className="h-[44px] px-[12px] rounded-[8px] text-start text-[14px] font-[500] hover:bg-post0-hover disabled:opacity-50"
-                      >
-                        {t('save_draft', 'Save draft')}
-                      </button>
-                    )}
-                    {existingData?.integration && (
-                      <button
-                        type="button"
-                        disabled={loading}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          deletePost();
-                        }}
-                        className="h-[44px] px-[12px] rounded-[8px] text-start text-[14px] font-[500] text-post0-accent hover:bg-post0-hover disabled:opacity-50"
-                      >
-                        {t('delete', 'Delete')}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        deletePost();
+                      }}
+                      className="h-[44px] px-[12px] rounded-[8px] text-start text-[14px] font-[500] text-post0-accent hover:bg-post0-hover disabled:opacity-50"
+                    >
+                      {t('delete', 'Delete')}
+                    </button>
                   </div>
                 )}
               </div>
             )}
-            <button
-              type="button"
-              disabled={
-                primary.type === 'draft' ? disabled : publishingDisabled
-              }
-              title={publishingBlockReason || undefined}
-              onClick={runPrimary}
-              className="relative h-[36px] px-[16px] rounded-full bg-black text-white text-[13px] font-[600] flex items-center gap-[8px] disabled:opacity-60 disabled:cursor-not-allowed mobile:h-[34px] mobile:px-[14px] mobile:text-[13px]"
-            >
-              {loading && (
-                <span className="absolute inset-0 flex items-center justify-center">
-                  <span className="animate-spin h-[16px] w-[16px] border-[3px] border-white border-t-transparent rounded-full" />
-                </span>
-              )}
-              <span className={clsx(loading && 'invisible')}>
-                {'shortLabel' in primary ? (
-                  <>
-                    <span className="mobile:hidden">{primary.label}</span>
-                    <span className="hidden mobile:inline">
-                      {primary.shortLabel}
-                    </span>
-                  </>
-                ) : (
-                  primary.label
-                )}
-              </span>
-              {!!left && (
-                <span
-                  className={clsx(
-                    'bg-white/[0.18] rounded-full px-[7px] text-[11px] mobile:hidden',
-                    loading && 'invisible'
-                  )}
-                >
-                  {left} {t('to_fix', 'to fix')}
-                </span>
-              )}
-            </button>
           </div>
         )}
       </header>
@@ -1047,7 +1004,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           id="social-content"
           className="flex-1 min-h-0 overflow-y-auto scrollbar scrollbar-thumb-post0-fill-strong scrollbar-track-transparent"
         >
-          <div className="flex justify-center gap-[40px] px-[28px] pt-[28px] pb-[40px] mobile:flex-col mobile:gap-[14px] mobile:px-[12px] mobile:pt-[14px] mobile:pb-[90px]">
+          <div className="flex justify-center gap-[40px] px-[28px] pt-[28px] pb-[40px] mobile:flex-col mobile:gap-[14px] mobile:px-[12px] mobile:pt-[14px] mobile:pb-[24px]">
             <div className="w-[640px] min-w-0 flex flex-col gap-[14px] mobile:w-auto">
               <MediaStep n={1} />
               <PostToStep
@@ -1086,6 +1043,61 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             }
           }}
         />
+      )}
+      {started && (
+        <footer className="shrink-0 border-t border-post0-hair bg-white">
+          <div className="max-w-[1020px] mx-auto h-[68px] px-[28px] flex items-center gap-[10px] mobile:h-auto mobile:px-[12px] mobile:py-[10px]">
+            <ActionStatus checks={checks} attempted={attempted} />
+            <div className="flex-1" />
+            {existingData?.integration && (
+              <button
+                type="button"
+                onClick={deletePost}
+                disabled={loading}
+                className="h-[40px] px-[12px] text-[13px] font-[600] text-post0-accent mobile:hidden"
+              >
+                {t('delete', 'Delete')}
+              </button>
+            )}
+            {!addEditSets && !dummy && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={schedule('draft')}
+                className="h-[40px] px-[18px] rounded-full bg-white border border-post0-line text-[14px] font-[600] whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed mobile:flex-1"
+              >
+                {t('save_draft', 'Save draft')}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={
+                primary.type === 'draft' ? disabled : publishingDisabled
+              }
+              title={publishingBlockReason || undefined}
+              onClick={runPrimary}
+              className="relative h-[40px] px-[20px] rounded-full bg-black text-white text-[14px] font-[600] whitespace-nowrap flex items-center justify-center gap-[8px] disabled:opacity-60 disabled:cursor-not-allowed mobile:flex-[2]"
+            >
+              {loading && (
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <span className="animate-spin h-[16px] w-[16px] border-[3px] border-white border-t-transparent rounded-full" />
+                </span>
+              )}
+              <span className={clsx(loading && 'invisible')}>
+                {'shortLabel' in primary ? (
+                  <>
+                    <span className="mobile:hidden">{primary.label}</span>
+                    <span className="hidden mobile:inline">
+                      {primary.shortLabel}
+                    </span>
+                  </>
+                ) : (
+                  primary.label
+                )}
+              </span>
+            </button>
+          </div>
+        </footer>
       )}
       <div className="hidden">
         <ShowAllProviders ref={ref} />

@@ -83,6 +83,29 @@ describe('AppShell account menu', () => {
     expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
   });
 
+  it('keeps Channels and eligible billing links in the desktop account menu', () => {
+    menu.primary = [
+      { name: 'Calendar', icon: null, path: '/launches' },
+      { name: 'Channels', icon: null, path: '/channels' },
+    ];
+    menu.secondary = [
+      { name: 'Billing', icon: null, path: '/billing' },
+      { name: 'Settings', icon: null, path: '/settings' },
+    ];
+    renderShell();
+    const sidebar = within(screen.getByRole('complementary'));
+    expect(sidebar.getByRole('link', { name: 'Calendar' })).toBeTruthy();
+    expect(sidebar.queryByText('Workspace')).toBeNull();
+    expect(sidebar.queryByText('Billing')).toBeNull();
+    fireEvent.click(sidebar.getByRole('button', { name: /Shane/ }));
+    const account = within(sidebar.getByRole('menu'));
+    for (const name of ['Channels', 'Billing', 'Settings']) {
+      expect(account.getByRole('link', { name }).getAttribute('href')).toBe(
+        '/' + name.toLowerCase()
+      );
+    }
+  });
+
   it('closes on Escape', () => {
     renderShell();
     fireEvent.click(screen.getByRole('button', { name: /Shane/ }));

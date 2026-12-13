@@ -6,6 +6,135 @@ import WebKit
 final class SessionTests: XCTestCase {
     private let instant = Date(timeIntervalSince1970: 1_800_000_000)
 
+    func testBillingIdentityRequiresAuthenticatedUserEvenWhenGuestKeepsSameScope() {
+        let scope = "member|workspace"
+        for state in [SessionState.guest, .restoring, .signedOut, .expired] {
+            XCTAssertNil(state.billingIdentity(for: scope))
+        }
+        let member = SessionState.authenticated.billingIdentity(for: scope)
+        XCTAssertEqual(member?.memberID, "member")
+        XCTAssertEqual(member?.customerID, "workspace:workspace")
+        XCTAssertEqual(member?.customerID, SessionState.authenticated.billingIdentity(for: "other|workspace")?.customerID)
+        XCTAssertNotEqual(member?.customerID, SessionState.authenticated.billingIdentity(for: "member|other")?.customerID)
+        for invalid in ["", "|workspace", "member|", "member", "a|b|c"] {
+            XCTAssertNil(SessionState.authenticated.billingIdentity(for: invalid))
+        }
+    }
+
+    func testPlansRequireMatchingMemberAndWorkspace() {
+        let identity = BillingIdentity(memberID: "user", workspaceID: "company")
+        func verified(_ json: String) -> WorkspacePlan { WorkspacePlan.verified(Data(json.utf8), for: identity) }
+        XCTAssertEqual(verified(#"{"id":"user","orgId":"company","workspacePlan":"stripe"}"#), .stripe)
+        XCTAssertEqual(verified(#"{"id":"user","orgId":"company","workspacePlan":"apple"}"#), .apple)
+        XCTAssertEqual(verified(#"{"id":"user","orgId":"company","workspacePlan":"free"}"#), .free)
+        XCTAssertEqual(verified(#"{"id":"user","orgId":"elsewhere","workspacePlan":"apple"}"#), .unavailable)
+        XCTAssertEqual(verified(#"{"id":"other","orgId":"company","workspacePlan":"stripe"}"#), .unavailable)
+        XCTAssertEqual(verified(#"{"id":"user","orgId":"company","post0Guest":true,"workspacePlan":"free"}"#), .unavailable)
+        XCTAssertEqual(verified(#"{"id":"user","orgId":"company"}"#), .unavailable)
+        XCTAssertEqual(verified(#"{"id":"user","orgId":"company","workspacePlan":"unknown"}"#), .unavailable)
+    }
+
+    func testBillingSwitchAndForegroundRefreshUseServerPlan() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        try await session.restore()
+        let store = Post0SubscriptionStore.shared
+        defer { store.clearIdentity() }
+        let a = BillingIdentity(memberID: "user", workspaceID: "a")
+        let b = BillingIdentity(memberID: "user", workspaceID: "b")
+        executor.body = Data(#"{"id":"user","orgId":"a","workspacePlan":"stripe"}"#.utf8)
+        await store.identify(a, session: session)
+        XCTAssertEqual(executor.requests.last?.url?.path, "/api/user/self")
+        XCTAssertEqual(store.plan(for: a), .stripe)
+        XCTAssertFalse(store.canBill(a))
+        XCTAssertEqual(store.plan(for: b), .unavailable)
+        await store.identify(b, session: session)
+        XCTAssertEqual(store.plan(for: a), .unavailable)
+        XCTAssertEqual(store.plan(for: b), .unavailable)
+        executor.body = Data(#"{"id":"user","orgId":"b","workspacePlan":"apple"}"#.utf8)
+        await store.refreshIfIdle(b)
+        XCTAssertEqual(store.plan(for: b), .apple)
+        XCTAssertFalse(store.canBill(b))
+        executor.status = 503
+        await store.refreshIfIdle(b)
+        XCTAssertEqual(store.plan(for: b), .unavailable)
+        XCTAssertFalse(store.canBill(b))
+    }
+
+    func testChannelOrderRoundTripRejectsAStaleWorkspace() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        try await session.restore()
+        let store = ChannelOrderStore(session: session)
+        executor.body = Data(#"{"userId":"member","organizationId":"workspace","ids":["b","a"]}"#.utf8)
+        store.save(scope: "member|workspace", ids: ["b", "a"]) { XCTFail("Save failed") }
+        let received = try await store.load(scope: "member|workspace")
+        XCTAssertEqual(received, ["b", "a"])
+        let put = try XCTUnwrap(executor.requests.first(where: { $0.httpMethod == "PUT" }))
+        XCTAssertEqual(put.url?.path, "/api/integrations/channel-order")
+        let payload = try JSONSerialization.jsonObject(with: XCTUnwrap(put.httpBody)) as? [String: Any]
+        XCTAssertEqual(payload?["organizationId"] as? String, "workspace")
+        XCTAssertEqual(payload?["userId"] as? String, "member")
+        XCTAssertEqual(payload?["ids"] as? [String], ["b", "a"])
+        do {
+            _ = try await store.load(scope: "member|other")
+            XCTFail("Should reject a stale workspace")
+        } catch SessionError.staleSession {}
+    }
+
+    func testPurchaseAndRestoreAreBlockedWithoutAnAccount() async {
+        let store = Post0SubscriptionStore.shared
+        let purchased = await store.purchase(.monthly, userID: nil)
+        XCTAssertFalse(purchased)
+        XCTAssertFalse(store.isPurchasing)
+        await store.restore(userID: nil)
+        XCTAssertFalse(store.isPurchasing)
+        XCTAssertFalse(store.canBill(nil))
+    }
+
+    func testDeleteAccountChecksScopeAndAcceptsExpectedLogout() async throws {
+        let executor = StubSessionExecutor()
+        let cookies = MemorySessionCookieStore([cookie()])
+        let session = Post0Session(configuration: try configuration(), executor: executor,
+                                    cookieStore: cookies, now: { self.instant })
+        try await session.restore()
+        executor.body = Data(#"{"hasSubscription":true,"hasAdditionalMembers":true}"#.utf8)
+        let info = try await session.deletionInfo()
+        XCTAssertTrue(info.hasSubscription && info.hasAdditionalMembers)
+        executor.body = Data(#"{"id":"member","orgId":"company"}"#.utf8)
+        do {
+            try await session.deleteAccount(expectedScope: "member|other")
+            XCTFail("Workspace changed")
+        } catch SessionError.staleSession {}
+        XCTAssertFalse(executor.requests.contains { $0.httpMethod == "POST" })
+        executor.logoutOnDeletion = true
+        try await session.deleteAccount(expectedScope: "member|company")
+        XCTAssertEqual(executor.requests.last?.httpMethod, "POST")
+        XCTAssertEqual(executor.requests.last?.url?.path, "/api/user/delete-account")
+        XCTAssertEqual(session.state, .signedOut)
+        XCTAssertTrue(cookies.values.isEmpty)
+    }
+
+    func testGuestCannotDeleteOrPauseAndMemberCanPauseAndResume() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor,
+                                    cookieStore: MemorySessionCookieStore([cookie()]), now: { self.instant })
+        let id = try AccountID("account")
+        try await session.beginGuest()
+        do { try await session.setPaused(true, account: id); XCTFail() }
+        catch SessionError.authenticationRequired {}
+        do { _ = try await session.deletionInfo(); XCTFail() }
+        catch SessionError.authenticationRequired {}
+        XCTAssertEqual(executor.requests.count, 1)
+        try await session.restore()
+        try await session.setPaused(true, account: id)
+        try await session.setPaused(false, account: id)
+        XCTAssertEqual(executor.requests.suffix(2).compactMap { $0.url?.path },
+                       ["/api/integrations/disable", "/api/integrations/enable"])
+        let data = try XCTUnwrap(executor.requests.last?.httpBody)
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: data), ["id": "account"])
+    }
+
     private func configuration() throws -> SessionConfiguration {
         try SessionConfiguration(frontendBaseURL: URL(string: "https://app.example.com")!,
                                  apiBaseURL: URL(string: "https://app.example.com/api")!)
@@ -19,6 +148,21 @@ final class SessionTests: XCTestCase {
             .expires: instant.addingTimeInterval(expired ? -60 : 3600)
         ])!
     }
+
+    #if DEBUG
+    func testChannelRequestsUseTheSchemeHost() throws {
+        let host = "dev.post0.ai"
+        let config = try AppConfiguration.bundled().session
+        XCTAssertEqual(config.frontendBaseURL.host, host)
+        XCTAssertFalse(config.owns(cookie(domain: ".post0.ai")))
+        XCTAssertTrue(config.owns(cookie(domain: "dev.post0.ai")))
+        for provider in [Provider.facebook, .x, .threads, .linkedin] {
+            let url = try config.providerAuthorizationURL(for: provider)
+            XCTAssertEqual(url.host, host)
+            XCTAssertEqual(url.path, "/api/integrations/social/" + provider.integrationIdentifier)
+        }
+    }
+    #endif
 
     func testProductionRejectsHTTPAndURLCredentials() throws {
         for address in ["http://example.com", "https://user:password@example.com", "https://example.com?token=x"] {
@@ -45,6 +189,48 @@ final class SessionTests: XCTestCase {
         }
     }
 
+    func testProviderAuthorizationURLsSelectPlatformAndReturnToApp() throws {
+        let config = try configuration()
+        XCTAssertEqual(Set(Provider.allCases.map(\.integrationIdentifier)),
+                       ["instagram-standalone", "tiktok", "youtube", "facebook", "threads", "linkedin", "x"])
+        for provider in Provider.allCases {
+            let url = try config.providerAuthorizationURL(for: provider)
+            XCTAssertEqual(url.path, "/api/integrations/social/\(provider.integrationIdentifier)")
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            XCTAssertEqual(query?.first(where: { $0.name == "redirectUrl" })?.value, "post0://integrations")
+            XCTAssertEqual(query?.first(where: { $0.name == "onboarding" })?.value, "true")
+            let callback = URL(string: "post0://integrations?added=\(provider.integrationIdentifier)&onboarding=true")!
+            XCTAssertTrue(config.completesConnection(callback, for: provider))
+        }
+    }
+
+    func testBillingResponseDoesNotStartOAuthOrExpireGuestAndRetryUsesFreshURL() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        try await session.beginGuest()
+        executor.status = 402
+        executor.body = Data(#"{"url":"https://app.example.com/billing"}"#.utf8)
+        do { _ = try await session.startConnection(for: .linkedin); XCTFail("Expected invalid authorization response") }
+        catch { XCTAssertEqual(error as? SessionError, .channelAccessDenied) }
+        XCTAssertEqual(session.state, .guest)
+        executor.status = 200
+        executor.body = Data(#"{"url":"https://example.com/authorize?state=fresh"}"#.utf8)
+        for provider in [Provider.facebook, .threads, .linkedin, .x] {
+            let url = try await session.startConnection(for: provider)
+            XCTAssertEqual(url.absoluteString, "https://example.com/authorize?state=fresh")
+            XCTAssertEqual(executor.requests.last?.url?.path, "/api/integrations/social/\(provider.integrationIdentifier)")
+            XCTAssertEqual(executor.requests.last?.cachePolicy, .reloadIgnoringLocalCacheData)
+        }
+    }
+
+    func testConnectionRequiresCompletedCallbackForChosenPlatform() throws {
+        let config = try configuration()
+        for address in ["post0://auth/callback?added=facebook", "post0://integrations?added=threads",
+                        "post0://integrations?precondition=true", "post0://integrations?added=facebook&added=x"] {
+            XCTAssertFalse(config.completesConnection(URL(string: address)!, for: .facebook))
+        }
+    }
+
     func testCookieDomainPathExpiryAndSecureScope() {
         let valid = URL(string: "https://app.example.com/api/posts")!
         XCTAssertTrue(CookiePolicy.applies(cookie(path: "/api"), to: valid, now: instant))
@@ -66,6 +252,17 @@ final class SessionTests: XCTestCase {
         }
     }
 
+    func testColdStartOnlyRestoresWithAnApplicableAuthCookie() async throws {
+        let store = MemorySessionCookieStore([cookie(name: "showorg"), cookie(domain: "other.com"), cookie(expired: true)])
+        let session = Post0Session(configuration: try configuration(), executor: StubSessionExecutor(),
+                                    cookieStore: store, now: { self.instant })
+        let empty = await session.hasSavedSession()
+        XCTAssertFalse(empty)
+        await store.set(cookie())
+        let saved = await session.hasSavedSession()
+        XCTAssertTrue(saved)
+    }
+
     func testRestoreUsesAuthoritativeEndpointAndApplicableCookies() async throws {
         let store = MemorySessionCookieStore([cookie(), cookie(name: "showorg"), cookie(name: "other", domain: "other.com")])
         let executor = StubSessionExecutor()
@@ -79,10 +276,21 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(header.contains("other="))
     }
 
-    func testUnauthorizedResponseExpiresSession() async throws {
+    func testUnauthorizedFirstLaunchRemainsSignedOut() async throws {
         let executor = StubSessionExecutor()
         executor.status = 403
         let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        do { try await session.restore(); XCTFail("Expected authentication failure") }
+        catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
+        XCTAssertEqual(session.state, .signedOut)
+    }
+
+    func testUnauthorizedResponseExpiresAuthenticatedSession() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        try await session.restore()
+        XCTAssertEqual(session.state, .authenticated)
+        executor.status = 403
         do { try await session.restore(); XCTFail("Expected authentication failure") }
         catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
         XCTAssertEqual(session.state, .expired)
@@ -95,6 +303,24 @@ final class SessionTests: XCTestCase {
         do { try await session.restore(); XCTFail("Expected invalid response") }
         catch { XCTAssertEqual(error as? SessionError, .invalidResponse) }
         XCTAssertEqual(session.state, .signedOut)
+    }
+
+    func testWorkspaceChangeUsesSessionCookieOnNextChannelRequest() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor,
+                                    cookieStore: MemorySessionCookieStore([cookie()]), now: { self.instant })
+        try await session.restore()
+        executor.headers = ["Set-Cookie": "showorg=company; Path=/; Secure; HttpOnly"]
+        try await session.selectWorkspace("company")
+        let change = try XCTUnwrap(executor.requests.last)
+        XCTAssertEqual(change.url?.path, "/api/user/change-org")
+        XCTAssertEqual(change.httpMethod, "POST")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(change.httpBody)), ["id": "company"])
+        executor.headers = [:]
+        try await session.restore()
+        let request = try XCTUnwrap(executor.requests.last)
+        XCTAssertEqual(request.url?.path, "/api/integrations/list")
+        XCTAssertTrue(request.value(forHTTPHeaderField: "Cookie")?.contains("showorg=company") == true)
     }
 
     func testResponseCookiesPreserveAttributesInSameOwner() async throws {
@@ -206,12 +432,15 @@ private final class MemorySessionCookieStore: SessionCookieStore {
 @MainActor
 private final class StubSessionExecutor: SessionHTTPExecutor {
     var requests: [URLRequest] = []
+    var logoutOnDeletion = false
     var status = 200
     var headers: [String: String] = [:]
     var body = Data("{\"integrations\":[]}".utf8)
     func execute(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         requests.append(request)
-        return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!)
+        let responseHeaders = logoutOnDeletion && request.url?.lastPathComponent == "delete-account"
+            ? ["logout": "true"] : headers
+        return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: responseHeaders)!)
     }
     func upload(_ request: URLRequest, fromFile file: URL,
                 progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse) {

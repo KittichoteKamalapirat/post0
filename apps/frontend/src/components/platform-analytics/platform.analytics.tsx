@@ -284,7 +284,7 @@ export const PlatformAnalytics = () => {
                       identifier={integration.identifier}
                       size={20}
                       className="absolute z-10 -bottom-[4px] -end-[8px]"
-                      tileClassName="rounded-[8px] border border-fifth"
+                      tileClassName="border border-fifth"
                     />
                   </div>
                   <div

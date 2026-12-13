@@ -7,6 +7,7 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { Organization, User } from '@prisma/client';
@@ -30,6 +31,7 @@ import {
 @Controller('/billing')
 export class BillingController {
   constructor(
+    private readonly post0Access: Post0AccessService,
     private _subscriptionService: SubscriptionService,
     private _notificationService: NotificationService,
     private _usersService: UsersService,
@@ -96,6 +98,15 @@ export class BillingController {
     };
   }
 
+  private async checkCheckout(org: Organization, user: User) {
+    if (org.post0Guest || user.post0Guest) {
+      throw new HttpException('Sign in before purchasing.', 403);
+    }
+    if (this.post0Access.enabled() && await this.post0Access.revenueCatPlan(org.id) !== 'free') {
+      throw new HttpException('This workspace already has Post0 Pro.', 409);
+    }
+  }
+
   @Post('/embedded')
   async embedded(
     @GetOrgFromRequest() org: Organization,
@@ -107,6 +118,7 @@ export class BillingController {
       return { blocked: true };
     }
 
+    await this.checkCheckout(org, user);
     const uniqueId = req?.cookies?.track;
     return (await this.provider(org)).embedded(
       uniqueId,
@@ -128,6 +140,7 @@ export class BillingController {
       return { blocked: true };
     }
 
+    await this.checkCheckout(org, user);
     const uniqueId = req?.cookies?.track;
     return (await this.provider(org)).subscribe(
       uniqueId,

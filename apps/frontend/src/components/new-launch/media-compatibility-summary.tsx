@@ -173,7 +173,6 @@ export const MediaCompatibilitySummary: FC<{
               <PlatformIcon
                 identifier={integration.identifier}
                 size={20}
-                tileClassName="rounded-full"
               />
               <span className="font-[600]">
                 {integration.display || integration.identifier}

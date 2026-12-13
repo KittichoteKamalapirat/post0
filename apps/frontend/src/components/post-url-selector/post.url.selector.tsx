@@ -183,7 +183,7 @@ export const PostSelector: FC<{
                               identifier={p?.integration?.providerIdentifier}
                               size={20}
                               className="absolute z-10 -bottom-[5px] -end-[5px]"
-                              tileClassName="rounded-full border border-fifth"
+                              tileClassName="border border-fifth"
                             />
                           </div>
                           <div>{p.integration.name}</div>

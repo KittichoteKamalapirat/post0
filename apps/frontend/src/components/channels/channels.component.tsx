@@ -171,7 +171,7 @@ const ChannelRow: FC<{
           identifier={integration.identifier}
           size={20}
           className="absolute -bottom-[4px] -end-[8px]"
-          tileClassName="rounded-[6px] ring-2 ring-white"
+          tileClassName="ring-2 ring-white"
         />
       </span>
       <div className="w-[220px] min-w-0 mobile:flex-1">
@@ -257,7 +257,7 @@ export const ChannelsComponent = () => {
   // "Add a channel" section has nothing to show
   const addable = social.filter((p) => !connected.has(p.identifier));
   const enabled = sorted.filter((p: any) => !p.disabled).length;
-  const canEnable = (user?.totalChannels || 0) > enabled;
+  const canEnable = user?.unlimitedChannels || (user?.totalChannels || 0) > enabled;
 
   if (isLoading) {
     return (

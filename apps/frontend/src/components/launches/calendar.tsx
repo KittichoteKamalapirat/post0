@@ -47,6 +47,7 @@ import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { groupBy, sortBy } from 'lodash';
 import { extend } from 'dayjs';
 import { isUSCitizen } from './helpers/isuscitizen.utils';
+import { changeSchedule, loadSchedule, MobileSchedule } from './mobile-schedule';
 import { StatisticsModal } from '@post0/frontend/components/launches/statistics';
 import { MissingReleaseModal } from '@post0/frontend/components/launches/missing-release.modal';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -152,7 +153,32 @@ const usePostActions = (onMutate?: () => void) => {
         publishDate: loadPost.actualDate || loadPost.publishDate,
       };
 
-      const data = await (await fetch(`/posts/group/${post.group}`)).json();
+      // A mobile batch shares a group across destinations. Edit the tapped row by ID.
+      if (!isDuplicate && post.creationMethod === 'POST0') {
+        const scheduled = post.canEditSchedule && !post.intervalInDays
+          ? await loadSchedule(fetch, post.id) : null;
+        if (!scheduled) {
+          toaster.show(t('schedule_not_editable', 'This post is no longer available to edit.'), 'warning');
+          mutate();
+          return;
+        }
+        modal.openModal({
+          id: 'mobile-schedule',
+          title: t('edit_scheduled_post', 'Edit scheduled post'),
+          closeOnClickOutside: false, closeOnEscape: false, withCloseButton: false,
+          classNames: { modal: 'w-full max-w-[520px]' },
+          children: (close) => (
+            <MobileSchedule post={scheduled} account={post.integration?.name}
+              close={close} refresh={mutate} />
+          ),
+        });
+        return;
+      }
+      const response = await fetch(`/posts/group/${post.group}`).catch(() => null);
+      const data = response?.ok ? await response.json().catch((): null => null) : null;
+      if (isDuplicate && post.creationMethod === 'POST0' && data?.posts) {
+        data.posts = data.posts.filter((row: Post) => row.id === post.id);
+      }
       if (!data?.posts?.length) {
         toaster.show(t('post_not_found', 'Post not found'), 'warning');
         mutate();
@@ -233,6 +259,14 @@ const usePostActions = (onMutate?: () => void) => {
 
   const deletePost = useCallback(
     (post: any) => async () => {
+      const mobile = post.creationMethod === 'POST0';
+      const scheduled = mobile && post.canEditSchedule && !post.intervalInDays
+        ? await loadSchedule(fetch, post.id) : null;
+      if (mobile && !scheduled) {
+        toaster.show(t('schedule_not_cancellable', 'This post cannot be canceled from the calendar.'), 'warning');
+        mutate();
+        return;
+      }
       if (
         !(await deleteDialog(
           t(
@@ -248,9 +282,14 @@ const usePostActions = (onMutate?: () => void) => {
         return;
       }
 
-      await fetch(`/posts/${post.group}`, {
-        method: 'DELETE',
-      });
+      const response = scheduled
+        ? await changeSchedule(fetch, scheduled, { action: 'cancel' })
+        : await fetch(`/posts/${post.group}`, { method: 'DELETE' }).catch(() => null);
+      if (!response?.ok) {
+        toaster.show(t('post_delete_failed', 'Could not delete the post. Check the calendar and try again.'), 'warning');
+        mutate();
+        return;
+      }
 
       toaster.show(
         t('post_deleted_successfully', 'Post deleted successfully'),
@@ -878,6 +917,18 @@ export const CalendarColumn: FC<{
         );
         return;
       }
+      if (post?.creationMethod === 'POST0') {
+        const scheduled = post.canEditSchedule && !post.intervalInDays
+          ? await loadSchedule(fetch, post.id) : null;
+        const result = scheduled && await changeSchedule(fetch, scheduled, {
+          action: 'save', content: scheduled.content, publishTime: date.valueOf(),
+        });
+        reloadCalendarView();
+        if (!result?.ok && result?.status !== 402) {
+          toaster.show(t('post_move_failed', 'Could not move the post. Check the calendar and try again.'), 'warning');
+        }
+        return;
+      }
       let action: 'schedule' | 'update' = 'schedule';
 
       // Check if post is already published or queued in the past
@@ -950,7 +1001,7 @@ export const CalendarColumn: FC<{
       if (!item.interval) {
         changeDate(item.id, date);
       }
-      const { status } = await fetch(`/posts/${item.id}/date`, {
+      const response = await fetch(`/posts/${item.id}/date`, {
         method: 'PUT',
         body: JSON.stringify({
           date: date.utc().format('YYYY-MM-DDTHH:mm:ss'),
@@ -959,14 +1010,15 @@ export const CalendarColumn: FC<{
           // for QUEUE posts the flag is a no-op on the server
           ...(action === 'schedule' ? { republish: true } : {}),
         }),
-      });
-      if (status !== 500) {
-        if (item.interval || action === 'schedule') {
-          reloadCalendarView();
-          return;
+      }).catch(() => null);
+      if (!response?.ok) {
+        reloadCalendarView();
+        if (response?.status !== 402) {
+          toaster.show(t('post_move_failed', 'Could not move the post. Check the calendar and try again.'), 'warning');
         }
         return;
       }
+      if (item.interval || action === 'schedule') reloadCalendarView();
     },
     collect: (monitor) => ({
       canDrop: isBeforeNow ? false : !!monitor.canDrop() && !!monitor.isOver(),
@@ -1415,7 +1467,7 @@ const CalendarItem: FC<{
             identifier={post.integration?.providerIdentifier}
             size={20}
             className="absolute z-10 -bottom-[4px] -end-[8px]"
-            tileClassName="rounded-[6px] border border-fifth"
+            tileClassName="border border-fifth"
           />
         </div>
         <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
@@ -1568,7 +1620,7 @@ const PostStatusMark: FC<{ state: State }> = ({ state }) => {
     <span
       className={clsx(
         'absolute top-[8px] end-[8px] w-[18px] h-[18px] rounded-full bg-white flex items-center justify-center text-[11px] font-[700] shadow-[0_1px_2px_rgba(0,0,0,0.15)]',
-        state === 'PUBLISHED' ? 'text-post0-green' : 'text-post0-accent'
+        state === 'PUBLISHED' ? 'text-post0-green-ink' : 'text-post0-accent'
       )}
     >
       {state === 'PUBLISHED' ? (
@@ -1641,7 +1693,6 @@ const MonthChip: FC<{
         identifier={post.integration.providerIdentifier}
         size={20}
         className="shrink-0"
-        tileClassName="rounded-[6px]"
       />
       <span className="flex-1 min-w-0 truncate mobile:hidden">{text}</span>
       <span
@@ -1718,7 +1769,7 @@ const PosterItem: FC<{
           identifier={post.integration.providerIdentifier}
           size={20}
           className="absolute top-[8px] start-[8px]"
-          tileClassName="rounded-[6px] shadow-[0_0_0_1.5px_white]"
+          tileClassName="shadow-[0_0_0_1.5px_white]"
         />
         <PostStatusMark state={post.state} />
         {duration !== undefined && (
@@ -1848,7 +1899,6 @@ export const CalendarInspector: FC = () => {
           <PlatformIcon
             identifier={post.integration.providerIdentifier}
             size={20}
-            tileClassName="rounded-[4px]"
           />
           <span className="truncate">{post.integration.name}</span>
         </Fact>

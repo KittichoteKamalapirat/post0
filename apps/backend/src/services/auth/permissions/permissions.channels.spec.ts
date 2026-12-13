@@ -1,0 +1,34 @@
+import { AuthorizationActions, Sections } from './permission.exception.class';
+import { PermissionsService } from './permissions.service';
+
+jest.mock('@post0/nestjs-libraries/database/prisma/notifications/notification.service', () => ({ NotificationService: class {} }));
+jest.mock('@post0/nestjs-libraries/database/prisma/posts/posts.service', () => ({ PostsService: class {} }));
+jest.mock('@post0/nestjs-libraries/database/prisma/integrations/integration.service', () => ({ IntegrationService: class {} }));
+
+describe('channel permissions', () => {
+  const original = process.env;
+  afterEach(() => { process.env = original; });
+
+  it.each([
+    [true, true, true],
+    [true, false, true],
+    [false, true, true],
+    [false, false, false],
+  ])('Post0 enabled %s, guest %s permits new channels: %s', async (enabled, guest, allowed) => {
+    process.env = { ...original, POST0_ENABLED: String(enabled), STRIPE_PUBLISHABLE_KEY: 'test' };
+    const service = new PermissionsService(
+      { enabled: () => enabled, revenueCatPlan: async () => 'free' } as never,
+      { getSubscriptionByOrganizationId: async () => null } as never,
+      {} as never,
+      { getIntegrationsList: async () => Array.from({ length: 50 }, () => ({ refreshNeeded: false })) } as never,
+      {} as never,
+      { getOrgById: async () => ({ post0Guest: guest }) } as never
+    );
+    const ability = await service.check('org', new Date(), 'USER', [
+      [AuthorizationActions.Create, Sections.CHANNEL],
+      [AuthorizationActions.Create, Sections.ADMIN],
+    ]);
+    expect(ability.can(AuthorizationActions.Create, Sections.CHANNEL)).toBe(allowed);
+    expect(ability.can(AuthorizationActions.Create, Sections.ADMIN)).toBe(false);
+  });
+});

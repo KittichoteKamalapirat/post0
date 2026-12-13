@@ -78,7 +78,6 @@ export default function Post0BlogIndex() {
                           key={identifier}
                           identifier={identifier}
                           size={29}
-                          tileClassName="rounded-[6px]"
                         />
                       ))}
                     </div>

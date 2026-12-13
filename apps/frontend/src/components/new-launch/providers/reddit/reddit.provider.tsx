@@ -132,7 +132,6 @@ const RedditPreview: FC = (props) => {
                         identifier={integration?.identifier!}
                         size={20}
                         className="absolute -end-[8px] -bottom-[4px] z-[2]"
-                        tileClassName="rounded-full"
                       />
                     </div>
                     <div className="flex-1 flex flex-col leading-[16px] w-full pe-[64px] pb-[8px] rounded-[8px]">

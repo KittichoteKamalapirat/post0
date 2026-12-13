@@ -161,7 +161,7 @@ const Mark: FC<{ level: Check['level'] }> = ({ level }) => (
   <span
     className={clsx(
       'w-[16px] h-[16px] shrink-0 rounded-full flex items-center justify-center text-[10px] font-[700]',
-      level === 'ok' && 'bg-[rgba(47,138,91,0.12)] text-post0-green',
+      level === 'ok' && 'bg-[rgba(0,188,125,0.12)] text-post0-green-ink',
       level === 'warn' && 'bg-[rgba(183,121,31,0.14)] text-post0-amber',
       level === 'bad' && 'bg-[rgba(209,51,61,0.12)] text-post0-accent'
     )}
@@ -270,7 +270,6 @@ const Tab: FC<{ id: string; on: boolean; onClick: () => void }> = ({
       <PlatformIcon
         identifier={channel.integration.identifier}
         size={20}
-        tileClassName="rounded-[4px]"
       />
       {channel.brief.format}
     </button>
@@ -363,3 +362,58 @@ export const ComposerRail: FC<{ checks: Check[]; attempted?: boolean }> = ({
 
 export const leftCount = (checks: Check[]) =>
   checks.filter((c) => c.level === 'bad').length;
+
+// The composer's action bar says, next to its buttons, whether the post is
+// ready, and jumps to the first thing still to fix.
+export const ActionStatus: FC<{ checks: Check[]; attempted: boolean }> = ({
+  checks,
+  attempted,
+}) => {
+  const t = useT();
+  const setOpenChannel = useLaunchStore((s) => s.setOpenChannel);
+  const bad = checks.filter((c) => c.level === 'bad');
+
+  if (!checks.length) {
+    return null;
+  }
+
+  if (!bad.length) {
+    return (
+      <div className="flex items-center gap-[8px] text-[13px] text-post0-muted mobile:hidden">
+        <Mark level="ok" />
+        {t('ready_to_post', 'Ready to post')}
+      </div>
+    );
+  }
+
+  const first = bad[0];
+  const jump = () => {
+    if (first.channel) {
+      setOpenChannel(first.channel);
+      document
+        .getElementById(`channel-row-${first.channel}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={jump}
+      className={clsx(
+        'flex items-center gap-[8px] min-w-0 text-[13px] text-start mobile:hidden',
+        attempted ? 'text-post0-accent' : 'text-post0-ink'
+      )}
+    >
+      <Mark level={attempted ? 'bad' : 'warn'} />
+      <span className="truncate">
+        <span className="font-[600]">
+          {bad.length === 1
+            ? t('one_thing_to_fix', '1 thing to fix')
+            : `${bad.length} ${t('things_to_fix', 'things to fix')}`}
+        </span>
+        {first.title ? ` · ${first.title}: ${first.label}` : ` · ${first.label}`}
+      </span>
+    </button>
+  );
+};

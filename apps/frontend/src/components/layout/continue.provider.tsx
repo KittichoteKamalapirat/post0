@@ -30,7 +30,6 @@ export const ContinueProvider: FC = () => {
     revalidateOnMount: true,
     refreshWhenHidden: false,
     refreshWhenOffline: false,
-    fallbackData: [],
   });
   const refreshList = useCallback(() => {
     mutate('/integrations/list');
@@ -57,7 +56,13 @@ export const ContinueProvider: FC = () => {
       refreshList={refreshList}
       added={added}
       continueId={continueId}
-      integrations={integrations.map((p: any) => p.internalId)}
+      integrations={integrations
+        .filter(
+          (p: any) =>
+            added !== 'youtube' ||
+            (p.identifier === added && p.id !== continueId && !p.inBetweenSteps)
+        )
+        .map((p: any) => p.internalId)}
       provider={Provider}
     />
   );

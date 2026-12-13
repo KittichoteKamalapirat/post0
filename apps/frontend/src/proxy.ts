@@ -166,6 +166,13 @@ export async function proxy(request: NextRequest) {
 
   // If the url is /auth and the cookie exists, redirect to /
   if (nextUrl.pathname.startsWith('/auth') && authCookie) {
+    // Guest sessions need their cookie intact so sign-in can claim their channels.
+    if (request.cookies.has('auth')) {
+      const self = await internalFetch('/user/self', { cache: 'no-store' })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null);
+      if (self?.post0Guest === true) return topResponse;
+    }
     return NextResponse.redirect(new URL(`/${url}`, nextUrl.href));
   }
   if (nextUrl.pathname.startsWith('/auth') && !authCookie) {

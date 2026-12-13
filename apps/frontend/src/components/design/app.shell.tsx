@@ -14,7 +14,6 @@ import { AppShellProps } from '@post0/frontend/components/design/types';
 import {
   Brand,
   ListRow,
-  SectionLabel,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
 
@@ -106,7 +105,7 @@ const useEscape = (open: boolean, setOpen: (open: boolean) => void) => {
 
 // The account row at the foot of the sidebar opens a menu above it with
 // the person's email, Settings and Log out.
-const Me: FC = () => {
+const Me: FC<{ items: NavItem[] }> = ({ items }) => {
   const user = useUser();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -120,7 +119,7 @@ const Me: FC = () => {
   useEscape(open, setOpen);
 
   return (
-    <div ref={ref} className="relative mt-auto pt-[8px] shrink-0">
+    <div ref={ref} className="relative mt-auto pt-[8px] border-t border-post0-line shrink-0">
       {open && (
         <div
           role="menu"
@@ -129,11 +128,14 @@ const Me: FC = () => {
           <AccountMenu
             onLogout={() => setOpen(false)}
             rows={
-              <ListRow
-                icon={<SettingsIcon />}
-                label={t('settings', 'Settings')}
-                href="/settings"
-              />
+              <>
+                <NavRows items={items} pathname={pathname} />
+                <ListRow
+                  icon={<SettingsIcon />}
+                  label={t('settings', 'Settings')}
+                  href="/settings"
+                />
+              </>
             }
           />
         </div>
@@ -288,20 +290,23 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
 
   return (
     <div className="flex-1 flex bg-post0-canvas text-post0-ink">
-      <aside className="blurMe sticky top-0 h-screen w-[232px] shrink-0 flex flex-col gap-[2px] px-[12px] py-[18px] border-e border-post0-hair overflow-y-auto mobile:hidden">
+      <aside className="blurMe sticky top-0 h-screen w-[264px] shrink-0 flex flex-col gap-[2px] px-[12px] py-[18px] border-e border-post0-hair overflow-y-auto mobile:hidden">
         <div className="px-[8px] pt-[4px] pb-[16px]">
           <Brand name={CUSTOMER_BRAND_NAME} />
         </div>
-        {/* a page's own sidebar content, such as the calendar's lists */}
+        <div id="app-shell-compose" className="shrink-0 empty:hidden" />
+        <NavRows
+          items={primary.filter((item) => item.path !== '/channels')}
+          pathname={pathname}
+        />
         <div
           id="app-shell-nav"
-          className="flex flex-col gap-[2px] flex-1 min-h-0 empty:hidden"
+          className="flex flex-col min-h-[150px] flex-1 empty:hidden"
         />
-        <SectionLabel className="px-[10px] pt-[14px] pb-[6px] shrink-0">
-          Workspace
-        </SectionLabel>
-        <NavRows items={[...primary, ...secondary]} pathname={pathname} />
-        <Me />
+        <Me items={[
+          ...primary.filter((item) => item.path === '/channels'),
+          ...secondary.filter((item) => item.path !== '/settings'),
+        ]} />
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="blurMe relative h-[60px] shrink-0 flex items-center gap-[10px] px-[28px] mobile:px-[16px]">
@@ -337,7 +342,7 @@ export const AppShellSkeleton: FC = () => (
     aria-busy="true"
     aria-live="polite"
   >
-    <aside className="sticky top-0 h-screen w-[232px] shrink-0 flex flex-col gap-[10px] px-[12px] py-[18px] border-e border-post0-hair mobile:hidden">
+    <aside className="sticky top-0 h-screen w-[264px] shrink-0 flex flex-col gap-[10px] px-[12px] py-[18px] border-e border-post0-hair mobile:hidden">
       <div className="px-[8px] pt-[4px] pb-[16px]">
         <Skeleton className="h-[22px] w-[96px]" />
       </div>

@@ -40,6 +40,10 @@ export class PostContent {
   id: string;
 
   @IsOptional()
+  @IsDateString()
+  expectedUpdatedAt?: string;
+
+  @IsOptional()
   @IsNumber()
   delay: number;
 

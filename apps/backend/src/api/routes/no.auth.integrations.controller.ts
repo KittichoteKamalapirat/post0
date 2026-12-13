@@ -216,14 +216,6 @@ export class NoAuthIntegrationsController {
       throw new HttpException('', 412);
     }
 
-    if (org.post0Guest) {
-      const channels = (await this._integrationService.getIntegrationsList(org.id))
-        .filter((channel) => !channel.deletedAt);
-      if (!channels.some((channel) => channel.internalId === String(id)) && channels.length >= 3) {
-        throw new HttpException('Guest workspaces can connect three channels.', 403);
-      }
-    }
-
     if (refresh && String(id) !== String(refresh)) {
       // A reconnect that returns a different id is either the wrong account or
       // a channel migrating to another provider (MIGRATE_PROVIDERS) - the two

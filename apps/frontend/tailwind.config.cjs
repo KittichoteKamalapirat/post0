@@ -89,6 +89,7 @@ module.exports = {
           placeholder: 'var(--post0-placeholder)',
           chevron: 'var(--post0-chevron)',
           green: 'var(--post0-green)',
+          'green-ink': 'var(--post0-green-ink)',
           amber: 'var(--post0-amber)',
         },
         newBgColor: 'var(--new-bgColor)',

@@ -40,6 +40,7 @@ export interface SelectedIntegrations {
 // What a selected channel's settings form holds right now, and the
 // settings it still needs before it can be scheduled.
 export interface ChannelState {
+  dirty?: boolean;
   settings: Record<string, any>;
   missing: string[];
 }

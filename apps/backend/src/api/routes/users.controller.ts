@@ -1,3 +1,4 @@
+import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
   Body,
   Controller,
@@ -11,6 +12,7 @@ import {
 import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { PaymentService } from '@post0/nestjs-libraries/services/payment/payment.service';
@@ -41,6 +43,7 @@ import {
 @Controller('/user')
 export class UsersController {
   constructor(
+    private readonly post0Access: Post0AccessService,
     private _subscriptionService: SubscriptionService,
     private _paymentService: PaymentService,
     private _authService: AuthService,
@@ -90,11 +93,17 @@ export class UsersController {
       throw new HttpForbiddenException();
     }
 
+    const workspacePlan = this.post0Access.enabled() && !user.post0Guest && !organization.post0Guest
+      ? await this.post0Access.displayPlan(organization.id)
+      : undefined;
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     // @ts-ignore
     return {
       ...user,
       orgId: organization.id,
+      workspacePlan,
+      post0Guest: user.post0Guest || organization.post0Guest === true,
+      unlimitedChannels: hasUnlimitedChannels(organization.post0Guest),
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
         : // @ts-ignore
@@ -102,7 +111,9 @@ export class UsersController {
       tier:
         // @ts-ignore
         organization?.subscription?.subscriptionTier ||
-        (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
+        (workspacePlan === 'stripe' || workspacePlan === 'apple'
+          ? 'PRO'
+          : !process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
@@ -289,21 +300,27 @@ export class UsersController {
 
   @Get('/organizations')
   async getOrgs(@GetUserFromRequest() user: User) {
-    return (await this._orgService.getOrgsByUserId(user.id))
+    return (await this._orgService.getOrgsByUserId(user.id, true))
       .filter((f) => !f.users[0].disabled)
       .map((p) => ({
         id: p.id,
         name: p.name,
         users: p.users,
         subscription: p.subscription,
+        channelCount: p._count.Integration,
       }));
   }
 
   @Post('/change-org')
-  changeOrg(
+  async changeOrg(
+    @GetUserFromRequest() user: User,
     @Body('id') id: string,
     @Res({ passthrough: true }) response: Response
   ) {
+    const memberships = await this._orgService.getOrgsByUserId(user.id);
+    if (!memberships.some((org) => org.id === id && org.users[0]?.disabled === false)) {
+      throw new HttpException('Workspace is no longer available.', 409);
+    }
     response.cookie('showorg', id, {
       ...(!process.env.NOT_SECURED
         ? {

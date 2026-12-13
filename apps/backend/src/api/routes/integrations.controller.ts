@@ -1,3 +1,5 @@
+import { ChannelOrderDto } from '@post0/nestjs-libraries/dtos/integrations/channel.order.dto';
+import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
   Body,
   Controller,
@@ -126,6 +128,20 @@ export class IntegrationsController {
       console.log('Failed to refresh channel information:', id, err);
       return { refreshed: false };
     }
+  }
+
+  @Get('/channel-order')
+  getChannelOrder(@GetOrgFromRequest() org: Organization, @GetUserFromRequest() user: User) {
+    return this._integrationService.channelOrder(org.id, user.id);
+  }
+
+  @Put('/channel-order')
+  saveChannelOrder(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Body() order: ChannelOrderDto
+  ) {
+    return this._integrationService.channelOrder(org.id, user.id, order);
   }
 
   @Get('/list')
@@ -388,7 +404,8 @@ export class IntegrationsController {
   @Post('/function')
   async functionIntegration(
     @GetOrgFromRequest() org: Organization,
-    @Body() body: IntegrationFunctionDto
+    @Body() body: IntegrationFunctionDto,
+    retriedAfterRefresh = false
   ): Promise<any> {
     const getIntegration = await this._integrationService.getIntegrationById(
       org.id,
@@ -422,6 +439,12 @@ export class IntegrationsController {
 
         return load;
       } catch (err) {
+        console.error(
+          `Integration function ${body.name} failed for ${getIntegration.providerIdentifier} channel ${getIntegration.id}:`,
+          err instanceof Error ? err.message : err,
+          (err as any)?.json || ''
+        );
+
         // The platform will keep rejecting this channel until the user
         // re-connects it: mark it as needing a refresh instead of retrying.
         if (err instanceof Disconnect) {
@@ -432,7 +455,9 @@ export class IntegrationsController {
           return false;
         }
 
-        if (err instanceof RefreshToken) {
+        // Refresh once: a token that is still rejected right after a refresh
+        // needs the user to reconnect, not another loop of refreshes.
+        if (err instanceof RefreshToken && !retriedAfterRefresh) {
           const data = await this._refreshIntegrationService.refresh(
             getIntegration
           );
@@ -447,7 +472,7 @@ export class IntegrationsController {
             if (integrationProvider.refreshWait) {
               await timer(10000);
             }
-            return this.functionIntegration(org, body);
+            return this.functionIntegration(org, body, true);
           }
 
           return false;
@@ -474,8 +499,10 @@ export class IntegrationsController {
   ) {
     return this._integrationService.enableChannel(
       org.id,
-      // @ts-ignore
-      org?.subscription?.totalChannels || pricing.FREE.channel,
+      hasUnlimitedChannels(org.post0Guest)
+        ? null
+        : // @ts-ignore
+          org?.subscription?.totalChannels || pricing.FREE.channel,
       id
     );
   }

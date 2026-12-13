@@ -811,7 +811,6 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
         <PlatformIcon
           identifier={integration.identifier}
           size={20}
-          tileClassName="rounded-[6px]"
         />
         <div className="min-w-0">
           <b className="block font-[600] text-[13.5px] truncate">
@@ -835,7 +834,7 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
         <span
           className={clsx(
             'text-[12px] font-[600] whitespace-nowrap truncate mobile:max-w-[140px]',
-            missing.length ? 'text-post0-accent' : 'text-post0-green'
+            missing.length ? 'text-post0-accent' : 'text-post0-green-ink'
           )}
         >
           {missing.length

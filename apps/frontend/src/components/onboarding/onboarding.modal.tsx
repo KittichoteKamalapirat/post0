@@ -224,7 +224,7 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
                     identifier={integration.identifier}
                     size={20}
                     className="absolute -bottom-[4px] -end-[8px]"
-                    tileClassName="rounded-full border border-fifth"
+                    tileClassName="border border-fifth"
                   />
                 </div>
                 <span className="text-[13px]">{integration.name}</span>

@@ -37,7 +37,7 @@ export const PlatformIcon: FC<{
   size: number;
   // positioning, applied to every icon
   className?: string;
-  // rounding and borders, applied to square tiles only
+  // rings and borders, applied to square tiles only
   tileClassName?: string;
 }> = ({ identifier, size, className, tileClassName }) => {
   const official = officialIcons[identifier];

@@ -53,6 +53,7 @@ export const CalendarContext = createContext({
   trendings: [] as string[],
   posts: [] as Array<
     Post & {
+      canEditSchedule?: boolean;
       integration: Integration;
       tags: {
         tag: Tags;

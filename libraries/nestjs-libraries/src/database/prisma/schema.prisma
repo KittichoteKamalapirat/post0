@@ -159,6 +159,7 @@ model UsedCodes {
 }
 
 model UserOrganization {
+  channelOrder   String[]     @default([])
   id             String       @id @default(uuid())
   userId         String
   organizationId String

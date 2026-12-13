@@ -4,7 +4,8 @@ import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request
 import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
 import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
-import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
+// Native omits the provider discriminator. Validate after resolving the workspace integration.
+import type { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 
 @Controller('/post0/video-batches')
 export class Post0BatchesController {
@@ -14,8 +15,13 @@ export class Post0BatchesController {
   ) {}
 
   @Get('/usage')
-  usage(@GetOrgFromRequest() organization: Organization) {
-    return this.access.usage(organization.id);
+  async usage(@GetOrgFromRequest() organization: Organization) {
+    const now = new Date();
+    return {
+      ...(await this.access.usage(organization.id, now)),
+      orgId: organization.id,
+      resetsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
+    };
   }
 
   @Post('/')
@@ -23,7 +29,7 @@ export class Post0BatchesController {
     @GetOrgFromRequest() organization: Organization,
     @GetUserFromRequest() user: User,
     @Headers('idempotency-key') idempotencyKey: string,
-    @Body() body: CreatePostDto
+    @Body() body: CreatePostDto & { sourceDraft?: unknown }
   ) {
     return this.batches.create(organization.id, user.id, idempotencyKey, body);
   }

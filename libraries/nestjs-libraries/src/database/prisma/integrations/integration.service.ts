@@ -1,3 +1,4 @@
+import { ChannelOrderDto } from '@post0/nestjs-libraries/dtos/integrations/channel.order.dto';
 import {
   forwardRef,
   HttpException,
@@ -60,6 +61,13 @@ export class IntegrationService {
     }
 
     return true;
+  }
+
+  channelOrder(organizationId: string, userId: string, order?: ChannelOrderDto) {
+    if (order && (order.organizationId !== organizationId || order.userId !== userId)) {
+      throw new HttpException('Workspace changed. Refresh and try again.', HttpStatus.CONFLICT);
+    }
+    return this._integrationRepository.channelOrder(organizationId, userId, order?.ids);
   }
 
   getMentions(platform: string, q: string) {
@@ -459,15 +467,14 @@ export class IntegrationService {
     return this._integrationRepository.disableChannel(org, id);
   }
 
-  async enableChannel(org: string, totalChannels: number, id: string) {
-    const integrations = (
-      await this._integrationRepository.getIntegrationsList(org)
-    ).filter((f) => !f.disabled);
-    if (
-      !!process.env.STRIPE_PUBLISHABLE_KEY &&
-      integrations.length >= totalChannels
-    ) {
-      throw new Error('You have reached the maximum number of channels');
+  async enableChannel(org: string, totalChannels: number | null, id: string) {
+    if (process.env.STRIPE_PUBLISHABLE_KEY && totalChannels !== null) {
+      const integrations = (
+        await this._integrationRepository.getIntegrationsList(org)
+      ).filter((f) => !f.disabled);
+      if (integrations.length >= totalChannels) {
+        throw new Error('You have reached the maximum number of channels');
+      }
     }
 
     return this._integrationRepository.enableChannel(org, id);

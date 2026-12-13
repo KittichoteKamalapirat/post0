@@ -1,0 +1,332 @@
+import SwiftUI
+
+private extension Post0Plan {
+    var previewPrice: String {
+        switch self {
+        case .weekly: "$4.99"
+        case .monthly: "$14.99"
+        case .yearly: "$99.99"
+        }
+    }
+}
+
+struct Post0PaywallView: View {
+    @ObservedObject var store: Post0SubscriptionStore
+    let onFreePost: () -> Void
+    let onSubscribed: () -> Void
+    let preview: Bool
+    let returningUser: Bool
+    let userID: BillingIdentity?
+    @State private var selected: Post0Plan = .yearly
+    @State private var reviewingTrial = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(store: Post0SubscriptionStore, onFreePost: @escaping () -> Void, onSubscribed: @escaping () -> Void,
+         preview: Bool, previewTrial: Bool = false, returningUser: Bool = false, userID: BillingIdentity? = nil) {
+        self.userID = userID
+        self.store = store
+        self.onFreePost = onFreePost
+        self.onSubscribed = onSubscribed
+        self.preview = preview
+        self.returningUser = returningUser
+        _reviewingTrial = State(initialValue: previewTrial)
+    }
+
+    private func trial(for plan: Post0Plan) -> Post0Trial? {
+        preview ? Post0Trial(value: plan == .weekly ? 3 : 7, unit: .day) : store.trials[plan]
+    }
+
+    private func price(for plan: Post0Plan) -> String? {
+        preview ? plan.previewPrice : store.packages[plan]?.storeProduct.localizedPriceString
+    }
+
+    private var availablePlans: [Post0Plan] {
+        Post0Plan.allCases.filter { price(for: $0) != nil }
+    }
+
+    private var isReview: Bool { reviewingTrial && trial(for: selected) != nil }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                if isReview, let trial = trial(for: selected), let price = price(for: selected) {
+                    trialDetails(trial, price: price)
+                } else {
+                    plans
+                }
+                if let notice = store.notice, !preview {
+                    Text(notice)
+                        .font(.subheadline)
+                        .foregroundStyle(Post0Design.muted)
+                        .accessibilityIdentifier("post0SubscriptionNotice")
+                }
+                if typeSize.isAccessibilitySize { actions }
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier(isReview ? "post0TrialTimeline" : "post0Paywall")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typeSize.isAccessibilitySize {
+                actions
+                    .padding(.horizontal, 22)
+                    .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity)
+                    .background(.white)
+            }
+        }
+        .background(.white)
+        .tint(Post0Design.ink)
+        .foregroundStyle(Post0Design.ink)
+        .task { if !preview { await loadForAccount() } }
+        .onChange(of: availablePlans, initial: true) { _, plans in
+            if !plans.contains(selected), let first = plans.first {
+                selected = first
+                reviewingTrial = false
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            if isReview {
+                Button("Plans", systemImage: "chevron.left") { reviewingTrial = false }
+                    .disabled(store.isPurchasing)
+            } else {
+                Text("POST0").font(.system(.headline, design: .rounded, weight: .heavy)).tracking(2)
+                Text("PRO")
+                    .font(.caption.bold())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Post0Design.ink, in: Capsule())
+            }
+            Spacer(minLength: 4)
+            if preview {
+                Text("US preview").font(.caption).foregroundStyle(Post0Design.muted)
+            }
+            Button(action: onFreePost) {
+                Image(systemName: "xmark")
+                    .font(.subheadline.bold())
+                    .frame(width: 36, height: 36)
+                    .background(Post0Design.canvas, in: Circle())
+                    .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+            }
+            .disabled(store.isPurchasing)
+            .accessibilityLabel(returningUser ? "Close" : "Continue without Pro")
+            .accessibilityIdentifier("post0FreePostTopButton")
+        }
+    }
+
+    private func hero(_ title: String, pose: SeagullMascot.Pose) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .tracking(-1.1)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("post0PaywallTitle")
+            if !typeSize.isAccessibilitySize {
+                SeagullMascot(pose: pose, size: 94)
+            }
+        }
+    }
+
+    @ViewBuilder private var plans: some View {
+        hero("Post unlimited videos.", pose: .flying)
+        VStack(alignment: .leading, spacing: 12) {
+            benefit("video", "Free includes 5 videos a month per workspace. Pro removes the limit.")
+            benefit("calendar", "Both plans include scheduling and unlimited connected accounts.")
+        }
+        if !preview && store.isLoading {
+            ProgressView("Checking App Store prices…")
+                .frame(maxWidth: .infinity, minHeight: 120)
+        } else {
+            VStack(spacing: 10) {
+                ForEach(availablePlans) { plan in
+                    if let price = price(for: plan) {
+                        planRow(plan, price: price)
+                    }
+                }
+            }
+        }
+    }
+
+    private func benefit(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .frame(width: 26)
+                .foregroundStyle(Post0Design.ink)
+                .accessibilityHidden(true)
+            Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func planRow(_ plan: Post0Plan, price: String) -> some View {
+        let chosen = selected == plan
+        return Button {
+            selected = plan
+            reviewingTrial = false
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(chosen ? Post0Design.ink : Post0Design.border)
+                    .accessibilityHidden(true)
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(plan.title).font(.headline)
+                        if let trial = trial(for: plan) {
+                            Text("\(trial.durationAdjective) free trial")
+                                .font(.footnote)
+                                .foregroundStyle(Post0Design.muted)
+                        }
+                    }
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 2) }
+                    Text("\(price) / \(plan.cadence)")
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 13)
+            .background(chosen ? Post0Design.selectedFill : Color.white, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+            .overlay {
+                RoundedRectangle(cornerRadius: Post0Design.cardRadius)
+                    .strokeBorder(chosen ? Post0Design.ink : Post0Design.border, lineWidth: chosen ? 2 : 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store.isPurchasing)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier("post0Plan.\(plan.rawValue)")
+    }
+
+    @ViewBuilder private func trialDetails(_ trial: Post0Trial, price: String) -> some View {
+        hero("Your \(trial.durationAdjective) free trial", pose: .cheering)
+        VStack(alignment: .leading, spacing: 0) {
+            milestone("Today", "Post unlimited videos. No charge today.", symbol: "sparkles")
+            milestone("Before your trial ends", "You can cancel in App Store subscriptions.", symbol: "calendar")
+            milestone(trial.estimatedEnd?.formatted(.dateTime.day().month(.wide)) ?? "After the trial",
+                      "Your \(selected.title.lowercased()) plan starts at \(price) per \(selected.cadence).",
+                      symbol: "creditcard", last: true)
+        }
+        .padding(18)
+        .background(Post0Design.canvas, in: RoundedRectangle(cornerRadius: 22))
+        Text("Apple confirms the exact dates and price before you subscribe.")
+            .font(.footnote)
+            .foregroundStyle(Post0Design.muted)
+    }
+
+    private func milestone(_ title: String, _ detail: String, symbol: String, last: Bool = false) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .frame(width: 38, height: 38)
+                .background(.white, in: Circle())
+                .foregroundStyle(Post0Design.ink)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.headline)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Post0Design.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, last ? 0 : 24)
+        .background(alignment: .leading) {
+            if !last {
+                Rectangle().fill(Post0Design.border)
+                    .frame(width: 2)
+                    .padding(.top, 38)
+                    .padding(.leading, 18)
+            }
+        }
+    }
+
+    private var buttonTitle: String {
+        if store.isPurchasing { return "Opening App Store…" }
+        if !preview && !store.isLoading && (price(for: selected) == nil || !store.canBill(userID)) { return "Try again" }
+        if isReview { return preview ? "Trial preview" : "Start free trial" }
+        return trial(for: selected) == nil ? "Subscribe" : "Review free trial"
+    }
+
+    private var actions: some View {
+        VStack(spacing: 0) {
+            if let price = price(for: selected), !store.isLoading {
+                let renewal = trial(for: selected) == nil ? "Your plan renews" : "After your trial, your plan renews"
+                Text("\(renewal) at \(price) per \(selected.cadence) until cancelled.")
+                    .font(.footnote)
+                    .foregroundStyle(Post0Design.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 12)
+            }
+            Button(action: proceed) {
+                Text(buttonTitle)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(Post0Design.ink, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isPurchasing || store.isLoading || (preview && isReview))
+            .accessibilityIdentifier("post0PaywallPrimaryButton")
+            if !returningUser {
+                Button("Continue without Pro", action: onFreePost)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .disabled(store.isPurchasing)
+                    .accessibilityIdentifier("post0FreePostButton")
+            }
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 18))
+            layout {
+                Button("Restore purchases") {
+                    Task {
+                        await store.restore(userID: userID)
+                        if store.plan(for: userID).isPro { onSubscribed() }
+                    }
+                }
+                .disabled(preview || !store.canBill(userID) || store.isPurchasing || store.isLoading)
+                .accessibilityIdentifier("post0RestoreButton")
+                if let config = try? AppConfiguration.bundled().session {
+                    Link("Terms", destination: config.termsOfServiceURL)
+                    Link("Privacy", destination: config.privacyPolicyURL)
+                }
+            }
+            .font(.footnote)
+            .frame(minHeight: 44)
+        }
+        .padding(.top, 10)
+    }
+
+    private func loadForAccount() async {
+        guard let userID else { return }
+        await store.refreshIfIdle(userID)
+        if store.plan(for: userID).isPro { onSubscribed(); return }
+        guard store.canBill(userID) else { return }
+        await store.load(for: userID)
+        if store.plan(for: userID).isPro { onSubscribed() }
+    }
+
+    private func proceed() {
+        if !preview, (price(for: selected) == nil || !store.canBill(userID)) {
+            Task { await loadForAccount() }
+        } else if !isReview, trial(for: selected) != nil {
+            reviewingTrial = true
+        } else if !preview {
+            Task { if await store.purchase(selected, userID: userID) { onSubscribed() } }
+        }
+    }
+}
