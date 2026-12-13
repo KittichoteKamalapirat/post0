@@ -1,5 +1,5 @@
 import { PrismaRepository, PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import dayjs from 'dayjs';
 import { Integration, Prisma } from '@prisma/client';
@@ -367,25 +367,6 @@ export class IntegrationRepository {
         }
       : {};
     return this._prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${org} FOR UPDATE`;
-      const organization = await transaction.organization.findUnique({
-        where: { id: org },
-        select: { post0Guest: true },
-      });
-      const existing = await transaction.integration.findUnique({
-        where: { organizationId_internalId: { organizationId: org, internalId } },
-        select: { id: true, deletedAt: true },
-      });
-      if (organization?.post0Guest) {
-        if (!existing || existing.deletedAt) {
-          const connected = await transaction.integration.count({
-            where: { organizationId: org, deletedAt: null },
-          });
-          if (connected >= 3) {
-            throw new ForbiddenException('Guest workspaces can connect three channels.');
-          }
-        }
-      }
       const upsert = await transaction.integration.upsert({
         where: {
           organizationId_internalId: {

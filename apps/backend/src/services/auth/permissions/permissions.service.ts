@@ -1,3 +1,4 @@
+import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { Ability, AbilityBuilder, AbilityClass } from '@casl/ability';
 import { Injectable } from '@nestjs/common';
 import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
@@ -70,6 +71,11 @@ export class PermissionsService {
     for (const [action, section] of requestedPermission) {
       // check for the amount of channels
       if (section === Sections.CHANNEL) {
+        if (hasUnlimitedChannels(isPost0Guest)) {
+          can(action, section);
+          continue;
+        }
+
         // Refreshing an existing channel doesn't add a new one, so skip the limit check
         // but only if the channel actually belongs to this org
         if (refreshChannelId) {
@@ -87,11 +93,6 @@ export class PermissionsService {
         const totalChannels = (
           await this._integrationService.getIntegrationsList(orgId)
         ).filter((f) => !f.refreshNeeded).length;
-
-        if (isPost0Guest) {
-          if (totalChannels < 3) can(action, section);
-          continue;
-        }
 
         if (
           (options.channel && options.channel > totalChannels) ||

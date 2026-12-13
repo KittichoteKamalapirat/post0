@@ -1,3 +1,4 @@
+import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
   Body,
   Controller,
@@ -95,6 +96,7 @@ export class UsersController {
     return {
       ...user,
       orgId: organization.id,
+      unlimitedChannels: hasUnlimitedChannels(organization.post0Guest),
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
         : // @ts-ignore

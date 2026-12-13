@@ -257,7 +257,7 @@ export const ChannelsComponent = () => {
   // "Add a channel" section has nothing to show
   const addable = social.filter((p) => !connected.has(p.identifier));
   const enabled = sorted.filter((p: any) => !p.disabled).length;
-  const canEnable = (user?.totalChannels || 0) > enabled;
+  const canEnable = user?.unlimitedChannels || (user?.totalChannels || 0) > enabled;
 
   if (isLoading) {
     return (

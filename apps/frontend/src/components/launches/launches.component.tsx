@@ -348,6 +348,7 @@ export const MenuComponent: FC<
                 : t('continue_setup', 'Finish setting up this channel'),
             }
           : integration.disabled &&
+            !user?.unlimitedChannels &&
             totalNonDisabledChannels === user?.totalChannels
           ? {
               'data-tooltip-id': 'tooltip',
@@ -437,8 +438,8 @@ export const MenuComponent: FC<
           onChange={update}
           id={integration.id}
           canEnable={
-            user?.totalChannels! > totalNonDisabledChannels &&
-            integration.disabled
+            integration.disabled &&
+            (user?.unlimitedChannels || (user?.totalChannels || 0) > totalNonDisabledChannels)
           }
           canDisable={!integration.disabled}
         />

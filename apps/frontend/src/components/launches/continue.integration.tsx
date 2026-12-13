@@ -333,54 +333,38 @@ export const ContinueIntegration: FC<{
   }
 
   // Show the two-step selection UI
-  if (twoStepState && Provider) {
+  if (twoStepState && Provider && !error) {
     return (
-      <div className="flex flex-1 min-h-screen items-center justify-center bg-post0-canvas text-post0-ink relative overflow-hidden px-[16px]">
-
-        {/* Content */}
-        <div className="relative z-10 w-full max-w-[550px] mx-auto px-[20px]">
-          <div className="bg-newBgColorInner border border-post0-hair rounded-[16px] p-[32px] flex flex-col gap-[24px]">
-            <div className="flex flex-col gap-[8px] text-center">
-              <h1 className="text-[24px] font-semibold">
-                {t('configure_your_channel', 'Configure Your Channel')}
-              </h1>
-              <p className="text-[14px] text-post0-muted">
-                {t(
-                  'select_the_page_or_account',
-                  `Select the ${providerDisplayName} page or account you want to connect.`
-                )}
-              </p>
-            </div>
-
-            <IntegrationContext.Provider
-              value={{
-                date: newDayjs(),
-                value: [],
-                allIntegrations: [],
-                integration: {
-                  editor: 'normal',
-                  additionalSettings: '',
-                  display: '',
-                  time: [{ time: 0 }],
-                  id: twoStepState.integrationId,
-                  type: '',
-                  name: '',
-                  picture: '',
-                  inBetweenSteps: true,
-                  changeNickName: false,
-                  changeProfilePicture: false,
-                  identifier: provider,
-                },
-              }}
-            >
-              <Provider
-                onSave={onSave}
-                existingId={[]}
-                initialData={twoStepState.pages}
-                isSaving={isSaving}
-              />
-            </IntegrationContext.Provider>
-          </div>
+      <div className="flex min-h-0 w-full flex-1 overflow-y-auto bg-newBgColor px-4 py-6 text-textColor">
+        <div className="m-auto w-full min-w-0 max-w-[480px] rounded-3xl border border-newBorder bg-newBgColorInner p-5 sm:p-8">
+          <IntegrationContext.Provider
+            value={{
+              date: newDayjs(),
+              value: [],
+              allIntegrations: [],
+              integration: {
+                editor: 'normal',
+                additionalSettings: '',
+                display: '',
+                time: [{ time: 0 }],
+                id: twoStepState.integrationId,
+                type: '',
+                name: '',
+                picture: '',
+                inBetweenSteps: true,
+                changeNickName: false,
+                changeProfilePicture: false,
+                identifier: provider,
+              },
+            }}
+          >
+            <Provider
+              onSave={onSave}
+              existingId={[]}
+              initialData={twoStepState.pages}
+              isSaving={isSaving}
+            />
+          </IntegrationContext.Provider>
         </div>
       </div>
     );

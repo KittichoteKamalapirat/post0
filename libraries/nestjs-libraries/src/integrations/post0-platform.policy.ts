@@ -30,3 +30,6 @@ export const requirePost0Platform = (
 
   return identifier;
 };
+
+export const hasUnlimitedChannels = (post0Guest = false) =>
+  post0Guest || process.env.POST0_ENABLED === 'true';

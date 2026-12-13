@@ -1,3 +1,4 @@
+import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
   Body,
   Controller,
@@ -483,8 +484,10 @@ export class IntegrationsController {
   ) {
     return this._integrationService.enableChannel(
       org.id,
-      // @ts-ignore
-      org?.subscription?.totalChannels || pricing.FREE.channel,
+      hasUnlimitedChannels(org.post0Guest)
+        ? null
+        : // @ts-ignore
+          org?.subscription?.totalChannels || pricing.FREE.channel,
       id
     );
   }
