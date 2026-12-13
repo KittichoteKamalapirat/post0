@@ -77,7 +77,7 @@ struct ProviderWebView: UIViewRepresentable {
                 WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
             )
         }
-        webViewConfiguration.userContentController.add(context.coordinator, name: "postizNative")
+        webViewConfiguration.userContentController.add(context.coordinator, name: "post0Native")
         let webView = WKWebView(frame: .zero, configuration: webViewConfiguration)
         webView.navigationDelegate = context.coordinator
         controller.attach(webView, router: router, flow: flow, finish: onOutcome)
@@ -88,7 +88,7 @@ struct ProviderWebView: UIViewRepresentable {
     func updateUIView(_ webView: WKWebView, context: Context) {}
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
-        webView.configuration.userContentController.removeScriptMessageHandler(forName: "postizNative")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "post0Native")
         coordinator.controller.detach(webView)
         webView.navigationDelegate = nil
     }

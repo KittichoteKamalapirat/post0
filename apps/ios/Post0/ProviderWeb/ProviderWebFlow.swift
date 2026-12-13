@@ -115,7 +115,7 @@ struct ProviderWebRouter {
     private static let nativeMessageBridge = """
     window.ReactNativeWebView = {
       postMessage: function(message) {
-        window.webkit.messageHandlers.postizNative.postMessage(message);
+        window.webkit.messageHandlers.post0Native.postMessage(message);
       }
     };
     """

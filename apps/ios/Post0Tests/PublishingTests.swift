@@ -43,8 +43,8 @@ final class PublishingTests: XCTestCase {
     }
 
     private func config() throws -> SessionConfiguration {
-        try SessionConfiguration(frontendBaseURL: URL(string: "https://postiz.example")!,
-                                 apiBaseURL: URL(string: "https://postiz.example/api")!)
+        try SessionConfiguration(frontendBaseURL: URL(string: "https://post0.example")!,
+                                 apiBaseURL: URL(string: "https://post0.example/api")!)
     }
 
     private func video(file: URL = URL(fileURLWithPath: "/tmp/video.mp4"), count: Int64 = 4) throws -> LocalVideo {
@@ -603,7 +603,7 @@ extension PublishingTests {
         let draft = try XCTUnwrap(drafts.first)
         let summary = draft.summary(configuration: try config())
         XCTAssertEqual(summary.syncStatus, .synced)
-        XCTAssertEqual(summary.previewURL?.absoluteString, "https://postiz.example/uploads/1.jpg")
+        XCTAssertEqual(summary.previewURL?.absoluteString, "https://post0.example/uploads/1.jpg")
         XCTAssertEqual(summary.photoCount, 2)
         let form = try draft.form()
         XCTAssertEqual(form.tiktokPrivacy, .publicToEveryone)

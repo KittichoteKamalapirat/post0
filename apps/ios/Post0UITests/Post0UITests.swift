@@ -190,6 +190,11 @@ final class Post0UITests: XCTestCase {
         app.buttons["newPostButton"].tap()
         XCTAssertTrue(app.buttons["chooseVideoButton"].waitForExistence(timeout: 5))
         attachScreenshot(named: "authenticated-composer")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Discard changes"].exists)
+        app.buttons["newPostButton"].tap()
+        XCTAssertTrue(app.buttons["chooseVideoButton"].waitForExistence(timeout: 5))
         let chooseVideo = app.buttons["chooseVideoButton"]
         scrollTo(chooseVideo, in: app)
         XCTAssertTrue(chooseVideo.isHittable)
@@ -218,7 +223,12 @@ final class Post0UITests: XCTestCase {
         XCTAssertFalse(app.buttons["publishNowButton"].isEnabled)
 
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["composerBackButton"].tap()
+        XCTAssertTrue(app.buttons["Discard changes"].waitForExistence(timeout: 3))
+        app.buttons["Keep editing"].tap()
+        XCTAssertEqual(tiktok.value as? String, "1")
+        app.buttons["composerBackButton"].tap()
+        app.buttons["Discard changes"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["publicationRow.fixture-published"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["newPostButton"].exists)
         attachScreenshot(named: "authenticated-history-after-back")

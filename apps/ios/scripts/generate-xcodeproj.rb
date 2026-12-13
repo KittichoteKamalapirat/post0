@@ -23,8 +23,8 @@ def add_sources(project, target, root, folder)
 end
 
 def add_resources(project, target, root)
-  postiz_group = project.main_group.groups.find { |group| group.display_name == 'Post0' }
-  resources_group = postiz_group.new_group('Resources', 'Resources')
+  post0_group = project.main_group.groups.find { |group| group.display_name == 'Post0' }
+  resources_group = post0_group.new_group('Resources', 'Resources')
 
   Dir.glob(File.join(root, 'Post0', 'Resources', '*')).sort.each do |path|
     next if File.basename(path) == 'Info.plist' || File.basename(path).end_with?('.entitlements')
@@ -123,10 +123,10 @@ stable_uuids = {
   ui_dependency.target_proxy.uuid => 'Post0UITests target proxy'
 }
 stable_uuids.each_key.with_index do |generated, index|
-  contents.gsub!(generated, "POSTIZUUIDPLACEHOLDER#{index}")
+  contents.gsub!(generated, "POST0UUIDPLACEHOLDER#{index}")
 end
 stable_uuids.each_value.with_index do |name, index|
-  contents.gsub!("POSTIZUUIDPLACEHOLDER#{index}", Digest::SHA256.hexdigest(name).upcase[0, 24])
+  contents.gsub!("POST0UUIDPLACEHOLDER#{index}", Digest::SHA256.hexdigest(name).upcase[0, 24])
 end
 contents.sub!(%r{(/\* Begin PBXContainerItemProxy section \*/\n)(.*?)(/\* End PBXContainerItemProxy section \*/)}m) do
   header = Regexp.last_match(1)

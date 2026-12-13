@@ -22,7 +22,7 @@ struct PendingPublication: Codable, Equatable {
 @MainActor
 final class PendingPublicationStore {
     private let defaults: UserDefaults
-    private let key = "postiz.pending-publications.v1"
+    private let key = "post0.pending-publications.v1"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

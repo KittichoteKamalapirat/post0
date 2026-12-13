@@ -579,7 +579,6 @@ struct Post0RootView: View {
                     destination(route, composer: composer)
                         .toolbar(.visible, for: .navigationBar)
                         .navigationBarTitleDisplayMode(.inline)
-                        .navigationBarBackButtonHidden(route != .composer || model.isWorkingOnDraft || composer.hasUnsavedChanges || composer.isImportingMedia)
                 }
             }
         }
@@ -621,6 +620,7 @@ struct Post0RootView: View {
                 onBack: { authenticatedPath = [.composer] },
                 onContinue: { authenticatedPath = [.composer, .review] }
             )
+            .navigationBarBackButtonHidden(true)
         case .review:
             FirstPostReviewView(
                 composer: composer,
@@ -629,6 +629,7 @@ struct Post0RootView: View {
                 onSubmitted: { authenticatedPath = [.result] },
                 isOnboarding: false
             )
+            .navigationBarBackButtonHidden(true)
         case .result:
             FirstPostResultView(
                 composer: composer,
@@ -641,6 +642,7 @@ struct Post0RootView: View {
                     authenticatedPath = [.composer]
                 }
             )
+            .navigationBarBackButtonHidden(true)
         }
     }
 
