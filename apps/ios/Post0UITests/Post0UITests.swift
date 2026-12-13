@@ -535,6 +535,8 @@ final class Post0UITests: XCTestCase {
         caption.tap()
         let text = "Friday practice"
         caption.typeText(text)
+        XCTAssertEqual(caption.value as? String, text)
+        attachScreenshot(named: "caption-during-input")
         app.buttons["saveDraftButton"].tap()
         let draft = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'draftRow.'")).firstMatch
         XCTAssertTrue(draft.waitForExistence(timeout: 5))

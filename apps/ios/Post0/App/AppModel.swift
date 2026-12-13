@@ -1023,10 +1023,15 @@ extension AppModel {
         isWorkingOnDraft = true
         defer { isWorkingOnDraft = false }
         do {
-            if syncingID == draft.id { await draftRefresh?.value }
-            guard owner == draftScope, var current = drafts.first(where: { $0.id == draft.id }) else {
+            if draft.syncStatus == .synced && !isFixture {
+                await reloadDrafts()
+            } else if syncingID == draft.id {
+                await draftRefresh?.value
+            }
+            guard owner == draftScope, var current = draft.refreshed(in: drafts) else {
                 throw DraftSyncError.stale
             }
+            guard current.isEditable else { throw DraftSyncError.unsupported }
             let saved: RestoredDraft
             let files: [UploadedFile]?
             if let remote = sharedDrafts[current.id] {

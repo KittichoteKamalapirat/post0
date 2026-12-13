@@ -560,6 +560,7 @@ struct Post0RootView: View {
                     await model.refreshHistory()
                     await model.reloadDrafts()
                 },
+                onRefreshDrafts: model.reloadDrafts,
                 loadMonth: model.history(in:),
                 onManage: { managedPost = $0 },
                 onOpenDraft: { draft in

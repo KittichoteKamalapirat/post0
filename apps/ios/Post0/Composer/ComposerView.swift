@@ -195,10 +195,6 @@ struct ComposerView: View {
                         .foregroundStyle(Post0Design.failure)
                         .accessibilityIdentifier("mediaImportError")
                 }
-                if empty && !model.form.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("Save text as a draft or finish it on the web. Add media to publish here.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
             }
         }
     }
@@ -286,6 +282,8 @@ struct ComposerView: View {
             }
             .padding(.horizontal, 5)
             TextEditor(text: formBinding(\.text))
+                .foregroundColor(Post0Design.ink)
+                .tint(Post0Design.ink)
                 .focused($writingCaption)
                 .disabled(model.hasSubmitted)
                 .scrollContentBackground(.hidden)
@@ -303,6 +301,11 @@ struct ComposerView: View {
                 .accessibilityLabel("Post text")
                 .accessibilityHint("Shared across all selected channels.")
                 .accessibilityIdentifier("postTextField")
+            if model.video == nil && !model.form.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("Save text as a draft or finish it on the web. Add media to publish here.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+            }
             if model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts) {
                 Text("Your first line is the YouTube title.")
                     .font(.footnote)

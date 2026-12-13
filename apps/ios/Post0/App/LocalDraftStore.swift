@@ -12,6 +12,15 @@ struct LocalDraft: Identifiable, Equatable, Sendable {
     var syncStatus: DraftSyncStatus = .device
     var base: DraftReference?
 
+    // A cached copy uses a device UUID. After a web edit its row may be
+    // replaced by the server summary with a different local UUID.
+    func refreshed(in rows: [LocalDraft]) -> LocalDraft? {
+        if syncStatus == .synced, let base {
+            return rows.first { $0.base?.id == base.id }
+        }
+        return rows.first { $0.id == id }
+    }
+
     var isEditable: Bool { syncStatus != .webOnly }
     var statusLabel: String {
         switch syncStatus {
