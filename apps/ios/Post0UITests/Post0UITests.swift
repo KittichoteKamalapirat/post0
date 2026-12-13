@@ -10,10 +10,12 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.buttons["post0Plan.weekly"].exists)
         XCTAssertTrue(app.buttons["post0Plan.monthly"].exists)
         XCTAssertTrue(app.buttons["post0Plan.yearly"].exists)
+        XCTAssertTrue(app.staticTexts["Post unlimited videos."].exists)
         attachScreenshot(named: "pre-auth-paywall-preview")
         app.buttons["post0PaywallPrimaryButton"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["post0TrialTimeline"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["post0FreePostButton"].exists)
+        XCTAssertTrue(app.staticTexts["Post unlimited videos. No charge today."].exists)
         attachScreenshot(named: "pre-auth-trial-timeline-preview")
     }
 
