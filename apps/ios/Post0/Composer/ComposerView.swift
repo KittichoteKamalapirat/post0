@@ -72,7 +72,7 @@ struct ComposerView: View {
         .foregroundStyle(Post0Design.ink)
         .tint(Post0Design.ink)
         .navigationBarBackButtonHidden(!isOnboarding && (model.hasUnsavedChanges || model.isImportingMedia))
-        .confirmationDialog("Discard unsaved changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+        .alert("Discard unsaved changes?", isPresented: $confirmDiscard) {
             if let onSaveDraft, model.canSaveDraft {
                 Button("Save draft", action: onSaveDraft)
             }
