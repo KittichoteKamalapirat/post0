@@ -7,13 +7,18 @@ import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useUser } from '../layout/user.context';
 import { usePost0Usage } from './use-post0-usage';
 
-export function BillingShortcut({ compact = false, onClick }: { compact?: boolean; onClick?: () => void }) {
+export function useBillingShortcutVisible() {
   const user = useUser();
   const { post0RevenueCatKey } = useVariables();
+  return !!post0RevenueCatKey && !!user?.orgId && !user.post0Guest;
+}
+
+export function BillingShortcut({ compact = false, onClick }: { compact?: boolean; onClick?: () => void }) {
+  const user = useUser();
   const t = useT();
   const free = user?.workspacePlan === 'free';
   const pro = user?.workspacePlan === 'apple' || user?.workspacePlan === 'stripe';
-  const visible = !!post0RevenueCatKey && !!user?.orgId && !user.post0Guest;
+  const visible = useBillingShortcutVisible();
   const { data } = usePost0Usage(visible && free && !compact);
   if (!visible) return null;
   return (
