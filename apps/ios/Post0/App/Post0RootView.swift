@@ -162,9 +162,11 @@ struct Post0RootView: View {
                 return
             }
             if preAuthStage == .signIn, let key = onboardingCompletionKey {
+                replayOnboarding = false
                 UserDefaults.standard.set(true, forKey: key)
                 completedOnboardingThisSession = true
             }
+            if model.guestWorkspaceToOffer != nil { offerAfterSignIn = false }
             await subscriptionStore.identify(userID, session: model.session)
             guard !Task.isCancelled, model.billingIdentity == userID, offerAfterSignIn else { return }
             if subscriptionStore.canBill(userID) {
@@ -194,6 +196,24 @@ struct Post0RootView: View {
                                  returningUser: !offerAfterSignIn, userID: model.billingIdentity)
                     .interactiveDismissDisabled(subscriptionStore.isPurchasing)
             }
+        }
+        .alert("Switch to your guest workspace?", isPresented: Binding(
+            get: {
+                model.guestWorkspaceToOffer != nil && !model.isLoading && model.composer != nil
+                    && model.errorMessage == nil && model.providerFlow == nil
+            },
+            set: { if !$0 { model.guestWorkspaceToOffer = nil } }
+        ), presenting: model.guestWorkspaceToOffer) { id in
+            Button("Switch workspace") {
+                guard let scope = model.onboardingOwnerScope else { return }
+                Task {
+                    do { try await switchWorkspace(to: id, from: scope) }
+                    catch { model.errorMessage = "Couldn’t switch workspaces. Try again in Settings." }
+                }
+            }
+            Button("Stay here", role: .cancel) {}
+        } message: { _ in
+            Text("Your guest workspace is saved separately. You can also switch workspaces in Settings.")
         }
         .alert("Post0", isPresented: errorBinding) {
             Button("OK", role: .cancel) { model.errorMessage = nil }
@@ -251,12 +271,7 @@ struct Post0RootView: View {
                 preAuthStage = .welcome
             },
             onResetOnboarding: resetOnboarding,
-            onSwitchWorkspace: { id, scope in
-                try await model.switchWorkspace(to: id, from: scope)
-                replayOnboarding = false
-                completedOnboardingThisSession = true
-                if let key = onboardingCompletionKey { UserDefaults.standard.set(true, forKey: key) }
-            },
+            onSwitchWorkspace: switchWorkspace,
             accounts: model.accounts,
             onPause: model.setChannelPaused,
             onRemove: model.removeChannel,
@@ -506,6 +521,13 @@ struct Post0RootView: View {
             showsSettings = false
             requestUpgradeAfterSignIn()
         }
+    }
+
+    private func switchWorkspace(to id: String, from scope: String) async throws {
+        try await model.switchWorkspace(to: id, from: scope)
+        replayOnboarding = false
+        completedOnboardingThisSession = true
+        if let key = onboardingCompletionKey { UserDefaults.standard.set(true, forKey: key) }
     }
 
     private func finishFirstPost() {
@@ -999,11 +1021,12 @@ private struct FirstPostScheduleView: View {
                     .font(.system(size: 36, weight: .bold, design: .rounded))
                     .tracking(-1.5)
                     .accessibilityIdentifier("firstPostScheduleScreen")
-                Text("Keep Pro active until your post goes live.")
+                Text("Choose a time in your local time zone.")
                     .font(.body)
                     .foregroundStyle(Post0Design.muted)
                 DatePicker("Publish at", selection: $scheduledAt,
                            in: Date().addingTimeInterval(120)...Date().addingTimeInterval(30 * 86_400))
+                    .onChange(of: scheduledAt) { _, date in composer.scheduleSelection = date }
                     .datePickerStyle(.graphical)
                     .tint(Post0Design.ink)
                     .padding(10)
@@ -1031,7 +1054,7 @@ private struct FirstPostScheduleView: View {
         .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
         .onAppear {
-            if let previous = composer.scheduledFor, previous > Date().addingTimeInterval(120) {
+            if let previous = composer.scheduleSelection ?? composer.scheduledFor, previous > Date().addingTimeInterval(120) {
                 scheduledAt = previous
             }
         }

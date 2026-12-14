@@ -18,6 +18,8 @@ struct Post0PaywallView: View {
     let userID: BillingIdentity?
     @State private var selected: Post0Plan = .yearly
     @State private var reviewingTrial = false
+    @State private var preparingPrices = true
+    private var checkingPrices: Bool { !preview && (preparingPrices || store.isLoading) }
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(store: Post0SubscriptionStore, onFreePost: @escaping () -> Void, onSubscribed: @escaping () -> Void,
@@ -141,7 +143,7 @@ struct Post0PaywallView: View {
             benefit("video", "Free includes 5 videos a month per workspace. Pro removes the limit.")
             benefit("calendar", "Both plans include scheduling and unlimited connected accounts.")
         }
-        if !preview && store.isLoading {
+        if checkingPrices {
             ProgressView("Checking App Store prices…")
                 .frame(maxWidth: .infinity, minHeight: 120)
         } else {
@@ -256,14 +258,15 @@ struct Post0PaywallView: View {
 
     private var buttonTitle: String {
         if store.isPurchasing { return "Opening App Store…" }
-        if !preview && !store.isLoading && (price(for: selected) == nil || !store.canBill(userID)) { return "Try again" }
+        if checkingPrices { return "Checking prices…" }
+        if !preview && (price(for: selected) == nil || !store.canBill(userID)) { return "Try again" }
         if isReview { return preview ? "Trial preview" : "Start free trial" }
         return trial(for: selected) == nil ? "Subscribe" : "Review free trial"
     }
 
     private var actions: some View {
         VStack(spacing: 0) {
-            if let price = price(for: selected), !store.isLoading {
+            if let price = price(for: selected), !checkingPrices {
                 let renewal = trial(for: selected) == nil ? "Your plan renews" : "After your trial, your plan renews"
                 Text("\(renewal) at \(price) per \(selected.cadence) until cancelled.")
                     .font(.footnote)
@@ -280,7 +283,7 @@ struct Post0PaywallView: View {
                     .background(Post0Design.ink, in: Capsule())
             }
             .buttonStyle(.plain)
-            .disabled(store.isPurchasing || store.isLoading || (preview && isReview))
+            .disabled(store.isPurchasing || checkingPrices || (preview && isReview))
             .accessibilityIdentifier("post0PaywallPrimaryButton")
             if !returningUser {
                 Button("Continue without Pro", action: onFreePost)
@@ -297,7 +300,7 @@ struct Post0PaywallView: View {
                         if store.plan(for: userID).isPro { onSubscribed() }
                     }
                 }
-                .disabled(preview || !store.canBill(userID) || store.isPurchasing || store.isLoading)
+                .disabled(preview || !store.canBill(userID) || store.isPurchasing || checkingPrices)
                 .accessibilityIdentifier("post0RestoreButton")
                 if let config = try? AppConfiguration.bundled().session {
                     Link("Terms", destination: config.termsOfServiceURL)
@@ -311,6 +314,8 @@ struct Post0PaywallView: View {
     }
 
     private func loadForAccount() async {
+        preparingPrices = true
+        defer { preparingPrices = false }
         guard let userID else { return }
         await store.refreshIfIdle(userID)
         if store.plan(for: userID).isPro { onSubscribed(); return }

@@ -76,6 +76,7 @@ final class ComposerViewModel: ObservableObject {
     @Published private(set) var isPublishing = false
     @Published private(set) var hasSubmitted = false
     @Published var scheduledFor: Date?
+    var scheduleSelection: Date?
     @Published private(set) var mediaError: String?
     @Published private(set) var errorMessage: String?
 
@@ -364,6 +365,7 @@ final class ComposerViewModel: ObservableObject {
         initialMedia = nil
         selectionNotice = nil
         scheduledFor = nil
+        scheduleSelection = nil
         publishState = nil
         errorMessage = nil
         hasSubmitted = false
