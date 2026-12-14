@@ -2,6 +2,7 @@
 
 import { FC, ReactNode, useEffect, useState } from 'react';
 import clsx from 'clsx';
+import { BillingShortcut } from '../billing/billing-shortcut';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useClickOutside } from '@mantine/hooks';
@@ -119,7 +120,7 @@ const Me: FC<{ items: NavItem[] }> = ({ items }) => {
   useEscape(open, setOpen);
 
   return (
-    <div ref={ref} className="relative mt-auto pt-[8px] border-t border-post0-line shrink-0">
+    <div ref={ref} className="relative pt-[8px] border-t border-post0-line shrink-0">
       {open && (
         <div
           role="menu"
@@ -224,7 +225,7 @@ const TabBar: FC<{ primary: NavItem[]; secondary: NavItem[] }> = ({
             <div className="self-center w-[36px] h-[5px] mb-[10px] rounded-full bg-post0-line" />
             <AccountMenu
               onLogout={() => setOpen(false)}
-              rows={<NavRows items={secondary} pathname={pathname} />}
+              rows={<><BillingShortcut compact onClick={() => setOpen(false)} /><NavRows items={secondary} pathname={pathname} /></>}
             />
           </div>
         </>
@@ -287,6 +288,7 @@ const LogoutIcon: FC = () => (
 export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
   const pathname = usePathname();
   const { primary, secondary } = useVisibleMenu();
+  const t = useT();
 
   return (
     <div className="flex-1 flex bg-post0-canvas text-post0-ink">
@@ -303,6 +305,10 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
           id="app-shell-nav"
           className="flex flex-col min-h-[150px] flex-1 empty:hidden"
         />
+        <div className="mt-auto pt-[12px] shrink-0">
+          <BillingShortcut />
+          <ListRow icon={<SettingsIcon />} label={t('settings', 'Settings')} href="/settings" active={pathname === '/settings'} />
+        </div>
         <Me items={[
           ...primary.filter((item) => item.path === '/channels'),
           ...secondary.filter((item) => item.path !== '/settings'),

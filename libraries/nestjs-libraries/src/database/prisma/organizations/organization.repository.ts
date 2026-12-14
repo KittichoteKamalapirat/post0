@@ -266,6 +266,18 @@ export class OrganizationRepository {
     });
   }
 
+  renameWorkspace(orgId: string, userId: string, name: string) {
+    return this._organization.model.organization.updateMany({
+      where: {
+        id: orgId,
+        deletedAt: null,
+        post0Guest: false,
+        users: { some: { userId, role: Role.SUPERADMIN, disabled: false } },
+      },
+      data: { name },
+    });
+  }
+
   updateApiKey(orgId: string) {
     return this._organization.model.organization.update({
       where: {

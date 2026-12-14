@@ -3,6 +3,7 @@
 import React, { FC, useCallback, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import clsx from 'clsx';
+import { usePost0Usage } from './use-post0-usage';
 import dayjs from 'dayjs';
 import { canPurchase } from './purchase-access';
 import type {
@@ -105,19 +106,6 @@ const usePost0Plan = () => {
     load,
     { revalidateOnFocus: true }
   );
-};
-
-const usePost0Usage = () => {
-  const user = useUser();
-  const fetch = useFetch();
-  const load = useCallback(async () => {
-    const response = await fetch('/post0/video-batches/usage');
-    if (!response.ok) throw new Error('Usage unavailable.');
-    const usage: { orgId: string; used: number; limit: number; resetsAt: string } = await response.json();
-    if (usage.orgId !== user?.orgId) throw new Error('Workspace changed.');
-    return usage;
-  }, [fetch, user?.orgId]);
-  return useSWR(user?.orgId ? ['post0-usage', user.orgId] : null, load);
 };
 
 const trialDays = (period: Period | undefined) =>
@@ -343,7 +331,7 @@ const SignedInPaywall: FC = () => {
   return (
     <div className="flex flex-col gap-[20px]">
       <SettingsHeader
-        title={t('plan', 'Plan')}
+        title={t('billing_and_plans', 'Billing & plans')}
         description={
           plan.pro
             ? plan.renewsAt

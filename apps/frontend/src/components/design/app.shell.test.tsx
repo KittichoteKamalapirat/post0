@@ -14,6 +14,10 @@ const { fetchMock } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
 }));
 
+vi.mock('@post0/react/helpers/variable.context', () => ({
+  useVariables: () => ({ post0RevenueCatKey: 'test' }),
+}));
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/launches',
 }));
@@ -30,7 +34,7 @@ vi.mock('@post0/frontend/components/layout/top.menu', () => ({
 }));
 
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
-  useUser: () => ({ name: 'Shane', email: 'shane@example.com' }),
+  useUser: () => ({ name: 'Shane', email: 'shane@example.com', orgId: 'test', workspacePlan: 'free' }),
 }));
 
 vi.mock('@post0/react/helpers/delete.dialog', () => ({
@@ -70,6 +74,13 @@ describe('AppShell account menu', () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
   });
 
+  it('links directly to workspace billing and settings without opening the menu', () => {
+    renderShell();
+    const sidebar = within(screen.getByRole('complementary'));
+    expect(sidebar.getByRole('link', { name: /Billing & plans/ }).getAttribute('href')).toBe('/settings?tab=plan');
+    expect(sidebar.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
+  });
+
   it('opens from the account row with Settings and Log out', () => {
     renderShell();
     expect(screen.queryByRole('menu')).toBeNull();
@@ -78,7 +89,7 @@ describe('AppShell account menu', () => {
 
     expect(screen.getByRole('menu')).toBeTruthy();
     expect(
-      screen.getByText('Settings').closest('a')?.getAttribute('href')
+      within(screen.getByRole('menu')).getByText('Settings').closest('a')?.getAttribute('href')
     ).toBe('/settings');
     expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
   });
@@ -162,6 +173,7 @@ describe('AppShell mobile tab bar', () => {
     fireEvent.click(within(tabs).getByRole('button', { name: /Account/ }));
 
     const sheet = screen.getByRole('menu');
+    expect(within(sheet).getByRole('link', { name: 'Billing & plans' }).getAttribute('href')).toBe('/settings?tab=plan');
     expect(
       within(sheet).getByRole('link', { name: 'Billing' }).getAttribute('href')
     ).toBe('/billing');
