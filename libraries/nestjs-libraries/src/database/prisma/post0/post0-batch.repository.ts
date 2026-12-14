@@ -37,6 +37,18 @@ export class Post0BatchRepository {
     excludeBatchIds: string[] = [],
     tx: Prisma.TransactionClient = this.prisma
   ) {
+    return (await this.monthlyVideoBatches(organizationId, date, excludeBatchIds, tx)).size;
+  }
+
+  // A destination can move to another month independently of the other
+  // channels, so the batch's original usedFreeQuota flag cannot decide access.
+  // Keep already published videos first, then reserve slots in save order.
+  private async monthlyVideoBatches(
+    organizationId: string,
+    date: Date,
+    excludeBatchIds: string[],
+    tx: Prisma.TransactionClient
+  ) {
     const month = dayjs.utc(date).startOf('month');
     const publishDate = { gte: month.toDate(), lt: month.add(1, 'month').toDate() };
     const rows = await tx.post.findMany({
@@ -58,10 +70,33 @@ export class Post0BatchRepository {
           },
         ],
       },
-      select: { batchId: true, post0BatchId: true, image: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        batchId: true, post0BatchId: true, image: true, state: true,
+        error: true, releaseId: true,
+      },
     });
-    return new Set(rows.filter(row => containsVideo(row.image))
-      .map(row => row.post0BatchId ?? row.batchId)).size;
+    const published = new Set<string>();
+    const reserved = new Set<string>();
+    for (const row of rows) {
+      const id = row.post0BatchId ?? row.batchId;
+      if (!id || !containsVideo(row.image)) continue;
+      // Only explicit rejections are safe to refund. Unknown outcomes and
+      // failures after a successful publish (e.g. a reply) keep the slot.
+      if (row.releaseId || row.state === 'PUBLISHED') {
+        published.add(id);
+      } else if (row.state !== 'ERROR' || !row.error?.startsWith('POST0_SAFE_FAILURE:')) {
+        reserved.add(id);
+      }
+    }
+    return new Set([...published, ...reserved]);
+  }
+
+  async hasFreeSlot(organizationId: string, date: Date, batchId: string, limit: number) {
+    const batches = await this.monthlyVideoBatches(organizationId, date, [], this.prisma);
+    const index = [...batches].indexOf(batchId);
+    // A batch without video rows (photos or text) does not require Pro.
+    return index === -1 || index < limit;
   }
 
   async create(
@@ -161,6 +196,7 @@ export class Post0BatchRepository {
       where: { id: postId },
       select: {
         id: true, organizationId: true, creationMethod: true, post0BatchId: true,
+        publishDate: true, batchId: true,
         post0Batch: { select: { id: true, userId: true, usedFreeQuota: true, state: true } },
       },
     });
@@ -181,11 +217,11 @@ export class Post0BatchRepository {
     await this.prisma.$transaction(async (tx) => {
       const batch = await tx.post0Batch.findUnique({
         where: { id: post.post0BatchId! },
-        include: { posts: { select: { state: true, error: true } } },
+        include: { posts: { select: { state: true, error: true, releaseId: true } } },
       });
       if (!batch || batch.state === 'CONSUMED') return;
       if (batch.posts.length > 0 && batch.posts.every((item) =>
-        item.state === 'ERROR' && item.error?.startsWith('POST0_SAFE_FAILURE:')
+        !item.releaseId && item.state === 'ERROR' && item.error?.startsWith('POST0_SAFE_FAILURE:')
       )) {
         await tx.post0Batch.update({
           where: { id: batch.id },

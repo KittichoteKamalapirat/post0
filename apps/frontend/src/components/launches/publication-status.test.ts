@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canModifyCalendarPost,
   getPublicationRefreshInterval,
   getPublicationStatus,
 } from './publication-status';
@@ -138,5 +139,24 @@ describe('getPublicationRefreshInterval', () => {
         now
       )
     ).toBe(60 * 60 * 1000);
+  });
+});
+
+describe('canModifyCalendarPost', () => {
+  const scheduled = { creationMethod: 'POST0', state: 'QUEUE', canEditSchedule: true } as const;
+
+  it('allows edits on the owner’s eligible schedule only', () => {
+    expect(canModifyCalendarPost(scheduled)).toBe(true);
+    expect(canModifyCalendarPost({ ...scheduled, canEditSchedule: false })).toBe(false);
+    expect(canModifyCalendarPost({ ...scheduled, intervalInDays: 1 })).toBe(false);
+  });
+
+  it.each(['ERROR', 'BLOCKED', 'PUBLISHED', 'DRAFT'] as const)(
+    'keeps %s mobile rows read-only even if a stale edit flag remains',
+    (state) => expect(canModifyCalendarPost({ ...scheduled, state })).toBe(false)
+  );
+
+  it('keeps retry and delete for failed web posts', () => {
+    expect(canModifyCalendarPost({ creationMethod: 'WEB', state: 'ERROR' })).toBe(true);
   });
 });

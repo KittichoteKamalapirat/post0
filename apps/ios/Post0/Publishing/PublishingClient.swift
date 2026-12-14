@@ -142,22 +142,28 @@ final class PublishingClient {
         return try PublishingWire.receipt(data, isPhoto: file.isPhoto, configuration: configuration)
     }
 
+    func creatorInfo(for account: AccountID) async throws -> TikTokCreatorInfoDTO {
+        var request = URLRequest(url: configuration.apiURL(path: "integrations/function"))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "name": "creatorInfo",
+            "id": account.rawValue,
+            "data": NSNull()
+        ], options: [.sortedKeys])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await transport.send(request)
+        guard (200...299).contains(response.statusCode),
+              let info = try? JSONDecoder().decode(TikTokCreatorInfoDTO.self, from: data),
+              info.canPost else { throw PublishingError.invalidProviderSettings }
+        return info
+    }
+
     func validateProviderRequirements(for draft: DraftPost) async throws {
         for destination in draft.destinations {
             guard case .tiktok(let settings) = destination.configuration else { continue }
-            var request = URLRequest(url: configuration.apiURL(path: "integrations/function"))
-            request.httpMethod = "POST"
-            request.httpBody = try JSONSerialization.data(withJSONObject: [
-                "name": "creatorInfo",
-                "id": destination.account.id.rawValue,
-                "data": NSNull()
-            ], options: [.sortedKeys])
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            let (data, response) = try await transport.send(request)
-            guard (200...299).contains(response.statusCode),
-                  let info = try? JSONDecoder().decode(TikTokCreatorInfoDTO.self, from: data),
-                  info.canPost,
-                  info.privacyLevelOptions.contains(settings.privacy.rawValue),
+            guard !settings.inbox else { continue }
+            let info = try await creatorInfo(for: destination.account.id)
+            guard info.privacyLevelOptions.contains(settings.privacy.rawValue),
                   !settings.allowComments || !info.commentDisabled else {
                 throw PublishingError.invalidProviderSettings
             }
@@ -359,9 +365,15 @@ enum PublishingWire {
         case .x:
             settings = ["who_can_reply_post": "everyone"]
         case .youtube(let value):
-            settings = ["title": try text.youtubeTitle(), "type": value.visibility.rawValue,
+            settings = ["title": try value.title ?? text.youtubeTitle(), "type": value.visibility.rawValue,
                         "selfDeclaredMadeForKids": value.madeForKids ? "yes" : "no"]
         case .tiktok(let value):
+            if value.inbox {
+                settings = ["content_posting_method": "UPLOAD", "duet": false, "stitch": false,
+                            "comment": false, "brand_content_toggle": false, "brand_organic_toggle": false,
+                            "disclose": false, "video_made_with_ai": false, "autoAddMusic": "no"]
+                break
+            }
             guard !value.brandedContent || value.privacy != .selfOnly,
                   value.discloseCommercialContent == (value.brandedContent || value.yourBrand) else {
                 throw PublishingError.invalidResponse
@@ -371,7 +383,7 @@ enum PublishingWire {
                         "comment": value.allowComments,
                         "brand_content_toggle": value.brandedContent, "brand_organic_toggle": value.yourBrand,
                         "disclose": value.discloseCommercialContent, "video_made_with_ai": value.aiGenerated,
-                        "autoAddMusic": "no"]
+                        "autoAddMusic": media.local.isPhoto && value.autoAddMusic ? "yes" : "no"]
         }
         return try JSONSerialization.data(withJSONObject: [
             "type": "now", "shortLink": false, "date": ISO8601DateFormatter().string(from: date), "tags": [],
@@ -726,7 +738,8 @@ private struct HistoryCandidate: Equatable {
     let mediaCount: Int
     let hasVideo: Bool
 }
-private struct TikTokCreatorInfoDTO: Decodable {
+struct TikTokCreatorInfoDTO: Decodable, Sendable {
+    let nickname: String?
     let privacyLevelOptions: [String]
     let commentDisabled: Bool
     let duetDisabled: Bool?
@@ -735,6 +748,7 @@ private struct TikTokCreatorInfoDTO: Decodable {
     let canPost: Bool
 
     enum CodingKeys: String, CodingKey {
+        case nickname = "creator_nickname"
         case privacyLevelOptions = "privacy_level_options"
         case commentDisabled = "comment_disabled"
         case duetDisabled = "duet_disabled"

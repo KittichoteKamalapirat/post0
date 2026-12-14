@@ -987,15 +987,45 @@ export class IntegrationRepository {
     const hash = (value: string) =>
       createHash('md5').update(value).digest('hex');
 
-    await this._posts.model.post.updateMany({
-      where: {
-        organizationId: org,
-        deletedAt: null,
-      },
-      data: {
-        deletedAt: new Date(),
-      },
-    });
+    const where = { organizationId: org };
+    if (this.storage.removeOrganizationFiles) {
+      await this.storage.removeOrganizationFiles(org);
+    } else {
+      // Local storage uses dated server-generated paths and has no org prefix.
+      const files = await this._prisma.media.findMany({ where, select: { path: true } });
+      for (const { path } of files) {
+        if (!path.startsWith(process.env.FRONTEND_URL + '/uploads/')) continue;
+        try {
+          await this.storage.removeFile(path);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }
+    }
+
+    // Tombstones are referenced by other tables. Erase the content of drafts,
+    // scheduled posts and previously soft-deleted rows, including error copies.
+    const deletedAt = new Date();
+    await this._prisma.$transaction([
+      this._prisma.post.updateMany({
+        where,
+        data: {
+          deletedAt, content: '', title: null, description: null, settings: null,
+          image: null, releaseId: null, releaseURL: null, error: null,
+        },
+      }),
+      this._prisma.media.updateMany({
+        where,
+        data: {
+          deletedAt, path: '', name: '', originalName: null, thumbnail: null,
+          alt: null, processingError: null,
+        },
+      }),
+      this._prisma.errors.deleteMany({ where }),
+      this._prisma.comments.deleteMany({ where }),
+      this._prisma.notifications.deleteMany({ where }),
+      this._prisma.oAuthAuthorization.deleteMany({ where }),
+    ]);
 
     const integrations = await this._integration.model.integration.findMany({
       where: {
@@ -1012,20 +1042,11 @@ export class IntegrationRepository {
           id: integration.id,
         },
         data: {
-          name: hash(integration.name),
+          ...erasedChannelData,
           internalId: hash(integration.internalId),
           rootInternalId: integration.rootInternalId
             ? hash(integration.rootInternalId)
             : null,
-          token: hash(integration.token),
-          refreshToken: integration.refreshToken
-            ? hash(integration.refreshToken)
-            : null,
-          profile: integration.profile ? hash(integration.profile) : null,
-          customInstanceDetails: integration.customInstanceDetails
-            ? hash(integration.customInstanceDetails)
-            : null,
-          picture: null,
           deletedAt: integration.deletedAt || new Date(),
         },
       });

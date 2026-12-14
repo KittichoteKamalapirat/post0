@@ -240,7 +240,9 @@ struct Post0RootView: View {
             session: model.session,
             fixture: fixtureAuthenticated || fixtureMode,
             ownerScope: model.onboardingOwnerScope,
-            isAuthenticated: isAuthenticated,
+            accountState: fixtureAuthenticated
+                ? (ProcessInfo.processInfo.arguments.contains("-post0GuestPreview") ? .guest : .authenticated)
+                : model.session.state,
             onSignOut: {
                 completedOnboardingThisSession = false
                 offerAfterSignIn = false
@@ -257,6 +259,8 @@ struct Post0RootView: View {
             },
             accounts: model.accounts,
             onPause: model.setChannelPaused,
+            onRemove: model.removeChannel,
+            onDeleted: model.eraseDeletedAccountDrafts,
             onConnect: model.beginProviderConnection,
             onShowPro: requestUpgrade,
             plan: fixtureAuthenticated ? .free : subscriptionStore.plan(for: model.billingIdentity)
@@ -1080,8 +1084,20 @@ private struct FirstPostReviewView: View {
                     ForEach(selected) { account in
                         HStack(spacing: 10) {
                             ChannelIcon(asset: "Source\(account.provider.displayName)", size: 25)
-                            Text("\(account.provider.displayName) · \(account.displayName)")
+                            Text("\(account.provider.displayName) · \(composer.creators[account.id]?.nickname ?? account.displayName)")
                                 .font(.subheadline.weight(.medium))
+                        }
+                    }
+                    if let title = composer.selectedYouTubeTitle {
+                        LabeledContent("YouTube title", value: title)
+                        LabeledContent("Visibility", value: composer.form.youtubeVisibility.composerLabel)
+                    }
+                    if !composer.tikTokAccounts.isEmpty {
+                        if composer.form.tiktokInbox == true {
+                            Text("Finish publishing from the notification in your TikTok inbox.")
+                        } else {
+                            LabeledContent("TikTok audience", value: composer.form.tiktokPrivacy?.composerLabel ?? "Choose audience")
+                            Text("TikTok may take a few minutes to process your post.").font(.footnote)
                         }
                     }
                 }
@@ -1112,11 +1128,25 @@ private struct FirstPostReviewView: View {
             .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom) {
-            FirstPostPrimaryButton(title: composer.isPublishing ? "Saving…" :
-                (composer.scheduledFor == nil ? "Publish now" : "Schedule post"), enabled: composer.canPublish) {
-                Task {
-                    await composer.publish(using: onPublish)
-                    if composer.hasSubmitted && !composer.isPublishing { onSubmitted() }
+            VStack(spacing: 10) {
+                if !composer.directIDs.isEmpty {
+                    Group {
+                        if composer.form.tiktokBrandedContent {
+                            Text("By posting, you agree to TikTok’s [Branded Content Policy](https://www.tiktok.com/legal/page/global/bc-policy/en) and [Music Usage Confirmation](https://www.tiktok.com/legal/page/global/music-usage-confirmation/en).")
+                        } else {
+                            Text("By posting, you agree to TikTok’s [Music Usage Confirmation](https://www.tiktok.com/legal/page/global/music-usage-confirmation/en).")
+                        }
+                    }
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                FirstPostPrimaryButton(title: composer.isPublishing ? "Saving…" :
+                    (composer.scheduledFor == nil ? "Publish now" : "Schedule post"), enabled: composer.canPublish) {
+                    Task {
+                        await composer.publish(using: onPublish)
+                        if composer.hasSubmitted && !composer.isPublishing { onSubmitted() }
+                    }
                 }
             }
             .padding(.horizontal, 25)

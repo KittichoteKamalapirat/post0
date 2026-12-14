@@ -149,17 +149,17 @@ export function useUppyUploader(props: {
             const isImage = file.type?.startsWith('image/');
             const isVideo = file.type?.startsWith('video/');
 
-            const maxImageSize = 30 * 1024 * 1024; // 30MB
+            const maxImageSize = 10 * 1024 * 1024; // Matches server-side image validation
             const maxVideoSize = 1000 * 1024 * 1024; // 1GB
 
             if (isImage && file.size > maxImageSize) {
               const error = new Error(
-                `Image file "${file.name}" is too large. Maximum size allowed is 30MB.`
+                `Image file "${file.name}" is too large. Maximum size allowed is 10 MiB.`
               );
               uppy2.log(error.message, 'error');
               uppy2.info(error.message, 'error', 5000);
               toast.show(
-                `Image file is too large. Maximum size allowed is 30MB.`
+                `Image file is too large. Maximum size allowed is 10 MiB.`
               );
               uppy2.removeFile(file.id); // Remove file from queue
               return reject(error);

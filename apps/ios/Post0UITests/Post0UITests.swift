@@ -7,7 +7,7 @@ final class Post0UITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["post0Paywall"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["post0FreePostButton"].exists)
-        XCTAssertTrue(app.buttons["post0Plan.weekly"].exists)
+        XCTAssertFalse(app.buttons["post0Plan.weekly"].exists)
         XCTAssertTrue(app.buttons["post0Plan.monthly"].exists)
         XCTAssertTrue(app.buttons["post0Plan.yearly"].exists)
         XCTAssertTrue(app.staticTexts["Post unlimited videos."].exists)
@@ -104,6 +104,25 @@ final class Post0UITests: XCTestCase {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertTrue(alert.buttons["Delete account"].exists)
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["settingsDoneButton"].waitForExistence(timeout: 5))
+    }
+
+    func testGuestCanReachDeleteWithoutRegistering() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureScenario", "onboardingConnectEmpty", "-post0GuestPreview"]
+        app.launch()
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
+        app.buttons["settingsButton"].tap()
+        let button = app.buttons["deleteAccountButton"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["signOutButton"].exists)
+        scrollTo(button, in: app)
+        button.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "guest account")).firstMatch.exists)
+        attachScreenshot(named: "guest-delete-confirmation")
         alert.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["settingsDoneButton"].waitForExistence(timeout: 5))
     }
@@ -292,11 +311,16 @@ final class Post0UITests: XCTestCase {
         let first = instagram.frame.minX < youtube.frame.minX ? instagram : youtube
         let last = instagram.frame.minX < youtube.frame.minX ? youtube : instagram
         if first.value as? String == last.value as? String { last.tap() }
+        XCTAssertTrue(first.isHittable && last.isHittable)
         let before = first.value as? String
         attachScreenshot(named: "channel-grid")
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
             .press(forDuration: 0.8, thenDragTo: last.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.4)),
                    withVelocity: .slow, thenHoldForDuration: 0.5)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            first.frame.midX > last.frame.midX
+        }, object: first)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 4), .completed)
         attachScreenshot(named: "reordered-grid")
         XCTAssertGreaterThan(first.frame.midX, last.frame.midX)
         XCTAssertEqual(first.value as? String, before)

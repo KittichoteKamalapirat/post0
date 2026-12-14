@@ -52,10 +52,11 @@ test('draft input rejects invalid destination, duplicate channels, mixed media a
   assert.equal(parseDraft(draft).text, draft.text);
 });
 
-test('one shared draft can target all seven supported platforms', () => {
+test('ten accounts including repeated providers and TikTok inbox drafts round-trip', () => {
   const destinations = [
     ig,
-    { integrationId: 'tt', provider: 'tiktok', settings: {} },
+    ...['ig2', 'ig3', 'ig4'].map(integrationId => ({ ...ig, integrationId })),
+    { integrationId: 'tt', provider: 'tiktok', settings: { content_posting_method: 'UPLOAD', autoAddMusic: 'yes' } },
     { integrationId: 'yt', provider: 'youtube', settings: {} },
     { integrationId: 'fb', provider: 'facebook', settings: ig.settings },
     { integrationId: 'th', provider: 'threads', settings: {} },
@@ -70,6 +71,9 @@ test('one shared draft can target all seven supported platforms', () => {
       settings: { who_can_reply_post: 'everyone' },
     },
   ];
+  assert.throws(() => parseDraft({
+    ...draft, destinations: [...destinations, { ...ig, integrationId: 'ig5' }],
+  }), BadRequestException);
   const parsed = parseDraft({ ...draft, destinations });
   assert.deepEqual(parsed.destinations, destinations);
   const rows = parsed.destinations.map(

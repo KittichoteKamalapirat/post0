@@ -41,7 +41,7 @@ struct SharedDraft: Decodable, Sendable {
 
         private enum CodingKeys: String, CodingKey { case integrationId, provider, settings }
     }
-    struct Settings: Codable, Sendable {
+    struct Settings: Codable, Sendable, Equatable {
         var post_type: String?
         var who_can_reply_post: String?
         var post_as_images_carousel: Bool?
@@ -74,7 +74,7 @@ struct SharedDraft: Decodable, Sendable {
             media = files.map { Attachment(id: $0.id, path: $0.path) }
             let selected = accounts.filter(form.isSelected)
             guard !selected.isEmpty, selected.count == form.selectedAccountIDs.count,
-                  Set(selected.map(\.provider)).count == selected.count else { throw DraftSyncError.invalid }
+                  selected.count <= 10 else { throw DraftSyncError.invalid }
             destinations = selected.map { account in
                 let settings: Settings
                 switch account.provider {
@@ -87,15 +87,15 @@ struct SharedDraft: Decodable, Sendable {
                 case .x:
                     settings = Settings(who_can_reply_post: "everyone")
                 case .youtube:
-                    settings = Settings(title: try? PostText(form.text).youtubeTitle(),
+                    settings = Settings(title: form.resolvedCustomTitle ?? (try? PostText(form.text).youtubeTitle()),
                                         type: form.youtubeVisibility.rawValue,
                                         selfDeclaredMadeForKids: form.youtubeMadeForKids ? "yes" : "no")
                 case .tiktok:
-                    settings = Settings(content_posting_method: "DIRECT_POST", privacy_level: form.tiktokPrivacy.rawValue,
+                    settings = Settings(content_posting_method: form.tiktokInbox == true ? "UPLOAD" : "DIRECT_POST", privacy_level: form.tiktokPrivacy?.rawValue,
                                         comment: form.tiktokAllowComments, duet: form.tiktokAllowDuet,
                                         stitch: form.tiktokAllowStitch, brand_content_toggle: form.tiktokBrandedContent,
                                         brand_organic_toggle: form.tiktokYourBrand, disclose: form.tiktokDiscloseCommercialContent,
-                                        video_made_with_ai: form.tiktokAIGenerated, autoAddMusic: "no")
+                                        video_made_with_ai: form.tiktokAIGenerated, autoAddMusic: form.tiktokAutoMusic == true ? "yes" : "no")
                 }
                 return Channel(integrationId: account.id.rawValue, provider: account.provider.integrationIdentifier,
                                settings: settings)
@@ -135,10 +135,11 @@ struct SharedDraft: Decodable, Sendable {
         guard editable, !destinations.isEmpty, !media.contains(where: \.requiresWeb),
               !destinations.contains(where: \.requiresWeb) else { throw DraftSyncError.unsupported }
         var form = ComposerFormState(text: text)
-        var platforms: Set<Provider> = []
+        var platforms: [Provider: Settings] = [:]
         for destination in destinations {
             guard let provider = PublishingWire.provider(destination.provider),
-                  platforms.insert(provider).inserted else { throw DraftSyncError.unsupported }
+                  platforms[provider] == nil || platforms[provider] == destination.settings else { throw DraftSyncError.unsupported }
+            platforms[provider] = destination.settings
             form.selectedAccountIDs.insert(try AccountID(destination.integrationId))
             let settings = destination.settings
             switch provider {
@@ -152,19 +153,20 @@ struct SharedDraft: Decodable, Sendable {
                 guard settings.post_type ?? "post" == "post" else { throw DraftSyncError.unsupported }
             case .youtube:
                 guard ["yes", "no"].contains(settings.selfDeclaredMadeForKids ?? "no"),
-                      let visibility = YouTubeVisibility(rawValue: settings.type ?? "private"),
-                      settings.title == nil || settings.title == (try? PostText(text).youtubeTitle()) else {
+                      let visibility = YouTubeVisibility(rawValue: settings.type ?? "private") else {
                     throw DraftSyncError.unsupported
                 }
                 form.youtubeVisibility = visibility
+                if settings.title != (try? PostText(text).youtubeTitle()) { form.customYouTubeTitle = settings.title }
                 form.youtubeMadeForKids = settings.selfDeclaredMadeForKids == "yes"
             case .tiktok:
-                guard settings.content_posting_method ?? "DIRECT_POST" == "DIRECT_POST",
-                      settings.autoAddMusic ?? "no" == "no",
-                      let privacy = TikTokPrivacy(rawValue: settings.privacy_level ?? "SELF_ONLY") else {
+                guard ["DIRECT_POST", "UPLOAD"].contains(settings.content_posting_method ?? "DIRECT_POST"),
+                      ["yes", "no"].contains(settings.autoAddMusic ?? "no") else {
                     throw DraftSyncError.unsupported
                 }
-                form.tiktokPrivacy = privacy
+                form.tiktokPrivacy = settings.privacy_level.flatMap(TikTokPrivacy.init(rawValue:))
+                if settings.content_posting_method == "UPLOAD" { form.tiktokInbox = true }
+                if settings.autoAddMusic == "yes" { form.tiktokAutoMusic = true }
                 form.tiktokAllowComments = settings.comment ?? false
                 form.tiktokAllowDuet = settings.duet ?? false
                 form.tiktokAllowStitch = settings.stitch ?? false
