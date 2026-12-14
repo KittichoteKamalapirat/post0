@@ -17,9 +17,9 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
-  title: 'Post0 FAQ: Posting One Video to TikTok, Reels and Shorts',
+  title: 'Post0 FAQ: Social Platforms, Scheduling and Account Access',
   description:
-    'Answers about Post0: posting one video to TikTok, Instagram and YouTube at once, supported platforms, scheduling, pricing, and account safety.',
+    'Learn where you can publish with Post0, how scheduling and pricing work, and how Post0 uses Google APIs and AI assistants.',
   path: '/faq',
 });
 

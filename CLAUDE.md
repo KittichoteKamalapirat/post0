@@ -1,4 +1,4 @@
-This project is Post0, a tool to schedule social media and chat posts to 28+ channels.
+Post0 publishes and schedules social posts. See `AGENTS.md` for platform availability by client and the authoritative provider lists.
 You can add posts to the calendar, they will be added into a workflow and posted at the right time.
 You can find things like:
 - Schedule posts

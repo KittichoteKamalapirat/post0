@@ -1,5 +1,7 @@
 # Native iOS MVP program
 
+> Historical MVP scope. For current iPhone platform support, see [Platform mapping](architecture.md#platform-mapping).
+
 ## Definition of done
 
 The native iOS MVP is complete when a user can authenticate with Post0, connect an Instagram, TikTok, or YouTube account, select an MP4 video, enter one shared post text value, satisfy required provider settings, upload the file with visible progress, and publish immediately. The app must report each destination's result without exposing platform credentials.

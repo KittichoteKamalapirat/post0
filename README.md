@@ -32,7 +32,7 @@ Post0 is an open-source publishing tool for solo creators. Choose a short video 
 
 <table>
   <tr>
-    <td width="50%" valign="top"><strong>One upload, every channel</strong><br>Send one video to TikTok, Instagram Reels and YouTube Shorts.</td>
+    <td width="50%" valign="top"><strong>One upload, every channel</strong><br>Publish to multiple connected accounts with one upload.</td>
     <td width="50%" valign="top"><strong>Review before it goes out</strong><br>Captions, privacy and platform options stay visible per channel.</td>
   </tr>
   <tr>
@@ -55,6 +55,8 @@ Post0 is an open-source publishing tool for solo creators. Choose a short video 
 </p>
 
 <br>
+
+The web app, iPhone app and MCP support TikTok, Instagram, YouTube, Facebook Pages, Threads, LinkedIn and X. Web and MCP also support image and video Pins when the server has `PINTEREST_ENABLED=true` and Pinterest OAuth credentials.
 
 ## Run it yourself
 

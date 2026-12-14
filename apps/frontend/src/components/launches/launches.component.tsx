@@ -710,7 +710,7 @@ export const LaunchesComponent = () => {
               title={t('no_channels', 'No channels yet')}
               hint={t(
                 'connect_a_channel_hint',
-                'Connect TikTok, Instagram or YouTube to start scheduling.'
+                'Connect a social account to start scheduling.'
               )}
             >
               <AddProviderButton update={() => update(true)} />
