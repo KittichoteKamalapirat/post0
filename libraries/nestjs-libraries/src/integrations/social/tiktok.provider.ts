@@ -17,6 +17,7 @@ import {
   ValidityMedia,
   rangeReadFailure,
 } from '@post0/nestjs-libraries/integrations/social.abstract';
+import { tiktokDirectPostError } from './tiktok-direct-post';
 import { TikTokDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
 import { timer } from '@post0/helpers/utils/timer';
 import { setHeartbeatDetails } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
@@ -70,28 +71,8 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     // Post0: TikTok's Direct Post rules (the composer also checks these, the
     // server repeats them so the API and MCP cannot skip them)
     if (settings?.content_posting_method === 'DIRECT_POST') {
-      if (settings.creator_info_loaded === false) {
-        return 'Wait for the latest TikTok account permissions to load.';
-      }
-      if (settings.creator_can_post === false) {
-        return 'TikTok says this account cannot publish another post right now. Please try again later.';
-      }
-      if (!settings.privacy_level) {
-        return 'Choose who can see this TikTok post.';
-      }
-      if (
-        settings.disclose &&
-        !settings.brand_organic_toggle &&
-        !settings.brand_content_toggle
-      ) {
-        return 'You need to indicate if your content promotes yourself, a third party, or both.';
-      }
-      if (
-        settings.brand_content_toggle &&
-        settings.privacy_level === 'SELF_ONLY'
-      ) {
-        return 'Branded content visibility cannot be set to private.';
-      }
+      const error = tiktokDirectPostError(settings);
+      if (error) return error;
     }
 
     const [firstItems] = items ?? [];
@@ -577,19 +558,17 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
 
   // A scheduled post can go out long after it was composed, so ask TikTok
   // again right before publishing: the creator may have hit the posting cap or
-  // changed account privacy since. A failed lookup does not block the post;
-  // TikTok's own init call still validates it.
+  // changed account privacy since. Never publish on stale creator permissions.
   private async assertCreatorCanStillPost(
     accessToken: string,
-    settings: TikTokDto
+    settings: TikTokDto,
+    isPhoto: boolean
   ) {
-    let creator: Awaited<ReturnType<TiktokProvider['creatorInfo']>>;
-    try {
-      creator = await this.creatorInfo(accessToken);
-    } catch {
-      return;
+    const error = tiktokDirectPostError(settings);
+    if (error) {
+      throw new BadBody('tiktok-invalid-settings', '{}', Buffer.from('{}'), error);
     }
-
+    const creator = await this.creatorInfo(accessToken);
     if (!creator.can_post) {
       throw new BadBody(
         'tiktok-cannot-post',
@@ -600,7 +579,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     }
 
     if (
-      creator.privacy_level_options.length &&
+      !Array.isArray(creator.privacy_level_options) ||
       !creator.privacy_level_options.includes(settings.privacy_level)
     ) {
       throw new BadBody(
@@ -608,6 +587,18 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
         JSON.stringify(creator),
         Buffer.from(JSON.stringify(creator)),
         'The audience chosen for this post is no longer available on this TikTok account. Edit the post and choose who can see it again.'
+      );
+    }
+    if (
+      (creator.comment_disabled && this.assetBoolean(settings.comment)) ||
+      (!isPhoto && creator.duet_disabled && this.assetBoolean(settings.duet)) ||
+      (!isPhoto && creator.stitch_disabled && this.assetBoolean(settings.stitch))
+    ) {
+      throw new BadBody(
+        'tiktok-interaction-permissions-changed',
+        '{}',
+        Buffer.from('{}'),
+        'This TikTok account no longer allows the selected interactions. Edit the post and check its permissions.'
       );
     }
   }
@@ -1094,7 +1085,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     const videoPath = firstPost?.media?.[0]?.path!;
 
     if (this.contentPostingMethod(firstPost) === 'DIRECT_POST') {
-      await this.assertCreatorCanStillPost(accessToken, firstPost.settings);
+      await this.assertCreatorCanStillPost(accessToken, firstPost.settings, isPhoto);
     }
 
     // For videos we only need the total size up front (HEAD / statSync) so we

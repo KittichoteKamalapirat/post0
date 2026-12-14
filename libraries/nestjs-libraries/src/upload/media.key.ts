@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-const orgPrefix = (orgId: string) => `orgs/${orgId}/`;
+export const orgPrefix = (orgId: string) => `orgs/${orgId}/`;
 
 export const newMediaKey = (extension: string, orgId?: string) =>
   `${orgId ? orgPrefix(orgId) : 'shared/'}${randomUUID()}.${extension.replace(/^\./, '')}`;

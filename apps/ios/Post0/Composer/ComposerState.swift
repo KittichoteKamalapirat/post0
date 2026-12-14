@@ -8,7 +8,8 @@ enum ComposerValidationIssue: Error, Equatable {
     case textRequired
     case destinationsRequired
     case unavailableDestination
-    case duplicatePlatform
+    case tooManyAccounts
+    case tiktokPrivacyRequired
     case youtubeTitleInvalid
     case postTextTooLong(provider: Provider, maximum: Int)
     case videoTooLong(provider: Provider, maximumSeconds: Int)
@@ -31,12 +32,14 @@ enum ComposerValidationIssue: Error, Equatable {
             "Choose at least one connected account."
         case .unavailableDestination:
             "Reconnect unavailable accounts before publishing."
-        case .duplicatePlatform:
-            "Select one account per platform."
+        case .tooManyAccounts:
+            "Choose up to 10 accounts."
+        case .tiktokPrivacyRequired:
+            "Choose who can view your post in TikTok settings."
         case .youtubeTitleInvalid:
-            "The first nonempty line must be a YouTube title of 2 to 100 characters."
+            "Choose a YouTube title of 2 to 100 characters."
         case .postTextTooLong(let provider, let maximum):
-            "\(provider.displayName) allows up to \(maximum) characters."
+            provider == .threads ? "Threads allows up to \(maximum) bytes." : "\(provider.displayName) allows up to \(maximum) characters."
         case .videoTooLong(let provider, let maximumSeconds):
             "\(provider.displayName) videos can be up to \(maximumSeconds) seconds."
         case .tiktokCommercialIdentityRequired:
@@ -50,10 +53,13 @@ enum ComposerValidationIssue: Error, Equatable {
 struct ComposerFormState: Equatable, Codable {
     var text = ""
     var selectedAccountIDs: Set<AccountID> = []
-    var tiktokPrivacy: TikTokPrivacy = .selfOnly
-    var tiktokAllowComments = true
-    var tiktokAllowDuet = true
-    var tiktokAllowStitch = true
+    var tiktokPrivacy: TikTokPrivacy?
+    var tiktokInbox: Bool?
+    var tiktokAutoMusic: Bool?
+    var customYouTubeTitle: String?
+    var tiktokAllowComments = false
+    var tiktokAllowDuet = false
+    var tiktokAllowStitch = false
     var tiktokDiscloseCommercialContent = false
     var tiktokYourBrand = false
     var tiktokBrandedContent = false
@@ -82,7 +88,15 @@ struct ComposerFormState: Equatable, Codable {
               let postText = try? PostText(text) else {
             return nil
         }
+        if let title = resolvedCustomTitle {
+            return title.unicodeScalars.count >= 2 && title.utf16.count <= 100 && !title.contains(where: \.isNewline) ? title : nil
+        }
         return try? postText.youtubeTitle()
+    }
+
+    var resolvedCustomTitle: String? {
+        guard let title = customYouTubeTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        return title
     }
 
     func hasSelectedAccount(for provider: Provider, accounts: [ConnectedAccount]) -> Bool {
@@ -109,7 +123,7 @@ struct ComposerFormState: Equatable, Codable {
         guard !selected.isEmpty else { return .destinationsRequired }
         guard selected.count == selectedAccountIDs.count,
               selected.allSatisfy({ $0.availability == .ready }) else { return .unavailableDestination }
-        guard Set(selected.map(\.provider)).count == selected.count else { return .duplicatePlatform }
+        guard selected.count <= 10 else { return .tooManyAccounts }
 
         for provider in Provider.allCases where selected.contains(where: { $0.provider == provider }) {
             if let issue = Self.mediaIssue(video, for: provider) { return issue }
@@ -123,13 +137,14 @@ struct ComposerFormState: Equatable, Codable {
         }
 
         if selected.contains(where: { $0.provider == .youtube }),
-           (try? postText.youtubeTitle()) == nil {
+           youtubeTitle(accounts: accounts) == nil {
             return .youtubeTitleInvalid
         }
-        if selected.contains(where: { $0.provider == .tiktok }) {
+        if selected.contains(where: { $0.provider == .tiktok }), tiktokInbox != true {
             if tiktokDiscloseCommercialContent && !tiktokYourBrand && !tiktokBrandedContent {
                 return .tiktokCommercialIdentityRequired
             }
+            guard let tiktokPrivacy else { return .tiktokPrivacyRequired }
             if tiktokBrandedContent && tiktokPrivacy == .selfOnly {
                 return .tiktokBrandedContentCannotBePrivate
             }
@@ -162,17 +177,19 @@ struct ComposerFormState: Equatable, Codable {
         case .x: .x
         case .tiktok:
             .tiktok(.init(
-                privacy: tiktokPrivacy,
+                privacy: tiktokPrivacy ?? .selfOnly,
                 allowComments: tiktokAllowComments,
                 allowDuet: !isPhoto && tiktokAllowDuet,
                 allowStitch: !isPhoto && tiktokAllowStitch,
                 brandedContent: tiktokBrandedContent,
                 yourBrand: tiktokYourBrand,
                 discloseCommercialContent: tiktokDiscloseCommercialContent,
-                aiGenerated: !isPhoto && tiktokAIGenerated
+                aiGenerated: !isPhoto && tiktokAIGenerated,
+                inbox: tiktokInbox == true,
+                autoAddMusic: isPhoto && tiktokAutoMusic == true
             ))
         case .youtube:
-            .youtube(.init(visibility: youtubeVisibility, madeForKids: youtubeMadeForKids))
+            .youtube(.init(visibility: youtubeVisibility, madeForKids: youtubeMadeForKids, title: resolvedCustomTitle))
         }
     }
 }

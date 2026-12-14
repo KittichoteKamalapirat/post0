@@ -109,6 +109,37 @@ describe('Post0 mobile batches', () => {
     expect(saved.map(post => JSON.parse(post.image))).toEqual(platforms.map(() => slides));
   });
 
+  it.each([
+    ['x', '日'.repeat(141)],
+    ['threads', 'ก'.repeat(167)],
+  ])('uses the web caption counter for %s', async (platform, content) => {
+    const { create, saved } = setup();
+    const post = destination(platform, [movie]);
+    post.value[0].content = content;
+    await expect(create(post)).rejects.toThrow('Invalid caption length');
+    expect(saved).toHaveLength(0);
+  });
+
+  it('counts a long X URL as a shortened link, ignoring paragraph tags', async () => {
+    const { create } = setup();
+    const post = destination('x', [movie]);
+    post.value[0].content = '<p>' + 'a'.repeat(256) + ' https://example.com/' + 'b'.repeat(100) + '</p>';
+    await expect(create(post)).resolves.toHaveLength(1);
+  });
+
+  it.each([
+    { disclose: true, privacy_level: 'SELF_ONLY' },
+    { brand_content_toggle: true, privacy_level: 'SELF_ONLY' },
+    { creator_can_post: false, privacy_level: 'SELF_ONLY' },
+    { privacy_level: '' },
+  ])('rejects invalid direct TikTok settings before creating a batch', async settings => {
+    const { create, saved } = setup();
+    const post = destination('tiktok', [movie]);
+    Object.assign(post.settings, settings, { content_posting_method: 'DIRECT_POST' });
+    await expect(create(post)).rejects.toBeInstanceOf(BadRequestException);
+    expect(saved).toHaveLength(0);
+  });
+
   it('accepts ten ordered slides', async () => {
     const { create, saved } = setup();
     await create(destination(instagram, fullCarousel));

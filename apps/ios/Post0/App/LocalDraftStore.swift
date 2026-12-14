@@ -165,6 +165,11 @@ actor LocalDraftStore {
         try files.removeItem(at: directory)
     }
 
+    func eraseAll(ownerScope: String) throws {
+        let directory = ownerDirectory(ownerScope)
+        if files.fileExists(atPath: directory.path) { try files.removeItem(at: directory) }
+    }
+
     func delete(ownerScope: String, id: UUID) throws {
         let directory = ownerDirectory(ownerScope).appending(path: id.uuidString)
         if files.fileExists(atPath: directory.path) {

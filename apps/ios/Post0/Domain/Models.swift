@@ -176,6 +176,34 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    private static let links = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
+    func captionLength(_ value: String) -> Int {
+        if self == .threads { return value.utf8.count }
+        guard self == .x else { return value.utf16.count }
+
+        // Match twitter-text v3 weights. Apple's detector approximates its URL grammar.
+        var text = value.precomposedStringWithCanonicalMapping
+        let matches = Self.links?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []
+        for match in matches.reversed() where ["http", "https"].contains(match.url?.scheme ?? "") {
+            if let range = Range(match.range, in: text) {
+                text.replaceSubrange(range, with: String(repeating: "x", count: 23))
+            }
+        }
+        return text.reduce(0) { sum, character in
+            let scalars = character.unicodeScalars
+            if scalars.contains(where: { $0.properties.isEmojiPresentation || $0.value == 0xfe0f }) {
+                return sum + 2
+            }
+            return scalars.reduce(sum) { total, scalar in
+                switch scalar.value {
+                case 0...4351, 8192...8205, 8208...8223, 8242...8247: return total + 1
+                default: return total + 2
+                }
+            }
+        }
+    }
+
     var maximumPhotoCount: Int {
         switch self {
         case .youtube: 0
@@ -325,14 +353,14 @@ struct PostText: Equatable, Sendable {
             return true
         }
         let title = String(scalars)
-        guard (2...100).contains(title.utf16.count) else {
+        guard title.unicodeScalars.count >= 2, title.utf16.count <= 100 else {
             throw DomainError.invalidYouTubeTitle
         }
         return title
     }
 
     func validate(for provider: Provider) throws {
-        guard value.utf16.count <= provider.maximumPostTextLength else {
+        guard provider.captionLength(value) <= provider.maximumPostTextLength else {
             throw DomainError.postTextTooLong(provider: provider, maximum: provider.maximumPostTextLength)
         }
     }
@@ -354,6 +382,8 @@ struct TikTokConfiguration: Equatable, Sendable {
     let yourBrand: Bool
     let discloseCommercialContent: Bool
     let aiGenerated: Bool
+    var inbox = false
+    var autoAddMusic = false
 }
 
 enum YouTubeVisibility: String, Equatable, Sendable, Codable {
@@ -365,6 +395,7 @@ enum YouTubeVisibility: String, Equatable, Sendable, Codable {
 struct YouTubeConfiguration: Equatable, Sendable {
     let visibility: YouTubeVisibility
     let madeForKids: Bool
+    var title: String?
 }
 
 enum ProviderConfiguration: Equatable, Sendable {
@@ -414,7 +445,7 @@ struct DraftPost: Equatable, Sendable {
     init(video: LocalVideo, text: PostText, destinations: [Destination], scheduledFor: Date? = nil) throws {
         guard !destinations.isEmpty else { throw DomainError.noDestinations }
         guard Set(destinations.map(\.account.id)).count == destinations.count,
-              Set(destinations.map(\.account.provider)).count == destinations.count else {
+              destinations.count <= 10 else {
             throw DomainError.duplicateDestination
         }
         let providers = Provider.allCases.filter { provider in
@@ -432,8 +463,15 @@ struct DraftPost: Equatable, Sendable {
                 throw DomainError.videoTooLong(provider: provider, maximumSeconds: limit)
             }
         }
-        if providers.contains(.youtube) {
-            _ = try text.youtubeTitle()
+        for destination in destinations {
+            if case .youtube(let settings) = destination.configuration {
+                if let title = settings.title {
+                    guard title.unicodeScalars.count >= 2, title.utf16.count <= 100,
+                          !title.contains(where: \.isNewline) else { throw DomainError.invalidYouTubeTitle }
+                } else {
+                    _ = try text.youtubeTitle()
+                }
+            }
         }
         if let scheduledFor, scheduledFor <= Date().addingTimeInterval(60) {
             throw DomainError.invalidPublicationWindow

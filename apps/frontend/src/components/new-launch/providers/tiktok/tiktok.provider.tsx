@@ -587,42 +587,6 @@ const TikTokSettings: FC<{
           </div>
         )}
       </div>
-      {!isUploadMode && (
-        <div className="my-[10px] rounded-[8px] border border-tableBorder p-[12px] text-[14px] text-balance">
-          <div>
-            {t(
-              'by_posting_you_agree_to_tiktoks',
-              "By posting, you agree to TikTok's"
-            )}{' '}
-            {brand_content_toggle && (
-              <>
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-[500] text-post0-ink underline underline-offset-2"
-                  href="https://www.tiktok.com/legal/page/global/bc-policy/en"
-                >
-                  {t('branded_content_policy', 'Branded Content Policy')}
-                </a>{' '}
-                {t('and', 'and')}{' '}
-              </>
-            )}
-            <a
-              target="_blank"
-              rel="noreferrer"
-              className="font-[500] text-post0-ink underline underline-offset-2"
-              href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en"
-            >
-              {t('music_usage_confirmation', 'Music Usage Confirmation')}
-            </a>
-            .
-          </div>
-          <div className="mt-[8px] text-textColor/70">
-            After publishing, TikTok may take a few minutes to process and
-            display your post.
-          </div>
-        </div>
-      )}
     </div>
   );
 };

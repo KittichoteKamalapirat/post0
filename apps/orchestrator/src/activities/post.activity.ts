@@ -121,9 +121,7 @@ export class PostActivity {
       await this._temporalService.client
         .getRawClient()
         .workflow.signalWithStart(
-          post.creationMethod === 'POST0'
-            ? 'post0WorkflowV112'
-            : 'postWorkflowV112',
+          this._postService.workflowFor(post.creationMethod),
           {
           workflowId: `post_${post.id}`,
           taskQueue: 'main',

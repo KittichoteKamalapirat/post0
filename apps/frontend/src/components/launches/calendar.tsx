@@ -65,6 +65,7 @@ import {
 import { Button } from '@post0/react/form/button';
 import type { PublicationStatus } from '@post0/frontend/components/launches/publication-status';
 import {
+  canModifyCalendarPost,
   getPublicationStatus,
   publicationToneDot,
 } from '@post0/frontend/components/launches/publication-status';
@@ -154,9 +155,12 @@ const usePostActions = (onMutate?: () => void) => {
       };
 
       // A mobile batch shares a group across destinations. Edit the tapped row by ID.
+      if (!isDuplicate && !canModifyCalendarPost(post)) {
+        window.open('/p/' + post.id + '?share=true', '_blank');
+        return;
+      }
       if (!isDuplicate && post.creationMethod === 'POST0') {
-        const scheduled = post.canEditSchedule && !post.intervalInDays
-          ? await loadSchedule(fetch, post.id) : null;
+        const scheduled = await loadSchedule(fetch, post.id);
         if (!scheduled) {
           toaster.show(t('schedule_not_editable', 'This post is no longer available to edit.'), 'warning');
           mutate();
@@ -184,6 +188,14 @@ const usePostActions = (onMutate?: () => void) => {
         mutate();
         return;
       }
+      // A failed batch can have successful siblings. Never preselect those
+      // or the destinations the user happened to post to most recently.
+      const retryChannels =
+        isDuplicate && post.creationMethod === 'POST0' && post.state === 'ERROR'
+          ? integrations
+              .filter((i) => i.id === post.integration.id && !i.disabled && !i.inBetweenSteps)
+              .map((i) => i.id)
+          : undefined;
       const date = !isDuplicate
         ? null
         : (await (await fetch('/posts/find-slot')).json()).date;
@@ -205,6 +217,7 @@ const usePostActions = (onMutate?: () => void) => {
         children: (
           <ExistingData value={data}>
             <AddEditModal
+              selectedChannels={retryChannels}
               {...(isDuplicate
                 ? {
                     onlyValues: data.posts.map(
@@ -260,7 +273,7 @@ const usePostActions = (onMutate?: () => void) => {
   const deletePost = useCallback(
     (post: any) => async () => {
       const mobile = post.creationMethod === 'POST0';
-      const scheduled = mobile && post.canEditSchedule && !post.intervalInDays
+      const scheduled = mobile && canModifyCalendarPost(post)
         ? await loadSchedule(fetch, post.id) : null;
       if (mobile && !scheduled) {
         toaster.show(t('schedule_not_cancellable', 'This post cannot be canceled from the calendar.'), 'warning');
@@ -918,7 +931,7 @@ export const CalendarColumn: FC<{
         return;
       }
       if (post?.creationMethod === 'POST0') {
-        const scheduled = post.canEditSchedule && !post.intervalInDays
+        const scheduled = canModifyCalendarPost(post)
           ? await loadSchedule(fetch, post.id) : null;
         const result = scheduled && await changeSchedule(fetch, scheduled, {
           action: 'save', content: scheduled.content, publishTime: date.valueOf(),
@@ -1341,6 +1354,7 @@ const CalendarItem: FC<{
   const [{ opacity }, dragRef] = useDrag(
     () => ({
       type: 'post',
+      canDrag: canModifyCalendarPost(post),
       item: {
         id: post.id,
         interval: !!post.intervalInDays,
@@ -1350,7 +1364,7 @@ const CalendarItem: FC<{
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    []
+    [post, date]
   );
   const tags = post.tags || [];
 
@@ -1406,12 +1420,14 @@ const CalendarItem: FC<{
       onClick: duplicatePost,
       icon: <Duplicate />,
     },
-    {
-      label: t('delete_post', 'Delete Post'),
-      onClick: deletePost,
-      icon: <DeletePost />,
-      destructive: true,
-    },
+    ...(canModifyCalendarPost(post)
+      ? [{
+          label: t('delete_post', 'Delete Post'),
+          onClick: deletePost,
+          icon: <DeletePost />,
+          destructive: true,
+        }]
+      : []),
   ];
 
   return (
@@ -1665,6 +1681,7 @@ const MonthChip: FC<{
   const [{ opacity }, dragRef] = useDrag(
     () => ({
       type: 'post',
+      canDrag: canModifyCalendarPost(post),
       item: {
         id: post.id,
         interval: !!post.intervalInDays,
@@ -1674,7 +1691,7 @@ const MonthChip: FC<{
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    []
+    [post, date]
   );
 
   return (
@@ -1722,6 +1739,7 @@ const PosterItem: FC<{
   const [{ opacity }, dragRef] = useDrag(
     () => ({
       type: 'post',
+      canDrag: canModifyCalendarPost(post),
       item: {
         id: post.id,
         interval: !!post.intervalInDays,
@@ -1731,7 +1749,7 @@ const PosterItem: FC<{
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    []
+    [post, date]
   );
   // phones have no room for the inspector, a tap opens the post
   const choose = useCallback(() => {
@@ -1852,6 +1870,7 @@ export const CalendarInspector: FC = () => {
   const status = getPublicationStatus(post, publicationNow);
   const media = postMedia(post);
   const caption = postText(post);
+  const canModify = canModifyCalendarPost(post);
 
   return (
     <aside className="w-[280px] shrink-0 sticky top-0 self-start flex flex-col gap-[14px] mobile:hidden">
@@ -1886,11 +1905,17 @@ export const CalendarInspector: FC = () => {
             {t('post_failed_title', "This post didn't go out")}
           </div>
           <div className="mt-[2px] text-post0-ink">
-            {t(
-              'post_failed_body',
-              'Publishing to {{channel}} failed. Open the post to check it, then try again.',
-              { channel: post.integration.name }
-            )}
+            {canModify
+              ? t(
+                  'post_failed_body',
+                  'Publishing to {{channel}} failed. Open the post to check it, then try again.',
+                  { channel: post.integration.name }
+                )
+              : t(
+                  'mobile_post_failed_body',
+                  'Duplicate this post and review {{channel}} before trying again.',
+                  { channel: post.integration.name }
+                )}
           </div>
         </div>
       )}
@@ -1928,15 +1953,17 @@ export const CalendarInspector: FC = () => {
         >
           {t('duplicate', 'Duplicate')}
         </button>
-        <button
-          type="button"
-          onClick={editPost(post, false)}
-          className="flex-1 h-[38px] rounded-full bg-post0-ink text-white text-[13.5px] font-[600] hover:opacity-90"
-        >
-          {status.phase === 'failed'
-            ? t('edit_and_retry', 'Edit and retry')
-            : t('edit', 'Edit')}
-        </button>
+        {canModify && (
+          <button
+            type="button"
+            onClick={editPost(post, false)}
+            className="flex-1 h-[38px] rounded-full bg-post0-ink text-white text-[13.5px] font-[600] hover:opacity-90"
+          >
+            {status.phase === 'failed'
+              ? t('edit_and_retry', 'Edit and retry')
+              : t('edit', 'Edit')}
+          </button>
+        )}
       </div>
       <div className="flex justify-center gap-[16px] text-[12.5px] text-post0-muted">
         <button
@@ -1955,13 +1982,15 @@ export const CalendarInspector: FC = () => {
             {t('statistics', 'Statistics')}
           </button>
         )}
-        <button
-          type="button"
-          className="hover:text-post0-accent"
-          onClick={deletePost(post)}
-        >
-          {t('delete', 'Delete')}
-        </button>
+        {canModify && (
+          <button
+            type="button"
+            className="hover:text-post0-accent"
+            onClick={deletePost(post)}
+          >
+            {t('delete', 'Delete')}
+          </button>
+        )}
       </div>
     </aside>
   );

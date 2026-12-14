@@ -97,8 +97,68 @@ final class ComposerViewModel: ObservableObject {
         self.isPublishing = isPublishing
     }
 
+    var creatorClient: PublishingClient?
+    @Published private(set) var creators: [AccountID: TikTokCreatorInfoDTO] = [:]
+    @Published private(set) var creatorLoadFailed = false
+
+    var tikTokAccounts: [ConnectedAccount] {
+        accounts.filter { $0.provider == .tiktok && form.isSelected($0) }
+    }
+
+    var directIDs: [AccountID] {
+        form.tiktokInbox == true ? [] : tikTokAccounts.map(\.id)
+    }
+
+    // One settings panel serves all selected accounts. Offer only their common permissions.
+    var audiences: [TikTokPrivacy] {
+        guard let first = directIDs.first, let options = creators[first]?.privacyLevelOptions else { return [] }
+        return options.compactMap(TikTokPrivacy.init(rawValue:)).filter { option in
+            directIDs.allSatisfy { creators[$0]?.privacyLevelOptions.contains(option.rawValue) == true }
+        }
+    }
+
+    var commentsAvailable: Bool { directIDs.allSatisfy { creators[$0]?.commentDisabled == false } }
+    var duetAvailable: Bool { directIDs.allSatisfy { creators[$0]?.duetDisabled == false } }
+    var stitchAvailable: Bool { directIDs.allSatisfy { creators[$0]?.stitchDisabled == false } }
+
+    func refreshCreators() async {
+        guard let creatorClient else { return }
+        let ids = directIDs
+        creatorLoadFailed = false
+        creators = [:]
+        do {
+            var loaded: [AccountID: TikTokCreatorInfoDTO] = [:]
+            for id in ids {
+                let info = try await creatorClient.creatorInfo(for: id)
+                guard info.nickname?.isEmpty == false else { throw PublishingError.invalidProviderSettings }
+                loaded[id] = info
+            }
+            guard !Task.isCancelled, ids == directIDs, !ids.isEmpty else { return }
+            creators = loaded
+            if let privacy = form.tiktokPrivacy, !audiences.contains(privacy) { form.tiktokPrivacy = nil }
+            if !commentsAvailable { form.tiktokAllowComments = false }
+            if !duetAvailable { form.tiktokAllowDuet = false }
+            if !stitchAvailable { form.tiktokAllowStitch = false }
+        } catch {
+            if !Task.isCancelled, ids == directIDs { creatorLoadFailed = true }
+        }
+    }
+
     var validationMessage: String? {
-        form.validationIssue(video: video, accounts: accounts)?.message
+        if creatorClient != nil, !directIDs.isEmpty {
+            if creatorLoadFailed { return "TikTok posting is unavailable. Try again later." }
+            if directIDs.contains(where: { creators[$0] == nil }) { return "Checking TikTok permissions…" }
+            if audiences.isEmpty { return "No shared TikTok audience. Choose fewer accounts." }
+            if let video, !video.isPhoto {
+                for id in directIDs {
+                    guard let limit = creators[id]?.maximumVideoDurationSeconds else { return "Check your TikTok video permissions." }
+                    if video.durationSeconds > Double(limit) {
+                        return ComposerValidationIssue.videoTooLong(provider: .tiktok, maximumSeconds: limit).message
+                    }
+                }
+            }
+        }
+        return form.validationIssue(video: video, accounts: accounts)?.message
     }
 
     var canPublish: Bool {
@@ -118,10 +178,16 @@ final class ComposerViewModel: ObservableObject {
         if selected {
             guard account.availability == .ready else { return }
             if let video, ComposerFormState.mediaIssue(video, for: account.provider) != nil { return }
-            if let previous = accounts.first(where: { $0.provider == account.provider && $0.id != account.id && form.isSelected($0) }) {
-                selectionNotice = "\(account.provider.displayName) switched from \(previous.displayName) to \(account.displayName)."
+            guard form.selectedAccountIDs.count < 10 || form.isSelected(account) else {
+                selectionNotice = ComposerValidationIssue.tooManyAccounts.message
+                return
             }
-            form.selectedAccountIDs.subtract(accounts.filter { $0.provider == account.provider }.map(\.id))
+        }
+        if account.provider == .tiktok && selected != form.isSelected(account) {
+            form.tiktokPrivacy = nil
+            form.tiktokAllowComments = false
+            form.tiktokAllowDuet = false
+            form.tiktokAllowStitch = false
         }
         form.setSelected(selected, account: account)
     }

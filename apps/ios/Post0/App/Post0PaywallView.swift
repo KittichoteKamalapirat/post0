@@ -3,7 +3,6 @@ import SwiftUI
 private extension Post0Plan {
     var previewPrice: String {
         switch self {
-        case .weekly: "$4.99"
         case .monthly: "$14.99"
         case .yearly: "$99.99"
         }
@@ -33,7 +32,7 @@ struct Post0PaywallView: View {
     }
 
     private func trial(for plan: Post0Plan) -> Post0Trial? {
-        preview ? Post0Trial(value: plan == .weekly ? 3 : 7, unit: .day) : store.trials[plan]
+        preview ? Post0Trial(value: 7, unit: .day) : store.trials[plan]
     }
 
     private func price(for plan: Post0Plan) -> String? {

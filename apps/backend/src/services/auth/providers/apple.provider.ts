@@ -37,8 +37,10 @@ const defaultRedirect = () =>
       : ''
   }${process.env.NEXT_PUBLIC_BACKEND_URL}/auth/oauth/apple/redirect`;
 
-const clientSecret = () => {
-  const { clientId, teamId, keyId, privateKey } = getConfig();
+const clientSecret = (clientId: string) => {
+  const { APPLE_TEAM_ID: teamId, APPLE_KEY_ID: keyId, APPLE_PRIVATE_KEY } = process.env;
+  if (!teamId || !keyId || !APPLE_PRIVATE_KEY) throw new Error('Apple signing unavailable');
+  const privateKey = APPLE_PRIVATE_KEY.replace(/\\n/g, '\n');
   return sign({}, privateKey, {
     algorithm: 'ES256',
     expiresIn: '5m',
@@ -51,6 +53,39 @@ const clientSecret = () => {
 
 @AuthProvider({ provider: 'APPLE' })
 export class AppleProvider extends AuthProviderAbstract {
+  static canRevokeNative() {
+    return !!(process.env.APPLE_TEAM_ID && process.env.APPLE_KEY_ID && process.env.APPLE_PRIVATE_KEY);
+  }
+
+  // Post0 stores no Apple refresh token. Exchange a fresh native code only at
+  // deletion, then revoke it without logging or persisting credentials.
+  static async revokeNative(code: string, subject: string) {
+    const client_id = process.env.APPLE_AUTH_AUDIENCE || 'com.kittishane.post0';
+    const client_secret = clientSecret(client_id);
+    const request = (endpoint: 'token' | 'revoke', fields: Record<string, string>) =>
+      fetch('https://appleid.apple.com/auth/' + endpoint, {
+        method: 'POST',
+        body: new URLSearchParams({ client_id, client_secret, ...fields }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      });
+    const response = await request('token', { code, grant_type: 'authorization_code' });
+    if (!response.ok) throw new Error('Apple code exchange failed');
+    const { id_token, refresh_token } = await response.json();
+    // This token is obtained directly from Apple's TLS endpoint, never
+    // supplied by the client. Do not revoke a different Apple account.
+    const claims = decode(id_token);
+    if (!claims || typeof claims === 'string' || claims.iss !== 'https://appleid.apple.com' ||
+        claims.aud !== client_id || claims.sub !== subject || !refresh_token) {
+      throw new Error('Invalid Apple account');
+    }
+    const revoked = await request('revoke', {
+      token: refresh_token,
+      token_type_hint: 'refresh_token',
+    });
+    if (!revoked.ok) throw new Error('Apple revocation failed');
+  }
+
   generateLink(query?: { redirect_uri?: string; state?: string }) {
     const { clientId } = getConfig();
     const url = new URL('https://appleid.apple.com/auth/authorize');
@@ -89,7 +124,7 @@ export class AppleProvider extends AuthProviderAbstract {
         code,
         redirect_uri: redirectUri || defaultRedirect(),
         client_id: clientId,
-        client_secret: clientSecret(),
+        client_secret: clientSecret(clientId),
       }).toString(),
     });
 

@@ -196,12 +196,22 @@ const UsageMeter: FC<{ used: number; limit: number; resetsAt: string }> = ({ use
 export const Post0Paywall: FC = () => {
   const user = useUser();
   const t = useT();
-  if (!canPurchase(user)) {
+  if (!user?.id || user.post0Guest !== false) {
     return (
       <SettingsEmpty>
         <a href="/auth/login" className={post0ProButtonClassName}>
           {t('post0_sign_in_to_upgrade', 'Sign in to upgrade')}
         </a>
+      </SettingsEmpty>
+    );
+  }
+  if (user.role !== 'SUPERADMIN') {
+    const hasPro = user.workspacePlan === 'stripe' || user.workspacePlan === 'apple';
+    return (
+      <SettingsEmpty>
+        {hasPro
+          ? t('post0_workspace_pro', 'This workspace has Post0 Pro.')
+          : t('post0_owner_upgrade', 'Ask your workspace owner to upgrade to Post0 Pro.')}
       </SettingsEmpty>
     );
   }
@@ -234,6 +244,10 @@ const SignedInPaywall: FC = () => {
         const current = response.ok ? await response.json() : null;
         if (!current || current.post0Guest !== false || current.id !== user.id) {
           window.location.assign('/auth/login');
+          return;
+        }
+        if (current.role !== 'SUPERADMIN') {
+          window.location.reload();
           return;
         }
         if (current.orgId !== user.orgId || current.workspacePlan !== 'free') {

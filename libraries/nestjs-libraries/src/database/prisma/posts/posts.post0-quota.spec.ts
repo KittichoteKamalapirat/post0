@@ -90,7 +90,7 @@ describe('PostsService Post0 free quota', () => {
         },
       },
       detachStaleAnchors: async () => undefined,
-      startWorkflow: async () => undefined,
+      startWorkflow: jest.fn(async () => undefined),
     }) as PostsService;
 
     const save = (
@@ -126,7 +126,7 @@ describe('PostsService Post0 free quota', () => {
       service.changeDate('org-1', id, date, 'schedule', false, 'user-1');
     const schedule = (id: string) =>
       service.changePostStatus('org-1', id, 'schedule');
-    return { save, pro, batches, post0Batch, lastId, move, schedule };
+    return { save, pro, batches, post0Batch, lastId, move, schedule, service };
   };
 
   const status = (error: unknown) =>
@@ -167,10 +167,26 @@ describe('PostsService Post0 free quota', () => {
     expect(status(await save('now').catch((e) => e))).toBe(402);
   });
 
+  it('uses the guarded workflow across surfaces including web saves and reschedules', async () => {
+    const { save, move, lastId, service } = setup();
+    await save('schedule');
+    await move(lastId(), '2026-12-28T10:00:00Z');
+    expect(service.startWorkflow).toHaveBeenCalledTimes(2);
+    expect(service.startWorkflow).toHaveBeenNthCalledWith(
+      1, 'tiktok', lastId(), 'org-1', 'QUEUE', 'post0WorkflowV112'
+    );
+    expect(service.startWorkflow).toHaveBeenNthCalledWith(
+      2, 'tiktok', lastId(), 'org-1', 'QUEUE', 'post0WorkflowV112'
+    );
+    expect(service.workflowFor('MCP')).toBe('post0WorkflowV112');
+    expect(service.workflowFor('AUTOPOST')).toBe('postWorkflowV112');
+    expect(setup({ enabled: false }).service.workflowFor('WEB')).toBe('postWorkflowV112');
+  });
+
   it('starts a new quota in the next UTC month', async () => {
     const { save } = setup();
     for (let i = 0; i < 5; i++) await save('now');
-    await expect(save('schedule', 1, '2027-01-01T00:00:00')).resolves.toHaveLength(1);
+    await expect(save('schedule', 1, '2027-01-01T00:00:00Z')).resolves.toHaveLength(1);
   });
 
   it('lets another member of a Pro workspace post past the quota', async () => {

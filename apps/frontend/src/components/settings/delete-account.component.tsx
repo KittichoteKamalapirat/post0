@@ -17,6 +17,8 @@ import {
 
 interface DeleteAccountInfo {
   hasSubscription: boolean;
+  requiresAppleReauthentication?: boolean;
+  requiresAppleManualRevocation?: boolean;
   hasAdditionalMembers: boolean;
 }
 
@@ -68,9 +70,20 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
             'Your account, organizations, channels and posts will be deleted. This action cannot be undone, are you sure?'
           );
 
+    const appStoreNotice = t(
+      'delete_account_app_store',
+      'Apple will keep billing any App Store subscriptions until you cancel them in Apple Settings.'
+    );
+    const appleNotice =
+      info?.requiresAppleReauthentication || info?.requiresAppleManualRevocation
+        ? t(
+            'delete_account_apple',
+            'To revoke Apple access, go to account.apple.com, open Sign-In & Security, select Sign in with Apple, then select Post0 and stop using it.'
+          )
+        : '';
     if (
       !(await deleteDialog(
-        message,
+        [message, appStoreNotice, appleNotice].filter(Boolean).join(' '),
         t('delete_account_confirm_button', 'Delete account'),
         t('delete_account_confirm_title', 'Delete your account?'),
         undefined,

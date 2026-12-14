@@ -161,6 +161,7 @@ final class ComposerTests: XCTestCase {
         )
 
         form.tiktokBrandedContent = true
+        form.tiktokPrivacy = .selfOnly
         XCTAssertEqual(
             form.validationIssue(video: try video(), accounts: [tiktok]),
             .tiktokBrandedContentCannotBePrivate
@@ -380,7 +381,7 @@ final class ComposerTests: XCTestCase {
         let tiktok = try readyAccount(.tiktok, id: "tt")
         let youtube = try readyAccount(.youtube, id: "yt")
         let accounts = [instagram, tiktok, youtube]
-        let form = ComposerFormState(text: "Practice", selectedAccountIDs: Set(accounts.map(\.id)))
+        let form = ComposerFormState(text: "Practice", selectedAccountIDs: Set(accounts.map(\.id)), tiktokPrivacy: .selfOnly)
         let draft = try form.makeDraft(video: video(), accounts: accounts)
         var state = PublishState(draft: draft)
         try state.apply(.uploadStarted)
@@ -404,7 +405,7 @@ final class ComposerTests: XCTestCase {
         let youtube = try readyAccount(.youtube, id: "yt")
         let accounts = [instagram, tiktok, youtube]
         let ids = Set(accounts.map(\.id))
-        let form = ComposerFormState(text: "Match day", selectedAccountIDs: ids)
+        let form = ComposerFormState(text: "Match day", selectedAccountIDs: ids, tiktokPrivacy: .selfOnly)
         let draft = try form.makeDraft(video: video(), accounts: accounts)
         var state = PublishState(draft: draft)
         try state.apply(.uploadStarted)
@@ -458,6 +459,8 @@ final class ComposerTests: XCTestCase {
         model.form.tiktokAIGenerated = true
         model.select(youtube, selected: true)
         model.select(tiktok, selected: true)
+        model.form.tiktokPrivacy = .selfOnly
+        model.form.tiktokAllowDuet = true
         let photo = try album(["cover"])
 
         XCTAssertEqual(model.form.validationIssue(video: photo, accounts: model.accounts), .photoOnYouTube)
@@ -515,7 +518,7 @@ final class ComposerTests: XCTestCase {
         XCTAssertFalse(model.canSaveDraft)
     }
 
-    func testSelectingAnotherAccountOnlyReplacesTheMatchingPlatform() throws {
+    func testSelectingAnotherAccountKeepsTheMatchingPlatform() throws {
         let first = try readyAccount(.instagram, id: "first")
         let second = try readyAccount(.instagram, id: "second")
         let tiktok = try readyAccount(.tiktok, id: "tt")
@@ -524,7 +527,33 @@ final class ComposerTests: XCTestCase {
         model.select(tiktok, selected: true)
         model.select(second, selected: true)
 
-        XCTAssertEqual(model.form.selectedAccountIDs, [second.id, tiktok.id])
+        XCTAssertEqual(model.form.selectedAccountIDs, [first.id, second.id, tiktok.id])
+    }
+
+    func testTikTokDirectRequiresAudienceAndStartsWithInteractionsOff() throws {
+        let account = try readyAccount(.tiktok, id: "tt")
+        var form = ComposerFormState(text: "Post", selectedAccountIDs: [account.id])
+        XCTAssertFalse(form.tiktokAllowComments || form.tiktokAllowDuet || form.tiktokAllowStitch)
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: [account]), .tiktokPrivacyRequired)
+        form.tiktokInbox = true
+        XCTAssertNoThrow(try form.makeDraft(video: video(), accounts: [account]))
+    }
+
+    func testTenAccountsOneBatchAndCustomTitle() throws {
+        let accounts = try (0...10).map { try readyAccount(.youtube, id: "yt\($0)") }
+        var form = ComposerFormState(text: "A", selectedAccountIDs: Set(accounts.prefix(10).map(\.id)))
+        form.customYouTubeTitle = "A better title"
+        let draft = try form.makeDraft(video: video(), accounts: accounts)
+        XCTAssertEqual(draft.destinations.count, 10)
+        XCTAssertEqual(form.youtubeTitle(accounts: accounts), "A better title")
+        form.selectedAccountIDs.insert(accounts[10].id)
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: accounts), .tooManyAccounts)
+    }
+
+    func testCaptionWeights() {
+        XCTAssertEqual(Provider.threads.captionLength("日ก"), 6)
+        XCTAssertEqual(Provider.x.captionLength("日ก👩🏾‍💻"), 5)
+        XCTAssertEqual(Provider.x.captionLength("https://example.com/foo"), 23)
     }
 
     private func album(_ names: [String]) throws -> LocalMedia {

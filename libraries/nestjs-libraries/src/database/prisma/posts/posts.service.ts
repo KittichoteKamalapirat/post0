@@ -1124,7 +1124,8 @@ export class PostsService {
       body.content === post.content
         ? post.content
         : sanitizePostContent(body.content);
-    if (!content.trim() || content.length > maximum) {
+    const caption = stripHtmlValidation('normal', content, true);
+    if (!caption.trim() || countLength(provider, caption) > maximum) {
       throw new BadRequestException('Invalid caption length.');
     }
     if (body.publishTime <= Date.now() + 60_000) {
@@ -1163,9 +1164,7 @@ export class PostsService {
           provider,
           id,
           orgId,
-          post.creationMethod === 'POST0'
-            ? 'post0WorkflowV112'
-            : 'postWorkflowV112'
+          this.workflowFor(post.creationMethod)
         );
       } catch (error) {
         await this._postRepository.updateScheduledPost(
@@ -1227,12 +1226,22 @@ export class PostsService {
     return this._postRepository.getPostByForWebhookId(id, integrationId);
   }
 
+  // Use the existing guarded workflow for every Post0 publishing surface,
+  // including web/API retries and recovered schedules. Keep upstream behavior
+  // when Post0 is disabled and for automated posts outside the quota.
+  workflowFor(method: CreationMethod) {
+    return method === 'POST0' ||
+      (method !== 'AUTOPOST' && this._post0Access.enabled())
+      ? 'post0WorkflowV112'
+      : 'postWorkflowV112';
+  }
+
   async startWorkflow(
     taskQueue: string,
     postId: string,
     orgId: string,
     state: State,
-    workflowName = 'postWorkflowV112'
+    workflowName?: string
   ) {
     try {
       const workflows = this._temporalService.client
@@ -1261,7 +1270,9 @@ export class PostsService {
     }
 
     try {
-      await this.replacePostWorkflow(taskQueue, postId, orgId, workflowName);
+      await this.replacePostWorkflow(
+        taskQueue, postId, orgId, workflowName ?? this.workflowFor('UNKNOWN')
+      );
     } catch (err) {}
   }
 
@@ -1572,7 +1583,8 @@ export class PostsService {
           post.settings.__type,
           posts[0].id,
           orgId,
-          posts[0].state
+          posts[0].state,
+          body.type === 'draft' ? undefined : this.workflowFor(creationMethod)
         ).catch((err) => {});
       }
 
@@ -1772,9 +1784,7 @@ export class PostsService {
         getPostById.id,
         orgId,
         state,
-        getPostById.creationMethod === 'POST0'
-          ? 'post0WorkflowV112'
-          : 'postWorkflowV112'
+        this.workflowFor(getPostById.creationMethod)
       );
     } catch (err) {}
 
@@ -1826,9 +1836,7 @@ export class PostsService {
           getPostById.id,
           orgId,
           getPostById.state === 'DRAFT' ? 'DRAFT' : 'QUEUE',
-          getPostById.creationMethod === 'POST0'
-            ? 'post0WorkflowV112'
-            : 'postWorkflowV112'
+          this.workflowFor(getPostById.creationMethod)
         );
       } catch (err) {}
     }

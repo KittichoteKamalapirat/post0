@@ -19,6 +19,7 @@ export interface IUploadProvider {
     ext: string,
     orgId?: string
   ): Promise<UploadedStream>;
+  removeOrganizationFiles?(organizationId: string): Promise<void>;
   removeFile(filePath: string): Promise<void>;
   // Presigned URLs handed to the media processor (or an MCP client), which
   // has no storage credentials; only cloud storage can mint them. With a

@@ -215,6 +215,50 @@ final class PublishingTests: XCTestCase {
                                                      media: receipt(), date: date))
     }
 
+    func testTikTokCreatorsLimitSharedAudienceAndInteractions() async throws {
+        let first = """
+        {"creator_nickname":"Alex","privacy_level_options":["SELF_ONLY","PUBLIC_TO_EVERYONE"],
+         "comment_disabled":false,"duet_disabled":true,"stitch_disabled":false,
+         "max_video_post_duration_sec":60,"can_post":true}
+        """
+        let second = """
+        {"creator_nickname":"Alex Studio","privacy_level_options":["SELF_ONLY"],
+         "comment_disabled":true,"duet_disabled":false,"stitch_disabled":false,
+         "max_video_post_duration_sec":2,"can_post":true}
+        """
+        let accounts = try ["first", "second"].map { try destination(.tiktok, id: $0).account }
+        let transport = PublishingStub([.response(200, first), .response(200, second)])
+        let model = ComposerViewModel(accounts: accounts, video: try video())
+        model.creatorClient = PublishingClient(configuration: try config(), transport: transport)
+        model.form.text = "Match"
+        accounts.forEach { model.select($0, selected: true) }
+        model.form.tiktokPrivacy = .publicToEveryone
+        model.form.tiktokAllowComments = true
+        await model.refreshCreators()
+        XCTAssertEqual(model.audiences, [.selfOnly])
+        XCTAssertNil(model.form.tiktokPrivacy)
+        XCTAssertFalse(model.form.tiktokAllowComments)
+        XCTAssertFalse(model.duetAvailable)
+        XCTAssertTrue(model.stitchAvailable)
+        model.form.tiktokPrivacy = .selfOnly
+        XCTAssertFalse(model.canPublish)
+        XCTAssertEqual(model.validationMessage, ComposerValidationIssue.videoTooLong(provider: .tiktok, maximumSeconds: 2).message)
+    }
+
+    func testInboxNeverSendsDirectPostVisibility() throws {
+        let account = try destination(.tiktok, id: "tt").account
+        var form = ComposerFormState(text: "Inbox", selectedAccountIDs: [account.id])
+        form.tiktokInbox = true
+        let draft = try form.makeDraft(video: video(), accounts: [account])
+        let body = try PublishingWire.post(text: draft.text, destination: draft.destinations[0], media: receipt(), date: date)
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let posts = try XCTUnwrap(payload["posts"] as? [[String: Any]])
+        let settings = try XCTUnwrap(posts.first?["settings"] as? [String: Any])
+        XCTAssertEqual(settings["content_posting_method"] as? String, "UPLOAD")
+        XCTAssertNil(settings["privacy_level"])
+        XCTAssertEqual(settings["comment"] as? Bool, false)
+    }
+
     func testTikTokLiveRequirementsAreValidatedBeforeUpload() async throws {
         let response = """
         {"privacy_level_options":["PUBLIC_TO_EVERYONE"],"comment_disabled":false,

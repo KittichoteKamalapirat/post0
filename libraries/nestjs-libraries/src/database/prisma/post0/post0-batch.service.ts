@@ -8,10 +8,12 @@ import { Post0AccessService } from './post0-access.service';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
 import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 import { draftRef } from './shared-draft';
-import { isPost0Platform, POST0_CAPTION_LIMITS, validateBatchPhotos, containsVideo } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
+import { countLength } from '@post0/helpers/utils/count.length';
+import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
+import { POST0_MAX_DESTINATIONS_PER_BATCH, isPost0Platform, POST0_CAPTION_LIMITS, validateBatchPhotos, validateBatchSettings, containsVideo } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { Prisma } from '@prisma/client';
 
-export const POST0_MAX_DESTINATIONS_PER_BATCH = 10;
+export { POST0_MAX_DESTINATIONS_PER_BATCH };
 
 @Injectable()
 export class Post0BatchService {
@@ -62,9 +64,11 @@ export class Post0BatchService {
           post.value[0]?.id || !Array.isArray(post.value[0]?.image)) {
         throw new BadRequestException('Choose each account once, on a supported platform.');
       }
-      if (post.value[0].content.length > POST0_CAPTION_LIMITS[platform]) {
+      const caption = stripHtmlValidation('normal', post.value[0].content, true);
+      if (countLength(platform, caption) > POST0_CAPTION_LIMITS[platform]) {
         throw new BadRequestException('Invalid caption length.');
       }
+      validateBatchSettings(platform, post.settings as any);
       if (!isVideo) validateBatchPhotos(platform, post.settings as any, media.length);
       const images = post.value[0].image;
       if (images.length !== media.length || images.some((image, i) =>
@@ -140,11 +144,16 @@ export class Post0BatchService {
   async dispatchDecision(postId: string): Promise<'allowed' | 'inactive' | 'unavailable'> {
     const post = await this.repository.getPostContext(postId);
     if (!post) return 'inactive';
-    if (post.creationMethod !== 'POST0') return 'allowed';
-    if (!this.access.enabled()) return 'unavailable';
-    const batch = post.post0Batch;
-    if (!batch) return 'inactive';
-    if (batch.usedFreeQuota && batch.state !== 'FAILED') return 'allowed';
+    const nativeBatch = post.creationMethod === 'POST0';
+    if (!this.access.enabled()) return nativeBatch ? 'unavailable' : 'allowed';
+    if (post.creationMethod === 'AUTOPOST') return 'allowed';
+    if (nativeBatch && !post.post0Batch) return 'inactive';
+    const batchId = post.post0BatchId ?? post.batchId;
+    // Legacy posts from before batch IDs were introduced have no reservation.
+    if (!batchId) return nativeBatch ? 'inactive' : 'allowed';
+    if (post.post0Batch?.state !== 'FAILED' && await this.repository.hasFreeSlot(
+      post.organizationId, post.publishDate, batchId, this.access.freeVideosPerMonth()
+    )) return 'allowed';
     try {
       return await this.access.hasActivePro(post.organizationId) ? 'allowed' : 'inactive';
     } catch (error) {

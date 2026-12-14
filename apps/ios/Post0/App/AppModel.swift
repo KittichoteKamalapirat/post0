@@ -228,6 +228,7 @@ final class AppModel: ObservableObject {
                 }
                 var form = ComposerFormState()
                 form.text = "A quiet morning on court"
+                form.tiktokPrivacy = .selfOnly // Prepared photo fixture with a previously selected audience.
                 form.selectedAccountIDs = Set(accounts.prefix(2).map(\.id))
                 let photos = try LocalMedia(id: VideoID("fixture-photos"), photos: files)
                 model.composer = ComposerViewModel(accounts: accounts, video: photos, form: form)
@@ -244,6 +245,7 @@ final class AppModel: ObservableObject {
                 var form = ComposerFormState()
                 if prepared {
                     form.text = "A quiet morning on court\nA few moments from today's practice."
+                    form.tiktokPrivacy = .selfOnly
                     form.selectedAccountIDs = Set(accounts.map(\.id))
                 }
                 var publishState: PublishState?
@@ -500,6 +502,7 @@ final class AppModel: ObservableObject {
         guard let previous = composer, !previous.isPublishing else { return }
         editingDraft = nil
         composer = ComposerViewModel(accounts: accounts)
+        composer?.creatorClient = isFixture ? nil : publishing
         composer?.orderStore = channelOrderStore
         composer?.channelOrderScope = sessionScope
         if let video = previous.video { await discardMedia(video) }
@@ -653,6 +656,28 @@ final class AppModel: ObservableObject {
         "lastWorkspace.\(session.configuration.apiBaseURL.absoluteString).\(member)"
     }
 
+    func removeChannel(_ id: AccountID, scope: String) async throws {
+        guard scope == sessionScope, !isLoading, !isWorkingOnDraft, connectingProvider == nil,
+              composer?.isPublishing != true, accounts.contains(where: { $0.id == id }) else {
+            throw SessionError.staleSession
+        }
+        isLoading = true
+        defer { isLoading = false }
+        try await session.removeChannel(id, expectedScope: scope)
+        try await refreshAccounts(expectedScope: scope)
+        guard !accounts.contains(where: { $0.id == id }) else { throw SessionError.invalidResponse }
+    }
+
+    func eraseDeletedAccountDrafts(scope: String, workspaceIDs: [String]) async {
+        guard let member = scope.split(separator: "|").first else { return }
+        UserDefaults.standard.removeObject(forKey: workspaceKey(String(member)))
+        draftRefresh?.cancel()
+        for owner in Set([scope] + workspaceIDs.map({ "\(member)|\($0)" })) {
+            do { try await draftStore.eraseAll(ownerScope: owner) }
+            catch { logger.error("Failed to clear local draft data after account deletion") }
+        }
+    }
+
     func setChannelPaused(_ id: AccountID, paused: Bool, scope: String) async throws {
         guard scope == sessionScope, !isLoading, !isWorkingOnDraft, connectingProvider == nil,
               composer?.isPublishing != true, accounts.contains(where: { $0.id == id }) else {
@@ -724,6 +749,7 @@ final class AppModel: ObservableObject {
             composer.replaceAccounts(refreshed)
         } else {
             composer = ComposerViewModel(accounts: refreshed)
+            composer?.creatorClient = isFixture ? nil : publishing
             composer?.orderStore = channelOrderStore
             composer?.channelOrderScope = sessionScope
         }
@@ -1051,6 +1077,7 @@ extension AppModel {
             let restored = ComposerViewModel(accounts: accounts, video: saved.video, form: saved.form)
             restored.replaceAccounts(accounts)
             composer = restored
+            composer?.creatorClient = isFixture ? nil : publishing
             composer?.orderStore = channelOrderStore
             composer?.channelOrderScope = sessionScope
             editingDraft = current
