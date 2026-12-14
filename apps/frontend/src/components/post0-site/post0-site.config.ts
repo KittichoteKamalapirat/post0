@@ -68,18 +68,18 @@ export const POST0_PRO_PLANS: Post0Plan[] = [
   {
     id: 'monthly',
     label: 'Monthly',
-    price: '$19.99',
-    priceValue: 19.99,
+    price: '$14.99',
+    priceValue: 14.99,
     period: 'month',
     note: 'For creators who post every week.',
   },
   {
     id: 'yearly',
     label: 'Yearly',
-    price: '$149.99',
-    priceValue: 149.99,
+    price: '$99.99',
+    priceValue: 99.99,
     period: 'year',
-    note: 'About $12.50 a month, 37% less than paying monthly.',
+    note: 'About $8.33 a month, 44% less than paying monthly.',
   },
 ];
 
