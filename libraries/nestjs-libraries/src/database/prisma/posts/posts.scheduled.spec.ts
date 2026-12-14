@@ -224,14 +224,14 @@ test('scheduled edits use the selected platform caption limit', async () => {
   }
 });
 
-test('the web workflow stays web when moving one scheduled destination', async () => {
+test('moving one web destination keeps web ownership and checks quota on dispatch', async () => {
   const { apply, updates, replacements } = setup({
     method: 'WEB',
     withinQuota: true,
     active: false,
   });
   await apply(change);
-  assert.equal(replacements[0].name, 'postWorkflowV112');
+  assert.equal(replacements[0].name, 'post0WorkflowV112');
   const { where } = updates[0];
   assert.deepEqual(where.OR[1], { creationMethod: 'WEB', post0BatchId: null });
   assert.equal(where.submittedForOrderId, null);

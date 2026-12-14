@@ -265,10 +265,12 @@ final class Post0Session {
     struct DeletionInfo: Decodable {
         let hasSubscription: Bool
         let hasAdditionalMembers: Bool
+        var requiresAppleReauthentication: Bool?
+        var requiresAppleManualRevocation: Bool?
     }
 
     func deletionInfo() async throws -> DeletionInfo {
-        guard state == .authenticated else { throw SessionError.authenticationRequired }
+        guard state == .authenticated || state == .guest else { throw SessionError.authenticationRequired }
         let request = URLRequest(url: configuration.apiURL(path: "user/delete-account-info"),
                                  cachePolicy: .reloadIgnoringLocalCacheData)
         let (data, response) = try await send(request)
@@ -276,18 +278,58 @@ final class Post0Session {
         return try JSONDecoder().decode(DeletionInfo.self, from: data)
     }
 
-    func deleteAccount(expectedScope: String) async throws {
-        guard state == .authenticated,
-              try await PublishingClient(session: self).identityScope() == expectedScope else {
+    enum DeletionError: Error { case appleRevocationFailed }
+
+    enum AppleRevocation {
+        case authorizationCode(String)
+        case manual
+    }
+
+    func deleteAccount(expectedScope: String, apple: AppleRevocation? = nil) async throws {
+        let initial = state
+        guard initial == .authenticated || initial == .guest else { throw SessionError.authenticationRequired }
+        // Claiming a guest can leave both IDs unchanged. Verify the account type too.
+        let identity = URLRequest(url: configuration.apiURL(path: "user/self"),
+                                  cachePolicy: .reloadIgnoringLocalCacheData)
+        let (data, result) = try await send(identity)
+        guard state == initial, result.statusCode == 200,
+              let person = try? JSONDecoder().decode(SettingsProfile.Identity.self, from: data),
+              let org = person.orgId, "\(person.id)|\(org)" == expectedScope,
+              (person.post0Guest ?? false) == (initial == .guest) else {
             throw SessionError.staleSession
         }
         var request = URLRequest(url: configuration.apiURL(path: "user/delete-account"))
         request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        switch apple {
+        case .authorizationCode(let code):
+            guard !code.isEmpty else { throw SessionError.invalidResponse }
+            request.httpBody = try JSONEncoder().encode(["appleAuthorizationCode": code])
+        case .manual:
+            request.httpBody = try JSONEncoder().encode(["appleManualRevocation": true])
+        case nil:
+            request.httpBody = Data("{}".utf8)
+        }
         let (_, response) = try await exchange(request, expectsLogout: true) { [executor] in
             try await executor.execute($0)
         }
+        if response.statusCode == 422 { throw DeletionError.appleRevocationFailed }
         guard response.statusCode == 200 else { throw SessionError.invalidResponse }
         await signOut()
+    }
+
+    func removeChannel(_ account: AccountID, expectedScope: String) async throws {
+        guard state == .authenticated || state == .guest,
+              PublishingWire.validIdentifier(account.rawValue),
+              try await PublishingClient(session: self).identityScope() == expectedScope else {
+            throw SessionError.staleSession
+        }
+        var request = URLRequest(url: configuration.apiURL(path: "integrations"))
+        request.httpMethod = "DELETE"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["id": account.rawValue])
+        let (_, response) = try await send(request)
+        guard (200...204).contains(response.statusCode) else { throw SessionError.invalidResponse }
     }
 
     func setPaused(_ paused: Bool, account: AccountID) async throws {

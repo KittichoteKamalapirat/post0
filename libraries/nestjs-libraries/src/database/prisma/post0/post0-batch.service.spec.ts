@@ -1,3 +1,4 @@
+import { Post0BatchRepository } from './post0-batch.repository';
 import { BadRequestException, HttpException, ServiceUnavailableException } from '@nestjs/common';
 import {
   Post0BatchService,
@@ -210,17 +211,23 @@ describe('Post0BatchService.dispatchDecision', () => {
 
   const decide = (
     post0Batch: { usedFreeQuota: boolean; state: string },
-    hasActivePro: (organizationId: string) => Promise<boolean>
+    hasActivePro: (organizationId: string) => Promise<boolean>,
+    method = 'POST0',
+    freeSlot = post0Batch.usedFreeQuota
   ) => {
     process.env.POST0_ENABLED = 'true';
     const repository = {
+      hasFreeSlot: jest.fn().mockResolvedValue(freeSlot),
       getPostContext: jest.fn().mockResolvedValue({
         organizationId: 'org-1',
-        creationMethod: 'POST0',
-        post0Batch: { userId: 'user-1', ...post0Batch },
+        creationMethod: method,
+        post0BatchId: method === 'POST0' ? 'native' : null,
+        batchId: method === 'POST0' ? null : 'web',
+        publishDate: new Date('2027-01-01T00:00:00Z'),
+        post0Batch: method === 'POST0' ? { userId: 'user-1', ...post0Batch } : null,
       }),
     };
-    const access = { enabled: () => true, hasActivePro: jest.fn(hasActivePro) };
+    const access = { enabled: () => true, hasActivePro: jest.fn(hasActivePro), freeVideosPerMonth: () => 5 };
     const service = new Post0BatchService(repository as any, access as any, {} as any);
     return service.dispatchDecision('post-1');
   };
@@ -246,5 +253,41 @@ describe('Post0BatchService.dispatchDecision', () => {
       decide({ usedFreeQuota: false, state: 'PENDING' }, () =>
         Promise.reject(new ServiceUnavailableException()))
     ).resolves.toBe('unavailable');
+  });
+
+  it.each(['WEB', 'MCP', 'POST0'])('checks current month reservations for %s after a move or expiry', async method => {
+    const expired = jest.fn().mockResolvedValue(false);
+    await expect(decide({ usedFreeQuota: false, state: 'PENDING' }, expired, method, true))
+      .resolves.toBe('allowed');
+    expect(expired).not.toHaveBeenCalled();
+    await expect(decide({ usedFreeQuota: true, state: 'PENDING' }, expired, method, false))
+      .resolves.toBe('inactive');
+    expect(expired).toHaveBeenCalledWith('org-1');
+  });
+
+  it('counts partial and ambiguous failures, refunds safe failures and keeps published slots first', async () => {
+    const video = (batchId: string, state = 'QUEUE', error?: string) => ({
+      batchId, image: '[{"path":"clip.mp4"}]', state, error,
+    });
+    const safe = 'POST0_SAFE_FAILURE:rejected';
+    const findMany = jest.fn().mockResolvedValue([
+      video('failed', 'ERROR', safe),
+      video('failed', 'ERROR', safe),
+      video('partial', 'ERROR', safe),
+      video('partial'),
+      video('uncertain', 'ERROR', 'timeout'),
+      { ...video('published', 'ERROR', safe), releaseId: 'posted-before-reply-failed' },
+      { ...video('ios'), batchId: null, post0BatchId: 'native' },
+    ]);
+    const repo = new Post0BatchRepository({ post: { findMany } } as any);
+    const date = new Date('2027-01-01T00:00:00Z');
+    expect(await repo.countVideos('org-1', date)).toBe(4);
+    expect(await repo.hasFreeSlot('org-1', date, 'published', 1)).toBe(true);
+    expect(await repo.hasFreeSlot('org-1', date, 'partial', 1)).toBe(false);
+    expect(await repo.hasFreeSlot('org-1', date, 'native', 4)).toBe(true);
+    expect(await repo.hasFreeSlot('org-1', date, 'text', 0)).toBe(true);
+    expect(findMany.mock.calls[0][0].where.publishDate).toEqual({
+      gte: date, lt: new Date('2027-02-01T00:00:00Z'),
+    });
   });
 });

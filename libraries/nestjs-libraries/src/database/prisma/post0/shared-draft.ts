@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { parseFragment } from 'parse5';
 import { z } from 'zod';
-import { POST0_PLATFORM_IDENTIFIERS } from '../../../integrations/post0-platform.policy';
+import { POST0_MAX_DESTINATIONS_PER_BATCH, POST0_PLATFORM_IDENTIFIERS } from '../../../integrations/post0-platform.policy';
 
 const identifier = z.string().regex(/^[a-zA-Z0-9_-]{1,256}$/);
 const yesNo = z.enum(['yes', 'no']);
@@ -19,7 +19,7 @@ const settings = {
     selfDeclaredMadeForKids: yesNo,
   }),
   tiktok: z.object({
-    content_posting_method: z.literal('DIRECT_POST'),
+    content_posting_method: z.enum(['DIRECT_POST', 'UPLOAD']),
     privacy_level: z.enum([
       'PUBLIC_TO_EVERYONE',
       'MUTUAL_FOLLOW_FRIENDS',
@@ -33,7 +33,7 @@ const settings = {
     brand_content_toggle: z.boolean(),
     brand_organic_toggle: z.boolean(),
     video_made_with_ai: z.boolean(),
-    autoAddMusic: z.literal('no'),
+    autoAddMusic: yesNo,
   }),
 };
 type Platform = keyof typeof settings;
@@ -59,7 +59,7 @@ const draft = draftRef.partial({ version: true }).extend({
   destinations: z
     .array(destination)
     .min(1)
-    .max(POST0_PLATFORM_IDENTIFIERS.length),
+    .max(POST0_MAX_DESTINATIONS_PER_BATCH),
 });
 export type DraftInput = z.infer<typeof draft>;
 
@@ -131,10 +131,10 @@ export function parseDraft(body: unknown): DraftInput {
   if (!supportedMedia(input.media))
     throw new BadRequestException('Unsupported draft media.');
   if (
-    new Set(input.destinations.map((d) => d.provider)).size !==
+    new Set(input.destinations.map((d) => d.integrationId)).size !==
     input.destinations.length
   ) {
-    throw new BadRequestException('Select one account per platform.');
+    throw new BadRequestException('Choose each account only once.');
   }
   for (const item of input.destinations) {
     const safe = normalizeSettings(item.provider, item.settings);
@@ -223,7 +223,7 @@ export function sharedDraft(rows: DraftRow[]) {
       (file.thumbnail && /\.mp4(?:[?#]|$)/i.test(file.path)) ||
       Object.keys(file).some(key => /crop|cover/i.test(key) && file[key] != null)) &&
     supportedMedia(attachments) &&
-    rows.length <= POST0_PLATFORM_IDENTIFIERS.length;
+    rows.length <= POST0_MAX_DESTINATIONS_PER_BATCH;
   const destinations = rows.map((row) => {
     const provider = row.integration.providerIdentifier;
     const values = normalizeSettings(provider, decode(row.settings, {}), true);
@@ -243,7 +243,7 @@ export function sharedDraft(rows: DraftRow[]) {
       settings: values ?? {},
     };
   });
-  if (new Set(destinations.map((item) => item.provider)).size !== rows.length)
+  if (new Set(destinations.map((item) => item.integrationId)).size !== rows.length)
     editable = false;
   const version = createHash('sha256')
     .update(JSON.stringify(rows))

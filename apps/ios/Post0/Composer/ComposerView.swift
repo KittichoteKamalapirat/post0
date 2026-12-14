@@ -37,7 +37,7 @@ struct ComposerView: View {
                     textSection
                     accountsSection
                     if model.form.hasSelectedAccount(for: .tiktok, accounts: model.accounts) {
-                        options(.tiktok, summary: model.form.tiktokPrivacy.composerLabel) { tiktokSection }
+                        options(.tiktok, summary: model.form.tiktokInbox == true ? "Inbox" : model.form.tiktokPrivacy?.composerLabel ?? "Choose audience") { tiktokSection }
                     }
                     if model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts) {
                         options(.youtube, summary: model.form.youtubeVisibility.composerLabel) { youtubeSection }
@@ -106,6 +106,7 @@ struct ComposerView: View {
             if !writingCaption { publishAction }
         }
         .navigationTitle(isOnboarding ? "" : "New post")
+        .task(id: model.directIDs) { await model.refreshCreators() }
         .task(id: ObjectIdentifier(model)) { await model.refreshChannelOrder() }
         .onChange(of: pickerItem) { _, newItem in
             guard let newItem else { return }
@@ -268,14 +269,16 @@ struct ComposerView: View {
     }
 
     private var textSection: some View {
-        let maximum = model.accounts.filter { model.form.isSelected($0) }.map(\.provider.maximumPostTextLength).min()
-        let length = model.form.text.utf16.count
+        let limiting = model.accounts.filter(model.form.isSelected).map(\.provider)
+            .min { $0.maximumPostTextLength < $1.maximumPostTextLength }
+        let maximum = limiting?.maximumPostTextLength
+        let length = limiting?.captionLength(model.form.text) ?? 0
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Caption").font(.subheadline.bold())
                 Spacer()
                 if let maximum {
-                    Text("\(length) / \(maximum)")
+                    Text(limiting == .threads ? "\(length) / \(maximum) bytes" : "\(length) / \(maximum)")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(length > maximum ? Post0Design.failure : Color.secondary)
                 }
@@ -307,7 +310,7 @@ struct ComposerView: View {
                     .padding(.horizontal, 5)
             }
             if model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts) {
-                Text("Your first line is the YouTube title.")
+                Text("YouTube uses your first line unless you set a title below.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 5)
@@ -340,7 +343,7 @@ struct ComposerView: View {
                     Text(notice).font(.footnote).foregroundStyle(Post0Design.ink)
                         .onAppear { AccessibilityNotification.Announcement(notice).post() }
                 } else if Set(model.accounts.map(\.provider)).count < model.accounts.count {
-                    Text("Choosing another account on the same platform replaces the current one.")
+                    Text("Choose up to 10 accounts. Accounts on the same platform share settings.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(model.displayAccounts) { account in
@@ -457,26 +460,48 @@ struct ComposerView: View {
 
     private var tiktokSection: some View {
         VStack(spacing: 14) {
+            Toggle("Send to TikTok Inbox", isOn: Binding(
+                get: { model.form.tiktokInbox == true },
+                set: { model.form.tiktokInbox = $0 ? true : nil }
+            ))
+            if model.form.tiktokInbox == true {
+                Text("Open the notification in your TikTok inbox to edit and publish. Add your caption in TikTok.")
+                    .font(.footnote)
+            } else {
+                directTikTokSettings
+            }
+        }
+    }
+
+    private var directTikTokSettings: some View {
+        VStack(spacing: 14) {
+            ForEach(model.tikTokAccounts) { account in
+                Text(model.creators[account.id]?.nickname ?? account.displayName)
+                    .font(.subheadline.weight(.medium))
+            }
+            if model.creatorLoadFailed {
+                Button("Retry TikTok permissions") { Task { await model.refreshCreators() } }
+            }
             LabeledContent("Who can view") {
                 Picker("Who can view", selection: tiktokPrivacyBinding) {
-                    ForEach([
-                        TikTokPrivacy.publicToEveryone,
-                        .mutualFollowFriends,
-                        .followerOfCreator,
-                        .selfOnly
-                    ], id: \.rawValue) { privacy in
+                    Text("Choose audience").tag("")
+                    ForEach(model.audiences, id: \.rawValue) { privacy in
                         Text(privacy.composerLabel).tag(privacy.rawValue)
+                            .disabled(model.form.tiktokBrandedContent && privacy == .selfOnly)
                     }
                 }
                 .labelsHidden()
                 .accessibilityIdentifier("tiktokPrivacyPicker")
             }
             Toggle("Allow comments", isOn: formBinding(\.tiktokAllowComments))
+                .disabled(!model.commentsAvailable)
                 .accessibilityIdentifier("tiktokAllowCommentsToggle")
             if model.video?.isPhoto != true {
                 Toggle("Allow Duet", isOn: formBinding(\.tiktokAllowDuet))
+                    .disabled(!model.duetAvailable)
                     .accessibilityIdentifier("tiktokAllowDuetToggle")
                 Toggle("Allow Stitch", isOn: formBinding(\.tiktokAllowStitch))
+                    .disabled(!model.stitchAvailable)
                     .accessibilityIdentifier("tiktokAllowStitchToggle")
             }
             Toggle("Disclose commercial content", isOn: commercialDisclosureBinding)
@@ -485,11 +510,25 @@ struct ComposerView: View {
                 Toggle("Your brand", isOn: formBinding(\.tiktokYourBrand))
                     .accessibilityIdentifier("tiktokYourBrandToggle")
                 Toggle("Branded content", isOn: formBinding(\.tiktokBrandedContent))
+                    .disabled(model.form.tiktokPrivacy == .selfOnly)
                     .accessibilityIdentifier("tiktokBrandedContentToggle")
+                if model.form.tiktokPrivacy == .selfOnly || model.form.tiktokBrandedContent {
+                    Text("Branded content cannot be private.").font(.footnote)
+                }
+                if model.form.tiktokBrandedContent {
+                    Text("TikTok will label this post “Paid partnership”.").font(.footnote)
+                } else if model.form.tiktokYourBrand {
+                    Text("TikTok will label this post “Promotional content”.").font(.footnote)
+                }
             }
             if model.video?.isPhoto != true {
                 Toggle("AI-generated content", isOn: formBinding(\.tiktokAIGenerated))
                     .accessibilityIdentifier("tiktokAIGeneratedToggle")
+            } else {
+                Toggle("Automatically add music", isOn: Binding(
+                    get: { model.form.tiktokAutoMusic == true },
+                    set: { model.form.tiktokAutoMusic = $0 ? true : nil }
+                ))
             }
         }
     }
@@ -507,13 +546,15 @@ struct ComposerView: View {
             }
             Toggle("Made for kids", isOn: formBinding(\.youtubeMadeForKids))
                 .accessibilityIdentifier("youtubeMadeForKidsToggle")
-            LabeledContent("YouTube title") {
-                Text(model.selectedYouTubeTitle ?? "Add a valid first line")
-                    .foregroundStyle(model.selectedYouTubeTitle == nil ? .secondary : .primary)
-                    .multilineTextAlignment(.trailing)
-            }
-            .accessibilityValue(model.selectedYouTubeTitle ?? "Invalid")
-            .accessibilityIdentifier("youtubeDerivedTitle")
+            TextField("YouTube title (optional)", text: Binding(
+                get: { model.form.customYouTubeTitle ?? "" },
+                set: { model.form.customYouTubeTitle = $0.isEmpty ? nil : $0 }
+            ))
+            .textFieldStyle(.roundedBorder)
+            .accessibilityIdentifier("youtubeTitle")
+            Text(model.selectedYouTubeTitle ?? "Add a title of 2 to 100 characters")
+                .font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("youtubeDerivedTitle")
         }
     }
 
@@ -632,9 +673,9 @@ struct ComposerView: View {
 
     private var tiktokPrivacyBinding: Binding<String> {
         Binding(
-            get: { model.form.tiktokPrivacy.rawValue },
+            get: { model.form.tiktokPrivacy?.rawValue ?? "" },
             set: { value in
-                guard let privacy = TikTokPrivacy(rawValue: value) else { return }
+                let privacy = TikTokPrivacy(rawValue: value)
                 var form = model.form
                 form.tiktokPrivacy = privacy
                 model.form = form
@@ -810,13 +851,6 @@ private struct ChannelAvatar: View {
     }
 }
 
-private struct ChannelFrameKey: PreferenceKey {
-    static let defaultValue: [AccountID: CGRect] = [:]
-    static func reduce(value: inout [AccountID: CGRect], nextValue: () -> [AccountID: CGRect]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
-    }
-}
-
 struct ChannelInsertion: Equatable {
     let slot: Int
     let point: CGPoint
@@ -878,11 +912,10 @@ private struct PublishChannelGrid: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: max(60, cellWidth)), spacing: 4)], spacing: 16) {
             ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
                 tile(account, index: index, count: accounts.count)
-                    .background {
-                        GeometryReader { proxy in
-                            Color.clear.preference(key: ChannelFrameKey.self,
-                                                   value: [account.id: proxy.frame(in: .named(gridSpace))])
-                        }
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        proxy.frame(in: .named(gridSpace))
+                    } action: { frame in
+                        if !frame.isEmpty { frames[account.id] = frame }
                     }
                     .onDrag {
                         source = account.id
@@ -902,7 +935,6 @@ private struct PublishChannelGrid: View {
             }
         }
         .coordinateSpace(name: gridSpace)
-        .onPreferenceChange(ChannelFrameKey.self) { frames = $0 }
         .contentShape(Rectangle())
         .overlay {
             if let insertion {

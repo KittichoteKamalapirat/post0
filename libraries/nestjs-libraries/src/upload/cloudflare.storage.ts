@@ -3,12 +3,14 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Upload } from '@aws-sdk/lib-storage';
 import { Readable } from 'stream';
 import 'multer';
-import { mediaKeyFromUrl, newMediaKey } from './media.key';
+import { mediaKeyFromUrl, newMediaKey, orgPrefix } from './media.key';
 import mime from 'mime-types';
 // @ts-ignore
 import { getExtension } from 'mime';
@@ -256,6 +258,29 @@ class CloudflareStorage implements IUploadProvider {
 
   // Accepts either the public URL or the bare key. Post0 keys are nested
   // (orgs/<id>/<file>), so the whole path is the key, not just the last part.
+  // Include processor originals and thumbnails no longer referenced by Media.
+  // Never delete arbitrary client-provided URLs or the shared bucket prefix.
+  async removeOrganizationFiles(organizationId: string) {
+    const Prefix = orgPrefix(organizationId);
+    const Bucket = this._bucketName;
+    let ContinuationToken: string | undefined;
+    do {
+      const page = await this._client.send(
+        new ListObjectsV2Command({ Bucket, Prefix, ContinuationToken })
+      );
+      const Objects = (page.Contents || []).flatMap(({ Key }) =>
+        Key?.startsWith(Prefix) ? [{ Key }] : []
+      );
+      if (Objects.length) {
+        const result = await this._client.send(
+          new DeleteObjectsCommand({ Bucket, Delete: { Objects } })
+        );
+        if (result.Errors?.length) throw new Error('Workspace media removal failed');
+      }
+      ContinuationToken = page.NextContinuationToken;
+    } while (ContinuationToken);
+  }
+
   async removeFile(filePath: string): Promise<void> {
     const fileName = /^https?:\/\//.test(filePath)
       ? mediaKeyFromUrl(filePath)

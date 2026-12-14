@@ -23,12 +23,12 @@ enum WorkspacePlan: String, Decodable {
 
 
 enum Post0Plan: String, CaseIterable, Identifiable {
-    case weekly, monthly, yearly
+    case monthly, yearly
 
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
     var productID: String { "post0_pro_\(rawValue)" }
-    var cadence: String { switch self { case .weekly: "week"; case .monthly: "month"; case .yearly: "year" } }
+    var cadence: String { switch self { case .monthly: "month"; case .yearly: "year" } }
 }
 
 struct Post0Trial {
@@ -140,7 +140,9 @@ final class Post0SubscriptionStore: ObservableObject {
 
     private func hasApplePurchase() async -> Bool {
         for await result in StoreKit.Transaction.currentEntitlements {
-            if Post0Plan.allCases.contains(where: { $0.productID == result.unsafePayloadValue.productID }) {
+            // A legacy weekly receipt still counts even though it is no longer for sale.
+            let productID = result.unsafePayloadValue.productID
+            if productID == "post0_pro_weekly" || Post0Plan.allCases.contains(where: { $0.productID == productID }) {
                 return true
             }
         }

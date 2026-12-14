@@ -177,6 +177,13 @@ export class UsersRepository {
     });
   }
 
+  getAppleIdentity(userId: string) {
+    return this._authIdentity.model.authIdentity.findFirst({
+      where: { userId, provider: 'APPLE' },
+      select: { subject: true },
+    });
+  }
+
   async deleteAccount(userId: string) {
     const user = await this._user.model.user.findUnique({
       where: {
@@ -208,6 +215,8 @@ export class UsersRepository {
         data: {
           email: `deleted_${hash(user.email.toLowerCase())}_${makeId(5)}`,
           password: null,
+          activated: false,
+          oauthAuthorizations: { deleteMany: {} },
           name: user.name ? hash(user.name) : null,
           lastName: user.lastName ? hash(user.lastName) : null,
           bio: null,

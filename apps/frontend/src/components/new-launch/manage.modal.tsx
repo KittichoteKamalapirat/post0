@@ -57,6 +57,57 @@ import {
 } from '@post0/frontend/components/new-launch/composer.rail';
 import { editorSnapshot, postVersion } from './edit-session';
 import { PostStart } from '@post0/frontend/components/new-launch/post.start';
+import { tikTokDeclaration } from './providers/tiktok/tiktok-publishing-block';
+
+const TikTokNotice = () => {
+  const t = useT();
+  const declaration = useLaunchStore(({ selectedIntegrations, channelState }) =>
+    tikTokDeclaration(
+      selectedIntegrations
+        .filter(({ integration }) =>
+          ['tiktok', 'tiktok-business'].includes(integration.identifier)
+        )
+        .map(({ integration }) => channelState[integration.id]?.settings || {})
+    )
+  );
+  if (!declaration) return null;
+  return (
+    <div className="max-w-[1020px] mx-auto px-[28px] pt-[10px] text-[13px] text-post0-ink mobile:px-[12px]">
+      <div>
+        {t(
+          'by_posting_you_agree_to_tiktoks',
+          "By posting, you agree to TikTok's"
+        )}{' '}
+        {declaration === 'branded' && (
+          <>
+            <a
+              target="_blank"
+              rel="noreferrer"
+              className="font-[500] text-post0-ink underline underline-offset-2"
+              href="https://www.tiktok.com/legal/page/global/bc-policy/en"
+            >
+              {t('branded_content_policy', 'Branded Content Policy')}
+            </a>{' '}
+            {t('and', 'and')}{' '}
+          </>
+        )}
+        <a
+          target="_blank"
+          rel="noreferrer"
+          className="font-[500] text-post0-ink underline underline-offset-2"
+          href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en"
+        >
+          {t('music_usage_confirmation', 'Music Usage Confirmation')}
+        </a>
+        .
+      </div>
+      <div className="text-post0-muted">
+        After publishing, TikTok may take a few minutes to process and
+        display your post.
+      </div>
+    </div>
+  );
+};
 
 export const ManageModal: FC<AddEditModalProps> = (props) => {
   const t = useT();
@@ -196,7 +247,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
   // a new post starts with the channels used last time
   useEffect(() => {
-    if (existingData.integration || dummy || addEditSets) {
+    if (existingData.integration || dummy || addEditSets || props.selectedChannels) {
       return;
     }
     // the shared caption is step 3, a channel's own is in its row
@@ -1046,6 +1097,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       )}
       {started && (
         <footer className="shrink-0 border-t border-post0-hair bg-white">
+          {!dummy && !addEditSets && <TikTokNotice />}
           <div className="max-w-[1020px] mx-auto h-[68px] px-[28px] flex items-center gap-[10px] mobile:h-auto mobile:px-[12px] mobile:py-[10px]">
             <ActionStatus checks={checks} attempted={attempted} />
             <div className="flex-1" />

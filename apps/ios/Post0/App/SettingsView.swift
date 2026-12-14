@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 struct SettingsProfile: Equatable {
@@ -80,6 +81,9 @@ struct SettingsView: View {
     @State private var profileFailed = false
     @State private var profileRetry = 0
     @State private var managing: Provider?
+    @State private var removing: ConnectedAccount?
+    @State private var showingAppleDeletion = false
+    @State private var manualRevocation = false
     @State private var channelError = false
     @State private var deletionInfo: Post0Session.DeletionInfo?
     @State private var deleteFailed = false
@@ -89,12 +93,15 @@ struct SettingsView: View {
     let session: Post0Session
     let fixture: Bool
     let ownerScope: String?
-    let isAuthenticated: Bool
+    let accountState: SessionState
+    private var isAuthenticated: Bool { accountState == .authenticated }
     let onSignOut: @MainActor () async -> Void
     let onResetOnboarding: @MainActor () -> Void
     let onSwitchWorkspace: @MainActor (String, String) async throws -> Void
     let accounts: [ConnectedAccount]
     let onPause: @MainActor (AccountID, Bool, String) async throws -> Void
+    let onRemove: @MainActor (AccountID, String) async throws -> Void
+    let onDeleted: @MainActor (String, [String]) async -> Void
     let onConnect: @MainActor (Provider) -> Void
     let onShowPro: @MainActor () -> Void
     let plan: WorkspacePlan
@@ -132,11 +139,10 @@ struct SettingsView: View {
                             Text("Post0").font(.largeTitle.bold()).tracking(-1)
                         }
                     }
+                    if accountState == .guest, !accounts.isEmpty { channels }
                     help
-                    if isAuthenticated {
-                        signOutButton
-                        deleteButton
-                    }
+                    if isAuthenticated { signOutButton }
+                    if isAuthenticated || accountState == .guest { deleteButton }
                     Text("Post0 \(version) (\(build))")
                         .font(.footnote)
                         .foregroundStyle(Post0Design.muted)
@@ -419,7 +425,7 @@ struct SettingsView: View {
                     let paused = account.availability == .paused
                     VStack(alignment: .leading, spacing: 6) {
                         Text(account.displayName).font(.headline)
-                        if paused || account.availability == .ready {
+                        if isAuthenticated && (paused || account.availability == .ready) {
                             Button(paused ? "Resume channel" : "Pause channel") {
                                 guard !fixture, let ownerScope else { return }
                                 switching = true
@@ -430,13 +436,17 @@ struct SettingsView: View {
                                 }
                             }
                             .disabled(fixture || switching)
-                        } else {
+                        } else if isAuthenticated {
                             Button(account.availability == .reconnectRequired ? "Reconnect" : "Finish setup") {
                                 pendingProvider = provider
                                 managing = nil
                             }
                         }
+                        Button("Remove channel", role: .destructive) { removing = account }
+                            .accessibilityIdentifier("removeChannel." + account.id.rawValue)
+                            .disabled(fixture || switching)
                     }
+                    .buttonStyle(.borderless)
                 }
                 Button("Add another account") {
                     pendingProvider = provider
@@ -447,6 +457,24 @@ struct SettingsView: View {
             .navigationTitle(provider.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { managing = nil }.disabled(switching) }
+            .alert("Remove channel?", isPresented: Binding(
+                get: { removing != nil }, set: { if !$0 { removing = nil } }
+            ), presenting: removing) { account in
+                Button("Cancel", role: .cancel) {}
+                Button("Remove", role: .destructive) {
+                    guard !fixture, let ownerScope else { return }
+                    switching = true
+                    Task {
+                        defer { switching = false }
+                        do {
+                            try await onRemove(account.id, ownerScope)
+                            managing = nil
+                        } catch { channelError = true }
+                    }
+                }
+            } message: { account in
+                Text("This disconnects \(account.displayName) from this workspace and removes its drafts, scheduled posts and post history from Post0. Posts already published on \(provider.displayName) will stay online.")
+            }
             .alert("Couldn’t update the channel", isPresented: $channelError) {
                 Button("OK", role: .cancel) {}
             } message: { Text("Refresh your channels and try again.") }
@@ -472,35 +500,99 @@ struct SettingsView: View {
                 .font(.subheadline).foregroundStyle(Post0Design.failure)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .disabled(!fixture && (profile == nil || ownerScope == nil))
+        .disabled(!fixture && ((isAuthenticated && profile == nil) || ownerScope == nil))
         .accessibilityIdentifier("deleteAccountButton")
         .alert("Delete your Post0 account?", isPresented: Binding(
             get: { deletionInfo != nil }, set: { if !$0 { deletionInfo = nil } }
-        ), presenting: deletionInfo) { _ in
+        ), presenting: deletionInfo) { info in
             Button("Cancel", role: .cancel) {}
             Button("Delete account", role: .destructive) {
-                guard !fixture, let ownerScope else { return }
-                deleting = true
-                Task {
-                    defer { deleting = false }
-                    do {
-                        try await session.deleteAccount(expectedScope: ownerScope)
-                        await onSignOut()
-                        dismiss()
-                    } catch { deleteFailed = true }
+                if info.requiresAppleReauthentication == true || info.requiresAppleManualRevocation == true {
+                    manualRevocation = info.requiresAppleManualRevocation == true
+                    showingAppleDeletion = true
+                } else {
+                    deleteConfirmedAccount()
                 }
             }
         } message: { info in
-            Text("This permanently deletes \(profile?.email ?? "your account") and any workspace where you’re the only owner, including its channels and posts. You’ll leave other workspaces."
-                 + (info.hasAdditionalMembers ? " Other members lose access to deleted workspaces." : "")
-                 + (info.hasSubscription ? " Web subscriptions for deleted workspaces will be canceled." : "")
-                 + " Cancel App Store subscriptions separately in Apple Settings to stop renewals.")
+            if accountState == .guest {
+                Text("This permanently deletes your guest account, its connected channels, drafts, media and scheduled posts.")
+            } else {
+                Text("This permanently deletes \(profile?.email ?? "your account") and any workspace where you’re the only owner, including its channels and posts. You’ll leave other workspaces."
+                     + (info.hasAdditionalMembers ? " Other members lose access to deleted workspaces." : "")
+                     + (info.hasSubscription ? " Web subscriptions for deleted workspaces will be canceled." : "")
+                     + " Cancel App Store subscriptions separately in Apple Settings to stop renewals.")
+            }
+        }
+        .sheet(isPresented: $showingAppleDeletion) {
+            appleDeletion
         }
         .alert("Couldn’t delete your account", isPresented: $deleteFailed) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Check your connection and subscription status, then try again or contact support.")
         }
+    }
+
+    private func deleteConfirmedAccount(apple: Post0Session.AppleRevocation? = nil) {
+        guard !fixture, !deleting, let ownerScope else { return }
+        let workspaces = profile?.choices.map(\.id) ?? []
+        deleting = true
+        Task {
+            defer { deleting = false }
+            do {
+                try await session.deleteAccount(expectedScope: ownerScope, apple: apple)
+                showingAppleDeletion = false
+                await onDeleted(ownerScope, workspaces)
+                await onSignOut()
+                dismiss()
+            } catch Post0Session.DeletionError.appleRevocationFailed {
+                manualRevocation = true
+                showingAppleDeletion = true
+            } catch { deleteFailed = true }
+        }
+    }
+
+    private var appleDeletion: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Disconnect Apple").font(.title2.bold())
+                if !manualRevocation {
+                    Text("Use the Apple Account linked to Post0 to revoke access and permanently delete your Post0 account.")
+                    SignInWithAppleButton(.continue, onRequest: { request in
+                        request.requestedScopes = []
+                    }, onCompletion: { result in
+                        if case .failure(let error) = result,
+                           (error as? ASAuthorizationError)?.code == .canceled { return }
+                        guard case .success(let authorization) = result,
+                              let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                              let data = credential.authorizationCode,
+                              let code = String(data: data, encoding: .utf8), !code.isEmpty else {
+                            manualRevocation = true
+                            return
+                        }
+                        deleteConfirmedAccount(apple: .authorizationCode(code))
+                    })
+                    .frame(height: 50)
+                    Button("Disconnect manually") { manualRevocation = true }
+                } else {
+                    Text("After deleting your account, open iPhone Settings, tap your name, choose Sign in with Apple, then select Post0 and tap Delete to revoke access.")
+                    Link("View Apple’s instructions", destination: URL(string: "https://support.apple.com/en-us/102571")!)
+                    Button("Delete Post0 account", role: .destructive) {
+                        deleteConfirmedAccount(apple: .manual)
+                    }
+                }
+                if deleting { ProgressView() }
+                Button("Cancel", role: .cancel) { showingAppleDeletion = false }
+            }
+            .padding(24)
+        }
+        .disabled(deleting)
+        .interactiveDismissDisabled(deleting)
+        .presentationDetents([.medium, .large])
+        .alert("Couldn’t delete your account", isPresented: $deleteFailed) {
+            Button("OK", role: .cancel) {}
+        } message: { Text("Check your connection and try again.") }
     }
 
     private var help: some View {

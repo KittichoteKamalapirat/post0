@@ -115,15 +115,66 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(cookies.values.isEmpty)
     }
 
-    func testGuestCannotDeleteOrPauseAndMemberCanPauseAndResume() async throws {
+    func testGuestCanDeleteUnlessAccountWasClaimed() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor,
+                                    cookieStore: MemorySessionCookieStore([cookie()]), now: { self.instant })
+        try await session.beginGuest()
+        executor.body = Data(#"{"hasSubscription":false,"hasAdditionalMembers":false}"#.utf8)
+        let info = try await session.deletionInfo()
+        XCTAssertFalse(info.hasSubscription)
+        executor.body = Data(#"{"id":"guest","orgId":"workspace","post0Guest":false}"#.utf8)
+        do { try await session.deleteAccount(expectedScope: "guest|workspace"); XCTFail() }
+        catch SessionError.staleSession {}
+        XCTAssertFalse(executor.requests.contains { $0.url?.lastPathComponent == "delete-account" })
+        executor.body = Data(#"{"id":"guest","orgId":"workspace","post0Guest":true}"#.utf8)
+        executor.logoutOnDeletion = true
+        try await session.deleteAccount(expectedScope: "guest|workspace")
+        XCTAssertEqual(executor.requests.last?.url?.path, "/api/user/delete-account")
+        XCTAssertEqual(session.state, .signedOut)
+    }
+
+    func testAppleDeletionSendsFreshCodeOnlyInRequestBody() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor,
+                                    cookieStore: MemorySessionCookieStore([cookie()]), now: { self.instant })
+        try await session.restore()
+        executor.body = Data(#"{"hasSubscription":false,"hasAdditionalMembers":false,"requiresAppleReauthentication":true}"#.utf8)
+        let info = try await session.deletionInfo()
+        XCTAssertEqual(info.requiresAppleReauthentication, true)
+        executor.body = Data(#"{"id":"member","orgId":"workspace"}"#.utf8)
+        try await session.deleteAccount(expectedScope: "member|workspace", apple: .authorizationCode("one-use"))
+        let post = try XCTUnwrap(executor.requests.last)
+        XCTAssertNil(post.url?.query)
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(post.httpBody)),
+                       ["appleAuthorizationCode": "one-use"])
+    }
+
+    func testRemovalChecksWorkspaceAndTargetsOnlyOneChannel() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor,
+                                    cookieStore: MemorySessionCookieStore([cookie()]), now: { self.instant })
+        try await session.restore()
+        executor.body = Data(#"{"id":"member","orgId":"workspace"}"#.utf8)
+        let account = try AccountID("channel")
+        do { try await session.removeChannel(account, expectedScope: "member|other"); XCTFail() }
+        catch SessionError.staleSession {}
+        XCTAssertFalse(executor.requests.contains { $0.httpMethod == "DELETE" })
+        try await session.removeChannel(account, expectedScope: "member|workspace")
+        let request = try XCTUnwrap(executor.requests.last)
+        XCTAssertEqual(request.httpMethod, "DELETE")
+        XCTAssertEqual(request.url?.path, "/api/integrations")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody)),
+                       ["id": "channel"])
+    }
+
+    func testGuestCannotPauseAndMemberCanPauseAndResume() async throws {
         let executor = StubSessionExecutor()
         let session = Post0Session(configuration: try configuration(), executor: executor,
                                     cookieStore: MemorySessionCookieStore([cookie()]), now: { self.instant })
         let id = try AccountID("account")
         try await session.beginGuest()
         do { try await session.setPaused(true, account: id); XCTFail() }
-        catch SessionError.authenticationRequired {}
-        do { _ = try await session.deletionInfo(); XCTFail() }
         catch SessionError.authenticationRequired {}
         XCTAssertEqual(executor.requests.count, 1)
         try await session.restore()

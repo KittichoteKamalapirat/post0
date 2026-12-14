@@ -1,4 +1,8 @@
+import { tiktokDirectPostError } from './social/tiktok-direct-post';
+import type { TikTokDto } from '../dtos/posts/providers-settings/tiktok.dto';
 import { BadRequestException } from '@nestjs/common';
+
+export const POST0_MAX_DESTINATIONS_PER_BATCH = 10;
 
 export const POST0_PLATFORM_IDENTIFIERS = [
   'instagram-standalone',
@@ -71,5 +75,15 @@ export function validateBatchPhotos(
   }
   if (provider === 'pinterest' && count > 1) {
     throw new BadRequestException('Choose one image for a Pin.');
+  }
+}
+
+export function validateBatchSettings(
+  provider: Post0PlatformIdentifier,
+  settings: Partial<TikTokDto>
+) {
+  if (provider === 'tiktok' && settings.content_posting_method === 'DIRECT_POST') {
+    const error = tiktokDirectPostError(settings);
+    if (error) throw new BadRequestException(error);
   }
 }

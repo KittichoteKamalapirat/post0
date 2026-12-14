@@ -273,6 +273,25 @@ describe('TiktokProvider publish-time creator check', () => {
     });
   });
 
+  it.each(['comment', 'duet', 'stitch'])('stops when %s permissions changed', async interaction => {
+    const fetch = mockCreatorInfo({
+      data: { privacy_level_options: ['SELF_ONLY'], [interaction + '_disabled']: true },
+      error: { code: 'ok' },
+    });
+    const post = directPost('SELF_ONLY');
+    post.settings[interaction] = true;
+    await expect(new TiktokProvider().postPending('id', 'token', [post], {} as any))
+      .rejects.toBeInstanceOf(BadBody);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not initiate an upload when fresh creator permissions are unavailable', async () => {
+    const fetch = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Offline'));
+    await expect(new TiktokProvider().postPending('id', 'token', [directPost('SELF_ONLY')], {} as any))
+      .rejects.toThrow('Offline');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('stops a scheduled post whose audience is no longer offered', async () => {
     mockCreatorInfo({
       data: {

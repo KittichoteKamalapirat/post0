@@ -17,6 +17,7 @@ import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/sub
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { PaymentService } from '@post0/nestjs-libraries/services/payment/payment.service';
 import { Response, Request } from 'express';
+import { AppleProvider } from '@post0/backend/services/auth/providers/apple.provider';
 import { AuthService } from '@post0/backend/services/auth/auth.service';
 import { AuthService as AuthChecker } from '@post0/helpers/auth/auth.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
@@ -340,8 +341,13 @@ export class UsersController {
   }
 
   @Get('/delete-account-info')
-  getDeleteAccountInfo(@GetUserFromRequest() user: User) {
-    return this._userService.getDeleteAccountInfo(user.id);
+  async getDeleteAccountInfo(@GetUserFromRequest() user: User) {
+    const apple = await this._userService.getAppleIdentity(user.id);
+    return {
+      ...(await this._userService.getDeleteAccountInfo(user.id)),
+      requiresAppleReauthentication: !!apple && AppleProvider.canRevokeNative(),
+      requiresAppleManualRevocation: !!apple && !AppleProvider.canRevokeNative(),
+    };
   }
 
   @Post('/delete-account')
@@ -357,6 +363,19 @@ export class UsersController {
         400
       );
     }
+
+    const code = req.body?.appleAuthorizationCode;
+    if (typeof code === 'string' && code) {
+      const apple = await this._userService.getAppleIdentity(user.id);
+      if (!apple) throw new HttpException('No linked Apple account', 422);
+      try {
+        await AppleProvider.revokeNative(code, apple.subject);
+      } catch {
+        throw new HttpException('Could not revoke Apple access. Retry or revoke manually.', 422);
+      }
+    }
+    // Apple TN3194: if no token/code is available, still honor deletion.
+    // Clients show manual revocation instructions based on delete-account-info.
 
     // Cancel billing before scrubbing the account — once the account is
     // deleted there is no way to retry a failed cancellation

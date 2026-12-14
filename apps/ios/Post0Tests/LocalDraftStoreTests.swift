@@ -27,6 +27,20 @@ final class LocalDraftStoreTests: XCTestCase {
         super.tearDown()
     }
 
+    func testAccountDeletionOnlyClearsMatchingDraftDirectory() async throws {
+        let store = LocalDraftStore(root: root)
+        let other = "other|studio"
+        for scope in [owner, other] {
+            try await store.save(ownerScope: scope, form: ComposerFormState(text: "Private"), video: nil)
+        }
+        try await store.eraseAll(ownerScope: owner)
+        try await store.eraseAll(ownerScope: owner)
+        let remaining = try await store.list(ownerScope: owner)
+        let untouched = try await store.list(ownerScope: other)
+        XCTAssertTrue(remaining.isEmpty)
+        XCTAssertEqual(untouched.count, 1)
+    }
+
     func testIncompleteDraftSurvivesRelaunchEditAndDeletion() async throws {
         var form = ComposerFormState(text: "Half-written caption")
         let first = try await LocalDraftStore(root: root).save(ownerScope: owner, form: form, video: nil)
