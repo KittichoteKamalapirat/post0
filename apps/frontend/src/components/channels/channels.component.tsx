@@ -246,6 +246,7 @@ export const ChannelsComponent = () => {
   const { data: platforms } = usePlatforms();
   // a second account on a platform that is already connected
   const addAccount = useAddProvider(() => mutate());
+  const invite = useAddProvider(() => mutate(), true);
 
   const sorted = useMemo(
     () => orderBy(integrations, ['disabled', 'identifier'], ['asc', 'asc']),
@@ -281,6 +282,10 @@ export const ChannelsComponent = () => {
                 'Where your posts go. Connect a channel to start posting.'
               )}
         </p>
+        <button type="button" onClick={invite}
+          className="self-start -mt-[16px] text-[14px] font-[600] hover:underline mobile:py-[10px]">
+          {t('invite_channel_owner', 'Invite someone to connect a channel')}
+        </button>
         {!!sorted.length && (
           <section className="flex flex-col gap-[10px]">
             <div className="flex items-baseline justify-between px-[4px]">

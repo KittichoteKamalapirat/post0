@@ -16,7 +16,7 @@ import { Filters } from '@post0/frontend/components/launches/filters';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import clsx from 'clsx';
 import { useUser } from '../layout/user.context';
-import { Menu } from '@post0/frontend/components/launches/menu/menu';
+
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Integration } from '@prisma/client';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
@@ -56,17 +56,6 @@ export const SVGLine = () => {
     </svg>
   );
 };
-interface MenuComponentInterface {
-  refreshChannel: (
-    integration: Integration & {
-      identifier: string;
-    }
-  ) => () => void;
-  continueIntegration: (integration: Integration) => () => void;
-  totalNonDisabledChannels: number;
-  mutate: (shouldReload?: boolean) => void;
-  update: (shouldReload: boolean) => void;
-}
 export const OpenClose: FC<{
   isOpen: boolean;
 }> = (props) => {
@@ -155,7 +144,8 @@ const EditPencil = () => {
 };
 
 export const MenuGroupComponent: FC<
-  MenuComponentInterface & {
+  {
+    mutate: () => void;
     channelOrder: ReturnType<typeof useChannelOrder>;
     changeItemGroup: (id: string, group: string) => void;
     group: {
@@ -174,10 +164,6 @@ export const MenuGroupComponent: FC<
   const {
     group,
     mutate,
-    update,
-    continueIntegration,
-    totalNonDisabledChannels,
-    refreshChannel,
     changeItemGroup,
   } = props;
   const t = useT();
@@ -306,11 +292,6 @@ export const MenuGroupComponent: FC<
             move={move}
             groupId={group.id}
             integration={integration}
-            mutate={mutate}
-            continueIntegration={continueIntegration}
-            update={update}
-            refreshChannel={refreshChannel}
-            totalNonDisabledChannels={totalNonDisabledChannels}
           />
         ))}
       </div>
@@ -318,7 +299,7 @@ export const MenuGroupComponent: FC<
   );
 };
 export const MenuComponent: FC<
-  MenuComponentInterface & {
+  {
     index: number;
     groupId: string;
     move: (id: string, index: number) => void;
@@ -331,15 +312,7 @@ export const MenuComponent: FC<
     };
   }
 > = (props) => {
-  const {
-    totalNonDisabledChannels,
-    continueIntegration,
-    refreshChannel,
-    mutate,
-    update,
-    integration,
-  } = props;
-  const user = useUser();
+  const { integration } = props;
   const t = useT();
   const { selectedChannels, setSelectedChannels } =
     useCalendar();
@@ -362,15 +335,15 @@ export const MenuComponent: FC<
         : null,
     }),
   }), [groupId, integration.id, move, index]);
-  const needsFix = integration.inBetweenSteps || integration.refreshNeeded;
+  const status = integration.refreshNeeded
+    ? t('reconnect_in_channels', 'Reconnect this account in Channels.')
+    : integration.inBetweenSteps
+    ? t('finish_in_channels', 'Finish setting up this account in Channels.')
+    : undefined;
   const active =
     selectedChannels?.length === 1 && selectedChannels[0] === integration.id;
   // a channel row filters the calendar to that channel, again to show all
-  const choose = needsFix
-    ? integration.refreshNeeded
-      ? refreshChannel(integration)
-      : continueIntegration(integration)
-    : () => setSelectedChannels(active ? null : [integration.id]);
+  const choose = () => setSelectedChannels(active ? null : [integration.id]);
 
   const handle = integration.display?.trim().replace(/^@+/, '');
 
@@ -401,27 +374,9 @@ export const MenuComponent: FC<
             choose();
           }
         }}
-        {...(needsFix
-          ? {
-              'data-tooltip-id': 'tooltip',
-              'data-tooltip-content': integration.refreshNeeded
-                ? t(
-                    'channel_disconnected_click_to_reconnect',
-                    'Channel disconnected, click to reconnect.'
-                  )
-                : t('continue_setup', 'Finish setting up this channel'),
-            }
-          : integration.disabled &&
-            !user?.unlimitedChannels &&
-            totalNonDisabledChannels === user?.totalChannels
-          ? {
-              'data-tooltip-id': 'tooltip',
-              'data-tooltip-content': t(
-                'channel_disabled_upgrade_plan',
-                'This channel is disabled, please upgrade your plan to enable it.'
-              ),
-            }
-          : {})}
+        aria-pressed={active}
+        data-tooltip-id={status ? 'tooltip' : undefined}
+        data-tooltip-content={status}
         className={clsx(
           'flex-1 min-w-0 h-full flex items-center gap-[10px] cursor-grab active:cursor-grabbing rounded-[8px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink'
         )}
@@ -438,9 +393,10 @@ export const MenuComponent: FC<
             width={40}
             height={40}
           />
-          {needsFix && (
+          {status && (
             <span className="absolute -top-[3px] -end-[3px] w-[13px] h-[13px] rounded-full bg-post0-accent text-white text-[9px] font-[700] flex items-center justify-center">
-              !
+              <span aria-hidden>!</span>
+              <span className="sr-only">{status}</span>
             </span>
           )}
         </span>
@@ -473,19 +429,6 @@ export const MenuComponent: FC<
             username={integration.display}
           />
         )}
-        <Menu
-          canChangeProfilePicture={integration.changeProfilePicture}
-          canChangeNickName={integration.changeNickName}
-          refreshChannel={refreshChannel}
-          mutate={mutate}
-          onChange={update}
-          id={integration.id}
-          canEnable={
-            integration.disabled &&
-            (user?.unlimitedChannels || (user?.totalChannels || 0) > totalNonDisabledChannels)
-          }
-          canDisable={!integration.disabled}
-        />
       </div>
     </div>
   );
@@ -543,7 +486,6 @@ export const LaunchesComponent = () => {
   const channelOrder = useChannelOrder();
   const user = useUser();
   const fetch = useFetch();
-  const router = useRouter();
   const search = useSearchParams();
   const toast = useToaster();
   const fireEvents = useFireEvents();
@@ -551,12 +493,6 @@ export const LaunchesComponent = () => {
   const [reload, setReload] = useState(false);
   const { isLoading, data: integrations, mutate } = useIntegrationList();
 
-  const totalNonDisabledChannels = useMemo(() => {
-    return (
-      integrations?.filter((integration: any) => !integration.disabled)
-        ?.length || 0
-    );
-  }, [integrations]);
   const changeItemGroup = useCallback(
     async (id: string, group: string) => {
       mutate(
@@ -617,15 +553,6 @@ export const LaunchesComponent = () => {
       setReload(false);
     }
   }, []);
-  const continueIntegration = useCallback(
-    (integration: any) => async () => {
-      router.push(
-        `/launches?added=${integration.identifier}&continue=${integration.id}`
-      );
-    },
-    []
-  );
-  const refreshChannel = useRefreshChannel();
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;
@@ -688,7 +615,7 @@ export const LaunchesComponent = () => {
       <ChannelsAfterPayment integrations={integrations} />
       <HubspotInstalled />
       <CalendarWeekProvider integrations={sortedIntegrations}>
-        <CalendarNav update={() => update(true)}>
+        <CalendarNav>
           {menuIntegrations.map((menu) => (
             <MenuGroupComponent
               channelOrder={channelOrder}
@@ -696,10 +623,6 @@ export const LaunchesComponent = () => {
               key={JSON.stringify([user?.id, user?.orgId, menu.id])}
               group={menu}
               mutate={mutate}
-              continueIntegration={continueIntegration}
-              update={update}
-              refreshChannel={refreshChannel}
-              totalNonDisabledChannels={totalNonDisabledChannels}
             />
           ))}
         </CalendarNav>

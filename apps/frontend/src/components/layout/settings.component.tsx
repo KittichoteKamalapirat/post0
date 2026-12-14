@@ -30,7 +30,7 @@ import { Sets } from '@post0/frontend/components/sets/sets';
 import { SignaturesComponent } from '@post0/frontend/components/settings/signatures.component';
 import { Autopost } from '@post0/frontend/components/autopost/autopost';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { GlobalSettings } from '@post0/frontend/components/settings/global.settings';
+import ShortlinkPreferenceComponent from '../settings/shortlink-preference.component';
 import { AppsComponent } from '@post0/frontend/components/settings/apps.component';
 import { ThirdPartyComponent } from '@post0/frontend/components/third-parties/third-party.component';
 import { Plugs } from '@post0/frontend/components/plugs/plugs';
@@ -159,7 +159,7 @@ export const SettingsPopup: FC<{
               >
                 {tab === 'global_settings' && (
                   <div>
-                    <GlobalSettings />
+                    <ShortlinkPreferenceComponent />
                   </div>
                 )}
                 {tab === 'teams' &&

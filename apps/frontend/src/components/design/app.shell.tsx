@@ -1,8 +1,9 @@
 'use client';
 
 import { FC, ReactNode, useEffect, useState } from 'react';
+import { User } from 'lucide-react';
 import clsx from 'clsx';
-import { BillingShortcut } from '../billing/billing-shortcut';
+import { BillingShortcut, useBillingShortcutVisible } from '../billing/billing-shortcut';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useClickOutside } from '@mantine/hooks';
@@ -49,9 +50,9 @@ const Utility: FC<{ children: ReactNode }> = ({ children }) => (
 
 // Who is signed in, then the given rows, then Log out. The sidebar's
 // account popover and the mobile account sheet both show it.
-const AccountMenu: FC<{ rows: ReactNode; onLogout: () => void }> = ({
+const AccountMenu: FC<{ rows?: ReactNode; onClose: () => void }> = ({
   rows,
-  onLogout,
+  onClose,
 }) => {
   const user = useUser();
   const t = useT();
@@ -68,13 +69,21 @@ const AccountMenu: FC<{ rows: ReactNode; onLogout: () => void }> = ({
           </div>
         )}
       </div>
+      <Link
+        href="/profile"
+        onClick={onClose}
+        className="flex items-center gap-[10px] px-[10px] h-[32px] rounded-[8px] text-[14px] hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink"
+      >
+        <User size={18} aria-hidden />
+        {t('my_profile', 'My profile')}
+      </Link>
       {rows}
       <div className="h-px bg-post0-hair my-[4px]" />
       <button
         type="button"
         role="menuitem"
         onClick={() => {
-          onLogout();
+          onClose();
           logout();
         }}
         className="w-full h-[32px] flex items-center gap-[10px] px-[10px] rounded-[8px] text-[14px] text-start text-post0-accent hover:bg-post0-hover outline-none focus-visible:ring-2 focus-visible:ring-post0-ink [&_svg]:w-[16px] [&_svg]:h-[16px]"
@@ -104,11 +113,8 @@ const useEscape = (open: boolean, setOpen: (open: boolean) => void) => {
   }, [open, setOpen]);
 };
 
-// The account row at the foot of the sidebar opens a menu above it with
-// the person's email, Settings and Log out.
-const Me: FC<{ items: NavItem[] }> = ({ items }) => {
+const Me: FC = () => {
   const user = useUser();
-  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useClickOutside(() => setOpen(false));
   const pathname = usePathname();
@@ -126,19 +132,7 @@ const Me: FC<{ items: NavItem[] }> = ({ items }) => {
           role="menu"
           className="absolute z-[20] bottom-[calc(100%+4px)] start-0 end-0 bg-white border border-post0-line rounded-[12px] p-[4px] flex flex-col shadow-[0_8px_24px_rgba(36,43,46,0.12)]"
         >
-          <AccountMenu
-            onLogout={() => setOpen(false)}
-            rows={
-              <>
-                <NavRows items={items} pathname={pathname} />
-                <ListRow
-                  icon={<SettingsIcon />}
-                  label={t('settings', 'Settings')}
-                  href="/settings"
-                />
-              </>
-            }
-          />
+          <AccountMenu onClose={() => setOpen(false)} />
         </div>
       )}
       <button
@@ -201,7 +195,7 @@ const TabBar: FC<{ primary: NavItem[]; secondary: NavItem[] }> = ({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const name = user?.name || user?.email || '';
-  const accountActive = secondary.some(
+  const accountActive = pathname === '/profile' || secondary.some(
     (item) => pathname.indexOf(item.path) === 0
   );
 
@@ -224,7 +218,7 @@ const TabBar: FC<{ primary: NavItem[]; secondary: NavItem[] }> = ({
           >
             <div className="self-center w-[36px] h-[5px] mb-[10px] rounded-full bg-post0-line" />
             <AccountMenu
-              onLogout={() => setOpen(false)}
+              onClose={() => setOpen(false)}
               rows={<><BillingShortcut compact onClick={() => setOpen(false)} /><NavRows items={secondary} pathname={pathname} /></>}
             />
           </div>
@@ -288,6 +282,8 @@ const LogoutIcon: FC = () => (
 export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
   const pathname = usePathname();
   const { primary, secondary } = useVisibleMenu();
+  const showPlan = useBillingShortcutVisible();
+  const links = secondary.filter(item => !showPlan || item.path !== '/billing');
   const t = useT();
 
   return (
@@ -297,22 +293,17 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
           <Brand name={CUSTOMER_BRAND_NAME} />
         </div>
         <div id="app-shell-compose" className="shrink-0 empty:hidden" />
-        <NavRows
-          items={primary.filter((item) => item.path !== '/channels')}
-          pathname={pathname}
-        />
+        <NavRows items={primary} pathname={pathname} />
         <div
           id="app-shell-nav"
           className="flex flex-col min-h-[150px] flex-1 empty:hidden"
         />
         <div className="mt-auto pt-[12px] shrink-0">
           <BillingShortcut />
+          <NavRows items={links.filter(item => item.path !== '/settings')} pathname={pathname} />
           <ListRow icon={<SettingsIcon />} label={t('settings', 'Settings')} href="/settings" active={pathname === '/settings'} />
         </div>
-        <Me items={[
-          ...primary.filter((item) => item.path === '/channels'),
-          ...secondary.filter((item) => item.path !== '/settings'),
-        ]} />
+        <Me />
       </aside>
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="blurMe relative h-[60px] shrink-0 flex items-center gap-[10px] px-[28px] mobile:px-[16px]">
@@ -335,7 +326,7 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
           {children}
         </div>
       </div>
-      <TabBar primary={primary} secondary={secondary} />
+      <TabBar primary={primary} secondary={links} />
     </div>
   );
 };
