@@ -1,5 +1,6 @@
 import {
   POST0_FREE,
+  POST0_PLATFORM_SUMMARY,
   POST0_LIMITS,
   POST0_PRO_PLANS,
   type Post0Faq,
@@ -54,13 +55,13 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       { label: 'Price', post0: post0Price, them: 'Marketer $39/month (15 accounts); Operator $99/month (99 accounts, then $1 each)' },
       { label: 'Free option', post0: post0Free, them: '7-day free trial' },
       { label: 'Accounts', post0: post0Accounts, them: '15 accounts on Marketer, several per platform allowed' },
-      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'X, Instagram, LinkedIn, Facebook, TikTok, YouTube, Bluesky, Threads, Pinterest, Google Business' },
+      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'X, Instagram, LinkedIn, Facebook, TikTok, YouTube, Bluesky, Threads, Pinterest, Google Business' },
       { label: 'Built around', post0: 'One short video to several platforms, from an iPhone', them: 'Scheduling text, image and video posts from a web dashboard' },
       { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients, video upload included', them: 'MCP server and public API included' },
     ],
     theyAreBetterFor: [
       'Running many accounts, including several on the same platform.',
-      'Posting to Bluesky, Pinterest or Google Business Profile.',
+      'Posting to Bluesky or Google Business Profile.',
       'Building your own automations on a public REST API.',
     ],
     post0IsBetterFor: [
@@ -95,7 +96,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       { label: 'Price', post0: post0Price, them: 'Free for 3 channels; Essentials $5 per channel per month billed yearly ($60/year); Team $10 per channel per month billed yearly' },
       { label: 'Free option', post0: post0Free, them: 'Free plan: 3 channels, 10 scheduled posts per channel; 14-day trial on paid plans' },
       { label: 'Pricing model', post0: 'Flat price, unlimited channels', them: 'Per channel' },
-      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Threads, Pinterest, Google Business Profile, Bluesky, Mastodon, Substack' },
+      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Threads, Pinterest, Google Business Profile, Bluesky, Mastodon, Substack' },
       { label: 'Built around', post0: 'One short video to several platforms', them: 'A queue and calendar for all post types, plus analytics' },
       { label: 'Teams', post0: 'Solo creators', them: 'Team plan with approvals and access levels' },
     ],
@@ -138,7 +139,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       { label: 'Accounts', post0: post0Accounts, them: 'Starter: up to 3 accounts per network' },
       { label: 'How posting works', post0: 'You pick the video and review each platform before it posts', them: 'Automatic: new posts on a source account are republished to other networks' },
       { label: 'Video volume', post0: `${freeVideos} free; unlimited on Pro`, them: 'Starter: 5,000 published videos/month; Pro: unlimited' },
-      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'TikTok, Instagram Reels, Facebook, YouTube Shorts, Snapchat, Pinterest, X, LinkedIn and more' },
+      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'TikTok, Instagram Reels, Facebook, YouTube Shorts, Snapchat, Pinterest, X, LinkedIn and more' },
     ],
     theyAreBetterFor: [
       'Fully automatic reposting from one source account.',
@@ -176,13 +177,13 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     rows: [
       { label: 'Price', post0: post0Price, them: 'Free; Creator $19.99/month; Team $59.99/month (20% off billed yearly)' },
       { label: 'Free option', post0: post0Free, them: 'Free plan with 5 uploads a month, no card needed' },
-      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: '17, including Snapchat, Pinterest, Reddit, Bluesky, Mastodon and Google Business Profile' },
+      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: '17, including Snapchat, Pinterest, Reddit, Bluesky, Mastodon and Google Business Profile' },
       { label: 'How posting works', post0: 'You pick the video and review each platform before it posts', them: 'Upload or bulk upload and schedule, or repost new posts from a source account automatically' },
       { label: 'Apps', post0: 'Web, plus ChatGPT and Claude; iPhone app coming to the App Store', them: 'Web, Android app; iOS app in beta on TestFlight' },
       { label: 'Extras', post0: 'Per-platform results for every post', them: 'Analytics, inbox, AI writing, DM automation (+$12/month on Creator)' },
     ],
     theyAreBetterFor: [
-      'Snapchat, Pinterest, Reddit and other platforms Post0 does not cover.',
+      'Snapchat, Reddit and other platforms Post0 does not cover.',
       'Automatic reposting, bulk uploads, a social inbox and DM automation.',
     ],
     post0IsBetterFor: [
@@ -212,18 +213,18 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     description:
       'Post0 vs Later for creators. Later starts at $18.75/month billed yearly with a 30-post limit per profile; Post0 posts one video to TikTok, Reels and Shorts.',
     answer:
-      'Pick Later if you want a visual planner for Instagram and other networks, Pinterest or Snapchat, team seats, and Instagram analytics. Pick Post0 if your job is getting one short video onto TikTok, Instagram Reels and YouTube Shorts with each platform’s settings handled, without monthly post limits.',
+      'Pick Later if you want a visual planner for Instagram and other networks, Snapchat, team seats, and Instagram analytics. Pick Post0 if your job is getting one short video onto TikTok, Instagram Reels and YouTube Shorts with each platform’s settings handled, without monthly post limits.',
     rows: [
       { label: 'Price', post0: post0Price, them: 'Billed yearly: Starter $18.75/month; Growth $37.50/month; Scale $82.50/month' },
       { label: 'Free option', post0: post0Free, them: '14-day free trial' },
       { label: 'Post limits', post0: `${freeVideos} free; unlimited on Pro`, them: 'Starter 30 posts per profile a month; Growth 180; Scale unlimited' },
       { label: 'Accounts', post0: post0Accounts, them: 'Starter: 1 social set (one profile per platform); Growth 2; Scale 6' },
-      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'Instagram, Facebook, Threads, Pinterest, TikTok, LinkedIn, YouTube, Snapchat' },
+      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Instagram, Facebook, Threads, Pinterest, TikTok, LinkedIn, YouTube, Snapchat' },
       { label: 'Built around', post0: 'One short video to several platforms', them: 'A visual planner and analytics for all post types, Instagram first' },
     ],
     theyAreBetterFor: [
       'Planning an Instagram grid visually, with analytics history.',
-      'Pinterest and Snapchat, and teams of 2 to 4 people.',
+      'Snapchat and teams of 2 to 4 people.',
       'Image and carousel posts as well as video.',
     ],
     post0IsBetterFor: [
@@ -257,7 +258,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       { label: 'Price', post0: post0Price, them: 'Basic $25/month or $180/year (5 accounts); Intermediate $48; Growth $84; Business $240 (billed yearly)' },
       { label: 'Free option', post0: post0Free, them: '7-day free trial, no free plan' },
       { label: 'Accounts', post0: post0Accounts, them: 'Basic: 5 accounts, 300 scheduled posts; extra accounts $5/month each' },
-      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'Facebook, Instagram, TikTok, YouTube, X, LinkedIn, Threads, Pinterest, Google Business, Snapchat, Bluesky, Discord' },
+      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Facebook, Instagram, TikTok, YouTube, X, LinkedIn, Threads, Pinterest, Google Business, Snapchat, Bluesky, Discord' },
       { label: 'Built around', post0: 'One short video to several platforms, checked per platform', them: 'A scheduler plus inbox, approvals and reporting for all post types' },
       { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients, video upload included', them: 'Posting, analytics and reply APIs, plus an MCP server' },
     ],
@@ -265,7 +266,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       'Replying to comments and DMs from one inbox.',
       'Approvals, team seats and client reports.',
       'Recurring posts and bulk uploads from a CSV or Google Sheet.',
-      'Pinterest, Google Business, Snapchat and Bluesky.',
+      'Google Business, Snapchat and Bluesky.',
     ],
     post0IsBetterFor: [
       `A free plan: ${POST0_FREE.videosPerMonth} videos a month with no trial clock.`,
@@ -298,14 +299,14 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       { label: 'Price', post0: post0Price, them: 'Free; Professional from $5/month and Business from $10/month for one account, more per extra account (20% off yearly)' },
       { label: 'Free option', post0: post0Free, them: 'Free plan: 3 accounts (not X), 10 scheduled posts per account at a time' },
       { label: 'Pricing model', post0: 'Flat price, unlimited channels', them: 'Per account and per team member' },
-      { label: 'Platforms', post0: 'TikTok, Instagram, YouTube, plus Facebook Pages, Threads, LinkedIn, X', them: 'Facebook, Instagram, X, LinkedIn, Pinterest, Google Business, YouTube, TikTok, Threads, Bluesky, Mastodon, Telegram, WordPress' },
+      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Facebook, Instagram, X, LinkedIn, Pinterest, Google Business, YouTube, TikTok, Threads, Bluesky, Mastodon, Telegram, WordPress' },
       { label: 'Built around', post0: 'One short video to several platforms, checked per platform', them: 'A calendar for all post types, with bulk scheduling and recycling' },
       { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients on both plans', them: 'API and MCP server on the Business plan' },
     ],
     theyAreBetterFor: [
       'A low price for one or two accounts.',
       'Bulk scheduling, post recycling and RSS automation.',
-      'Pinterest, Google Business, Bluesky, Mastodon and Telegram.',
+      'Google Business, Bluesky, Mastodon and Telegram.',
     ],
     post0IsBetterFor: [
       'One flat price no matter how many channels you connect.',

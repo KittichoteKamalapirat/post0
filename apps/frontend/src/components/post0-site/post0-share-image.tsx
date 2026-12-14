@@ -5,7 +5,7 @@ import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.con
 // /og.png (site default) and /og/<slug>.png (one per blog post).
 export const POST0_SHARE_IMAGE_SIZE = { width: 1200, height: 630 };
 
-const chips = ['TikTok', 'Instagram Reels', 'YouTube Shorts'];
+const chips = ['Photos and videos', 'Scheduling', 'Channel analytics'];
 
 export const post0ShareImageResponse = ({
   headline,

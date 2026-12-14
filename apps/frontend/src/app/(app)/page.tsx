@@ -41,7 +41,7 @@ export const metadata: Metadata = post0PageMetadata({
 const ctaHref = '/auth/login';
 const ctaLabel = 'Try Post0 free';
 
-// Every platform Post0 posts to, in the order the hero shows them.
+// Platforms available on both web and iPhone. The FAQ covers optional Pinterest access.
 const platformIdentifiers = [
   'tiktok',
   'instagram',
@@ -142,7 +142,7 @@ const steps = [
   {
     title: 'Connect your accounts',
     detail:
-      'Sign in to TikTok, Instagram and YouTube with their official login.',
+      'Choose a channel and sign in with its official login.',
   },
   {
     title: 'Pick your video',
@@ -161,6 +161,8 @@ const homeQuestions = [
   ...POST0_FAQ.filter((item) =>
     [
       'Which platforms does Post0 support?',
+      'How does Post0 use Google and YouTube APIs?',
+      'Does Post0 generate AI videos?',
       'Does Post0 need my social media passwords?',
       'Will cross-posting the same video hurt my reach?',
     ].includes(item.question)
@@ -168,7 +170,7 @@ const homeQuestions = [
   // Facts from the Buffer comparison (post0-comparisons.ts).
   {
     question: 'Why use Post0 instead of Buffer?',
-    answer: `Buffer is a queue for every kind of post and charges per channel: three channels on Essentials cost $180 a year. Post0 is built for one short video going to TikTok, Reels and Shorts, checks each platform's video settings before posting, and Pro is ${yearlyPlan.price} a year for your accounts.`,
+    answer: `Buffer is a queue for every kind of post and charges per channel: three channels on Essentials cost $180 a year. Post0 checks each channel’s settings before publishing. Pro costs ${yearlyPlan.price} a year for your accounts.`,
   },
 ];
 
@@ -187,7 +189,7 @@ const ScreenFrame = ({
     {[shot.phoneScreen, shot.screen].map((screen, index) => (
       <div
         key={screen.src}
-        className={`overflow-hidden rounded-[14px] border border-[#e5dfd5] bg-white shadow-[0_24px_60px_-28px_rgba(60,48,32,0.35)] ${
+        className={`relative overflow-hidden rounded-[14px] border border-[#e5dfd5] bg-white shadow-[0_24px_60px_-28px_rgba(60,48,32,0.35)] ${
           index ? 'hidden sm:block' : 'sm:hidden'
         }`}
       >
@@ -199,6 +201,13 @@ const ScreenFrame = ({
           sizes={index ? sizes : '100vw'}
           className="block h-auto w-full"
         />
+        {/* The original 2400×1500 calendar has its old logo at (30, 32). */}
+        {screen === heroScreen && (
+          <span
+            aria-hidden="true"
+            className="absolute left-[1.25%] top-[2.13333%] aspect-square w-[2%] bg-[#fbf9f5] bg-[url('/logo.svg')] bg-contain bg-no-repeat"
+          />
+        )}
       </div>
     ))}
   </div>
@@ -242,12 +251,12 @@ export default function Post0PublicHome() {
             <h1 className="mt-6 text-[2.5rem] font-bold leading-[1.05] tracking-[-0.02em] md:text-6xl lg:text-[4rem]">
               Upload once.{' '}
               <span className="md:block">
-                Post to TikTok, Reels and Shorts.
+                Publish across your channels.
               </span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-7 text-[#625f58] md:text-xl md:leading-8">
-              Pick a video, check what each platform asks for, and post it now
-              or at a time you choose.
+              Post0 helps you publish photos and videos to your social accounts.
+              Choose your channels and post now or schedule for later.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Link
@@ -473,7 +482,7 @@ export default function Post0PublicHome() {
             Post your next video everywhere at once
           </h2>
           <p className="mt-4 max-w-md text-lg leading-7 text-post0-chevron">
-            Connect TikTok, Instagram and YouTube, then post your next{' '}
+            Connect your channels and post your next{' '}
             {POST0_FREE.videosPerMonth} videos for free.
           </p>
           <Link

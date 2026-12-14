@@ -7,7 +7,7 @@ export const dynamic = 'force-static';
 
 export function GET() {
   return post0ShareImageResponse({
-    headline: 'Post one video to TikTok, Reels and Shorts.',
+    headline: 'Upload once. Publish across your channels.',
     subline:
       'For solo creators. Now or later, with every platform’s settings checked.',
   });

@@ -1,5 +1,7 @@
 # Native iOS MVP issue plan
 
+> Historical MVP scope. For current iPhone platform support, see [Platform mapping](architecture.md#platform-mapping).
+
 Publish these issues to the repository when GitHub authentication is restored. Keep the order because each issue ends in a state that the next issue can verify.
 
 ## 1. Create the native iOS project and verification command
