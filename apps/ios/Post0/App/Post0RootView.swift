@@ -298,7 +298,7 @@ struct Post0RootView: View {
                     isStarting: model.isLoading
                 )
             case .signIn:
-                signedOut(disabled: model.isLoading || fixtureMode)
+                signedOut(disabled: model.isLoading || fixtureMode, canGoBack: true)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -321,7 +321,7 @@ struct Post0RootView: View {
         .padding(.top, 4)
     }
 
-    private func signedOut(disabled: Bool, message: String? = nil) -> some View {
+    private func signedOut(disabled: Bool, message: String? = nil, canGoBack: Bool = false) -> some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -329,8 +329,7 @@ struct Post0RootView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 16)
 
-                    Text(model.session.state == .guest && firstPostStage == .connect ? "Sign in to Post0." :
-                         model.session.state == .guest || fixtureMode ? "Save your post." : "Welcome back.")
+                    Text(firstPostStage == .welcome ? "Welcome back." : "Sign in to Post0.")
                         .font(.system(size: 37, weight: .bold, design: .rounded))
                         .tracking(-1.5)
                         .fixedSize(horizontal: false, vertical: true)
@@ -394,7 +393,19 @@ struct Post0RootView: View {
             .background(Post0Design.canvas.ignoresSafeArea())
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { settingsToolbarItem }
+            .toolbar {
+                if canGoBack {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Back", systemImage: "chevron.backward") {
+                            offerAfterSignIn = false
+                            preAuthStage = .welcome
+                        }
+                        .disabled(model.isLoading)
+                        .accessibilityIdentifier("signInBack")
+                    }
+                }
+                settingsToolbarItem
+            }
         }
     }
 
