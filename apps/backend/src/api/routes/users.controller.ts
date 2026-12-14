@@ -312,6 +312,27 @@ export class UsersController {
       }));
   }
 
+  @Post('/workspace-name')
+  async renameWorkspace(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() organization: Organization,
+    @Body('orgId') orgId: string,
+    @Body('name') value: unknown
+  ) {
+    if (!organization?.id || orgId !== organization.id || !user?.id || user.post0Guest) {
+      throw new HttpException('Workspace is no longer available.', 409);
+    }
+    const name = typeof value === 'string' ? value.trim() : '';
+    if (!name || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name)) {
+      throw new HttpException('Enter a workspace name of 1 to 80 characters.', 400);
+    }
+    const result = await this._orgService.renameWorkspace(organization.id, user.id, name);
+    if (result.count !== 1) {
+      throw new HttpException('Only the workspace owner can rename it.', 403);
+    }
+    return { id: organization.id, name };
+  }
+
   @Post('/change-org')
   async changeOrg(
     @GetUserFromRequest() user: User,
