@@ -3,6 +3,14 @@ import XCTest
 
 @MainActor
 final class ComposerTests: XCTestCase {
+    func testTentativeScheduleDoesNotScheduleThePostAndResetsWithComposer() {
+        let model = ComposerViewModel(accounts: [])
+        model.scheduleSelection = Date().addingTimeInterval(3_600)
+        XCTAssertNil(model.scheduledFor)
+        _ = model.resetForNewPost()
+        XCTAssertNil(model.scheduleSelection)
+    }
+
     func testInstagramChecksEveryPhotoInItsCurrentOrder() throws {
         let photos = [(800, 1000), (1910, 1000), (799, 1000), (1911, 1000)].enumerated().map { index, size in
             LocalMedia.File(url: URL(fileURLWithPath: "/tmp/\(index).jpg"),

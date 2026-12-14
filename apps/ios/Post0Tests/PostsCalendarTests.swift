@@ -12,6 +12,21 @@ final class PostsCalendarTests: XCTestCase {
 
     private func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
 
+    func testBangkokBuddhistDeviceUsesGregorianMonthsAtLocalMidnight() {
+        var device = Calendar(identifier: .buddhist)
+        device.locale = Locale(identifier: "en_TH@calendar=buddhist")
+        device.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        device.firstWeekday = 2
+        let display = PostsMonth.displayCalendar(from: device)
+        let today = date("2026-12-14T00:00:00Z")
+        let december = PostsMonth(containing: today, calendar: display)
+        XCTAssertEqual(december.title(today: today), "December")
+        XCTAssertEqual(december.interval.end, date("2026-12-31T17:00:00Z"))
+        XCTAssertEqual(december.leadingSpaces, 1)
+        let january = PostsMonth(containing: december.interval.end, calendar: display)
+        XCTAssertEqual(january.title(today: today), "January 2027")
+    }
+
     private func row(_ iso: String, status: PublicationStatus? = nil) throws -> PublicationRow {
         let time = date(iso)
         return PublicationRow(

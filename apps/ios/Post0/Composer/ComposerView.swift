@@ -68,6 +68,16 @@ struct ComposerView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if isOnboarding {
+                FirstPostProgress(step: 2)
+                    .padding(.trailing, 46)
+                    .padding(.horizontal, Post0Design.pagePadding)
+                    .frame(maxWidth: 640, minHeight: 52)
+                    .frame(maxWidth: .infinity)
+                    .background(Post0Design.canvas)
+            }
+        }
         .background(Post0Design.canvas)
         .foregroundStyle(Post0Design.ink)
         .tint(Post0Design.ink)
@@ -126,7 +136,6 @@ struct ComposerView: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 9) {
-            FirstPostProgress(step: 2).padding(.trailing, 46)
             Text("Create your first post")
                 .font(.largeTitle.bold())
                 .tracking(-1)

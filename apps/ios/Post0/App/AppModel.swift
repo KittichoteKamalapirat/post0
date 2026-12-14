@@ -62,6 +62,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var connectingProvider: Provider?
     @Published var providerFlow: ProviderWebFlow?
     @Published var errorMessage: String?
+    @Published var guestWorkspaceToOffer: String?
+
+    static func previousGuestWorkspace(scope: String?, member: BillingIdentity,
+                                       hasChannels: Bool, hasDrafts: Bool, hasPosts: Bool) -> String? {
+        guard hasChannels || hasDrafts || hasPosts, let scope,
+              let guest = SessionState.authenticated.billingIdentity(for: scope),
+              guest.memberID != member.memberID, guest.workspaceID != member.workspaceID else { return nil }
+        return guest.workspaceID
+    }
 
     private lazy var channelOrderStore = ChannelOrderStore(session: session)
     private let publishing: PublishingClient
@@ -450,6 +459,7 @@ final class AppModel: ObservableObject {
         publishing.clearSessionData()
         pendingPublications.clear()
         billingIdentity = nil
+        guestWorkspaceToOffer = nil
         sessionScope = nil
         resetDraftSession()
         accounts = []
@@ -713,7 +723,12 @@ final class AppModel: ObservableObject {
         // Fetch before discarding the old workspace so a failed switch can roll back.
         let staged = expectedScope == nil ? nil : try await publishing.accounts()
         guard requestedGeneration == sessionGeneration else { throw CancellationError() }
+        let previousGuest = session.state.billingIdentity(for: refreshedScope).flatMap { member in
+            Self.previousGuestWorkspace(scope: guestScope, member: member, hasChannels: !accounts.isEmpty,
+                                        hasDrafts: !drafts.isEmpty, hasPosts: history.snapshot?.rows.isEmpty == false)
+        }
         if sessionScope != refreshedScope {
+            guestWorkspaceToOffer = previousGuest
             sessionGeneration &+= 1
             authenticatedOwnerRevision &+= 1
             historyRefreshTask?.cancel()
@@ -738,11 +753,6 @@ final class AppModel: ObservableObject {
         accounts = refreshed
         if let member = billingIdentity {
             UserDefaults.standard.set(member.workspaceID, forKey: workspaceKey(member.memberID))
-            if let guestScope,
-               let guest = SessionState.authenticated.billingIdentity(for: guestScope),
-               guest.memberID != member.memberID && guest.workspaceID != member.workspaceID {
-                errorMessage = "Your guest workspace is separate. Open Settings and tap the workspace name to find the channels and posts saved there."
-            }
         }
         Task { await self.reloadDrafts() }
         if let composer {

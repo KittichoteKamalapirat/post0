@@ -38,7 +38,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>GIDClientID</key>
 	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
 	<key>GIDServerClientID</key>
@@ -46,7 +46,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Select a video to publish to your connected social accounts.¡	</string>
+	<string>Select photos or a video to share on your connected social accounts.</string>
 	<key>Post0RevenueCatAPIKey</key>
 	<string>appl_uElKQaRaLkvjfVtpOBVKrVVivwg</string>
 	<key>Post0APIURL</key>

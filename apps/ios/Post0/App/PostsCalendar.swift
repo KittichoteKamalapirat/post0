@@ -39,6 +39,21 @@ struct PostsMonth {
         weekdays = (0..<7).map { labels[($0 + first - 1) % 7] }
     }
 
+    static func displayCalendar(from device: Calendar) -> Calendar {
+        var result = Calendar(identifier: .gregorian)
+        result.locale = device.locale ?? .current
+        result.timeZone = device.timeZone
+        result.firstWeekday = device.firstWeekday
+        return result
+    }
+
+    func title(today: Date = .now) -> String {
+        let date = interval.start
+        let name = calendar.standaloneMonthSymbols[calendar.component(.month, from: date) - 1]
+        if calendar.isDate(date, equalTo: today, toGranularity: .year) { return name }
+        return "\(name) \(calendar.component(.year, from: date))"
+    }
+
     static let visibleWeeks = 6
 
     var visibleDays: [Date] {

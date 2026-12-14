@@ -761,7 +761,10 @@ private struct CalendarAgenda: View {
     let onRefresh: () async -> Void
     let onManage: (PublicationRow) -> Void
 
-    @Environment(\.calendar) private var calendar
+    @Environment(\.calendar) private var deviceCalendar
+    private var calendar: Calendar { PostsMonth.displayCalendar(from: deviceCalendar) }
+    @State private var showsMonths = true
+    @State private var todayTap = 0
     @State private var remote: PublicationHistoryState = .idle
     @State private var request: MonthRequest?
     @State private var retryID = 0
@@ -784,7 +787,7 @@ private struct CalendarAgenda: View {
                 Button {
                     showingDay = false
                 } label: {
-                    Label(selection.formatted(.dateTime.month(.wide).year()), systemImage: "chevron.backward")
+                    Label(month.title(), systemImage: "chevron.backward")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 }
@@ -815,6 +818,7 @@ private struct CalendarAgenda: View {
                 }
             } else {
                 header(month).padding(.horizontal, 10)
+                if showsMonths { monthStrip(month) }
                 if case .failed = source {
                     Button("Couldn’t load posts. Try again") {
                         Task { if covered { await onRefresh() } else { retryID += 1 } }
@@ -872,15 +876,23 @@ private struct CalendarAgenda: View {
 
     private func header(_ month: PostsMonth) -> some View {
         HStack(spacing: 0) {
-            Text(selection, format: .dateTime.month(.wide).year())
-                .font(.title3.bold())
-                .lineLimit(1).minimumScaleFactor(0.7)
+            Button { showsMonths.toggle() } label: {
+                HStack(spacing: 6) {
+                    Text(month.title()).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+                    Image(systemName: showsMonths ? "chevron.up" : "chevron.down")
+                        .font(.caption.bold()).accessibilityHidden(true)
+                }
                 .padding(.leading, 6)
-                .accessibilityIdentifier("calendarMonth")
+                .frame(minHeight: 44)
+            }
+            .accessibilityHint(showsMonths ? "Hide month picker" : "Show month picker")
+            .accessibilityIdentifier("calendarMonth")
             Spacer()
-            Button("Today") { selection = .now }
+            Button("Today") {
+                selection = .now
+                todayTap += 1
+            }
                 .font(.subheadline.weight(.semibold))
-                .underline()
                 .frame(minWidth: 52, minHeight: 44)
                 .accessibilityIdentifier("calendarTodayButton")
             Button {
@@ -897,6 +909,48 @@ private struct CalendarAgenda: View {
             .accessibilityIdentifier("nextMonthButton")
         }
         .buttonStyle(.plain)
+    }
+
+    private func monthStrip(_ month: PostsMonth) -> some View {
+        let start = month.interval.start
+        let year = calendar.component(.year, from: start)
+        let names = calendar.shortStandaloneMonthSymbols
+        let fullNames = calendar.standaloneMonthSymbols
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 8) {
+                    ForEach((year - 5)...(year + 5), id: \.self) { y in
+                        Text(String(y)).font(.subheadline.bold()).foregroundStyle(Post0Design.muted)
+                        ForEach(1...12, id: \.self) { m in
+                            if let date = calendar.date(from: DateComponents(year: y, month: m, day: 1)) {
+                                let selected = date == start
+                                Button { selection = date } label: {
+                                    Text(names[m - 1])
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(selected ? Post0Design.actionText : Post0Design.ink)
+                                        .padding(.horizontal, 14)
+                                        .frame(minWidth: 56, minHeight: 32)
+                                        .background(selected ? Post0Design.actionFill : .clear, in: Capsule())
+                                        .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.ink.opacity(0.32)))
+                                        .frame(minHeight: 44).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(fullNames[m - 1]) \(String(y))")
+                                .accessibilityAddTraits(selected ? .isSelected : [])
+                                .accessibilityIdentifier("calendarPill.\(y).\(m)")
+                                .id(date)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            .scrollIndicators(.hidden)
+            .frame(height: 44)
+            .onAppear { proxy.scrollTo(start, anchor: .center) }
+            .onChange(of: start) { _, date in proxy.scrollTo(date, anchor: .center) }
+            .onChange(of: todayTap) { proxy.scrollTo(start, anchor: .center) }
+        }
     }
 
     private func day(_ date: Date, posts: [PublicationRow], height: CGFloat, inMonth: Bool) -> some View {
