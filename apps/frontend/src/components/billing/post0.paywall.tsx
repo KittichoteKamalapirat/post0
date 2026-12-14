@@ -126,7 +126,7 @@ const trialDays = (period: Period | undefined) =>
     : period.number *
       ({ day: 1, week: 7, month: 30, year: 365 } as const)[period.unit];
 
-// "$12.50", in the price's own currency.
+// "$8.33", in the price's own currency.
 const formatMicros = (price: Price, micros: number) => {
   try {
     return new Intl.NumberFormat(undefined, {

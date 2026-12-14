@@ -19,7 +19,7 @@ import {
 export type Post0BillingPeriod = 'monthly' | 'yearly';
 
 export type Post0PeriodPrice = {
-  // "$19.99"
+  // "$14.99"
   price: string;
   // "month"
   period: string;
@@ -112,7 +112,7 @@ export const Post0PricingCards: FC<{
   const [period, setPeriod] = useState<Post0BillingPeriod>('yearly');
   const selected = prices[period];
   // How much less a year costs than twelve months, rounded down, shown on the
-  // Yearly tab as "Save 37%".
+  // Yearly tab as "Save 44%".
   const yearlySaving =
     prices.monthly.amount > 0
       ? Math.floor(
