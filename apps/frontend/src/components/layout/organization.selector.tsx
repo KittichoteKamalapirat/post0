@@ -5,17 +5,29 @@ import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import clsx from 'clsx';
+import { Menu } from '@mantine/core';
+import { Check, ChevronDown, Edit2, Briefcase } from 'lucide-react';
+import Link from 'next/link';
+import { useToaster } from '@post0/react/toaster/toaster';
+
+type Workspace = { name: string; id: string; users?: { role: string }[] };
+
 export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
   asOpenSelect,
 }) => {
   const t = useT();
   const fetch = useFetch();
+  const toast = useToaster();
+  const [switching, setSwitching] = React.useState(false);
   const user = useUser();
   const load = useCallback(async () => {
-    return await (await fetch('/user/organizations')).json();
-  }, []);
-  const { isLoading, data } = useSWR('organizations', load, {
+    const response = await fetch('/user/organizations');
+    if (!response.ok) throw new Error('Could not load workspaces');
+    const rows = await response.json();
+    if (!Array.isArray(rows)) throw new Error('Invalid workspace list');
+    return rows;
+  }, [fetch]);
+  const { isLoading, data } = useSWR<Workspace[]>('organizations', load, {
     revalidateIfStale: false,
     revalidateOnFocus: false,
     refreshWhenOffline: false,
@@ -23,95 +35,73 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
     revalidateOnReconnect: false,
   });
   const current = useMemo(() => {
-    return data?.find((d: any) => d.id === user?.orgId);
+    return data?.find(d => d.id === user?.orgId);
   }, [data, user?.orgId]);
-  const withoutCurrent = useMemo(() => {
-    return data?.filter((d: any) => d.id !== user?.orgId);
-  }, [current, data]);
-  const changeOrg = useCallback(
-    (org: { name: string; id: string }) => async () => {
-      await fetch('/user/change-org', {
-        method: 'POST',
-        body: JSON.stringify({
-          id: org.id,
-        }),
+  async function switchTo(org: Workspace) {
+    if (switching || org.id === user?.orgId) return;
+    setSwitching(true);
+    try {
+      const response = await fetch('/user/change-org', {
+        method: 'POST', body: JSON.stringify({ id: org.id }),
       });
+      if (!response.ok) throw new Error();
       window.location.reload();
-    },
-    []
-  );
-  if (isLoading || (!isLoading && data?.length === 1)) {
-    return null;
+    } catch {
+      setSwitching(false);
+      toast.show(t('workspace_switch_failed', 'Could not switch workspaces. Try again.'), 'warning');
+    }
   }
-  return (
-    <>
-      <div className="hover:text-newTextColor">
-        <div className="group text-[12px] relative">
-          {asOpenSelect && (
-            <div className="bg-btnPrimary !flex !relative max-w-[500px] mx-auto py-[12px] px-[12px]">Select Organization</div>
-          )}
-          {!asOpenSelect && data?.length > 1 && (
-            <label className="relative flex items-center gap-[6px] cursor-pointer rounded-full focus-within:ring-2 focus-within:ring-post0-ink">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
-                <path d="M3 21h18M5 21V4h10v17m0-13h4v13M8 8h4m-4 4h4m-4 4h4" />
-              </svg>
-              <span className="max-w-[180px] truncate mobile:hidden">{current?.name}</span>
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" aria-hidden>
-                <path d="M2 4l4 4 4-4" />
-              </svg>
-              <select
-                aria-label={t('switch_workspace', 'Switch workspace')}
-                className="absolute inset-0 w-full h-full cursor-pointer opacity-0"
-                value={user?.orgId}
-                onChange={event => {
-                  const next = data.find((org: { id: string }) => org.id === event.target.value);
-                  if (next && next.id !== user?.orgId) changeOrg(next)();
-                }}
-              >
-                {data.map((org: { id: string; name: string }) => (
-                  <option key={org.id} value={org.id}>{org.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          {asOpenSelect && data?.length > 1 && (
-            <div
-              className={clsx(
-                'hidden py-[12px] px-[12px] group-hover:flex absolute top-[100%] end-0 w-max max-w-[400px] bg-third border-tableBorder border gap-[12px] cursor-pointer flex-col',
-                asOpenSelect ? '!flex !relative max-w-[500px] mx-auto mb-[10px]' : '',
-              )}
-            >
-              {withoutCurrent?.map(
-                (org: {
-                  name: string;
-                  id: string;
-                  users: { role: 'SUPERADMIN' | 'ADMIN' | 'USER' }[];
-                }) => (
-                  <div
-                    key={org?.id}
-                    onClick={changeOrg(org)}
-                    className="whitespace-nowrap truncate"
-                  >
-                    {org?.name}
-                    {!!org?.users?.[0]?.role && (
-                      <span className="text-customColor18">
-                        {' '}
-                        (
-                        {org?.users?.[0]?.role === 'SUPERADMIN'
-                          ? 'Super-Admin'
-                          : org?.users?.[0]?.role === 'ADMIN'
-                          ? 'Admin'
-                          : 'User'}
-                        )
-                      </span>
-                    )}
-                  </div>
-                )
-              )}
-            </div>
-          )}
-        </div>
+
+  if (isLoading || !data?.length) return null;
+  const canRename = user?.role === 'SUPERADMIN' && !user.post0Guest && current;
+  const label = data.length > 1 ? t('switch_workspace', 'Switch workspace') : t('settings_workspace', 'Workspace');
+  if (asOpenSelect) {
+    if (data.length < 2) return null;
+    return (
+      <div className="flex flex-col gap-[10px] max-w-[500px] mx-auto mb-[10px] p-[12px]">
+        <strong>{label}</strong>
+        {data.filter(org => org.id !== user?.orgId).map(org => (
+          <button type="button" key={org.id} onClick={() => switchTo(org)} disabled={switching}
+            className="truncate text-start rounded-[8px] p-[10px] hover:bg-post0-fill">
+            {org.name} {org.users?.[0]?.role && '(' + org.users[0].role + ')'}
+          </button>
+        ))}
       </div>
-    </>
+    );
+  }
+  if (data.length === 1 && !canRename) return null;
+
+  return (
+    <Menu withinPortal position="bottom-end" width={260} radius={12} shadow="md" zIndex={210}
+      styles={{
+        dropdown: { borderColor: 'var(--post0-line)', padding: 5 },
+        item: { borderRadius: 8, color: 'var(--post0-ink)', '&[data-hovered]': { background: 'var(--post0-fill)' } },
+      }}>
+      <Menu.Target>
+        <button type="button" disabled={switching} aria-label={label + (current ? ', ' + current.name : '')}
+          className="flex items-center gap-[6px] rounded-full px-[4px] h-[30px] mobile:h-[38px] text-[13px] focus-visible:ring-2 focus-visible:ring-post0-ink">
+          <Briefcase size={16} aria-hidden />
+          <span className="max-w-[180px] truncate mobile:hidden">{current?.name}</span>
+          <ChevronDown size={14} aria-hidden />
+        </button>
+      </Menu.Target>
+      <Menu.Dropdown className="max-h-[70vh] overflow-auto">
+        <Menu.Label>{label}</Menu.Label>
+        {data.map(org => (
+          <Menu.Item key={org.id} onClick={() => switchTo(org)}
+            rightSection={org.id === current?.id ? <Check size={16} aria-label={t('current_workspace', 'Current workspace')} /> : null}>
+            <span className="block break-words">{org.name}</span>
+          </Menu.Item>
+        ))}
+        {canRename && (
+          <>
+            <Menu.Divider />
+            <Menu.Item component={Link} href="/settings?tab=global_settings#workspace-name" icon={<Edit2 size={15} />}>
+              {t('rename_workspace', 'Rename workspace')}
+            </Menu.Item>
+          </>
+        )}
+      </Menu.Dropdown>
+    </Menu>
   );
 };
