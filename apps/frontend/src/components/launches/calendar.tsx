@@ -533,7 +533,7 @@ export const DayView = () => {
   );
 };
 export const WeekView = () => {
-  const { startDate, currentHour } = useCalendar();
+  const { startDate, currentHour, openDay } = useCalendar();
 
   const days = useMemo(() => {
     dayjs.locale(i18next.resolvedLanguage || 'en');
@@ -550,9 +550,12 @@ export const WeekView = () => {
             const today = day.isSame(currentHour, 'day');
             return (
               <div key={day.format('YYYY-MM-DD')} className="min-w-0 flex flex-col">
-                <div
+                <button
+                  type="button"
+                  aria-label={day.format('dddd, MMMM D, YYYY')}
+                  onClick={() => openDay(day)}
                   className={clsx(
-                    'h-[30px] mb-[12px] flex items-center gap-[6px] border-b border-post0-hair text-[12px] font-[600] uppercase tracking-[0.04em]',
+                    'hover:bg-post0-fill focus-visible:ring-2 focus-visible:ring-post0-ink h-[30px] mb-[12px] flex items-center gap-[6px] border-b border-post0-hair text-[12px] font-[600] uppercase tracking-[0.04em]',
                     today ? 'text-post0-ink' : 'text-post0-muted'
                   )}
                 >
@@ -567,7 +570,7 @@ export const WeekView = () => {
                   >
                     {day.date()}
                   </span>
-                </div>
+                </button>
                 <CalendarColumn getDate={day} />
               </div>
             );
@@ -859,6 +862,7 @@ export const CalendarColumn: FC<{
     posts,
     postDates,
     changeDate,
+    openDay,
     display,
     reloadCalendarView,
     sets,
@@ -1203,9 +1207,12 @@ export const CalendarColumn: FC<{
         )}
       >
         <div className="flex items-center justify-between mobile:justify-center">
-          <span
+          <button
+            type="button"
+            aria-label={getDate.format('dddd, MMMM D, YYYY')}
+            onClick={() => openDay(getDate)}
             className={clsx(
-              'h-[24px] min-w-[24px] px-[6px] rounded-full flex items-center justify-center text-[12.5px] tabular-nums',
+              'hover:ring-1 hover:ring-post0-ink focus-visible:ring-2 focus-visible:ring-post0-ink h-[24px] min-w-[24px] px-[6px] rounded-full flex items-center justify-center text-[12.5px] tabular-nums',
               today
                 ? 'bg-post0-ink text-white font-[600]'
                 : muted
@@ -1214,7 +1221,7 @@ export const CalendarColumn: FC<{
             )}
           >
             {getDate.date()}
-          </span>
+          </button>
           {!isBeforeNow && (
             <button
               type="button"

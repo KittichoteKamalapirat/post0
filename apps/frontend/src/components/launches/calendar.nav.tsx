@@ -10,7 +10,6 @@ import {
 import { NewPost } from '@post0/frontend/components/launches/new.post';
 import { BulkVideos } from '@post0/frontend/components/launches/bulk.videos';
 import { SectionLabel } from '@post0/frontend/components/design/primitives';
-import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useVariables } from '@post0/react/helpers/variable.context';
@@ -26,7 +25,7 @@ const FilterButton: FC<{
     type="button"
     aria-pressed={active}
     onClick={onClick}
-    className="flex items-center gap-[6px] h-[38px] border-b-2 border-transparent text-[14px] text-post0-muted hover:text-post0-ink aria-pressed:border-post0-ink aria-pressed:text-post0-ink aria-pressed:font-[600] focus-visible:ring-2 focus-visible:ring-post0-ink"
+    className="flex shrink-0 items-center gap-[6px] h-[38px] border-b-2 border-transparent text-[14px] text-post0-muted hover:text-post0-ink aria-pressed:border-post0-ink aria-pressed:text-post0-ink aria-pressed:font-[600] focus-visible:ring-2 focus-visible:ring-post0-ink"
   >
     {label}
     {count !== undefined && (
@@ -36,7 +35,7 @@ const FilterButton: FC<{
 );
 
 const SmartList: FC<{
-  state: Exclude<ListStateFilter, 'all'>;
+  state: Exclude<ListStateFilter, 'all' | 'this-week'>;
   label: string;
 }> = ({ state, label }) => {
   const calendar = useCalendar();
@@ -45,16 +44,8 @@ const SmartList: FC<{
     <FilterButton
       label={label}
       count={data?.total}
-      active={calendar.display === 'list' && calendar.listState === state}
-      onClick={() => {
-        calendar.setFilters({
-          startDate: calendar.startDate,
-          endDate: calendar.endDate,
-          display: 'list',
-          customer: calendar.customer,
-        });
-        calendar.setListState(state);
-      }}
+      active={calendar.listState === state}
+      onClick={() => calendar.setListState(state)}
     />
   );
 };
@@ -62,30 +53,17 @@ const SmartList: FC<{
 export const CalendarLists: FC = () => {
   const calendar = useCalendar();
   const t = useT();
-  const weekStart = newDayjs().startOf('isoWeek');
-  const thisWeek =
-    calendar.display === 'week' &&
-    calendar.startDate === weekStart.format('YYYY-MM-DD');
-  // what the week holds before the search and channel filters
-  const weekCount = Object.values(calendar.channelCounts).reduce(
-    (sum, count) => sum + count,
-    0
-  );
-
   return (
-    <div className="flex gap-[24px] border-b border-post0-hair mobile:hidden">
+    <div className="flex gap-[24px] overflow-x-auto border-b border-post0-hair mobile:hidden">
+      <FilterButton
+        label={t('all_posts', 'All posts')}
+        active={calendar.listState === 'all'}
+        onClick={() => calendar.setListState('all')}
+      />
       <FilterButton
         label={t('this_week', 'This week')}
-        count={thisWeek && !calendar.loading ? weekCount : undefined}
-        active={thisWeek}
-        onClick={() =>
-          calendar.setFilters({
-            startDate: weekStart.format('YYYY-MM-DD'),
-            endDate: weekStart.endOf('isoWeek').format('YYYY-MM-DD'),
-            display: 'week',
-            customer: calendar.customer,
-          })
-        }
+        active={calendar.listState === 'this-week'}
+        onClick={() => calendar.setListState('this-week')}
       />
       <SmartList state="scheduled" label={t('upcoming', 'Upcoming')} />
       <SmartList state="draft" label={t('drafts', 'Drafts')} />
