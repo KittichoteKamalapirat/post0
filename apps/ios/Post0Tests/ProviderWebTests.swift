@@ -48,6 +48,16 @@ final class ProviderWebTests: XCTestCase {
         XCTAssertNil(try router.completion(for: URL(string: "https://app.example.com/launches")!, flow: .signIn))
     }
 
+    func testSignInEndsWhenFrontendLeavesAuthPages() throws {
+        let router = ProviderWebRouter(configuration: try configuration())
+        XCTAssertTrue(router.leftSignInPages(URL(string: "https://app.example.com/launches")!, flow: .signIn))
+        XCTAssertTrue(router.leftSignInPages(URL(string: "https://app.example.com/")!, flow: .signIn))
+        XCTAssertFalse(router.leftSignInPages(URL(string: "https://app.example.com/auth/login")!, flow: .signIn))
+        XCTAssertFalse(router.leftSignInPages(URL(string: "https://app.example.com/auth")!, flow: .signIn))
+        XCTAssertFalse(router.leftSignInPages(URL(string: "https://evil.example/launches")!, flow: .signIn))
+        XCTAssertFalse(router.leftSignInPages(URL(string: "https://app.example.com/launches")!, flow: .connectAccounts))
+    }
+
     func testNavigationAllowsWebAndCompletesOnlyExpectedCallback() throws {
         let router = ProviderWebRouter(configuration: try configuration())
         let signIn = ProviderWebNavigationPolicy(router: router, flow: .signIn)
