@@ -855,6 +855,7 @@ export const CalendarColumn: FC<{
   const user = useUser();
   const {
     integrations,
+    selectedChannels,
     posts,
     postDates,
     changeDate,
@@ -1080,6 +1081,7 @@ export const CalendarColumn: FC<{
       },
       children: (
         <AddEditModal
+          selectedChannels={!set && selectedChannels?.length ? selectedChannels : undefined}
           allIntegrations={integrations.map((p) => ({
             ...p,
           }))}
@@ -1114,7 +1116,7 @@ export const CalendarColumn: FC<{
       ),
       size: '80%',
     });
-  }, [integrations, getDate, sets, signature, display]);
+  }, [integrations, getDate, sets, signature, display, selectedChannels]);
 
   const addProvider = useAddProvider(reloadCalendarView);
   const add = integrations.length ? addModal : addProvider;

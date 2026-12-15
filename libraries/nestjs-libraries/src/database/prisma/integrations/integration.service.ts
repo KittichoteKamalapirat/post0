@@ -1,3 +1,4 @@
+import { ChannelGroupsDto } from '@post0/nestjs-libraries/dtos/integrations/channel.groups.dto';
 import { ChannelOrderDto } from '@post0/nestjs-libraries/dtos/integrations/channel.order.dto';
 import {
   forwardRef,
@@ -61,6 +62,21 @@ export class IntegrationService {
     }
 
     return true;
+  }
+
+  channelGroups(
+    organizationId: string,
+    userId: string,
+    body?: ChannelGroupsDto
+  ) {
+    if (body && body.organizationId !== organizationId) {
+      throw new HttpException('Workspace changed.', HttpStatus.CONFLICT);
+    }
+    return this._integrationRepository.channelGroups(
+      organizationId,
+      userId,
+      body
+    );
   }
 
   channelOrder(organizationId: string, userId: string, order?: ChannelOrderDto) {

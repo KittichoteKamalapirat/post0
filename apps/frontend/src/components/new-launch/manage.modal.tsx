@@ -23,7 +23,6 @@ import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
-import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
 import { CopilotPopup } from '@copilotkit/react-ui';
 import { useClickOutside } from '@mantine/hooks';
 import {
@@ -228,21 +227,6 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         })
       ),
     [selectedIntegrations]
-  );
-
-  const changeCustomer = useCallback(
-    (customer: string) => {
-      const neededIntegrations = integrations.filter(
-        (p) => p?.customer?.id === customer
-      );
-      setSelectedIntegrations(
-        neededIntegrations.map((p) => ({
-          settings: {},
-          selectedIntegrations: p,
-        }))
-      );
-    },
-    [integrations]
   );
 
   // a new post starts with the channels used last time
@@ -1058,18 +1042,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
           <div className="flex justify-center gap-[40px] px-[28px] pt-[28px] pb-[40px] mobile:flex-col mobile:gap-[14px] mobile:px-[12px] mobile:pt-[14px] mobile:pb-[24px]">
             <div className="w-[640px] min-w-0 flex flex-col gap-[14px] mobile:w-auto">
               <MediaStep n={1} />
-              <PostToStep
-                n={2}
-                customer={
-                  !dummy &&
-                  !existingData.integration && (
-                    <SelectCustomer
-                      onChange={changeCustomer}
-                      integrations={integrations}
-                    />
-                  )
-                }
-              />
+              <PostToStep n={2} />
               <CaptionStep n={3} globalFollowUpPolicy={globalFollowUpPolicy} />
               <ChannelsStep n={4} globalFollowUpPolicy={globalFollowUpPolicy} />
               <WhenStep

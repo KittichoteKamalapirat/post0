@@ -34,16 +34,18 @@ export const IntegrationListRow: FC<{
         <ImageWithFallback
           fallbackSrc="/no-picture.jpg"
           src={integration.picture || '/no-picture.jpg'}
-          className="rounded-[8px] min-w-[44px] min-h-[44px]"
+          className="rounded-full object-cover w-[44px] h-[44px]"
           alt={integration.identifier}
           width={44}
           height={44}
         />
-        <PlatformBadge integration={integration} />
+
       </div>
       <div className="flex-1 min-w-0 truncate text-[14px] font-[600]">
         {integration.name}
+        {integration.display && <small className="block truncate font-normal text-post0-muted">@{integration.display.replace(/^@+/, '')}</small>}
       </div>
+      <PlatformIcon identifier={integration.identifier} size={29} />
       <Check onChange={() => {}} value={selected} />
     </div>
   );

@@ -130,9 +130,13 @@ export const AddEditModalInner: FC<AddEditModalProps> = (props) => {
     }
 
     if (props?.selectedChannels?.length) {
+      if (props.selectedChannels.length > 10) {
+        toaster.show('Choose up to 10 channels per post.', 'warning');
+        return;
+      }
       for (const channel of props.selectedChannels) {
         const integration = integrations.find((i) => i.id === channel);
-        if (integration) {
+        if (integration && !integration.disabled && !integration.inBetweenSteps && !integration.refreshNeeded) {
           addOrRemoveSelectedIntegration(integration, {});
         }
       }

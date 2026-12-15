@@ -233,6 +233,7 @@ struct ConnectedAccount: Identifiable, Equatable, Sendable {
     let id: AccountID
     let provider: Provider
     let displayName: String
+    let handle: String?
     let profileImageURL: URL?
     let availability: AccountAvailability
 
@@ -240,12 +241,14 @@ struct ConnectedAccount: Identifiable, Equatable, Sendable {
         id: AccountID,
         provider: Provider,
         displayName: String,
+        handle: String? = nil,
         profileImageURL: URL? = nil,
         availability: AccountAvailability
     ) {
         self.id = id
         self.provider = provider
         self.displayName = displayName
+        self.handle = handle
         self.profileImageURL = profileImageURL
         self.availability = availability
     }
@@ -480,5 +483,38 @@ struct DraftPost: Equatable, Sendable {
         self.text = text
         self.destinations = destinations
         self.scheduledFor = scheduledFor
+    }
+}
+
+struct ChannelGroup: Codable, Identifiable, Equatable, Sendable {
+    let id: String
+    var name: String
+    var ids: [String]
+
+    func members(in accounts: [ConnectedAccount]) -> [ConnectedAccount] {
+        let byID = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id.rawValue, $0) })
+        return ids.compactMap { byID[$0] }
+    }
+}
+
+struct ChannelGroupsSnapshot: Codable, Equatable, Sendable {
+    let organizationId: String
+    let revision: Int
+    var groups: [ChannelGroup]
+}
+
+extension ChannelGroupsSnapshot {
+    mutating func move(channel: String, from source: String?, to target: String?) -> Bool {
+        guard source != target else { return false }
+        if let source, !groups.contains(where: { $0.id == source && $0.ids.contains(channel) }) { return false }
+        if let target {
+            guard let i = groups.firstIndex(where: { $0.id == target }), !groups[i].ids.contains(channel) else { return false }
+            groups[i].ids.append(channel)
+        }
+        if let source, let i = groups.firstIndex(where: { $0.id == source }) {
+            groups[i].ids.removeAll { $0 == channel }
+            if groups[i].ids.isEmpty { groups.remove(at: i) }
+        }
+        return true
     }
 }

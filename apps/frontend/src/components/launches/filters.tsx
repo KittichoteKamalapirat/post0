@@ -9,7 +9,6 @@ import {
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SelectCustomer } from '@post0/frontend/components/launches/select.customer';
 import { SelectChannels } from '@post0/frontend/components/launches/select.channels';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import i18next from 'i18next';
@@ -168,21 +167,6 @@ export const Filters = () => {
       customer: calendar.customer,
     });
   }, [calendar]);
-
-  const setCustomer = useCallback(
-    (customer: string) => {
-      if (calendar.customer === customer) {
-        return; // No need to set the same customer
-      }
-      calendar.setFilters({
-        startDate: calendar.startDate,
-        endDate: calendar.endDate,
-        display: calendar.display as 'day' | 'week' | 'month',
-        customer: customer,
-      });
-    },
-    [calendar]
-  );
 
   const next = useCallback(() => {
     const currentStart = newDayjs(calendar.startDate);
@@ -378,11 +362,6 @@ export const Filters = () => {
           )}
         />
         <div className="contents mobile:hidden">
-          <SelectCustomer
-            customer={calendar.customer as string}
-            onChange={(customer: string) => setCustomer(customer)}
-            integrations={calendar.integrations}
-          />
         </div>
       </div>
       <CalendarSummary />
@@ -395,12 +374,6 @@ export const Filters = () => {
             onClick: () => setFiltersOpen(false),
           }}
         >
-          <SelectCustomer
-            list={true}
-            customer={calendar.customer as string}
-            onChange={(customer: string) => setCustomer(customer)}
-            integrations={calendar.integrations}
-          />
           <SelectChannels list={true} />
         </BottomSheet>
       )}

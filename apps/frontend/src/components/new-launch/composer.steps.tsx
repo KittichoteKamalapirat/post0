@@ -1,5 +1,6 @@
 'use client';
 
+import { GroupPicks } from '../launches/channel-groups';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
@@ -696,6 +697,10 @@ export const PostToStep: FC<{ n: number; customer?: ReactNode }> = ({
       }`}
       aside={customer}
     >
+      {!existing.integration && (
+        <GroupPicks available={available} selected={selected} locked={!!locked}
+          toggle={item => addOrRemoveSelectedIntegration(item, {})} />
+      )}
       <div
         className={clsx(
           'flex flex-wrap gap-y-[14px] p-[2px]',

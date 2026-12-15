@@ -9,6 +9,8 @@ datasource db {
 }
 
 model Organization {
+  channelGroups Json @default("[]")
+  channelGroupsRevision Int @default(0)
   id                  String               @id @default(uuid())
   post0Guest          Boolean              @default(false)
   name                String
