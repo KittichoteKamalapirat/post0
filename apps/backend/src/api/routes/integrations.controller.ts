@@ -1,3 +1,5 @@
+import { channelName } from '@post0/nestjs-libraries/integrations/channel-name';
+import { ChannelGroupsDto } from '@post0/nestjs-libraries/dtos/integrations/channel.groups.dto';
 import { ChannelOrderDto } from '@post0/nestjs-libraries/dtos/integrations/channel.order.dto';
 import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
@@ -130,6 +132,23 @@ export class IntegrationsController {
     }
   }
 
+  @Get('/channel-groups')
+  getChannelGroups(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User
+  ) {
+    return this._integrationService.channelGroups(org.id, user.id);
+  }
+
+  @Put('/channel-groups')
+  saveChannelGroups(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Body() body: ChannelGroupsDto
+  ) {
+    return this._integrationService.channelGroups(org.id, user.id, body);
+  }
+
   @Get('/channel-order')
   getChannelOrder(@GetOrgFromRequest() org: Organization, @GetUserFromRequest() user: User) {
     return this._integrationService.channelOrder(org.id, user.id);
@@ -159,8 +178,7 @@ export class IntegrationsController {
             p.providerIdentifier
           );
           return {
-            name: p.customName || p.name,
-            originalName: p.name,
+            ...channelName(p),
             id: p.id,
             internalId: p.internalId,
             disabled: p.disabled,

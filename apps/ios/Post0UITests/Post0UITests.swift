@@ -35,7 +35,7 @@ final class Post0UITests: XCTestCase {
         for name in ["Facebook", "Threads", "LinkedIn", "X"] {
             XCTAssertTrue(empty.buttons["connect\(name)Button"].exists)
         }
-        XCTAssertFalse(empty.buttons["connectPinterestButton"].exists)
+        XCTAssertTrue(empty.buttons["connectPinterestButton"].exists)
         attachScreenshot(named: "channel-picker")
         empty.buttons["closeChannelPicker"].tap()
         XCTAssertTrue(empty.buttons["firstPostPrimaryButton"].waitForExistence(timeout: 5))
@@ -125,6 +125,23 @@ final class Post0UITests: XCTestCase {
         attachScreenshot(named: "guest-delete-confirmation")
         alert.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["settingsDoneButton"].waitForExistence(timeout: 5))
+    }
+
+    func testUsageOpensSeparatelyFromBilling() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings"]
+        app.launch()
+        let usage = app.buttons["settingsUsageButton"]
+        XCTAssertTrue(usage.waitForExistence(timeout: 5))
+        attachScreenshot(named: "settings-compact")
+        usage.tap()
+        XCTAssertTrue(app.staticTexts["settingsUsageDetail"].waitForExistence(timeout: 3))
+        attachScreenshot(named: "settings-usage")
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let billing = app.buttons["settingsProButton"]
+        XCTAssertTrue(billing.waitForExistence(timeout: 3))
+        billing.tap()
+        XCTAssertTrue(app.buttons["post0Plan.monthly"].waitForExistence(timeout: 5))
     }
 
     func testWorkspacePickerShowsOtherMemberships() {
@@ -443,6 +460,9 @@ final class Post0UITests: XCTestCase {
         signIn.tap()
         XCTAssertTrue(app.buttons["appleSignInButton"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["post0PaywallPrimaryButton"].exists)
+        XCTAssertEqual(app.staticTexts["fixtureSignedOutTitle"].label, "Welcome back.")
+        app.buttons["signInBack"].tap()
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
         app.terminate()
         app.launchArguments = ["-post0FixtureScenario", "onboardingCompose", "-post0GuestPreview"]
         app.launch()
@@ -473,7 +493,17 @@ final class Post0UITests: XCTestCase {
         attachScreenshot(named: "workspace-list")
         calendar.tap()
         XCTAssertTrue(app.buttons["nextMonthButton"].waitForExistence(timeout: 5))
+        let gregorian = Calendar(identifier: .gregorian)
+        let start = gregorian.dateInterval(of: .month, for: Date())!.start
+        let next = gregorian.date(byAdding: .month, value: 1, to: start)!
+        let pill = app.buttons["calendarPill.\(gregorian.component(.year, from: next)).\(gregorian.component(.month, from: next))"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5) && pill.isHittable)
+        pill.tap()
+        XCTAssertTrue(pill.isSelected)
+        app.buttons["calendarTodayButton"].tap()
+        XCTAssertFalse(pill.isSelected)
         app.buttons["nextMonthButton"].tap()
+        XCTAssertTrue(pill.isSelected)
         app.buttons["previousMonthButton"].tap()
         app.buttons["postsListButton"].tap()
         app.buttons["postsFilter.Scheduled"].tap()

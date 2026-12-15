@@ -4,6 +4,22 @@ import WebKit
 
 @MainActor
 final class SessionTests: XCTestCase {
+    func testGuestSwitchOfferRequiresContentAndASeparateWorkspace() {
+        let member = BillingIdentity(memberID: "existing", workspaceID: "main")
+        func offer(_ scope: String? = "guest|original", channels: Bool = false,
+                   drafts: Bool = false, posts: Bool = false) -> String? {
+            AppModel.previousGuestWorkspace(scope: scope, member: member, hasChannels: channels,
+                                           hasDrafts: drafts, hasPosts: posts)
+        }
+        XCTAssertNil(offer())
+        XCTAssertNil(offer(nil, channels: true))
+        XCTAssertNil(offer("existing|original", drafts: true))
+        XCTAssertNil(offer("guest|main", posts: true))
+        XCTAssertEqual(offer(channels: true), "original")
+        XCTAssertEqual(offer(drafts: true), "original")
+        XCTAssertEqual(offer(posts: true), "original")
+    }
+
     private let instant = Date(timeIntervalSince1970: 1_800_000_000)
 
     func testBillingIdentityRequiresAuthenticatedUserEvenWhenGuestKeepsSameScope() {
@@ -243,7 +259,7 @@ final class SessionTests: XCTestCase {
     func testProviderAuthorizationURLsSelectPlatformAndReturnToApp() throws {
         let config = try configuration()
         XCTAssertEqual(Set(Provider.allCases.map(\.integrationIdentifier)),
-                       ["instagram-standalone", "tiktok", "youtube", "facebook", "threads", "linkedin", "x"])
+                       ["instagram-standalone", "tiktok", "youtube", "facebook", "threads", "linkedin", "x", "pinterest"])
         for provider in Provider.allCases {
             let url = try config.providerAuthorizationURL(for: provider)
             XCTAssertEqual(url.path, "/api/integrations/social/\(provider.integrationIdentifier)")

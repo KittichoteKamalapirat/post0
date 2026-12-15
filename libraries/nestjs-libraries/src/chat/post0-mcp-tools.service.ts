@@ -22,6 +22,7 @@ import {
 } from '@post0/nestjs-libraries/chat/openai-file-ingestion.service';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@post0/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
+import { PinterestProvider } from '@post0/nestjs-libraries/integrations/social/pinterest.provider';
 import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 
 export const openAiFileParameterSchema = z
@@ -249,9 +250,7 @@ export class Post0McpToolsService {
       listPost0Channels: createTool({
         id: 'listPost0Channels',
         description:
-          variant === 'chatgpt'
-            ? 'List the Instagram, TikTok, and YouTube channels connected to the user’s Post0 account.'
-            : 'List every social channel connected to the user’s Post0 account, such as TikTok, Instagram, YouTube, Facebook, Threads, LinkedIn, X, and Pinterest.',
+          'List connected channels on platforms enabled for this Post0 account. Supported platforms include Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest. Check each channel’s disabled flag before posting.',
         mcp: {
           annotations: {
             title: 'List Post0 channels',
@@ -321,6 +320,7 @@ export class Post0McpToolsService {
           maxLength: z.number(),
           settings: z.any(),
           tools: z.array(z.any()),
+          boards: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
@@ -351,6 +351,9 @@ export class Post0McpToolsService {
                 provider.identifier
               ] || '',
             maxLength: provider.maxLength(false),
+            ...(provider instanceof PinterestProvider && !channel.disabled
+              ? { boards: await provider.boards(channel.token) }
+              : {}),
             settings: schemas || 'No additional settings required',
             tools:
               this.integrationManager.getAllTools()[provider.identifier] || [],
@@ -360,10 +363,8 @@ export class Post0McpToolsService {
       createPost0VideoPost: createTool({
         id: 'createPost0VideoPost',
         description:
-          variant === 'chatgpt'
-            ? 'Create a Post0 video draft, scheduled post, or immediate post for one connected Instagram, TikTok, or YouTube channel. Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and attach an image as coverFile to set the Instagram Reel cover or YouTube thumbnail.'
-            : 'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and coverFile to set the Instagram Reel cover or YouTube thumbnail.' +
-              ATTACHMENT_HINT,
+          'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and coverFile to set the Instagram Reel cover or YouTube thumbnail.' +
+          (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
             title: 'Create Post0 video post',
@@ -500,7 +501,7 @@ export class Post0McpToolsService {
       createPost0PinterestPin: createTool({
         id: 'createPost0PinterestPin',
         description:
-          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Inspect the channel and use its boards tool to get a board ID first.' +
+          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Use a board ID returned by inspectPost0Channel.' +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {

@@ -16,4 +16,16 @@ final class NativeAuthenticationTests: XCTestCase {
     func testAppleNonceIsUnique() throws {
         XCTAssertNotEqual(try AppleSignInNonce.generate().raw, try AppleSignInNonce.generate().raw)
     }
+
+    func testEmailSignInMessagesMapBackendRejections() {
+        func message(_ status: Int, _ body: String) -> String {
+            EmailSignInMessage.forRejection(statusCode: status, body: Data(body.utf8))
+        }
+        XCTAssertEqual(message(400, "Invalid user name or password"), "Wrong email or password.")
+        XCTAssertEqual(message(400, "User is not activated"), "Check your inbox and activate your account first.")
+        XCTAssertEqual(message(400, "{\"message\":[\"email must be an email\"]}"), "Enter a valid email and password.")
+        XCTAssertEqual(message(400, ""), "Enter a valid email and password.")
+        XCTAssertEqual(message(400, "Registration is disabled"), "Registration is disabled")
+        XCTAssertEqual(message(429, "ThrottlerException"), "Too many attempts. Wait a few minutes and try again.")
+    }
 }

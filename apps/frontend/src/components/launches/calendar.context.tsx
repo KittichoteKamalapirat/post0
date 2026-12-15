@@ -25,7 +25,6 @@ import {
   fromUtc,
   newDayjs,
 } from '@post0/frontend/components/layout/set.timezone';
-import { timer } from '@post0/helpers/utils/timer';
 import {
   expandPostsList,
   expandPosts,
@@ -34,7 +33,7 @@ import { getPublicationRefreshInterval } from '@post0/frontend/components/launch
 extend(isoWeek);
 extend(weekOfYear);
 
-export type ListStateFilter = 'all' | 'scheduled' | 'draft' | 'published';
+export type ListStateFilter = 'all' | 'this-week' | 'scheduled' | 'draft' | 'published';
 
 export const CalendarContext = createContext({
   startDate: newDayjs().startOf('isoWeek').format('YYYY-MM-DD'),
@@ -66,6 +65,9 @@ export const CalendarContext = createContext({
   reloadCalendarView: () => {
     /** empty **/
   },
+  dayOrigin: 'week' as 'week' | 'month',
+  resumeCalendar: () => {},
+  openDay: (_date: dayjs.Dayjs) => {},
   display: 'week',
   setFilters: (filters: {
     startDate: string;
@@ -116,8 +118,10 @@ export const CalendarContext = createContext({
 });
 
 export interface Integrations {
+  refreshNeeded?: boolean;
   name: string;
   originalName?: string;
+  needsDisplayName?: boolean;
   id: string;
   disabled?: boolean;
   inBetweenSteps: boolean;
@@ -141,7 +145,7 @@ export interface Integrations {
 }
 
 // Helper function to get start and end dates based on display type
-function getDateRange(display: string, referenceDate?: string) {
+export function getDateRange(display: string, referenceDate?: string) {
   const date = referenceDate ? newDayjs(referenceDate) : newDayjs();
 
   switch (display) {
@@ -188,7 +192,7 @@ export const useNow = (unit: 'minute' | 'hour' = 'minute') => {
 // The first posts of a state's list and how many it holds, whatever range the
 // calendar shows: the sidebar counts and the next post both read it.
 export const usePostsListHead = (
-  state: ListStateFilter,
+  state: Exclude<ListStateFilter, 'this-week'>,
   customer: string | null
 ) => {
   const fetch = useFetch();
@@ -260,27 +264,31 @@ export const CalendarWeekProvider: FC<{
     setSelectedChannels(null);
   }, [filters.customer]);
 
-  const params = useMemo(() => {
-    return new URLSearchParams({
-      display: filters.display,
-      startDate: filters.startDate,
-      endDate: filters.endDate,
-      customer: filters?.customer?.toString() || '',
-    }).toString();
-  }, [filters]);
+  const [dayOrigin, setDayOrigin] = useState<'week' | 'month'>(
+    display === 'month' || searchParams.get('from') === 'month' ? 'month' : 'week'
+  );
+  const [lastView, setLastView] = useState<'week' | 'month' | 'day'>(() => {
+    const view = display === 'list' ? searchParams.get('view') : display;
+    return view === 'month' || view === 'day' ? view : 'week';
+  });
 
-  // Calendar view data fetcher
+  const currentHour = useNow('hour');
+  const thisWeek = filters.display === 'list' && listState === 'this-week';
+  const pagedList = filters.display === 'list' && !thisWeek;
+  const range = thisWeek
+    ? getDateRange('week', currentHour.format('YYYY-MM-DD'))
+    : filters;
+  const params = new URLSearchParams({
+    display: thisWeek ? 'week' : filters.display,
+    customer: filters.customer || '',
+    startDate: newDayjs(range.startDate).startOf('day').utc().format(),
+    endDate: newDayjs(range.endDate).endOf('day').utc().format(),
+  }).toString();
+
   const loadData = useCallback(async () => {
-    const modifiedParams = new URLSearchParams({
-      display: filters.display,
-      customer: filters?.customer?.toString() || '',
-      startDate: newDayjs(filters.startDate).startOf('day').utc().format(),
-      endDate: newDayjs(filters.endDate).endOf('day').utc().format(),
-    }).toString();
-
-    const data = await (await fetch(`/posts?${modifiedParams}`)).json();
+    const data = await (await fetch(`/posts?${params}`)).json();
     return expandPosts(data);
-  }, [filters, params]);
+  }, [fetch, params]);
 
   // List view data fetcher
   const listParams = useMemo(() => {
@@ -303,7 +311,7 @@ export const CalendarWeekProvider: FC<{
     data: calendarData,
     isLoading: calendarIsLoading,
     mutate: mutateCalendar,
-  } = useSWR(filters.display !== 'list' ? `/posts-${params}` : null, loadData, {
+  } = useSWR(!pagedList ? `/posts-${params}` : null, loadData, {
     refreshInterval: (latestData) => getPublicationRefreshInterval(latestData),
     refreshWhenOffline: false,
     refreshWhenHidden: false,
@@ -317,7 +325,7 @@ export const CalendarWeekProvider: FC<{
     isLoading: listIsLoading,
     mutate: mutateList,
   } = useSWR(
-    filters.display === 'list' ? `/posts-list-${listParams}` : null,
+    pagedList ? `/posts-list-${listParams}` : null,
     loadListData,
     {
       refreshInterval: (latestData) =>
@@ -361,26 +369,44 @@ export const CalendarWeekProvider: FC<{
       display: 'week' | 'month' | 'day' | 'list';
       customer: string | null;
     }) => {
-      setDisplaySaved(newFilters.display);
+      setDisplaySaved(newFilters.display === 'day' ? dayOrigin : newFilters.display);
       setFilters(newFilters);
       setSelected(null);
-      setInternalData([]);
 
       // Reset page when switching to list view
       if (newFilters.display === 'list') {
         setListPage(0);
+      } else {
+        setLastView(newFilters.display);
+        if (newFilters.display !== 'day') setDayOrigin(newFilters.display);
       }
 
       const path = [
         `startDate=${newFilters.startDate}`,
         `endDate=${newFilters.endDate}`,
         `display=${newFilters.display}`,
+        newFilters.display === 'list' && `view=${lastView}`,
+        (newFilters.display === 'day' || newFilters.display === 'list') &&
+          `from=${dayOrigin}`,
         newFilters.customer ? `customer=${newFilters.customer}` : ``,
       ].filter((f) => f);
       window.history.replaceState(null, '', `/launches?${path.join('&')}`);
     },
-    []
+    [dayOrigin, lastView, setDisplaySaved]
   );
+
+  const resumeCalendar = () =>
+    setFiltersWrapper({
+      ...getDateRange(lastView, filters.startDate),
+      display: lastView,
+      customer: filters.customer,
+    });
+  const openDay = (date: dayjs.Dayjs) =>
+    setFiltersWrapper({
+      ...getDateRange('day', date.format('YYYY-MM-DD')),
+      display: 'day',
+      customer: filters.customer,
+    });
 
   const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -402,11 +428,11 @@ export const CalendarWeekProvider: FC<{
 
   // List view data
   const listPosts = useMemo(
-    () => filterPosts(listData?.posts || []),
-    [listData?.posts, filterPosts]
+    () => filterPosts(thisWeek ? posts : listData?.posts || []),
+    [thisWeek, posts, listData?.posts, filterPosts]
   );
   const listTotal = listData?.total || 0;
-  const listTotalPages = Math.ceil(listTotal / 100);
+  const listTotalPages = thisWeek ? 1 : Math.ceil(listTotal / 100);
 
   const changeDate = useCallback(
     (id: string, date: dayjs.Dayjs) => {
@@ -442,10 +468,8 @@ export const CalendarWeekProvider: FC<{
   }, [mutateCalendar, mutateList, mutateGlobal]);
 
   // Determine loading state based on current view
-  const loading = filters.display === 'list' ? listIsLoading : calendarIsLoading;
+  const loading = pagedList ? listIsLoading : calendarIsLoading;
 
-  // one clock for every calendar cell, instead of a timer per cell
-  const currentHour = useNow('hour');
 
   // every calendar cell looks for its posts in the whole list, so the dates
   // are parsed once here instead of in each cell
@@ -472,6 +496,9 @@ export const CalendarWeekProvider: FC<{
         postDates,
         loading,
         integrations,
+        dayOrigin,
+        resumeCalendar,
+        openDay,
         setFilters: setFiltersWrapper,
         changeDate,
         comments,

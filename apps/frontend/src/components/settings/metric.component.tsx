@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import { SettingsPicker } from '../design/settings-picker';
+import React, { useState } from 'react';
 import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
 import timezones from 'timezones-list';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
@@ -14,7 +15,6 @@ import {
 import {
   SettingsRow,
   SettingsSection,
-  SettingsSelect,
 } from '@post0/frontend/components/design/primitives';
 // 'US' and 'GLOBAL' are the values already saved in localStorage
 const dateMetrics = [
@@ -32,68 +32,57 @@ const MetricComponent = () => {
   const user = useUser();
   const [currentMetric, setCurrentMetric] = useState(isUSCitizen());
   const [timezone, setTimezone] = useState(user?.timezoneName || '');
-  const changeMetric = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = event.target.value;
+  const [saving, setSaving] = useState(false);
+  const changeMetric = (value: string) => {
     setCurrentMetric(value === 'US');
     localStorage.setItem('isUS', value);
   };
 
-  const changeTimezone = useCallback(
-    async (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const value = event.target.value;
-      setTimezone(value);
+  async function changeTimezone(value: string) {
+    if (saving) return;
+    setSaving(true);
+    setTimezone(value);
+    try {
       const response = await fetch('/user/timezone', {
         method: 'POST',
         body: JSON.stringify({ timezoneName: value || null }),
       });
-
-      if (response.status !== 200 && response.status !== 201) {
-        setTimezone(user?.timezoneName || '');
-        toaster.show(
-          t('could_not_save_timezone', 'Could not save the timezone'),
-          'warning'
-        );
-        return;
-      }
-
-      // everything on screen was rendered in the previous timezone
+      if (!response.ok) throw new Error();
       window.location.reload();
-    },
-    []
-  );
+    } catch {
+      setSaving(false);
+      setTimezone(timezone);
+      toaster.show(t('could_not_save_timezone', 'Could not save the timezone'), 'warning');
+    }
+  }
   return (
     <SettingsSection title={t('date_and_time', 'Date and time')}>
       <SettingsRow label={t('time_format', 'Time format')} stack>
-        <SettingsSelect
-          label={t('time_format', 'Time format')}
-          onChange={changeMetric}
-          value={currentMetric ? 'US' : 'GLOBAL'}
-        >
-          {dateMetrics.map((metric) => (
-            <option key={metric.value} value={metric.value}>
+        <div role="group" aria-label={t('time_format', 'Time format')}
+          className="grid grid-cols-2 w-[280px] mobile:w-full rounded-[12px] p-[3px] bg-post0-fill">
+          {dateMetrics.map(metric => (
+            <button type="button" key={metric.value}
+              aria-pressed={metric.value === (currentMetric ? 'US' : 'GLOBAL')}
+              onClick={() => changeMetric(metric.value)}
+              className="rounded-[9px] py-[7px] px-[3px] text-[13px] mobile:min-h-[44px] text-post0-muted aria-pressed:bg-white aria-pressed:shadow-sm aria-pressed:text-post0-ink aria-pressed:font-[600] focus-visible:ring-2 focus-visible:ring-post0-ink">
               {t(metric.labelKey, metric.label)}
-            </option>
+            </button>
           ))}
-        </SettingsSelect>
+        </div>
       </SettingsRow>
       <SettingsRow label={t('timezone', 'Timezone')} stack>
-        <SettingsSelect
+        <SettingsPicker
           label={t('timezone', 'Timezone')}
           onChange={changeTimezone}
           value={timezone}
-        >
-          <option value="">
-            {t('automatic_timezone', 'Automatic ({{timezone}})', {
-              timezone: browserTimezone(),
-              interpolation: { escapeValue: false },
-            })}
-          </option>
-          {timezoneOptions.map((zone) => (
-            <option key={zone.tzCode} value={zone.tzCode}>
-              {zone.label}
-            </option>
-          ))}
-        </SettingsSelect>
+          disabled={saving}
+          options={[
+            { value: '', label: t('automatic_timezone', 'Automatic ({{timezone}})', {
+              timezone: browserTimezone(), interpolation: { escapeValue: false },
+            }) },
+            ...timezoneOptions.map(zone => ({ value: zone.tzCode, label: zone.label })),
+          ]}
+        />
       </SettingsRow>
     </SettingsSection>
   );

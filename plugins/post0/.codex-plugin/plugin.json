@@ -1,14 +1,15 @@
 {
   "interface": {
     "displayName": "Post0",
-    "shortDescription": "Publish social video posts",
-    "longDescription": "Connect Post0 to list your approved social channels, inspect each channel's current publishing requirements, and create a video draft, scheduled post, or immediate post on Instagram, TikTok, or YouTube. Post0 only acts on channels connected to your account.",
+    "shortDescription": "Schedule social posts",
+    "longDescription": "See which channels are connected and check their publishing requirements. Draft, schedule, or publish photos and videos where supported. Available channels depend on your setup and can include Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest.",
     "developerName": "Post0",
     "category": "Productivity",
     "capabilities": [
       "List connected channels",
       "Inspect channel requirements",
-      "Create video posts"
+      "Create video and photo posts",
+      "Create image and video Pins"
     ],
     "websiteURL": "https://post0.ai",
     "supportURL": "https://post0.ai/contact",
@@ -34,7 +35,7 @@
           "positive": [
             {
               "description": "List connected Post0 channels",
-              "prompt": "Which Instagram, TikTok, and YouTube channels do I have connected in Post0?",
+              "prompt": "Which channels do I have connected in Post0?",
               "tools_triggered": "listPost0Channels",
               "expected_behavior": "Lists only the connected Post0 channels with their platform, name, id, and disabled state."
             },
@@ -80,13 +81,13 @@
         }
       },
       "publication": {
-        "release_notes": "Add authenticated Post0 account identity for ChatGPT connections and use the canonical web and iOS app icon throughout ChatGPT."
+        "release_notes": "Show all supported platforms, describe photo posts and Pinterest Pins, and update the Post0 icon."
       }
     }
   },
   "name": "post0",
-  "version": "1.0.1",
-  "description": "Publish video to your connected Instagram, TikTok, and YouTube channels with Post0.",
+  "version": "1.1.0",
+  "description": "Draft, schedule, and publish photos and videos to connected social channels with Post0.",
   "author": {
     "name": "Post0",
     "email": "support@post0.ai",
@@ -95,9 +96,15 @@
   "keywords": [
     "social media",
     "video",
+    "photo",
     "Instagram",
     "TikTok",
-    "YouTube"
+    "YouTube",
+    "Facebook",
+    "Threads",
+    "LinkedIn",
+    "X",
+    "Pinterest"
   ],
   "homepage": "https://post0.ai",
   "repository": "https://github.com/KittichoteKamalapirat/post0",

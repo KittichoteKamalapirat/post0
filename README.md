@@ -32,7 +32,7 @@ Post0 is an open-source publishing tool for solo creators. Choose a short video 
 
 <table>
   <tr>
-    <td width="50%" valign="top"><strong>One upload, every channel</strong><br>Send one video to TikTok, Instagram Reels and YouTube Shorts.</td>
+    <td width="50%" valign="top"><strong>One upload, every channel</strong><br>Publish to multiple connected accounts with one upload.</td>
     <td width="50%" valign="top"><strong>Review before it goes out</strong><br>Captions, privacy and platform options stay visible per channel.</td>
   </tr>
   <tr>
@@ -55,6 +55,8 @@ Post0 is an open-source publishing tool for solo creators. Choose a short video 
 </p>
 
 <br>
+
+The web app, iPhone app and MCP support TikTok, Instagram, YouTube, Facebook Pages, Threads, LinkedIn, X and Pinterest. Post0 has Pinterest Standard access. Configure `PINTEREST_CLIENT_ID`, `PINTEREST_CLIENT_SECRET` and the OAuth callback `${FRONTEND_URL}/integrations/social/pinterest`. Pinterest defaults to production when configured. Set `PINTEREST_ENABLED=false` to disable new connections or `PINTEREST_API_ENV=sandbox` for sandbox testing.
 
 ## Run it yourself
 

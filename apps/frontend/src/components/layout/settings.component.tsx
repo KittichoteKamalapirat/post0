@@ -19,8 +19,9 @@ import { useSWRConfig } from 'swr';
 import clsx from 'clsx';
 import { TeamsComponent } from '@post0/frontend/components/settings/teams.component';
 import { useUser } from '@post0/frontend/components/layout/user.context';
-import { ListRow } from '@post0/frontend/components/design/primitives';
-import { useSearchParams } from 'next/navigation';
+import { SettingsNavigation } from '../settings/settings-navigation';
+import { WorkspaceName } from '../settings/workspace-name';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { PublicComponent } from '@post0/frontend/components/public-api/public.component';
 import Link from 'next/link';
@@ -29,7 +30,7 @@ import { Sets } from '@post0/frontend/components/sets/sets';
 import { SignaturesComponent } from '@post0/frontend/components/settings/signatures.component';
 import { Autopost } from '@post0/frontend/components/autopost/autopost';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { GlobalSettings } from '@post0/frontend/components/settings/global.settings';
+import ShortlinkPreferenceComponent from '../settings/shortlink-preference.component';
 import { AppsComponent } from '@post0/frontend/components/settings/apps.component';
 import { ThirdPartyComponent } from '@post0/frontend/components/third-parties/third-party.component';
 import { Plugs } from '@post0/frontend/components/plugs/plugs';
@@ -94,10 +95,10 @@ export const SettingsPopup: FC<{
     });
     // Populate tabs based on user permissions
     if (user?.tier?.public_api && isGeneral && outsideOnboarding) {
-      arr.push({ tab: 'agents', label: t('agents_dev', 'Agents / Dev') });
+      arr.push({ tab: 'agents', label: t('agents_api', 'Agents & API') });
     }
     if (user?.tier?.team_members && isGeneral && user?.role !== 'USER') {
-      arr.push({ tab: 'teams', label: t('teams', 'Teams') });
+      arr.push({ tab: 'teams', label: t('team_members_settings', 'Team members') });
     }
     if (user?.tier?.webhooks) {
       arr.push({ tab: 'webhooks', label: t('webhooks_1', 'Webhooks') });
@@ -115,18 +116,25 @@ export const SettingsPopup: FC<{
     arr.push({ tab: 'plugs', label: t('plugs', 'Plugs') });
     arr.push({ tab: 'apps', label: t('apps', 'Apps') });
     if (post0RevenueCatKey) {
-      arr.push({ tab: 'plan', label: t('plan', 'Plan') });
+      arr.push({ tab: 'plan', label: t('billing_and_plans', 'Billing & plans') });
     }
 
     return arr;
   }, [user, isGeneral, outsideOnboarding, post0RevenueCatKey, t]);
 
-  const [tab, setTab] = useState(() => {
-    const requested = url.get('tab');
-    return list.some((p) => p.tab === requested)
-      ? requested!
-      : 'global_settings';
-  });
+  const [localTab, setLocalTab] = useState('global_settings');
+  const inPage = usePathname().endsWith('/settings') && !getRef;
+  const requested = inPage ? url.get('tab') : localTab;
+  const tab = list.find(item => item.tab === requested)?.tab ?? 'global_settings';
+  const select = (key: string) => {
+    if (!inPage) {
+      setLocalTab(key);
+      return;
+    }
+    const next = new URL(window.location.href);
+    next.searchParams.set('tab', key);
+    window.history.pushState(null, '', next);
+  };
 
   useEffect(() => {
     loadProfile();
@@ -135,37 +143,9 @@ export const SettingsPopup: FC<{
   return (
     <>
       <div className="flex-1 min-w-0 flex gap-[32px] pt-[4px] pb-[40px] mobile:flex-col mobile:gap-[20px]">
-        {/* desktop: a quiet list beside the content, like the app sidebar */}
-        <nav className="w-[200px] shrink-0 flex flex-col gap-[2px] mobile:hidden">
-          {list.map(({ tab: tabKey, label }) => (
-            <ListRow
-              key={tabKey}
-              label={label}
-              active={tabKey === tab}
-              onClick={() => setTab(tabKey)}
-            />
-          ))}
-        </nav>
-        {/* phones: one row of chips that scrolls sideways, never wraps */}
-        <nav className="hidden mobile:flex gap-[6px] -mx-[12px] px-[12px] overflow-x-auto scrollbar-none">
-          {list.map(({ tab: tabKey, label }) => (
-            <button
-              key={tabKey}
-              type="button"
-              aria-pressed={tabKey === tab}
-              onClick={() => setTab(tabKey)}
-              className={clsx(
-                'shrink-0 h-[34px] px-[14px] rounded-full whitespace-nowrap text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink',
-                tabKey === tab
-                  ? 'bg-post0-ink text-white font-[600]'
-                  : 'bg-white border border-post0-line text-post0-ink'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        <SettingsNavigation list={list} tab={tab} select={select} />
         <div className="flex-1 min-w-0 max-w-[720px]">
+          {tab === 'global_settings' && <WorkspaceName key={user?.orgId} />}
           <FormProvider {...form}>
             <form onSubmit={form.handleSubmit(submit)}>
               {!!getRef && (
@@ -179,7 +159,7 @@ export const SettingsPopup: FC<{
               >
                 {tab === 'global_settings' && (
                   <div>
-                    <GlobalSettings />
+                    <ShortlinkPreferenceComponent />
                   </div>
                 )}
                 {tab === 'teams' &&

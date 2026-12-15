@@ -15,6 +15,23 @@ enum NativeAuthenticationError: Error {
     case missingGooglePresenter
     case missingGoogleIdentityToken
     case rejected
+    case emailSignInRejected(String)
+}
+
+enum EmailSignInMessage {
+    /// Turns the backend's `/auth/login` 400 body into text for the sign-in form.
+    static func forRejection(statusCode: Int, body: Data) -> String {
+        if statusCode == 429 { return "Too many attempts. Wait a few minutes and try again." }
+        let text = String(decoding: body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        switch text {
+        case "Invalid user name or password": return "Wrong email or password."
+        case "User is not activated": return "Check your inbox and activate your account first."
+        default:
+            // Validation failures come back as JSON; anything else is a plain message.
+            if text.isEmpty || text.hasPrefix("{") { return "Enter a valid email and password." }
+            return text
+        }
+    }
 }
 
 struct AppleSignInNonce: Equatable {
@@ -81,6 +98,25 @@ final class NativeAuthenticator {
                 error.code == GIDSignInError.canceled.rawValue {
             return false
         }
+    }
+
+    func signInWithEmail(email: String, password: String) async throws {
+        struct Body: Encodable {
+            let email: String
+            let password: String
+            let provider = "LOCAL"
+        }
+        var request = URLRequest(url: session.configuration.apiURL(path: "auth/login"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(Body(email: email, password: password))
+        let (data, response) = try await session.send(request)
+        guard response.statusCode == 200 || response.statusCode == 201 else {
+            throw NativeAuthenticationError.emailSignInRejected(
+                EmailSignInMessage.forRejection(statusCode: response.statusCode, body: data)
+            )
+        }
+        try await session.restore()
     }
 
     func handleGoogleCallback(_ url: URL) -> Bool {

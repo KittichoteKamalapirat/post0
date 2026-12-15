@@ -9,7 +9,7 @@ Before November 2026 the boot ran `prisma db push --accept-data-loss`. That comp
 1. Edit `schema.prisma`.
 2. With `DATABASE_URL` pointing at a local Postgres (for example `docker-compose.dev.yaml`), run `pnpm run prisma-migrate-create --name <short_change_name>`. Prisma writes `migrations/<timestamp>_<name>/migration.sql` without applying it.
 3. Read the SQL. Prisma writes a `DROP` or a `NOT NULL` column without a default whenever the schema says so, and that runs against every existing row in prod. Edit it by hand if it needs a backfill or a safer order.
-4. Commit `schema.prisma` and the migration folder together. The `migrations` job in `.github/workflows/build.yml` fails when the migrations do not produce exactly `schema.prisma`.
+4. Commit `schema.prisma` and the migration folder together. The `migrations` job in `.github/workflows/migrations.yml` fails when the migrations do not produce exactly `schema.prisma`.
 
 Give it a timestamp later than every migration already on `develop` (rename the folder after a rebase if needed): `migrate deploy` runs them in name order. The next deploy applies it. Never edit a migration that is already on `develop` or `main`: databases that ran it will not run it again, so add a new one.
 

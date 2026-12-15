@@ -31,7 +31,7 @@ export default async function AuthLayout({
       <AttributionComponent />
       <div className="min-h-screen w-screen flex bg-post0-canvas text-post0-ink mobile:flex-col">
         <section className="flex-1 min-w-0 flex flex-col px-[48px] py-[36px] mobile:px-[20px] mobile:py-[24px] mobile:flex-none">
-          <Brand name={CUSTOMER_BRAND_NAME} />
+          <Link href="/" className="block w-fit"><Brand name={CUSTOMER_BRAND_NAME} /></Link>
           {/* The pitch and the sample week sit centred in the panel on
               desktop. Phones keep just the logo, so the form's own heading
               is the only headline. */}

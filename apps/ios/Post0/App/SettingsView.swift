@@ -112,7 +112,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 18) {
                     if isAuthenticated {
                         if profileFailed {
                             VStack(alignment: .leading) {
@@ -141,8 +141,12 @@ struct SettingsView: View {
                     }
                     if accountState == .guest, !accounts.isEmpty { channels }
                     help
-                    if isAuthenticated { signOutButton }
-                    if isAuthenticated || accountState == .guest { deleteButton }
+                    if isAuthenticated || accountState == .guest {
+                        VStack(spacing: 0) {
+                            if isAuthenticated { signOutButton }
+                            deleteButton
+                        }
+                    }
                     Text("Post0 \(version) (\(build))")
                         .font(.footnote)
                         .foregroundStyle(Post0Design.muted)
@@ -200,12 +204,12 @@ struct SettingsView: View {
         return VStack(alignment: .leading, spacing: 2) {
             if current.choices.isEmpty {
                 Text(current.workspace)
-                    .font(.title.bold()).tracking(-0.8)
+                    .font(.title2.bold()).tracking(-0.4)
                     .accessibilityIdentifier("settingsWorkspace")
             } else {
                 Button { choosingWorkspace = true } label: {
                     HStack(spacing: 8) {
-                        Text(current.workspace).font(.title.bold()).tracking(-0.8)
+                        Text(current.workspace).font(.title2.bold()).tracking(-0.4)
                             .multilineTextAlignment(.leading)
                         if switching { ProgressView() }
                         else { Image(systemName: "chevron.down").font(.subheadline.bold()) }
@@ -276,26 +280,44 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder private var subscription: some View {
-        if plan == .stripe {
-            subscriptionLabel
-        } else if plan == .apple {
-            Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
-                subscriptionLabel
-            }
-            .accessibilityIdentifier("settingsManageProButton")
-        } else {
-            Button { finish(.plans) } label: { subscriptionLabel }
-                .accessibilityIdentifier("settingsProButton")
-        }
-    }
+    @State private var showingUsage = false
 
-    private var planDetail: String {
-        switch plan {
-        case .apple: "Manage App Store subscription"
-        case .stripe: "Included with this workspace"
-        case .free: "View Pro plans or restore"
-        case .unavailable: "Check subscription status"
+    private var subscription: some View {
+        HStack(spacing: 0) {
+            switch plan {
+            case .stripe:
+                subscriptionLabel
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Included with this workspace")
+            case .apple:
+                Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
+                    subscriptionLabel
+                }
+                .accessibilityHint("Manage App Store subscription")
+                .accessibilityIdentifier("settingsManageProButton")
+            case .free, .unavailable:
+                Button { finish(.plans) } label: { subscriptionLabel }
+                    .accessibilityHint("View Pro plans or restore purchases")
+                    .accessibilityIdentifier("settingsProButton")
+            }
+            if plan == .free, let currentUsage {
+                usageButton(currentUsage)
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, currentUsage == nil ? 14 : 4)
+        .padding(.vertical, 4)
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        .task(id: (ownerScope ?? "") + plan.rawValue) {
+            showingUsage = false
+            usage = nil
+            guard plan == .free, !fixture, let ownerScope else { return }
+            let request = URLRequest(url: session.configuration.apiURL(path: "post0/video-batches/usage"),
+                                     cachePolicy: .reloadIgnoringLocalCacheData)
+            guard let (data, response) = try? await session.send(request), response.statusCode == 200,
+                  let result = try? JSONDecoder().decode(VideoUsage.self, from: data),
+                  ownerScope.hasSuffix("|" + result.orgId), !Task.isCancelled else { return }
+            usage = result
         }
     }
 
@@ -314,44 +336,77 @@ struct SettingsView: View {
 
     @State private var usage: VideoUsage?
 
+    private var currentUsage: VideoUsage? {
+        guard plan == .free else { return nil }
+        if fixture { return VideoUsage(orgId: "personal", used: 2, limit: 5, resetsAt: "") }
+        guard let usage, usage.limit > 0, usage.used >= 0,
+              ownerScope?.hasSuffix("|" + usage.orgId) == true else { return nil }
+        return usage
+    }
+
     private var subscriptionLabel: some View {
-        HStack(spacing: 12) {
-            SeagullMascot(pose: .flying, size: 52)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(plan.isPro ? "Post0 Pro" : plan == .free ? "Free plan" : "Workspace plan").font(.headline)
-                if plan == .free, let usage, ownerScope?.hasSuffix("|" + usage.orgId) == true {
-                    Text(usage.detail).font(.subheadline).multilineTextAlignment(.leading)
-                }
-                Text(planDetail)
-                    .font(.subheadline)
-                    .foregroundStyle(Post0Design.muted)
-                    .multilineTextAlignment(.leading)
+        HStack(spacing: 10) {
+            Image(systemName: "creditcard").accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { planTitle }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 4) { planTitle }
             }
-            Spacer(minLength: 0)
-            if plan != .stripe {
+            Spacer(minLength: 4)
+            if plan != .stripe && currentUsage == nil {
                 Image(systemName: plan == .apple ? "arrow.up.right" : "chevron.right")
-                    .font(.footnote.bold())
+                    .font(.caption.weight(.semibold)).foregroundStyle(Post0Design.muted)
+                    .accessibilityHidden(true)
             }
         }
-        .task(id: (ownerScope ?? "") + plan.rawValue) {
-            usage = nil
-            guard plan == .free, !fixture, let ownerScope else { return }
-            let request = URLRequest(url: session.configuration.apiURL(path: "post0/video-batches/usage"),
-                                     cachePolicy: .reloadIgnoringLocalCacheData)
-            guard let (data, response) = try? await session.send(request), response.statusCode == 200,
-                  let result = try? JSONDecoder().decode(VideoUsage.self, from: data),
-                  ownerScope.hasSuffix("|" + result.orgId), !Task.isCancelled else { return }
-            usage = result
+        .frame(minHeight: Post0Design.touchTarget)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var planTitle: some View {
+        Text(plan == .unavailable ? "Check subscription" : "Billing")
+            .font(.body.weight(.medium))
+        if plan != .unavailable {
+            Text(plan.isPro ? "Pro" : "Free")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(plan.isPro ? Post0Design.success.opacity(0.16) : Post0Design.quietFill, in: Capsule())
         }
-        .padding(14)
-        .background(Post0Design.quietFill, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func usageButton(_ value: VideoUsage) -> some View {
+        Button { showingUsage.toggle() } label: {
+            ZStack {
+                Circle().stroke(Post0Design.border, lineWidth: 3)
+                Circle().trim(from: 0, to: min(1, CGFloat(value.used) / CGFloat(value.limit)))
+                    .stroke(value.used >= value.limit ? Post0Design.attention : Post0Design.ink, lineWidth: 3)
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 18, height: 18)
+            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Monthly video usage")
+        .accessibilityValue(value.detail)
+        .accessibilityIdentifier("settingsUsageButton")
+        .popover(isPresented: $showingUsage) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Videos this month").font(.caption).foregroundStyle(Post0Design.muted)
+                Text(value.detail).font(.subheadline.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settingsUsageDetail")
+            }
+            .padding(16)
+            .frame(maxWidth: 270, alignment: .leading)
+            .presentationCompactAdaptation(.popover)
+        }
     }
 
     private var channels: some View {
         let providers = Provider.allCases.filter { provider in accounts.contains { $0.provider == provider } }
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Channels").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Text("Channels").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { choosingChannel = true } label: {
                     Label("Add channel", systemImage: "plus")
@@ -371,8 +426,8 @@ struct SettingsView: View {
                                 ChannelIcon(asset: "Source\(provider.displayName)", size: 32)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(provider.displayName).font(.body.weight(.semibold))
-                                    Text(linked.map(\.displayName).joined(separator: " · "))
+                                    Text(provider.displayName).font(.body.weight(.medium))
+                                    Text(linked.count == 1 ? linked[0].displayName : "\(linked.count) accounts")
                                         .font(.subheadline).foregroundStyle(Post0Design.muted)
                                 }
                                 Spacer(minLength: 4)
@@ -387,14 +442,14 @@ struct SettingsView: View {
                                 }
                             }
                             .multilineTextAlignment(.leading)
-                            .padding(.vertical, 11)
+                            .padding(.vertical, 9)
                             .contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("settingsChannel.\(provider.rawValue)")
                     }
                 }
                 .padding(.horizontal, 16)
-                .background(.white, in: RoundedRectangle(cornerRadius: 20))
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
             }
         }
         .sheet(isPresented: Binding(get: { managing != nil }, set: { if !$0 { managing = nil } }), onDismiss: {
@@ -597,7 +652,7 @@ struct SettingsView: View {
 
     private var help: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Help and legal").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            Text("Help and legal").font(.headline).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 Link(destination: AppConfiguration.supportURL) {
                     row("Contact support", icon: "envelope")
@@ -620,7 +675,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("termsOfServiceLink")
             }
             .padding(.horizontal, 16)
-            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
         }
     }
 
@@ -632,15 +687,16 @@ struct SettingsView: View {
             Image(systemName: external ? "arrow.up.right" : "chevron.right")
                 .font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
         }
-        .padding(.vertical, 15)
+        .padding(.vertical, 10)
+        .frame(minHeight: Post0Design.touchTarget)
         .contentShape(Rectangle())
     }
 
     private var signOutButton: some View {
         Button(role: .destructive) { confirmSignOut = true } label: {
-            Label(isSigningOut ? "Signing out…" : "Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Post0Design.failure)
+            Text(isSigningOut ? "Signing out…" : "Sign out")
+                .font(.body.weight(.medium))
+                .foregroundStyle(Post0Design.ink)
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
         .accessibilityIdentifier("signOutButton")

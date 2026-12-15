@@ -10,6 +10,10 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { canRefresh, refreshInfo } from '../channel-refresh';
+import { Link2, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { useSWRConfig } from 'swr';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { createPortal } from 'react-dom';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
@@ -37,6 +41,7 @@ import { Button } from '@post0/react/form/button';
 
 const RenameChannelModal: FC<{
   name: string;
+  hint?: boolean;
   id: string;
   close: () => void;
   onSave: () => void;
@@ -44,17 +49,23 @@ const RenameChannelModal: FC<{
   const t = useT();
   const { close, name, id, onSave } = props;
   const fetch = useFetch();
-  const [channelName, setChannelName] = useState<string>(name);
+  const [channelName, setChannelName] = useState<string>(props.hint ? '' : name);
+  const toast = useToaster();
   const save = useCallback(async () => {
-    await fetch(`/integrations/${id}/custom-name`, {
+    const response = await fetch(`/integrations/${id}/custom-name`, {
       method: 'PUT',
-      body: JSON.stringify({ name: channelName }),
-    });
+      body: JSON.stringify({ name: channelName.trim() }),
+    }).catch(() => null);
+    if (!response?.ok) {
+      toast.show('Could not rename channel.', 'warning');
+      return;
+    }
     onSave();
     close();
   }, [channelName, id]);
   return (
     <div>
+      {props.hint && <p className="mb-3 text-sm text-post0-muted">Pinterest supplied only a username. Choose a name for Post0. Refreshing will keep it.</p>}
       <Input
         name="name"
         disableForm={true}
@@ -70,6 +81,8 @@ const RenameChannelModal: FC<{
 };
 
 export const Menu: FC<{
+  compact?: boolean;
+  onDialog?: () => void;
   canEnable: boolean;
   canDisable: boolean;
   canChangeProfilePicture: boolean;
@@ -101,6 +114,8 @@ export const Menu: FC<{
   const { integrations, reloadCalendarView } = useCalendar();
   const toast = useToaster();
   const modal = useModals();
+  const { mutate: revalidate } = useSWRConfig();
+  const [refreshing, setRefreshing] = useState(false);
   const [show, setShow] = useState<false | { x: number; y: number }>(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -115,14 +130,23 @@ export const Menu: FC<{
       }
       setShow(false);
     };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShow(false);
+        ref.current?.querySelector('button')?.focus();
+      }
+    };
+    if (props.compact) menuRef.current?.querySelector('button')?.focus({ preventScroll: true });
+    document.addEventListener('keydown', escape);
     document.addEventListener('mousedown', close);
     document.addEventListener('touchstart', close);
     return () => {
+      document.removeEventListener('keydown', escape);
       document.removeEventListener('mousedown', close);
       document.removeEventListener('touchstart', close);
     };
   }, [show]);
-  const showRef = useRef(undefined);
+
 
   // Adjust menu position if it would overflow viewport
   useLayoutEffect(() => {
@@ -159,12 +183,11 @@ export const Menu: FC<{
   const changeShow: MouseEventHandler<HTMLButtonElement> = useCallback(
     (e) => {
       e.stopPropagation();
-      // @ts-ignore
-      const boundBox = showRef?.current?.getBoundingClientRect();
+      const boundBox = e.currentTarget.getBoundingClientRect();
       setShow(
         show
           ? false
-          : { x: boundBox?.left, y: boundBox?.top + boundBox?.height }
+          : { x: boundBox.right, y: boundBox.top }
       );
     },
     [show]
@@ -196,12 +219,13 @@ export const Menu: FC<{
     onChange(false);
   }, [t]);
   const deleteChannel = useCallback(async () => {
+    props.onDialog?.();
     setShow(false);
     if (
       !(await deleteDialog(
         t(
           'delete_channel_dialog_text',
-          'This disconnects the channel from Post0. You can connect it again later.'
+          'This disconnects the channel and removes its drafts, scheduled posts and post history from Post0. Published posts stay online.'
         ),
         t('delete_channel_title', 'Delete channel'),
         t('delete_channel_dialog_title', 'Delete this channel?'),
@@ -222,6 +246,10 @@ export const Menu: FC<{
         t('delete_posts_before_channel', 'You have to delete all the posts associated with this channel before deleting it'),
         'warning'
       );
+      return;
+    }
+    if (!deleteIntegration.ok) {
+      toast.show('Could not remove the channel.', 'warning');
       return;
     }
     // Clean up extension refresh token if applicable
@@ -392,7 +420,8 @@ export const Menu: FC<{
     });
     setShow(false);
   }, [integrations, t]);
-  const renameChannel = useCallback(() => {
+  const renameChannel = useCallback((hint = false) => {
+    props.onDialog?.();
     const findIntegration = integrations.find(
       (integration) => integration.id === id
     );
@@ -400,6 +429,7 @@ export const Menu: FC<{
       title: t('rename_channel', 'Rename channel'),
       children: (close) => (
         <RenameChannelModal
+          hint={hint || findIntegration?.needsDisplayName}
           name={findIntegration?.name || ''}
           id={id}
           close={close}
@@ -421,26 +451,27 @@ export const Menu: FC<{
     toast.show(t('channel_name_reset', 'Channel name reset'), 'success');
     setShow(false);
   }, [id, t]);
-  const refreshInformation = useCallback(async () => {
+  const refreshInformation = async () => {
     setShow(false);
-    const { refreshed } = await (
-      await fetch(`/integrations/${id}/refresh-information`, {
-        method: 'POST',
-      })
-    ).json();
-    if (!refreshed) {
-      toast.show(
-        t(
-          'channel_info_refresh_failed',
-          "Couldn't refresh this channel. Try reconnecting it."
-        ),
-        'warning'
-      );
-      return;
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      if (!(await refreshInfo(fetch, id))) {
+        toast.show(t('channel_info_refresh_failed', "Couldn't refresh this channel. Check the connection."), 'warning');
+        return;
+      }
+      const latest = await revalidate<Integrations[]>('/integrations/list');
+      if (latest?.find((row) => row.id === id)?.needsDisplayName) {
+        renameChannel(true);
+      } else {
+        toast.show(t('channel_info_refreshed', 'Channel info updated'), 'success');
+      }
+    } catch {
+      toast.show('Could not reload the channel.', 'warning');
+    } finally {
+      setRefreshing(false);
     }
-    mutate();
-    toast.show(t('channel_info_refreshed', 'Channel info updated'), 'success');
-  }, [id, t]);
+  };
   const updateCredentials = useCallback(() => {
     modal.openModal({
       title: t('custom_url', 'Custom URL'),
@@ -463,13 +494,14 @@ export const Menu: FC<{
       {/* a real button, with a 40px tap area on phones */}
       <button
         type="button"
-        aria-label={t('channel_options', 'Channel options')}
+        disabled={refreshing}
+        aria-label={t('channel_options', 'Channel options') + ' · ' + findIntegration?.name + ' · ' + findIntegration?.identifier}
         aria-haspopup="menu"
         aria-expanded={!!show}
         onClick={changeShow}
         className="cursor-pointer relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-post0-ink mobile:before:content-[''] mobile:before:absolute mobile:before:-inset-[8px]"
       >
-      <svg
+      {refreshing ? <RefreshCw size={22} className="animate-spin" aria-label="Refreshing channel" /> : <svg
         xmlns="http://www.w3.org/2000/svg"
         width="24"
         height="24"
@@ -481,12 +513,33 @@ export const Menu: FC<{
           d="M13.125 12C13.125 12.2225 13.059 12.44 12.9354 12.625C12.8118 12.81 12.6361 12.9542 12.4305 13.0394C12.225 13.1245 11.9988 13.1468 11.7805 13.1034C11.5623 13.06 11.3618 12.9528 11.2045 12.7955C11.0472 12.6382 10.94 12.4377 10.8966 12.2195C10.8532 12.0012 10.8755 11.775 10.9606 11.5695C11.0458 11.3639 11.19 11.1882 11.375 11.0646C11.56 10.941 11.7775 10.875 12 10.875C12.2984 10.875 12.5845 10.9935 12.7955 11.2045C13.0065 11.4155 13.125 11.7016 13.125 12ZM12 6.75C12.2225 6.75 12.44 6.68402 12.625 6.5604C12.81 6.43679 12.9542 6.26109 13.0394 6.05552C13.1245 5.84995 13.1468 5.62375 13.1034 5.40552C13.06 5.1873 12.9528 4.98684 12.7955 4.82951C12.6382 4.67217 12.4377 4.56503 12.2195 4.52162C12.0012 4.47821 11.775 4.50049 11.5695 4.58564C11.3639 4.67078 11.1882 4.81498 11.0646 4.99998C10.941 5.18499 10.875 5.4025 10.875 5.625C10.875 5.92337 10.9935 6.20952 11.2045 6.4205C11.4155 6.63147 11.7016 6.75 12 6.75ZM12 17.25C11.7775 17.25 11.56 17.316 11.375 17.4396C11.19 17.5632 11.0458 17.7389 10.9606 17.9445C10.8755 18.15 10.8532 18.3762 10.8966 18.5945C10.94 18.8127 11.0472 19.0132 11.2045 19.1705C11.3618 19.3278 11.5623 19.435 11.7805 19.4784C11.9988 19.5218 12.225 19.4995 12.4305 19.4144C12.6361 19.3292 12.8118 19.185 12.9354 19C13.059 18.815 13.125 18.5975 13.125 18.375C13.125 18.0766 13.0065 17.7905 12.7955 17.5795C12.5845 17.3685 12.2984 17.25 12 17.25Z"
           fill="currentColor"
         />
-      </svg>
+      </svg>}
       </button>
-      <div>
-        <div ref={showRef} />
-      </div>
-      {show && createPortal(
+      {show && props.compact && findIntegration && createPortal(
+        <>
+          <div className="hidden mobile:block fixed inset-0 bg-black/25 z-[10000]" onClick={() => setShow(false)} />
+          <div ref={menuRef} role="menu" onClick={(e) => e.stopPropagation()}
+            style={{ left: show.x, top: show.y }}
+            className="fixed z-[10001] w-[278px] bg-white text-post0-ink p-2 rounded-2xl shadow-xl border border-post0-line max-h-[90dvh] overflow-auto mobile:!inset-x-3 mobile:!top-auto mobile:bottom-4 mobile:w-auto [&>button]:flex [&>button]:w-full [&>button]:items-center [&>button]:gap-3 [&>button]:p-3 [&>button]:rounded-lg [&>button:hover]:bg-post0-hover text-sm">
+            <div className="flex gap-3 items-center p-2 pb-3 border-b border-post0-hair mb-1">
+              <ImageWithFallback src={findIntegration.picture || '/no-picture.jpg'} fallbackSrc="/no-picture.jpg" alt="" width={36} height={36} className="rounded-full object-cover w-9 h-9"/>
+              <div className="min-w-0">
+                <strong className="block truncate">{findIntegration.name}</strong>
+                <small className="block truncate text-post0-muted">{findIntegration.identifier}{findIntegration.display && ' · @' + findIntegration.display.replace(/^@+/, '')}</small>
+              </div>
+            </div>
+            {canRefresh(findIntegration) && (
+              <button type="button" role="menuitem" onClick={refreshInformation}>
+                <RefreshCw size={17} /><span className="text-start font-semibold">Refresh channel info<small className="block font-normal text-post0-muted">Photo, name and handle</small></span>
+              </button>
+            )}
+            <button type="button" role="menuitem" onClick={() => renameChannel()}><Pencil size={17} />Rename channel</button>
+            <button type="button" role="menuitem" onClick={() => { setShow(false); refreshChannel(findIntegration)(); }}><Link2 size={17} />Reconnect</button>
+            <button type="button" role="menuitem" className="text-red-700" onClick={deleteChannel}><Trash2 size={17} />Remove channel</button>
+          </div>
+        </>, document.body
+      )}
+      {show && !props.compact && createPortal(
         <div
           ref={menuRef}
           onClick={(e) => e.stopPropagation()}
@@ -650,7 +703,7 @@ export const Menu: FC<{
           )}
           <div
             className="flex gap-[12px] items-center py-[8px] px-[10px]"
-            onClick={renameChannel}
+            onClick={() => renameChannel()}
           >
             <div>
               <svg

@@ -10,7 +10,7 @@ Follow the [shared design guide](../../DESIGN.md). [Post0Design.swift](Post0/App
 | Surfaces | `canvas`, `card`, `border`, `quietFill` for neutral icon wells and `selectedFill` for chosen plans |
 | Actions | `actionFill`, `actionText`, `Post0PrimaryButtonStyle` for a native filled capsule |
 | Status | `scheduled`, `attention`, `success`, `failure` paired with readable labels |
-| Provider | `instagram`, `tiktok`, `youtube` for small calendar indicators. Use bundled artwork for logos. |
+| Provider | `instagram`, `tiktok`, `youtube` for small calendar indicators. These are examples. Use bundled artwork for all native providers listed in `Provider`. |
 | Dimensions | `touchTarget` 44 pt, `actionHeight` 52 pt, `pagePadding` 20 pt, `cardRadius` 18 pt, `heroRadius` 24 pt |
 | Welcome | `storyAspect` 9:16 and a six-second delivery cycle. Respect Reduce Motion. |
 

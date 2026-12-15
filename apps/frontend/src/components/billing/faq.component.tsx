@@ -28,9 +28,7 @@ const useFaqList = () => {
       title: t('faq_what_are_channels', 'What are channels?'),
       description: t(
         'faq_post0_allows_you_to_schedule_posts',
-        `${CUSTOMER_BRAND_NAME} allows you to schedule your posts between different channels.
-A channel is a publishing platform where you can schedule your posts.
-For example, you can schedule your posts on X, Facebook, Instagram, TikTok, YouTube, Reddit, Linkedin, Dribbble, Threads and Pinterest.`
+        `A channel is a connected social account, such as a Facebook Page or a YouTube channel. You can connect more than one account on the same platform.`
       ),
     },
     {

@@ -110,7 +110,7 @@ const TOOLS: { name: string; description: string }[] = [
   {
     name: 'listPost0Channels',
     description:
-      'Lists your connected channels, such as TikTok, Instagram, YouTube, Facebook, Threads, LinkedIn, X and Pinterest.',
+      'Lists your connected channels, such as TikTok, Instagram, YouTube, Facebook, Threads, LinkedIn, X and Pinterest where enabled.',
   },
   {
     name: 'inspectPost0Channel',

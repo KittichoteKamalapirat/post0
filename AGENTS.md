@@ -4,17 +4,29 @@ Read `CLAUDE.md` before changing this repository. It contains the project struct
 
 ## Branch and merge workflow
 
-`main` is the default and production branch. This repository has no `develop` branch. When the project owner asks to merge completed work without naming a target, use `main`.
+`main` is the default and production branch. Use `develop` for integration work when requested. When the project owner asks to merge completed work without naming a target, use `main`.
 
-Make changes on a feature branch, verify them, and open a pull request targeting `main`. Merge the pull request after its required checks pass. A push to `main` builds and publishes the production container image, then triggers a Railway redeploy. After merging, verify the deployment as described below.
+Make changes on a feature branch, verify them, and open a pull request targeting the requested branch (default `main`). Merge the pull request after its required checks pass. A push to `main` builds and publishes the production container image, then triggers a Railway redeploy. After merging, verify the deployment as described below.
+
+## Supported platforms
+
+Check `POST0_PLATFORM_IDENTIFIERS` in `libraries/nestjs-libraries/src/integrations/post0-platform.policy.ts` for backend support and `Provider` in `apps/ios/Post0/Domain/Models.swift` for native support.
+
+- Web, MCP and iPhone support Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X and Pinterest.
+- Pinterest requires OAuth credentials. It defaults to production and can be disabled with `PINTEREST_ENABLED=false`.
+- Availability depends on provider configuration. When adding a platform, check the public site, plugin descriptions, MCP tools and native support separately.
 
 ## Platform API approval status
+
+The following record covers confirmed approvals only. Check the developer console before making claims about the other platforms.
 
 As of October 1, 2026, the project owner reports that the production API submissions required by this app are approved for these platforms:
 
 - Meta for Instagram
 - TikTok
 - Google for YouTube
+
+Pinterest Support confirmed Standard API access for Post0 on December 15, 2026 (Bangkok time).
 
 Do not treat platform review as an open blocker for these integrations. Before implementing or testing a flow, confirm that the local environment has the required client identifiers, secrets, redirect URLs, scopes, and platform-specific configuration. Never commit credentials or access tokens.
 

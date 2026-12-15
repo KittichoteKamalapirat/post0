@@ -55,6 +55,44 @@ final class AppModel: ObservableObject {
     private(set) lazy var nativeAuthenticator = NativeAuthenticator(session: session)
 
     @Published private(set) var accounts: [ConnectedAccount] = []
+    @Published private(set) var groupSnapshot: ChannelGroupsSnapshot?
+    @Published var channelFilter: ChannelGroup?
+    @Published private(set) var groupLoadFailed = false
+
+    func refreshGroups() async {
+        do { try await requestGroups(nil) }
+        catch { if groupSnapshot == nil && !Task.isCancelled { groupLoadFailed = true } }
+    }
+
+    func requestGroups(_ update: ChannelGroupsSnapshot?) async throws {
+        guard !isFixture, let scope = sessionScope else { return }
+        let generation = sessionGeneration
+        var request = URLRequest(url: session.configuration.apiURL(path: "integrations/channel-groups"),
+                                 cachePolicy: .reloadIgnoringLocalCacheData)
+        if let update {
+            request.httpMethod = "PUT"
+            request.httpBody = try JSONEncoder().encode(update)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, response) = try await session.send(request)
+        guard isCurrentSession(generation, ownerScope: scope) else { throw SessionError.staleSession }
+        if response.statusCode == 409, update != nil {
+            await refreshGroups()
+            throw SessionError.staleSession
+        }
+        guard response.statusCode == 200 else { throw SessionError.invalidResponse }
+        let result = try JSONDecoder().decode(ChannelGroupsSnapshot.self, from: data)
+        guard scope.split(separator: "|").last.map(String.init) == result.organizationId else {
+            throw SessionError.staleSession
+        }
+        guard result.revision >= (groupSnapshot?.revision ?? 0) else { return }
+        groupLoadFailed = false
+        groupSnapshot = result
+        if let current = channelFilter, !current.id.hasPrefix("account:") {
+            channelFilter = result.groups.first { $0.id == current.id }
+        }
+    }
+
     @Published private(set) var composer: ComposerViewModel?
     @Published private(set) var history: PublicationHistoryState = .idle
     @Published private(set) var authenticatedOwnerRevision = 0
@@ -62,6 +100,17 @@ final class AppModel: ObservableObject {
     @Published private(set) var connectingProvider: Provider?
     @Published var providerFlow: ProviderWebFlow?
     @Published var errorMessage: String?
+    @Published var showsEmailSignIn = false
+    private var opensWebSignInAfterEmail = false
+    @Published var guestWorkspaceToOffer: String?
+
+    static func previousGuestWorkspace(scope: String?, member: BillingIdentity,
+                                       hasChannels: Bool, hasDrafts: Bool, hasPosts: Bool) -> String? {
+        guard hasChannels || hasDrafts || hasPosts, let scope,
+              let guest = SessionState.authenticated.billingIdentity(for: scope),
+              guest.memberID != member.memberID, guest.workspaceID != member.workspaceID else { return nil }
+        return guest.workspaceID
+    }
 
     private lazy var channelOrderStore = ChannelOrderStore(session: session)
     private let publishing: PublishingClient
@@ -313,7 +362,42 @@ final class AppModel: ObservableObject {
 
     func beginSignIn() {
         errorMessage = nil
+        showsEmailSignIn = true
+    }
+
+    /// Opens the web sign-in page, for creating an account or resetting a password.
+    func beginWebSignIn() {
+        errorMessage = nil
+        opensWebSignInAfterEmail = true
+        showsEmailSignIn = false
+    }
+
+    /// The web sheet can only open once the email sheet has finished closing.
+    func emailSignInDismissed() {
+        guard opensWebSignInAfterEmail else { return }
+        opensWebSignInAfterEmail = false
         providerFlow = .signIn
+    }
+
+    /// Returns a message to show in the email form, or nil once signed in.
+    func signInWithEmail(email: String, password: String) async -> String? {
+        guard !isLoading else { return nil }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            try await nativeAuthenticator.signInWithEmail(email: email, password: password)
+            try await refreshAccounts()
+            showsEmailSignIn = false
+            return nil
+        } catch NativeAuthenticationError.emailSignInRejected(let message) {
+            return message
+        } catch {
+            let nsError = error as NSError
+            logger.error(
+                "Email sign-in failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code)"
+            )
+            return "Sign-in could not be completed. Check your connection and try again."
+        }
     }
 
     func continueWithGoogle() async {
@@ -450,6 +534,10 @@ final class AppModel: ObservableObject {
         publishing.clearSessionData()
         pendingPublications.clear()
         billingIdentity = nil
+        guestWorkspaceToOffer = nil
+        groupSnapshot = nil
+        channelFilter = nil
+        groupLoadFailed = false
         sessionScope = nil
         resetDraftSession()
         accounts = []
@@ -678,6 +766,39 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func renameChannel(_ account: ConnectedAccount, name: String) async throws {
+        guard let scope = sessionScope, accounts.contains(account), !isFixture,
+              PublishingWire.validIdentifier(account.id.rawValue) else { throw SessionError.staleSession }
+        let path = "integrations/\(account.id.rawValue)/custom-name"
+        var request = URLRequest(url: session.configuration.apiURL(path: path))
+        request.httpMethod = "PUT"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["name": name.trimmingCharacters(in: .whitespacesAndNewlines)])
+        let (_, response) = try await session.send(request)
+        guard scope == sessionScope, (200...299).contains(response.statusCode) else { throw SessionError.invalidResponse }
+        try await refreshAccounts(expectedScope: scope)
+    }
+
+    // One list reload per batch, including when individual providers fail.
+    func refreshChannelInfo(_ channels: [ConnectedAccount]) async throws -> Int {
+        guard let scope = sessionScope, !isFixture else { throw SessionError.staleSession }
+        struct Result: Decodable { let refreshed: Bool }
+        var count = 0
+        for account in channels where account.canRefreshInfo {
+            try Task.checkCancellation()
+            guard scope == sessionScope, accounts.contains(account),
+                  PublishingWire.validIdentifier(account.id.rawValue) else { throw SessionError.staleSession }
+            let path = "integrations/\(account.id.rawValue)/refresh-information"
+            var request = URLRequest(url: session.configuration.apiURL(path: path))
+            request.httpMethod = "POST"
+            if let (data, response) = try? await session.send(request),
+               (200...299).contains(response.statusCode),
+               (try? JSONDecoder().decode(Result.self, from: data))?.refreshed == true { count += 1 }
+        }
+        try await refreshAccounts(expectedScope: scope)
+        return count
+    }
+
     func setChannelPaused(_ id: AccountID, paused: Bool, scope: String) async throws {
         guard scope == sessionScope, !isLoading, !isWorkingOnDraft, connectingProvider == nil,
               composer?.isPublishing != true, accounts.contains(where: { $0.id == id }) else {
@@ -713,7 +834,15 @@ final class AppModel: ObservableObject {
         // Fetch before discarding the old workspace so a failed switch can roll back.
         let staged = expectedScope == nil ? nil : try await publishing.accounts()
         guard requestedGeneration == sessionGeneration else { throw CancellationError() }
+        let previousGuest = session.state.billingIdentity(for: refreshedScope).flatMap { member in
+            Self.previousGuestWorkspace(scope: guestScope, member: member, hasChannels: !accounts.isEmpty,
+                                        hasDrafts: !drafts.isEmpty, hasPosts: history.snapshot?.rows.isEmpty == false)
+        }
         if sessionScope != refreshedScope {
+            groupSnapshot = nil
+            channelFilter = nil
+            groupLoadFailed = false
+            guestWorkspaceToOffer = previousGuest
             sessionGeneration &+= 1
             authenticatedOwnerRevision &+= 1
             historyRefreshTask?.cancel()
@@ -736,13 +865,14 @@ final class AppModel: ObservableObject {
         else { refreshed = try await publishing.accounts() }
         guard isCurrentSession(generation, ownerScope: refreshedScope) else { throw CancellationError() }
         accounts = refreshed
+        if let filter = channelFilter, filter.id.hasPrefix("account:") {
+            channelFilter = filter.members(in: refreshed).first.map {
+                ChannelGroup(id: filter.id, name: $0.displayName, ids: filter.ids)
+            }
+        } else if let channelFilter, channelFilter.members(in: refreshed).isEmpty { self.channelFilter = nil }
+        Task { await self.refreshGroups() }
         if let member = billingIdentity {
             UserDefaults.standard.set(member.workspaceID, forKey: workspaceKey(member.memberID))
-            if let guestScope,
-               let guest = SessionState.authenticated.billingIdentity(for: guestScope),
-               guest.memberID != member.memberID && guest.workspaceID != member.workspaceID {
-                errorMessage = "Your guest workspace is separate. Open Settings and tap the workspace name to find the channels and posts saved there."
-            }
         }
         Task { await self.reloadDrafts() }
         if let composer {

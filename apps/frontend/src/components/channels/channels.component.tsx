@@ -15,7 +15,8 @@ import {
   AddProviderComponent,
   useAddProvider,
 } from '@post0/frontend/components/launches/add.provider.component';
-import { useRefreshChannel } from '@post0/frontend/components/launches/launches.component';
+import { useRefreshChannel } from '../launches/channel-actions';
+import { RefreshChannels } from '../launches/channel-refresh';
 import { Menu } from '@post0/frontend/components/launches/menu/menu';
 import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
 import {
@@ -246,6 +247,7 @@ export const ChannelsComponent = () => {
   const { data: platforms } = usePlatforms();
   // a second account on a platform that is already connected
   const addAccount = useAddProvider(() => mutate());
+  const invite = useAddProvider(() => mutate(), true);
 
   const sorted = useMemo(
     () => orderBy(integrations, ['disabled', 'identifier'], ['asc', 'asc']),
@@ -281,6 +283,10 @@ export const ChannelsComponent = () => {
                 'Where your posts go. Connect a channel to start posting.'
               )}
         </p>
+        <button type="button" onClick={invite}
+          className="self-start -mt-[16px] text-[14px] font-[600] hover:underline mobile:py-[10px]">
+          {t('invite_channel_owner', 'Invite someone to connect a channel')}
+        </button>
         {!!sorted.length && (
           <section className="flex flex-col gap-[10px]">
             <div className="flex items-baseline justify-between px-[4px]">
@@ -303,6 +309,7 @@ export const ChannelsComponent = () => {
                 </button>
               </span>
             </div>
+            <RefreshChannels rows={sorted} />
             <SettingsCard>
               {sorted.map((integration: any) => (
                 <ChannelRow

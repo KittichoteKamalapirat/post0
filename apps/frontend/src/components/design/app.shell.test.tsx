@@ -14,6 +14,10 @@ const { fetchMock } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
 }));
 
+vi.mock('@post0/react/helpers/variable.context', () => ({
+  useVariables: () => ({ post0RevenueCatKey: 'test' }),
+}));
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/launches',
 }));
@@ -30,7 +34,7 @@ vi.mock('@post0/frontend/components/layout/top.menu', () => ({
 }));
 
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
-  useUser: () => ({ name: 'Shane', email: 'shane@example.com' }),
+  useUser: () => ({ name: 'Shane', email: 'shane@example.com', orgId: 'test', workspacePlan: 'free' }),
 }));
 
 vi.mock('@post0/react/helpers/delete.dialog', () => ({
@@ -70,20 +74,14 @@ describe('AppShell account menu', () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
   });
 
-  it('opens from the account row with Settings and Log out', () => {
+  it('links directly to workspace billing and settings without opening the menu', () => {
     renderShell();
-    expect(screen.queryByRole('menu')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: /Shane/ }));
-
-    expect(screen.getByRole('menu')).toBeTruthy();
-    expect(
-      screen.getByText('Settings').closest('a')?.getAttribute('href')
-    ).toBe('/settings');
-    expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
+    const sidebar = within(screen.getByRole('complementary'));
+    expect(sidebar.getByRole('link', { name: /Billing & plans/ }).getAttribute('href')).toBe('/settings?tab=plan');
+    expect(sidebar.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
   });
 
-  it('keeps Channels and eligible billing links in the desktop account menu', () => {
+  it('keeps workspace navigation out of the personal menu', () => {
     menu.primary = [
       { name: 'Calendar', icon: null, path: '/launches' },
       { name: 'Channels', icon: null, path: '/channels' },
@@ -94,16 +92,16 @@ describe('AppShell account menu', () => {
     ];
     renderShell();
     const sidebar = within(screen.getByRole('complementary'));
-    expect(sidebar.getByRole('link', { name: 'Calendar' })).toBeTruthy();
-    expect(sidebar.queryByText('Workspace')).toBeNull();
-    expect(sidebar.queryByText('Billing')).toBeNull();
+    expect(sidebar.getByRole('link', { name: 'Channels' }).getAttribute('href')).toBe('/channels');
     fireEvent.click(sidebar.getByRole('button', { name: /Shane/ }));
     const account = within(sidebar.getByRole('menu'));
-    for (const name of ['Channels', 'Billing', 'Settings']) {
-      expect(account.getByRole('link', { name }).getAttribute('href')).toBe(
-        '/' + name.toLowerCase()
-      );
-    }
+    expect(account.getAllByRole('link')).toHaveLength(2);
+    expect(account.getByRole('link', { name: 'Visit website' }).getAttribute('href')).toBe('/');
+    expect(sidebar.getByRole('link', { name: 'Post0' }).getAttribute('href')).toBe('/launches');
+    expect(account.getByRole('link', { name: 'My profile' }).getAttribute('href')).toBe('/profile');
+    expect(account.getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
+    expect(sidebar.getAllByRole('link', { name: 'Settings' })).toHaveLength(1);
+    expect(sidebar.getAllByText('Billing')).toHaveLength(1);
   });
 
   it('closes on Escape', () => {
@@ -136,6 +134,7 @@ describe('AppShell mobile tab bar', () => {
     menu.primary = [
       { name: 'Calendar', icon: null, path: '/launches' },
       { name: 'Media', icon: null, path: '/media' },
+      { name: 'Channels', icon: null, path: '/channels' },
     ];
     menu.secondary = [
       { name: 'Billing', icon: null, path: '/billing' },
@@ -147,6 +146,7 @@ describe('AppShell mobile tab bar', () => {
     renderShell();
     const tabs = screen.getByRole('navigation');
 
+    expect(within(tabs).getByRole('link', { name: 'Channels' }).getAttribute('href')).toBe('/channels');
     const calendar = within(tabs).getByRole('link', { name: 'Calendar' });
     expect(calendar.getAttribute('href')).toBe('/launches');
     expect(calendar.getAttribute('aria-current')).toBe('page');
@@ -162,9 +162,10 @@ describe('AppShell mobile tab bar', () => {
     fireEvent.click(within(tabs).getByRole('button', { name: /Account/ }));
 
     const sheet = screen.getByRole('menu');
-    expect(
-      within(sheet).getByRole('link', { name: 'Billing' }).getAttribute('href')
-    ).toBe('/billing');
+    expect(within(sheet).getByRole('link', { name: 'Billing & plans' }).getAttribute('href')).toBe('/settings?tab=plan');
+    expect(within(sheet).queryByText('Channels')).toBeNull();
+    expect(within(sheet).getAllByText('Billing')).toHaveLength(1);
+    expect(within(sheet).getByRole('link', { name: 'My profile' }).getAttribute('href')).toBe('/profile');
     expect(
       within(sheet).getByRole('link', { name: 'Settings' }).getAttribute('href')
     ).toBe('/settings');

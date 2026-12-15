@@ -174,3 +174,37 @@ test('Pinterest MCP video Pin includes the required cover image', async () => {
     ]);
   });
 });
+
+test('channel inspection returns board names and exact IDs only for enabled Pinterest accounts', async () => {
+  await withPinterestEnabled(async () => {
+    const channel = {
+      id: 'pin-channel', name: 'Test', providerIdentifier: 'pinterest',
+      token: 'test-token', disabled: false,
+    };
+    const service = new Post0McpToolsService(
+      { getIntegrationById: async () => channel } as any,
+      { getAllRulesDescription: () => ({}), getAllTools: () => ({}) } as any,
+      null!, null!
+    );
+    const tool = service.tools().inspectPost0Channel as any;
+    const context = { mcp: { extra: { authInfo: { id: 'org-1' } } }, requestContext: new Map() };
+    const boards = [{ id: '987654321012345678', name: 'Recipes' }];
+    let calls = 0;
+    const previous = global.fetch;
+    try {
+      global.fetch = async (url) => {
+        assert.equal(new URL(String(url)).pathname, '/v5/boards');
+        calls++;
+        return Response.json({ items: boards });
+      };
+      const result = await tool.execute({ channelId: channel.id }, context);
+      assert.deepEqual(result.boards, boards);
+      assert.equal(JSON.stringify(result).includes(channel.token), false);
+      channel.disabled = true;
+      assert.equal((await tool.execute({ channelId: channel.id }, context)).boards, undefined);
+      assert.equal(calls, 1);
+    } finally {
+      global.fetch = previous;
+    }
+  });
+});

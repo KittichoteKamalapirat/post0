@@ -13,6 +13,7 @@ struct ComposerView: View {
     var onSchedule: (@MainActor () -> Void)? = nil
     var onSaveDraft: (@MainActor () -> Void)? = nil
     var isOnboarding = false
+    var groups: [ChannelGroup] = []
     var onRetry: ((AccountID) -> Void)? = nil
 
     @State private var pickerItem: PhotosPickerItem?
@@ -42,6 +43,9 @@ struct ComposerView: View {
                     if model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts) {
                         options(.youtube, summary: model.form.youtubeVisibility.composerLabel) { youtubeSection }
                     }
+                    if model.form.hasSelectedAccount(for: .pinterest, accounts: model.accounts) {
+                        pinterestSection
+                    }
                     if let error = model.errorMessage {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
@@ -66,6 +70,16 @@ struct ComposerView: View {
                 withAnimation(reduceMotion ? nil : .snappy) {
                     proxy.scrollTo(provider, anchor: .top)
                 }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if isOnboarding {
+                FirstPostProgress(step: 2)
+                    .padding(.trailing, 46)
+                    .padding(.horizontal, Post0Design.pagePadding)
+                    .frame(maxWidth: 640, minHeight: 52)
+                    .frame(maxWidth: .infinity)
+                    .background(Post0Design.canvas)
             }
         }
         .background(Post0Design.canvas)
@@ -126,7 +140,6 @@ struct ComposerView: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 9) {
-            FirstPostProgress(step: 2).padding(.trailing, 46)
             Text("Create your first post")
                 .font(.largeTitle.bold())
                 .tracking(-1)
@@ -337,6 +350,31 @@ struct ComposerView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("noConnectedAccountsMessage")
             } else {
+                if !groups.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(groups) { group in
+                                let members = group.members(in: model.accounts).filter { $0.availability == .ready }
+                                let selected = !members.isEmpty && members.allSatisfy(model.form.isSelected)
+                                Button { model.toggleGroup(group) } label: {
+                                    Text("\(group.name) · \(members.count)")
+                                        .padding(.horizontal, 14).frame(minHeight: 44)
+                                        .foregroundStyle(selected ? Color.white : Post0Design.ink)
+                                        .background(selected ? Post0Design.ink : Post0Design.quietFill, in: Capsule())
+                                }
+                                .disabled(members.isEmpty)
+                                .accessibilityAddTraits(selected ? .isSelected : [])
+                            }
+                            if !model.form.selectedAccountIDs.isEmpty {
+                                Button("Clear all") {
+                                    for account in model.accounts where model.form.isSelected(account) {
+                                        model.select(account, selected: false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 PublishChannelGrid(model: model)
                     .padding(.vertical, 4)
                 if let notice = model.selectionNotice {
@@ -529,6 +567,34 @@ struct ComposerView: View {
                     get: { model.form.tiktokAutoMusic == true },
                     set: { model.form.tiktokAutoMusic = $0 ? true : nil }
                 ))
+            }
+        }
+    }
+
+    private var pinterestSection: some View {
+        options(.pinterest, summary: "Pin settings") {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(model.accounts.filter { $0.provider == .pinterest && model.form.isSelected($0) }) { account in
+                    PinBoardPicker(account: account, client: model.creatorClient, selection: Binding(
+                        get: { model.form.pinterestBoards?[account.id.rawValue] ?? "" },
+                        set: { id in
+                            var boards = model.form.pinterestBoards ?? [:]
+                            boards[account.id.rawValue] = id.isEmpty ? nil : id
+                            model.form.pinterestBoards = boards
+                        }
+                    ))
+                }
+                TextField("Pin title (optional)", text: Binding(
+                    get: { model.form.pinTitle ?? "" },
+                    set: { model.form.pinTitle = $0.isEmpty ? nil : $0 }
+                ))
+                TextField("Website link (optional)", text: Binding(
+                    get: { model.form.pinLink ?? "" },
+                    set: { model.form.pinLink = $0.isEmpty ? nil : $0 }
+                )).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                if model.video?.isPhoto == false {
+                    Text("Pinterest uses the first frame as the video cover.").font(.caption)
+                }
             }
         }
     }
@@ -752,12 +818,12 @@ struct ComposerView: View {
     }
 }
 
-private extension Provider {
+extension Provider {
     var badgeAssetName: String {
         switch self {
         case .instagram: "PlatformInstagram"
         case .tiktok: "PlatformTikTok"
-        case .youtube, .facebook, .threads, .linkedin, .x: "Source\(displayName)"
+        case .youtube, .facebook, .threads, .linkedin, .x, .pinterest: "Source\(displayName)"
         }
     }
 }
@@ -980,5 +1046,44 @@ private struct PublishChannelGrid: View {
                 .accessibilityHint("Swipe up or down to reorder this channel.")
         }
         .disabled(blocked && !selected)
+    }
+}
+
+private struct PinBoardPicker: View {
+    let account: ConnectedAccount
+    let client: PublishingClient?
+    @Binding var selection: String
+    @State private var boards: [PinterestBoard]?
+    @State private var failed = false
+    @State private var refresh = UUID()
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(account.displayName).font(.subheadline)
+            if let boards, !boards.isEmpty {
+                Picker("Board", selection: $selection) {
+                    Text("Choose a board").tag("")
+                    ForEach(boards) { Text($0.name).tag($0.id) }
+                }
+            } else if failed || boards != nil {
+                Text(failed ? "Couldn’t load boards." : "Create a board on Pinterest, then refresh.")
+                Button("Refresh boards") { refresh = UUID() }
+            } else {
+                ProgressView("Loading boards…")
+            }
+        }
+        .task(id: refresh) {
+            failed = false
+            boards = nil
+            do {
+                guard let client else { throw PublishingError.rejected }
+                let result = try await client.pinterestBoards(for: account.id)
+                try Task.checkCancellation()
+                if !selection.isEmpty && !result.contains(where: { $0.id == selection }) { selection = "" }
+                boards = result
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
     }
 }

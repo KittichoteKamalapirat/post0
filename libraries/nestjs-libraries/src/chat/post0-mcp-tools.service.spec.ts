@@ -100,25 +100,32 @@ describe('Post0McpToolsService', () => {
     expect(chatGptFile.properties.download_url.description).toBeUndefined();
   });
 
-  it('describes every connectable channel to public clients, keeping the reviewed ChatGPT wording', () => {
-    const publicTools = new Post0McpToolsService(
-      null!,
-      null!,
-      null!,
-      null!
-    ).tools('public');
-
-    expect(publicTools.listPost0Channels.description).toMatch(/LinkedIn/);
-    expect(publicTools.createPost0VideoPost.description).toMatch(
-      /other than Pinterest/
-    );
-    expect(tools.listPost0Channels.description).toBe(
-      'List the Instagram, TikTok, and YouTube channels connected to the user’s Post0 account.'
-    );
-    expect(tools.createPost0VideoPost.description).toMatch(
-      /^Create a Post0 video draft, scheduled post, or immediate post for one connected Instagram, TikTok, or YouTube channel\./
-    );
-  });
+  it.each(['chatgpt', 'public'] as const)(
+    'describes all supported platforms and routes Pins separately for %s',
+    (variant) => {
+      const client = new Post0McpToolsService(null!, null!, null!, null!).tools(
+        variant
+      );
+      for (const platform of [
+        'Instagram',
+        'TikTok',
+        'YouTube',
+        'Facebook Pages',
+        'Threads',
+        'LinkedIn',
+        'X',
+        'Pinterest',
+      ]) {
+        expect(client.listPost0Channels.description).toContain(platform);
+      }
+      for (const tool of [
+        client.createPost0VideoPost,
+        client.createPost0PhotoPost,
+      ]) {
+        expect(tool.description).toContain('use createPost0PinterestPin');
+      }
+    }
+  );
 
   it('advertises read and write OAuth scopes on the posting tool', () => {
     expect(

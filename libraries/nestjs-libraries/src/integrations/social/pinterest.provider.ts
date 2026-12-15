@@ -84,7 +84,7 @@ export class PinterestProvider
 
   override isConnectable(): boolean {
     return (
-      process.env.PINTEREST_ENABLED === 'true' &&
+      (process.env.PINTEREST_ENABLED ?? 'true') === 'true' &&
       !!process.env.PINTEREST_CLIENT_ID?.trim() &&
       !!process.env.PINTEREST_CLIENT_SECRET?.trim()
     );

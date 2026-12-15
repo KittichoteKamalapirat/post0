@@ -25,7 +25,7 @@ The composer selects one app-owned `LocalVideo`, edits one `PostText`, selects c
 - `ConnectedAccount` contains safe account identity, provider, display data, and availability.
 - `LocalVideo` contains an app-owned file URL and validated metadata.
 - `PostText` owns shared text validation and derived YouTube title generation.
-- `ProviderConfiguration` is an enum with Instagram, TikTok, and YouTube values.
+- `ProviderConfiguration` has one case for each native provider in the platform mapping below.
 - `Destination` can exist only when an account and configuration use the same provider.
 - `DraftPost` is an immutable snapshot with one video, one text value, and at least one unique destination.
 - `PublishState` is a state machine. It distinguishes uploading, submitting, accepted, processing, published, failed, cancelled, and outcome unknown.
@@ -82,9 +82,15 @@ A network interruption after dispatch produces `outcomeUnknown`. The app does no
 | --- | --- | --- |
 | Instagram | Caption | Encode an ordinary video post with `post_type: post`; the provider publishes the MP4 as a Reel. |
 | TikTok | Video title and caption | Require native direct-post privacy, interaction, and disclosure settings, then validate them against live creator permissions before upload. |
-| YouTube | Description | Derive a 2 to 100 character title from the first non-empty line and collect visibility and made-for-kids settings. |
+| YouTube | Description | Use the supplied title or derive one from the caption. Collect visibility and made-for-kids settings. |
+| Facebook Pages | Caption | Send a standard post to the connected Page. |
+| Threads | Post text | Use the default reply settings. |
+| LinkedIn | Post text | Send images with carousel mode off. |
+| X | Post text | Allow everyone to reply. |
 
-The backend supplies the provider discriminator from the authenticated integration. The app does not send a guessed `__type` value. First comments, scheduling, TikTok upload-only mode, thumbnails, collaborators, and YouTube tags are outside the first release.
+The iPhone composer supports a single image or a video per Pin. Select a board for each Pinterest account. The optional Pin title and link are shared across selected Pinterest accounts. For video Pins the app uploads a JPEG of the first frame and attaches it only to Pinterest destinations. The batch API checks ownership of both files.
+
+The backend supplies the provider discriminator from the authenticated integration. The app does not send a guessed `__type` value.
 
 ## Verification
 
