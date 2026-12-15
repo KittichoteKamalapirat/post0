@@ -15,8 +15,21 @@ final class Post0UITests: XCTestCase {
         app.buttons["post0PaywallPrimaryButton"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["post0TrialTimeline"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["post0FreePostButton"].exists)
-        XCTAssertTrue(app.staticTexts["Post unlimited videos. No charge today."].exists)
+        XCTAssertTrue(app.staticTexts["Full Pro access. No charge."].exists)
         attachScreenshot(named: "pre-auth-trial-timeline-preview")
+    }
+
+    func testTrialReminderCanBeDisabledAndReenabled() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureMode", "-post0PaywallPreview", "-post0TrialPreview"]
+        app.launch()
+        let toggle = app.switches["trialReminderToggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "1")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "1")
     }
 
     func testFirstPostRequiresAReadyAccountBeforeContinuing() {
@@ -79,13 +92,29 @@ final class Post0UITests: XCTestCase {
         }
     }
 
+    func testReturningPostResultsShowStatusAndNextAction() {
+        for (scenario, heading, action) in [
+            ("postResultSuccess", "Your post is on its way", "Continue"),
+            ("postResultPartial", "Some posts failed", "Continue"),
+            ("postResultFailed", "Post needs attention", "Edit and retry")
+        ] {
+            let app = launchScenario(scenario)
+            let title = app.staticTexts["firstPostResultScreen"]
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            XCTAssertEqual(title.label, heading)
+            XCTAssertEqual(app.buttons["firstPostPrimaryButton"].label, action)
+            attachScreenshot(named: scenario)
+            app.terminate()
+        }
+    }
+
     func testFailedFirstPostDoesNotShowSuccessHeading() {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureScenario", "onboardingResultFailed"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["firstPostResultScreen"].waitForExistence(timeout: 5))
         attachScreenshot(named: "onboardingResultFailed")
-        XCTAssertTrue(app.staticTexts["Your post needs attention"].exists)
+        XCTAssertTrue(app.staticTexts["Post needs attention"].exists)
         XCTAssertFalse(app.staticTexts["Your post is on its way"].exists)
         app.buttons["firstPostPrimaryButton"].tap()
         XCTAssertTrue(app.buttons["onboardingScheduleButton"].waitForExistence(timeout: 5))

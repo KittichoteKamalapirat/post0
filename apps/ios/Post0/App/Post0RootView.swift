@@ -124,7 +124,9 @@ struct Post0RootView: View {
         self.fixtureScenario = fixtureScenario
         _firstPostStage = State(initialValue: FirstPostStage(fixture: fixtureScenario) ?? .welcome)
         _showsSettings = State(initialValue: fixtureSettings)
-        _authenticatedPath = State(initialValue: fixtureScenario?.isComposer == true ? [.composer] : [])
+        if let fixtureScenario, fixtureScenario.isComposer {
+            _authenticatedPath = State(initialValue: fixtureScenario.isPostResult ? [.result] : [.composer])
+        }
         let welcomePreview = ProcessInfo.processInfo.arguments.contains("-post0WelcomePreview")
         _preAuthStage = State(initialValue: fixtureMode && !welcomePreview ? .signIn : .welcome)
     }
@@ -505,7 +507,8 @@ struct Post0RootView: View {
             }
         case .result:
             if let composer = model.composer {
-                FirstPostResultView(
+                PostResultView(
+                    isOnboarding: true,
                     composer: composer,
                     onDone: finishFirstPost,
                     onRetry: { ids in
@@ -676,7 +679,8 @@ struct Post0RootView: View {
             )
             .navigationBarBackButtonHidden(true)
         case .result:
-            FirstPostResultView(
+            PostResultView(
+                isOnboarding: false,
                 composer: composer,
                 onDone: {
                     authenticatedPath.removeAll()
@@ -1200,7 +1204,8 @@ private struct FirstPostReviewView: View {
 }
 
 @MainActor
-private struct FirstPostResultView: View {
+private struct PostResultView: View {
+    let isOnboarding: Bool
     @ObservedObject var composer: ComposerViewModel
     let onDone: () -> Void
     let onRetry: (Set<AccountID>) -> Void
@@ -1237,11 +1242,11 @@ private struct FirstPostResultView: View {
 
     private var resultHeading: String {
         if hasFailedDestination {
-            return hasAcceptedDestination ? "Some channels need attention" : "Your post needs attention"
+            return hasAcceptedDestination ? "Some posts failed" : "Post needs attention"
         }
         if needsStatusCheck { return "Check your post status" }
-        if isClearSuccess, composer.scheduledFor != nil { return "Your post is scheduled" }
-        return isClearSuccess ? "Your post is on its way" : "Your post needs attention"
+        if isClearSuccess, composer.scheduledFor != nil { return "Post scheduled" }
+        return isClearSuccess ? "Your post is on its way" : "Post needs attention"
     }
 
     private var needsStatusCheck: Bool {
@@ -1257,7 +1262,7 @@ private struct FirstPostResultView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 21) {
-                SeagullMascot(pose: isClearSuccess ? .cheering : .standing, size: 143)
+                SeagullMascot(pose: isClearSuccess ? (isOnboarding ? .cheering : .flying) : .standing, size: 128)
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: isClearSuccess ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                             .font(.title).foregroundStyle(isClearSuccess ? Post0Design.success : Post0Design.attention)
@@ -1265,12 +1270,13 @@ private struct FirstPostResultView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 15)
+                    .accessibilityHidden(true)
                 Text(resultHeading)
-                    .font(.system(size: 38, weight: .bold, design: .rounded))
-                    .tracking(-1.5)
+                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .tracking(-0.6)
                     .accessibilityIdentifier("firstPostResultScreen")
                 if !isClearSuccess {
-                    Text(retryable.isEmpty ? "Check the post on each channel before trying again." : "Edit the failed posts and review them before sending again.")
+                    Text(retryable.isEmpty ? "Check the post on each channel before trying again." : "Review failed posts before retrying.")
                         .foregroundStyle(Post0Design.muted)
                 }
                 VStack(spacing: 0) {

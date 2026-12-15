@@ -60,3 +60,33 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(AppConfiguration.supportURL.absoluteString, "mailto:hello@post0.ai")
     }
 }
+
+final class TrialReminderTests: XCTestCase {
+    func testReminderUsesLastMorningWithAtLeast25HoursLeft() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Bangkok"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 15)))
+        for (hour, day) in [(10, 20), (11, 21), (21, 21)] {
+            let end = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: hour)))
+            let date = try XCTUnwrap(Post0TrialReminder.fireDate(expiration: end, now: now, calendar: calendar))
+            XCTAssertEqual(calendar.component(.day, from: date), day)
+            XCTAssertEqual(calendar.component(.hour, from: date), 10)
+            XCTAssertGreaterThanOrEqual(end.timeIntervalSince(date), 25 * 3600)
+        }
+    }
+
+    func testLateTrialAndExpiredWindow() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let deadline = now.addingTimeInterval(86400)
+        XCTAssertEqual(Post0TrialReminder.fireDate(expiration: deadline.addingTimeInterval(1200), now: now),
+                       now.addingTimeInterval(60))
+        XCTAssertNil(Post0TrialReminder.fireDate(expiration: deadline.addingTimeInterval(900), now: now))
+        XCTAssertNil(Post0TrialReminder.fireDate(expiration: now, now: now))
+    }
+
+    func testRemindersAreScopedToMemberAndWorkspace() {
+        let first = Post0TrialReminder.identifier(for: BillingIdentity(memberID: "one", workspaceID: "a"))
+        XCTAssertNotEqual(first, Post0TrialReminder.identifier(for: BillingIdentity(memberID: "two", workspaceID: "a")))
+        XCTAssertNotEqual(first, Post0TrialReminder.identifier(for: BillingIdentity(memberID: "one", workspaceID: "b")))
+    }
+}
