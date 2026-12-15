@@ -1,6 +1,7 @@
 import {
   S3Client,
   PutObjectCommand,
+  CopyObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
@@ -252,6 +253,16 @@ class CloudflareStorage implements IUploadProvider {
         Key: fileName,
         Body: body,
         ContentType: contentType,
+      })
+    );
+  }
+
+  async copyFile(sourceKey: string, targetKey: string) {
+    await this._client.send(
+      new CopyObjectCommand({
+        Bucket: this._bucketName,
+        Key: targetKey,
+        CopySource: `${this._bucketName}/${sourceKey}`,
       })
     );
   }
