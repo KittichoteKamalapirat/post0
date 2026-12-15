@@ -22,6 +22,16 @@ struct SettingsProfile: Equatable {
     var choices: [Identity] = []
     var activeID: String?
 
+    func displayName(_ workspace: Identity) -> String {
+        guard choices.contains(where: { $0.id != workspace.id && $0.title == workspace.title })
+        else { return workspace.title }
+        return "\(workspace.title) · \(workspace.id.suffix(6))"
+    }
+
+    var activeName: String {
+        choices.first(where: { $0.id == activeID }).map(displayName) ?? workspace
+    }
+
     static let preview = SettingsProfile(name: "Shane", workspace: "My workspace", email: "shane.creator@example.com", choices: [
         Identity(id: "personal", name: "My workspace", channelCount: 3),
         Identity(id: "company", name: "Shane Company (Dev)", channelCount: 7)
@@ -78,6 +88,10 @@ struct SettingsView: View {
     @State private var pendingProvider: Provider?
     @State private var choosingWorkspace = false
     @State private var switching = false
+    @State private var actions: Post0Session.WorkspaceActions?
+    @State private var actionFailed = false
+    @State private var pendingChange: Post0Session.WorkspaceChange?
+    @State private var actionError: String?
     @State private var profileFailed = false
     @State private var profileRetry = 0
     @State private var managing: Provider?
@@ -98,6 +112,7 @@ struct SettingsView: View {
     let onSignOut: @MainActor () async -> Void
     let onResetOnboarding: @MainActor () -> Void
     let onSwitchWorkspace: @MainActor (String, String) async throws -> Void
+    let onWorkspaceChange: @MainActor (Post0Session.WorkspaceChange, String) async throws -> Void
     let accounts: [ConnectedAccount]
     let onPause: @MainActor (AccountID, Bool, String) async throws -> Void
     let onRemove: @MainActor (AccountID, String) async throws -> Void
@@ -130,6 +145,9 @@ struct SettingsView: View {
                                 .foregroundStyle(Post0Design.muted)
                         }
                         if fixture || profile != nil {
+                            if let profile, let ownerScope, !profile.choices.isEmpty {
+                                workspaceActions(profile, scope: ownerScope)
+                            }
                             subscription
                             channels
                         }
@@ -180,10 +198,22 @@ struct SettingsView: View {
         .task(id: "\(ownerScope ?? ""):\(profileRetry)") {
             profileFailed = false
             profile = nil
+            actions = nil
+            pendingChange = nil
+            actionFailed = false
             guard isAuthenticated, !fixture else { return }
             guard let ownerScope else { profileFailed = true; return }
             do {
                 profile = try await SettingsProfile.load(session: session, ownerScope: ownerScope)
+                if profile?.choices.isEmpty == false {
+                    do {
+                        let available = try await session.workspaceActions(scope: ownerScope)
+                        try Task.checkCancellation()
+                        actions = available
+                    } catch {
+                        if !Task.isCancelled { actionFailed = true }
+                    }
+                }
             } catch {
                 if !Task.isCancelled { profileFailed = true }
             }
@@ -199,17 +229,76 @@ struct SettingsView: View {
         }
     }
 
+    private func workspaceActions(_ current: SettingsProfile, scope: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let actions, actions.orgId == current.activeID {
+                ForEach(actions.mergeSources) { source in
+                    Button {
+                        pendingChange = .merge(source)
+                    } label: {
+                        Label("Merge \(current.displayName(source)) into this workspace", systemImage: "arrow.triangle.merge")
+                            .frame(minHeight: 44)
+                    }
+                }
+                if let reason = actions.deleteBlocked {
+                    Text(reason).font(.footnote).foregroundStyle(Post0Design.muted)
+                } else {
+                    Button(role: .destructive) { pendingChange = .delete } label: {
+                        Label("Delete workspace", systemImage: "trash").frame(minHeight: 44)
+                    }
+                }
+            } else if actionFailed {
+                Button("Retry loading workspace options") { profileRetry += 1 }
+            }
+            if let actionError { Text(actionError).font(.footnote).foregroundStyle(.red) }
+        }
+        .alert("Confirm workspace change", isPresented: Binding(
+            get: { pendingChange != nil }, set: { if !$0 { pendingChange = nil } }
+        ), presenting: pendingChange) { change in
+            Button("Cancel", role: .cancel) {}
+            Button(changeLabel(change), role: .destructive) {
+                switching = true
+                actionError = nil
+                Task {
+                    defer { switching = false }
+                    do {
+                        try await onWorkspaceChange(change, scope)
+                        dismiss()
+                    } catch {
+                        actionError = (error as? Post0Session.WorkspaceFailure)?.message
+                            ?? "Couldn’t confirm the change. Reopen Settings to refresh your workspaces."
+                        profileRetry += 1
+                    }
+                }
+            }
+        } message: { change in
+            switch change {
+            case .delete:
+                Text("Delete “\(current.activeName)” and its posts, media and drafts, including drafts on this device? Your account and other workspaces will stay. This can’t be undone.")
+            case .merge(let source):
+                Text("Move channels, uploads and drafts from “\(current.displayName(source))” into “\(current.activeName)”? The guest workspace will be removed. This can’t be undone.")
+            }
+        }
+    }
+
+    private func changeLabel(_ change: Post0Session.WorkspaceChange) -> String {
+        switch change {
+        case .delete: "Delete workspace"
+        case .merge: "Merge workspaces"
+        }
+    }
+
     private var profileHeader: some View {
         let current = fixture ? SettingsProfile.preview : profile ?? .fallback
         return VStack(alignment: .leading, spacing: 2) {
             if current.choices.isEmpty {
-                Text(current.workspace)
+                Text(current.activeName)
                     .font(.title2.bold()).tracking(-0.4)
                     .accessibilityIdentifier("settingsWorkspace")
             } else {
                 Button { choosingWorkspace = true } label: {
                     HStack(spacing: 8) {
-                        Text(current.workspace).font(.title2.bold()).tracking(-0.4)
+                        Text(current.activeName).font(.title2.bold()).tracking(-0.4)
                             .multilineTextAlignment(.leading)
                         if switching { ProgressView() }
                         else { Image(systemName: "chevron.down").font(.subheadline.bold()) }
@@ -252,7 +341,7 @@ struct SettingsView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(choice.title).font(.body.weight(.semibold))
+                                    Text(current.displayName(choice)).font(.body.weight(.semibold))
                                         .multilineTextAlignment(.leading)
                                     if let count = choice.channelCount ?? (selected ? accounts.count : nil) {
                                         Text(count == 1 ? "1 channel" : "\(count) channels")
