@@ -1,3 +1,4 @@
+import { getSiteAccount } from '@post0/frontend/components/post0-site/site-account';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -38,8 +39,6 @@ export const metadata: Metadata = post0PageMetadata({
 });
 
 // The one call to action, repeated down the page.
-const ctaHref = '/auth/login';
-const ctaLabel = 'Try Post0 free';
 
 // Platforms available on both web and iPhone.
 const platformIdentifiers = [
@@ -225,7 +224,10 @@ const FounderAvatar = ({ size }: { size: number }) => (
   />
 );
 
-export default function Post0PublicHome() {
+export default async function Post0PublicHome() {
+  const account = await getSiteAccount();
+  const ctaHref = account?.dashboard ?? '/auth/login';
+  const ctaLabel = account ? 'Open dashboard' : 'Try Post0 free';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0JsonLd
