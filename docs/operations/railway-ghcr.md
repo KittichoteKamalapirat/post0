@@ -6,7 +6,7 @@ given read-only access to pull the image.
 
 ## Deployment flow
 
-1. A push to `main` starts `.github/workflows/build-containers.yml`.
+1. A push to `main` with changes outside iOS, docs, Markdown and `.claude` starts `.github/workflows/build-containers.yml`.
 2. GitHub Actions builds the `amd64` image from the private
    `KittichoteKamalapirat/post0` repository and publishes it as
    `ghcr.io/kittichotekamalapirat/post0:latest` (plus a short-SHA tag).
@@ -18,6 +18,20 @@ given read-only access to pull the image.
 Do not point the Railway source at any other image. Earlier image locations
 under `ghcr.io/opunsosu/` and older names under `ghcr.io/kittichotekamalapirat/`
 are stale and will deploy old application code.
+
+## Build minutes
+
+The web image excludes `apps/ios` and documentation. Tag releases and manual
+builds remain available. Docker adds the branch version and revision after
+compilation to keep dependency layers reusable. If a future frontend change
+reads `NEXT_PUBLIC_VERSION` at compile time, move that value before the app
+build, keeping it after dependency installation.
+
+Only a merged PR to `develop` with a successful Build run and a matching
+Git tree can skip lint and Jest on push. The seven-day artifact records only
+the tree ID. Missing evidence falls back to running the checks. Direct pushes
+and production pushes keep their checks. Database validation runs separately
+for Prisma schema, migration and migration workflow changes.
 
 ## Current configuration
 
