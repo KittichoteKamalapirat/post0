@@ -615,6 +615,22 @@ final class Post0UITests: XCTestCase {
         }
     }
 
+    func testProBillingOpensDedicatedPage() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings", "-post0FixturePro"]
+        app.launch()
+        let billing = app.buttons["settingsBillingButton"]
+        XCTAssertTrue(billing.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["settingsManageProButton"].exists)
+        attachScreenshot(named: "Settings")
+        billing.tap()
+        XCTAssertTrue(app.buttons["settingsManageProButton"].waitForExistence(timeout: 5))
+        let cycle = app.descendants(matching: .any)["billingCycle"]
+        XCTAssertTrue(cycle.waitForExistence(timeout: 3))
+        XCTAssertTrue(cycle.label.contains("Monthly") || (cycle.value as? String) == "Monthly")
+        attachScreenshot(named: "Billing")
+    }
+
     private func attachScreenshot(named name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

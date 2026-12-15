@@ -1,5 +1,6 @@
 import AuthenticationServices
 import SwiftUI
+import StoreKit
 
 struct SettingsProfile: Equatable {
     struct Identity: Decodable, Equatable, Identifiable {
@@ -9,6 +10,7 @@ struct SettingsProfile: Equatable {
         var orgId: String?
         var post0Guest: Bool?
         var channelCount: Int?
+        var role: String?
 
         var title: String {
             let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -21,6 +23,7 @@ struct SettingsProfile: Equatable {
     var email: String?
     var choices: [Identity] = []
     var activeID: String?
+    var isOwner = false
 
     static let preview = SettingsProfile(name: "Shane", workspace: "My workspace", email: "shane.creator@example.com", choices: [
         Identity(id: "personal", name: "My workspace", channelCount: 3),
@@ -36,6 +39,7 @@ struct SettingsProfile: Equatable {
         }
         let name = person.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var profile = SettingsProfile(name: name.isEmpty ? fallback.name : name, workspace: active.title)
+        profile.isOwner = person.role == "SUPERADMIN"
         if let email = person.email?.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty {
             profile.email = email
         }
@@ -105,6 +109,9 @@ struct SettingsView: View {
     let onConnect: @MainActor (Provider) -> Void
     let onShowPro: @MainActor () -> Void
     let plan: WorkspacePlan
+    let planDetails: PlanDetails?
+    let onRefreshBilling: @MainActor () async -> Void
+    @State private var managingApple = false
 
     private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unavailable"
     private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unavailable"
@@ -282,19 +289,96 @@ struct SettingsView: View {
 
     @State private var showingUsage = false
 
+    private var billingPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text((fixture ? SettingsProfile.preview : profile ?? .fallback).workspace)
+                    .font(.subheadline).foregroundStyle(Post0Design.muted)
+                proSummary
+                    .padding(18)
+                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                DisclosureGroup("What’s included in Pro?") {
+                    Text("Unlimited videos and channels. Schedule or publish to up to 10 destinations per video.")
+                        .font(.subheadline).foregroundStyle(Post0Design.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                }
+                .font(.subheadline.weight(.medium))
+                .padding(18)
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+            }
+            .frame(maxWidth: 520)
+            .padding(20)
+        }
+        .background(Post0Design.canvas.ignoresSafeArea())
+        .onChange(of: managingApple) { _, presented in
+            if !presented { Task { await onRefreshBilling() } }
+        }
+        .navigationTitle("Billing & plans")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var manageLabel: some View {
+        Text("Manage subscription").font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Post0Design.ink, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var proSummary: some View {
+        let owner = fixture || profile?.isOwner == true
+        let complimentary = planDetails?.complimentary == true
+        let ending = planDetails?.willRenew == false && planDetails?.expiration != nil
+        let trial = planDetails?.trial == true
+        let provider = plan == .apple ? "App Store" : "Stripe"
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Post0 Pro").font(.headline)
+                Spacer()
+                Text(complimentary ? "Complimentary" : ending ? "Ending" : trial ? "Trial" : "Active")
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(Post0Design.quietFill, in: Capsule())
+            }
+            VStack(spacing: 6) {
+                if !complimentary {
+                    LabeledContent("Billing cycle", value: planDetails?.cycle ?? "Check with " + provider)
+                        .accessibilityIdentifier("billingCycle")
+                    LabeledContent("Billed by", value: provider)
+                    if owner, let paid = planDetails?.paid { LabeledContent("Last payment", value: paid) }
+                }
+                if let date = planDetails?.expiration {
+                    LabeledContent(ending ? "Access until" : trial ? "Trial ends" : "Renews",
+                                   value: date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: Calendar(identifier: .gregorian))))
+                }
+            }
+            .font(.subheadline)
+            if complimentary {
+                Text("No recurring payment.").font(.footnote).foregroundStyle(Post0Design.muted)
+            } else {
+                Divider()
+                Text(plan == .apple ? "Manage or cancel with the Apple Account used to subscribe."
+                     : "The workspace owner can manage or cancel on the web.")
+                    .font(.footnote).foregroundStyle(Post0Design.muted)
+                if plan == .apple {
+                    Button { managingApple = true } label: { manageLabel }
+                        .manageSubscriptionsSheet(isPresented: $managingApple)
+                        .accessibilityIdentifier("settingsManageProButton")
+                } else if owner {
+                    Link(destination: session.configuration.frontendBaseURL
+                        .appendingPathComponent("settings").appending(queryItems: [URLQueryItem(name: "tab", value: "plan")])) { manageLabel }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
     private var subscription: some View {
         HStack(spacing: 0) {
             switch plan {
-            case .stripe:
-                subscriptionLabel
-                    .accessibilityElement(children: .combine)
-                    .accessibilityHint("Included with this workspace")
-            case .apple:
-                Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
-                    subscriptionLabel
-                }
-                .accessibilityHint("Manage App Store subscription")
-                .accessibilityIdentifier("settingsManageProButton")
+            case .stripe, .apple:
+                NavigationLink { billingPage } label: { subscriptionLabel }
+                    .accessibilityHint("View billing and manage subscription")
+                    .accessibilityIdentifier("settingsBillingButton")
             case .free, .unavailable:
                 Button { finish(.plans) } label: { subscriptionLabel }
                     .accessibilityHint("View Pro plans or restore purchases")
@@ -353,8 +437,8 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) { planTitle }
             }
             Spacer(minLength: 4)
-            if plan != .stripe && currentUsage == nil {
-                Image(systemName: plan == .apple ? "arrow.up.right" : "chevron.right")
+            if currentUsage == nil {
+                Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold)).foregroundStyle(Post0Design.muted)
                     .accessibilityHidden(true)
             }
