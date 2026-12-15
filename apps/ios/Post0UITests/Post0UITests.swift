@@ -127,6 +127,23 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.buttons["settingsDoneButton"].waitForExistence(timeout: 5))
     }
 
+    func testUsageOpensSeparatelyFromBilling() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings"]
+        app.launch()
+        let usage = app.buttons["settingsUsageButton"]
+        XCTAssertTrue(usage.waitForExistence(timeout: 5))
+        attachScreenshot(named: "settings-compact")
+        usage.tap()
+        XCTAssertTrue(app.staticTexts["settingsUsageDetail"].waitForExistence(timeout: 3))
+        attachScreenshot(named: "settings-usage")
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let billing = app.buttons["settingsProButton"]
+        XCTAssertTrue(billing.waitForExistence(timeout: 3))
+        billing.tap()
+        XCTAssertTrue(app.buttons["post0Plan.monthly"].waitForExistence(timeout: 5))
+    }
+
     func testWorkspacePickerShowsOtherMemberships() {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureAuthenticated"]
