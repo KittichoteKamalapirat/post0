@@ -3,6 +3,47 @@ import XCTest
 
 @MainActor
 final class ComposerTests: XCTestCase {
+    func testMovingChannelPreservesOtherGroupsAndWebOnlyMembers() {
+        var snapshot = ChannelGroupsSnapshot(organizationId: "org", revision: 2, groups: [
+            ChannelGroup(id: "one", name: "One", ids: ["ig", "pinterest"]),
+            ChannelGroup(id: "two", name: "Two", ids: ["yt"]),
+            ChannelGroup(id: "three", name: "Three", ids: ["ig"])
+        ])
+        XCTAssertTrue(snapshot.move(channel: "ig", from: "one", to: "two"))
+        XCTAssertEqual(snapshot.groups.map(\.ids), [["pinterest"], ["yt", "ig"], ["ig"]])
+        XCTAssertFalse(snapshot.move(channel: "ig", from: "three", to: "two"))
+        XCTAssertTrue(snapshot.move(channel: "ig", from: "three", to: nil))
+        XCTAssertEqual(snapshot.groups.map(\.ids), [["pinterest"], ["yt", "ig"]])
+    }
+
+    func testChannelGroupSelectionAllowsOverridesAndSkipsUnavailableMembers() throws {
+        let one = try readyAccount(.instagram, id: "one")
+        let two = try readyAccount(.youtube, id: "two")
+        let other = try readyAccount(.threads, id: "other")
+        let paused = try ConnectedAccount(id: AccountID("paused"), provider: .instagram,
+                                          displayName: "Paused", availability: .paused)
+        let model = ComposerViewModel(accounts: [one, two, other, paused])
+        let group = ChannelGroup(id: "tennis", name: "Tennis", ids: ["two", "one", "paused", "web"])
+        XCTAssertEqual(group.members(in: model.accounts), [two, one, paused])
+        model.select(other, selected: true)
+        model.toggleGroup(group)
+        XCTAssertEqual(model.form.selectedAccountIDs, [one.id, two.id, other.id])
+        XCTAssertNotNil(model.selectionNotice)
+        model.select(two, selected: false)
+        XCTAssertEqual(model.form.selectedAccountIDs, [one.id, other.id])
+        model.toggleGroup(group)
+        model.toggleGroup(group)
+        XCTAssertEqual(model.form.selectedAccountIDs, [other.id])
+    }
+
+    func testChannelGroupOverLimitDoesNotPartiallySelect() throws {
+        let accounts = try (0...10).map { try readyAccount(.instagram, id: String($0)) }
+        let model = ComposerViewModel(accounts: accounts)
+        model.toggleGroup(ChannelGroup(id: "many", name: "Many", ids: accounts.map { $0.id.rawValue }))
+        XCTAssertTrue(model.form.selectedAccountIDs.isEmpty)
+        XCTAssertNotNil(model.selectionNotice)
+    }
+
     func testTentativeScheduleDoesNotScheduleThePostAndResetsWithComposer() {
         let model = ComposerViewModel(accounts: [])
         model.scheduleSelection = Date().addingTimeInterval(3_600)

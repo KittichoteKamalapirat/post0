@@ -3,6 +3,8 @@ import ImageIO
 import SwiftUI
 
 struct PostsWorkspaceView: View {
+    @ObservedObject var model: AppModel
+    @State private var showGroups = false
     let state: PublicationHistoryState
     let onSettings: () -> Void
     let drafts: [LocalDraft]
@@ -82,8 +84,18 @@ struct PostsWorkspaceView: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.horizontal, 12)
             .overlay(alignment: .bottom) { Divider() }
+            if !model.accounts.isEmpty && (showsCalendar || filter != .drafts) {
+                Button { showGroups = true } label: {
+                    HStack {
+                        Image(systemName: "line.3.horizontal.decrease.circle")
+                        Text(model.channelFilter?.name ?? "All channels").lineLimit(1)
+                        Image(systemName: "chevron.down").font(.caption)
+                    }.frame(minHeight: 44)
+                }
+                .sheet(isPresented: $showGroups) { ChannelGroupSheet(model: model) }
+            }
             if showsCalendar {
-                CalendarAgenda(selection: $selectedDay, state: state, loadMonth: loadMonth,
+                CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, state: state, loadMonth: loadMonth,
                                onRefresh: onRefresh, onManage: onManage)
             } else {
                 ScrollView {
@@ -93,7 +105,7 @@ struct PostsWorkspaceView: View {
                             draftList
                         } else {
                             PublicationContent(state: state, refresh: onRefresh) { snapshot in
-                                let rows = filter.publications(in: snapshot.rows)
+                                let rows = filter.publications(in: snapshot.rows).filter { model.channelFilter?.ids.contains($0.channel.id.rawValue) ?? true }
                                 if rows.isEmpty {
                                     emptyList
                                 } else {
@@ -755,6 +767,7 @@ private extension View {
 }
 
 private struct CalendarAgenda: View {
+    let channelIDs: [String]?
     @Binding var selection: Date
     let state: PublicationHistoryState
     let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
@@ -781,7 +794,7 @@ private struct CalendarAgenda: View {
         let key = MonthRequest(window: month.gridWindow, observedAt: state.snapshot?.observedAt, retryID: retryID)
         let covered = state.snapshot.map(month.covered) ?? month.interval.contains(.now)
         let source = covered ? state : request == key ? remote : .idle
-        let agenda = month.agenda(source.snapshot?.rows ?? [], includingAdjacentDays: true)
+        let agenda = month.agenda((source.snapshot?.rows ?? []).filter { channelIDs?.contains($0.channel.id.rawValue) ?? true }, includingAdjacentDays: true)
         VStack(spacing: 0) {
             if showingDay {
                 Button {
@@ -1001,5 +1014,274 @@ private struct CalendarAgenda: View {
         .accessibilityValue(([posts.count == 1 ? "1 post" : "\(posts.count) posts"] + platforms.map(\.title)).joined(separator: ", "))
         .accessibilityHint("View posts for this day")
         .accessibilityIdentifier(inMonth ? "calendarDay.\(number)" : "calendarAdjacent.\(number)")
+    }
+}
+
+private struct ChannelGroupSheet: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var editor: ChannelGroup?
+    @State private var base: ChannelGroupsSnapshot?
+    @State private var expanded = Set<String>()
+    @State private var dragScope = UUID().uuidString
+    @State private var pendingMove: ChannelGroupsSnapshot?
+    @State private var refreshing: AccountID?
+    @State private var refreshFailed = false
+    @State private var savingMove = false
+    @State private var moveFailed = false
+
+    private func drop(_ items: [String], into target: String?) -> Bool {
+        guard !savingMove, let payload = items.first, var snapshot = model.groupSnapshot else { return false }
+        let parts = payload.components(separatedBy: "|")
+        guard parts.count == 4, parts[0] == dragScope, parts[1] == String(snapshot.revision),
+              let index = Int(parts[3]), model.accounts.indices.contains(index) else { return false }
+        let source = parts[2].isEmpty ? nil : parts[2]
+        let id = model.accounts[index].id.rawValue
+        let count = snapshot.groups.count
+        guard snapshot.move(channel: id, from: source, to: target) else { return false }
+        if snapshot.groups.count < count { pendingMove = snapshot }
+        else { saveMove(snapshot) }
+        return true
+    }
+
+    private func saveMove(_ snapshot: ChannelGroupsSnapshot) {
+        savingMove = true
+        Task {
+            defer { savingMove = false }
+            do { try await model.requestGroups(snapshot) }
+            catch { moveFailed = true }
+        }
+    }
+
+    private var groups: [ChannelGroup] { model.groupSnapshot?.groups ?? [] }
+    private var ungrouped: [ConnectedAccount] {
+        model.accounts.filter { account in !groups.contains { $0.ids.contains(account.id.rawValue) } }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Button("All channels") { model.channelFilter = nil; dismiss() }
+                if model.groupLoadFailed {
+                    Button("Retry loading groups") { Task { await model.refreshGroups() } }
+                }
+                if !groups.isEmpty {
+                    Section("Groups") {
+                        ForEach(groups) { group in
+                            let members = group.members(in: model.accounts)
+                            HStack {
+                                Button {
+                                    if !expanded.insert(group.id).inserted { expanded.remove(group.id) }
+                                    storeExpanded()
+                                } label: {
+                                    Image(systemName: expanded.contains(group.id) ? "chevron.down" : "chevron.right")
+                                        .frame(width: 28, height: 44)
+                                }.accessibilityLabel("Expand or collapse \(group.name)")
+                                Button {
+                                    model.channelFilter = group
+                                    dismiss()
+                                } label: {
+                                    HStack {
+                                        if let first = members.first { photo(first) }
+                                        VStack(alignment: .leading) {
+                                            Text(group.name).font(.headline).lineLimit(1)
+                                            HStack {
+                                                ForEach(members.prefix(3)) { member in
+                                                    ChannelIcon(asset: member.provider.badgeAssetName, size: 29)
+                                                }
+                                                if members.count > 3 { Text("+\(members.count - 3)") }
+                                            }
+                                            if members.count != group.ids.count { Text("Includes web-only channels").font(.caption) }
+                                            if members.contains(where: { $0.availability != .ready }) {
+                                                Label("Needs attention", systemImage: "exclamationmark.circle").font(.caption)
+                                            }
+                                        }
+                                        Spacer()
+                                    }.contentShape(Rectangle())
+                                }.disabled(members.isEmpty)
+                                Button { edit(group) } label: {
+                                    Image(systemName: "ellipsis").frame(width: 36, height: 44)
+                                }.accessibilityLabel("Edit \(group.name)")
+                            }
+                            .buttonStyle(.borderless)
+                            .dropDestination(for: String.self) { items, _ in drop(items, into: group.id) }
+                            if expanded.contains(group.id) {
+                                ForEach(members) { account in row(account, source: group.id).padding(.leading, 12) }
+                            }
+                        }
+                    }
+                }
+                if !groups.isEmpty {
+                    Text("Drop here to remove from a group").font(.footnote)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                        .dropDestination(for: String.self) { items, _ in drop(items, into: nil) }
+                }
+                if !ungrouped.isEmpty {
+                    Section(groups.isEmpty ? "Channels" : "Ungrouped") {
+                        ForEach(ungrouped) { account in row(account) }
+                    }
+                }
+            }
+            .tint(Post0Design.ink)
+            .navigationTitle("Channels").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Create group") { edit(ChannelGroup(id: UUID().uuidString, name: "", ids: [])) }
+                        .disabled(model.groupSnapshot == nil)
+                }
+            }
+            .task {
+                await model.refreshGroups()
+                expanded = Set(UserDefaults.standard.stringArray(forKey: expansionKey) ?? [])
+            }
+            .onChange(of: model.accounts) { dragScope = UUID().uuidString }
+            .alert("Remove the last channel and delete this group?", isPresented: Binding(
+                get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } }
+            ), presenting: pendingMove) { snapshot in
+                Button("Move channel", role: .destructive) { saveMove(snapshot) }
+                Button("Cancel", role: .cancel) {}
+            }
+            .alert("Could not refresh channel info. Check the connection in Settings.", isPresented: $refreshFailed) {
+                Button("OK") {}
+            }
+            .alert("Could not move channel. Check the latest groups and try again.", isPresented: $moveFailed) {
+                Button("OK") {}
+            }
+            .sheet(item: $editor) { group in
+                if let base { ChannelGroupEditor(model: model, base: base, group: group) }
+            }
+        }
+    }
+
+    private var expansionKey: String { "expandedChannelGroups." + (model.onboardingOwnerScope ?? "") }
+    private func storeExpanded() { UserDefaults.standard.set(Array(expanded), forKey: expansionKey) }
+    private func edit(_ group: ChannelGroup) { base = model.groupSnapshot; editor = group }
+
+    private func photo(_ account: ConnectedAccount) -> some View {
+        AsyncImage(url: account.profileImageURL) { phase in
+            if let image = phase.image { image.resizable().scaledToFill() }
+            else { Text(String(account.displayName.prefix(1))).font(.headline) }
+        }.frame(width: 40, height: 40).background(Post0Design.quietFill).clipShape(Circle())
+    }
+
+    private func row(_ account: ConnectedAccount, source: String? = nil) -> some View {
+        let index = model.accounts.firstIndex(where: { $0.id == account.id }) ?? -1
+        return Button {
+            model.channelFilter = ChannelGroup(id: "account:" + account.id.rawValue, name: account.displayName, ids: [account.id.rawValue])
+            dismiss()
+        } label: {
+            HStack {
+                photo(account)
+                VStack(alignment: .leading) {
+                    Text(account.displayName).font(.headline).lineLimit(1)
+                    if let handle = account.handle, !handle.isEmpty {
+                        Text(handle.hasPrefix("@") ? handle : "@" + handle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    if account.availability != .ready { Text("Needs attention").font(.caption) }
+                }
+                Spacer()
+                if refreshing == account.id { ProgressView() }
+                ChannelIcon(asset: account.provider.badgeAssetName, size: 29)
+                    .accessibilityLabel(account.provider.displayName)
+            }.contentShape(Rectangle())
+        }
+        .contextMenu {
+            Button("Refresh channel info", systemImage: "arrow.clockwise") {
+                refreshing = account.id
+                Task {
+                    defer { refreshing = nil }
+                    do { try await model.refreshChannelInfo(account) }
+                    catch { refreshFailed = true }
+                }
+            }.disabled(refreshing != nil || account.availability != .ready)
+        }
+        .draggable("\(dragScope)|\(model.groupSnapshot?.revision ?? -1)|\(source ?? "")|\(index)")
+    }
+}
+
+private struct ChannelGroupEditor: View {
+    @ObservedObject var model: AppModel
+    let base: ChannelGroupsSnapshot
+    @State var group: ChannelGroup
+    @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+    @State private var deleting = false
+    @State private var failed = false
+    private var existing: Bool { base.groups.contains { $0.id == group.id } }
+    private var name: String { group.name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Group name", text: $group.name)
+                if group.ids.count > 1 {
+                    Picker("Group photo", selection: Binding(
+                        get: { group.ids.first ?? "" },
+                        set: { id in group.ids = [id] + group.ids.filter { $0 != id } }
+                    )) {
+                        ForEach(group.ids, id: \.self) { id in
+                            if let item = model.accounts.first(where: { $0.id.rawValue == id }) {
+                                Text("\(item.displayName) · \(item.provider.displayName)").tag(id)
+                            } else { Text("Web-only channel").tag(id) }
+                        }
+                    }
+                }
+                Section {
+                    ForEach(model.accounts) { account in
+                        let id = account.id.rawValue
+                        Button {
+                            if group.ids.contains(id) { group.ids.removeAll { $0 == id } }
+                            else { group.ids.append(id) }
+                        } label: {
+                            HStack {
+                                ChannelIcon(asset: account.provider.badgeAssetName, size: 29)
+                                VStack(alignment: .leading) {
+                                    Text(account.displayName)
+                                    if let handle = account.handle { Text(handle).font(.caption) }
+                                }
+                                Spacer()
+                                if group.ids.contains(id) { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Shared with this workspace. The first selected channel supplies the photo. Web-only channels stay in the group.")
+                }
+                if existing {
+                    Button("Delete group", role: .destructive) { deleting = true }
+                        .confirmationDialog("Channels will stay connected.", isPresented: $deleting, titleVisibility: .visible) {
+                            Button("Delete group", role: .destructive) { save(delete: true) }
+                        }
+                }
+            }.disabled(saving)
+            .navigationTitle(existing ? "Edit group" : "Create group").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save(delete: false) }
+                        .disabled(saving || name.isEmpty || name.count > 60 || group.ids.isEmpty)
+                }
+            }
+            .interactiveDismissDisabled(saving)
+            .alert("Could not save group", isPresented: $failed) {
+                Button("OK") { if model.groupSnapshot != base { dismiss() } }
+            } message: { Text("Check the latest groups and try again.") }
+        }.tint(Post0Design.ink)
+    }
+
+    private func save(delete: Bool) {
+        var snapshot = base
+        group.name = name
+        if delete { snapshot.groups.removeAll { $0.id == group.id } }
+        else if let index = snapshot.groups.firstIndex(where: { $0.id == group.id }) { snapshot.groups[index] = group }
+        else { snapshot.groups.append(group) }
+        saving = true
+        Task {
+            defer { saving = false }
+            do { try await model.requestGroups(snapshot); dismiss() }
+            catch { failed = true }
+        }
     }
 }

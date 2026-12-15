@@ -55,6 +55,44 @@ final class AppModel: ObservableObject {
     private(set) lazy var nativeAuthenticator = NativeAuthenticator(session: session)
 
     @Published private(set) var accounts: [ConnectedAccount] = []
+    @Published private(set) var groupSnapshot: ChannelGroupsSnapshot?
+    @Published var channelFilter: ChannelGroup?
+    @Published private(set) var groupLoadFailed = false
+
+    func refreshGroups() async {
+        do { try await requestGroups(nil) }
+        catch { if groupSnapshot == nil && !Task.isCancelled { groupLoadFailed = true } }
+    }
+
+    func requestGroups(_ update: ChannelGroupsSnapshot?) async throws {
+        guard !isFixture, let scope = sessionScope else { return }
+        let generation = sessionGeneration
+        var request = URLRequest(url: session.configuration.apiURL(path: "integrations/channel-groups"),
+                                 cachePolicy: .reloadIgnoringLocalCacheData)
+        if let update {
+            request.httpMethod = "PUT"
+            request.httpBody = try JSONEncoder().encode(update)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, response) = try await session.send(request)
+        guard isCurrentSession(generation, ownerScope: scope) else { throw SessionError.staleSession }
+        if response.statusCode == 409, update != nil {
+            await refreshGroups()
+            throw SessionError.staleSession
+        }
+        guard response.statusCode == 200 else { throw SessionError.invalidResponse }
+        let result = try JSONDecoder().decode(ChannelGroupsSnapshot.self, from: data)
+        guard scope.split(separator: "|").last.map(String.init) == result.organizationId else {
+            throw SessionError.staleSession
+        }
+        guard result.revision >= (groupSnapshot?.revision ?? 0) else { return }
+        groupLoadFailed = false
+        groupSnapshot = result
+        if let current = channelFilter, !current.id.hasPrefix("account:") {
+            channelFilter = result.groups.first { $0.id == current.id }
+        }
+    }
+
     @Published private(set) var composer: ComposerViewModel?
     @Published private(set) var history: PublicationHistoryState = .idle
     @Published private(set) var authenticatedOwnerRevision = 0
@@ -460,6 +498,9 @@ final class AppModel: ObservableObject {
         pendingPublications.clear()
         billingIdentity = nil
         guestWorkspaceToOffer = nil
+        groupSnapshot = nil
+        channelFilter = nil
+        groupLoadFailed = false
         sessionScope = nil
         resetDraftSession()
         accounts = []
@@ -688,6 +729,19 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func refreshChannelInfo(_ account: ConnectedAccount) async throws {
+        guard let scope = sessionScope, accounts.contains(account), !isFixture,
+              PublishingWire.validIdentifier(account.id.rawValue) else { throw SessionError.staleSession }
+        let path = "integrations/\(account.id.rawValue)/refresh-information"
+        var request = URLRequest(url: session.configuration.apiURL(path: path))
+        request.httpMethod = "POST"
+        let (data, response) = try await session.send(request)
+        struct Result: Decodable { let refreshed: Bool }
+        guard scope == sessionScope, (200...299).contains(response.statusCode),
+              try JSONDecoder().decode(Result.self, from: data).refreshed else { throw SessionError.invalidResponse }
+        try await refreshAccounts(expectedScope: scope)
+    }
+
     func setChannelPaused(_ id: AccountID, paused: Bool, scope: String) async throws {
         guard scope == sessionScope, !isLoading, !isWorkingOnDraft, connectingProvider == nil,
               composer?.isPublishing != true, accounts.contains(where: { $0.id == id }) else {
@@ -728,6 +782,9 @@ final class AppModel: ObservableObject {
                                         hasDrafts: !drafts.isEmpty, hasPosts: history.snapshot?.rows.isEmpty == false)
         }
         if sessionScope != refreshedScope {
+            groupSnapshot = nil
+            channelFilter = nil
+            groupLoadFailed = false
             guestWorkspaceToOffer = previousGuest
             sessionGeneration &+= 1
             authenticatedOwnerRevision &+= 1
@@ -751,6 +808,8 @@ final class AppModel: ObservableObject {
         else { refreshed = try await publishing.accounts() }
         guard isCurrentSession(generation, ownerScope: refreshedScope) else { throw CancellationError() }
         accounts = refreshed
+        if let channelFilter, channelFilter.members(in: refreshed).isEmpty { self.channelFilter = nil }
+        Task { await self.refreshGroups() }
         if let member = billingIdentity {
             UserDefaults.standard.set(member.workspaceID, forKey: workspaceKey(member.memberID))
         }

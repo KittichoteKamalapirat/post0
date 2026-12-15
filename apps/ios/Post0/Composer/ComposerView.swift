@@ -13,6 +13,7 @@ struct ComposerView: View {
     var onSchedule: (@MainActor () -> Void)? = nil
     var onSaveDraft: (@MainActor () -> Void)? = nil
     var isOnboarding = false
+    var groups: [ChannelGroup] = []
     var onRetry: ((AccountID) -> Void)? = nil
 
     @State private var pickerItem: PhotosPickerItem?
@@ -346,6 +347,31 @@ struct ComposerView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("noConnectedAccountsMessage")
             } else {
+                if !groups.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(groups) { group in
+                                let members = group.members(in: model.accounts).filter { $0.availability == .ready }
+                                let selected = !members.isEmpty && members.allSatisfy(model.form.isSelected)
+                                Button { model.toggleGroup(group) } label: {
+                                    Text("\(group.name) · \(members.count)")
+                                        .padding(.horizontal, 14).frame(minHeight: 44)
+                                        .foregroundStyle(selected ? Color.white : Post0Design.ink)
+                                        .background(selected ? Post0Design.ink : Post0Design.quietFill, in: Capsule())
+                                }
+                                .disabled(members.isEmpty)
+                                .accessibilityAddTraits(selected ? .isSelected : [])
+                            }
+                            if !model.form.selectedAccountIDs.isEmpty {
+                                Button("Clear all") {
+                                    for account in model.accounts where model.form.isSelected(account) {
+                                        model.select(account, selected: false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 PublishChannelGrid(model: model)
                     .padding(.vertical, 4)
                 if let notice = model.selectionNotice {
@@ -761,7 +787,7 @@ struct ComposerView: View {
     }
 }
 
-private extension Provider {
+extension Provider {
     var badgeAssetName: String {
         switch self {
         case .instagram: "PlatformInstagram"

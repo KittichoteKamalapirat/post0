@@ -1,3 +1,4 @@
+import { ChannelGroupsDto } from '@post0/nestjs-libraries/dtos/integrations/channel.groups.dto';
 import { ChannelOrderDto } from '@post0/nestjs-libraries/dtos/integrations/channel.order.dto';
 import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
@@ -128,6 +129,23 @@ export class IntegrationsController {
       console.log('Failed to refresh channel information:', id, err);
       return { refreshed: false };
     }
+  }
+
+  @Get('/channel-groups')
+  getChannelGroups(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User
+  ) {
+    return this._integrationService.channelGroups(org.id, user.id);
+  }
+
+  @Put('/channel-groups')
+  saveChannelGroups(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Body() body: ChannelGroupsDto
+  ) {
+    return this._integrationService.channelGroups(org.id, user.id, body);
   }
 
   @Get('/channel-order')

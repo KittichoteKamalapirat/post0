@@ -1,8 +1,8 @@
 'use client';
 
+import { GroupedChannels } from './channel-groups';
 import React, { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { uniqBy } from 'lodash';
 import { useClickOutside } from '@mantine/hooks';
 import { useCalendar } from '@post0/frontend/components/launches/calendar.context';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -26,8 +26,7 @@ export const SelectChannels: FC<{
   });
 
   const channels = useMemo(
-    () =>
-      integrations.filter((i) => !customer || i.customer?.id === customer),
+    () => integrations.filter((i) => !customer || i.customer?.id === customer),
     [integrations, customer]
   );
 
@@ -59,21 +58,13 @@ export const SelectChannels: FC<{
     [selectedIds, channels]
   );
 
-  if (channels.length <= 1) {
+  if (!channels.length) {
     return null;
   }
 
   if (list) {
-    // the customers are listed above the channels when there are any
-    const hasCustomers =
-      uniqBy(integrations, (i) => i?.customer?.id).length > 1;
     return (
       <div className="flex flex-col gap-[4px]">
-        {hasCustomers && (
-          <div className="text-[14px] font-[600] text-textItemBlur">
-            {t('channels', 'Channels')}
-          </div>
-        )}
         <div
           onClick={toggleAll}
           className="flex items-center gap-[12px] py-[8px] cursor-pointer select-none"
@@ -83,14 +74,19 @@ export const SelectChannels: FC<{
           </div>
           <Check onChange={() => {}} value={allSelected} />
         </div>
-        {channels.map((p) => (
-          <IntegrationListRow
-            key={p.id}
-            integration={p}
-            selected={selectedIds.includes(p.id)}
-            onClick={toggle(p.id)}
-          />
-        ))}
+        <GroupedChannels
+          rows={channels}
+          renderRows={(_, members) =>
+            members.map((p) => (
+              <IntegrationListRow
+                key={p.id}
+                integration={p}
+                selected={selectedIds.includes(p.id)}
+                onClick={toggle(p.id)}
+              />
+            ))
+          }
+        />
       </div>
     );
   }

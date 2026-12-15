@@ -1,3 +1,4 @@
+import { ChannelGroupsDto } from '@post0/nestjs-libraries/dtos/integrations/channel.groups.dto';
 import { PrismaRepository, PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { POST0_PLATFORM_IDENTIFIERS } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
@@ -36,6 +37,102 @@ export class IntegrationRepository {
     private _mentions: PrismaRepository<'mentions'>,
     private _prisma: PrismaService
   ) {}
+
+  async channelGroups(
+    organizationId: string,
+    userId: string,
+    body?: ChannelGroupsDto
+  ) {
+    const member = await this._prisma.userOrganization.findFirst({
+      where: { organizationId, userId, disabled: false },
+      select: {
+        organization: {
+          select: {
+            channelGroups: true,
+            channelGroupsRevision: true,
+            Integration: {
+              where: {
+                deletedAt: null,
+                providerIdentifier: { in: [...POST0_PLATFORM_IDENTIFIERS] },
+              },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              select: {
+                id: true,
+                customer: {
+                  select: {
+                    id: true,
+                    orgId: true,
+                    name: true,
+                    deletedAt: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!member) throw new ForbiddenException('Workspace membership required.');
+    const org = member.organization;
+    const active = new Set(org.Integration.map((row) => row.id));
+    const revision = org.channelGroupsRevision;
+    if (!body) {
+      // Import the old one-customer-per-channel assignments until the first group edit.
+      if (revision === 0) {
+        const legacy = new Map<
+          string,
+          { id: string; name: string; ids: string[] }
+        >();
+        for (const { id, customer } of org.Integration) {
+          if (
+            !customer ||
+            customer.orgId !== organizationId ||
+            customer.deletedAt
+          )
+            continue;
+          const group = legacy.get(customer.id) ?? {
+            id: customer.id,
+            name: customer.name.trim().slice(0, 60) || 'Channels',
+            ids: [],
+          };
+          group.ids.push(id);
+          legacy.set(customer.id, group);
+        }
+        return { organizationId, revision, groups: [...legacy.values()] };
+      }
+      const groups = (
+        org.channelGroups as { id: string; name: string; ids: string[] }[]
+      )
+        .map((group) => ({
+          ...group,
+          ids: group.ids.filter((id) => active.has(id)),
+        }))
+        .filter((group) => group.ids.length);
+      return { organizationId, revision, groups };
+    }
+    const groups = body.groups.map(({ id, name, ids }) => ({
+      id,
+      name: name.trim(),
+      ids,
+    }));
+    if (
+      new Set(groups.map((g) => g.id)).size !== groups.length ||
+      groups.some(
+        (g) => !g.name || !g.id.trim() || g.ids.some((id) => !active.has(id))
+      )
+    ) {
+      throw new BadRequestException('Invalid group or unavailable channel.');
+    }
+    const saved = await this._prisma.organization.updateMany({
+      where: { id: organizationId, channelGroupsRevision: body.revision },
+      data: { channelGroups: groups, channelGroupsRevision: { increment: 1 } },
+    });
+    if (!saved.count)
+      throw new ConflictException(
+        'Channel groups changed. Refresh and try again.'
+      );
+    return { organizationId, revision: body.revision + 1, groups };
+  }
 
   async channelOrder(organizationId: string, userId: string, ids?: string[]) {
     const membership = await this._prisma.userOrganization.findFirst({

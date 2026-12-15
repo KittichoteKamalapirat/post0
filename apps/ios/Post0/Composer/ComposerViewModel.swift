@@ -174,6 +174,23 @@ final class ComposerViewModel: ObservableObject {
         canEditMedia && (video != nil || !form.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
+    func toggleGroup(_ group: ChannelGroup) {
+        let members = group.members(in: accounts).filter { account in
+            account.availability == .ready && (video.map { ComposerFormState.mediaIssue($0, for: account.provider) == nil } ?? true)
+        }
+        let adding = !members.allSatisfy(form.isSelected)
+        if adding && form.selectedAccountIDs.union(members.map(\.id)).count > 10 {
+            selectionNotice = ComposerValidationIssue.tooManyAccounts.message
+            return
+        }
+        for account in members where adding != form.isSelected(account) {
+            select(account, selected: adding)
+        }
+        if members.count != group.ids.count {
+            selectionNotice = "Only \(members.count) of \(group.ids.count) channels are available for this post on iPhone."
+        }
+    }
+
     func select(_ account: ConnectedAccount, selected: Bool) {
         selectionNotice = nil
         if selected {

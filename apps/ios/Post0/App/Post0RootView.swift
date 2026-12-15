@@ -583,6 +583,7 @@ struct Post0RootView: View {
     private var workspace: some View {
         NavigationStack(path: $authenticatedPath) {
             PostsWorkspaceView(
+                model: model,
                 state: model.history,
                 onSettings: { showsSettings = true },
                 drafts: model.drafts,
@@ -590,10 +591,12 @@ struct Post0RootView: View {
                 onCompose: {
                     Task {
                         await model.startNewPost()
+                        if let group = model.channelFilter { model.composer?.toggleGroup(group) }
                         authenticatedPath = [.composer]
                     }
                 },
                 onRefresh: {
+                    await model.refreshGroups()
                     await model.refreshHistory()
                     await model.reloadDrafts()
                 },
@@ -648,6 +651,7 @@ struct Post0RootView: View {
                         }
                     }
                 },
+                groups: model.groupSnapshot?.groups ?? [],
                 onRetry: { id in
                     composer.prepareRetry(only: [id])
                 }
