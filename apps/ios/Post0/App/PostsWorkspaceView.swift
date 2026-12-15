@@ -1027,7 +1027,39 @@ private struct ChannelGroupSheet: View {
     @State private var dragScope = UUID().uuidString
     @State private var pendingMove: ChannelGroupsSnapshot?
     @State private var refreshing: AccountID?
-    @State private var refreshFailed = false
+    @State private var refreshingAll = false
+    @State private var feedback: String?
+    @State private var renaming: ConnectedAccount?
+    @State private var proposedName = ""
+    @State private var removing: ConnectedAccount?
+    private var updating: Bool { refreshingAll || refreshing != nil }
+
+    private func rename(_ account: ConnectedAccount) {
+        proposedName = account.needsDisplayName ? "" : account.displayName
+        renaming = account
+    }
+
+    private func refresh(_ account: ConnectedAccount? = nil) {
+        let channels = account.map { [$0] } ?? model.accounts
+        refreshing = account?.id
+        refreshingAll = account == nil
+        feedback = nil
+        Task {
+            defer { refreshing = nil; refreshingAll = false }
+            do {
+                let count = try await model.refreshChannelInfo(channels)
+                if count == 1, let account,
+                   let updated = model.accounts.first(where: { $0.id == account.id }),
+                   updated.needsDisplayName {
+                    rename(updated)
+                }
+                feedback = count == channels.count
+                    ? (account == nil ? "All channels refreshed." : "Channel info refreshed.")
+                    : "Refreshed \(count) of \(channels.count). Check channel connections in Settings."
+            } catch { feedback = "Couldn’t refresh channel info. Try again." }
+        }
+    }
+
     @State private var savingMove = false
     @State private var moveFailed = false
 
@@ -1059,71 +1091,123 @@ private struct ChannelGroupSheet: View {
         model.accounts.filter { account in !groups.contains { $0.ids.contains(account.id.rawValue) } }
     }
 
-    var body: some View {
-        NavigationStack {
-            List {
-                Button("All channels") { model.channelFilter = nil; dismiss() }
-                if model.groupLoadFailed {
-                    Button("Retry loading groups") { Task { await model.refreshGroups() } }
-                }
-                if !groups.isEmpty {
-                    Section("Groups") {
-                        ForEach(groups) { group in
-                            let members = group.members(in: model.accounts)
-                            HStack {
-                                Button {
-                                    if !expanded.insert(group.id).inserted { expanded.remove(group.id) }
-                                    storeExpanded()
-                                } label: {
-                                    Image(systemName: expanded.contains(group.id) ? "chevron.down" : "chevron.right")
-                                        .frame(width: 28, height: 44)
-                                }.accessibilityLabel("Expand or collapse \(group.name)")
-                                Button {
-                                    model.channelFilter = group
-                                    dismiss()
-                                } label: {
-                                    HStack {
-                                        if let first = members.first { photo(first) }
-                                        VStack(alignment: .leading) {
-                                            Text(group.name).font(.headline).lineLimit(1)
-                                            HStack {
-                                                ForEach(members.prefix(3)) { member in
-                                                    ChannelIcon(asset: member.provider.badgeAssetName, size: 29)
-                                                }
-                                                if members.count > 3 { Text("+\(members.count - 3)") }
+    private var channelList: some View {
+        List {
+            Button("All channels") { model.channelFilter = nil; dismiss() }
+            if !model.accounts.isEmpty {
+                Button { refresh() } label: {
+                    HStack {
+                        Label("Refresh all channels", systemImage: "arrow.clockwise")
+                        if refreshingAll { ProgressView() }
+                    }
+                }.disabled(updating || !model.accounts.contains(where: { $0.canRefreshInfo }))
+                if let feedback { Text(feedback).font(.footnote).foregroundStyle(.secondary) }
+            }
+            if model.groupLoadFailed {
+                Button("Retry loading groups") { Task { await model.refreshGroups() } }
+            }
+            if !groups.isEmpty {
+                Section("Groups") {
+                    ForEach(groups) { group in
+                        let members = group.members(in: model.accounts)
+                        HStack {
+                            Button {
+                                if !expanded.insert(group.id).inserted { expanded.remove(group.id) }
+                                storeExpanded()
+                            } label: {
+                                Image(systemName: expanded.contains(group.id) ? "chevron.down" : "chevron.right")
+                                    .frame(width: 28, height: 44)
+                            }.accessibilityLabel("Expand or collapse \(group.name)")
+                            Button {
+                                model.channelFilter = group
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    if let first = members.first { photo(first) }
+                                    VStack(alignment: .leading) {
+                                        Text(group.name).font(.headline).lineLimit(1)
+                                        HStack {
+                                            ForEach(members.prefix(3)) { member in
+                                                ChannelIcon(asset: member.provider.badgeAssetName, size: 29)
                                             }
-                                            if members.count != group.ids.count { Text("Includes web-only channels").font(.caption) }
-                                            if members.contains(where: { $0.availability != .ready }) {
-                                                Label("Needs attention", systemImage: "exclamationmark.circle").font(.caption)
-                                            }
+                                            if members.count > 3 { Text("+\(members.count - 3)") }
                                         }
-                                        Spacer()
-                                    }.contentShape(Rectangle())
-                                }.disabled(members.isEmpty)
-                                Button { edit(group) } label: {
-                                    Image(systemName: "ellipsis").frame(width: 36, height: 44)
-                                }.accessibilityLabel("Edit \(group.name)")
-                            }
-                            .buttonStyle(.borderless)
-                            .dropDestination(for: String.self) { items, _ in drop(items, into: group.id) }
-                            if expanded.contains(group.id) {
-                                ForEach(members) { account in row(account, source: group.id).padding(.leading, 12) }
-                            }
+                                        if members.count != group.ids.count { Text("Includes web-only channels").font(.caption) }
+                                        if members.contains(where: { $0.availability != .ready }) {
+                                            Label("Needs attention", systemImage: "exclamationmark.circle").font(.caption)
+                                        }
+                                    }
+                                    Spacer()
+                                }.contentShape(Rectangle())
+                            }.disabled(members.isEmpty)
+                            Button { edit(group) } label: {
+                                Image(systemName: "ellipsis").frame(width: 36, height: 44)
+                            }.accessibilityLabel("Edit \(group.name)")
+                        }
+                        .buttonStyle(.borderless)
+                        .dropDestination(for: String.self) { items, _ in drop(items, into: group.id) }
+                        if expanded.contains(group.id) {
+                            ForEach(members) { account in row(account, source: group.id).padding(.leading, 12) }
                         }
                     }
                 }
-                if !groups.isEmpty {
-                    Text("Drop here to remove from a group").font(.footnote)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                        .dropDestination(for: String.self) { items, _ in drop(items, into: nil) }
-                }
-                if !ungrouped.isEmpty {
-                    Section(groups.isEmpty ? "Channels" : "Ungrouped") {
-                        ForEach(ungrouped) { account in row(account) }
-                    }
+            }
+            if !groups.isEmpty {
+                Text("Drop here to remove from a group").font(.footnote)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .dropDestination(for: String.self) { items, _ in drop(items, into: nil) }
+            }
+            if !ungrouped.isEmpty {
+                Section(groups.isEmpty ? "Channels" : "Ungrouped") {
+                    ForEach(ungrouped) { account in row(account) }
                 }
             }
+        }
+    }
+
+    private var actionsList: some View {
+        channelList
+            .alert("Rename channel", isPresented: Binding(
+                get: { renaming != nil }, set: { if !$0 { renaming = nil } }
+            ), presenting: renaming) { account in
+                TextField("Display name", text: $proposedName)
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    let name = proposedName
+                    refreshing = account.id
+                    Task {
+                        defer { refreshing = nil }
+                        do { try await model.renameChannel(account, name: name); feedback = "Channel renamed." }
+                        catch { feedback = "Couldn’t rename channel." }
+                    }
+                }
+            } message: { account in
+                Text(account.needsDisplayName
+                    ? "Pinterest supplied only a username. Choose a name for Post0. Refreshing will keep it."
+                    : "Only visible in Post0. Clear the name to use the platform name.")
+            }
+            .alert("Remove channel?", isPresented: Binding(
+                get: { removing != nil }, set: { if !$0 { removing = nil } }
+            ), presenting: removing) { account in
+                Button("Cancel", role: .cancel) {}
+                Button("Remove", role: .destructive) {
+                    guard let scope = model.onboardingOwnerScope else { return }
+                    refreshing = account.id
+                    Task {
+                        defer { refreshing = nil }
+                        do { try await model.removeChannel(account.id, scope: scope) }
+                        catch { feedback = "Couldn’t remove channel." }
+                    }
+                }
+            } message: { account in
+                Text("This disconnects \(account.displayName) and removes its drafts, scheduled posts and post history from Post0. Published posts stay online.")
+            }
+    }
+
+    var body: some View {
+        NavigationStack {
+            actionsList
             .tint(Post0Design.ink)
             .navigationTitle("Channels").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1143,9 +1227,6 @@ private struct ChannelGroupSheet: View {
             ), presenting: pendingMove) { snapshot in
                 Button("Move channel", role: .destructive) { saveMove(snapshot) }
                 Button("Cancel", role: .cancel) {}
-            }
-            .alert("Could not refresh channel info. Check the connection in Settings.", isPresented: $refreshFailed) {
-                Button("OK") {}
             }
             .alert("Could not move channel. Check the latest groups and try again.", isPresented: $moveFailed) {
                 Button("OK") {}
@@ -1169,36 +1250,45 @@ private struct ChannelGroupSheet: View {
 
     private func row(_ account: ConnectedAccount, source: String? = nil) -> some View {
         let index = model.accounts.firstIndex(where: { $0.id == account.id }) ?? -1
-        return Button {
-            model.channelFilter = ChannelGroup(id: "account:" + account.id.rawValue, name: account.displayName, ids: [account.id.rawValue])
-            dismiss()
-        } label: {
-            HStack {
-                photo(account)
-                VStack(alignment: .leading) {
-                    Text(account.displayName).font(.headline).lineLimit(1)
-                    if let handle = account.handle, !handle.isEmpty {
-                        Text(handle.hasPrefix("@") ? handle : "@" + handle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+        return HStack(spacing: 4) {
+            Button {
+                model.channelFilter = ChannelGroup(id: "account:" + account.id.rawValue, name: account.displayName, ids: [account.id.rawValue])
+                dismiss()
+            } label: {
+                HStack {
+                    photo(account)
+                    VStack(alignment: .leading) {
+                        Text(account.displayName).font(.headline).lineLimit(1)
+                        if let handle = account.handle, !handle.isEmpty {
+                            Text(handle.hasPrefix("@") ? handle : "@" + handle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        if account.availability != .ready { Text("Needs attention").font(.caption) }
                     }
-                    if account.availability != .ready { Text("Needs attention").font(.caption) }
+                    Spacer()
+                    if refreshing == account.id { ProgressView() }
+                    ChannelIcon(asset: account.provider.badgeAssetName, size: 29)
+                        .accessibilityLabel(account.provider.displayName)
+                }.contentShape(Rectangle())
+            }
+            .draggable("\(dragScope)|\(model.groupSnapshot?.revision ?? -1)|\(source ?? "")|\(index)")
+            Menu {
+                Button("Refresh channel info", systemImage: "arrow.clockwise") { refresh(account) }
+                    .disabled(!account.canRefreshInfo)
+                Button("Rename channel", systemImage: "pencil") { rename(account) }
+                if model.session.state == .authenticated {
+                    Button("Reconnect", systemImage: "link") {
+                        dismiss()
+                        model.beginProviderConnection(account.provider)
+                    }
                 }
-                Spacer()
-                if refreshing == account.id { ProgressView() }
-                ChannelIcon(asset: account.provider.badgeAssetName, size: 29)
-                    .accessibilityLabel(account.provider.displayName)
-            }.contentShape(Rectangle())
+                Button("Remove channel", systemImage: "trash", role: .destructive) { removing = account }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 40, height: 44)
+            }
+            .accessibilityLabel("Options for \(account.displayName) on \(account.provider.displayName)")
+            .disabled(updating)
         }
-        .contextMenu {
-            Button("Refresh channel info", systemImage: "arrow.clockwise") {
-                refreshing = account.id
-                Task {
-                    defer { refreshing = nil }
-                    do { try await model.refreshChannelInfo(account) }
-                    catch { refreshFailed = true }
-                }
-            }.disabled(refreshing != nil || account.availability != .ready)
-        }
-        .draggable("\(dragScope)|\(model.groupSnapshot?.revision ?? -1)|\(source ?? "")|\(index)")
+        .buttonStyle(.borderless)
     }
 }
 

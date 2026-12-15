@@ -361,7 +361,8 @@ enum PublishingWire {
                 displayName: value.name,
                 handle: value.display,
                 profileImageURL: safeProfileImageURL(value.picture, configuration: configuration),
-                availability: availability
+                availability: availability,
+                needsDisplayName: value.needsDisplayName ?? false
             )
         }
     }
@@ -741,6 +742,7 @@ enum PublishingWire {
 
 private struct AccountsDTO: Decodable { let integrations: [AccountDTO] }
 private struct AccountDTO: Decodable {
+    let needsDisplayName: Bool?
     let display: String?
     let id: String
     let identifier: String

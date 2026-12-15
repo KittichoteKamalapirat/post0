@@ -207,7 +207,7 @@ export const Filters = () => {
             onClick: () => setFiltersOpen(false),
           }}
         >
-          <SelectChannels list={true} />
+          <SelectChannels list onDialog={() => setFiltersOpen(false)} />
         </BottomSheet>
       )}
     </div>

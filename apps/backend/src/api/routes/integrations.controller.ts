@@ -1,3 +1,4 @@
+import { channelName } from '@post0/nestjs-libraries/integrations/channel-name';
 import { ChannelGroupsDto } from '@post0/nestjs-libraries/dtos/integrations/channel.groups.dto';
 import { ChannelOrderDto } from '@post0/nestjs-libraries/dtos/integrations/channel.order.dto';
 import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
@@ -177,8 +178,7 @@ export class IntegrationsController {
             p.providerIdentifier
           );
           return {
-            name: p.customName || p.name,
-            originalName: p.name,
+            ...channelName(p),
             id: p.id,
             internalId: p.internalId,
             disabled: p.disabled,
