@@ -13,7 +13,7 @@ import {
   CalendarWeekProvider,
   useCalendar,
 } from '@post0/frontend/components/launches/calendar.context';
-import { CalendarLists, CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
+import { CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
 import { Filters } from '@post0/frontend/components/launches/filters';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import clsx from 'clsx';
@@ -419,7 +419,6 @@ export const LaunchesComponent = () => {
           ) : (
             <>
               <HeaderNewPost />
-              <CalendarLists />
               <Filters />
               <div className="flex-1 flex min-w-0">
                 <Calendar />
