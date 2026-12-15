@@ -31,6 +31,7 @@ final class DomainTests: XCTestCase {
         case .facebook: configuration = .facebook
         case .threads: configuration = .threads
         case .linkedin: configuration = .linkedin
+        case .pinterest: configuration = .pinterest(board: "123", title: nil, link: nil)
         case .x: configuration = .x
         case .instagram:
             configuration = .instagram
@@ -51,9 +52,9 @@ final class DomainTests: XCTestCase {
         return try Destination(account: account, configuration: configuration)
     }
 
-    func testAllSevenChannelsAndMediaLimits() throws {
+    func testAllEightChannelsAndMediaLimits() throws {
         let channels = try Provider.allCases.map { try destination($0, id: $0.rawValue) }
-        XCTAssertEqual(channels.count, 7)
+        XCTAssertEqual(channels.count, 8)
         let text = try PostText("Practice")
         XCTAssertNoThrow(try DraftPost(video: video(), text: text, destinations: channels))
         for (provider, seconds) in [(Provider.threads, 300.0), (.x, 140.0)] {
@@ -69,8 +70,9 @@ final class DomainTests: XCTestCase {
         let id = try VideoID("album")
         let album = try LocalMedia(id: id, photos: Array(photos.prefix(10)))
         let text = try PostText("Photo post")
-        let photoChannels = try Provider.allCases.filter { $0 != .youtube }.map { try destination($0, id: $0.rawValue) }
+        let photoChannels = try Provider.allCases.filter { $0.maximumPhotoCount >= 4 }.map { try destination($0, id: $0.rawValue) }
         let four = try LocalMedia(id: id, photos: Array(photos.prefix(4)))
+        XCTAssertThrowsError(try DraftPost(video: four, text: text, destinations: [destination(.pinterest, id: "pin")]))
         XCTAssertNoThrow(try DraftPost(video: four, text: text, destinations: photoChannels))
         XCTAssertThrowsError(try DraftPost(video: album, text: text, destinations: photoChannels))
         XCTAssertNoThrow(try DraftPost(video: album, text: text, destinations: [

@@ -88,7 +88,7 @@ A network interruption after dispatch produces `outcomeUnknown`. The app does no
 | LinkedIn | Post text | Send images with carousel mode off. |
 | X | Post text | Allow everyone to reply. |
 
-Pinterest Pins are available on web and MCP where enabled. The native provider list in [Models.swift](../../apps/ios/Post0/Domain/Models.swift) excludes Pinterest.
+The iPhone composer supports a single image or a video per Pin. Select a board for each Pinterest account. The optional Pin title and link are shared across selected Pinterest accounts. For video Pins the app uploads a JPEG of the first frame and attaches it only to Pinterest destinations. The batch API checks ownership of both files.
 
 The backend supplies the provider discriminator from the authenticated integration. The app does not send a guessed `__type` value.
 

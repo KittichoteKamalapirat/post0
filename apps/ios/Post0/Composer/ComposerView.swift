@@ -43,6 +43,9 @@ struct ComposerView: View {
                     if model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts) {
                         options(.youtube, summary: model.form.youtubeVisibility.composerLabel) { youtubeSection }
                     }
+                    if model.form.hasSelectedAccount(for: .pinterest, accounts: model.accounts) {
+                        pinterestSection
+                    }
                     if let error = model.errorMessage {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
@@ -568,6 +571,34 @@ struct ComposerView: View {
         }
     }
 
+    private var pinterestSection: some View {
+        options(.pinterest, summary: "Pin settings") {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(model.accounts.filter { $0.provider == .pinterest && model.form.isSelected($0) }) { account in
+                    PinBoardPicker(account: account, client: model.creatorClient, selection: Binding(
+                        get: { model.form.pinterestBoards?[account.id.rawValue] ?? "" },
+                        set: { id in
+                            var boards = model.form.pinterestBoards ?? [:]
+                            boards[account.id.rawValue] = id.isEmpty ? nil : id
+                            model.form.pinterestBoards = boards
+                        }
+                    ))
+                }
+                TextField("Pin title (optional)", text: Binding(
+                    get: { model.form.pinTitle ?? "" },
+                    set: { model.form.pinTitle = $0.isEmpty ? nil : $0 }
+                ))
+                TextField("Website link (optional)", text: Binding(
+                    get: { model.form.pinLink ?? "" },
+                    set: { model.form.pinLink = $0.isEmpty ? nil : $0 }
+                )).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                if model.video?.isPhoto == false {
+                    Text("Pinterest uses the first frame as the video cover.").font(.caption)
+                }
+            }
+        }
+    }
+
     private var youtubeSection: some View {
         VStack(spacing: 14) {
             LabeledContent("Visibility") {
@@ -792,7 +823,7 @@ extension Provider {
         switch self {
         case .instagram: "PlatformInstagram"
         case .tiktok: "PlatformTikTok"
-        case .youtube, .facebook, .threads, .linkedin, .x: "Source\(displayName)"
+        case .youtube, .facebook, .threads, .linkedin, .x, .pinterest: "Source\(displayName)"
         }
     }
 }
@@ -1015,5 +1046,44 @@ private struct PublishChannelGrid: View {
                 .accessibilityHint("Swipe up or down to reorder this channel.")
         }
         .disabled(blocked && !selected)
+    }
+}
+
+private struct PinBoardPicker: View {
+    let account: ConnectedAccount
+    let client: PublishingClient?
+    @Binding var selection: String
+    @State private var boards: [PinterestBoard]?
+    @State private var failed = false
+    @State private var refresh = UUID()
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(account.displayName).font(.subheadline)
+            if let boards, !boards.isEmpty {
+                Picker("Board", selection: $selection) {
+                    Text("Choose a board").tag("")
+                    ForEach(boards) { Text($0.name).tag($0.id) }
+                }
+            } else if failed || boards != nil {
+                Text(failed ? "Couldn’t load boards." : "Create a board on Pinterest, then refresh.")
+                Button("Refresh boards") { refresh = UUID() }
+            } else {
+                ProgressView("Loading boards…")
+            }
+        }
+        .task(id: refresh) {
+            failed = false
+            boards = nil
+            do {
+                guard let client else { throw PublishingError.rejected }
+                let result = try await client.pinterestBoards(for: account.id)
+                try Task.checkCancellation()
+                if !selection.isEmpty && !result.contains(where: { $0.id == selection }) { selection = "" }
+                boards = result
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
     }
 }

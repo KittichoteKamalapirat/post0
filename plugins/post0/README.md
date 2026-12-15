@@ -15,7 +15,7 @@ clients that support direct remote MCP connections.
 ChatGPT can identify the connected account, list channels, inspect publishing
 requirements, and create drafts, scheduled posts, or immediate posts. Use the
 video or photo tool where supported. For Pinterest, use the dedicated Pin tool
-with a board ID and an image or video. Video Pins also require a cover image.
+with a board ID from `inspectPost0Channel` and an image or video. Video Pins also require a cover image.
 
 The server filters connected channels through `POST0_PLATFORM_IDENTIFIERS`
 and each provider's `isConnectable()` check. The supported platforms are
@@ -40,8 +40,8 @@ check the disabled flag before posting.
    positive and negative review cases included in `plugin.json`.
 
 Configure credentials, redirect URLs, and required scopes for each enabled
-provider in the deployment environment. Pinterest also requires
-`PINTEREST_ENABLED=true`. Keep access tokens, OAuth client secrets, and test
+provider in the deployment environment. Pinterest defaults to enabled with credentials unless
+`PINTEREST_ENABLED=false`. Keep access tokens, OAuth client secrets, and test
 credentials out of this directory.
 
 ## Verification

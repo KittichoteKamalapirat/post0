@@ -259,7 +259,7 @@ final class SessionTests: XCTestCase {
     func testProviderAuthorizationURLsSelectPlatformAndReturnToApp() throws {
         let config = try configuration()
         XCTAssertEqual(Set(Provider.allCases.map(\.integrationIdentifier)),
-                       ["instagram-standalone", "tiktok", "youtube", "facebook", "threads", "linkedin", "x"])
+                       ["instagram-standalone", "tiktok", "youtube", "facebook", "threads", "linkedin", "x", "pinterest"])
         for provider in Provider.allCases {
             let url = try config.providerAuthorizationURL(for: provider)
             XCTAssertEqual(url.path, "/api/integrations/social/\(provider.integrationIdentifier)")

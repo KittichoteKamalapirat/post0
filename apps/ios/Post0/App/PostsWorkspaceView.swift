@@ -718,6 +718,7 @@ private extension PublicationPlatform {
     var dotColor: Color {
         switch self {
         case .supported(.instagram): Post0Design.instagram
+        case .supported(.pinterest): .red
         case .supported(.tiktok): Post0Design.tiktok
         case .supported(.youtube): Post0Design.youtube
         case .supported(.facebook), .supported(.linkedin): .blue

@@ -35,7 +35,7 @@ final class Post0UITests: XCTestCase {
         for name in ["Facebook", "Threads", "LinkedIn", "X"] {
             XCTAssertTrue(empty.buttons["connect\(name)Button"].exists)
         }
-        XCTAssertFalse(empty.buttons["connectPinterestButton"].exists)
+        XCTAssertTrue(empty.buttons["connectPinterestButton"].exists)
         attachScreenshot(named: "channel-picker")
         empty.buttons["closeChannelPicker"].tap()
         XCTAssertTrue(empty.buttons["firstPostPrimaryButton"].waitForExistence(timeout: 5))

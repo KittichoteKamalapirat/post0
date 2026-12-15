@@ -41,7 +41,7 @@ export const metadata: Metadata = post0PageMetadata({
 const ctaHref = '/auth/login';
 const ctaLabel = 'Try Post0 free';
 
-// Platforms available on both web and iPhone. The FAQ covers optional Pinterest access.
+// Platforms available on both web and iPhone.
 const platformIdentifiers = [
   'tiktok',
   'instagram',
@@ -50,6 +50,7 @@ const platformIdentifiers = [
   'threads',
   'linkedin',
   'x',
+  'pinterest',
 ];
 
 // Screenshots of the real app, captured from the demo workspace at 2x.

@@ -13,6 +13,11 @@ const settings = {
   threads: z.object({}),
   linkedin: z.object({ post_as_images_carousel: z.literal(false) }),
   x: z.object({ who_can_reply_post: z.literal('everyone') }),
+  pinterest: z.object({
+    board: z.string().regex(/^\d+$/).optional(),
+    title: z.string().max(100).optional(),
+    link: z.string().url().or(z.literal('')).optional(),
+  }),
   youtube: z.object({
     title: z.string().max(100),
     type: z.enum(['public', 'private', 'unlisted']),

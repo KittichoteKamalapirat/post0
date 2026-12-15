@@ -10,6 +10,7 @@ enum ComposerValidationIssue: Error, Equatable {
     case unavailableDestination
     case tooManyAccounts
     case tiktokPrivacyRequired
+    case pinterestSettings
     case youtubeTitleInvalid
     case postTextTooLong(provider: Provider, maximum: Int)
     case videoTooLong(provider: Provider, maximumSeconds: Int)
@@ -36,6 +37,8 @@ enum ComposerValidationIssue: Error, Equatable {
             "Choose up to 10 accounts."
         case .tiktokPrivacyRequired:
             "Choose who can view your post in TikTok settings."
+        case .pinterestSettings:
+            "Choose a board for each Pinterest account. Use up to 100 characters for the title and a valid website link."
         case .youtubeTitleInvalid:
             "Choose a YouTube title of 2 to 100 characters."
         case .postTextTooLong(let provider, let maximum):
@@ -56,6 +59,9 @@ struct ComposerFormState: Equatable, Codable {
     var tiktokPrivacy: TikTokPrivacy?
     var tiktokInbox: Bool?
     var tiktokAutoMusic: Bool?
+    var pinterestBoards: [String: String]?
+    var pinTitle: String?
+    var pinLink: String?
     var customYouTubeTitle: String?
     var tiktokAllowComments = false
     var tiktokAllowDuet = false
@@ -136,6 +142,15 @@ struct ComposerFormState: Equatable, Codable {
             }
         }
 
+        for account in selected where account.provider == .pinterest {
+            guard let board = pinterestBoards?[account.id.rawValue],
+                  board.range(of: #"^[0-9]+$"#, options: .regularExpression) != nil,
+                  (pinTitle?.utf16.count ?? 0) <= 100 else { return .pinterestSettings }
+            if let link = pinLink, !link.isEmpty {
+                guard let url = URL(string: link), ["https", "http"].contains(url.scheme?.lowercased() ?? ""),
+                      url.host?.isEmpty == false else { return .pinterestSettings }
+            }
+        }
         if selected.contains(where: { $0.provider == .youtube }),
            youtubeTitle(accounts: accounts) == nil {
             return .youtubeTitleInvalid
@@ -159,7 +174,7 @@ struct ComposerFormState: Equatable, Codable {
         guard let video else { throw ComposerValidationIssue.mediaRequired }
         let postText = try PostText(text)
         let destinations = try selectedAccounts(from: accounts).map { account in
-            try Destination(account: account, configuration: configuration(for: account.provider, isPhoto: video.isPhoto))
+            try Destination(account: account, configuration: configuration(for: account, isPhoto: video.isPhoto))
         }
         return try DraftPost(video: video, text: postText, destinations: destinations)
     }
@@ -168,8 +183,10 @@ struct ComposerFormState: Equatable, Codable {
         accounts.filter { selectedAccountIDs.contains($0.id) }
     }
 
-    private func configuration(for provider: Provider, isPhoto: Bool) -> ProviderConfiguration {
-        switch provider {
+    private func configuration(for account: ConnectedAccount, isPhoto: Bool) -> ProviderConfiguration {
+        switch account.provider {
+        case .pinterest:
+            .pinterest(board: pinterestBoards?[account.id.rawValue] ?? "", title: pinTitle, link: pinLink)
         case .instagram: .instagram
         case .facebook: .facebook
         case .threads: .threads

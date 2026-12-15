@@ -158,6 +158,19 @@ describe('Post0BatchService.create', () => {
     ]);
   });
 
+  it('keeps the cover exclusive to Pinterest in either channel order', async () => {
+    const { service } = setup();
+    const pin = destination('pin-a', 'pinterest');
+    const other = destination('tt-a', 'tiktok');
+    await expect(service.create('org', 'user', 'no-cover', batch([pin]) as any)).rejects.toThrow(/cover/);
+    pin.value[0].image.push({ id: 'cover', path: '/cover.jpg' });
+    for (const posts of [[pin, other], [other, pin]]) {
+      await expect(service.create('org', 'user', 'video-pin', batch(posts) as any)).resolves.toHaveLength(2);
+    }
+    other.value[0].image.push({ id: 'cover', path: '/cover.jpg' });
+    await expect(service.create('org', 'user', 'bad-cover', batch([other, pin]) as any)).rejects.toThrow();
+  });
+
   it('allows a photo Pin after the monthly video allowance is exhausted', async () => {
     const { service, access } = setup({ withinFreeQuota: false });
     const pin = destination('pin-a', 'pinterest');

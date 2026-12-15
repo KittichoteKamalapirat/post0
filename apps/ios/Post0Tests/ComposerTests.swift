@@ -3,7 +3,21 @@ import XCTest
 
 @MainActor
 final class ComposerTests: XCTestCase {
-    func testMovingChannelPreservesOtherGroupsAndWebOnlyMembers() {
+    func testPinterestRequiresABoardForEachAccount() throws {
+        let accounts = try ["one", "two"].map { try readyAccount(.pinterest, id: $0) }
+        var form = ComposerFormState(text: "Recipe")
+        form.selectedAccountIDs = Set(accounts.map(\.id))
+        form.pinterestBoards = ["one": "123"]
+        XCTAssertEqual(form.validationIssue(video: try video(), accounts: accounts), .pinterestSettings)
+        form.pinterestBoards?["two"] = "456"
+        let draft = try form.makeDraft(video: video(), accounts: accounts)
+        XCTAssertEqual(draft.destinations.map(\.configuration), [
+            .pinterest(board: "123", title: nil, link: nil),
+            .pinterest(board: "456", title: nil, link: nil)
+        ])
+    }
+
+    func testMovingChannelPreservesOtherGroupsAndMembers() {
         var snapshot = ChannelGroupsSnapshot(organizationId: "org", revision: 2, groups: [
             ChannelGroup(id: "one", name: "One", ids: ["ig", "pinterest"]),
             ChannelGroup(id: "two", name: "Two", ids: ["yt"]),
