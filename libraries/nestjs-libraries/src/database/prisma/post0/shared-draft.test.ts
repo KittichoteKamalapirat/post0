@@ -109,6 +109,12 @@ test('calendar exposes only first media path, thumbnail and count', () => {
   assert.equal(calendarMedia('invalid').mediaCount, 0);
 });
 
+test('Pinterest drafts preserve board IDs without rounding', () => {
+  const settings = { board: '987654321098765432', title: 'Recipe', link: 'https://example.com' };
+  const pin = { integrationId: 'pin', provider: 'pinterest', settings };
+  assert.deepEqual(parseDraft({ ...draft, destinations: [pin] }).destinations, [pin]);
+});
+
 test('unsupported drafts stay visible but cannot be edited or silently truncated', () => {
   const root: DraftRow = {
     id: 'a',
@@ -139,7 +145,7 @@ test('unsupported drafts stay visible but cannot be edited or silently truncated
     { image: '[{"id":"1","path":"/photo.jpg","alt":"A lighthouse"}]' },
     { image: '[{"id":"1","path":"/video.mp4","thumbnailTimestamp":500}]' },
     { settings: '{"post_type":"story"}' },
-    { integration: { providerIdentifier: 'pinterest' } },
+    { integration: { providerIdentifier: 'pinterest' }, settings: '{"board":"invalid"}' },
     {
       integration: { providerIdentifier: 'x' },
       settings: '{"who_can_reply_post":"verified"}',

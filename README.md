@@ -56,7 +56,7 @@ Post0 is an open-source publishing tool for solo creators. Choose a short video 
 
 <br>
 
-The web app, iPhone app and MCP support TikTok, Instagram, YouTube, Facebook Pages, Threads, LinkedIn and X. Web and MCP also support image and video Pins when the server has `PINTEREST_ENABLED=true` and Pinterest OAuth credentials.
+The web app, iPhone app and MCP support TikTok, Instagram, YouTube, Facebook Pages, Threads, LinkedIn, X and Pinterest. Post0 has Pinterest Standard access. Configure `PINTEREST_CLIENT_ID`, `PINTEREST_CLIENT_SECRET` and the OAuth callback `${FRONTEND_URL}/integrations/social/pinterest`. Pinterest defaults to production when configured. Set `PINTEREST_ENABLED=false` to disable new connections or `PINTEREST_API_ENV=sandbox` for sandbox testing.
 
 ## Run it yourself
 

@@ -49,7 +49,9 @@ export class Post0BatchService {
     const source = draftRef.optional().safeParse(sourceDraft);
     if (!source.success) throw new BadRequestException('Invalid source draft.');
     const body = await this.posts.mapTypeToPost(request, organizationId);
-    const media = body.posts[0].value?.[0]?.image;
+    const first = body.posts[0].value?.[0]?.image;
+    const media = Array.isArray(first) && containsVideo(first.slice(0, 1))
+      ? first.slice(0, 1) : first;
     const isVideo = Array.isArray(media) && media.length === 1 && containsVideo(media);
     if (!isVideo && (!Array.isArray(media) || media.length < 1 || media.length > 10 ||
         !media.every(item => /\.(?:jpe?g|png|webp)$/i.test(item?.path?.split(/[?#]/)[0])) ||
@@ -70,7 +72,14 @@ export class Post0BatchService {
       }
       validateBatchSettings(platform, post.settings as any);
       if (!isVideo) validateBatchPhotos(platform, post.settings as any, media.length);
-      const images = post.value[0].image;
+      let images = post.value[0].image;
+      if (isVideo && platform === 'pinterest') {
+        if (images.length !== 2 || !images[1]?.id || images[1].id === media[0].id ||
+            !/\.(?:jpe?g|png|webp)$/i.test(images[1].path?.split(/[?#]/)[0] ?? '')) {
+          throw new BadRequestException('A video Pin requires a cover image.');
+        }
+        images = images.slice(0, 1);
+      }
       if (images.length !== media.length || images.some((image, i) =>
           image?.id !== media[i].id || image.path !== media[i].path)) {
         throw new BadRequestException('Use the same media in the same order for each destination.');

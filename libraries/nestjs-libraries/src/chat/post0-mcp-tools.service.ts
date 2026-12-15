@@ -22,6 +22,7 @@ import {
 } from '@post0/nestjs-libraries/chat/openai-file-ingestion.service';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@post0/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
+import { PinterestProvider } from '@post0/nestjs-libraries/integrations/social/pinterest.provider';
 import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 
 export const openAiFileParameterSchema = z
@@ -319,6 +320,7 @@ export class Post0McpToolsService {
           maxLength: z.number(),
           settings: z.any(),
           tools: z.array(z.any()),
+          boards: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
@@ -349,6 +351,9 @@ export class Post0McpToolsService {
                 provider.identifier
               ] || '',
             maxLength: provider.maxLength(false),
+            ...(provider instanceof PinterestProvider && !channel.disabled
+              ? { boards: await provider.boards(channel.token) }
+              : {}),
             settings: schemas || 'No additional settings required',
             tools:
               this.integrationManager.getAllTools()[provider.identifier] || [],
@@ -496,7 +501,7 @@ export class Post0McpToolsService {
       createPost0PinterestPin: createTool({
         id: 'createPost0PinterestPin',
         description:
-          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Inspect the channel and use its boards tool to get a board ID first.' +
+          'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Use a board ID returned by inspectPost0Channel.' +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {

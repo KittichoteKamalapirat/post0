@@ -144,7 +144,7 @@ export class Post0BatchRepository {
       }
 
       const publishDate = body.type === 'now' ? new Date() : new Date(body.date);
-      const requested = body.posts[0].value[0].image;
+      const requested = body.posts.flatMap(post => post.value[0].image);
       const usedFreeQuota = !containsVideo(requested) ||
         (await this.countVideos(organizationId, publishDate, [], tx)) < freeVideosPerMonth;
       if (!usedFreeQuota && !hasPro) {
@@ -155,7 +155,7 @@ export class Post0BatchRepository {
         where: { id: { in: requested.map(file => file.id) }, organizationId, deletedAt: null },
         select: { id: true, path: true },
       });
-      if (media.length !== requested.length ||
+      if (media.length !== new Set(requested.map(file => file.id)).size ||
           requested.some(item => !media.some(file => file.id === item.id && file.path === item.path))) {
         throw new ForbiddenException('The media does not belong to this workspace.');
       }

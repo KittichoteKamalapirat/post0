@@ -147,6 +147,7 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
     case threads
     case linkedin
     case x
+    case pinterest
 
     var integrationIdentifier: String {
         self == .instagram ? "instagram-standalone" : rawValue
@@ -160,6 +161,7 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
         case .facebook: "Facebook"
         case .threads: "Threads"
         case .linkedin: "LinkedIn"
+        case .pinterest: "Pinterest"
         case .x: "X"
         }
     }
@@ -172,6 +174,7 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
         case .facebook: 63_206
         case .threads: 500
         case .linkedin: 3_000
+        case .pinterest: 500
         case .x: 280
         }
     }
@@ -206,6 +209,7 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
 
     var maximumPhotoCount: Int {
         switch self {
+        case .pinterest: 1
         case .youtube: 0
         case .x: 4
         default: LocalMedia.maxPhotos
@@ -409,6 +413,7 @@ enum ProviderConfiguration: Equatable, Sendable {
     case threads
     case linkedin
     case x
+    case pinterest(board: String, title: String?, link: String?)
 
     var provider: Provider {
         switch self {
@@ -418,6 +423,7 @@ enum ProviderConfiguration: Equatable, Sendable {
         case .facebook: .facebook
         case .threads: .threads
         case .linkedin: .linkedin
+        case .pinterest: .pinterest
         case .x: .x
         }
     }

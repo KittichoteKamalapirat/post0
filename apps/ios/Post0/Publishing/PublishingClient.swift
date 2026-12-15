@@ -1,3 +1,5 @@
+import AVFoundation
+import UIKit
 import CryptoKit
 import Foundation
 
@@ -25,7 +27,13 @@ enum PublishingError: LocalizedError, Equatable {
     }
 }
 
+struct PinterestBoard: Decodable, Identifiable, Sendable {
+    let id: String
+    let name: String
+}
+
 struct UploadedMedia: Equatable, Sendable {
+    var pinCover: UploadedFile? = nil
     let local: LocalMedia
     let files: [UploadedFile]
 }
@@ -50,6 +58,7 @@ final class PublishingClient {
     private let transport: any PublishingTransport
     private let now: () -> Date
     private var providers: [AccountID: Provider] = [:]
+    private var pinCovers: [String: UploadedFile] = [:]
     private var receipts: [URL: UploadedFile] = [:]
     private var sessionGeneration = UUID()
 
@@ -142,6 +151,30 @@ final class PublishingClient {
         return try PublishingWire.receipt(data, isPhoto: file.isPhoto, configuration: configuration)
     }
 
+    func pinterestBoards(for account: AccountID) async throws -> [PinterestBoard] {
+        var request = URLRequest(url: configuration.apiURL(path: "integrations/function"))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONEncoder().encode(["name": "boards", "id": account.rawValue])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await transport.send(request)
+        guard response.statusCode == 200 || response.statusCode == 201 else { throw PublishingError.rejected }
+        return try JSONDecoder().decode([PinterestBoard].self, from: data)
+    }
+
+    private func pinCover(for video: LocalMedia) async throws -> UploadedFile {
+        let generation = sessionGeneration
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video.fileURL))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 1920, height: 1920)
+        let frame = try await generator.image(at: .zero).image
+        guard let jpeg = UIImage(cgImage: frame).jpegData(compressionQuality: 0.9) else { throw PublishingError.invalidMedia }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try jpeg.write(to: url, options: .completeFileProtection)
+        let file = LocalMedia.File(url: url, byteCount: Int64(jpeg.count), width: frame.width, height: frame.height)
+        return try await upload(file: file, generation: generation) { _ in }
+    }
+
     func creatorInfo(for account: AccountID) async throws -> TikTokCreatorInfoDTO {
         var request = URLRequest(url: configuration.apiURL(path: "integrations/function"))
         request.httpMethod = "POST"
@@ -193,6 +226,17 @@ final class PublishingClient {
         let body: Data
         do {
             guard media.local == draft.video, media.files.count == draft.video.files.count else { throw PublishingError.invalidMedia }
+            var media = media
+            if !draft.video.isPhoto, let video = media.files.first,
+               draft.destinations.contains(where: { $0.account.provider == .pinterest }) {
+                if pinCovers[video.id] == nil {
+                    let generation = sessionGeneration
+                    let cover = try await pinCover(for: draft.video)
+                    guard generation == sessionGeneration else { throw CancellationError() }
+                    pinCovers[video.id] = cover
+                }
+                media.pinCover = pinCovers[video.id]
+            }
             body = try PublishingWire.batch(text: draft.text, destinations: draft.destinations,
                                             media: media, date: draft.scheduledFor ?? now(), scheduled: draft.scheduledFor != nil, sourceDraft: sourceDraft)
         } catch {
@@ -287,6 +331,7 @@ final class PublishingClient {
         providers = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0.provider) })
         sessionGeneration = UUID()
         receipts.removeAll()
+        pinCovers.removeAll()
     }
 }
 
@@ -355,8 +400,19 @@ enum PublishingWire {
     }
 
     static func post(text: PostText, destination: Destination, media: UploadedMedia, date: Date) throws -> Data {
+        var files = media.files
         let settings: [String: Any]
         switch destination.configuration {
+        case .pinterest(let board, let title, let link):
+            guard !board.isEmpty else { throw PublishingError.invalidProviderSettings }
+            if !media.local.isPhoto {
+                guard let cover = media.pinCover else { throw PublishingError.invalidMedia }
+                files.append(cover)
+            }
+            var pin = ["board": board]
+            pin["title"] = title
+            pin["link"] = link
+            settings = pin
         case .instagram, .facebook:
             settings = ["post_type": "post"]
         case .threads:
@@ -389,7 +445,7 @@ enum PublishingWire {
         return try JSONSerialization.data(withJSONObject: [
             "type": "now", "shortLink": false, "date": ISO8601DateFormatter().string(from: date), "tags": [],
             "posts": [["integration": ["id": destination.account.id.rawValue],
-                       "value": [["content": text.value, "image": media.files.map { ["id": $0.id, "path": $0.path] }]],
+                       "value": [["content": text.value, "image": files.map { ["id": $0.id, "path": $0.path] }]],
                        "settings": settings]]
         ], options: [.sortedKeys])
     }
@@ -574,6 +630,9 @@ enum PublishingWire {
               url.port == nil, let host = url.host?.lowercased() else { return nil }
         let path = url.path(percentEncoded: true)
         switch provider {
+        case .pinterest:
+            guard ["www.pinterest.com", "pinterest.com"].contains(host),
+                  path.range(of: #"^/pin/[0-9]+/?$"#, options: .regularExpression) != nil else { return nil }
         case .instagram:
             guard ["www.instagram.com", "instagram.com"].contains(host),
                   path.range(of: #"^/(p|reel|tv)/[A-Za-z0-9_-]+/?$"#, options: .regularExpression) != nil else { return nil }

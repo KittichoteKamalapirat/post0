@@ -41,6 +41,8 @@ test('Pinterest remains hidden and rejects direct OAuth until enabled with crede
     );
     await assert.rejects(provider.generateAuthUrl(), /not enabled/);
 
+    delete process.env.PINTEREST_ENABLED;
+    assert.equal(provider.isConnectable(), true);
     process.env.PINTEREST_ENABLED = 'true';
     delete process.env.PINTEREST_CLIENT_SECRET;
     assert.equal(provider.isConnectable(), false);

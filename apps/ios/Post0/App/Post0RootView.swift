@@ -788,7 +788,7 @@ private struct FirstPostWelcomeView: View {
                     .tracking(-1.8)
                     .minimumScaleFactor(0.75)
                     .accessibilityIdentifier("firstPostWelcomeTitle")
-                Text("Share photos and videos across seven platforms. Choose when each post goes live.")
+                Text("Share photos and videos across eight platforms. Choose when each post goes live.")
                     .font(.body)
                     .lineSpacing(3)
                     .foregroundStyle(Post0Design.muted)

@@ -59,6 +59,7 @@ final class PublishingTests: XCTestCase {
         case .facebook: settings = .facebook
         case .threads: settings = .threads
         case .linkedin: settings = .linkedin
+        case .pinterest: settings = .pinterest(board: "123", title: nil, link: nil)
         case .x: settings = .x
         case .youtube: settings = .youtube(.init(visibility: .private, madeForKids: false))
         case .tiktok: settings = .tiktok(.init(privacy: .publicToEveryone, allowComments: true, allowDuet: false,
@@ -71,10 +72,10 @@ final class PublishingTests: XCTestCase {
     }
 
     private func receipt() throws -> UploadedMedia {
-        UploadedMedia(local: try video(), files: [.init(id: "media", path: "https://cdn.example/video.mp4")])
+        UploadedMedia(pinCover: .init(id: "cover", path: "https://cdn.example/cover.jpg"), local: try video(), files: [.init(id: "media", path: "https://cdn.example/video.mp4")])
     }
 
-    func testDevWorkspaceKeepsBothInstagramAccountsAndSkipsPinterest() throws {
+    func testDevWorkspaceKeepsBothInstagramAccountsAndPinterest() throws {
         let platforms = ["facebook", "instagram-standalone", "instagram-standalone", "linkedin",
                          "pinterest", "threads", "x", "youtube"]
         let rows: [[String: Any]] = platforms.enumerated().map { index, platform in
@@ -83,7 +84,7 @@ final class PublishingTests: XCTestCase {
         }
         let data = try JSONSerialization.data(withJSONObject: ["integrations": rows])
         let accounts = try PublishingWire.accounts(data, configuration: config())
-        XCTAssertEqual(accounts.map { $0.provider }, [.facebook, .instagram, .instagram, .linkedin, .threads, .x, .youtube])
+        XCTAssertEqual(accounts.map { $0.provider }, [.facebook, .instagram, .instagram, .linkedin, .pinterest, .threads, .x, .youtube])
     }
 
     func testAccountProjectionRecognizesInstagramAliasAndReadiness() throws {
@@ -100,7 +101,7 @@ final class PublishingTests: XCTestCase {
         ]}
         """.utf8)
         let accounts = try PublishingWire.accounts(data, configuration: config())
-        XCTAssertEqual(accounts.map(\.provider), [.instagram, .youtube, .tiktok, .x, .facebook, .linkedin, .threads])
+        XCTAssertEqual(accounts.map(\.provider), [.instagram, .youtube, .tiktok, .x, .facebook, .linkedin, .threads, .pinterest])
         XCTAssertEqual(accounts[0].availability, .ready)
         XCTAssertEqual(accounts[1].availability, .reconnectRequired)
         XCTAssertNotEqual(accounts[2].availability, .ready)
@@ -186,6 +187,9 @@ final class PublishingTests: XCTestCase {
             switch provider {
             case .instagram, .facebook: XCTAssertEqual(settings["post_type"] as? String, "post")
             case .linkedin: XCTAssertEqual(settings["post_as_images_carousel"] as? Bool, false)
+            case .pinterest:
+                XCTAssertEqual(settings["board"] as? String, "123")
+                XCTAssertEqual((content["image"] as? [[String: String]])?.last?["id"], "cover")
             case .x: XCTAssertEqual(settings["who_can_reply_post"] as? String, "everyone")
             case .threads: XCTAssertTrue(settings.isEmpty)
             case .youtube:
@@ -675,6 +679,7 @@ extension PublishingTests {
     func testSharedDraftAndScheduleKeepEveryChannel() throws {
         let channels = try Provider.allCases.map { try destination($0, id: $0.rawValue) }
         var form = ComposerFormState(text: "My caption")
+        form.pinterestBoards = ["pinterest": "123"]
         form.selectedAccountIDs = Set(channels.map(\.account.id))
         let write = try SharedDraft.Write(id: UUID(), base: nil, form: form, files: receipt().files,
                                           accounts: channels.map(\.account))
@@ -683,13 +688,14 @@ extension PublishingTests {
         data["updatedAt"] = "2026-12-12T08:00:00.000Z"
         data["editable"] = true
         let saved = try JSONDecoder().decode(SharedDraft.self, from: JSONSerialization.data(withJSONObject: data))
+        XCTAssertEqual(try saved.form().pinterestBoards, form.pinterestBoards)
         XCTAssertEqual(try saved.form().selectedAccountIDs, form.selectedAccountIDs)
         let batch = try PublishingWire.batch(text: PostText(form.text), destinations: channels, media: receipt(),
                                              date: date, scheduled: true, sourceDraft: saved.reference)
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: batch) as? [String: Any])
         XCTAssertEqual(payload["type"] as? String, "schedule")
         let posts = try XCTUnwrap(payload["posts"] as? [[String: Any]])
-        XCTAssertEqual(posts.count, 7)
+        XCTAssertEqual(posts.count, 8)
         XCTAssertEqual(posts.compactMap { ($0["integration"] as? [String: String])?["id"] },
                        saved.destinations.map(\.integrationId))
     }

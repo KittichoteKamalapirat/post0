@@ -45,6 +45,8 @@ struct SharedDraft: Decodable, Sendable {
         var post_type: String?
         var who_can_reply_post: String?
         var post_as_images_carousel: Bool?
+        var board: String?
+        var link: String?
         var title: String?
         var type: String?
         var selfDeclaredMadeForKids: String?
@@ -82,6 +84,8 @@ struct SharedDraft: Decodable, Sendable {
                     settings = Settings(post_type: "post")
                 case .threads:
                     settings = Settings()
+                case .pinterest:
+                    settings = Settings(board: form.pinterestBoards?[account.id.rawValue], link: form.pinLink, title: form.pinTitle)
                 case .linkedin:
                     settings = Settings(post_as_images_carousel: false)
                 case .x:
@@ -138,11 +142,20 @@ struct SharedDraft: Decodable, Sendable {
         var platforms: [Provider: Settings] = [:]
         for destination in destinations {
             guard let provider = PublishingWire.provider(destination.provider),
-                  platforms[provider] == nil || platforms[provider] == destination.settings else { throw DraftSyncError.unsupported }
+                  provider == .pinterest || platforms[provider] == nil || platforms[provider] == destination.settings else { throw DraftSyncError.unsupported }
+            if provider == .pinterest, let prior = platforms[provider],
+               prior.title != destination.settings.title || prior.link != destination.settings.link {
+                throw DraftSyncError.unsupported
+            }
             platforms[provider] = destination.settings
             form.selectedAccountIDs.insert(try AccountID(destination.integrationId))
             let settings = destination.settings
             switch provider {
+            case .pinterest:
+                if form.pinterestBoards == nil { form.pinterestBoards = [:] }
+                form.pinterestBoards?[destination.integrationId] = settings.board
+                form.pinTitle = settings.title
+                form.pinLink = settings.link
             case .threads:
                 break
             case .linkedin:
@@ -215,6 +228,7 @@ extension SharedDraft.Channel {
         let allowed: Set<String> = switch PublishingWire.provider(provider) {
         case .instagram, .facebook: ["post_type"]
         case .x: ["who_can_reply_post"]
+        case .pinterest: ["board", "title", "link"]
         case .linkedin: ["post_as_images_carousel"]
         case .youtube: ["title", "type", "selfDeclaredMadeForKids"]
         case .tiktok: ["content_posting_method", "privacy_level", "comment", "duet", "stitch",

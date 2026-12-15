@@ -36,7 +36,7 @@ const body = () => {
 - Product: a publishing app for solo creators who post the same short video to their own accounts on several platforms.
 - Core platforms: ${joinWithAnd(POST0_CORE_PLATFORMS)}.
 - Also supported: ${joinWithAnd(POST0_EXTRA_PLATFORMS)}.
-- Pinterest: image and video Pins on the web and through MCP where enabled. Pinterest is unavailable in the native iPhone app.
+- Pinterest: image and video Pins on the web, on iPhone and through MCP. Choose a board for each Pin.
 - Limits: up to ${POST0_LIMITS.destinationsPerBatch} destinations per batch, each account used once. Several accounts on the same platform can be in the same batch.
 - Publish now or schedule for later, on both plans.
 - Accounts connect through official OAuth; Post0 never asks for social passwords.

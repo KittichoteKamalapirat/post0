@@ -43,12 +43,12 @@ export const POST0_EXTRA_PLATFORMS = [
   'Threads',
   'LinkedIn',
   'X',
+  'Pinterest',
 ] as const;
 
 export const POST0_PLATFORM_SUMMARY = [
   ...POST0_CORE_PLATFORMS,
   ...POST0_EXTRA_PLATFORMS,
-  'Pinterest (web and MCP where enabled)',
 ].join(', ');
 
 export const POST0_LIMITS = {
@@ -108,7 +108,7 @@ export const POST0_FAQ: Post0Faq[] = [
   },
   {
     question: 'Which platforms does Post0 support?',
-    answer: `On the web and iPhone, you can publish to ${sharedPlatforms}. Where Pinterest is enabled, you can also publish image and video Pins from the web or an MCP client.`,
+    answer: `On the web and iPhone, you can publish to ${sharedPlatforms}. Choose a board when publishing image or video Pins.`,
   },
   {
     question: 'How does Post0 use Google and YouTube APIs?',

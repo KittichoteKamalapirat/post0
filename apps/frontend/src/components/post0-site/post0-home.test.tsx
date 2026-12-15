@@ -9,9 +9,9 @@ describe('Public homepage', () => {
     page.querySelectorAll('script').forEach((element) => element.remove());
     const text = page.textContent ?? '';
     expect(text).toContain(
-      'TikTok, Instagram Reels, YouTube Shorts, Facebook Pages, Threads, LinkedIn and X'
+      'TikTok, Instagram Reels, YouTube Shorts, Facebook Pages, Threads, LinkedIn, X and Pinterest'
     );
-    expect(text).toContain('Where Pinterest is enabled');
+    expect(text).toContain('Choose a board');
     expect(text).toContain('Google APIs');
     expect(text).toContain('channel analytics');
     expect(text).toContain('non-consensual intimate imagery');
