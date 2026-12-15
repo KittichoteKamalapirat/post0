@@ -100,6 +100,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var connectingProvider: Provider?
     @Published var providerFlow: ProviderWebFlow?
     @Published var errorMessage: String?
+    @Published var showsEmailSignIn = false
+    private var opensWebSignInAfterEmail = false
     @Published var guestWorkspaceToOffer: String?
 
     static func previousGuestWorkspace(scope: String?, member: BillingIdentity,
@@ -360,7 +362,42 @@ final class AppModel: ObservableObject {
 
     func beginSignIn() {
         errorMessage = nil
+        showsEmailSignIn = true
+    }
+
+    /// Opens the web sign-in page, for creating an account or resetting a password.
+    func beginWebSignIn() {
+        errorMessage = nil
+        opensWebSignInAfterEmail = true
+        showsEmailSignIn = false
+    }
+
+    /// The web sheet can only open once the email sheet has finished closing.
+    func emailSignInDismissed() {
+        guard opensWebSignInAfterEmail else { return }
+        opensWebSignInAfterEmail = false
         providerFlow = .signIn
+    }
+
+    /// Returns a message to show in the email form, or nil once signed in.
+    func signInWithEmail(email: String, password: String) async -> String? {
+        guard !isLoading else { return nil }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            try await nativeAuthenticator.signInWithEmail(email: email, password: password)
+            try await refreshAccounts()
+            showsEmailSignIn = false
+            return nil
+        } catch NativeAuthenticationError.emailSignInRejected(let message) {
+            return message
+        } catch {
+            let nsError = error as NSError
+            logger.error(
+                "Email sign-in failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code)"
+            )
+            return "Sign-in could not be completed. Check your connection and try again."
+        }
     }
 
     func continueWithGoogle() async {

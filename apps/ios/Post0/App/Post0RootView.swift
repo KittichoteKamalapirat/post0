@@ -181,6 +181,9 @@ struct Post0RootView: View {
         .sheet(isPresented: providerSheetBinding) {
             providerSheet
         }
+        .sheet(isPresented: $model.showsEmailSignIn, onDismiss: model.emailSignInDismissed) {
+            EmailSignInSheet(model: model)
+        }
         .sheet(isPresented: $showsSettings) {
             settingsSheet
         }
