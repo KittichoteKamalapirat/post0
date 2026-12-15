@@ -99,7 +99,7 @@ describe('AppShell account menu', () => {
     expect(account.getByRole('link', { name: 'My profile' }).getAttribute('href')).toBe('/profile');
     expect(account.getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
     expect(sidebar.getAllByRole('link', { name: 'Settings' })).toHaveLength(1);
-    expect(sidebar.queryByText('Billing')).toBeNull();
+    expect(sidebar.getAllByText('Billing')).toHaveLength(1);
   });
 
   it('closes on Escape', () => {
@@ -162,7 +162,7 @@ describe('AppShell mobile tab bar', () => {
     const sheet = screen.getByRole('menu');
     expect(within(sheet).getByRole('link', { name: 'Billing & plans' }).getAttribute('href')).toBe('/settings?tab=plan');
     expect(within(sheet).queryByText('Channels')).toBeNull();
-    expect(within(sheet).queryByText('Billing')).toBeNull();
+    expect(within(sheet).getAllByText('Billing')).toHaveLength(1);
     expect(within(sheet).getByRole('link', { name: 'My profile' }).getAttribute('href')).toBe('/profile');
     expect(
       within(sheet).getByRole('link', { name: 'Settings' }).getAttribute('href')

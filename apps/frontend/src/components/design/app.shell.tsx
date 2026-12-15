@@ -219,7 +219,7 @@ const TabBar: FC<{ primary: NavItem[]; secondary: NavItem[] }> = ({
             <div className="self-center w-[36px] h-[5px] mb-[10px] rounded-full bg-post0-line" />
             <AccountMenu
               onClose={() => setOpen(false)}
-              rows={<><BillingShortcut compact onClick={() => setOpen(false)} /><NavRows items={secondary} pathname={pathname} /></>}
+              rows={<><BillingShortcut onClick={() => setOpen(false)} /><NavRows items={secondary} pathname={pathname} /></>}
             />
           </div>
         </>
