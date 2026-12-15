@@ -17,6 +17,7 @@ enum FixtureScenario: String {
     case composerPrepared
     case composerUploading
     case composerResults
+    case postResultSuccess, postResultFailed, postResultPartial
     case onboardingWelcome
     case onboardingConnect
     case onboardingConnectEmpty
@@ -37,9 +38,13 @@ enum FixtureScenario: String {
     }
 
     var isAuthenticated: Bool { self != .signedOut }
+    var isPostResult: Bool {
+        self == .postResultSuccess || self == .postResultFailed || self == .postResultPartial
+    }
     var isComposer: Bool {
         switch self {
-        case .composerBlank, .composerPhotos, .composerPrepared, .composerUploading, .composerResults,
+        case .postResultSuccess, .postResultFailed, .postResultPartial,
+             .composerBlank, .composerPhotos, .composerPrepared, .composerUploading, .composerResults,
              .onboardingCompose, .onboardingSchedule, .onboardingReview, .onboardingResult,
              .onboardingResultSuccess, .onboardingResultFailed: true
         default: false
@@ -297,8 +302,10 @@ final class AppModel: ObservableObject {
                     form.tiktokPrivacy = .selfOnly
                     form.selectedAccountIDs = Set(accounts.map(\.id))
                 }
+                let hasSubmitted = scenario.isPostResult || scenario == .composerUploading || scenario == .composerResults
+                    || scenario == .onboardingResult || scenario == .onboardingResultSuccess || scenario == .onboardingResultFailed
                 var publishState: PublishState?
-                if let video, scenario == .composerUploading || scenario == .composerResults || scenario == .onboardingResult || scenario == .onboardingResultSuccess || scenario == .onboardingResultFailed {
+                if let video, hasSubmitted {
                     var state = PublishState(draft: try form.makeDraft(video: video, accounts: accounts))
                     try state.apply(.uploadStarted)
                     if scenario == .composerUploading {
@@ -309,11 +316,11 @@ final class AppModel: ObservableObject {
                             try state.apply(.submissionStarted(account.id))
                             try state.apply(.accepted(account.id, try PostID("fixture-result-\(account.provider.rawValue)")))
                         }
-                        if scenario == .onboardingResultFailed {
+                        if scenario == .onboardingResultFailed || scenario == .postResultFailed {
                             for account in accounts {
                                 try state.apply(.failed(account.id, "The channel rejected this video.", .editDraft))
                             }
-                        } else if scenario == .onboardingResultSuccess {
+                        } else if scenario == .onboardingResultSuccess || scenario == .postResultSuccess {
                             for account in accounts {
                                 try state.apply(.published(account.id))
                             }
@@ -330,7 +337,7 @@ final class AppModel: ObservableObject {
                     video: video,
                     form: form,
                     publishState: publishState,
-                    hasSubmitted: scenario == .composerUploading || scenario == .composerResults || scenario == .onboardingResult || scenario == .onboardingResultSuccess || scenario == .onboardingResultFailed,
+                    hasSubmitted: hasSubmitted,
                     isPublishing: scenario == .composerUploading
                 )
             } else {
