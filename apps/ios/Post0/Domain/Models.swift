@@ -234,6 +234,8 @@ enum AccountAvailability: Equatable, Sendable {
 }
 
 struct ConnectedAccount: Identifiable, Equatable, Sendable {
+    let needsDisplayName: Bool
+    var canRefreshInfo: Bool { availability == .ready || availability == .paused }
     let id: AccountID
     let provider: Provider
     let displayName: String
@@ -247,8 +249,10 @@ struct ConnectedAccount: Identifiable, Equatable, Sendable {
         displayName: String,
         handle: String? = nil,
         profileImageURL: URL? = nil,
-        availability: AccountAvailability
+        availability: AccountAvailability,
+        needsDisplayName: Bool = false
     ) {
+        self.needsDisplayName = needsDisplayName
         self.id = id
         self.provider = provider
         self.displayName = displayName

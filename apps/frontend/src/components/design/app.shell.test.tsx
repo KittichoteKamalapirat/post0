@@ -95,7 +95,9 @@ describe('AppShell account menu', () => {
     expect(sidebar.getByRole('link', { name: 'Channels' }).getAttribute('href')).toBe('/channels');
     fireEvent.click(sidebar.getByRole('button', { name: /Shane/ }));
     const account = within(sidebar.getByRole('menu'));
-    expect(account.getAllByRole('link')).toHaveLength(1);
+    expect(account.getAllByRole('link')).toHaveLength(2);
+    expect(account.getByRole('link', { name: 'Visit website' }).getAttribute('href')).toBe('/');
+    expect(sidebar.getByRole('link', { name: 'Post0' }).getAttribute('href')).toBe('/launches');
     expect(account.getByRole('link', { name: 'My profile' }).getAttribute('href')).toBe('/profile');
     expect(account.getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
     expect(sidebar.getAllByRole('link', { name: 'Settings' })).toHaveLength(1);

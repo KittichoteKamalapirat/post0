@@ -729,17 +729,37 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func refreshChannelInfo(_ account: ConnectedAccount) async throws {
+    func renameChannel(_ account: ConnectedAccount, name: String) async throws {
         guard let scope = sessionScope, accounts.contains(account), !isFixture,
               PublishingWire.validIdentifier(account.id.rawValue) else { throw SessionError.staleSession }
-        let path = "integrations/\(account.id.rawValue)/refresh-information"
+        let path = "integrations/\(account.id.rawValue)/custom-name"
         var request = URLRequest(url: session.configuration.apiURL(path: path))
-        request.httpMethod = "POST"
-        let (data, response) = try await session.send(request)
-        struct Result: Decodable { let refreshed: Bool }
-        guard scope == sessionScope, (200...299).contains(response.statusCode),
-              try JSONDecoder().decode(Result.self, from: data).refreshed else { throw SessionError.invalidResponse }
+        request.httpMethod = "PUT"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["name": name.trimmingCharacters(in: .whitespacesAndNewlines)])
+        let (_, response) = try await session.send(request)
+        guard scope == sessionScope, (200...299).contains(response.statusCode) else { throw SessionError.invalidResponse }
         try await refreshAccounts(expectedScope: scope)
+    }
+
+    // One list reload per batch, including when individual providers fail.
+    func refreshChannelInfo(_ channels: [ConnectedAccount]) async throws -> Int {
+        guard let scope = sessionScope, !isFixture else { throw SessionError.staleSession }
+        struct Result: Decodable { let refreshed: Bool }
+        var count = 0
+        for account in channels where account.canRefreshInfo {
+            try Task.checkCancellation()
+            guard scope == sessionScope, accounts.contains(account),
+                  PublishingWire.validIdentifier(account.id.rawValue) else { throw SessionError.staleSession }
+            let path = "integrations/\(account.id.rawValue)/refresh-information"
+            var request = URLRequest(url: session.configuration.apiURL(path: path))
+            request.httpMethod = "POST"
+            if let (data, response) = try? await session.send(request),
+               (200...299).contains(response.statusCode),
+               (try? JSONDecoder().decode(Result.self, from: data))?.refreshed == true { count += 1 }
+        }
+        try await refreshAccounts(expectedScope: scope)
+        return count
     }
 
     func setChannelPaused(_ id: AccountID, paused: Bool, scope: String) async throws {
@@ -808,7 +828,11 @@ final class AppModel: ObservableObject {
         else { refreshed = try await publishing.accounts() }
         guard isCurrentSession(generation, ownerScope: refreshedScope) else { throw CancellationError() }
         accounts = refreshed
-        if let channelFilter, channelFilter.members(in: refreshed).isEmpty { self.channelFilter = nil }
+        if let filter = channelFilter, filter.id.hasPrefix("account:") {
+            channelFilter = filter.members(in: refreshed).first.map {
+                ChannelGroup(id: filter.id, name: $0.displayName, ids: filter.ids)
+            }
+        } else if let channelFilter, channelFilter.members(in: refreshed).isEmpty { self.channelFilter = nil }
         Task { await self.refreshGroups() }
         if let member = billingIdentity {
             UserDefaults.standard.set(member.workspaceID, forKey: workspaceKey(member.memberID))

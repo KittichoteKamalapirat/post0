@@ -15,7 +15,8 @@ import {
   AddProviderComponent,
   useAddProvider,
 } from '@post0/frontend/components/launches/add.provider.component';
-import { useRefreshChannel } from '@post0/frontend/components/launches/launches.component';
+import { useRefreshChannel } from '../launches/channel-actions';
+import { RefreshChannels } from '../launches/channel-refresh';
 import { Menu } from '@post0/frontend/components/launches/menu/menu';
 import { Providers } from '@post0/frontend/components/new-launch/providers/show.all.providers';
 import {
@@ -308,6 +309,7 @@ export const ChannelsComponent = () => {
                 </button>
               </span>
             </div>
+            <RefreshChannels rows={sorted} />
             <SettingsCard>
               {sorted.map((integration: any) => (
                 <ChannelRow

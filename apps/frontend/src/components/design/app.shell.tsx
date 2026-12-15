@@ -1,7 +1,7 @@
 'use client';
 
 import { FC, ReactNode, useEffect, useState } from 'react';
-import { User } from 'lucide-react';
+import { ExternalLink, User } from 'lucide-react';
 import clsx from 'clsx';
 import { BillingShortcut, useBillingShortcutVisible } from '../billing/billing-shortcut';
 import Link from 'next/link';
@@ -78,6 +78,16 @@ const AccountMenu: FC<{ rows?: ReactNode; onClose: () => void }> = ({
         {t('my_profile', 'My profile')}
       </Link>
       {rows}
+      <Link
+        href="/"
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={onClose}
+        className="flex items-center gap-[10px] px-[10px] h-[32px] rounded-[8px] text-[14px] hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink"
+      >
+        <ExternalLink size={18} aria-hidden />
+        {t('visit_website', 'Visit website')}
+      </Link>
       <div className="h-px bg-post0-hair my-[4px]" />
       <button
         type="button"
@@ -290,7 +300,9 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
     <div className="flex-1 flex bg-post0-canvas text-post0-ink">
       <aside className="blurMe sticky top-0 h-screen w-[264px] shrink-0 flex flex-col gap-[2px] px-[12px] py-[18px] border-e border-post0-hair overflow-y-auto mobile:hidden">
         <div className="px-[8px] pt-[4px] pb-[16px]">
-          <Brand name={CUSTOMER_BRAND_NAME} />
+          <Link href="/launches" className="block w-fit">
+            <Brand name={CUSTOMER_BRAND_NAME} />
+          </Link>
         </div>
         <div id="app-shell-compose" className="shrink-0 empty:hidden" />
         <NavRows items={primary} pathname={pathname} />

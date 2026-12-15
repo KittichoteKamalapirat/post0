@@ -3,7 +3,6 @@
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import {
   AddProviderButton,
-  CustomVariables,
 } from '@post0/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { GroupedChannels } from './channel-groups';
@@ -15,12 +14,12 @@ import {
 } from '@post0/frontend/components/launches/calendar.context';
 import { CalendarNav } from '@post0/frontend/components/launches/calendar.nav';
 import { Filters } from '@post0/frontend/components/launches/filters';
-import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import clsx from 'clsx';
 import { useUser } from '../layout/user.context';
 
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Integration } from '@prisma/client';
+import { ChannelActions } from './channel-actions';
+import { RefreshChannels } from './channel-refresh';
+import { useSearchParams } from 'next/navigation';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
@@ -37,7 +36,6 @@ import { Onboarding } from '@post0/frontend/components/onboarding/onboarding';
 import { TikTokProfilePopover } from './tiktok-profile-popover';
 import { ChannelsAfterPayment } from '@post0/frontend/components/layout/check.payment';
 import { HubspotInstalled } from '@post0/frontend/components/launches/hubspot.installed';
-import { useModals } from '@post0/frontend/components/layout/new-modal';
 export const SVGLine = () => {
   return (
     <svg
@@ -247,7 +245,7 @@ export const MenuComponent: FC<
         </span>
       </div>
       <div className={clsx(
-        'absolute end-[42px] top-0 h-full flex items-center gap-[2px] opacity-0 pointer-events-none group-hover/profile:pointer-events-auto group-hover/profile:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_svg]:w-[18px] [&_svg]:h-[18px]',
+        'absolute end-[68px] top-0 h-full flex items-center gap-[2px] opacity-0 pointer-events-none group-hover/profile:pointer-events-auto group-hover/profile:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_svg]:w-[18px] [&_svg]:h-[18px]',
         active ? 'bg-post0-fill-strong' : 'bg-post0-hover'
       )}>
         {integration.identifier === 'tiktok' && !integration.refreshNeeded && (
@@ -259,58 +257,10 @@ export const MenuComponent: FC<
           />
         )}
       </div>
+      <ChannelActions channel={integration} />
     </div>
   );
 };
-// reconnects a channel whose token stopped working
-export const useRefreshChannel = () => {
-  const fetch = useFetch();
-  const modal = useModals();
-  const router = useRouter();
-  const t = useT();
-  return useCallback(
-    (
-        integration: Integration & {
-          identifier: string;
-          isCustomFields?: boolean;
-          customFields?: any[];
-        }
-      ) =>
-      async () => {
-        // Custom-fields providers (Bluesky, etc.) have no OAuth URL to redirect
-        // to: reconnect by re-entering the credentials, like the menu does.
-        if (integration.isCustomFields) {
-          modal.openModal({
-            title: t('custom_url', 'Custom URL'),
-            withCloseButton: false,
-            classNames: {
-              modal: 'md',
-            },
-            children: (
-              <CustomVariables
-                identifier={integration.identifier}
-                gotoUrl={(url: string) => router.push(url)}
-                variables={integration.customFields || []}
-              />
-            ),
-          });
-          return;
-        }
-
-        const { url } = await (
-          await fetch(
-            `/integrations/social/${integration.identifier}?refresh=${integration.internalId}`,
-            {
-              method: 'GET',
-            }
-          )
-        ).json();
-        window.location.href = url;
-      },
-    []
-  );
-};
-
 export const LaunchesComponent = () => {
   const channelOrder = useChannelOrder();
   const user = useUser();
@@ -400,6 +350,7 @@ export const LaunchesComponent = () => {
       <HubspotInstalled />
       <CalendarWeekProvider integrations={sortedIntegrations}>
         <CalendarNav>
+          <RefreshChannels rows={sortedIntegrations} />
           <GroupedChannels key={user?.orgId} rows={sortedIntegrations} renderRows={(id,values)=>(
             <MenuGroupComponent key={JSON.stringify([user?.id,user?.orgId,id])} channelOrder={channelOrder} group={{id,values}} />
           )}/>

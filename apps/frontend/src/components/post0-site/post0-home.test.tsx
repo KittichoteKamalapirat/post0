@@ -1,11 +1,41 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { renderToReadableStream } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 import Post0PublicHome from '../../app/(app)/page';
 
+import { getSiteAccount } from './site-account';
+
+vi.mock('./site-account', () => ({ getSiteAccount: vi.fn(async () => null) }));
+
+const renderHome = async () => {
+  const html = await renderToReadableStream(await Post0PublicHome());
+  return new Response(html).text();
+};
+
 describe('Public homepage', () => {
-  it('explains channel availability and Google API use before sign-in', () => {
+  it('keeps the homepage available with dashboard and profile links', async () => {
+    vi.mocked(getSiteAccount).mockResolvedValue({
+      initial: 'S',
+      dashboard: '/launches',
+    });
+    try {
+      const page = document.createElement('div');
+      page.innerHTML = await renderHome();
+      expect(
+        page.querySelector('header a[href="/launches"]')?.textContent
+      ).toBe('Dashboard');
+      expect(page.querySelector('header a[href="/profile"]')?.textContent).toBe(
+        'S'
+      );
+      expect(page.textContent).toContain('Open dashboard');
+      expect(page.querySelector('a[href="/auth/login"]')).toBeNull();
+    } finally {
+      vi.mocked(getSiteAccount).mockResolvedValue(null);
+    }
+  });
+  it('explains channel availability and Google API use before sign-in', async () => {
     const page = document.createElement('div');
-    page.innerHTML = renderToStaticMarkup(<Post0PublicHome />);
+    page.innerHTML = await renderHome();
+    expect(page.querySelector('header a[href="/auth/login"]')).toBeTruthy();
     page.querySelectorAll('script').forEach((element) => element.remove());
     const text = page.textContent ?? '';
     expect(text).toContain(

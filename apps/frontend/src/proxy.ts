@@ -92,10 +92,8 @@ export async function proxy(request: NextRequest) {
     return topResponse;
   }
 
-  // Root marketing page: keep it public for signed-out visitors (and app
-  // reviewers scraping the homepage). Signed-in users fall through so they get
-  // redirected into the app (/launches or /analytics) further down.
-  if (nextUrl.pathname === '/' && !authCookie) {
+  // Invitation links still need to reach the organization join flow.
+  if (nextUrl.pathname === '/' && (!authCookie || !nextUrl.searchParams.get('org'))) {
     return topResponse;
   }
 
@@ -164,7 +162,8 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  // If the url is /auth and the cookie exists, redirect to /
+  const dashboard = process.env.IS_GENERAL ? '/launches' : '/analytics';
+  // Login reloads the auth page after setting its cookie.
   if (nextUrl.pathname.startsWith('/auth') && authCookie) {
     // Guest sessions need their cookie intact so sign-in can claim their channels.
     if (request.cookies.has('auth')) {
@@ -173,7 +172,7 @@ export async function proxy(request: NextRequest) {
         .catch(() => null);
       if (self?.post0Guest === true) return topResponse;
     }
-    return NextResponse.redirect(new URL(`/${url}`, nextUrl.href));
+    return NextResponse.redirect(new URL(dashboard + url, nextUrl.href));
   }
   if (nextUrl.pathname.startsWith('/auth') && !authCookie) {
     if (org) {
@@ -204,7 +203,7 @@ export async function proxy(request: NextRequest) {
         })
       ).json();
       const redirect = NextResponse.redirect(
-        new URL(`/?added=true`, nextUrl.href)
+        new URL(dashboard + '?added=true', nextUrl.href)
       );
       if (id) {
         redirect.cookies.set('showorg', id, {
@@ -220,15 +219,6 @@ export async function proxy(request: NextRequest) {
         });
       }
       return redirect;
-    }
-    // Signed-in user landed on the root marketing page — send them into the app.
-    if (nextUrl.pathname === '/') {
-      return NextResponse.redirect(
-        new URL(
-          !!process.env.IS_GENERAL ? '/launches' : `/analytics`,
-          nextUrl.href
-        )
-      );
     }
     return topResponse;
   } catch (err) {

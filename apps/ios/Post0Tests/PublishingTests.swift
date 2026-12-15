@@ -75,6 +75,14 @@ final class PublishingTests: XCTestCase {
         UploadedMedia(pinCover: .init(id: "cover", path: "https://cdn.example/cover.jpg"), local: try video(), files: [.init(id: "media", path: "https://cdn.example/video.mp4")])
     }
 
+    func testPinterestNameHintKeepsTheHandle() throws {
+        let data = Data(#"{"integrations":[{"id":"pin","identifier":"pinterest","name":"Pinterest","display":"0349example","needsDisplayName":true,"disabled":false,"inBetweenSteps":false,"refreshNeeded":false}]}"#.utf8)
+        let account = try XCTUnwrap(PublishingWire.accounts(data, configuration: config()).first)
+        XCTAssertEqual(account.handle, "0349example")
+        XCTAssertTrue(account.needsDisplayName)
+        XCTAssertTrue(account.canRefreshInfo)
+    }
+
     func testDevWorkspaceKeepsBothInstagramAccountsAndPinterest() throws {
         let platforms = ["facebook", "instagram-standalone", "instagram-standalone", "linkedin",
                          "pinterest", "threads", "x", "youtube"]

@@ -121,6 +121,7 @@ export interface Integrations {
   refreshNeeded?: boolean;
   name: string;
   originalName?: string;
+  needsDisplayName?: boolean;
   id: string;
   disabled?: boolean;
   inBetweenSteps: boolean;
