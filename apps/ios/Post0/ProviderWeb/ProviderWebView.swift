@@ -81,6 +81,7 @@ struct ProviderWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: webViewConfiguration)
         webView.navigationDelegate = context.coordinator
         controller.attach(webView, router: router, flow: flow, finish: onOutcome)
+        context.coordinator.observeSignIn(webView)
         webView.load(URLRequest(url: page.url))
         return webView
     }
@@ -89,6 +90,7 @@ struct ProviderWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "post0Native")
+        coordinator.stopObservingSignIn()
         coordinator.controller.detach(webView)
         webView.navigationDelegate = nil
     }
@@ -99,6 +101,8 @@ struct ProviderWebView: UIViewRepresentable {
         private let policy: ProviderWebNavigationPolicy
         private let router: ProviderWebRouter
         private let onOpenExternal: (URL) -> Void
+        private let flow: ProviderWebFlow
+        private var urlObservation: NSKeyValueObservation?
 
         init(flow: ProviderWebFlow, router: ProviderWebRouter,
              onOpenExternal: @escaping (URL) -> Void,
@@ -107,6 +111,34 @@ struct ProviderWebView: UIViewRepresentable {
             self.router = router
             self.onOpenExternal = onOpenExternal
             self.controller = controller
+            self.flow = flow
+        }
+
+        // Web sign-in never sends a post0:// callback: the page reloads and the
+        // server redirects into the app. Watch the page URL and finish once it
+        // leaves /auth with an auth cookie set.
+        func observeSignIn(_ webView: WKWebView) {
+            guard flow == .signIn else { return }
+            urlObservation = webView.observe(\.url, options: [.new]) { [weak self] webView, _ in
+                Task { @MainActor in self?.completeSignInIfSignedIn(webView) }
+            }
+        }
+
+        func stopObservingSignIn() {
+            urlObservation?.invalidate()
+            urlObservation = nil
+        }
+
+        private func completeSignInIfSignedIn(_ webView: WKWebView) {
+            guard controller.isActive, let url = webView.url,
+                  router.leftSignInPages(url, flow: flow) else { return }
+            let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
+            Task { @MainActor [weak self] in
+                let cookies = await cookieStore.allCookies()
+                guard let self, cookies.contains(where: { $0.name == "auth" && !$0.value.isEmpty }) else { return }
+                self.stopObservingSignIn()
+                self.controller.conclude(.completed(.signedIn))
+            }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
