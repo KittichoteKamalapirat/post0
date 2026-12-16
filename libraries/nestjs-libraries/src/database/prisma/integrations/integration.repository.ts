@@ -14,7 +14,7 @@ import { PlugDto } from '@post0/nestjs-libraries/dtos/plugs/plug.dto';
 // its post history) and settings. Tokens and channel details are erased.
 // Required by the YouTube API Services data rules (III.E.4): don't keep tokens,
 // names or avatars of disconnected channels. See channelInformationWorkflow.
-const erasedChannelData: Prisma.IntegrationUpdateInput = {
+export const erasedChannelData: Prisma.IntegrationUpdateManyMutationInput = {
   name: 'Disconnected channel',
   customName: null,
   picture: null,

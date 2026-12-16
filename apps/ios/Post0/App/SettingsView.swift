@@ -268,6 +268,16 @@ struct SettingsView: View {
         }
     }
 
+    private func deletionUnavailable(_ reason: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Delete workspace", systemImage: "trash")
+            Text(reason).font(.footnote)
+        }
+        .foregroundStyle(Post0Design.muted)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
     private func workspaceActions(_ current: SettingsProfile, scope: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let actions, actions.orgId == current.activeID {
@@ -280,9 +290,9 @@ struct SettingsView: View {
                     }
                 }
                 if let reason = actions.deleteBlocked {
-                    Text(reason).font(.footnote).foregroundStyle(Post0Design.muted)
+                    deletionUnavailable(reason)
                 } else {
-                    Button(role: .destructive) { pendingChange = .delete } label: {
+                    Button(role: .destructive) { pendingChange = .delete(actions.impact) } label: {
                         Label("Delete workspace", systemImage: "trash").frame(minHeight: 44)
                     }
                 }
@@ -312,8 +322,8 @@ struct SettingsView: View {
             }
         } message: { change in
             switch change {
-            case .delete:
-                Text("Delete “\(current.activeName)” and its posts, media and drafts, including drafts on this device? Your account and other workspaces will stay. This can’t be undone.")
+            case .delete(let impact):
+                Text("Delete “\(current.activeName)” and its drafts and media, including drafts on this device? \(impact?.summary ?? "")Your social accounts, published posts and other workspaces will stay intact. This can’t be undone.")
             case .merge(let source):
                 Text("Move channels, uploads and drafts from “\(current.displayName(source))” into “\(current.activeName)”? The guest workspace will be removed. This can’t be undone.")
             }
@@ -404,6 +414,8 @@ struct SettingsView: View {
                         workspaceActions(profile, scope: ownerScope)
                             .disabled(savingName)
                     }
+                } else if profile != nil && current.isOwner && !fixture {
+                    deletionUnavailable("You can’t delete your only workspace. Join another workspace first.")
                 }
             }
             .frame(maxWidth: 520).padding(20)

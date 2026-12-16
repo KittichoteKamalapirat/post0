@@ -7,6 +7,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { unusedWorkspace } from './workspace-content';
 import { relocateWorkspaceFiles } from '@post0/nestjs-libraries/upload/workspace-files';
+import { erasedChannelData } from '../integrations/integration.repository';
+
+export type DeletionImpact = { channels: number; scheduledPosts: number };
+const lastWorkspace = 'You can’t delete your only workspace. Join another workspace first.';
 
 const serializable = {
   isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
@@ -61,19 +65,18 @@ export class WorkspaceRepository {
     });
     const counts = current._count;
     let deleteBlocked: string | null = null;
-    if (!fallback) deleteBlocked = 'Keep at least one workspace.';
+    if (!fallback) deleteBlocked = lastWorkspace;
     else if (current.users.length !== 1)
       deleteBlocked = 'Remove other members before deleting this workspace.';
     else if (current.subscription && !current.subscription.deletedAt)
       deleteBlocked = 'Wait for your subscription to expire first.';
-    else if (counts.post)
-      deleteBlocked = 'Cancel scheduled posts before deleting this workspace.';
-    else if (counts.Integration)
-      deleteBlocked = 'Disconnect all channels before deleting this workspace.';
     else if (counts.media) deleteBlocked = 'Wait for uploads to finish.';
     else if (counts.oauthApp)
       deleteBlocked = 'Remove connected OAuth apps first.';
-    return { deleteBlocked, fallback };
+    return {
+      deleteBlocked, fallback,
+      impact: { channels: counts.Integration, scheduledPosts: counts.post },
+    };
   }
 
   // A claimed guest is eligible only while it contains portable content.
@@ -131,10 +134,11 @@ export class WorkspaceRepository {
 
   actions(userId: string, orgId: string) {
     return this.db.$transaction(async (tx) => {
-      const { deleteBlocked } = await this.inspect(tx, userId, orgId);
+      const { deleteBlocked, impact } = await this.inspect(tx, userId, orgId);
       return {
         orgId,
         deleteBlocked,
+        impact,
         mergeSources: await this.sources(tx, userId, orgId),
       };
     });
@@ -213,15 +217,27 @@ export class WorkspaceRepository {
     await tx.oAuthAuthorization.deleteMany({ where: { organizationId: id } });
   }
 
-  remove(userId: string, orgId: string) {
+  remove(userId: string, orgId: string, confirmed?: DeletionImpact) {
     return this.db.$transaction(async (tx) => {
-      const { deleteBlocked, fallback } = await this.inspect(tx, userId, orgId);
-      if (deleteBlocked || !fallback)
-        throw new ConflictException(
-          deleteBlocked || 'Keep at least one workspace.'
-        );
+      const { deleteBlocked, fallback, impact } = await this.inspect(tx, userId, orgId);
+      if (deleteBlocked || !fallback) throw new ConflictException(deleteBlocked || lastWorkspace);
+      // Older clients could only confirm a workspace with no channels or scheduled posts.
+      if ((confirmed?.channels ?? 0) !== impact.channels ||
+          (confirmed?.scheduledPosts ?? 0) !== impact.scheduledPosts) {
+        throw new ConflictException('Channels or scheduled posts changed. Review the workspace and try again.');
+      }
+
+      // Stop dispatch and clear credentials even if storage cleanup needs a retry.
+      const where: { organizationId: string; deletedAt: null } = { organizationId: orgId, deletedAt: null };
+      const deletedAt = new Date();
+      const cancelled = await tx.post.updateManyAndReturn({
+        where: { ...where, state: 'QUEUE' }, data: { deletedAt }, select: { id: true },
+      });
+      await tx.integration.updateMany({
+        where, data: { ...erasedChannelData, deletedAt, disabled: true },
+      });
       await this.retire(tx, orgId, userId);
-      return fallback.id;
+      return { nextId: fallback.id, cancelled };
     }, serializable);
   }
 

@@ -1063,6 +1063,18 @@ export class PostsService {
     };
   }
 
+  async stopScheduledWorkflow(id: string) {
+    // The workflow also re-reads the undeleted destination before dispatch.
+    try {
+      const handle = await this._temporalService.client.getWorkflowHandle(
+        `post_${id}`
+      );
+      await handle?.terminate();
+    } catch (error) {
+      Sentry.captureException(error);
+    }
+  }
+
   async changeScheduledPost(
     orgId: string,
     userId: string,
@@ -1093,15 +1105,7 @@ export class PostsService {
         { deletedAt: new Date() }
       );
       if (!result.count) throw new ConflictException('The post changed.');
-      // The workflow also re-reads the undeleted destination before dispatch.
-      try {
-        const handle = await this._temporalService.client.getWorkflowHandle(
-          `post_${id}`
-        );
-        await handle?.terminate();
-      } catch (error) {
-        Sentry.captureException(error);
-      }
+      await this.stopScheduledWorkflow(id);
       return { id, action: 'cancel' };
     }
 

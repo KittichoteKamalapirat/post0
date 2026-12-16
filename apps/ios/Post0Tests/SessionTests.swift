@@ -176,13 +176,13 @@ final class SessionTests: XCTestCase {
         executor.responses = [
             "self": #"{"id":"member","orgId":"main"}"#,
             "organizations": #"[{"id":"main"},{"id":"guest"}]"#,
-            "workspace-actions": #"{"orgId":"main","deleteBlocked":null,"mergeSources":[{"id":"guest","name":"My workspace"}]}"#,
+            "workspace-actions": #"{"orgId":"main","deleteBlocked":null,"impact":{"channels":3,"scheduledPosts":1},"mergeSources":[{"id":"guest","name":"My workspace"}]}"#,
             "merge-workspace": #"{"orgId":"main"}"#,
             "delete-workspace": #"{"orgId":"guest"}"#
         ]
         let scope = "member|main"
         do {
-            _ = try await session.changeWorkspace(.delete, scope: "other|main")
+            _ = try await session.changeWorkspace(.delete(nil), scope: "other|main")
             XCTFail("Should reject a stale session")
         } catch SessionError.staleSession {}
         XCTAssertFalse(executor.requests.contains { $0.httpMethod == "POST" })
@@ -200,12 +200,16 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(merge.httpMethod, "POST")
         XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(merge.httpBody)),
                        ["orgId":"main", "sourceId":"guest"])
-        let remaining = try await session.changeWorkspace(.delete, scope: scope)
+        let impact = try XCTUnwrap(options.impact)
+        XCTAssertEqual(impact.summary, "Post0 will disconnect 3 channels and cancel 1 scheduled post. ")
+        let remaining = try await session.changeWorkspace(.delete(impact), scope: scope)
         XCTAssertEqual(remaining, "guest")
         let deletion = try XCTUnwrap(executor.requests.last)
         XCTAssertEqual(deletion.httpMethod, "POST")
-        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(deletion.httpBody)),
-                       ["orgId":"main"])
+        struct Confirmation: Decodable { let orgId: String; let impact: Post0Session.DeletionImpact }
+        let confirmation = try JSONDecoder().decode(Confirmation.self, from: XCTUnwrap(deletion.httpBody))
+        XCTAssertEqual(confirmation.orgId, "main")
+        XCTAssertEqual(confirmation.impact, impact)
     }
 
     func testAppleDeletionSendsFreshCodeOnlyInRequestBody() async throws {

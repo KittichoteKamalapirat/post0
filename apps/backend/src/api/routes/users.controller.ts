@@ -1,3 +1,4 @@
+import type { DeletionImpact } from '@post0/nestjs-libraries/database/prisma/organizations/workspace.repository';
 import { WorkspaceService } from '@post0/nestjs-libraries/database/prisma/organizations/workspace.service';
 import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
@@ -356,10 +357,11 @@ export class UsersController {
     @GetUserFromRequest() user: User,
     @GetOrgFromRequest() org: Organization,
     @Body('orgId') orgId: string,
+    @Body('impact') impact: DeletionImpact | undefined,
     @Res({ passthrough: true }) response: Response
   ) {
     this.requireCurrentWorkspace(user, org, orgId);
-    const next = await this.workspaces.remove(user.id, orgId);
+    const next = await this.workspaces.remove(user.id, orgId, impact);
     this.selectWorkspace(response, next);
     return { orgId: next };
   }

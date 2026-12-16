@@ -1,7 +1,8 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { IntegrationRepository } from '../integrations/integration.repository';
 import { Post0AccessService } from '../post0/post0-access.service';
-import { WorkspaceRepository } from './workspace.repository';
+import { PostsService } from '../posts/posts.service';
+import { DeletionImpact, WorkspaceRepository } from './workspace.repository';
 
 @Injectable()
 export class WorkspaceService {
@@ -10,7 +11,8 @@ export class WorkspaceService {
   constructor(
     private readonly workspaces: WorkspaceRepository,
     private readonly billing: Post0AccessService,
-    private readonly integrations: IntegrationRepository
+    private readonly integrations: IntegrationRepository,
+    private readonly posts: PostsService
   ) {}
 
   private timer?: ReturnType<typeof setInterval>;
@@ -58,14 +60,17 @@ export class WorkspaceService {
         )
       ),
     ]);
-    return { orgId, deleteBlocked, mergeSources: eligible.filter(Boolean) };
+    return { orgId, deleteBlocked, impact: actions.impact, mergeSources: eligible.filter(Boolean) };
   }
 
-  async remove(userId: string, orgId: string) {
+  async remove(userId: string, orgId: string, confirmed?: DeletionImpact) {
     const { deleteBlocked } = await this.workspaces.actions(userId, orgId);
     const reason = deleteBlocked ?? (await this.billingBlock(orgId));
     if (reason) throw new ConflictException(reason);
-    const nextId = await this.workspaces.remove(userId, orgId);
+    const { nextId, cancelled } = await this.workspaces.remove(userId, orgId, confirmed);
+    for (let offset = 0; offset < cancelled.length; offset += 10) {
+      await Promise.all(cancelled.slice(offset, offset + 10).map(({ id }) => this.posts.stopScheduledWorkflow(id)));
+    }
     await this.eraseRetiredWorkspace(orgId);
     return nextId;
   }
