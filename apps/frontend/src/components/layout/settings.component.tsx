@@ -1,5 +1,6 @@
 'use client';
 
+import { trackSetting } from '../settings/settings-events';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
 import React, {
   FC,
@@ -30,10 +31,8 @@ import { Sets } from '@post0/frontend/components/sets/sets';
 import { SignaturesComponent } from '@post0/frontend/components/settings/signatures.component';
 import { Autopost } from '@post0/frontend/components/autopost/autopost';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import ShortlinkPreferenceComponent from '../settings/shortlink-preference.component';
 import { AppsComponent } from '@post0/frontend/components/settings/apps.component';
-import { ThirdPartyComponent } from '@post0/frontend/components/third-parties/third-party.component';
-import { Plugs } from '@post0/frontend/components/plugs/plugs';
+import { Plugs, useEngagementChannels } from '@post0/frontend/components/plugs/plugs';
 import { Post0Paywall } from '@post0/frontend/components/billing/post0.paywall';
 export const SettingsPopup: FC<{
   getRef?: Ref<any>;
@@ -44,6 +43,7 @@ export const SettingsPopup: FC<{
   const toast = useToaster();
   const swr = useSWRConfig();
   const user = useUser();
+  const channels = useEngagementChannels(user?.orgId);
   const resolver = useMemo(() => {
     return classValidatorResolver(UserDetailDto);
   }, []);
@@ -94,8 +94,8 @@ export const SettingsPopup: FC<{
       label: t('settings_general', 'General'),
     });
     // Populate tabs based on user permissions
-    if (user?.tier?.public_api && isGeneral && outsideOnboarding) {
-      arr.push({ tab: 'agents', label: t('agents_api', 'Agents & API') });
+    if (user?.tier?.public_api && user.publicApi && isGeneral && outsideOnboarding) {
+      arr.push({ tab: 'agents', label: t('agents_api', 'AI agents & API') });
     }
     if (user?.tier?.team_members && isGeneral && user?.role !== 'USER') {
       arr.push({ tab: 'teams', label: t('team_members_settings', 'Team members') });
@@ -104,28 +104,33 @@ export const SettingsPopup: FC<{
       arr.push({ tab: 'webhooks', label: t('webhooks_1', 'Webhooks') });
     }
     if (user?.tier?.autoPost) {
-      arr.push({ tab: 'autopost', label: t('autopost', 'Autopost') });
+      arr.push({ tab: 'autopost', label: t('autopost', 'RSS to drafts') });
     }
     if (user?.tier.current !== 'FREE') {
-      arr.push({ tab: 'sets', label: t('sets', 'Sets') });
+      arr.push({ tab: 'sets', label: t('sets', 'Post templates') });
     }
     if (user?.tier.current !== 'FREE') {
-      arr.push({ tab: 'signatures', label: t('signatures', 'Signatures') });
+      arr.push({ tab: 'signatures', label: t('signatures', 'Saved captions') });
     }
-    arr.push({ tab: 'integrations', label: t('integrations', 'Integrations') });
-    arr.push({ tab: 'plugs', label: t('plugs', 'Plugs') });
-    arr.push({ tab: 'apps', label: t('apps', 'Apps') });
+    if (channels.length) {
+      arr.push({ tab: 'plugs', label: t('plugs', 'Auto-engagement') });
+    }
+    arr.push({ tab: 'apps', label: t('connected_apps_title', 'Connected apps') });
     if (post0RevenueCatKey) {
       arr.push({ tab: 'plan', label: t('billing_and_plans', 'Billing & plans') });
     }
 
     return arr;
-  }, [user, isGeneral, outsideOnboarding, post0RevenueCatKey, t]);
+  }, [user, isGeneral, outsideOnboarding, post0RevenueCatKey, channels.length, t]);
 
   const [localTab, setLocalTab] = useState('global_settings');
   const inPage = usePathname().endsWith('/settings') && !getRef;
   const requested = inPage ? url.get('tab') : localTab;
-  const tab = list.find(item => item.tab === requested)?.tab ?? 'global_settings';
+  const target = requested === 'integrations' ? 'apps' : requested;
+  const tab = list.find(item => item.tab === target)?.tab ?? 'global_settings';
+  useEffect(() => {
+    if (tab === target) trackSetting(tab, 'opened');
+  }, [tab, target]);
   const select = (key: string) => {
     if (!inPage) {
       setLocalTab(key);
@@ -157,20 +162,6 @@ export const SettingsPopup: FC<{
                   !getRef && 'rounded-[4px]'
                 )}
               >
-                {tab === 'global_settings' && (
-                  <div>
-                    <ShortlinkPreferenceComponent />
-                  </div>
-                )}
-                {tab === 'teams' &&
-                  !!user?.tier?.team_members &&
-                  isGeneral &&
-                  user?.role !== 'USER' && (
-                    <div>
-                      <TeamsComponent />
-                    </div>
-                  )}
-
                 {tab === 'webhooks' && !!user?.tier?.webhooks && (
                   <div>
                     <Webhooks />
@@ -195,15 +186,9 @@ export const SettingsPopup: FC<{
                   </div>
                 )}
 
-                {tab === 'integrations' && (
-                  <div>
-                    <ThirdPartyComponent />
-                  </div>
-                )}
-
                 {tab === 'plugs' && (
                   <div>
-                    <Plugs />
+                    <Plugs channels={channels} />
                   </div>
                 )}
 

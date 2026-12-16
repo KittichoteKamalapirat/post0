@@ -819,9 +819,9 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
 
   @Plug({
     identifier: 'threads-autoPlugPost',
-    title: 'Auto plug',
+    title: 'Auto-reply',
     description:
-      'When a post reaches a certain number of likes, reply with another post so your followers get notified about your promotion.',
+      'Reply to your own post when it reaches the number of likes you choose.',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
@@ -829,14 +829,14 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
         name: 'likesAmount',
         type: 'number',
         placeholder: 'Amount of likes',
-        description: 'The amount of likes to trigger the repost',
+        description: 'Minimum likes',
         validation: /^\d+$/,
       },
       {
         name: 'post',
         type: 'richtext',
-        placeholder: 'Post to plug',
-        description: 'Message content to plug',
+        placeholder: 'Write a reply',
+        description: 'Reply text',
         validation: /^[\s\S]{3,}$/g,
       },
     ],

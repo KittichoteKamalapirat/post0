@@ -304,7 +304,7 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     title: 'Auto repost',
     disabled: !!process.env.DISABLE_X_ANALYTICS,
     description:
-      'When a post reaches a certain number of likes, repost it to increase engagement (1 week old posts).',
+      'Repost your own post when it reaches the number of likes you choose.',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
@@ -312,7 +312,7 @@ export class XProvider extends SocialAbstract implements SocialProvider {
         name: 'likesAmount',
         type: 'number',
         placeholder: 'Amount of likes',
-        description: 'The amount of likes to trigger the repost',
+        description: 'Minimum likes',
         validation: /^\d+$/,
       },
     ],
@@ -322,20 +322,12 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     id: string,
     fields: { likesAmount: string }
   ) {
-    // @ts-ignore
-    // eslint-disable-next-line prefer-rest-params
-    const [accessTokenSplit, accessSecretSplit] = integration.token.split(':');
-    const client = new TwitterApi({
-      appKey: process.env.X_API_KEY!,
-      appSecret: process.env.X_API_SECRET!,
-      accessToken: accessTokenSplit,
-      accessSecret: accessSecretSplit,
+    const client = await this.getClient(integration.token);
+    const { data } = await client.v2.singleTweet(id, {
+      'tweet.fields': ['public_metrics'],
     });
-
-    if (
-      (await client.v2.tweetLikedBy(id)).meta.result_count >=
-      +fields.likesAmount
-    ) {
+    // The list of users who liked a post is paginated.
+    if (data?.public_metrics && data.public_metrics.like_count >= +fields.likesAmount) {
       await timer(2000);
       await client.v2.retweet(integration.internalId, id);
       return true;
@@ -378,10 +370,10 @@ export class XProvider extends SocialAbstract implements SocialProvider {
 
   @Plug({
     identifier: 'x-autoPlugPost',
-    title: 'Auto plug',
+    title: 'Auto-reply',
     disabled: !!process.env.DISABLE_X_ANALYTICS,
     description:
-      'When a post reaches a certain number of likes, reply with another post so your followers get notified about your promotion.',
+      'Reply to your own post when it reaches the number of likes you choose.',
     runEveryMilliseconds: 21600000,
     totalRuns: 3,
     fields: [
@@ -389,14 +381,14 @@ export class XProvider extends SocialAbstract implements SocialProvider {
         name: 'likesAmount',
         type: 'number',
         placeholder: 'Amount of likes',
-        description: 'The amount of likes to trigger the repost',
+        description: 'Minimum likes',
         validation: /^\d+$/,
       },
       {
         name: 'post',
         type: 'richtext',
-        placeholder: 'Post to plug',
-        description: 'Message content to plug',
+        placeholder: 'Write a reply',
+        description: 'Reply text',
         validation: /^[\s\S]{3,}$/g,
       },
     ],
@@ -406,20 +398,12 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     id: string,
     fields: { likesAmount: string; post: string }
   ) {
-    // @ts-ignore
-    // eslint-disable-next-line prefer-rest-params
-    const [accessTokenSplit, accessSecretSplit] = integration.token.split(':');
-    const client = new TwitterApi({
-      appKey: process.env.X_API_KEY!,
-      appSecret: process.env.X_API_SECRET!,
-      accessToken: accessTokenSplit,
-      accessSecret: accessSecretSplit,
+    const client = await this.getClient(integration.token);
+    const { data } = await client.v2.singleTweet(id, {
+      'tweet.fields': ['public_metrics'],
     });
-
-    if (
-      (await client.v2.tweetLikedBy(id)).meta.result_count >=
-      +fields.likesAmount
-    ) {
+    // The list of users who liked a post is paginated.
+    if (data?.public_metrics && data.public_metrics.like_count >= +fields.likesAmount) {
       await timer(2000);
 
       const plugText = stripHtmlValidation('normal', fields.post, true);

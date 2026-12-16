@@ -1,4 +1,5 @@
 'use client';
+import { trackSetting } from '../settings/settings-events';
 import 'reflect-metadata';
 
 import React, { FC, useCallback, useState } from 'react';
@@ -41,13 +42,13 @@ const SaveSetModal: FC<{
   return (
     <form onSubmit={handleSubmit} className="flex flex-col">
       <Input
-        label="Set name"
+        label="Template name"
         translationKey="label_set_name"
         name="setName"
         value={name}
         disableForm={true}
         onChange={(e) => setName(e.target.value)}
-        placeholder="Enter a name for this set"
+        placeholder="Enter a template name"
         autoFocus
       />
       <ModalActions>
@@ -116,14 +117,14 @@ export const Sets: FC = () => {
             {...(params?.id ? { set: JSON.parse(params.content) } : {})}
             addEditSets={(data) => {
               modal.openModal({
-                title: t('save_as_set', 'Save as set'),
+                title: t('save_as_set', 'Save as template'),
                 children: (
                   <SaveSetModal
                     initialValue={params?.name || ''}
                     postData={data}
                     onSave={async (name: string) => {
                       try {
-                        await fetch('/sets', {
+                        const response = await fetch('/sets', {
                           method: 'POST',
                           body: JSON.stringify({
                             ...(params?.id ? { id: params.id } : {}),
@@ -131,11 +132,13 @@ export const Sets: FC = () => {
                             content: JSON.stringify(data),
                           }),
                         });
+                        if (!response.ok) throw new Error('Template save failed');
+                        trackSetting('sets', 'saved');
                         modal.closeAll();
                         mutate();
-                        toaster.show('Set saved successfully', 'success');
+                        toaster.show('Template saved successfully', 'success');
                       } catch (error) {
-                        toaster.show('Failed to save set', 'warning');
+                        toaster.show('Failed to save template', 'warning');
                       }
                     }}
                     onCancel={() => modal.closeAll()}
@@ -162,7 +165,7 @@ export const Sets: FC = () => {
           method: 'DELETE',
         });
         mutate();
-        toaster.show('Set deleted successfully', 'success');
+        toaster.show('Template deleted successfully', 'success');
       }
     },
     []
@@ -171,15 +174,15 @@ export const Sets: FC = () => {
   return (
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
-        title={t('sets', 'Sets')}
+        title={t('sets', 'Post templates')}
         count={data?.length || 0}
         description={t(
           'sets_description',
-          'Manage your content sets for easy reuse across posts.'
+          'Reuse channels, settings and content when you start a post.'
         )}
         action={
           <Button onClick={addSet()} className="font-[600]">
-            {t('add_a_set', 'Add a set')}
+            {t('add_a_set', 'Add template')}
           </Button>
         }
       />
@@ -197,7 +200,7 @@ export const Sets: FC = () => {
           ))}
         </SettingsCard>
       ) : (
-        <SettingsEmpty>{t('no_sets_yet', 'No sets yet')}</SettingsEmpty>
+        <SettingsEmpty>{t('no_sets_yet', 'No post templates yet')}</SettingsEmpty>
       )}
     </div>
   );

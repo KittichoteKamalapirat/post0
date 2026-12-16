@@ -19,7 +19,27 @@ import { TypedSearchAttributes } from '@temporalio/common';
 import {
   organizationId,
 } from '@post0/nestjs-libraries/temporal/temporal.search.attribute';
+import { getSsrfSafeAxios } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
+
 const parser = new Parser();
+
+async function loadFeedText(url: string): Promise<string> {
+  for (let hop = 0; hop <= 5; hop++) {
+    if (!(await isSafePublicHttpsUrl(url))) throw new Error('Invalid feed URL');
+    const response = await getSsrfSafeAxios().get<string>(url, {
+      maxRedirects: 0,
+      timeout: 10000,
+      maxContentLength: 5 * 1024 * 1024,
+      responseType: 'text',
+      validateStatus: status => status >= 200 && status < 400,
+    });
+    if (response.status < 300) return response.data;
+    if (!response.headers.location) throw new Error('Missing redirect URL');
+    url = new URL(response.headers.location, url).href;
+  }
+  throw new Error('Too many redirects');
+}
 
 interface WorkflowChannelsState {
   messages: BaseMessage[];
@@ -139,7 +159,7 @@ export class AutopostService {
 
   async loadXML(url: string) {
     try {
-      const { items } = await parser.parseURL(url);
+      const { items } = await parser.parseString(await loadFeedText(url));
       const findLast = items.reduce(
         (all: any, current: any) => {
           if (dayjs(current.pubDate).isAfter(all.pubDate)) {
@@ -150,6 +170,7 @@ export class AutopostService {
         { pubDate: dayjs().subtract(100, 'years') }
       );
 
+      if (!findLast.link) return { success: false };
       return {
         success: true,
         date: findLast.pubDate,
@@ -189,7 +210,7 @@ export class AutopostService {
 
   async loadUrl(url: string) {
     try {
-      const loadDom = new JSDOM(await (await fetch(url)).text());
+      const loadDom = new JSDOM(await loadFeedText(url));
       loadDom.window.document
         .querySelectorAll('script')
         .forEach((s) => s.remove());

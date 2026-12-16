@@ -914,14 +914,14 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     ? t('create_output', 'Create output')
     : addEditSets
     ? props.set
-      ? t('edit_set', 'Edit set')
-      : t('new_set', 'New set')
+      ? t('edit_set', 'Edit template')
+      : t('new_set', 'New template')
     : existingData?.integration
     ? t('edit_post', 'Edit post')
     : t('new_post', 'New post');
 
   const primary = addEditSets
-    ? { label: t('save_set', 'Save set'), type: 'draft' as const }
+    ? { label: t('save_set', 'Save template'), type: 'draft' as const }
     : dummy
     ? { label: t('create_output', 'Create output'), type: 'schedule' as const }
     : postNow

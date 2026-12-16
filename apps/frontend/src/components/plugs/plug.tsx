@@ -1,5 +1,6 @@
 'use client';
 
+import { trackSetting } from '../settings/settings-events';
 import {
   PlugSettings,
   PlugsInterface,
@@ -105,7 +106,7 @@ export const PlugPop: FC<{
         return {
           ...acc,
           [field.name]: field.validation
-            ? string().matches(convertBackRegex(field.validation), {
+            ? string().required().matches(convertBackRegex(field.validation), {
                 message: 'Invalid value',
               })
             : null,
@@ -119,7 +120,7 @@ export const PlugPop: FC<{
     mode: 'all',
   });
   const submit: SubmitHandler<any> = useCallback(async (data) => {
-    await fetch(`/integrations/${settings.providerId}/plugs`, {
+    const response = await fetch(`/integrations/${settings.providerId}/plugs`, {
       method: 'POST',
       body: JSON.stringify({
         func: plug.methodName,
@@ -129,7 +130,12 @@ export const PlugPop: FC<{
         })),
       }),
     });
-    toaster.show('Plug updated', 'success');
+    if (!response.ok) {
+      toaster.show('Could not save automation', 'warning');
+      return;
+    }
+    trackSetting('plugs', 'saved');
+    toaster.show('Automation saved', 'success');
     closeAll();
   }, []);
 
@@ -165,7 +171,7 @@ export const PlugPop: FC<{
               {t('cancel', 'Cancel')}
             </Button>
             <Button type="submit" className="font-[600]">
-              {t('activate', 'Activate')}
+              {data ? t('save', 'Save') : t('activate', 'Activate')}
             </Button>
           </ModalActions>
         </div>
@@ -191,9 +197,10 @@ export const PlugItem: FC<{
     setActivated(!!data?.activated);
   }, [data?.activated]);
   const fetch = useFetch();
+  const toaster = useToaster();
   const changeActivated = useCallback(
     async (status: 'on' | 'off') => {
-      await fetch(`/integrations/plugs/${data?.id}/activate`, {
+      const response = await fetch(`/integrations/plugs/${data?.id}/activate`, {
         body: JSON.stringify({
           status: status === 'on',
         }),
@@ -202,9 +209,14 @@ export const PlugItem: FC<{
           'Content-Type': 'application/json',
         },
       });
+      if (!response.ok) {
+        toaster.show('Could not update automation', 'warning');
+        return;
+      }
+      trackSetting('plugs', status === 'on' ? 'enabled' : 'disabled');
       setActivated(status === 'on');
     },
-    [activated]
+    [data?.id, fetch, toaster]
   );
   const t = useT();
   return (
@@ -231,7 +243,7 @@ export const PlugItem: FC<{
         {plug.description}
       </div>
       <RowButton className="self-start mt-[8px]">
-        {!data ? t('set_up_plug', 'Set up plug') : t('edit_plug', 'Edit plug')}
+        {!data ? t('set_up_plug', 'Set up') : t('edit_plug', 'Edit')}
       </RowButton>
     </div>
   );

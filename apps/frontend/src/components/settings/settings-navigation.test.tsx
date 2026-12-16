@@ -22,3 +22,23 @@ it('puts billing beside General and matches subscription searches without reveal
   fireEvent.change(search, { target: { value: 'webhooks' } });
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+it('keeps legacy search terms and hides empty groups and retired settings', () => {
+  const select = vi.fn();
+  render(<SettingsNavigation tab="sets" select={select} list={[
+    { tab: 'sets', label: 'Post templates' },
+    { tab: 'signatures', label: 'Saved captions' },
+    { tab: 'autopost', label: 'RSS to drafts' },
+    { tab: 'plugs', label: 'Auto-engagement' },
+    { tab: 'agents', label: 'AI agents & API' },
+    { tab: 'integrations', label: 'Integrations' },
+  ]} />);
+  expect(screen.getAllByRole('heading').map(el => el.textContent)).toEqual([
+    'Publishing', 'Automations', 'Developer',
+  ]);
+  for (const [term, tab] of [['sets','sets'], ['signature','signatures'], ['feed','autopost'], ['repost','plugs'], ['mcp','agents']]) {
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: term } });
+    fireEvent.click(screen.getByRole('button'));
+    expect(select).toHaveBeenLastCalledWith(tab);
+  }
+});

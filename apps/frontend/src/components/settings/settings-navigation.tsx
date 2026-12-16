@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Settings2, CreditCard, Users, Repeat, Layers, PenTool, Link2, Grid, Plug, Code, Webhook, Search } from 'lucide-react';
+import { Settings2, CreditCard, Users, Rss, Layers, PenTool, Grid, Zap, Code, Webhook, Search } from 'lucide-react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { ListRow } from '../design/primitives';
 
 const icons = {
   global_settings: Settings2, plan: CreditCard, teams: Users,
-  autopost: Repeat, sets: Layers, signatures: PenTool,
-  integrations: Link2, apps: Grid, plugs: Plug, agents: Code, webhooks: Webhook,
+  autopost: Rss, sets: Layers, signatures: PenTool,
+  apps: Grid, plugs: Zap, agents: Code, webhooks: Webhook,
 };
 
 export function SettingsNavigation({ list, tab, select }: {
@@ -20,8 +20,9 @@ export function SettingsNavigation({ list, tab, select }: {
   const [query, setQuery] = useState('');
   const groups = [
     { label: t('settings_workspace', 'Workspace'), keys: ['global_settings', 'plan', 'teams'] },
-    { label: t('settings_publishing', 'Publishing'), keys: ['autopost', 'sets', 'signatures'] },
-    { label: t('settings_connections', 'Connections'), keys: ['integrations', 'apps', 'plugs'] },
+    { label: t('settings_publishing', 'Publishing'), keys: ['sets', 'signatures'] },
+    { label: t('settings_automations', 'Automations'), keys: ['autopost', 'plugs'] },
+    { label: t('settings_connections', 'Connections'), keys: ['apps'] },
     { label: t('settings_developer', 'Developer'), keys: ['agents', 'webhooks'] },
   ];
   const filter = query.trim().toLowerCase();
@@ -31,7 +32,11 @@ export function SettingsNavigation({ list, tab, select }: {
       const item = list.find(entry => entry.tab === key);
       if (!item) return [];
       const synonyms = key === 'plan' ? 'subscription invoice payment upgrade pricing billing' :
-        key === 'global_settings' ? 'name rename' : '';
+        key === 'global_settings' ? 'name rename' :
+        key === 'apps' ? 'integrations access revoke' :
+        key === 'agents' ? 'mcp chatgpt claude' :
+        key === 'autopost' ? 'feed' :
+        key === 'plugs' ? 'reply repost likes' : '';
       return [item.label, label, key, synonyms].join(' ').toLowerCase().includes(filter) ? [item] : [];
     }),
   })).filter(section => section.items.length);

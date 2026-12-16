@@ -12,7 +12,7 @@ export const SignatureBox: FC<{
 
   const addSignature = useCallback(() => {
     modals.openModal({
-      title: 'Add Signature',
+      title: 'Insert saved caption',
       withCloseButton: true,
       children: (close) => (
         <SignatureModal appendSignature={appendValue} close={close} />
@@ -32,7 +32,7 @@ export const SignatureBox: FC<{
           }
         }}
         data-tooltip-id="tooltip"
-        data-tooltip-content="Add signature" role="button" aria-label="Add signature"
+        data-tooltip-content="Insert saved caption" role="button" aria-label="Insert saved caption"
         className="select-none cursor-pointer rounded-[8px] w-[32px] h-[32px] mobile:w-[40px] mobile:h-[40px] shrink-0 text-post0-muted hover:text-post0-ink hover:bg-post0-hover transition-colors flex justify-center items-center outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
       >
         <svg
