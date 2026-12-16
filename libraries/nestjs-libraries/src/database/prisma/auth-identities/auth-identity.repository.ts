@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, UserOrganization } from '@prisma/client';
 import { AuthService } from '@post0/helpers/auth/auth.service';
 import { PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { isWorkspaceEmpty } from '../organizations/workspace-content';
 import {
   AccountResolution,
   ExternalAccountCreation,
@@ -15,14 +16,23 @@ const transactionAttempts = 3;
 export class AuthIdentityRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async guestMembership(transaction: Prisma.TransactionClient, guestUserId: string) {
+    const membership = await transaction.userOrganization.findFirst({
+      where: {
+        userId: guestUserId,
+        disabled: false,
+        role: 'SUPERADMIN',
+        user: { post0Guest: true, deletedAt: null },
+        organization: { post0Guest: true, deletedAt: null },
+      },
+    });
+    if (!membership) throw new Error('Guest session is no longer available');
+    return membership;
+  }
+
   async registerGuestLocal(guestUserId: string, email: string, password: string, activated: boolean) {
     return this.prisma.$transaction(async (transaction) => {
-      const guest = await transaction.user.findUnique({
-        where: { id: guestUserId },
-        include: { organizations: { include: { organization: true } } },
-      });
-      const membership = guest?.organizations.find((item) => item.organization.post0Guest);
-      if (!guest?.post0Guest || !membership) throw new Error('Guest session is no longer available');
+      const membership = await this.guestMembership(transaction, guestUserId);
       const user = await transaction.user.update({
         where: { id: guestUserId, post0Guest: true },
         data: { email, password, activated, post0Guest: false },
@@ -37,43 +47,65 @@ export class AuthIdentityRepository {
   async claimGuestForUser(guestUserId: string, targetUserId: string) {
     if (guestUserId === targetUserId) throw new Error('Cannot merge a guest with itself');
     return this.prisma.$transaction(async (transaction) => {
-      const guest = await transaction.user.findUnique({
-        where: { id: guestUserId },
-        include: { organizations: { include: { organization: true } } },
-      });
-      const membership = guest?.organizations.find((item) => item.organization.post0Guest);
+      const membership = await this.guestMembership(transaction, guestUserId);
       const target = await transaction.user.findUnique({ where: { id: targetUserId } });
-      if (!guest?.post0Guest || !membership || !target || target.post0Guest) {
+      if (!target || target.post0Guest || target.deletedAt) {
         throw new Error('Guest workspace cannot be claimed');
       }
-      await transaction.userOrganization.upsert({
-        where: { userId_organizationId: {
-          userId: targetUserId, organizationId: membership.organizationId,
-        } },
-        create: { userId: targetUserId, organizationId: membership.organizationId, role: 'SUPERADMIN' },
-        update: { role: 'SUPERADMIN', disabled: false },
-      });
-      await transaction.post0Batch.updateMany({
-        where: { organizationId: membership.organizationId, userId: guestUserId },
-        data: { userId: targetUserId },
-      });
-      await transaction.post0Account.updateMany({
-        where: { organizationId: membership.organizationId, payerUserId: guestUserId },
-        data: { payerUserId: targetUserId },
-      });
-      await transaction.userOrganization.delete({ where: { id: membership.id } });
-      await transaction.user.update({ where: { id: guestUserId }, data: { post0Guest: false } });
-      await transaction.organization.update({
-        where: { id: membership.organizationId }, data: { post0Guest: false },
-      });
-      return membership.organizationId;
+      return this.transferGuest(transaction, membership, targetUserId);
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
-  async claimGuest(identity: ExternalIdentity, guestUserId: string) {
+  private async transferGuest(
+    transaction: Prisma.TransactionClient,
+    { id, organizationId, userId }: UserOrganization,
+    targetUserId: string
+  ) {
+    const existing = await transaction.userOrganization.findFirst({
+      where: {
+        userId: targetUserId,
+        disabled: false,
+        organization: { deletedAt: null, post0Guest: false },
+      },
+      select: { organizationId: true },
+    });
+    const discard = !!existing && await isWorkspaceEmpty(transaction, organizationId);
+    const deletedAt = new Date();
+    if (!discard) {
+      await transaction.userOrganization.upsert({
+        where: { userId_organizationId: { userId: targetUserId, organizationId } },
+        create: { userId: targetUserId, organizationId, role: 'SUPERADMIN' },
+        update: { role: 'SUPERADMIN', disabled: false },
+      });
+      await transaction.post0Batch.updateMany({
+        where: { organizationId, userId },
+        data: { userId: targetUserId },
+      });
+      await transaction.post0Account.updateMany({
+        where: { organizationId, payerUserId: userId },
+        data: { payerUserId: targetUserId },
+      });
+    }
+    await transaction.userOrganization.delete({ where: { id } });
+    await transaction.user.update({
+      where: { id: userId, post0Guest: true },
+      data: { post0Guest: false, ...(discard && { deletedAt }) },
+      select: { id: true },
+    });
+    await transaction.organization.update({
+      where: { id: organizationId, post0Guest: true, deletedAt: null },
+      data: discard
+        ? { post0Guest: false, deletedAt, apiKey: null }
+        : { post0Guest: false, claimedGuestById: targetUserId },
+      select: { id: true },
+    });
+    return discard ? undefined : organizationId;
+  }
+
+  async claimGuest(identity: ExternalIdentity, guestUserId: string, creation?: ExternalAccountCreation) {
     for (let attempt = 0; attempt < transactionAttempts; attempt++) {
       try {
-        return await this.claimGuestInTransaction(identity, guestUserId);
+        return await this.claimGuestInTransaction(identity, guestUserId, creation);
       } catch (error) {
         if (!this.isRetryableConflict(error) || attempt === transactionAttempts - 1) throw error;
       }
@@ -81,17 +113,9 @@ export class AuthIdentityRepository {
     throw new Error('Unable to claim guest workspace');
   }
 
-  private claimGuestInTransaction(identity: ExternalIdentity, guestUserId: string) {
+  private claimGuestInTransaction(identity: ExternalIdentity, guestUserId: string, creation?: ExternalAccountCreation) {
     return this.prisma.$transaction(async (transaction) => {
-      const guest = await transaction.user.findUnique({
-        where: { id: guestUserId },
-        include: { organizations: { include: { organization: true } } },
-      });
-      const guestOrganization = guest?.organizations.find((membership) => membership.organization.post0Guest);
-      if (!guest?.post0Guest || !guestOrganization) {
-        throw new Error('Guest session is no longer available');
-      }
-
+      const guestOrganization = await this.guestMembership(transaction, guestUserId);
       const existingIdentity = await transaction.authIdentity.findUnique({
         where: { provider_namespace_subject: {
           provider: identity.provider,
@@ -109,6 +133,7 @@ export class AuthIdentityRepository {
       }
 
       let user = existingIdentity?.user ?? existingEmailUser;
+      if (user?.post0Guest || user?.deletedAt) throw new Error('Guest workspace cannot be claimed');
       if (!existingIdentity && existingEmailUser &&
           (identity.email?.authority !== 'authoritative' || !existingEmailUser.emailVerifiedAt)) {
         throw new Error('Account ownership proof is required');
@@ -119,6 +144,7 @@ export class AuthIdentityRepository {
           where: { id: guestUserId, post0Guest: true },
           data: {
             email,
+            ...(creation && { ip: creation.ip, agent: creation.userAgent }),
             emailVerifiedAt: identity.email?.authority === 'authoritative' ? new Date() : null,
             post0Guest: false,
             authIdentities: { create: {
@@ -137,34 +163,17 @@ export class AuthIdentityRepository {
             subject: identity.subject,
           } });
         }
-        await transaction.userOrganization.upsert({
-          where: { userId_organizationId: {
-            userId: user.id,
-            organizationId: guestOrganization.organizationId,
-          } },
-          create: {
-            userId: user.id,
-            organizationId: guestOrganization.organizationId,
-            role: 'SUPERADMIN',
-          },
-          update: { role: 'SUPERADMIN', disabled: false },
-        });
-        await transaction.post0Batch.updateMany({
-          where: { organizationId: guestOrganization.organizationId, userId: guestUserId },
-          data: { userId: user.id },
-        });
-        await transaction.post0Account.updateMany({
-          where: { organizationId: guestOrganization.organizationId, payerUserId: guestUserId },
-          data: { payerUserId: user.id },
-        });
-        await transaction.userOrganization.delete({ where: { id: guestOrganization.id } });
-        await transaction.user.update({ where: { id: guestUserId }, data: { post0Guest: false } });
+        const organizationId = await this.transferGuest(transaction, guestOrganization, user.id);
+        return { user, created: false, organizationId };
       }
       await transaction.organization.update({
         where: { id: guestOrganization.organizationId },
-        data: { post0Guest: false },
+        data: {
+          post0Guest: false,
+          ...(creation && { name: creation.company, allowTrial: true, isTrailing: true }),
+        },
       });
-      return { user, created: !existingIdentity && !existingEmailUser,
+      return { user, created: true,
         organizationId: guestOrganization.organizationId };
     }, {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,

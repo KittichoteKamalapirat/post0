@@ -43,7 +43,7 @@ export class AuthIdentityService {
     );
   }
 
-  async claimGuest(identity: ExternalIdentity, guestUserId: string) {
+  async claimGuest(identity: ExternalIdentity, guestUserId: string, creation?: ExternalAccountCreation) {
     if (!identity.namespace.trim() || !identity.subject.trim()) {
       throw new Error('Invalid external identity');
     }
@@ -54,6 +54,6 @@ export class AuthIdentityService {
       email: identity.email
         ? { ...identity.email, address: normalizeEmail(identity.email.address) }
         : undefined,
-    }, guestUserId);
+    }, guestUserId, creation);
   }
 }

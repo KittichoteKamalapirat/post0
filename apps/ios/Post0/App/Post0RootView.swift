@@ -202,7 +202,7 @@ struct Post0RootView: View {
                     .interactiveDismissDisabled(subscriptionStore.isPurchasing)
             }
         }
-        .alert("Switch to your guest workspace?", isPresented: Binding(
+        .alert("Your guest workspace is saved", isPresented: Binding(
             get: {
                 model.guestWorkspaceToOffer != nil && !model.isLoading && model.composer != nil
                     && model.errorMessage == nil && model.providerFlow == nil
@@ -216,9 +216,14 @@ struct Post0RootView: View {
                     catch { model.errorMessage = "Couldn’t switch workspaces. Try again in Settings." }
                 }
             }
+            if model.canMergeGuest {
+                Button("Review merge in Settings") { showsSettings = true }
+            }
             Button("Stay here", role: .cancel) {}
         } message: { _ in
-            Text("Your guest workspace is saved separately. You can also switch workspaces in Settings.")
+            Text(model.canMergeGuest
+                 ? "Keep it separate or merge its channels, uploads and drafts into this workspace."
+                 : "Your guest workspace is saved separately. You can also switch workspaces in Settings.")
         }
         .alert("Post0", isPresented: errorBinding) {
             Button("OK", role: .cancel) { model.errorMessage = nil }
@@ -277,6 +282,7 @@ struct Post0RootView: View {
             },
             onResetOnboarding: resetOnboarding,
             onSwitchWorkspace: switchWorkspace,
+            onWorkspaceChange: model.changeWorkspace,
             accounts: model.accounts,
             onPause: model.setChannelPaused,
             onRemove: model.removeChannel,
@@ -604,7 +610,7 @@ struct Post0RootView: View {
                 onRefresh: {
                     await model.refreshGroups()
                     await model.refreshHistory()
-                    await model.reloadDrafts()
+                    await model.refreshWorkspaceDrafts()
                 },
                 onRefreshDrafts: model.reloadDrafts,
                 loadMonth: model.history(in:),

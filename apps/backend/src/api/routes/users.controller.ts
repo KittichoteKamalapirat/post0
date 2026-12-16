@@ -1,3 +1,4 @@
+import { WorkspaceService } from '@post0/nestjs-libraries/database/prisma/organizations/workspace.service';
 import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
   Body,
@@ -50,6 +51,7 @@ export class UsersController {
     private _authService: AuthService,
     private _orgService: OrganizationService,
     private _userService: UsersService,
+    private readonly workspaces: WorkspaceService,
     private _trackService: TrackService
   ) {}
 
@@ -333,6 +335,55 @@ export class UsersController {
     return { id: organization.id, name };
   }
 
+  @Get('/workspace-merges')
+  async workspaceMerges(@GetUserFromRequest() user: User, @GetOrgFromRequest() org: Organization) {
+    if (!user?.id || user.post0Guest || !org?.id || org.post0Guest) {
+      throw new HttpException('Sign in to manage workspaces.', 409);
+    }
+    return this.workspaces.merges(user.id, org.id);
+  }
+
+  @Get('/workspace-actions')
+  async workspaceActions(@GetUserFromRequest() user: User, @GetOrgFromRequest() org: Organization) {
+    if (!user?.id || user.post0Guest || !org?.id || org.post0Guest) {
+      throw new HttpException('Sign in to manage workspaces.', 409);
+    }
+    return this.workspaces.actions(user.id, org.id);
+  }
+
+  @Post('/delete-workspace')
+  async deleteWorkspace(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() org: Organization,
+    @Body('orgId') orgId: string,
+    @Res({ passthrough: true }) response: Response
+  ) {
+    this.requireCurrentWorkspace(user, org, orgId);
+    const next = await this.workspaces.remove(user.id, orgId);
+    this.selectWorkspace(response, next);
+    return { orgId: next };
+  }
+
+  @Post('/merge-workspace')
+  async mergeWorkspace(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() org: Organization,
+    @Body('orgId') orgId: string,
+    @Body('sourceId') sourceId: string
+  ) {
+    this.requireCurrentWorkspace(user, org, orgId);
+    if (typeof sourceId !== 'string' || !sourceId || sourceId === orgId) {
+      throw new HttpException('Choose a different guest workspace.', 400);
+    }
+    return this.workspaces.merge(user.id, orgId, sourceId);
+  }
+
+  private requireCurrentWorkspace(user: User, org: Organization, id: string) {
+    if (!user?.id || user.post0Guest || !org?.id || org.post0Guest || org.id !== id) {
+      throw new HttpException('Workspace is no longer available.', 409);
+    }
+  }
+
   @Post('/change-org')
   async changeOrg(
     @GetUserFromRequest() user: User,
@@ -343,6 +394,11 @@ export class UsersController {
     if (!memberships.some((org) => org.id === id && org.users[0]?.disabled === false)) {
       throw new HttpException('Workspace is no longer available.', 409);
     }
+    this.selectWorkspace(response, id);
+    response.status(200).send();
+  }
+
+  private selectWorkspace(response: Response, id: string) {
     response.cookie('showorg', id, {
       ...(!process.env.NOT_SECURED
         ? {
@@ -357,8 +413,6 @@ export class UsersController {
     if (process.env.NOT_SECURED) {
       response.header('showorg', id);
     }
-
-    response.status(200).send();
   }
 
   @Get('/delete-account-info')

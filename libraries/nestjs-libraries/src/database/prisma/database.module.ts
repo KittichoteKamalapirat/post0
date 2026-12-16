@@ -1,3 +1,4 @@
+import { WorkspaceRepository } from './organizations/workspace.repository';
 import { Global, Module } from '@nestjs/common';
 import {
   PrismaRepository,
@@ -76,6 +77,7 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     UsersService,
     UsersRepository,
     OrganizationService,
+    WorkspaceRepository,
     OrganizationRepository,
     SubscriptionService,
     SubscriptionRepository,

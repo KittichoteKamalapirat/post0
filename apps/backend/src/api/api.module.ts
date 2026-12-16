@@ -1,3 +1,4 @@
+import { WorkspaceService } from '@post0/nestjs-libraries/database/prisma/organizations/workspace.service';
 import { MiddlewareConsumer, Module, NestModule, Type } from '@nestjs/common';
 import { AuthController } from '@post0/backend/api/routes/auth.controller';
 import { AuthService } from '@post0/backend/services/auth/auth.service';
@@ -123,6 +124,7 @@ const restrictedController = authenticatedController.filter(
         ...authenticatedController,
       ],
   providers: [
+    WorkspaceService,
     AuthService,
     NativeAuthVerifierService,
     StripeService,
