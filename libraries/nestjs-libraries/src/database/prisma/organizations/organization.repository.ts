@@ -1,3 +1,4 @@
+import { POST0_PLATFORM_IDENTIFIERS } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
@@ -188,6 +189,22 @@ export class OrganizationRepository {
       },
       data: {
         apiKey: AuthService.fixedEncryption(makeId(20)),
+      },
+    });
+  }
+
+  async activeChannelCounts(userId: string) {
+    return this._organization.model.organization.findMany({
+      where: { users: { some: { userId, disabled: false } } },
+      select: {
+        id: true,
+        _count: {
+          select: {
+            Integration: {
+              where: { deletedAt: null, providerIdentifier: { in: [...POST0_PLATFORM_IDENTIFIERS] } },
+            },
+          },
+        },
       },
     });
   }

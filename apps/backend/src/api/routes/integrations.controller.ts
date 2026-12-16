@@ -88,7 +88,10 @@ export class IntegrationsController {
   }
 
   @Get('/list')
-  async getIntegrationList(@GetOrgFromRequest() org: Organization, @Res({ passthrough: true }) response: Response) {
+  async getIntegrationList(
+    @GetOrgFromRequest() org: Organization,
+    @Res({ passthrough: true }) response: Response
+  ) {
     if (org.post0Guest) response.header('post0-guest', 'true');
     return {
       integrations: await Promise.all(
@@ -124,6 +127,14 @@ export class IntegrationsController {
         })
       ),
     };
+  }
+
+  @Get('/tiktok/:id/profile')
+  getTikTokProfile(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._integrationService.getTikTokProfile(org.id, id);
   }
 
   @Post('/:id/settings')

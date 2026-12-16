@@ -1,0 +1,78 @@
+import Foundation
+
+enum PostsFilter: String, CaseIterable {
+    case all = "All"
+    case scheduled = "Scheduled"
+    case drafts = "Drafts"
+    case published = "Published"
+    case failed = "Failed"
+    case processing = "Processing"
+
+    func publications(in rows: [PublicationRow]) -> [PublicationRow] {
+        let matching = rows.filter { row in
+            switch (self, row.status) {
+            case (.all, _), (.scheduled, .pending), (.published, .published),
+                 (.failed, .failed), (.processing, .processing): true
+            default: false
+            }
+        }
+        return self == .scheduled ? matching.sorted { $0.publishTime < $1.publishTime } : matching
+    }
+}
+
+struct PostsMonth {
+    let calendar: Calendar
+    let interval: DateInterval
+    let days: [Date]
+    let leadingSpaces: Int
+    let weekdays: [String]
+
+    init(containing date: Date, calendar: Calendar) {
+        self.calendar = calendar
+        let interval = calendar.dateInterval(of: .month, for: date)!
+        self.interval = interval
+        let count = calendar.range(of: .day, in: .month, for: date)!.count
+        days = (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: interval.start) }
+        let first = calendar.firstWeekday
+        leadingSpaces = (calendar.component(.weekday, from: interval.start) - first + 7) % 7
+        let labels = calendar.veryShortStandaloneWeekdaySymbols
+        weekdays = (0..<7).map { labels[($0 + first - 1) % 7] }
+    }
+
+    static let visibleWeeks = 6
+
+    var visibleDays: [Date] {
+        (0..<(Self.visibleWeeks * 7)).map {
+            calendar.date(byAdding: .day, value: $0 - leadingSpaces, to: interval.start)!
+        }
+    }
+
+    var gridWindow: PublicationWindow {
+        let start = calendar.date(byAdding: .day, value: -leadingSpaces, to: interval.start)!
+        let end = calendar.date(byAdding: .day, value: Self.visibleWeeks * 7, to: start)!
+        return try! PublicationWindow(start: start, end: end)
+    }
+
+    var window: PublicationWindow {
+        // PublishingClient encodes whole seconds. Request through midnight and exclude it from this month's agenda.
+        try! PublicationWindow(start: interval.start, end: interval.end)
+    }
+
+    func covered(by snapshot: PublicationSnapshot) -> Bool {
+        snapshot.window.start <= gridWindow.start && snapshot.window.end >= gridWindow.end.addingTimeInterval(-0.001)
+    }
+
+    func agenda(_ rows: [PublicationRow], includingAdjacentDays: Bool = false) -> [Date: [PublicationRow]] {
+        let range = includingAdjacentDays ? gridWindow : window
+        let posts = rows.filter { range.start <= $0.publishTime && $0.publishTime < range.end }
+            .sorted { $0.publishTime < $1.publishTime }
+        return Dictionary(grouping: posts) { calendar.startOfDay(for: $0.publishTime) }
+    }
+
+    static func platforms(in posts: [PublicationRow]) -> [PublicationPlatform] {
+        posts.reduce(into: []) { platforms, post in
+            let platform = post.channel.platform
+            if !platforms.contains(platform) { platforms.append(platform) }
+        }
+    }
+}

@@ -4,6 +4,10 @@ This is a greenfield project building an MVP. Breaking changes are expected and 
 
 Read `CLAUDE.md` before changing this repository. It contains the project structure, package manager rules, frontend conventions, and backend layering requirements.
 
+## Working style
+
+Always use poteto-mode for every task in this repository. In Codex, use the installed `poteto-mode` skill. In Claude Code, load the `use-poteto-mode` skill before starting the task.
+
 ## Platform API approval status
 
 As of October 1, 2026, the project owner reports that the production API submissions required by this app are approved for these platforms:

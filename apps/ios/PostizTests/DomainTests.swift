@@ -28,6 +28,10 @@ final class DomainTests: XCTestCase {
         )
         let configuration: ProviderConfiguration
         switch provider {
+        case .facebook: configuration = .facebook
+        case .threads: configuration = .threads
+        case .linkedin: configuration = .linkedin
+        case .x: configuration = .x
         case .instagram:
             configuration = .instagram
         case .tiktok:
@@ -47,6 +51,40 @@ final class DomainTests: XCTestCase {
         return try Destination(account: account, configuration: configuration)
     }
 
+    func testAllSevenChannelsAndMediaLimits() throws {
+        let channels = try Provider.allCases.map { try destination($0, id: $0.rawValue) }
+        XCTAssertEqual(channels.count, 7)
+        let text = try PostText("Practice")
+        XCTAssertNoThrow(try DraftPost(video: video(), text: text, destinations: channels))
+        for (provider, seconds) in [(Provider.threads, 300.0), (.x, 140.0)] {
+            let target = try destination(provider, id: provider.rawValue)
+            XCTAssertNoThrow(try DraftPost(video: video(durationSeconds: seconds), text: text, destinations: [target]))
+            XCTAssertThrowsError(try DraftPost(video: video(durationSeconds: seconds + 1), text: text, destinations: [target]))
+        }
+    }
+
+    func testPhotoPostsRequireSupportedChannelsAndOneToTenDistinctLocalFiles() throws {
+        let photos = (0...10).map { LocalMedia.File(url: URL(fileURLWithPath: "/tmp/\($0).jpg"),
+                                                  byteCount: 5, width: 100, height: 100) }
+        let id = try VideoID("album")
+        let album = try LocalMedia(id: id, photos: Array(photos.prefix(10)))
+        let text = try PostText("Photo post")
+        let photoChannels = try Provider.allCases.filter { $0 != .youtube }.map { try destination($0, id: $0.rawValue) }
+        let four = try LocalMedia(id: id, photos: Array(photos.prefix(4)))
+        XCTAssertNoThrow(try DraftPost(video: four, text: text, destinations: photoChannels))
+        XCTAssertThrowsError(try DraftPost(video: album, text: text, destinations: photoChannels))
+        XCTAssertNoThrow(try DraftPost(video: album, text: text, destinations: [
+            destination(.instagram, id: "ig"), destination(.tiktok, id: "tt")
+        ]))
+        XCTAssertThrowsError(try DraftPost(video: album, text: text, destinations: [destination(.youtube, id: "yt")])) {
+            XCTAssertEqual($0 as? DomainError, .photoRequiresSupportedChannel)
+        }
+        XCTAssertThrowsError(try LocalMedia(id: id, photos: photos))
+        XCTAssertThrowsError(try album.replacingPhotoURLs([]))
+        XCTAssertThrowsError(try album.replacingPhotoURLs([photos[0].url, photos[0].url]))
+        XCTAssertThrowsError(try album.replacingPhotoURLs([photos[10].url]))
+    }
+
     func testYouTubeTitleUsesFirstNonemptyLineAndUTF16Limit() throws {
         let title = try PostText(" \n  👩🏽‍💻 Café  \nDescription").youtubeTitle()
         XCTAssertEqual(title, "👩🏽‍💻 Café")
@@ -61,7 +99,8 @@ final class DomainTests: XCTestCase {
     }
 
     func testDraftEnforcesProviderTextLimitsUsingUTF16Length() throws {
-        let cases: [(Provider, Int)] = [(.instagram, 2_200), (.tiktok, 2_000), (.youtube, 5_000)]
+        let cases: [(Provider, Int)] = [(.instagram, 2_200), (.tiktok, 2_000), (.youtube, 5_000),
+            (.facebook, 63_206), (.threads, 500), (.linkedin, 3_000), (.x, 280)]
 
         for (provider, maximum) in cases {
             XCTAssertNoThrow(try DraftPost(

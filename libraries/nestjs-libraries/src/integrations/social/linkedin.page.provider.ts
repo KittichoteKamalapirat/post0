@@ -1,3 +1,6 @@
+import { LINKEDIN_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/linkedin-api-version';
+import { linkedinOAuthCredentials } from '@gitroom/nestjs-libraries/integrations/social/linkedin-oauth-config';
+import { post0CallbackUrl } from '@gitroom/nestjs-libraries/integrations/social/post0-callback-url';
 import {
   AnalyticsData,
   AuthTokenDetails,
@@ -28,18 +31,15 @@ export class LinkedinPageProvider
   override scopes = [
     'openid',
     'profile',
-    'w_member_social',
-    'r_basicprofile',
     'rw_organization_admin',
     'w_organization_social',
-    'r_organization_social',
   ];
-
   override editor = 'normal' as const;
 
   override async refreshToken(
     refresh_token: string
   ): Promise<AuthTokenDetails> {
+    const { clientId, clientSecret } = linkedinOAuthCredentials('page');
     const {
       access_token: accessToken,
       expires_in,
@@ -53,17 +53,9 @@ export class LinkedinPageProvider
         body: new URLSearchParams({
           grant_type: 'refresh_token',
           refresh_token,
-          client_id: process.env.LINKEDIN_CLIENT_ID!,
-          client_secret: process.env.LINKEDIN_CLIENT_SECRET!,
+          client_id: clientId,
+          client_secret: clientSecret,
         }),
-      })
-    ).json();
-
-    const { vanityName } = await (
-      await fetch('https://api.linkedin.com/v2/me', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
       })
     ).json();
 
@@ -86,7 +78,7 @@ export class LinkedinPageProvider
       expiresIn: expires_in,
       name,
       picture,
-      username: vanityName,
+      username: '',
     };
   }
 
@@ -94,7 +86,7 @@ export class LinkedinPageProvider
     integration: Integration,
     originalIntegration: Integration,
     postId: string,
-    information: any,
+    information: any
   ) {
     return super.addComment(
       integration,
@@ -121,12 +113,13 @@ export class LinkedinPageProvider
   }
 
   override async generateAuthUrl() {
+    const { clientId } = linkedinOAuthCredentials('page');
     const state = makeId(6);
     const codeVerifier = makeId(30);
-    const url = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&prompt=none&client_id=${
-      process.env.LINKEDIN_CLIENT_ID
+    const url = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${
+      clientId
     }&redirect_uri=${encodeURIComponent(
-      `${process.env.FRONTEND_URL}/integrations/social/linkedin-page`
+      post0CallbackUrl('linkedin-page')
     )}&state=${state}&scope=${encodeURIComponent(this.scopes.join(' '))}`;
     return {
       url,
@@ -143,7 +136,7 @@ export class LinkedinPageProvider
           headers: {
             Authorization: `Bearer ${accessToken}`,
             'X-Restli-Protocol-Version': '2.0.0',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
           },
         }
       )
@@ -206,15 +199,13 @@ export class LinkedinPageProvider
     codeVerifier: string;
     refresh?: string;
   }) {
+    const { clientId, clientSecret } = linkedinOAuthCredentials('page');
     const body = new URLSearchParams();
     body.append('grant_type', 'authorization_code');
     body.append('code', params.code);
-    body.append(
-      'redirect_uri',
-      `${process.env.FRONTEND_URL}/integrations/social/linkedin-page`
-    );
-    body.append('client_id', process.env.LINKEDIN_CLIENT_ID!);
-    body.append('client_secret', process.env.LINKEDIN_CLIENT_SECRET!);
+    body.append('redirect_uri', post0CallbackUrl('linkedin-page'));
+    body.append('client_id', clientId);
+    body.append('client_secret', clientSecret);
 
     const {
       access_token: accessToken,
@@ -245,14 +236,6 @@ export class LinkedinPageProvider
       })
     ).json();
 
-    const { vanityName } = await (
-      await fetch('https://api.linkedin.com/v2/me', {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    ).json();
-
     return {
       id: id,
       accessToken,
@@ -260,7 +243,7 @@ export class LinkedinPageProvider
       expiresIn,
       name,
       picture,
-      username: vanityName,
+      username: '',
     };
   }
 
@@ -308,7 +291,7 @@ export class LinkedinPageProvider
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -323,7 +306,7 @@ export class LinkedinPageProvider
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -338,7 +321,7 @@ export class LinkedinPageProvider
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'Linkedin-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         }
@@ -429,14 +412,16 @@ export class LinkedinPageProvider
     // Fetch share statistics for the specific post
     const shareStatsUrl = `https://api.linkedin.com/v2/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(
       `urn:li:organization:${integrationId}`
-    )}&shares=List(${encodeURIComponent(postId)})&timeIntervals=(timeRange:(start:${startDate},end:${endDate}),timeGranularityType:DAY)`;
+    )}&shares=List(${encodeURIComponent(
+      postId
+    )})&timeIntervals=(timeRange:(start:${startDate},end:${endDate}),timeGranularityType:DAY)`;
 
     const { elements: shareElements }: { elements: PostShareStatElement[] } =
       await (
         await this.fetch(shareStatsUrl, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         })
@@ -452,7 +437,7 @@ export class LinkedinPageProvider
         await this.fetch(socialActionsUrl, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             'X-Restli-Protocol-Version': '2.0.0',
           },
         })
@@ -575,7 +560,7 @@ export class LinkedinPageProvider
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
             'Content-Type': 'application/json',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             Authorization: `Bearer ${integration.token}`,
           },
         }
@@ -604,7 +589,7 @@ export class LinkedinPageProvider
         headers: {
           'X-Restli-Protocol-Version': '2.0.0',
           'Content-Type': 'application/json',
-          'LinkedIn-Version': '202601',
+          'LinkedIn-Version': LINKEDIN_API_VERSION,
           Authorization: `Bearer ${integration.token}`,
         },
       });
@@ -653,7 +638,7 @@ export class LinkedinPageProvider
           headers: {
             'X-Restli-Protocol-Version': '2.0.0',
             'Content-Type': 'application/json',
-            'LinkedIn-Version': '202601',
+            'LinkedIn-Version': LINKEDIN_API_VERSION,
             Authorization: `Bearer ${integration.token}`,
           },
         }

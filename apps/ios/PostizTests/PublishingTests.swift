@@ -5,6 +5,43 @@ import XCTest
 final class PublishingTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_800_000_000)
 
+    func testPublishedLinksArePostSpecificAndMatchPlatform() throws {
+        for (provider, url) in [(Provider.instagram, "https://www.instagram.com/reel/Abc_12/"),
+                               (.instagram, "https://instagram.com/p/Abc/"),
+                               (.youtube, "https://www.youtube.com/watch?v=abcdefghijk"),
+                               (.youtube, "https://youtube.com/shorts/abcdefghijk"),
+                               (.facebook, "https://www.facebook.com/name/posts/pfbid123"),
+                               (.facebook, "https://www.facebook.com/reel/123"),
+                               (.facebook, "https://www.facebook.com/permalink.php?story_fbid=123&id=456"),
+                               (.threads, "https://www.threads.net/@name/post/ABC-123"),
+                               (.threads, "https://www.threads.com/@name/post/ABC-123"),
+                               (.linkedin, "https://www.linkedin.com/feed/update/urn:li:share:123"),
+                               (.linkedin, "https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:123"),
+                               (.x, "https://twitter.com/name/status/123"),
+                               (.x, "https://x.com/name/status/123"),
+                               (.tiktok, "https://www.tiktok.com/@name/video/123"),
+                               (.tiktok, "https://www.tiktok.com/@name/photo/123")] {
+            XCTAssertEqual(PublishingWire.publishedURL(url, platform: .supported(provider))?.absoluteString, url)
+        }
+        for (provider, url) in [(Provider.facebook, "https://www.facebook.com/permalink.php?id=123"),
+                                (.threads, "https://www.threads.net/@name"),
+                                (.linkedin, "https://www.linkedin.com/in/name"),
+                                (.x, "https://x.com.example.org/name/status/123")] {
+            XCTAssertNil(PublishingWire.publishedURL(url, platform: .supported(provider)))
+        }
+        for url in ["https://www.tiktok.com/messages?lang=en", "https://www.tiktok.com/@name",
+                    "https://tiktok.com.example.org/@name/video/123", "https://other@tiktok.com/@name/video/123",
+                    "http://tiktok.com/@name/video/123", "https://instagram.com/p/Abc/"] {
+            XCTAssertNil(PublishingWire.publishedURL(url, platform: .supported(.tiktok)))
+        }
+        let stamp = ISO8601DateFormatter().string(from: date)
+        let payload = #"{"p":[{"i":"published","d":"\#(stamp)","s":"PUBLISHED","u":"https://www.instagram.com/p/Abc/","n":{"i":"ig","pi":"instagram-standalone"}},{"i":"queued","d":"\#(stamp)","s":"QUEUE","u":"https://www.instagram.com/p/Abc/","n":{"i":"ig","pi":"instagram-standalone"}}]}"#
+        let snapshot = try PublishingWire.history(Data(payload.utf8), window: .recent(around: date), observedAt: date, configuration: config())
+        XCTAssertEqual(snapshot.rows.count, 2)
+        XCTAssertEqual(snapshot.rows.first?.postURL?.absoluteString, "https://www.instagram.com/p/Abc/")
+        XCTAssertNil(snapshot.rows.last?.postURL)
+    }
+
     private func config() throws -> SessionConfiguration {
         try SessionConfiguration(frontendBaseURL: URL(string: "https://postiz.example")!,
                                  apiBaseURL: URL(string: "https://postiz.example/api")!)
@@ -19,6 +56,10 @@ final class PublishingTests: XCTestCase {
         let settings: ProviderConfiguration
         switch provider {
         case .instagram: settings = .instagram
+        case .facebook: settings = .facebook
+        case .threads: settings = .threads
+        case .linkedin: settings = .linkedin
+        case .x: settings = .x
         case .youtube: settings = .youtube(.init(visibility: .private, madeForKids: false))
         case .tiktok: settings = .tiktok(.init(privacy: .publicToEveryone, allowComments: true, allowDuet: false,
                                               allowStitch: true, brandedContent: false, yourBrand: true,
@@ -30,7 +71,19 @@ final class PublishingTests: XCTestCase {
     }
 
     private func receipt() throws -> UploadedMedia {
-        UploadedMedia(videoID: try VideoID("video"), id: "media", path: "https://cdn.example/video.mp4")
+        UploadedMedia(local: try video(), files: [.init(id: "media", path: "https://cdn.example/video.mp4")])
+    }
+
+    func testDevWorkspaceKeepsBothInstagramAccountsAndSkipsPinterest() throws {
+        let platforms = ["facebook", "instagram-standalone", "instagram-standalone", "linkedin",
+                         "pinterest", "threads", "x", "youtube"]
+        let rows: [[String: Any]] = platforms.enumerated().map { index, platform in
+            ["id": "account-\(index)", "name": "Channel", "identifier": platform,
+             "disabled": false, "inBetweenSteps": false, "refreshNeeded": false]
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["integrations": rows])
+        let accounts = try PublishingWire.accounts(data, configuration: config())
+        XCTAssertEqual(accounts.map { $0.provider }, [.facebook, .instagram, .instagram, .linkedin, .threads, .x, .youtube])
     }
 
     func testAccountProjectionRecognizesInstagramAliasAndReadiness() throws {
@@ -39,12 +92,15 @@ final class PublishingTests: XCTestCase {
           {"id":"ig","identifier":"instagram-standalone","name":"Instagram","disabled":false,"inBetweenSteps":false,"refreshNeeded":false,"token":"ignored"},
           {"id":"yt","identifier":"youtube","name":"YouTube","disabled":false,"inBetweenSteps":false,"refreshNeeded":true},
           {"id":"tt","identifier":"tiktok","name":"TikTok","disabled":true,"inBetweenSteps":false,"refreshNeeded":false},
-          {"id":"x","identifier":"x","name":"Other","disabled":false,"inBetweenSteps":false,"refreshNeeded":false}
+          {"id":"x","identifier":"x","name":"X","disabled":false,"inBetweenSteps":false,"refreshNeeded":false},
+          {"id":"fb","identifier":"facebook","name":"My Page","disabled":false,"inBetweenSteps":false,"refreshNeeded":false},
+          {"id":"li","identifier":"linkedin","name":"LinkedIn","disabled":false,"inBetweenSteps":false,"refreshNeeded":false},
+          {"id":"th","identifier":"threads","name":"Threads","disabled":false,"inBetweenSteps":false,"refreshNeeded":false},
+          {"id":"pin","identifier":"pinterest","name":"Other","disabled":false,"inBetweenSteps":false,"refreshNeeded":false}
         ]}
         """.utf8)
         let accounts = try PublishingWire.accounts(data, configuration: config())
-        XCTAssertEqual(accounts.count, 3)
-        XCTAssertEqual(accounts[0].provider, .instagram)
+        XCTAssertEqual(accounts.map(\.provider), [.instagram, .youtube, .tiktok, .x, .facebook, .linkedin, .threads])
         XCTAssertEqual(accounts[0].availability, .ready)
         XCTAssertEqual(accounts[1].availability, .reconnectRequired)
         XCTAssertNotEqual(accounts[2].availability, .ready)
@@ -106,11 +162,11 @@ final class PublishingTests: XCTestCase {
     }
 
     func testUploadReceiptRequiresIdentifierAndSafeMP4Path() throws {
-        let valid = try PublishingWire.receipt(Data("{\"id\":\"m\",\"path\":\"https://cdn.example/file.mp4\"}".utf8), video: VideoID("v"), configuration: config())
+        let valid = try PublishingWire.receipt(Data("{\"id\":\"m\",\"path\":\"https://cdn.example/file.mp4\"}".utf8), isPhoto: false, configuration: config())
         XCTAssertEqual(valid.id, "m")
         for path in ["file:///tmp/file.mp4", "javascript:video.mp4", "https:/video.mp4", "https://user:pass@example.com/a.mp4", "https://example.com/file.jpg", "//evil.example/file.mp4"] {
             let data = try JSONSerialization.data(withJSONObject: ["id": "m", "path": path])
-            XCTAssertThrowsError(try PublishingWire.receipt(data, video: VideoID("v"), configuration: config()))
+            XCTAssertThrowsError(try PublishingWire.receipt(data, isPhoto: false, configuration: config()))
         }
     }
 
@@ -128,7 +184,10 @@ final class PublishingTests: XCTestCase {
             XCTAssertEqual(content["content"] as? String, text.value)
             XCTAssertEqual((content["image"] as? [[String: String]])?.first?["id"], "media")
             switch provider {
-            case .instagram: XCTAssertEqual(settings["post_type"] as? String, "post")
+            case .instagram, .facebook: XCTAssertEqual(settings["post_type"] as? String, "post")
+            case .linkedin: XCTAssertEqual(settings["post_as_images_carousel"] as? Bool, false)
+            case .x: XCTAssertEqual(settings["who_can_reply_post"] as? String, "everyone")
+            case .threads: XCTAssertTrue(settings.isEmpty)
             case .youtube:
                 XCTAssertEqual(settings["title"] as? String, "Video title")
                 XCTAssertEqual(settings["type"] as? String, "private")
@@ -213,15 +272,15 @@ final class PublishingTests: XCTestCase {
         let source = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
         try Data([0, 1, 2, 255]).write(to: source)
         defer { try? FileManager.default.removeItem(at: source) }
-        let multipart = try MultipartVideo.create(video: video(file: source), boundary: "TEST-BOUNDARY")
+        let multipart = try MultipartMedia.create(file: video(file: source).files[0], boundary: "TEST-BOUNDARY")
         defer { multipart.remove() }
         var expected = Data("--TEST-BOUNDARY\r\nContent-Disposition: form-data; name=\"file\"; filename=\"video.mp4\"\r\nContent-Type: video/mp4\r\n\r\n".utf8)
         expected.append(Data([0, 1, 2, 255]))
         expected.append(Data("\r\n--TEST-BOUNDARY--\r\n".utf8))
         XCTAssertEqual(try Data(contentsOf: multipart.fileURL), expected)
         XCTAssertEqual(multipart.byteCount, Int64(expected.count))
-        XCTAssertThrowsError(try MultipartVideo.create(video: video(file: source, count: 2)))
-        XCTAssertThrowsError(try MultipartVideo.create(video: video(file: source), boundary: "bad\r\nheader"))
+        XCTAssertThrowsError(try MultipartMedia.create(file: video(file: source, count: 2).files[0]))
+        XCTAssertThrowsError(try MultipartMedia.create(file: video(file: source).files[0], boundary: "bad\r\nheader"))
     }
 
     func testUploadIsFileBackedReusesReceiptAndRemovesMultipart() async throws {
@@ -239,6 +298,72 @@ final class PublishingTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(transport.uploadFile).path))
     }
 
+    func testCarouselUploadsOnceAndRespectsEditedOrderOnAllPlatforms() async throws {
+        let urls = (0..<2).map { _ in FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg") }
+        defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+        for (offset, url) in urls.enumerated() {
+            try Data([UInt8(offset), 0, 2, 3]).write(to: url)
+        }
+        let photos = try LocalMedia(id: VideoID("album"), photos: urls.map {
+            LocalMedia.File(url: $0, byteCount: 4, width: 100, height: 125)
+        })
+        let transport = PublishingStub([
+            .response(201, #"{"id":"first","path":"/one.jpg"}"#),
+            .response(201, #"{"id":"second","path":"/two.jpeg"}"#),
+            .response(200, #"{"privacy_level_options":["PUBLIC_TO_EVERYONE"],"can_post":true,"comment_disabled":false}"#),
+            .response(201, #"[{"postId":"p1","integration":"ig"},{"postId":"p2","integration":"tt"}]"#)
+        ])
+        let client = PublishingClient(configuration: try config(), transport: transport)
+        var progress: [Double] = []
+        let initial = try await client.upload(video: photos) { progress.append($0) }
+        XCTAssertEqual(progress, [0.25, 0.5, 0.75, 1])
+        XCTAssertTrue(transport.uploadHeaders.allSatisfy { $0.contains("Content-Type: image/jpeg") && $0.contains("photo.jpg") })
+
+        let reordered = try photos.replacingPhotoURLs(urls.reversed())
+        let draft = try DraftPost(video: reordered, text: PostText("Morning"), destinations: [
+            destination(.instagram, id: "ig"), destination(.tiktok, id: "tt")
+        ])
+        try await client.validateProviderRequirements(for: draft)
+        let stale = try await client.publish(draft: draft, media: initial)
+        guard case .failed = stale[try AccountID("ig")] else { return XCTFail("Stale cover should be rejected") }
+        let updated = try await client.upload(video: reordered)
+        let result = try await client.publish(draft: draft, media: updated)
+        XCTAssertEqual(result[try AccountID("tt")], .accepted(try PostID("p2")))
+        XCTAssertEqual(transport.uploadHeaders.count, 2)
+        let data = try XCTUnwrap(transport.requests.last?.httpBody)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let posts = try XCTUnwrap(body["posts"] as? [[String: Any]])
+        XCTAssertEqual(posts.count, 2)
+        for post in posts {
+            let value = try XCTUnwrap((post["value"] as? [[String: Any]])?.first)
+            let images = try XCTUnwrap(value["image"] as? [[String: String]])
+            XCTAssertEqual(images.compactMap { $0["id"] }, ["second", "first"])
+        }
+        let settings = try XCTUnwrap(posts[1]["settings"] as? [String: Any])
+        XCTAssertEqual(settings["stitch"] as? Bool, false)
+        XCTAssertEqual(settings["duet"] as? Bool, false)
+
+        let single = try photos.replacingPhotoURLs([urls[1]])
+        let singleUpload = try await client.upload(video: single)
+        XCTAssertEqual(singleUpload.files.map(\.id), ["second"])
+        XCTAssertThrowsError(try PublishingWire.receipt(Data(#"{"id":"bad","path":"/video.mp4"}"#.utf8),
+                                                       isPhoto: true, configuration: config()))
+    }
+
+    func testPaidBatchRequiresSubscriptionAndCanBeResubmittedWithoutChanges() async throws {
+        let transport = PublishingStub([.response(402, "{}"), .response(201, #"[{"postId":"p","integration":"ig"}]"#)])
+        let client = PublishingClient(configuration: try config(), transport: transport)
+        let draft = try DraftPost(video: video(), text: PostText("Another post"), destinations: [destination(.instagram, id: "ig")])
+        do {
+            _ = try await client.publish(draft: draft, media: receipt())
+            XCTFail("Expected a subscription prompt")
+        } catch PublishingError.subscriptionRequired {}
+        let result = try await client.publish(draft: draft, media: receipt())
+        XCTAssertEqual(result[try AccountID("ig")], .accepted(try PostID("p")))
+        XCTAssertEqual(transport.requests.first?.value(forHTTPHeaderField: "Idempotency-Key"),
+                       transport.requests.last?.value(forHTTPHeaderField: "Idempotency-Key"))
+    }
+
     func testBatchAcceptanceKeepsThreeDestinationsTogether() async throws {
         let transport = PublishingStub([
             .response(201, "[{\"postId\":\"p-ig\",\"integration\":\"ig\"},{\"postId\":\"p-tt\",\"integration\":\"tt\"},{\"postId\":\"p-yt\",\"integration\":\"yt\"}]")
@@ -247,7 +372,7 @@ final class PublishingTests: XCTestCase {
         let draft = try DraftPost(video: video(), text: PostText("Caption"), destinations: [
             destination(.instagram, id: "ig"), destination(.tiktok, id: "tt"), destination(.youtube, id: "yt")
         ])
-        let result = await client.publish(draft: draft, media: try receipt())
+        let result = try await client.publish(draft: draft, media: receipt())
         XCTAssertEqual(result[try AccountID("ig")], .accepted(try PostID("p-ig")))
         XCTAssertEqual(result[try AccountID("tt")], .accepted(try PostID("p-tt")))
         XCTAssertEqual(result[try AccountID("yt")], .accepted(try PostID("p-yt")))
@@ -265,10 +390,10 @@ final class PublishingTests: XCTestCase {
         let client = PublishingClient(configuration: try config(), transport: transport, now: { self.date })
         let draft = try DraftPost(video: video(), text: PostText("Caption"),
                                   destinations: [destination(.instagram, id: "ig")],
-                                  scheduledFor: date.addingTimeInterval(7_200))
+                                  scheduledFor: Date().addingTimeInterval(7_200))
 
-        _ = await client.publish(draft: draft, media: try receipt())
-        _ = await client.publish(draft: draft, media: try receipt())
+        _ = try await client.publish(draft: draft, media: receipt())
+        _ = try await client.publish(draft: draft, media: receipt())
 
         XCTAssertEqual(transport.requests.count, 2)
         let first = try XCTUnwrap(transport.requests.first)
@@ -295,7 +420,7 @@ final class PublishingTests: XCTestCase {
     func testCancellationAfterSubmissionIsUnknown() async throws {
         let client = PublishingClient(configuration: try config(), transport: PublishingStub([.cancelled]))
         let draft = try DraftPost(video: video(), text: PostText("Caption"), destinations: [destination(.instagram, id: "ig")])
-        let result = await client.publish(draft: draft, media: try receipt())
+        let result = try await client.publish(draft: draft, media: receipt())
         XCTAssertEqual(result[try AccountID("ig")], .outcomeUnknown(postID: nil))
     }
 
@@ -304,7 +429,7 @@ final class PublishingTests: XCTestCase {
                          .response(201, "[{\"postId\":\"p\",\"integration\":\"foreign\"}]")] {
             let client = PublishingClient(configuration: try config(), transport: PublishingStub([response]))
             let draft = try DraftPost(video: video(), text: PostText("Caption"), destinations: [destination(.instagram, id: "ig")])
-            let result = await client.publish(draft: draft, media: try receipt())
+            let result = try await client.publish(draft: draft, media: receipt())
             XCTAssertEqual(result[try AccountID("ig")], .outcomeUnknown(postID: nil))
         }
     }
@@ -344,7 +469,7 @@ final class PublishingTests: XCTestCase {
         let body = """
         {"p":[
           {"i":"scheduled","c":"<b>Hello</b> &amp; welcome\\n\(longEmoji)","d":"\(format.string(from: date.addingTimeInterval(60)))","s":"QUEUE","n":{"i":"mastodon-account","pi":"mastodon","n":"<i>Studio</i>","p":"javascript:bad"}},
-          {"i":"processing","c":"Due now","d":"\(format.string(from: date))","s":"QUEUE","n":{"i":"ig","pi":"instagram-standalone","n":"Instagram"}},
+          {"i":"processing","cm":"POST0","c":"Due now","d":"\(format.string(from: date))","s":"QUEUE","n":{"i":"ig","pi":"instagram-standalone","n":"Instagram"}},
           {"i":"published","c":"<script>private()</script>Safe\u{202E} title","d":"\(format.string(from: date.addingTimeInterval(-60)))","s":"PUBLISHED","n":{"i":"yt","pi":"youtube","n":"YouTube"}},
           {"i":"failed","c":"Failed","d":"\(format.string(from: date.addingTimeInterval(-120)))","s":"ERROR","n":{"i":"tt","pi":"tiktok","n":"TikTok"}},
           {"i":"future-state","c":"Still visible","d":"\(format.string(from: date.addingTimeInterval(-180)))","s":"NEW_STATE","n":{"i":"other","pi":"future-network","n":"Other"}},
@@ -356,6 +481,8 @@ final class PublishingTests: XCTestCase {
 
         XCTAssertEqual(snapshot.rows.map(\.id.rawValue), ["scheduled", "processing", "published", "failed", "future-state"])
         XCTAssertEqual(snapshot.rows[0].status, .pending(scheduledFor: date.addingTimeInterval(60)))
+        XCTAssertFalse(snapshot.rows[0].isNativeSchedule)
+        XCTAssertTrue(snapshot.rows[1].isNativeSchedule)
         XCTAssertEqual(snapshot.rows[1].status, .processing)
         XCTAssertEqual(snapshot.rows[2].status, .published)
         XCTAssertEqual(snapshot.rows[3].status, .failed)
@@ -432,6 +559,7 @@ private final class PublishingStub: PublishingTransport {
     enum Reply { case response(Int, String), failure, cancelled }
     var replies: [Reply]
     var requests: [URLRequest] = []
+    var uploadHeaders: [String] = []
     var uploadFile: URL?
     var uploadFileExisted = false
     init(_ replies: [Reply]) { self.replies = replies }
@@ -447,9 +575,152 @@ private final class PublishingStub: PublishingTransport {
     }
     func upload(_ request: URLRequest, fromFile file: URL,
                 progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse) {
+        uploadHeaders.append(String(decoding: try Data(contentsOf: file).prefix(250), as: UTF8.self))
         uploadFile = file
         uploadFileExisted = FileManager.default.fileExists(atPath: file.path)
         progress(0.5)
         return try await send(request)
+    }
+}
+
+extension PublishingTests {
+    func testSharedCarouselDraftRoundTripsChannelsOrderAndVersion() async throws {
+        let version = String(repeating: "a", count: 64)
+        let response = """
+        {"id":"web-id","version":"\(version)","updatedAt":"2026-12-12T08:00:00.000Z",
+         "text":"Warm up","editable":true,"media":[{"id":"a","path":"/uploads/1.jpg","thumbnail":null},
+         {"id":"b","path":"/uploads/2.jpg"}],"destinations":[
+         {"integrationId":"ig","provider":"instagram-standalone","settings":{"post_type":"post"}},
+         {"integrationId":"tt","provider":"tiktok","settings":{"content_posting_method":"DIRECT_POST",
+         "privacy_level":"PUBLIC_TO_EVERYONE","comment":true,"duet":false,"stitch":false,"video_made_with_ai":true}}]}
+        """
+        let transport = PublishingStub([
+            .response(200, "{\"drafts\":[\(response)]}"), .response(200, response),
+            .response(200, "{\"id\":\"web-id\"}")
+        ])
+        let client = DraftClient(configuration: try config(), transport: transport)
+        let drafts = try await client.list()
+        let draft = try XCTUnwrap(drafts.first)
+        let summary = draft.summary(configuration: try config())
+        XCTAssertEqual(summary.syncStatus, .synced)
+        XCTAssertEqual(summary.previewURL?.absoluteString, "https://postiz.example/uploads/1.jpg")
+        XCTAssertEqual(summary.photoCount, 2)
+        let form = try draft.form()
+        XCTAssertEqual(form.tiktokPrivacy, .publicToEveryone)
+        XCTAssertTrue(form.tiktokAIGenerated)
+        let payload = try SharedDraft.Write(id: UUID(), base: draft.reference, form: form,
+                                            files: draft.media.map { UploadedFile(id: $0.id, path: $0.path) },
+                                            accounts: [destination(.instagram, id: "ig").account, destination(.tiktok, id: "tt").account])
+        let saved = try await client.save(payload)
+        let request = transport.requests[1]
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.url?.path, "/api/posts/drafts")
+        let data = try XCTUnwrap(request.httpBody)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(body["id"] as? String, draft.id)
+        XCTAssertEqual(body["version"] as? String, version)
+        let media = try XCTUnwrap(body["media"] as? [[String: String]])
+        XCTAssertEqual(media.compactMap { $0["id"] }, ["a", "b"])
+        let channels = try XCTUnwrap(body["destinations"] as? [[String: Any]])
+        XCTAssertEqual(channels.compactMap { $0["provider"] as? String }, ["instagram-standalone", "tiktok"])
+        try await client.delete(saved.reference)
+        XCTAssertEqual(transport.requests.last?.httpMethod, "DELETE")
+        XCTAssertEqual(transport.requests.last?.url?.query, "version=\(version)")
+    }
+
+    func testSharedDraftAndScheduleKeepEveryChannel() throws {
+        let channels = try Provider.allCases.map { try destination($0, id: $0.rawValue) }
+        var form = ComposerFormState(text: "My caption")
+        form.selectedAccountIDs = Set(channels.map(\.account.id))
+        let write = try SharedDraft.Write(id: UUID(), base: nil, form: form, files: receipt().files,
+                                          accounts: channels.map(\.account))
+        var data = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(write)) as? [String: Any])
+        data["version"] = "version"
+        data["updatedAt"] = "2026-12-12T08:00:00.000Z"
+        data["editable"] = true
+        let saved = try JSONDecoder().decode(SharedDraft.self, from: JSONSerialization.data(withJSONObject: data))
+        XCTAssertEqual(try saved.form().selectedAccountIDs, form.selectedAccountIDs)
+        let batch = try PublishingWire.batch(text: PostText(form.text), destinations: channels, media: receipt(),
+                                             date: date, scheduled: true, sourceDraft: saved.reference)
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: batch) as? [String: Any])
+        XCTAssertEqual(payload["type"] as? String, "schedule")
+        let posts = try XCTUnwrap(payload["posts"] as? [[String: Any]])
+        XCTAssertEqual(posts.count, 7)
+        XCTAssertEqual(posts.compactMap { ($0["integration"] as? [String: String])?["id"] },
+                       saved.destinations.map(\.integrationId))
+    }
+
+    func testStaleDraftCannotBeSilentlyConvertedToANewPublication() async throws {
+        let reference = DraftReference(id: "draft-1", version: String(repeating: "b", count: 64))
+        let transport = PublishingStub([.response(409, "{}")])
+        let client = PublishingClient(configuration: try config(), transport: transport)
+        let draft = try DraftPost(video: video(), text: PostText("Caption"), destinations: [destination(.instagram, id: "ig")])
+        do {
+            _ = try await client.publish(draft: draft, media: receipt(), sourceDraft: reference)
+            XCTFail("A stale publication must be rejected.")
+        } catch DraftSyncError.stale {}
+        XCTAssertEqual(transport.requests.count, 1)
+        let data = try XCTUnwrap(transport.requests.first?.httpBody)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(body["sourceDraft"] as? [String: String], ["id": reference.id, "version": reference.version])
+    }
+
+    func testWebSchedulingRequiresExplicitServerPermissionAndNeverAllowsRepeats() throws {
+        let future = Date().addingTimeInterval(3600)
+        let stamp = ISO8601DateFormatter().string(from: future)
+        func canEdit(_ method: String, _ extra: String) throws -> Bool {
+            let data = Data("""
+            {"p":[{"i":"post","cm":"\(method)","d":"\(stamp)","s":"QUEUE","n":{"i":"ig","pi":"instagram-standalone"}\(extra)}]}
+            """.utf8)
+            let snapshot = try PublishingWire.history(data, window: .recent(around: future), observedAt: Date(), configuration: config())
+            return try XCTUnwrap(snapshot.rows.first).canManageSchedule
+        }
+        XCTAssertTrue(try canEdit("POST0", ""))
+        XCTAssertFalse(try canEdit("WEB", ""))
+        XCTAssertTrue(try canEdit("WEB", #","canEditSchedule":true"#))
+        XCTAssertFalse(try canEdit("POST0", #","canEditSchedule":false"#))
+        XCTAssertFalse(try canEdit("WEB", #","canEditSchedule":true,"iv":2"#))
+    }
+
+    func testWebOnlyDraftNeverDropsRichSettingsOrMetadata() throws {
+        for (provider, settings, attachment) in [
+            ("youtube", #"{"tags":["tennis"]}"#, "[]"),
+            ("instagram-standalone", #"{"post_type":"story"}"#, "[]"),
+            ("x", #"{"who_can_reply_post":"mentionedUsers"}"#, "[]"),
+            ("tiktok", #"{"content_posting_method":"UPLOAD_ONLY"}"#, "[]"),
+            ("threads", "{}", #"[{"id":"a","path":"1.jpg","alt":"Day one"}]"#),
+            ("facebook", "{}", #"[{"id":"b","path":"2.jpg","crop":{"width":25}}]"#)
+        ] {
+            let data = Data("""
+            {"id":"draft","version":"v","text":"Text","media":\(attachment),"editable":true,
+             "updatedAt":"2026-12-12T08:00:00.000Z","destinations":[
+               {"integrationId":"account","provider":"\(provider)","settings":\(settings)}]}
+            """.utf8)
+            let draft = try JSONDecoder().decode(SharedDraft.self, from: data)
+            XCTAssertEqual(draft.summary(configuration: try config()).syncStatus, .webOnly)
+            XCTAssertThrowsError(try draft.form())
+        }
+    }
+
+    func testWebOnlyDraftAppearsWithoutStrippingSettings() throws {
+        let data = Data("""
+        {"id":"x","version":"v","text":"Thread","media":[],"editable":false,
+        "updatedAt":"2026-12-12T08:00:00.000Z","destinations":[{"integrationId":"threads","provider":"threads","settings":{}}]}
+        """.utf8)
+        let draft = try JSONDecoder().decode(SharedDraft.self, from: data)
+        XCTAssertEqual(draft.summary(configuration: try config()).syncStatus, .webOnly)
+        XCTAssertThrowsError(try draft.form())
+    }
+
+    func testCalendarUsesOnlySafeThumbnailURLs() throws {
+        let body = Data("""
+        {"p":[{"i":"1","c":"test","s":"QUEUE","d":"2027-01-15T08:00:00Z","n":{"i":"ig","pi":"instagram-standalone"},
+           "mediaPath":"https://cdn.example/clip.mp4","thumbnailPath":"file:///private/secret.jpg","mediaCount":1}]}
+        """.utf8)
+        let snapshot = try PublishingWire.history(body, window: .recent(around: date), observedAt: date, configuration: config())
+        let row = try XCTUnwrap(snapshot.rows.first)
+        XCTAssertEqual(row.previewURL?.absoluteString, "https://cdn.example/clip.mp4")
+        XCTAssertTrue(row.hasVideo)
+        XCTAssertEqual(row.mediaCount, 1)
     }
 }

@@ -402,7 +402,7 @@ const TikTokSettings: FC<{
         <div className="text-[14px] my-[10px] text-balance">
           {t(
             'turn_on_to_disclose_video_promotes',
-            'Turn this on when your content promotes goods or services in exchange for something of value. Your content may promote yourself, a third party, or both.'
+            'Turn this on if your content promotes yourself, your own business, a brand, product, or service. Choose Your brand, Branded content, or both below.'
           )}
         </div>
       </div>

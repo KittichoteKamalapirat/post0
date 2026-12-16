@@ -50,6 +50,8 @@ import { AuthIdentityRepository } from '@gitroom/nestjs-libraries/database/prism
 import { AuthIdentityService } from '@gitroom/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
 import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { Post0BatchRepository } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.repository';
+import { SharedDraftRepository } from './post0/shared-draft.repository';
+import { SharedDraftService } from './post0/shared-draft.service';
 import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.service';
 
 @Global()
@@ -107,6 +109,8 @@ import { Post0BatchService } from '@gitroom/nestjs-libraries/database/prisma/pos
     Post0AccessService,
     Post0BatchRepository,
     Post0BatchService,
+    SharedDraftRepository,
+    SharedDraftService,
   ],
   get exports() {
     return this.providers;

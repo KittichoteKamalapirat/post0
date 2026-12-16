@@ -1,9 +1,57 @@
 import AVFoundation
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import Postiz
 
 final class VideoTests: XCTestCase {
+    func testImportsOrderedJPEGAlbumAndKeepsItUntilUploadLeaseEnds() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let drafts = root.appendingPathComponent("Drafts", isDirectory: true)
+        let store = VideoStore(directoryURL: drafts)
+        let urls: [URL] = try [128, 256].map { width in
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: 200, bitsPerComponent: 8,
+                                                 bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            let url = root.appendingPathComponent("\(width).png")
+            let writer = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(writer, try XCTUnwrap(context.makeImage()), nil)
+            XCTAssertTrue(CGImageDestinationFinalize(writer))
+            return url
+        }
+
+        let album = try await store.importPhotos(at: urls)
+        XCTAssertTrue(album.isPhoto)
+        XCTAssertEqual(album.files.map(\.width), [128, 256])
+        for file in album.fileURLs {
+            let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
+            XCTAssertEqual(CGImageSourceGetType(source) as String?, UTType.jpeg.identifier)
+        }
+        let single = try album.replacingPhotoURLs([album.fileURLs[1]])
+        XCTAssertEqual(single.photoCount, 1)
+        XCTAssertEqual(single.pixelWidth, 256)
+        XCTAssertLessThan(single.byteCount, album.byteCount)
+        let restored = try await store.importPhotos(at: single.fileURLs)
+        XCTAssertEqual(try Data(contentsOf: restored.fileURL), try Data(contentsOf: single.fileURL))
+        let lease = try await store.acquireLease(for: single)
+        let discarded = try await store.discard(single)
+        XCTAssertFalse(discarded)
+        let removed = try await store.cleanupAbandoned(keeping: [])
+        XCTAssertEqual(removed, 1)
+        XCTAssertTrue(album.fileURLs.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+        try await store.releaseLease(lease)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: album.fileURL.deletingLastPathComponent().path))
+
+        do {
+            _ = try await store.importPhotos(at: [urls[0], root.appendingPathComponent("missing.jpg")])
+            XCTFail("A partial album must not be imported")
+        } catch VideoImportError.invalidPhoto {}
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: drafts.path).isEmpty)
+    }
+
     func testImportsRealVideo() async throws {
         let fixture = try await VideoFixture()
         defer { fixture.remove() }
@@ -205,7 +253,7 @@ private func writeTracklessMP4(to url: URL) async throws {
     }
 }
 
-private struct VideoFixture {
+struct VideoFixture {
     let root: URL
     let video: URL
     let drafts: URL

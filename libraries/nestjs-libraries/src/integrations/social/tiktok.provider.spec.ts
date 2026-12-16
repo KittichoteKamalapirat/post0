@@ -1,6 +1,7 @@
 import {
   BadBody,
   NotEnoughScopes,
+  RefreshToken,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { TiktokProvider } from './tiktok.provider';
 
@@ -83,7 +84,7 @@ describe('TiktokProvider creator info', () => {
     );
   });
 
-  it('rejects a non-ok TikTok response', async () => {
+  it('requests a token refresh for an invalid token in a successful HTTP response', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -92,6 +93,42 @@ describe('TiktokProvider creator info', () => {
             code: 'access_token_invalid',
             message: 'The access token is invalid.',
             log_id: 'log-id',
+          },
+        }),
+        { status: 200 }
+      )
+    );
+
+    await expect(
+      new TiktokProvider().creatorInfo('access-token')
+    ).rejects.toBeInstanceOf(RefreshToken);
+  });
+
+  it('requests a token refresh when TikTok rejects the creator info token', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 'access_token_invalid',
+            message: 'The access token is invalid.',
+          },
+        }),
+        { status: 401 }
+      )
+    );
+
+    await expect(
+      new TiktokProvider().creatorInfo('access-token')
+    ).rejects.toBeInstanceOf(RefreshToken);
+  });
+
+  it('keeps non-authentication creator info errors as posting errors', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 'scope_not_authorized',
+            message: 'Permission unavailable.',
           },
         }),
         { status: 200 }

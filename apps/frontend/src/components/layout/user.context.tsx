@@ -10,9 +10,11 @@ export const UserContext = createContext<
   | undefined
   | (User & {
       orgId: string;
+      workspacePlan?: 'stripe' | 'apple' | 'free' | 'unavailable';
       tier: PricingInnerInterface;
       publicApi: string;
       role: 'USER' | 'ADMIN' | 'SUPERADMIN';
+      unlimitedChannels?: boolean;
       totalChannels: number;
       isLifetime?: boolean;
       impersonate: boolean;
@@ -29,6 +31,7 @@ export const ContextWrapper: FC<{
     role: 'USER' | 'ADMIN' | 'SUPERADMIN';
     publicApi: string;
     admin: boolean;
+    unlimitedChannels?: boolean;
     totalChannels: number;
   };
   children: ReactNode;

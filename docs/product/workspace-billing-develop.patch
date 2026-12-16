@@ -1,0 +1,769 @@
+diff --git a/apps/backend/src/api/routes/billing.controller.ts b/apps/backend/src/api/routes/billing.controller.ts
+index 2e4e64d..fe2476a 100644
+--- a/apps/backend/src/api/routes/billing.controller.ts
++++ b/apps/backend/src/api/routes/billing.controller.ts
+@@ -7,6 +7,7 @@ import {
+   Post,
+   Req,
+ } from '@nestjs/common';
++import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
+ import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+ import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
+ import { Organization, User } from '@prisma/client';
+@@ -30,6 +31,7 @@ import {
+ @Controller('/billing')
+ export class BillingController {
+   constructor(
++    private readonly post0Access: Post0AccessService,
+     private _subscriptionService: SubscriptionService,
+     private _notificationService: NotificationService,
+     private _usersService: UsersService,
+@@ -96,6 +98,15 @@ export class BillingController {
+     };
+   }
+ 
++  private async checkCheckout(org: Organization, user: User) {
++    if (org.post0Guest || user.post0Guest) {
++      throw new HttpException('Sign in before purchasing.', 403);
++    }
++    if (this.post0Access.enabled() && await this.post0Access.revenueCatPlan(org.id) !== 'free') {
++      throw new HttpException('This workspace already has Post0 Pro.', 409);
++    }
++  }
++
+   @Post('/embedded')
+   async embedded(
+     @GetOrgFromRequest() org: Organization,
+@@ -107,6 +118,7 @@ export class BillingController {
+       return { blocked: true };
+     }
+ 
++    await this.checkCheckout(org, user);
+     const uniqueId = req?.cookies?.track;
+     return (await this.provider(org)).embedded(
+       uniqueId,
+@@ -128,6 +140,7 @@ export class BillingController {
+       return { blocked: true };
+     }
+ 
++    await this.checkCheckout(org, user);
+     const uniqueId = req?.cookies?.track;
+     return (await this.provider(org)).subscribe(
+       uniqueId,
+diff --git a/apps/backend/src/api/routes/users.controller.ts b/apps/backend/src/api/routes/users.controller.ts
+index d89dfc2..fd58cf0 100644
+--- a/apps/backend/src/api/routes/users.controller.ts
++++ b/apps/backend/src/api/routes/users.controller.ts
+@@ -11,6 +11,7 @@ import {
+ import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
+ import { sign } from 'jsonwebtoken';
+ import { Organization, User } from '@prisma/client';
++import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
+ import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+ import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
+ import { PaymentService } from '@post0/nestjs-libraries/services/payment/payment.service';
+@@ -41,6 +42,7 @@ import {
+ @Controller('/user')
+ export class UsersController {
+   constructor(
++    private readonly post0Access: Post0AccessService,
+     private _subscriptionService: SubscriptionService,
+     private _paymentService: PaymentService,
+     private _authService: AuthService,
+@@ -90,11 +92,15 @@ export class UsersController {
+       throw new HttpForbiddenException();
+     }
+ 
++    const workspacePlan = this.post0Access.enabled() && !user.post0Guest && !organization.post0Guest
++      ? await this.post0Access.displayPlan(organization.id)
++      : undefined;
+     const impersonate = req.cookies.impersonate || req.headers.impersonate;
+     // @ts-ignore
+     return {
+       ...user,
+       orgId: organization.id,
++      workspacePlan,
+       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
+         ? 10000
+         : // @ts-ignore
+@@ -102,7 +108,9 @@ export class UsersController {
+       tier:
+         // @ts-ignore
+         organization?.subscription?.subscriptionTier ||
+-        (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
++        (workspacePlan === 'stripe' || workspacePlan === 'apple'
++          ? 'PRO'
++          : !process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
+       // @ts-ignore
+       role: organization?.users[0]?.role,
+       // @ts-ignore
+@@ -289,13 +297,14 @@ export class UsersController {
+ 
+   @Get('/organizations')
+   async getOrgs(@GetUserFromRequest() user: User) {
+-    return (await this._orgService.getOrgsByUserId(user.id))
++    return (await this._orgService.getOrgsByUserId(user.id, true))
+       .filter((f) => !f.users[0].disabled)
+       .map((p) => ({
+         id: p.id,
+         name: p.name,
+         users: p.users,
+         subscription: p.subscription,
++        channelCount: p._count.Integration,
+       }));
+   }
+ 
+diff --git a/apps/backend/src/services/auth/permissions/permissions.service.ts b/apps/backend/src/services/auth/permissions/permissions.service.ts
+index e9842c0..cb6951a 100644
+--- a/apps/backend/src/services/auth/permissions/permissions.service.ts
++++ b/apps/backend/src/services/auth/permissions/permissions.service.ts
+@@ -1,6 +1,7 @@
+ import { Ability, AbilityBuilder, AbilityClass } from '@casl/ability';
+ import { Injectable } from '@nestjs/common';
+ import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
++import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
+ import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+ import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
+ import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
+@@ -14,6 +15,7 @@ export type AppAbility = Ability<[AuthorizationActions, Sections]>;
+ @Injectable()
+ export class PermissionsService {
+   constructor(
++    private readonly post0Access: Post0AccessService,
+     private _subscriptionService: SubscriptionService,
+     private _postsService: PostsService,
+     private _integrationService: IntegrationService,
+@@ -26,7 +28,9 @@ export class PermissionsService {
+ 
+     const tier =
+       subscription?.subscriptionTier ||
+-      (!process.env.STRIPE_PUBLISHABLE_KEY ? 'PRO' : 'FREE');
++      (!process.env.STRIPE_PUBLISHABLE_KEY ||
++        (this.post0Access.enabled() && await this.post0Access.revenueCatPlan(orgId) !== 'free')
++        ? 'PRO' : 'FREE');
+ 
+     const { channel, ...all } = pricing[tier];
+     return {
+diff --git a/apps/frontend/src/components/billing/post0.paywall.tsx b/apps/frontend/src/components/billing/post0.paywall.tsx
+index 5c49e3f..4523ed6 100644
+--- a/apps/frontend/src/components/billing/post0.paywall.tsx
++++ b/apps/frontend/src/components/billing/post0.paywall.tsx
+@@ -1,7 +1,7 @@
+ 'use client';
+ 
+ import React, { FC, useCallback, useState } from 'react';
+-import useSWR from 'swr';
++import useSWR, { useSWRConfig } from 'swr';
+ import clsx from 'clsx';
+ import dayjs from 'dayjs';
+ import type {
+@@ -32,9 +32,24 @@ import {
+ export const POST0_PRO_REQUIRED = 'Post0 Pro is required.';
+ const PRO_ENTITLEMENT = 'pro';
+ 
+-// RevenueCat's app user id is the Post0 user id, the same id the backend
+-// checks Pro against. The SDK loads on first use, so pages that never show
+-// the paywall don't download it.
++const customerID = (orgId: string) => 'workspace:' + orgId;
++type WorkspacePlan = 'stripe' | 'apple' | 'free';
++
++const useVerifiedPlan = () => {
++  const user = useUser();
++  const fetch = useFetch();
++  return useCallback(async (): Promise<WorkspacePlan> => {
++    const response = await fetch('/user/self', { cache: 'no-store' });
++    if (!response.ok) throw new Error('Workspace verification failed.');
++    const identity = await response.json();
++    if (!user?.orgId || identity.id !== user.id || identity.orgId !== user.orgId ||
++        !['stripe', 'apple', 'free'].includes(identity.workspacePlan)) {
++      throw new Error('Workspace verification failed.');
++    }
++    return identity.workspacePlan;
++  }, [fetch, user?.orgId, user?.id]);
++};
++
+ const post0Purchases = async (
+   apiKey: string,
+   appUserId: string
+@@ -61,37 +76,44 @@ type Post0Plan = {
+ const usePost0Plan = () => {
+   const { post0RevenueCatKey } = useVariables();
+   const user = useUser();
++  const verify = useVerifiedPlan();
+   const load = useCallback(async (): Promise<Post0Plan> => {
+-    const purchases = await post0Purchases(post0RevenueCatKey!, user!.id);
++    const source = await verify();
++    const id = customerID(user!.orgId);
++    const purchases = await post0Purchases(post0RevenueCatKey!, id);
+     const [offerings, customerInfo] = await Promise.all([
+       purchases.getOfferings(),
+       purchases.getCustomerInfo(),
+     ]);
++    if (purchases.getAppUserId() !== id) throw new Error('Workspace changed.');
+     const entitlement = customerInfo.entitlements.active[PRO_ENTITLEMENT];
+     return {
+-      pro: !!entitlement,
++      pro: source !== 'free' || !!entitlement,
+       renewsAt: entitlement?.expirationDate || null,
+       willRenew: !!entitlement?.willRenew,
+-      managementURL: customerInfo.managementURL,
++      managementURL: source === 'stripe' && user?.role === 'SUPERADMIN'
++        ? customerInfo.managementURL : null,
+       packages: offerings.current?.availablePackages || [],
+     };
+-  }, [post0RevenueCatKey, user?.id]);
++  }, [post0RevenueCatKey, user?.orgId, user?.role, verify]);
+   return useSWR(
+-    post0RevenueCatKey && user?.id ? ['post0-plan', user.id] : null,
++    post0RevenueCatKey && user?.orgId && !user.post0Guest
++      ? ['post0-plan', user.orgId, user.id, user.role] : null,
+     load,
+-    { revalidateOnFocus: false }
++    { revalidateOnFocus: true }
+   );
+ };
+ 
+ const usePost0Usage = () => {
++  const user = useUser();
+   const fetch = useFetch();
+   const load = useCallback(async () => {
+     return (await fetch('/post0/video-batches/usage')).json() as Promise<{
+       used: number;
+       limit: number;
+     }>;
+-  }, []);
+-  return useSWR('post0-usage', load);
++  }, [fetch]);
++  return useSWR(user?.orgId ? ['post0-usage', user.orgId] : null, load);
+ };
+ 
+ const trialDays = (period: Period | undefined) =>
+@@ -167,6 +189,8 @@ export const Post0Paywall: FC = () => {
+   const { post0RevenueCatKey } = useVariables();
+   const { data: plan, error, mutate } = usePost0Plan();
+   const { data: usage } = usePost0Usage();
++  const verify = useVerifiedPlan();
++  const { mutate: refresh } = useSWRConfig();
+   const [buying, setBuying] = useState('');
+ 
+   const buy = useCallback(
+@@ -175,11 +199,25 @@ export const Post0Paywall: FC = () => {
+       const { ErrorCode, PurchasesError } = await import(
+         '@revenuecat/purchases-js'
+       );
++      let submitted = false;
+       try {
+-        await (
+-          await post0Purchases(post0RevenueCatKey!, user!.id)
+-        ).purchase({ rcPackage, customerEmail: user?.email || undefined });
+-        await mutate();
++        if (!user?.orgId || user.post0Guest) return;
++        const id = customerID(user.orgId);
++        const purchases = await post0Purchases(post0RevenueCatKey!, id);
++        if (await verify() !== 'free' || purchases.getAppUserId() !== id ||
++            (await purchases.getCustomerInfo()).entitlements.active[PRO_ENTITLEMENT] ||
++            purchases.getAppUserId() !== id) {
++          await mutate();
++          return;
++        }
++        await purchases.purchase({ rcPackage, customerEmail: user.email || undefined });
++        submitted = true;
++        const updated = await mutate();
++        await refresh('/user/self');
++        if (!updated?.pro || await verify() === 'free') {
++          toaster.show(t('post0_purchase_pending', 'We’re confirming your purchase. Check your plan again shortly.'), 'warning');
++          return;
++        }
+         toaster.show(
+           t('post0_pro_active', 'Post0 Pro is active. Save your post again.'),
+           'success'
+@@ -190,7 +228,9 @@ export const Post0Paywall: FC = () => {
+           e.errorCode !== ErrorCode.UserCancelledError
+         ) {
+           toaster.show(
+-            t('post0_purchase_failed', 'The purchase did not go through.'),
++            submitted
++              ? t('post0_purchase_pending', 'We’re confirming your purchase. Check your plan again shortly.')
++              : t('post0_purchase_failed', 'The purchase did not go through.'),
+             'warning'
+           );
+         }
+@@ -198,9 +238,12 @@ export const Post0Paywall: FC = () => {
+         setBuying('');
+       }
+     },
+-    [post0RevenueCatKey, user, mutate, toaster, t]
++    [post0RevenueCatKey, user, mutate, toaster, t, verify, refresh]
+   );
+ 
++  if (user?.post0Guest) {
++    return <SettingsEmpty>{t('post0_sign_in_billing', 'Sign in before purchasing.')}</SettingsEmpty>;
++  }
+   if (error) {
+     return (
+       <SettingsEmpty>
+@@ -215,6 +258,9 @@ export const Post0Paywall: FC = () => {
+   const monthly = plan && packageFor(plan.packages, 'monthly');
+   const yearly = plan && packageFor(plan.packages, 'yearly');
+ 
++  if (plan?.pro && (!monthly || !yearly)) {
++    return <SettingsHeader title="Post0 Pro" description={t('post0_workspace_pro', 'This workspace has Post0 Pro.')} />;
++  }
+   if (!plan || !monthly || !yearly) {
+     return plan ? (
+       <SettingsEmpty>
+diff --git a/apps/frontend/src/components/layout/user.context.tsx b/apps/frontend/src/components/layout/user.context.tsx
+index 67c0c48..f8f3267 100644
+--- a/apps/frontend/src/components/layout/user.context.tsx
++++ b/apps/frontend/src/components/layout/user.context.tsx
+@@ -10,6 +10,7 @@ export const UserContext = createContext<
+   | undefined
+   | (User & {
+       orgId: string;
++      workspacePlan?: 'stripe' | 'apple' | 'free' | 'unavailable';
+       tier: PricingInnerInterface;
+       publicApi: string;
+       role: 'USER' | 'ADMIN' | 'SUPERADMIN';
+diff --git a/libraries/nestjs-libraries/src/database/prisma/organizations/organization.repository.ts b/libraries/nestjs-libraries/src/database/prisma/organizations/organization.repository.ts
+index dfbaac4..9d64598 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/organizations/organization.repository.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/organizations/organization.repository.ts
+@@ -1,3 +1,4 @@
++import { POST0_PLATFORM_IDENTIFIERS } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
+ import { PrismaRepository } from '@post0/nestjs-libraries/database/prisma/prisma.service';
+ import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
+ import { Injectable } from '@nestjs/common';
+@@ -276,7 +277,7 @@ export class OrganizationRepository {
+     });
+   }
+ 
+-  async getOrgsByUserId(userId: string) {
++  async getOrgsByUserId(userId: string, countChannels = false) {
+     return this._organization.model.organization.findMany({
+       where: {
+         deletedAt: null,
+@@ -287,6 +288,16 @@ export class OrganizationRepository {
+         },
+       },
+       include: {
++        _count: countChannels ? {
++          select: {
++            Integration: { where: {
++              deletedAt: null,
++              disabled: false,
++              inBetweenSteps: false,
++              providerIdentifier: { in: POST0_PLATFORM_IDENTIFIERS.filter(id => id !== 'pinterest') },
++            } },
++          },
++        } : false,
+         users: {
+           where: {
+             userId,
+diff --git a/libraries/nestjs-libraries/src/database/prisma/organizations/organization.service.ts b/libraries/nestjs-libraries/src/database/prisma/organizations/organization.service.ts
+index 051f577..404fe79 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/organizations/organization.service.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/organizations/organization.service.ts
+@@ -90,8 +90,8 @@ export class OrganizationService {
+     return this._organizationRepository.getUserOrg(id);
+   }
+ 
+-  getOrgsByUserId(userId: string) {
+-    return this._organizationRepository.getOrgsByUserId(userId);
++  getOrgsByUserId(userId: string, countChannels = false) {
++    return this._organizationRepository.getOrgsByUserId(userId, countChannels);
+   }
+ 
+   updateApiKey(orgId: string) {
+diff --git a/libraries/nestjs-libraries/src/database/prisma/post0/post0-access.service.spec.ts b/libraries/nestjs-libraries/src/database/prisma/post0/post0-access.service.spec.ts
+index e056aeb..ac025a4 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/post0/post0-access.service.spec.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/post0/post0-access.service.spec.ts
+@@ -4,9 +4,12 @@ import { Post0AccessService } from './post0-access.service';
+ describe('Post0AccessService', () => {
+   const original = { ...process.env };
+   const originalFetch = global.fetch;
+-  const service = new Post0AccessService({} as any);
++  const getSubscriptionByOrganizationId = jest.fn();
++  const subscriptions = { getSubscriptionByOrganizationId };
++  const service = new Post0AccessService({} as any, subscriptions as any);
+ 
+   beforeEach(() => {
++    getSubscriptionByOrganizationId.mockReset().mockResolvedValue(null);
+     process.env.POST0_ENABLED = 'true';
+     process.env.POST0_REVENUECAT_SECRET_KEY = 'test-secret';
+     process.env.POST0_REVENUECAT_PROJECT_ID = 'proj_test';
+@@ -30,12 +33,31 @@ describe('Post0AccessService', () => {
+       }] }),
+     });
+ 
+-    expect(await service.hasActivePro('user-1')).toBe(true);
++    expect(await service.hasActivePro('org-1')).toBe(true);
+     const [url, options] = (global.fetch as jest.Mock).mock.calls[0];
+-    expect(url).toContain('/customers/user-1/subscriptions?environment=sandbox');
++    expect(url).toContain('/customers/workspace%3Aorg-1/subscriptions?environment=sandbox');
+     expect(options.headers.Authorization).toBe('Bearer test-secret');
+   });
+ 
++  it('limits a direct Stripe grant to its workspace', async () => {
++    getSubscriptionByOrganizationId.mockImplementation(async id => id === 'paid' ? { provider: 'stripe' } : null);
++    global.fetch = jest.fn().mockResolvedValue({ status: 404, ok: false });
++    expect(await service.workspacePlan('paid')).toBe('stripe');
++    expect(global.fetch).not.toHaveBeenCalled();
++    expect(await service.workspacePlan('other')).toBe('free');
++  });
++
++  it.each([['app_store', 'apple'], ['rc_billing', 'stripe']])('recognizes %s', async (store, expected) => {
++    global.fetch = jest.fn().mockResolvedValue({
++      ok: true,
++      json: async () => ({ items: [{
++        store, gives_access: true, current_period_ends_at: Date.now() + 86400000,
++        entitlements: { items: [{ id: 'entl_pro' }] },
++      }] }),
++    });
++    expect(await service.workspacePlan('org-1')).toBe(expected);
++  });
++
+   it('denies expired, unrelated, and missing subscriptions', async () => {
+     global.fetch = jest.fn().mockResolvedValue({
+       ok: true,
+@@ -44,16 +66,17 @@ describe('Post0AccessService', () => {
+         { gives_access: true, current_period_ends_at: Date.now() + 86_400_000, entitlements: { items: [{ id: 'other' }] } },
+       ] }),
+     });
+-    expect(await service.hasActivePro('user-1')).toBe(false);
++    expect(await service.hasActivePro('org-1')).toBe(false);
+     global.fetch = jest.fn().mockResolvedValue({ status: 404, ok: false });
+-    expect(await service.hasActivePro('user-1')).toBe(false);
++    expect(await service.hasActivePro('org-1')).toBe(false);
+   });
+ 
+   it('fails closed when verification is unavailable', async () => {
+     global.fetch = jest.fn().mockRejectedValue(new Error('network down'));
+-    await expect(service.hasActivePro('user-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
++    await expect(service.hasActivePro('org-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
++    expect(await service.displayPlan('org-1')).toBe('unavailable');
+     delete process.env.POST0_REVENUECAT_SECRET_KEY;
+-    await expect(service.hasActivePro('user-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
++    await expect(service.hasActivePro('org-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+   });
+ 
+   describe('withinFreeQuota', () => {
+@@ -64,7 +87,7 @@ describe('Post0AccessService', () => {
+           used[date.toISOString().slice(0, 7)] || 0
+         ),
+       };
+-      return { service: new Post0AccessService(batches as any), batches };
++      return { service: new Post0AccessService(batches as any, subscriptions as any), batches };
+     };
+ 
+     it('allows five videos a month by default', async () => {
+diff --git a/libraries/nestjs-libraries/src/database/prisma/post0/post0-access.service.ts b/libraries/nestjs-libraries/src/database/prisma/post0/post0-access.service.ts
+index d120e18..b3fcf10 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/post0/post0-access.service.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/post0/post0-access.service.ts
+@@ -1,4 +1,6 @@
+ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
++import { SubscriptionRepository } from '../subscriptions/subscription.repository';
++import { STRIPE_PROVIDER } from '@post0/nestjs-libraries/services/payment/payment.providers';
+ import dayjs from 'dayjs';
+ import utc from 'dayjs/plugin/utc';
+ import { uniqBy } from 'lodash';
+@@ -7,6 +9,7 @@ import { Post0BatchRepository } from './post0-batch.repository';
+ dayjs.extend(utc);
+ 
+ type Subscription = {
++  store?: string;
+   gives_access?: boolean;
+   current_period_ends_at?: number | null;
+   entitlements?: { items?: Array<{ id?: string }> };
+@@ -14,7 +17,10 @@ type Subscription = {
+ 
+ @Injectable()
+ export class Post0AccessService {
+-  constructor(private batches: Post0BatchRepository) {}
++  constructor(
++    private batches: Post0BatchRepository,
++    private subscriptions: SubscriptionRepository
++  ) {}
+ 
+   enabled() {
+     return process.env.POST0_ENABLED === 'true';
+@@ -50,7 +56,28 @@ export class Post0AccessService {
+     return true;
+   }
+ 
+-  async hasActivePro(userId: string): Promise<boolean> {
++  async hasActivePro(organizationId: string): Promise<boolean> {
++    return (await this.workspacePlan(organizationId)) !== 'free';
++  }
++
++  async displayPlan(organizationId: string) {
++    try {
++      return await this.workspacePlan(organizationId);
++    } catch (error) {
++      if (error instanceof ServiceUnavailableException) return 'unavailable';
++      throw error;
++    }
++  }
++
++  async workspacePlan(organizationId: string): Promise<'stripe' | 'apple' | 'free'> {
++    this.assertEnabled();
++    const subscription = await this.subscriptions.getSubscriptionByOrganizationId(organizationId);
++    if (subscription?.provider === STRIPE_PROVIDER) return 'stripe';
++    return this.revenueCatPlan(organizationId);
++  }
++
++  async revenueCatPlan(organizationId: string): Promise<'stripe' | 'apple' | 'free'> {
++    const customer = encodeURIComponent('workspace:' + organizationId);
+     this.assertEnabled();
+     const key = process.env.POST0_REVENUECAT_SECRET_KEY;
+     const project = process.env.POST0_REVENUECAT_PROJECT_ID;
+@@ -62,7 +89,7 @@ export class Post0AccessService {
+ 
+     let url: string | null =
+       `https://api.revenuecat.com/v2/projects/${encodeURIComponent(project)}` +
+-      `/customers/${encodeURIComponent(userId)}/subscriptions?environment=${environment}&limit=100`;
++      `/customers/${customer}/subscriptions?environment=${environment}&limit=100`;
+     for (let page = 0; url && page < 10; page++) {
+       let response: Response;
+       try {
+@@ -73,7 +100,7 @@ export class Post0AccessService {
+       } catch {
+         throw new ServiceUnavailableException('Could not verify Post0 subscription.');
+       }
+-      if (response.status === 404) return false;
++      if (response.status === 404) return 'free';
+       if (!response.ok) {
+         throw new ServiceUnavailableException('Could not verify Post0 subscription.');
+       }
+@@ -86,16 +113,17 @@ export class Post0AccessService {
+       if (!Array.isArray(body.items)) {
+         throw new ServiceUnavailableException('Could not verify Post0 subscription.');
+       }
+-      if (body.items.some((item) =>
++      const active = body.items.find((item) =>
+         item.gives_access === true &&
+         typeof item.current_period_ends_at === 'number' &&
+         item.current_period_ends_at > Date.now() &&
+         item.entitlements?.items?.some((entry) => entry.id === entitlement)
+-      )) return true;
+-      if (!body.next_page) return false;
++      );
++      if (active) return active.store === 'app_store' ? 'apple' : 'stripe';
++      if (!body.next_page) return 'free';
+       const next = new URL(body.next_page, 'https://api.revenuecat.com');
+       if (next.origin !== 'https://api.revenuecat.com' ||
+-          !next.pathname.startsWith(`/v2/projects/${encodeURIComponent(project)}/customers/${encodeURIComponent(userId)}/subscriptions`)) {
++          next.pathname !== `/v2/projects/${encodeURIComponent(project)}/customers/${customer}/subscriptions`) {
+         throw new ServiceUnavailableException('Could not verify Post0 subscription.');
+       }
+       next.searchParams.set('environment', environment);
+diff --git a/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.repository.ts b/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.repository.ts
+index 724b034..6d2ccd7 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.repository.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.repository.ts
+@@ -87,9 +87,6 @@ export class Post0BatchRepository {
+       if (!membership) throw new ForbiddenException('Organization access required.');
+ 
+       const account = await tx.post0Account.findUnique({ where: { organizationId } });
+-      if (account && account.payerUserId !== userId) {
+-        throw new ForbiddenException('This Post0 workspace belongs to another account.');
+-      }
+       if (!account) {
+         await tx.post0Account.create({ data: { organizationId, payerUserId: userId } });
+       }
+diff --git a/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.service.spec.ts b/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.service.spec.ts
+index af7864b..ea680e2 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.service.spec.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.service.spec.ts
+@@ -169,7 +169,7 @@ describe('Post0BatchService.create', () => {
+   });
+ 
+   it('lets Pro post past the monthly quota', async () => {
+-    const { service, repository } = setup({
++    const { service, repository, access } = setup({
+       withinFreeQuota: false,
+       hasActivePro: Promise.resolve(true),
+     });
+@@ -177,6 +177,7 @@ describe('Post0BatchService.create', () => {
+       service.create('org-1', 'user-1', 'idempotency-key-9',
+         batch([destination('tiktok-a', 'tiktok')]) as any)
+     ).resolves.toHaveLength(1);
++    expect(access.hasActivePro).toHaveBeenCalledWith('org-1');
+     expect(repository.create.mock.calls[0].slice(5)).toEqual([true, 5]);
+   });
+ 
+@@ -200,11 +201,12 @@ describe('Post0BatchService.dispatchDecision', () => {
+ 
+   const decide = (
+     post0Batch: { usedFreeQuota: boolean; state: string },
+-    hasActivePro: () => Promise<boolean>
++    hasActivePro: (organizationId: string) => Promise<boolean>
+   ) => {
+     process.env.POST0_ENABLED = 'true';
+     const repository = {
+       getPostContext: jest.fn().mockResolvedValue({
++        organizationId: 'org-1',
+         creationMethod: 'POST0',
+         post0Batch: { userId: 'user-1', ...post0Batch },
+       }),
+@@ -229,7 +231,7 @@ describe('Post0BatchService.dispatchDecision', () => {
+       decide({ usedFreeQuota: false, state: 'PENDING' }, async () => false)
+     ).resolves.toBe('inactive');
+     await expect(
+-      decide({ usedFreeQuota: false, state: 'PENDING' }, async () => true)
++      decide({ usedFreeQuota: false, state: 'PENDING' }, async id => id === 'org-1')
+     ).resolves.toBe('allowed');
+     await expect(
+       decide({ usedFreeQuota: false, state: 'PENDING' }, () =>
+diff --git a/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.service.ts b/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.service.ts
+index c4c6c96..a891292 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.service.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/post0/post0-batch.service.ts
+@@ -1,5 +1,5 @@
+ import {
+-  BadRequestException, ConflictException, ForbiddenException, HttpException,
++  BadRequestException, ConflictException, HttpException,
+   Injectable, ServiceUnavailableException,
+ } from '@nestjs/common';
+ import { createHash } from 'crypto';
+@@ -67,14 +67,10 @@ export class Post0BatchService {
+         Date.parse(body.date) <= Date.now() + 60_000)) {
+       throw new BadRequestException('Scheduled date must be in the future.');
+     }
+-    const account = await this.repository.getAccount(organizationId);
+-    if (account && account.payerUserId !== userId) {
+-      throw new ForbiddenException('This Post0 workspace belongs to another account.');
+-    }
+     const withinQuota = await this.access.withinFreeQuota(organizationId, [
+       body.type === 'now' ? new Date() : new Date(body.date),
+     ]);
+-    const hasPro = !withinQuota && await this.access.hasActivePro(userId);
++    const hasPro = !withinQuota && await this.access.hasActivePro(organizationId);
+     if (!withinQuota && !hasPro) {
+       throw new HttpException('Post0 Pro is required.', 402);
+     }
+@@ -125,7 +121,7 @@ export class Post0BatchService {
+     if (!batch) return 'inactive';
+     if (batch.usedFreeQuota && batch.state !== 'FAILED') return 'allowed';
+     try {
+-      return await this.access.hasActivePro(batch.userId) ? 'allowed' : 'inactive';
++      return await this.access.hasActivePro(post.organizationId) ? 'allowed' : 'inactive';
+     } catch (error) {
+       if (error instanceof ServiceUnavailableException) return 'unavailable';
+       throw error;
+diff --git a/libraries/nestjs-libraries/src/database/prisma/posts/posts.post0-quota.spec.ts b/libraries/nestjs-libraries/src/database/prisma/posts/posts.post0-quota.spec.ts
+index 54cf12a..4b701ea 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/posts/posts.post0-quota.spec.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/posts/posts.post0-quota.spec.ts
+@@ -41,7 +41,7 @@ describe('PostsService Post0 free quota', () => {
+           ).size
+       ),
+     };
+-    const access = new Post0AccessService(batches as any);
++    const access = new Post0AccessService(batches as any, {} as any);
+     const pro = jest
+       .spyOn(access, 'hasActivePro')
+       .mockImplementation(hasActivePro);
+@@ -146,7 +146,7 @@ describe('PostsService Post0 free quota', () => {
+ 
+     expect(status(await save('now').catch((e) => e))).toBe(402);
+     expect(status(await save('schedule').catch((e) => e))).toBe(402);
+-    expect(pro).toHaveBeenCalledWith('user-1');
++    expect(pro).toHaveBeenCalledWith('org-1');
+   });
+ 
+   it('does not count drafts', async () => {
+@@ -162,13 +162,13 @@ describe('PostsService Post0 free quota', () => {
+     await expect(save('schedule', 1, '2027-01-01T00:00:00')).resolves.toHaveLength(1);
+   });
+ 
+-  it('lets the payer with Pro post past the quota', async () => {
++  it('lets another member of a Pro workspace post past the quota', async () => {
+     const { save, pro } = setup({
+       account: { payerUserId: 'payer-1' },
+-      hasActivePro: async (userId) => userId === 'payer-1',
++      hasActivePro: async (orgId) => orgId === 'org-1',
+     });
+     for (let i = 0; i < 8; i++) await save('now');
+-    expect(pro).toHaveBeenCalledWith('payer-1');
++    expect(pro).toHaveBeenCalledWith('org-1');
+   });
+ 
+   it('only needs RevenueCat once the quota is used', async () => {
+@@ -236,13 +236,13 @@ describe('PostsService Post0 free quota', () => {
+ 
+     const other = post0Batch('2027-01-05T10:00:00');
+     expect(status(await move(other, '2026-12-22T10:00:00').catch((e) => e))).toBe(402);
+-    expect(pro).toHaveBeenCalledWith('payer-1');
++    expect(pro).toHaveBeenCalledWith('org-1');
+   });
+ 
+-  it('lets the Post0 payer with Pro move a batch into a full month', async () => {
++  it('lets any member of a Pro workspace move a batch into a full month', async () => {
+     const { save, post0Batch, move } = setup({
+       account: { payerUserId: 'payer-1' },
+-      hasActivePro: async (userId) => userId === 'payer-1',
++      hasActivePro: async (orgId) => orgId === 'org-1',
+     });
+     const batch = post0Batch('2027-01-05T10:00:00');
+     for (let i = 0; i < 5; i++) await save('schedule');
+diff --git a/libraries/nestjs-libraries/src/database/prisma/posts/posts.service.ts b/libraries/nestjs-libraries/src/database/prisma/posts/posts.service.ts
+index 58895ab..cccd045 100644
+--- a/libraries/nestjs-libraries/src/database/prisma/posts/posts.service.ts
++++ b/libraries/nestjs-libraries/src/database/prisma/posts/posts.service.ts
+@@ -1300,8 +1300,7 @@ export class PostsService {
+             .flatMap((post) => (post.value || []).map((p) => p.id))
+             .filter(Boolean),
+           body.posts.map((post) => post.group).filter(Boolean)
+-        ),
+-        userId
++        )
+       );
+     }
+     const postList = [];
+@@ -1549,8 +1548,7 @@ export class PostsService {
+       await this.requireVideoQuota(
+         orgId,
+         [getPostById.publishDate],
+-        this.ownBatchIds(getPostById),
+-        userId
++        this.ownBatchIds(getPostById)
+       );
+     }
+ 
+@@ -1589,8 +1587,7 @@ export class PostsService {
+       await this.requireVideoQuota(
+         orgId,
+         [dayjs(date).toDate()],
+-        this.ownBatchIds(getPostById),
+-        userId
++        this.ownBatchIds(getPostById)
+       );
+     }
+ 
+@@ -1625,12 +1622,10 @@ export class PostsService {
+     return newDate;
+   }
+ 
+-  // Past the free quota, the Post0 payer (or the acting user) needs Pro.
+   private async requireVideoQuota(
+     orgId: string,
+     dates: Date[],
+-    excludeBatchIds: string[],
+-    userId?: string
++    excludeBatchIds: string[]
+   ) {
+     if (
+       !this._post0Access.enabled() ||
+@@ -1638,9 +1633,7 @@ export class PostsService {
+     ) {
+       return;
+     }
+-    const payer =
+-      (await this._post0Batches.getAccount(orgId))?.payerUserId || userId;
+-    if (!payer || !(await this._post0Access.hasActivePro(payer))) {
++    if (!(await this._post0Access.hasActivePro(orgId))) {
+       throw new HttpException('Post0 Pro is required.', 402);
+     }
+   }

@@ -16,8 +16,8 @@ interface FacebookItem {
 export const FacebookContinue = withContinueProvider<FacebookItem, string>({
   endpoint: 'pages',
   swrKey: 'load-facebook-pages',
-  titleKey: 'select_page',
-  titleDefault: 'Select Page:',
+  titleKey: 'choose_facebook_page',
+  titleDefault: 'Choose a Facebook Page',
   emptyStateMessages: [
     {
       key: 'we_couldn_t_find_any_business_connected_to_the_selected_pages',
@@ -36,12 +36,4 @@ export const FacebookContinue = withContinueProvider<FacebookItem, string>({
   getSelectionValue: (item) => item.id,
   transformSaveData: (selection) => ({ page: selection }),
   isSelected: (item, selection) => selection === item.id,
-  renderItem: (item) => (
-    <>
-      <div>
-        <img className="w-full" src={item.picture.data.url} alt="profile" />
-      </div>
-      <div>{item.name}</div>
-    </>
-  ),
 });

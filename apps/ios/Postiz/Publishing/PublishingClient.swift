@@ -5,6 +5,7 @@ enum PublishingError: LocalizedError, Equatable {
     case invalidResponse
     case invalidMedia
     case invalidProviderSettings
+    case subscriptionRequired
     case rejected
     case unknownAccount
 
@@ -13,7 +14,9 @@ enum PublishingError: LocalizedError, Equatable {
         case .invalidProviderSettings:
             "TikTok's current account permissions do not allow these settings or this video duration."
         case .invalidMedia:
-            "The uploaded video response was invalid."
+            "Post0 could not verify the uploaded media."
+        case .subscriptionRequired:
+            "You’ve reached the posting limit for this month."
         case .rejected:
             "Post0 rejected the request."
         case .unknownAccount, .invalidResponse:
@@ -23,7 +26,11 @@ enum PublishingError: LocalizedError, Equatable {
 }
 
 struct UploadedMedia: Equatable, Sendable {
-    let videoID: VideoID
+    let local: LocalMedia
+    let files: [UploadedFile]
+}
+
+struct UploadedFile: Equatable, Sendable, Codable {
     let id: String
     let path: String
 }
@@ -43,7 +50,8 @@ final class PublishingClient {
     private let transport: any PublishingTransport
     private let now: () -> Date
     private var providers: [AccountID: Provider] = [:]
-    private var receipts: [VideoID: UploadedMedia] = [:]
+    private var receipts: [URL: UploadedFile] = [:]
+    private var sessionGeneration = UUID()
 
     convenience init(session: PostizSession) {
         self.init(configuration: session.configuration, transport: session)
@@ -56,7 +64,7 @@ final class PublishingClient {
     }
 
     func accounts() async throws -> [ConnectedAccount] {
-        let (data, response) = try await transport.send(URLRequest(url: configuration.apiURL(path: "integrations/list")))
+        let (data, response) = try await transport.send(URLRequest(url: configuration.apiURL(path: "integrations/list"), cachePolicy: .reloadIgnoringLocalCacheData))
         guard response.statusCode == 200 else { throw PublishingError.rejected }
         let accounts = try PublishingWire.accounts(data, configuration: configuration)
         providers = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0.provider) })
@@ -64,7 +72,7 @@ final class PublishingClient {
     }
 
     func identityScope() async throws -> String {
-        let (data, response) = try await transport.send(URLRequest(url: configuration.apiURL(path: "user/self")))
+        let (data, response) = try await transport.send(URLRequest(url: configuration.apiURL(path: "user/self"), cachePolicy: .reloadIgnoringLocalCacheData))
         guard response.statusCode == 200,
               let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let userID = value["id"] as? String,
@@ -76,25 +84,62 @@ final class PublishingClient {
         return "\(userID)|\(organizationID)"
     }
 
+    func savedFiles(for media: LocalMedia) -> [UploadedFile]? {
+        let files = media.fileURLs.compactMap { receipts[$0] }
+        return files.count == media.files.count ? files : nil
+    }
+
+    func reuse(_ files: [UploadedFile], for media: LocalMedia) {
+        guard files.count == media.files.count else { return }
+        for (url, file) in zip(media.fileURLs, files) {
+            guard URL(string: file.path)?.pathExtension.lowercased() == "mp4" ||
+                ["jpeg", "jpg"].contains(URL(string: file.path)?.pathExtension.lowercased() ?? "") else { continue }
+            receipts[url] = file
+        }
+    }
+
     func upload(video: LocalVideo,
                 progress: @escaping @MainActor @Sendable (Double) -> Void = { _ in }) async throws -> UploadedMedia {
-        if let receipt = receipts[video.id] { progress(1); return receipt }
-        let preparation = Task.detached { try MultipartVideo.create(video: video) }
+        let generation = sessionGeneration
+        let total = Double(video.byteCount)
+        var sent: Int64 = 0
+        var files: [UploadedFile] = []
+        for file in video.files {
+            try Task.checkCancellation()
+            if let cached = receipts[file.url] {
+                files.append(cached)
+            } else {
+                let offset = Double(sent)
+                let receipt = try await upload(file: file, generation: generation) { fraction in
+                    progress((offset + fraction * Double(file.byteCount)) / total)
+                }
+                guard generation == sessionGeneration else { throw CancellationError() }
+                receipts[file.url] = receipt
+                files.append(receipt)
+            }
+            sent += file.byteCount
+            progress(Double(sent) / total)
+        }
+        guard Set(files.map(\.id)).count == files.count else { throw PublishingError.invalidMedia }
+        return UploadedMedia(local: video, files: files)
+    }
+
+    private func upload(file: LocalMedia.File, generation: UUID,
+                        progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> UploadedFile {
+        let preparation = Task.detached { try MultipartMedia.create(file: file) }
         let body = try await withTaskCancellationHandler {
             try await preparation.value
         } onCancel: { preparation.cancel() }
         defer { body.remove() }
         try Task.checkCancellation()
+        guard generation == sessionGeneration else { throw CancellationError() }
         var request = URLRequest(url: configuration.apiURL(path: "media/upload-server"))
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(body.boundary)", forHTTPHeaderField: "Content-Type")
         request.setValue(String(body.byteCount), forHTTPHeaderField: "Content-Length")
         let (data, response) = try await transport.upload(request, fromFile: body.fileURL, progress: progress)
         guard (200...299).contains(response.statusCode) else { throw PublishingError.rejected }
-        let receipt = try PublishingWire.receipt(data, video: video.id, configuration: configuration)
-        receipts[video.id] = receipt
-        progress(1)
-        return receipt
+        return try PublishingWire.receipt(data, isPhoto: file.isPhoto, configuration: configuration)
     }
 
     func validateProviderRequirements(for draft: DraftPost) async throws {
@@ -113,18 +158,22 @@ final class PublishingClient {
                   let info = try? JSONDecoder().decode(TikTokCreatorInfoDTO.self, from: data),
                   info.canPost,
                   info.privacyLevelOptions.contains(settings.privacy.rawValue),
-                  !settings.allowComments || !info.commentDisabled,
-                  !settings.allowDuet || !info.duetDisabled,
-                  !settings.allowStitch || !info.stitchDisabled,
-                  info.maximumVideoDurationSeconds > 0,
-                  draft.video.durationSeconds <= Double(info.maximumVideoDurationSeconds) else {
+                  !settings.allowComments || !info.commentDisabled else {
                 throw PublishingError.invalidProviderSettings
+            }
+            if !draft.video.isPhoto {
+                guard !settings.allowDuet || info.duetDisabled == false,
+                      !settings.allowStitch || info.stitchDisabled == false,
+                      let maximum = info.maximumVideoDurationSeconds,
+                      draft.video.durationSeconds <= Double(maximum) else {
+                    throw PublishingError.invalidProviderSettings
+                }
             }
         }
     }
 
-    func publish(draft: DraftPost, media: UploadedMedia,
-                 onEvent: (PublishEvent) -> Void = { _ in }) async -> [AccountID: DestinationState] {
+    func publish(draft: DraftPost, media: UploadedMedia, sourceDraft: DraftReference? = nil,
+                 onEvent: (PublishEvent) -> Void = { _ in }) async throws -> [AccountID: DestinationState] {
         let accounts = draft.destinations.map { $0.account.id }
         for destination in draft.destinations {
             providers[destination.account.id] = destination.account.provider
@@ -137,13 +186,13 @@ final class PublishingClient {
         }
         let body: Data
         do {
-            guard media.videoID == draft.video.id else { throw PublishingError.invalidMedia }
+            guard media.local == draft.video, media.files.count == draft.video.files.count else { throw PublishingError.invalidMedia }
             body = try PublishingWire.batch(text: draft.text, destinations: draft.destinations,
-                                            media: media, date: draft.scheduledFor ?? now(), scheduled: draft.scheduledFor != nil)
+                                            media: media, date: draft.scheduledFor ?? now(), scheduled: draft.scheduledFor != nil, sourceDraft: sourceDraft)
         } catch {
             return Dictionary(uniqueKeysWithValues: accounts.map { account in
-                onEvent(.failed(account, "Review the video and platform settings.", .editDraft))
-                return (account, .failed(postID: nil, reason: "Review the video and platform settings.", recovery: .editDraft))
+                onEvent(.failed(account, "Review the media and platform settings.", .editDraft))
+                return (account, .failed(postID: nil, reason: "Review the media and platform settings.", recovery: .editDraft))
             })
         }
         for account in accounts { onEvent(.submissionStarted(account)) }
@@ -154,7 +203,8 @@ final class PublishingClient {
         let payload = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["posts"]
         let stablePosts = (try? JSONSerialization.data(withJSONObject: payload ?? [], options: [.sortedKeys])) ?? body
         let scheduleKey = draft.scheduledFor.map { ISO8601DateFormatter().string(from: $0) } ?? "now"
-        let digest = SHA256.hash(data: Data((draft.video.id.rawValue + scheduleKey).utf8) + stablePosts)
+        let identity = sourceDraft.map { "draft:\($0.id):\($0.version)" } ?? draft.video.id.rawValue
+        let digest = SHA256.hash(data: Data((identity + scheduleKey).utf8) + stablePosts)
         request.setValue(digest.map { String(format: "%02x", $0) }.joined(), forHTTPHeaderField: "Idempotency-Key")
         do {
             let (data, response) = try await transport.send(request)
@@ -163,14 +213,27 @@ final class PublishingClient {
                 for (account, post) in accepted { onEvent(.accepted(account, post)) }
                 return accepted.mapValues { .accepted($0) }
             }
-            if [400, 401, 402, 403, 404, 405, 413, 415, 422, 429].contains(response.statusCode) {
-                let recovery: FailureRecovery = [401, 403].contains(response.statusCode) ? .signIn : .editDraft
-                let reason = response.statusCode == 402 ? "Post0 Pro is required for another post or scheduling." : "Post0 did not accept this batch."
+            if response.statusCode == 409, sourceDraft != nil { throw DraftSyncError.stale }
+            if response.statusCode == 402 { throw PublishingError.subscriptionRequired }
+            if [400, 401, 403, 404, 405, 413, 415, 422, 429].contains(response.statusCode) {
+                let (recovery, reason): (FailureRecovery, String) = switch response.statusCode {
+                case 401: (.signIn, "Sign in again to publish this post.")
+                case 403: (.inspectStatus, "Check your workspace permissions and connected channels.")
+                case 404: (.reconnect, "Check that the channels still belong to this workspace.")
+                case 413: (.editDraft, "Choose a smaller file and try again.")
+                case 415: (.editDraft, "Choose an MP4 video or JPEG photos.")
+                case 429: (.retrySafe, "Too many requests. Wait a moment before trying again.")
+                default: (.editDraft, "Review your media, caption and channel settings before trying again.")
+                }
                 return Dictionary(uniqueKeysWithValues: accounts.map { account in
                     onEvent(.failed(account, reason, recovery))
                     return (account, .failed(postID: nil, reason: reason, recovery: recovery))
                 })
             }
+        } catch DraftSyncError.stale {
+            throw DraftSyncError.stale
+        } catch PublishingError.subscriptionRequired {
+            throw PublishingError.subscriptionRequired
         } catch SessionError.authenticationRequired {
             return Dictionary(uniqueKeysWithValues: accounts.map { account in
                 onEvent(.failed(account, "Sign in to Post0 again.", .signIn))
@@ -214,8 +277,9 @@ final class PublishingClient {
         )
     }
 
-    func clearSessionData() {
-        providers.removeAll()
+    func clearSessionData(accounts: [ConnectedAccount] = []) {
+        providers = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0.provider) })
+        sessionGeneration = UUID()
         receipts.removeAll()
     }
 }
@@ -237,9 +301,9 @@ enum PublishingWire {
             guard validIdentifier(value.id), seen.insert(value.id).inserted else { throw PublishingError.invalidResponse }
             guard let provider = provider(value.identifier) else { return nil }
             guard !value.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PublishingError.invalidResponse }
-            let availability: AccountAvailability = value.disabled || value.inBetweenSteps
+            let availability: AccountAvailability = value.inBetweenSteps
                 ? .unavailable(reason: "Finish connecting this account in Post0.")
-                : value.refreshNeeded ? .reconnectRequired : .ready
+                : value.disabled ? .paused : value.refreshNeeded ? .reconnectRequired : .ready
             return ConnectedAccount(
                 id: try AccountID(value.id),
                 provider: provider,
@@ -269,25 +333,31 @@ enum PublishingWire {
         return url
     }
 
-    static func receipt(_ data: Data, video: VideoID, configuration: SessionConfiguration) throws -> UploadedMedia {
+    static func receipt(_ data: Data, isPhoto: Bool, configuration: SessionConfiguration) throws -> UploadedFile {
         let value = try JSONDecoder().decode(ReceiptDTO.self, from: data)
         guard validIdentifier(value.id), let url = URL(string: value.path),
               url.user == nil, url.password == nil, url.fragment == nil,
-              url.path.lowercased().hasSuffix(".mp4"),
+              (isPhoto ? ["jpg", "jpeg"] : ["mp4"]).contains(url.pathExtension.lowercased()),
               !url.path.split(separator: "/").contains(".."),
               (url.scheme == "https" && url.host?.isEmpty == false) ||
                 (url.scheme == "http" && configuration.trustsFrontend(url)) ||
                 (url.scheme == nil && value.path.hasPrefix("/") && !value.path.hasPrefix("//")) else {
             throw PublishingError.invalidMedia
         }
-        return UploadedMedia(videoID: video, id: value.id, path: value.path)
+        return UploadedFile(id: value.id, path: value.path)
     }
 
     static func post(text: PostText, destination: Destination, media: UploadedMedia, date: Date) throws -> Data {
         let settings: [String: Any]
         switch destination.configuration {
-        case .instagram:
+        case .instagram, .facebook:
             settings = ["post_type": "post"]
+        case .threads:
+            settings = [:]
+        case .linkedin:
+            settings = ["post_as_images_carousel": false]
+        case .x:
+            settings = ["who_can_reply_post": "everyone"]
         case .youtube(let value):
             settings = ["title": try text.youtubeTitle(), "type": value.visibility.rawValue,
                         "selfDeclaredMadeForKids": value.madeForKids ? "yes" : "no"]
@@ -297,7 +367,8 @@ enum PublishingWire {
                 throw PublishingError.invalidResponse
             }
             settings = ["content_posting_method": "DIRECT_POST", "privacy_level": value.privacy.rawValue,
-                        "duet": value.allowDuet, "stitch": value.allowStitch, "comment": value.allowComments,
+                        "duet": !media.local.isPhoto && value.allowDuet, "stitch": !media.local.isPhoto && value.allowStitch,
+                        "comment": value.allowComments,
                         "brand_content_toggle": value.brandedContent, "brand_organic_toggle": value.yourBrand,
                         "disclose": value.discloseCommercialContent, "video_made_with_ai": value.aiGenerated,
                         "autoAddMusic": "no"]
@@ -305,7 +376,7 @@ enum PublishingWire {
         return try JSONSerialization.data(withJSONObject: [
             "type": "now", "shortLink": false, "date": ISO8601DateFormatter().string(from: date), "tags": [],
             "posts": [["integration": ["id": destination.account.id.rawValue],
-                       "value": [["content": text.value, "image": [["id": media.id, "path": media.path]]]],
+                       "value": [["content": text.value, "image": media.files.map { ["id": $0.id, "path": $0.path] }]],
                        "settings": settings]]
         ], options: [.sortedKeys])
     }
@@ -318,7 +389,7 @@ enum PublishingWire {
     }
 
     static func batch(text: PostText, destinations: [Destination], media: UploadedMedia,
-                      date: Date, scheduled: Bool = false) throws -> Data {
+                      date: Date, scheduled: Bool = false, sourceDraft: DraftReference? = nil) throws -> Data {
         var posts: [[String: Any]] = []
         for destination in destinations {
             let data = try post(text: text, destination: destination, media: media, date: date)
@@ -328,10 +399,12 @@ enum PublishingWire {
             }
             posts.append(entries[0])
         }
-        return try JSONSerialization.data(withJSONObject: [
+        var payload: [String: Any] = [
             "type": scheduled ? "schedule" : "now", "shortLink": false,
             "date": ISO8601DateFormatter().string(from: date), "tags": [], "posts": posts
-        ], options: [.sortedKeys])
+        ]
+        if let sourceDraft { payload["sourceDraft"] = ["id": sourceDraft.id, "version": sourceDraft.version] }
+        return try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
     }
 
     static func acceptanceBatch(_ data: Data, accounts: [AccountID]) throws -> [AccountID: PostID] {
@@ -415,7 +488,14 @@ enum PublishingWire {
                 preview: preview.isEmpty ? "Post \(postID.rawValue)" : preview,
                 publishTime: publishTime,
                 rawState: row.s,
-                isRecurring: row.iv != nil || row.ad != nil
+                isRecurring: row.iv != nil || row.ad != nil,
+                isNativeSchedule: row.cm == "POST0",
+                canEditSchedule: row.canEditSchedule,
+                postURL: publishedURL(row.u, platform: platform),
+                previewURL: safeProfileImageURL(row.thumbnailPath, configuration: configuration)
+                    ?? safeProfileImageURL(row.mediaPath, configuration: configuration),
+                mediaCount: row.mediaCount ?? (row.mediaPath == nil ? 0 : 1),
+                hasVideo: URL(string: row.mediaPath ?? "")?.pathExtension.lowercased() == "mp4"
             ))
         }
 
@@ -448,7 +528,13 @@ enum PublishingWire {
                 preview: representative.preview,
                 publishTime: representative.publishTime,
                 status: status,
-                isRecurring: recurring
+                isRecurring: recurring,
+                isNativeSchedule: representative.isNativeSchedule,
+                canEditSchedule: representative.canEditSchedule,
+                postURL: status == .published ? representative.postURL : nil,
+                previewURL: representative.previewURL,
+                mediaCount: representative.mediaCount,
+                hasVideo: representative.hasVideo
             ))
         }
 
@@ -465,6 +551,58 @@ enum PublishingWire {
             rows: rows,
             omittedInvalidRowCount: omitted
         )
+    }
+
+    // TikTok can return a profile or inbox URL before a public post exists.
+    static func publishedURL(_ raw: String?, platform: PublicationPlatform) -> URL? {
+        guard case .supported(let provider) = platform, let raw,
+              let url = URL(string: raw, encodingInvalidCharacters: false),
+              url.scheme == "https", url.user == nil, url.password == nil,
+              url.port == nil, let host = url.host?.lowercased() else { return nil }
+        let path = url.path(percentEncoded: true)
+        switch provider {
+        case .instagram:
+            guard ["www.instagram.com", "instagram.com"].contains(host),
+                  path.range(of: #"^/(p|reel|tv)/[A-Za-z0-9_-]+/?$"#, options: .regularExpression) != nil else { return nil }
+        case .tiktok:
+            guard ["www.tiktok.com", "tiktok.com", "m.tiktok.com"].contains(host),
+                  path.range(of: #"^/@[A-Za-z0-9_.-]+/(video|photo)/[0-9]+/?$"#, options: .regularExpression) != nil else { return nil }
+        case .facebook:
+            guard ["www.facebook.com", "facebook.com", "m.facebook.com"].contains(host) else { return nil }
+            if path == "/permalink.php" || path == "/story.php" {
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+                let ids = query.filter { $0.name == "story_fbid" }
+                guard ids.count == 1, let id = ids.first?.value,
+                      id.range(of: #"^(pfbid)?[A-Za-z0-9]+$"#, options: .regularExpression) != nil else { return nil }
+            } else {
+                guard path.range(of: #"^/(reel/[0-9]+|[A-Za-z0-9_.-]+/(posts|videos)/[A-Za-z0-9_-]+)/?$"#,
+                                 options: .regularExpression) != nil else { return nil }
+            }
+        case .threads:
+            guard ["www.threads.net", "threads.net", "www.threads.com", "threads.com"].contains(host),
+                  path.range(of: #"^/@[A-Za-z0-9_.-]+/post/[A-Za-z0-9_-]+/?$"#, options: .regularExpression) != nil else { return nil }
+        case .linkedin:
+            guard ["www.linkedin.com", "linkedin.com"].contains(host),
+                  path.range(of: #"^/(embed/)?feed/update/urn:li:(activity|share|ugcPost):[0-9]+/?$"#,
+                             options: .regularExpression) != nil else { return nil }
+        case .x:
+            guard ["x.com", "www.x.com", "twitter.com", "www.twitter.com"].contains(host),
+                  path.range(of: #"^/[A-Za-z0-9_]+/status/[0-9]+/?$"#, options: .regularExpression) != nil else { return nil }
+        case .youtube:
+            if host == "youtu.be" {
+                guard path.range(of: #"^/[A-Za-z0-9_-]{11}/?$"#, options: .regularExpression) != nil else { return nil }
+            } else {
+                guard ["www.youtube.com", "youtube.com", "m.youtube.com"].contains(host) else { return nil }
+                if path == "/watch" {
+                    let ids = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.filter { $0.name == "v" }
+                    guard ids?.count == 1, let id = ids?.first?.value,
+                          id.range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil else { return nil }
+                } else {
+                    guard path.range(of: #"^/(shorts|live)/[A-Za-z0-9_-]{11}/?$"#, options: .regularExpression) != nil else { return nil }
+                }
+            }
+        }
+        return url
     }
 
     private static func publicationStatus(
@@ -561,6 +699,12 @@ private struct HistoryCalendarPostDTO: Decodable {
     let n: HistoryCalendarAccountDTO
     let iv: Int?
     let ad: String?
+    let cm: String?
+    let canEditSchedule: Bool?
+    let u: String?
+    let thumbnailPath: String?
+    let mediaPath: String?
+    let mediaCount: Int?
 }
 private struct HistoryCalendarAccountDTO: Decodable {
     let i: String
@@ -575,13 +719,19 @@ private struct HistoryCandidate: Equatable {
     let publishTime: Date
     let rawState: String
     let isRecurring: Bool
+    let isNativeSchedule: Bool
+    let canEditSchedule: Bool?
+    let postURL: URL?
+    let previewURL: URL?
+    let mediaCount: Int
+    let hasVideo: Bool
 }
 private struct TikTokCreatorInfoDTO: Decodable {
     let privacyLevelOptions: [String]
     let commentDisabled: Bool
-    let duetDisabled: Bool
-    let stitchDisabled: Bool
-    let maximumVideoDurationSeconds: Int
+    let duetDisabled: Bool?
+    let stitchDisabled: Bool?
+    let maximumVideoDurationSeconds: Int?
     let canPost: Bool
 
     enum CodingKeys: String, CodingKey {

@@ -1,9 +1,11 @@
+import { POST0_PLATFORM_IDENTIFIERS } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { Post as PostBody } from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
 import {
   APPROVED_SUBMIT_FOR_ORDER,
   CreationMethod,
+  Prisma,
   Post,
   State,
 } from '@prisma/client';
@@ -175,6 +177,7 @@ export class PostsRepository {
       select: {
         id: true,
         content: true,
+        image: true,
         publishDate: true,
         releaseURL: true,
         releaseId: true,
@@ -256,7 +259,9 @@ export class PostsRepository {
         },
       ],
       ...stateAndDate,
-      publishDate: { gte: dayjs.utc().toDate() },
+      ...(stateFilter === 'draft'
+        ? {}
+        : { publishDate: { gte: dayjs.utc().toDate() } }),
       deletedAt: null as Date | null,
       parentPostId: null as string | null,
       intervalInDays: null as number | null,
@@ -283,6 +288,7 @@ export class PostsRepository {
         select: {
           id: true,
           content: true,
+          image: true,
           publishDate: true,
           releaseURL: true,
           releaseId: true,
@@ -315,6 +321,61 @@ export class PostsRepository {
       limit,
       hasMore: skip + posts.length < total,
     };
+  }
+
+  private scheduledDestination(
+    organizationId: string,
+    userId: string,
+    id: string
+  ): Prisma.PostWhereInput {
+    return {
+      organizationId,
+      id,
+      creationMethod: 'POST0',
+      post0Batch: { organizationId, userId, mode: 'schedule' },
+      state: 'QUEUE',
+      deletedAt: null,
+      releaseId: null,
+      parentPostId: null,
+      intervalInDays: null,
+      publishDate: { gt: new Date() },
+      integration: {
+        organizationId,
+        providerIdentifier: { in: [...POST0_PLATFORM_IDENTIFIERS] },
+      },
+    };
+  }
+
+  getScheduledPost(orgId: string, userId: string, id: string) {
+    return this._post.model.post.findFirst({
+      where: this.scheduledDestination(orgId, userId, id),
+      select: {
+        id: true,
+        integrationId: true,
+        content: true,
+        publishDate: true,
+        updatedAt: true,
+        integration: { select: { providerIdentifier: true } },
+      },
+    });
+  }
+
+  updateScheduledPost(
+    orgId: string,
+    userId: string,
+    id: string,
+    updatedAt: Date,
+    data: { deletedAt: Date } | { publishDate: Date; content: string; updatedAt?: Date },
+    minimumLeadTimeMs = 0
+  ) {
+    return this._post.model.post.updateMany({
+      where: {
+        ...this.scheduledDestination(orgId, userId, id),
+        updatedAt,
+        publishDate: { gt: new Date(Date.now() + minimumLeadTimeMs) },
+      },
+      data,
+    });
   }
 
   async deletePost(orgId: string, group: string) {
@@ -546,6 +607,7 @@ export class PostsRepository {
         content: value.content,
         delay: value.delay || 0,
         group: uuid,
+        draftId: null,
         intervalInDays: inter ? +inter : null,
         approvedSubmitForOrder: APPROVED_SUBMIT_FOR_ORDER.NO,
         ...(type === 'create' ? { creationMethod } : {}),
@@ -568,6 +630,8 @@ export class PostsRepository {
         await this._post.model.post.upsert({
           where: {
             id: value.id || uuidv4(),
+            organizationId: orgId,
+            deletedAt: null,
           },
           create: { ...updateData('create') },
           update: {
@@ -625,6 +689,7 @@ export class PostsRepository {
       ? (
           await this._post.model.post.findFirst({
             where: {
+              organizationId: orgId,
               group: body.group,
               deletedAt: null,
               parentPostId: null,
@@ -639,6 +704,7 @@ export class PostsRepository {
     if (body.group) {
       await this._post.model.post.updateMany({
         where: {
+          organizationId: orgId,
           group: body.group,
           deletedAt: null,
         },

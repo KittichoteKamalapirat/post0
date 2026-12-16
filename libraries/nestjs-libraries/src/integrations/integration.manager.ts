@@ -5,6 +5,10 @@ import { SocialProvider } from '@gitroom/nestjs-libraries/integrations/social/so
 import { YoutubeProvider } from '@gitroom/nestjs-libraries/integrations/social/youtube.provider';
 import { TiktokProvider } from '@gitroom/nestjs-libraries/integrations/social/tiktok.provider';
 import { InstagramStandaloneProvider } from '@gitroom/nestjs-libraries/integrations/social/instagram.standalone.provider';
+import { FacebookProvider } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
+import { ThreadsProvider } from '@gitroom/nestjs-libraries/integrations/social/threads.provider';
+import { LinkedinProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.provider';
+import { XProvider } from '@gitroom/nestjs-libraries/integrations/social/x.provider';
 import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import {
   POST0_PLATFORM_IDENTIFIERS,
@@ -18,6 +22,10 @@ const post0Providers: Record<
   'instagram-standalone': new InstagramStandaloneProvider(),
   tiktok: new TiktokProvider(),
   youtube: new YoutubeProvider(),
+  facebook: new FacebookProvider(),
+  threads: new ThreadsProvider(),
+  linkedin: new LinkedinProvider(),
+  x: new XProvider(),
 };
 
 export const socialIntegrationList = POST0_PLATFORM_IDENTIFIERS.map(

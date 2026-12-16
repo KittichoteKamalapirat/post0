@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpException, Param, Post, Req } from '@nestjs/common';
+import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { StripeService } from '@gitroom/nestjs-libraries/services/stripe.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
@@ -14,6 +15,7 @@ import { AuthService } from '@gitroom/helpers/auth/auth.service';
 @Controller('/billing')
 export class BillingController {
   constructor(
+    private readonly post0Access: Post0AccessService,
     private _subscriptionService: SubscriptionService,
     private _stripeService: StripeService,
     private _notificationService: NotificationService
@@ -60,13 +62,23 @@ export class BillingController {
     };
   }
 
+  private async checkCheckout(org: Organization, user: User) {
+    if (org.post0Guest || user.post0Guest) {
+      throw new HttpException('Sign in before purchasing.', 403);
+    }
+    if (this.post0Access.enabled() && await this.post0Access.workspacePlan(org.id) === 'apple') {
+      throw new HttpException('This workspace already has Post0 Pro through Apple.', 409);
+    }
+  }
+
   @Post('/embedded')
-  embedded(
+  async embedded(
     @GetOrgFromRequest() org: Organization,
     @GetUserFromRequest() user: User,
     @Body() body: BillingSubscribeDto,
     @Req() req: Request
   ) {
+    await this.checkCheckout(org, user);
     const uniqueId = req?.cookies?.track;
     return this._stripeService.embedded(
       uniqueId,
@@ -78,12 +90,13 @@ export class BillingController {
   }
 
   @Post('/subscribe')
-  subscribe(
+  async subscribe(
     @GetOrgFromRequest() org: Organization,
     @GetUserFromRequest() user: User,
     @Body() body: BillingSubscribeDto,
     @Req() req: Request
   ) {
+    await this.checkCheckout(org, user);
     const uniqueId = req?.cookies?.track;
     return this._stripeService.subscribe(
       uniqueId,

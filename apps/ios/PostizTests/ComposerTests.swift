@@ -1,15 +1,48 @@
-import PhotosUI
-import SwiftUI
 import XCTest
 @testable import Postiz
 
 @MainActor
 final class ComposerTests: XCTestCase {
+    func testInstagramChecksEveryPhotoInItsCurrentOrder() throws {
+        let photos = [(800, 1000), (1910, 1000), (799, 1000), (1911, 1000)].enumerated().map { index, size in
+            LocalMedia.File(url: URL(fileURLWithPath: "/tmp/\(index).jpg"),
+                            byteCount: 100, width: size.0, height: size.1)
+        }
+        let album = try LocalMedia(id: VideoID("slides"), photos: photos)
+        let account = try readyAccount(.instagram, id: "ig")
+        var form = ComposerFormState(text: "Weekend")
+        form.setSelected(true, account: account)
+        XCTAssertEqual(form.validationIssue(video: album, accounts: [account]), .instagramPhotoRatio(slide: 3))
+        XCTAssertThrowsError(try form.makeDraft(video: album, accounts: [account]))
+        XCTAssertNil(ComposerFormState.mediaIssue(album, for: .facebook))
+        let model = ComposerViewModel(accounts: [account], video: album, form: form)
+        model.movePhoto(photos[3].url, to: 0)
+        XCTAssertEqual(model.video?.invalidInstagramSlide, 1)
+        let valid = try album.replacingPhotoURLs(photos.prefix(2).map(\.url))
+        XCTAssertNoThrow(try form.makeDraft(video: valid, accounts: [account]))
+    }
+
+    func testReturningWithoutEditsDoesNotPromptEvenAfterReordering() throws {
+        let first = try readyAccount(.instagram, id: "ig")
+        let second = try readyAccount(.youtube, id: "yt")
+        let model = ComposerViewModel(accounts: [first, second], form: ComposerFormState(text: "Saved text"))
+        XCTAssertFalse(model.hasUnsavedChanges)
+        model.form.text += "!"
+        XCTAssertTrue(model.hasUnsavedChanges)
+        model.form.text = "Saved text"
+        model.moveChannel(first.id, to: second.id)
+        XCTAssertFalse(model.hasUnsavedChanges)
+        model.select(second, selected: true)
+        XCTAssertTrue(model.hasUnsavedChanges)
+        model.select(second, selected: false)
+        XCTAssertFalse(model.hasUnsavedChanges)
+    }
+
     func testValidationIssuesFollowDeterministicInputOrder() throws {
         let account = try readyAccount(.instagram, id: "ig")
         var form = ComposerFormState()
 
-        XCTAssertEqual(form.validationIssue(video: nil, accounts: [account]), .videoRequired)
+        XCTAssertEqual(form.validationIssue(video: nil, accounts: [account]), .mediaRequired)
         XCTAssertEqual(form.validationIssue(video: try video(), accounts: [account]), .textRequired)
 
         form.text = "Launch day"
@@ -48,6 +81,43 @@ final class ComposerTests: XCTestCase {
             [alpha.id, instagram.id, tiktok.id, youtubeA.id, youtubeB.id]
         )
         XCTAssertEqual(model.accounts.map(\.id), canonical.map(\.id))
+    }
+
+    func testChannelInsertionTracksGapsAndBothEndsOfWrappedRows() throws {
+        let frames = (0..<7).map { i in
+            CGRect(x: (i % 5) * 70, y: (i / 5) * 100, width: 66, height: 84)
+        }
+        let gap = try XCTUnwrap(ChannelInsertion.nearest(to: CGPoint(x: 138, y: 30), frames: frames, rtl: false))
+        XCTAssertEqual(gap.point.x, 138)
+        XCTAssertEqual(gap.destination(from: 0), 1)
+        XCTAssertEqual(gap.destination(from: 6), 2)
+        let end = try XCTUnwrap(ChannelInsertion.nearest(to: CGPoint(x: 320, y: 130), frames: frames, rtl: false))
+        XCTAssertEqual(end.point, CGPoint(x: 138, y: 142))
+        XCTAssertEqual(end.destination(from: 0), 6)
+        let start = try XCTUnwrap(ChannelInsertion.nearest(to: CGPoint(x: 5, y: 110), frames: frames, rtl: false))
+        XCTAssertEqual(start.destination(from: 6), 5)
+        XCTAssertEqual(start.destination(from: 4), 4)
+        XCTAssertNil(ChannelInsertion.nearest(to: .zero, frames: [], rtl: false))
+    }
+
+    func testDragOrderSurvivesReopeningWithoutChangingPublishSelection() throws {
+        let first = try account(.instagram, id: "one", name: "Alpha")
+        let last = try account(.youtube, id: "two", name: "Beta")
+        let added = try account(.tiktok, id: "three", name: "Aaron")
+        let scope = UUID().uuidString
+        defer { UserDefaults.standard.removeObject(forKey: "channelOrder." + scope) }
+        let model = ComposerViewModel(accounts: [first, last])
+        model.channelOrderScope = scope
+        model.form.setSelected(true, account: first)
+        model.moveChannel(first.id, to: last.id)
+        XCTAssertEqual(model.displayAccounts.map(\.id), [last.id, first.id])
+        XCTAssertEqual(model.accounts.map(\.id), [first.id, last.id])
+        XCTAssertEqual(model.form.selectedAccountIDs, [first.id])
+        let reopened = ComposerViewModel(accounts: [first, last, added])
+        reopened.channelOrderScope = scope
+        XCTAssertEqual(reopened.displayAccounts.map(\.id), [last.id, first.id, added.id])
+        reopened.channelOrderScope = UUID().uuidString
+        XCTAssertEqual(reopened.displayAccounts.map(\.id), [added.id, first.id, last.id])
     }
 
     func testReplacingAccountsPreservesSelectionsByStableID() throws {
@@ -117,6 +187,70 @@ final class ComposerTests: XCTestCase {
             form.validationIssue(video: try video(durationSeconds: 181), accounts: [instagram]),
             .videoTooLong(provider: .instagram, maximumSeconds: 180)
         )
+    }
+
+    func testAdditionalChannelsAcceptVideoAndPhotoDraftsAndEnforceCaptionLimits() throws {
+        let providers: [Provider] = [.facebook, .threads, .linkedin, .x]
+        let accounts = try providers.map { try readyAccount($0, id: $0.rawValue) }
+        let form = ComposerFormState(text: "Weekend", selectedAccountIDs: Set(accounts.map(\.id)))
+        for media in [try video(), try album(["first", "second"])] {
+            let draft = try form.makeDraft(video: media, accounts: accounts)
+            XCTAssertEqual(draft.destinations.map(\.configuration), [.facebook, .threads, .linkedin, .x])
+        }
+
+        for account in accounts {
+            let limit = account.provider.maximumPostTextLength
+            var single = ComposerFormState(text: String(repeating: "a", count: limit), selectedAccountIDs: [account.id])
+            XCTAssertNil(single.validationIssue(video: try video(), accounts: [account]))
+            single.text += "b"
+            XCTAssertEqual(single.validationIssue(video: try video(), accounts: [account]),
+                           .postTextTooLong(provider: account.provider, maximum: limit))
+        }
+    }
+
+    func testYouTubeAcceptsTwentyMinuteVideo() throws {
+        let account = try readyAccount(.youtube, id: "yt")
+        let form = ComposerFormState(text: "Practice", selectedAccountIDs: [account.id])
+        XCTAssertNil(form.validationIssue(video: try video(durationSeconds: 1200), accounts: [account]))
+    }
+
+    func testOversizedImportShowsInlineErrorAndAllowsRetry() async throws {
+        let model = ComposerViewModel(accounts: [], form: ComposerFormState(text: "Practice"))
+        let policy = VideoImportPolicy()
+        try policy.validate(byteCount: 1_073_741_824)
+        await model.importMedia {
+            try policy.validate(byteCount: 1_073_741_825)
+            return try video()
+        }
+        XCTAssertNil(model.video)
+        XCTAssertTrue(model.mediaError?.contains("1 GB") == true)
+        XCTAssertEqual(model.form.text, "Practice")
+        await model.importMedia { try video() }
+        XCTAssertNil(model.mediaError)
+        XCTAssertNotNil(model.video)
+    }
+
+    func testXAndThreadsVideoLimits() throws {
+        for (provider, seconds) in [(Provider.x, 140), (.threads, 300)] {
+            let account = try readyAccount(provider, id: provider.rawValue)
+            let form = ComposerFormState(text: "Practice", selectedAccountIDs: [account.id])
+            XCTAssertNil(form.validationIssue(video: try video(durationSeconds: Double(seconds)), accounts: [account]))
+            XCTAssertEqual(form.validationIssue(video: try video(durationSeconds: Double(seconds) + 0.1), accounts: [account]),
+                           .videoTooLong(provider: provider, maximumSeconds: seconds))
+        }
+    }
+
+    func testXSelectionSurvivesOversizedPhotoImportUntilUserTrimsAlbum() async throws {
+        let x = try readyAccount(.x, id: "x")
+        let model = ComposerViewModel(accounts: [x], form: ComposerFormState(text: "Serve"))
+        model.select(x, selected: true)
+        let photos = try album(["one", "two", "three", "four", "five"])
+        await model.importMedia { photos }
+        XCTAssertFalse(model.canPublish)
+        XCTAssertEqual(model.form.validationIssue(video: model.video, accounts: [x]), .tooManyPhotos(provider: .x, maximum: 4))
+        await model.removeMedia(photos.fileURLs[4]) { _ in XCTFail("Album is still in use") }
+        XCTAssertTrue(model.form.isSelected(x))
+        XCTAssertTrue(model.canPublish)
     }
 
     func testDraftMapsSharedAndProviderSpecificSettings() throws {
@@ -209,7 +343,7 @@ final class ComposerTests: XCTestCase {
         let model = ComposerViewModel(accounts: [account], video: try video(), form: form)
 
         await model.publish { _, _ in }
-        await model.importVideo(PhotosPickerItem(itemIdentifier: "replacement")) { _ in
+        await model.importMedia {
             throw CocoaError(.fileReadCorruptFile)
         }
 
@@ -239,6 +373,164 @@ final class ComposerTests: XCTestCase {
         model.applyRecoveredStatus(.failed(postID: try PostID("other"), reason: "Wrong", recovery: .inspectStatus),
                                    account: account.id, postID: try PostID("other"))
         XCTAssertEqual(model.publishState?.destinations[account.id], .published(postID))
+    }
+
+    func testRetryDoesNotSelectUnrequestedOrUnconfirmedFailures() throws {
+        let instagram = try readyAccount(.instagram, id: "ig")
+        let tiktok = try readyAccount(.tiktok, id: "tt")
+        let youtube = try readyAccount(.youtube, id: "yt")
+        let accounts = [instagram, tiktok, youtube]
+        let form = ComposerFormState(text: "Practice", selectedAccountIDs: Set(accounts.map(\.id)))
+        let draft = try form.makeDraft(video: video(), accounts: accounts)
+        var state = PublishState(draft: draft)
+        try state.apply(.uploadStarted)
+        try state.apply(.uploadCompleted)
+        for account in accounts { try state.apply(.submissionStarted(account.id)) }
+        try state.apply(.failed(instagram.id, "Verify status", .inspectStatus))
+        try state.apply(.failed(tiktok.id, "Retry", .retrySafe))
+        try state.apply(.failed(youtube.id, "Edit title", .editDraft))
+        let model = ComposerViewModel(accounts: accounts, video: draft.video, form: form,
+                                      publishState: state, hasSubmitted: true)
+
+        model.prepareRetry(only: [instagram.id, tiktok.id])
+        XCTAssertEqual(model.form.selectedAccountIDs, [tiktok.id])
+        XCTAssertNil(model.publishState)
+        XCTAssertTrue(model.canPublish)
+    }
+
+    func testRetryOnlyReopensConfirmedFailuresAndDoesNotReuseSchedule() throws {
+        let instagram = try readyAccount(.instagram, id: "ig")
+        let tiktok = try readyAccount(.tiktok, id: "tt")
+        let youtube = try readyAccount(.youtube, id: "yt")
+        let accounts = [instagram, tiktok, youtube]
+        let ids = Set(accounts.map(\.id))
+        let form = ComposerFormState(text: "Match day", selectedAccountIDs: ids)
+        let draft = try form.makeDraft(video: video(), accounts: accounts)
+        var state = PublishState(draft: draft)
+        try state.apply(.uploadStarted)
+        try state.apply(.uploadCompleted)
+        for account in accounts { try state.apply(.submissionStarted(account.id)) }
+        try state.apply(.accepted(instagram.id, PostID("posted")))
+        try state.apply(.published(instagram.id))
+        try state.apply(.outcomeUnknown(tiktok.id, nil))
+        try state.apply(.failed(youtube.id, "Check title", .editDraft))
+        let model = ComposerViewModel(accounts: accounts, video: draft.video, form: form,
+                                      publishState: state, hasSubmitted: true)
+        model.scheduledFor = Date()
+
+        model.prepareRetry(only: [instagram.id, tiktok.id])
+        XCTAssertTrue(model.hasSubmitted)
+        XCTAssertFalse(model.canPublish)
+
+        model.prepareRetry(only: ids)
+        XCTAssertEqual(model.form.selectedAccountIDs, [youtube.id])
+        XCTAssertEqual(model.form.text, "Match day")
+        XCTAssertNil(model.scheduledFor)
+        XCTAssertTrue(model.canPublish)
+    }
+
+    func testSubscriptionPromptClearsPendingSubmissionAndPreservesDraft() async throws {
+        let account = try readyAccount(.instagram, id: "ig")
+        let model = ComposerViewModel(accounts: [account], video: try video())
+        model.form.text = "Match day"
+        model.select(account, selected: true)
+
+        await model.publish { draft, update in
+            var state = PublishState(draft: draft)
+            try state.apply(.uploadStarted)
+            try state.apply(.uploadCompleted)
+            try state.apply(.submissionStarted(account.id))
+            update(state)
+            throw PublishingError.subscriptionRequired
+        }
+
+        XCTAssertNil(model.publishState)
+        XCTAssertTrue(model.canPublish)
+        XCTAssertTrue(model.canSaveDraft)
+        XCTAssertEqual(model.form.text, "Match day")
+    }
+
+    func testSinglePhotoRemovesYouTubeAndOmitsVideoOnlyOptions() async throws {
+        let youtube = try readyAccount(.youtube, id: "yt")
+        let tiktok = try readyAccount(.tiktok, id: "tt")
+        let model = ComposerViewModel(accounts: [youtube, tiktok], video: try video())
+        model.form.text = "Match day"
+        model.form.tiktokAIGenerated = true
+        model.select(youtube, selected: true)
+        model.select(tiktok, selected: true)
+        let photo = try album(["cover"])
+
+        XCTAssertEqual(model.form.validationIssue(video: photo, accounts: model.accounts), .photoOnYouTube)
+        await model.importMedia { photo }
+        model.select(youtube, selected: true)
+
+        XCTAssertEqual(model.form.selectedAccountIDs, [tiktok.id])
+        XCTAssertTrue(model.canPublish)
+        let draft = try model.form.makeDraft(video: model.video, accounts: model.accounts)
+        guard case .tiktok(let settings) = draft.destinations.first?.configuration else {
+            return XCTFail("Expected a TikTok destination")
+        }
+        XCTAssertFalse(settings.allowDuet)
+        XCTAssertFalse(settings.allowStitch)
+        XCTAssertFalse(settings.aiGenerated)
+
+        await model.importMedia { try video() }
+        model.select(youtube, selected: true)
+        XCTAssertEqual(model.form.selectedAccountIDs, [tiktok.id, youtube.id])
+        XCTAssertTrue(model.form.tiktokAllowDuet)
+    }
+
+    func testCarouselPublishesChosenOrderAfterReorderingAndRemovingAPhoto() async throws {
+        let instagram = try readyAccount(.instagram, id: "ig")
+        let photos = try album(["first", "second", "third"])
+        let model = ComposerViewModel(accounts: [instagram], video: photos)
+        model.form.text = "Serve sequence"
+        model.select(instagram, selected: true)
+        model.movePhoto(photos.fileURLs[2], to: 0)
+        await model.removeMedia(photos.fileURLs[1]) { _ in XCTFail("Album is still in use") }
+        model.scheduledFor = Date().addingTimeInterval(3_600)
+
+        var submitted: DraftPost?
+        await model.publish { draft, _ in submitted = draft }
+
+        XCTAssertEqual(submitted?.video.fileURLs.map(\.lastPathComponent), ["third.jpg", "first.jpg"])
+        XCTAssertEqual(submitted?.scheduledFor, model.scheduledFor)
+        XCTAssertEqual(submitted?.text.value, "Serve sequence")
+        XCTAssertFalse(model.canSaveDraft)
+    }
+
+    func testRemovingLastPhotoReleasesTheAlbumAndPreservesCaptionDraft() async throws {
+        let photo = try album(["only"])
+        let model = ComposerViewModel(accounts: [], video: photo)
+        XCTAssertTrue(model.canSaveDraft)
+        model.form.text = "Practice"
+        var discarded: LocalMedia?
+        await model.removeMedia(photo.fileURL) { discarded = $0 }
+
+        XCTAssertEqual(discarded, photo)
+        XCTAssertNil(model.video)
+        XCTAssertTrue(model.canSaveDraft)
+        XCTAssertFalse(model.canPublish)
+        model.form.text = "  "
+        XCTAssertFalse(model.canSaveDraft)
+    }
+
+    func testSelectingAnotherAccountOnlyReplacesTheMatchingPlatform() throws {
+        let first = try readyAccount(.instagram, id: "first")
+        let second = try readyAccount(.instagram, id: "second")
+        let tiktok = try readyAccount(.tiktok, id: "tt")
+        let model = ComposerViewModel(accounts: [first, second, tiktok])
+        model.select(first, selected: true)
+        model.select(tiktok, selected: true)
+        model.select(second, selected: true)
+
+        XCTAssertEqual(model.form.selectedAccountIDs, [second.id, tiktok.id])
+    }
+
+    private func album(_ names: [String]) throws -> LocalMedia {
+        try LocalMedia(id: VideoID("album"), photos: names.map {
+            LocalMedia.File(url: URL(fileURLWithPath: "/tmp/\($0).jpg"), byteCount: 1_024, width: 1080, height: 1350)
+        })
     }
 
     private func readyAccount(_ provider: Provider, id: String) throws -> ConnectedAccount {

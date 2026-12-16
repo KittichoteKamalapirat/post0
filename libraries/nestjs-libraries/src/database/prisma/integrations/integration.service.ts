@@ -1,3 +1,4 @@
+import { hasUnlimitedChannels } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 import {
   forwardRef,
   HttpException,
@@ -24,6 +25,7 @@ import { difference, uniq } from 'lodash';
 import utc from 'dayjs/plugin/utc';
 import { AutopostRepository } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.repository';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
+import { TiktokProvider } from '@gitroom/nestjs-libraries/integrations/social/tiktok.provider';
 import { TemporalService } from 'nestjs-temporal-core';
 import {
   isPost0Platform,
@@ -184,6 +186,63 @@ export class IntegrationService {
       : null;
   }
 
+  async getTikTokProfile(org: string, id: string) {
+    const integration = await this.getIntegrationById(org, id);
+    if (
+      !integration ||
+      integration.deletedAt ||
+      integration.providerIdentifier !== 'tiktok'
+    ) {
+      throw new HttpException('TikTok channel not found', HttpStatus.NOT_FOUND);
+    }
+
+    const provider = this._integrationManager.getSocialIntegration(
+      'tiktok'
+    ) as TiktokProvider;
+    let token = integration.token;
+    if (dayjs(integration.tokenExpiration).isBefore(dayjs())) {
+      const refreshed = await this._refreshIntegrationService.refresh(
+        integration
+      );
+      if (!refreshed) {
+        throw new HttpException(
+          'TikTok channel needs reconnection',
+          HttpStatus.BAD_GATEWAY
+        );
+      }
+      token = refreshed.accessToken;
+    }
+
+    const load = async (accessToken: string) => {
+      const profile = await provider.profileDetails(accessToken);
+      if (profile.openId?.replace(/-/g, '') !== integration.internalId) {
+        throw new HttpException(
+          'TikTok account mismatch',
+          HttpStatus.BAD_GATEWAY
+        );
+      }
+      return profile;
+    };
+
+    try {
+      return await load(token);
+    } catch (error) {
+      if (!(error instanceof RefreshToken)) {
+        throw error;
+      }
+      const refreshed = await this._refreshIntegrationService.refresh(
+        integration
+      );
+      if (!refreshed) {
+        throw new HttpException(
+          'TikTok channel needs reconnection',
+          HttpStatus.BAD_GATEWAY
+        );
+      }
+      return load(refreshed.accessToken);
+    }
+  }
+
   async refreshToken(provider: SocialProvider, refresh: string) {
     try {
       const { refreshToken, accessToken, expiresIn } =
@@ -271,6 +330,7 @@ export class IntegrationService {
   }
 
   async enableChannel(org: string, totalChannels: number, id: string) {
+    if (hasUnlimitedChannels()) return this._integrationRepository.enableChannel(org, id);
     const integrations = (
       await this._integrationRepository.getIntegrationsList(org)
     ).filter((f) => !f.disabled);
@@ -293,6 +353,7 @@ export class IntegrationService {
   }
 
   async disableIntegrations(org: string, totalChannels: number) {
+    if (hasUnlimitedChannels()) return;
     return this._integrationRepository.disableIntegrations(org, totalChannels);
   }
 

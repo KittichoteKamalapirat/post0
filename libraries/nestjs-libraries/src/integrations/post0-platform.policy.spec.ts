@@ -6,11 +6,15 @@ import {
 } from './post0-platform.policy';
 
 describe('Post0 platform policy', () => {
-  it('defines exactly the approved Post0 platforms', () => {
+  it('defines the Post0 web platforms', () => {
     expect(POST0_PLATFORM_IDENTIFIERS).toEqual([
       'instagram-standalone',
       'tiktok',
       'youtube',
+      'facebook',
+      'threads',
+      'linkedin',
+      'x',
     ]);
   });
 
@@ -19,7 +23,7 @@ describe('Post0 platform policy', () => {
     expect(requirePost0Platform(identifier)).toBe(identifier);
   });
 
-  it.each(['instagram', 'facebook', 'x', 'youtube-shorts', ''])(
+  it.each(['instagram', 'youtube-shorts', ''])(
     'rejects unsupported identifier %p',
     (identifier) => {
       expect(isPost0Platform(identifier)).toBe(false);

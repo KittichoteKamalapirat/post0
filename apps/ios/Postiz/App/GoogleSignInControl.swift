@@ -19,7 +19,7 @@ struct GoogleSignInControl: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Post0Design.pagePadding)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: minimumHeight)
             .foregroundStyle(Color(red: 31 / 255, green: 31 / 255, blue: 31 / 255))

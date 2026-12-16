@@ -8,24 +8,23 @@ import {
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { timer } from '@gitroom/helpers/utils/timer';
 import dayjs from 'dayjs';
-import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import {
+  BadBody,
+  RefreshToken,
+  SocialAbstract,
+} from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { capitalize, chunk } from 'lodash';
 import { Plug } from '@gitroom/helpers/decorators/plug.decorator';
 import { Integration } from '@prisma/client';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import { post0CallbackUrl } from '@gitroom/nestjs-libraries/integrations/social/post0-callback-url';
 
 export class ThreadsProvider extends SocialAbstract implements SocialProvider {
   identifier = 'threads';
   name = 'Threads';
   isBetweenSteps = false;
-  scopes = [
-    'threads_basic',
-    'threads_content_publish',
-    'threads_manage_replies',
-    'threads_manage_insights',
-    // 'threads_profile_discovery',
-  ];
+  scopes = ['threads_basic', 'threads_content_publish'];
   override maxConcurrentJob = 2; // Threads has moderate rate limits
   refreshCron = true;
 
@@ -40,7 +39,6 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
         value: string;
       }
     | undefined {
-    console.log(body);
     if (body.includes('Error validating access token')) {
       return { type: 'refresh-token', value: 'Threads access token expired' };
     }
@@ -48,7 +46,17 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     if (body.includes('The media could not be fetched from this URI')) {
       return {
         type: 'bad-body',
-        value: 'One of the media URLs is invalid or inaccessible, make sure it\'s being uploaded to Post0 first',
+        value:
+          "One of the media URLs is invalid or inaccessible, make sure it's being uploaded to Post0 first",
+      };
+    }
+    if (
+      body.includes('publishing limit') ||
+      body.includes('threads_publishing_limit')
+    ) {
+      return {
+        type: 'bad-body',
+        value: 'Threads publishing quota has been reached',
       };
     }
     if (body.includes('text must be at most 500 characters')) {
@@ -90,11 +98,7 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
         'https://www.threads.net/oauth/authorize' +
         `?client_id=${process.env.THREADS_APP_ID}` +
         `&redirect_uri=${encodeURIComponent(
-          `${
-            process?.env.FRONTEND_URL?.indexOf('https') == -1
-              ? `https://redirectmeto.com/${process?.env.FRONTEND_URL}`
-              : `${process?.env.FRONTEND_URL}`
-          }/integrations/social/threads`
+          post0CallbackUrl('threads', true)
         )}` +
         `&state=${state}` +
         `&scope=${encodeURIComponent(this.scopes.join(','))}`,
@@ -109,20 +113,17 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     refresh?: string;
   }) {
     const getAccessToken = await (
-      await this.fetch(
-        'https://graph.threads.net/oauth/access_token' +
-          `?client_id=${process.env.THREADS_APP_ID}` +
-          `&redirect_uri=${encodeURIComponent(
-            `${
-              process?.env.FRONTEND_URL?.indexOf('https') == -1
-                ? `https://redirectmeto.com/${process?.env.FRONTEND_URL}`
-                : `${process?.env.FRONTEND_URL}`
-            }/integrations/social/threads`
-          )}` +
-          `&grant_type=authorization_code` +
-          `&client_secret=${process.env.THREADS_APP_SECRET}` +
-          `&code=${params.code}`
-      )
+      await this.fetch('https://graph.threads.net/oauth/access_token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: process.env.THREADS_APP_ID!,
+          client_secret: process.env.THREADS_APP_SECRET!,
+          code: params.code,
+          grant_type: 'authorization_code',
+          redirect_uri: post0CallbackUrl('threads', true),
+        }),
+      })
     ).json();
 
     const { access_token } = await (
@@ -153,23 +154,24 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     mediaContainerId: string,
     accessToken: string
   ): Promise<boolean> {
-    const { status, id, error_message } = await (
-      await this.fetch(
-        `https://graph.threads.net/v1.0/${mediaContainerId}?fields=status,error_message&access_token=${accessToken}`
-      )
-    ).json();
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const { status, error_message } = await (
+        await this.fetch(
+          `https://graph.threads.net/v1.0/${mediaContainerId}?fields=status,error_message&access_token=${accessToken}`
+        )
+      ).json();
 
-    if (status === 'ERROR') {
-      throw new Error(id);
+      if (status === 'ERROR' || status === 'EXPIRED') {
+        throw new Error(
+          error_message || `Threads container ${status.toLowerCase()}`
+        );
+      }
+      if (status === 'FINISHED') {
+        return true;
+      }
+      await timer(2200);
     }
-
-    if (status === 'FINISHED') {
-      await timer(2000);
-      return true;
-    }
-
-    await timer(2200);
-    return this.checkLoaded(mediaContainerId, accessToken);
+    throw new Error('Threads media processing timed out before publishing');
   }
 
   private async fetchUserInfo(accessToken: string) {
@@ -303,14 +305,30 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
   ): Promise<{ threadId: string; permalink: string }> {
     await this.checkLoaded(creationId, accessToken);
 
-    const { id: threadId } = await (
-      await this.fetch(
-        `https://graph.threads.net/v1.0/${userId}/threads_publish?creation_id=${creationId}&access_token=${accessToken}`,
-        {
-          method: 'POST',
-        }
-      )
-    ).json();
+    const publishResponse = await fetch(
+      `https://graph.threads.net/v1.0/${userId}/threads_publish?creation_id=${creationId}&access_token=${accessToken}`,
+      { method: 'POST' }
+    );
+    if (!publishResponse.ok) {
+      const body = await publishResponse.text();
+      const handled = this.handleErrors(body);
+      const message =
+        handled?.value ||
+        'Threads could not confirm publication. Check the destination before retrying.';
+      if (handled?.type === 'refresh-token' || publishResponse.status === 401) {
+        throw new RefreshToken(this.identifier, '{}', '{}', message);
+      }
+      throw new BadBody(this.identifier, '{}', '{}', message);
+    }
+    const { id: threadId } = await publishResponse.json();
+    if (!threadId) {
+      throw new BadBody(
+        this.identifier,
+        '{}',
+        '{}',
+        'Threads did not return a post ID. Check the destination before retrying.'
+      );
+    }
 
     const { permalink } = await (
       await this.fetch(

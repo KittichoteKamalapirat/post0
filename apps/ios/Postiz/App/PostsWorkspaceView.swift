@@ -1,0 +1,951 @@
+import AVFoundation
+import ImageIO
+import SwiftUI
+
+struct PostsWorkspaceView: View {
+    let state: PublicationHistoryState
+    let onSettings: () -> Void
+    let drafts: [LocalDraft]
+    let canCompose: Bool
+    let onCompose: () -> Void
+    let onRefresh: () async -> Void
+    let onRefreshDrafts: () async -> Void
+    let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
+    let onManage: (PublicationRow) -> Void
+    let onOpenDraft: (LocalDraft) -> Void
+    let onDeleteDraft: (LocalDraft) -> Void
+    var savedDraftRevision: Int = 0
+    var draftRefreshError: String?
+
+    @State private var filter = PostsFilter.all
+    @State private var showsCalendar = PostsWorkspaceView.initialCalendar
+
+    private static let preference = "posts.showCalendar"
+    private static var fixture: Bool {
+        ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-postizFixture") }
+    }
+    private static var initialCalendar: Bool {
+        if fixture { return ProcessInfo.processInfo.arguments.contains("-post0CalendarFirst") }
+        return UserDefaults.standard.object(forKey: preference) as? Bool ?? true
+    }
+    @State private var selectedDay = Date.now
+    @State private var draftToDelete: LocalDraft?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+            createButton
+        }
+        .background(Post0Design.canvas.ignoresSafeArea())
+        .foregroundStyle(Post0Design.ink)
+        .onChange(of: !showsCalendar && filter == .drafts) { _, visible in
+            if visible { Task { await onRefreshDrafts() } }
+        }
+        .onChange(of: drafts) {
+            if let draftToDelete, !drafts.contains(draftToDelete) { self.draftToDelete = nil }
+        }
+        .alert(draftToDelete?.syncStatus == .synced ? "Delete draft?" : "Discard unsynced changes?", isPresented: Binding(
+            get: { draftToDelete != nil },
+            set: { if !$0 { draftToDelete = nil } }
+        ), presenting: draftToDelete) { draft in
+            Button(draft.syncStatus == .synced ? "Delete draft" : "Discard changes", role: .destructive) {
+                if drafts.contains(draft) { onDeleteDraft(draft) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { draft in
+            Text(draft.syncStatus == .synced
+                 ? "This draft will be removed from your workspace on every device."
+                 : "Only the copy on this device will be removed. Any previously synced version will remain.")
+        }
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                viewButton(calendarMode: true)
+                viewButton(calendarMode: false)
+            }
+            .frame(maxWidth: 230)
+            .padding(.horizontal, Post0Design.touchTarget)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .trailing) {
+                Button(action: onSettings) {
+                    Image(systemName: "gearshape")
+                        .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+                }
+                .accessibilityLabel("Settings")
+                .accessibilityIdentifier("settingsButton")
+            }
+            .buttonStyle(.plain)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .padding(.horizontal, 12)
+            .overlay(alignment: .bottom) { Divider() }
+            if showsCalendar {
+                CalendarAgenda(selection: $selectedDay, state: state, loadMonth: loadMonth,
+                               onRefresh: onRefresh, onManage: onManage)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        filters
+                        if filter == .drafts {
+                            draftList
+                        } else {
+                            PublicationContent(state: state, refresh: onRefresh) { snapshot in
+                                let rows = filter.publications(in: snapshot.rows)
+                                if rows.isEmpty {
+                                    emptyList
+                                } else {
+                                    PublicationCards(rows: rows, onManage: onManage)
+                                }
+                                VStack(spacing: 2) {
+                                    Text("\(snapshot.window.start.formatted(date: .abbreviated, time: .omitted)) – \(snapshot.window.end.formatted(date: .abbreviated, time: .omitted))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Button("Browse other dates in Calendar") {
+                                        selectedDay = snapshot.window.start
+                                        showsCalendar = true
+                                    }
+                                    .font(.subheadline.weight(.medium))
+                                    .frame(minHeight: 44)
+                                    .accessibilityIdentifier("browseMorePosts")
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Post0Design.pagePadding)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+                }
+                .accessibilityIdentifier("publicationHistory")
+                .refreshable { await onRefresh() }
+            }
+        }
+        .onChange(of: savedDraftRevision) {
+            showsCalendar = false
+            filter = .drafts
+        }
+    }
+
+    private var createButton: some View {
+        Button(action: onCompose) {
+            Label("Create a post", systemImage: "plus")
+                .font(.headline)
+                .foregroundStyle(Post0Design.actionText)
+                .frame(maxWidth: 500, minHeight: Post0Design.actionHeight)
+                .background(Post0Design.actionFill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!canCompose)
+        .opacity(canCompose ? 1 : 0.45)
+        .accessibilityIdentifier("newPostButton")
+        .padding(.horizontal, Post0Design.pagePadding)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(Post0Design.card.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private func viewButton(calendarMode: Bool) -> some View {
+        let selected = showsCalendar == calendarMode
+        return Button {
+            showsCalendar = calendarMode
+            if !Self.fixture { UserDefaults.standard.set(calendarMode, forKey: Self.preference) }
+        } label: {
+            Text(calendarMode ? "Calendar" : "List")
+                .font(.headline)
+                .foregroundStyle(selected ? Post0Design.ink : .secondary)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .overlay(alignment: .bottom) {
+                    if selected { Capsule().frame(height: 3).padding(.horizontal, 10) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(calendarMode ? "Calendar" : "List")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(calendarMode ? "postsCalendarButton" : "postsListButton")
+    }
+
+    private var filters: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(PostsFilter.allCases, id: \.self) { option in
+                    let selected = filter == option
+                    Button {
+                        filter = option
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(option.rawValue)
+                            if option == .drafts && !drafts.isEmpty {
+                                Text("\(drafts.count)").font(.caption.bold())
+                            }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 40)
+                        .foregroundStyle(selected ? .white : Post0Design.ink)
+                        .background(selected ? Post0Design.ink : .white, in: Capsule())
+                        .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.border))
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("postsFilter.\(option.rawValue)")
+                }
+            }
+            .padding(.horizontal, Post0Design.pagePadding)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.horizontal, -20)
+    }
+
+    private var emptyList: some View {
+        Group {
+            if filter == .all {
+                PostsPlaceholder(title: "Your first post starts here",
+                                 detail: "Choose photos or a video, then share now or pick a time.")
+            } else {
+                PostsPlaceholder(title: "No \(filter.rawValue.lowercased()) posts",
+                                 detail: "Try another filter or browse by date in the calendar.")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("publicationHistoryEmpty")
+    }
+
+    @ViewBuilder
+    private var draftList: some View {
+        if let draftRefreshError {
+            HStack(spacing: 12) {
+                Image(systemName: "icloud.slash").font(.title3)
+                Text(draftRefreshError)
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Retry") { Task { await onRefresh() } }
+                    .buttonStyle(.plain)
+                    .underline()
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityIdentifier("draftSyncRetry")
+            }
+            .padding(12)
+            .postCard()
+        }
+        if drafts.isEmpty && draftRefreshError == nil {
+            PostsPlaceholder(title: "No drafts yet", detail: "Save a post to finish it later on your phone or the web.")
+        } else {
+            LazyVStack(spacing: 12) {
+                ForEach(drafts) { draft in
+                    HStack(spacing: 0) {
+                        Button { onOpenDraft(draft) } label: {
+                            HStack(spacing: 14) {
+                                PostThumbnail(url: draft.previewURL, hasVideo: draft.hasVideo,
+                                              count: draft.photoCount, fallback: nil)
+                                    .id(draft.updatedAt)
+                                VStack(alignment: .leading, spacing: 7) {
+                                    Text(verbatim: draft.text.isEmpty ? "Untitled post" : draft.text)
+                                        .font(.headline)
+                                        .lineLimit(2)
+                                    Text(draft.updatedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                    Label(draft.statusLabel, systemImage: syncIcon(draft.syncStatus))
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(syncColor(draft.syncStatus))
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .disabled(!canCompose || !draft.isEditable)
+                        .accessibilityIdentifier("draftRow.\(draft.id.uuidString)")
+                        if draft.syncStatus == .webOnly {
+                            if let url = try? AppConfiguration.bundled().session.frontendBaseURL.appendingPathComponent("launches") {
+                                Link(destination: url) {
+                                    Image(systemName: "arrow.up.right.square").frame(width: 44, height: 44)
+                                }
+                                .accessibilityLabel("Open Post0 on the web to edit this draft")
+                            }
+                        } else {
+                            Menu {
+                                if draft.syncStatus == .pending {
+                                    Button("Retry sync", systemImage: "arrow.clockwise") {
+                                        Task { await onRefresh() }
+                                    }
+                                }
+                                Button(draft.syncStatus == .synced ? "Delete draft" : "Discard changes",
+                                       systemImage: "trash", role: .destructive) { draftToDelete = draft }
+                            } label: {
+                                Image(systemName: "ellipsis").frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+                            }
+                            .accessibilityLabel("Draft options")
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .padding(12)
+                    .postCard()
+                }
+            }
+        }
+    }
+
+    private func syncIcon(_ status: DraftSyncStatus) -> String {
+        switch status {
+        case .synced: "checkmark.icloud"
+        case .conflict, .failed: "exclamationmark.icloud"
+        case .webOnly: "globe"
+        case .device: "iphone"
+        case .needsChannel: "person.crop.circle.badge.plus"
+        case .pending: "arrow.up.icloud"
+        }
+    }
+
+    private func syncColor(_ status: DraftSyncStatus) -> Color {
+        switch status {
+        case .synced: PublicationStatus.published.tint
+        case .conflict, .failed: PublicationStatus.failed.tint
+        default: .secondary
+        }
+    }
+}
+
+private struct PostsPlaceholder: View {
+    let title: String
+    let detail: String
+    var pose: SeagullMascot.Pose = .cheering
+
+    var body: some View {
+        VStack(spacing: 10) {
+            SeagullMascot(pose: pose, size: 132)
+            Text(title).font(.title2.bold()).tracking(-0.6)
+            Text(detail).font(.body).foregroundStyle(.secondary)
+                .frame(maxWidth: 290)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 28)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct PublicationContent<Content: View>: View {
+    let state: PublicationHistoryState
+    let refresh: () async -> Void
+    @ViewBuilder let content: (PublicationSnapshot) -> Content
+
+    var body: some View {
+        if case .failed = state {
+            retry(state.snapshot == nil ? "Couldn’t load your posts" : "Couldn’t refresh your posts")
+        } else if state.snapshot == nil {
+            VStack(spacing: 12) {
+                ForEach(0..<4, id: \.self) { _ in
+                    HStack(spacing: 14) {
+                        RoundedRectangle(cornerRadius: 15).frame(width: 96, height: 104)
+                        VStack(alignment: .leading, spacing: 14) {
+                            Capsule().frame(width: 122, height: 12)
+                            Capsule().frame(height: 16)
+                            Capsule().frame(height: 12).frame(maxWidth: 154)
+                        }
+                    }
+                    .foregroundStyle(.black.opacity(0.065))
+                    .padding(12)
+                    .postCard()
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Loading posts")
+            .accessibilityIdentifier("publicationHistoryLoading")
+        }
+        if let snapshot = state.snapshot {
+            if snapshot.omittedInvalidRowCount > 0 {
+                retry("Some posts couldn’t be displayed")
+            }
+            content(snapshot)
+        }
+    }
+
+    private func retry(_ message: String) -> some View {
+        VStack(spacing: 18) {
+            if state.snapshot == nil {
+                PostsPlaceholder(title: message,
+                                 detail: "Check your connection, then try again or pull down to refresh.",
+                                 pose: .standing)
+            } else {
+                Label(message, systemImage: "exclamationmark.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Button {
+                Task { await refresh() }
+            } label: {
+                Label("Try again", systemImage: "arrow.clockwise")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, Post0Design.pagePadding)
+                    .frame(minHeight: 44)
+                    .overlay(Capsule().strokeBorder(Post0Design.ink))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("publicationHistoryRetry")
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("publicationHistoryFailure")
+    }
+}
+
+private struct PublicationCards: View {
+    let rows: [PublicationRow]
+    let onManage: (PublicationRow) -> Void
+    @State private var inspecting: PublicationRow?
+
+    var body: some View {
+        LazyVStack(spacing: 12) {
+            ForEach(rows) { row in
+                Button {
+                    if row.canManageSchedule { onManage(row) } else { inspecting = row }
+                } label: {
+                    HStack(spacing: 14) {
+                        PostThumbnail(row: row)
+                        VStack(alignment: .leading, spacing: 8) {
+                            ChannelLine(channel: row.channel)
+                            Text(verbatim: row.preview)
+                                .font(.headline)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 8) { metadata(row) }
+                                VStack(alignment: .leading, spacing: 4) { metadata(row) }
+                            }
+                            .font(.caption)
+                            if row.isRecurring {
+                                Text("Projected recurring post").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.trailing, row.postURL == nil ? 0 : Post0Design.touchTarget)
+                    .padding(12)
+                    .postCard()
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(row.canManageSchedule ? "Manage scheduled post" : "View post details")
+                .accessibilityIdentifier("publicationRow.\(row.id.rawValue)")
+                .overlay(alignment: .trailing) {
+                    if let url = row.postURL {
+                        Link(destination: url) {
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+                                .contentShape(Rectangle())
+                        }
+                        .tint(Post0Design.ink)
+                        .padding(.trailing, 8)
+                        .accessibilityLabel("Open on \(row.channel.platform.title)")
+                        .accessibilityIdentifier("openPublished.\(row.id.rawValue)")
+                    }
+                }
+            }
+        }
+        .sheet(item: $inspecting) { row in
+            PostDetails(row: row)
+        }
+    }
+
+    @ViewBuilder
+    private func metadata(_ row: PublicationRow) -> some View {
+        PostStatusLabel(status: row.status)
+        Text(row.publishTime, format: .dateTime.month(.abbreviated).day().hour().minute())
+            .foregroundStyle(.secondary)
+    }
+}
+
+struct ChannelLine: View {
+    let channel: PublicationChannel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let asset = channel.platform.asset {
+                ChannelIcon(asset: asset, size: 18)
+                    .accessibilityLabel(channel.platform.title)
+            } else {
+                Text(channel.platform.title)
+            }
+            Text(verbatim: channel.name)
+                .lineLimit(1)
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.secondary)
+    }
+}
+
+private struct PostStatusLabel: View {
+    let status: PublicationStatus
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(status.tint).frame(width: 6, height: 6)
+            Text(status.title).fontWeight(.semibold)
+        }
+        .foregroundStyle(status == .published ? Post0Design.ink : status.tint)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+private struct PostDetails: View {
+    let row: PublicationRow
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if row.previewURL != nil || row.id.rawValue.hasPrefix("fixture-") {
+                        PostThumbnail(row: row, expanded: true)
+                    }
+                    ChannelLine(channel: row.channel)
+                    Text(verbatim: row.preview).font(.title3.weight(.semibold)).textSelection(.enabled)
+                    HStack {
+                        PostStatusLabel(status: row.status)
+                        Spacer()
+                        Text(row.publishTime, format: .dateTime.day().month(.abbreviated).year().hour().minute())
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                    if let url = row.postURL {
+                        Link(destination: url) {
+                            Label("Open on \(row.channel.platform.title)", systemImage: "arrow.up.right")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
+                                .foregroundStyle(Post0Design.actionText)
+                                .background(Post0Design.actionFill, in: Capsule())
+                        }
+                        .accessibilityIdentifier("openPublishedDetail")
+                    } else if row.status == .published {
+                        Text("No direct link available for this post.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if let guidance {
+                        Divider()
+                        Text(guidance).foregroundStyle(.secondary)
+                        if case .pending = row.status,
+                           let url = try? AppConfiguration.bundled().session.frontendBaseURL.appendingPathComponent("launches") {
+                            Link("Open web calendar", destination: url)
+                                .font(.headline).frame(minHeight: 44)
+                        }
+                    }
+                    Button {
+                        UIPasteboard.general.string = row.preview
+                        copied = true
+                    } label: {
+                        Label(copied ? "Copied preview" : "Copy caption preview",
+                              systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .overlay(Capsule().strokeBorder(Post0Design.border))
+                    }
+                    .tint(Post0Design.ink)
+                    .accessibilityIdentifier("copyPostPreview")
+                }
+                .frame(maxWidth: 520, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(22)
+            }
+            .background(Post0Design.canvas)
+            .navigationTitle("Post details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.tint(Post0Design.ink)
+                }
+            }
+        }
+    }
+
+    private var guidance: String? {
+        switch row.status {
+        case .failed:
+            "Check \(row.channel.platform.title) before trying again. If the post is missing, check the connection in Settings, then create a post for this channel only."
+        case .unknown(.recurringProjection):
+            "Manage this repeating schedule on the web."
+        case .processing, .unknown:
+            "Pull down on your posts to refresh. Check the channel before posting again to avoid duplicates."
+        case .pending:
+            "Manage this schedule in Post0 on the web."
+        case .published: nil
+        }
+    }
+}
+
+struct PostThumbnail: View {
+    let url: URL?
+    let hasVideo: Bool
+    let count: Int
+    let fallback: String?
+    var expanded = false
+    var compact = false
+    @State private var preview: UIImage?
+
+    init(url: URL?, hasVideo: Bool, count: Int, fallback: String?) {
+        self.url = url
+        self.hasVideo = hasVideo
+        self.count = count
+        self.fallback = fallback
+    }
+
+    init(row: PublicationRow, expanded: Bool = false, compact: Bool = false) {
+        self.compact = compact
+        url = row.previewURL
+        count = row.mediaCount
+        hasVideo = row.hasVideo || row.id.rawValue == "fixture-scheduled"
+        self.expanded = expanded
+        fallback = switch row.id.rawValue {
+        case "fixture-scheduled": "FixtureVideoCover"
+        case "fixture-processing": "FixturePhoto1"
+        case "fixture-published": "FixturePhoto2"
+        case "fixture-live-tiktok": "FixturePhoto1"
+        case "fixture-live-youtube": "FixturePhoto3"
+        case "fixture-live-facebook": "FixtureVideoCover"
+        case "fixture-live-threads": "FixturePhoto2"
+        case "fixture-live-linkedin": "FixturePhoto1"
+        case "fixture-live-x": "FixturePhoto3"
+        case "fixture-live-instagram": "FixturePhoto2"
+        case "fixture-failed": "FixturePhoto3"
+        case let id where id.hasPrefix("fixture-grid-"):
+            Self.fixtureImage(for: id)
+        default: nil
+        }
+    }
+
+    private static func fixtureImage(for id: String) -> String? {
+        let names = ["CreatorLifestyle", "CreatorFood", "CreatorGaming", "CreatorBeauty", "CreatorFitness", "CreatorTravel"]
+        guard let index = Int(id.dropFirst("fixture-grid-".count)), index >= 0 else { return nil }
+        return names[index % names.count]
+    }
+
+    var body: some View {
+        Post0Design.border.opacity(0.35)
+            .frame(width: expanded ? nil : compact ? 16 : 96, height: expanded ? 300 : compact ? 16 : 104)
+            .overlay {
+                if let preview {
+                    Image(uiImage: preview).resizable().aspectRatio(contentMode: expanded ? .fit : .fill)
+                } else if let fallback, url == nil {
+                    Image(fallback).resizable().aspectRatio(contentMode: expanded ? .fit : .fill)
+                } else {
+                    Image(systemName: hasVideo ? "film" : count > 0 ? "photo" : "text.alignleft")
+                        .font(compact ? .caption2 : .title2).foregroundStyle(.secondary)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: compact ? 3 : 15, style: .continuous))
+            .overlay(alignment: .bottomLeading) {
+                if !compact && (hasVideo || count > 1) {
+                    HStack(spacing: 4) {
+                        Image(systemName: hasVideo ? "play.fill" : "square.stack.fill")
+                        if count > 1 { Text("\(count)") }
+                    }
+                    .font(.caption2.bold())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .frame(height: 22)
+                    .background(.black.opacity(0.65), in: Capsule())
+                    .padding(7)
+                }
+            }
+            .accessibilityHidden(true)
+            .task(id: url) {
+                preview = nil
+                guard let url else { return }
+                let image = await Self.load(url, maxSize: expanded ? 1280 : compact ? 64 : 360)
+                if !Task.isCancelled { preview = image }
+            }
+    }
+
+    nonisolated private static func load(_ url: URL, maxSize: Int) async -> UIImage? {
+        guard url.isFileURL || url.scheme == "https" else { return nil }
+        if ["mp4", "mov", "m4v"].contains(url.pathExtension.lowercased()) {
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: maxSize, height: maxSize)
+            guard let result = try? await generator.image(at: .zero) else { return nil }
+            return UIImage(cgImage: result.image)
+        }
+        let source: CGImageSource?
+        if url.isFileURL {
+            source = CGImageSourceCreateWithURL(url as CFURL, nil)
+        } else {
+            guard let (data, response) = try? await URLSession.shared.data(from: url),
+                  let http = response as? HTTPURLResponse, http.statusCode == 200, !Task.isCancelled else { return nil }
+            source = CGImageSourceCreateWithData(data as CFData, nil)
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxSize
+        ]
+        guard let source, let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+}
+
+private extension PublicationPlatform {
+    var title: String {
+        switch self {
+        case .supported(let provider): provider.displayName
+        case .other(let name): name
+        }
+    }
+
+    var dotColor: Color {
+        switch self {
+        case .supported(.instagram): Post0Design.instagram
+        case .supported(.tiktok): Post0Design.tiktok
+        case .supported(.youtube): Post0Design.youtube
+        case .supported(.facebook), .supported(.linkedin): .blue
+        case .supported(.threads), .supported(.x): Post0Design.ink
+        case .other: Color.gray
+        }
+    }
+
+    var asset: String? {
+        switch self {
+        case .supported(.instagram): "PlatformInstagram"
+        case .supported(.tiktok): "PlatformTikTok"
+        case .supported(let provider): "Source" + provider.displayName
+        case .other: nil
+        }
+    }
+}
+
+private extension PublicationStatus {
+    var title: String {
+        switch self {
+        case .pending: "Scheduled"
+        case .processing: "Processing"
+        case .published: "Published"
+        case .failed: "Failed"
+        case .unknown: "Unconfirmed"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .pending: Post0Design.scheduled
+        case .processing: Post0Design.attention
+        case .published: Post0Design.success
+        case .failed: Post0Design.failure
+        case .unknown: .secondary
+        }
+    }
+}
+
+private extension View {
+    func postCard() -> some View {
+        background(.white, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Post0Design.border.opacity(0.48)))
+            .shadow(color: .black.opacity(0.025), radius: 4, y: 2)
+    }
+}
+
+private struct CalendarAgenda: View {
+    @Binding var selection: Date
+    let state: PublicationHistoryState
+    let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
+    let onRefresh: () async -> Void
+    let onManage: (PublicationRow) -> Void
+
+    @Environment(\.calendar) private var calendar
+    @State private var remote: PublicationHistoryState = .idle
+    @State private var request: MonthRequest?
+    @State private var retryID = 0
+    @State private var showingDay = false
+
+    private struct MonthRequest: Equatable {
+        let window: PublicationWindow
+        let observedAt: Date?
+        let retryID: Int
+    }
+
+    var body: some View {
+        let month = PostsMonth(containing: selection, calendar: calendar)
+        let key = MonthRequest(window: month.gridWindow, observedAt: state.snapshot?.observedAt, retryID: retryID)
+        let covered = state.snapshot.map(month.covered) ?? month.interval.contains(.now)
+        let source = covered ? state : request == key ? remote : .idle
+        let agenda = month.agenda(source.snapshot?.rows ?? [], includingAdjacentDays: true)
+        VStack(spacing: 0) {
+            if showingDay {
+                Button {
+                    showingDay = false
+                } label: {
+                    Label(selection.formatted(.dateTime.month(.wide).year()), systemImage: "chevron.backward")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, Post0Design.pagePadding)
+                .accessibilityIdentifier("calendarBackToMonth")
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Text(selection, format: .dateTime.weekday(.wide).month(.wide).day())
+                            .font(.title.bold())
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        PublicationContent(state: source, refresh: {
+                            if covered { await onRefresh() } else { retryID += 1 }
+                        }) { _ in
+                            if let posts = agenda[calendar.startOfDay(for: selection)] {
+                                PublicationCards(rows: posts, onManage: onManage)
+                            } else {
+                                Label("No posts on this day", systemImage: "calendar")
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, minHeight: 110)
+                                    .postCard()
+                                    .accessibilityIdentifier("calendarDayEmpty")
+                            }
+                        }
+                    }
+                    .padding(20)
+                }
+            } else {
+                header(month).padding(.horizontal, 10)
+                if case .failed = source {
+                    Button("Couldn’t load posts. Try again") {
+                        Task { if covered { await onRefresh() } else { retryID += 1 } }
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("publicationHistoryRetry")
+                } else if source.snapshot == nil {
+                    ProgressView("Loading posts").accessibilityIdentifier("publicationHistoryLoading")
+                } else if (source.snapshot?.omittedInvalidRowCount ?? 0) > 0 {
+                    Text("Some posts couldn’t be displayed").font(.footnote)
+                }
+                HStack(spacing: 0) {
+                    ForEach(0..<7, id: \.self) { index in
+                        Text(month.weekdays[index])
+                            .font(.caption.bold())
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 30)
+                            .accessibilityHidden(true)
+                    }
+                }
+                GeometryReader { proxy in
+                    let height = max(78, floor((proxy.size.height - 1) / CGFloat(PostsMonth.visibleWeeks)) - 1)
+                    ScrollView {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 1), count: 7), spacing: 1) {
+                            ForEach(month.visibleDays, id: \.self) { date in
+                                let current = calendar.isDate(date, equalTo: selection, toGranularity: .month)
+                                day(date, posts: agenda[calendar.startOfDay(for: date)] ?? [],
+                                    height: height, inMonth: current)
+                            }
+                        }
+                        .padding(.vertical, 1)
+                        .background(Post0Design.border)
+                    }
+                    .accessibilityIdentifier("publicationHistory")
+                }
+            }
+        }
+        .refreshable {
+            if covered { await onRefresh() } else { retryID += 1 }
+        }
+        .task(id: key) {
+            guard !covered else { return }
+            request = key
+            remote = .loading(previous: nil)
+            do {
+                let snapshot = try await loadMonth(key.window)
+                guard !Task.isCancelled, request == key else { return }
+                remote = .loaded(snapshot)
+            } catch {
+                guard !Task.isCancelled, request == key else { return }
+                remote = .failed(previous: nil)
+            }
+        }
+    }
+
+    private func header(_ month: PostsMonth) -> some View {
+        HStack(spacing: 0) {
+            Text(selection, format: .dateTime.month(.wide).year())
+                .font(.title3.bold())
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.leading, 6)
+                .accessibilityIdentifier("calendarMonth")
+            Spacer()
+            Button("Today") { selection = .now }
+                .font(.subheadline.weight(.semibold))
+                .underline()
+                .frame(minWidth: 52, minHeight: 44)
+                .accessibilityIdentifier("calendarTodayButton")
+            Button {
+                selection = calendar.date(byAdding: .month, value: -1, to: month.interval.start) ?? selection
+            } label: {
+                Image(systemName: "chevron.backward").frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+            }
+            .accessibilityLabel("Previous month")
+            .accessibilityIdentifier("previousMonthButton")
+            Button { selection = month.interval.end } label: {
+                Image(systemName: "chevron.forward").frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+            }
+            .accessibilityLabel("Next month")
+            .accessibilityIdentifier("nextMonthButton")
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func day(_ date: Date, posts: [PublicationRow], height: CGFloat, inMonth: Bool) -> some View {
+        let today = calendar.isDateInToday(date)
+        let number = calendar.component(.day, from: date)
+        let platforms = PostsMonth.platforms(in: posts)
+        let capacity = max(2, Int((height - 32) / 21))
+        let visible = posts.count > capacity ? capacity - 1 : capacity
+        return Button {
+            selection = date
+            showingDay = true
+        } label: {
+            VStack(spacing: 2) {
+                Text("\(number)")
+                    .font(.subheadline.weight(today ? .bold : .medium))
+                    .foregroundStyle(today ? .white : inMonth ? Post0Design.ink : Post0Design.muted)
+                    .frame(width: 25, height: 25)
+                    .background(today ? Post0Design.ink : Color.clear, in: Circle())
+                ForEach(posts.prefix(visible)) { post in
+                    HStack(spacing: 2) {
+                        PostThumbnail(row: post, compact: true)
+                        Text(post.publishTime, format: .verbatim(
+                            "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+                            timeZone: calendar.timeZone, calendar: calendar
+                        ))
+                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .padding(.horizontal, 1)
+                    .frame(maxWidth: .infinity, minHeight: 19)
+                    .background(post.channel.platform.dotColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+                }
+                if posts.count > visible {
+                    Text("+\(posts.count - visible)")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 1)
+            .padding(.top, 3)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
+            .background(inMonth ? Post0Design.card : Post0Design.canvas)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).day().month(.wide)))
+        .accessibilityValue(([posts.count == 1 ? "1 post" : "\(posts.count) posts"] + platforms.map(\.title)).joined(separator: ", "))
+        .accessibilityHint("View posts for this day")
+        .accessibilityIdentifier(inMonth ? "calendarDay.\(number)" : "calendarAdjacent.\(number)")
+    }
+}

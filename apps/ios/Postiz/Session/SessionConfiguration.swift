@@ -7,6 +7,7 @@ enum SessionError: Error, Equatable {
     case authenticationRequired
     case staleSession
     case serverUnavailable
+    case channelAccessDenied
 }
 
 struct SessionConfiguration: Equatable {
@@ -63,6 +64,12 @@ struct SessionConfiguration: Equatable {
         return basePath.isEmpty || url.path == "/" + basePath || url.path.hasPrefix("/" + basePath + "/")
     }
 
+    func completesConnection(_ url: URL, for provider: Provider) -> Bool {
+        guard acceptsCallback(url), url.host == "integrations",
+              let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return false }
+        return query.filter { $0.name == "added" }.map(\.value) == [provider.integrationIdentifier]
+    }
+
     func acceptsCallback(_ url: URL) -> Bool {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.scheme == callbackScheme,
@@ -77,6 +84,7 @@ struct SessionConfiguration: Equatable {
     func owns(_ cookie: HTTPCookie) -> Bool {
         [frontendBaseURL, apiBaseURL].contains { url in
             guard let host = url.host else { return false }
+            if host == "dev.post0.ai" && cookie.domain.lowercased() == ".post0.ai" { return false }
             return CookiePolicy.domainMatches(cookie.domain, host: host)
         }
     }

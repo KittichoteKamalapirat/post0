@@ -430,6 +430,8 @@ model Post {
   approvedSubmitForOrder     APPROVED_SUBMIT_FOR_ORDER @default(NO)
   creationMethod             CreationMethod            @default(UNKNOWN)
   post0BatchId               String?
+  /// Drafts shared across destinations keep separate web thread groups.
+  draftId                    String?
   lastMessageId              String?
   intervalInDays             Int?
   error                      String?
@@ -460,6 +462,7 @@ model Post {
   @@index([approvedSubmitForOrder])
   @@index([creationMethod])
   @@index([post0BatchId])
+  @@index([organizationId, draftId])
   @@index([lastMessageId])
   @@index([createdAt])
   @@index([updatedAt])

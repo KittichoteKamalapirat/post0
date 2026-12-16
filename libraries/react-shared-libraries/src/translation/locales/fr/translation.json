@@ -209,7 +209,7 @@
   "allow_user_to": "Autoriser l'utilisateur à :",
   "your_video_will_be_labeled_promotional": "Votre vidéo sera étiquetée « Contenu promotionnel ».",
   "this_cannot_be_changed_once_posted": "Ceci ne pourra plus être modifié une fois votre vidéo publiée.",
-  "turn_on_to_disclose_video_promotes": "Activez pour indiquer que cette vidéo fait la promotion de biens ou services en échange d'une contrepartie. Votre vidéo peut faire la promotion de vous-même, d'un tiers, ou des deux.",
+  "turn_on_to_disclose_video_promotes": "Activez cette option si votre contenu fait la promotion de vous-même, de votre entreprise, d’une marque, d’un produit ou d’un service. Choisissez Votre marque, Contenu de marque ou les deux ci-dessous.",
   "you_are_promoting_yourself": "Vous faites la promotion de vous-même ou de votre propre marque.",
   "this_video_will_be_classified_brand_organic": "Cette vidéo sera classée comme contenu de marque organique.",
   "you_are_promoting_another_brand": "Vous faites la promotion d'une autre marque ou d'un tiers.",

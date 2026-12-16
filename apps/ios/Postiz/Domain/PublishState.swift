@@ -161,3 +161,13 @@ private extension DestinationState {
         }
     }
 }
+
+extension PublishState {
+    var retryableAccounts: Set<AccountID> {
+        Set(destinations.compactMap { id, state in
+            guard case .failed(_, _, let recovery) = state,
+                  recovery == .editDraft || recovery == .retrySafe else { return nil }
+            return id
+        })
+    }
+}

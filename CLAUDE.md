@@ -1,3 +1,5 @@
+Always use poteto-mode for every task in this repository: load the `use-poteto-mode` skill before starting the task.
+
 This project is Postiz, a tool to schedule social media and chat posts to 28+ channels.
 You can add posts to the calendar, they will be added into a workflow and posted at the right time.
 You can find things like:

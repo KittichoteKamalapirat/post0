@@ -1,10 +1,14 @@
 import Foundation
 
 enum ComposerValidationIssue: Error, Equatable {
-    case videoRequired
+    case mediaRequired
+    case photoOnYouTube
+    case instagramPhotoRatio(slide: Int)
+    case tooManyPhotos(provider: Provider, maximum: Int)
     case textRequired
     case destinationsRequired
     case unavailableDestination
+    case duplicatePlatform
     case youtubeTitleInvalid
     case postTextTooLong(provider: Provider, maximum: Int)
     case videoTooLong(provider: Provider, maximumSeconds: Int)
@@ -13,14 +17,22 @@ enum ComposerValidationIssue: Error, Equatable {
 
     var message: String {
         switch self {
-        case .videoRequired:
-            "Choose a video."
+        case .mediaRequired:
+            "Choose a video or up to \(LocalMedia.maxPhotos) photos."
+        case .instagramPhotoRatio(let slide):
+            "Instagram needs a different crop for photo \(slide). Use a ratio between 4:5 and 1.91:1 or remove this photo."
+        case .photoOnYouTube:
+            "YouTube requires a video. Deselect YouTube to share photos."
+        case .tooManyPhotos(let provider, let maximum):
+            "\(provider.displayName) allows up to \(maximum) photos per post."
         case .textRequired:
             "Add text for your post."
         case .destinationsRequired:
             "Choose at least one connected account."
         case .unavailableDestination:
             "Reconnect unavailable accounts before publishing."
+        case .duplicatePlatform:
+            "Select one account per platform."
         case .youtubeTitleInvalid:
             "The first nonempty line must be a YouTube title of 2 to 100 characters."
         case .postTextTooLong(let provider, let maximum):
@@ -35,7 +47,7 @@ enum ComposerValidationIssue: Error, Equatable {
     }
 }
 
-struct ComposerFormState: Equatable {
+struct ComposerFormState: Equatable, Codable {
     var text = ""
     var selectedAccountIDs: Set<AccountID> = []
     var tiktokPrivacy: TikTokPrivacy = .selfOnly
@@ -77,14 +89,30 @@ struct ComposerFormState: Equatable {
         selectedAccounts(from: accounts).contains { $0.provider == provider }
     }
 
+    static func mediaIssue(_ media: LocalMedia, for provider: Provider) -> ComposerValidationIssue? {
+        if provider == .instagram, let slide = media.invalidInstagramSlide {
+            return .instagramPhotoRatio(slide: slide)
+        }
+        if media.photoCount > provider.maximumPhotoCount {
+            return provider == .youtube ? .photoOnYouTube : .tooManyPhotos(provider: provider, maximum: provider.maximumPhotoCount)
+        }
+        if let limit = provider.maximumVideoSeconds, media.durationSeconds > Double(limit) {
+            return .videoTooLong(provider: provider, maximumSeconds: limit)
+        }
+        return nil
+    }
+
     func validationIssue(video: LocalVideo?, accounts: [ConnectedAccount]) -> ComposerValidationIssue? {
-        guard let video else { return .videoRequired }
+        guard let video else { return .mediaRequired }
         guard let postText = try? PostText(text) else { return .textRequired }
         let selected = selectedAccounts(from: accounts)
         guard !selected.isEmpty else { return .destinationsRequired }
-        guard selected.allSatisfy({ $0.availability == .ready }) else { return .unavailableDestination }
+        guard selected.count == selectedAccountIDs.count,
+              selected.allSatisfy({ $0.availability == .ready }) else { return .unavailableDestination }
+        guard Set(selected.map(\.provider)).count == selected.count else { return .duplicatePlatform }
 
         for provider in Provider.allCases where selected.contains(where: { $0.provider == provider }) {
+            if let issue = Self.mediaIssue(video, for: provider) { return issue }
             do {
                 try postText.validate(for: provider)
             } catch DomainError.postTextTooLong(let provider, let maximum) {
@@ -92,9 +120,6 @@ struct ComposerFormState: Equatable {
             } catch {
                 return .textRequired
             }
-        }
-        if selected.contains(where: { $0.provider == .instagram }), video.durationSeconds > 180 {
-            return .videoTooLong(provider: .instagram, maximumSeconds: 180)
         }
 
         if selected.contains(where: { $0.provider == .youtube }),
@@ -116,10 +141,10 @@ struct ComposerFormState: Equatable {
         if let issue = validationIssue(video: video, accounts: accounts) {
             throw issue
         }
-        guard let video else { throw ComposerValidationIssue.videoRequired }
+        guard let video else { throw ComposerValidationIssue.mediaRequired }
         let postText = try PostText(text)
         let destinations = try selectedAccounts(from: accounts).map { account in
-            try Destination(account: account, configuration: configuration(for: account.provider))
+            try Destination(account: account, configuration: configuration(for: account.provider, isPhoto: video.isPhoto))
         }
         return try DraftPost(video: video, text: postText, destinations: destinations)
     }
@@ -128,20 +153,23 @@ struct ComposerFormState: Equatable {
         accounts.filter { selectedAccountIDs.contains($0.id) }
     }
 
-    private func configuration(for provider: Provider) -> ProviderConfiguration {
+    private func configuration(for provider: Provider, isPhoto: Bool) -> ProviderConfiguration {
         switch provider {
-        case .instagram:
-            .instagram
+        case .instagram: .instagram
+        case .facebook: .facebook
+        case .threads: .threads
+        case .linkedin: .linkedin
+        case .x: .x
         case .tiktok:
             .tiktok(.init(
                 privacy: tiktokPrivacy,
                 allowComments: tiktokAllowComments,
-                allowDuet: tiktokAllowDuet,
-                allowStitch: tiktokAllowStitch,
+                allowDuet: !isPhoto && tiktokAllowDuet,
+                allowStitch: !isPhoto && tiktokAllowStitch,
                 brandedContent: tiktokBrandedContent,
                 yourBrand: tiktokYourBrand,
                 discloseCommercialContent: tiktokDiscloseCommercialContent,
-                aiGenerated: tiktokAIGenerated
+                aiGenerated: !isPhoto && tiktokAIGenerated
             ))
         case .youtube:
             .youtube(.init(visibility: youtubeVisibility, madeForKids: youtubeMadeForKids))

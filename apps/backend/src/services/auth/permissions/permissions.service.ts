@@ -1,6 +1,8 @@
+import { hasUnlimitedChannels } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 import { Ability, AbilityBuilder, AbilityClass } from '@casl/ability';
 import { Injectable } from '@nestjs/common';
 import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
+import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
@@ -14,6 +16,7 @@ export type AppAbility = Ability<[AuthorizationActions, Sections]>;
 @Injectable()
 export class PermissionsService {
   constructor(
+    private readonly post0Access: Post0AccessService,
     private _subscriptionService: SubscriptionService,
     private _postsService: PostsService,
     private _integrationService: IntegrationService,
@@ -26,7 +29,9 @@ export class PermissionsService {
 
     const tier =
       subscription?.subscriptionTier ||
-      (!process.env.STRIPE_PUBLISHABLE_KEY ? 'PRO' : 'FREE');
+      (!process.env.STRIPE_PUBLISHABLE_KEY ||
+        (this.post0Access.enabled() && await this.post0Access.hasApplePro(orgId))
+        ? 'PRO' : 'FREE');
 
     const { channel, ...all } = pricing[tier];
     return {
@@ -70,6 +75,11 @@ export class PermissionsService {
     for (const [action, section] of requestedPermission) {
       // check for the amount of channels
       if (section === Sections.CHANNEL) {
+        if (hasUnlimitedChannels(isPost0Guest)) {
+          can(action, section);
+          continue;
+        }
+
         // Refreshing an existing channel doesn't add a new one, so skip the limit check
         // but only if the channel actually belongs to this org
         if (refreshChannelId) {
@@ -87,11 +97,6 @@ export class PermissionsService {
         const totalChannels = (
           await this._integrationService.getIntegrationsList(orgId)
         ).filter((f) => !f.refreshNeeded).length;
-
-        if (isPost0Guest) {
-          if (totalChannels < 3) can(action, section);
-          continue;
-        }
 
         if (
           (options.channel && options.channel > totalChannels) ||

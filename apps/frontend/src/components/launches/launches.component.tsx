@@ -27,6 +27,7 @@ import { useIntegrationList } from '@gitroom/frontend/components/launches/helper
 import useCookie from 'react-use-cookie';
 import { Onboarding } from '@gitroom/frontend/components/onboarding/onboarding';
 import { Hairline } from '@gitroom/frontend/components/design/primitives';
+import { TikTokProfilePopover } from './tiktok-profile-popover';
 
 export const SVGLine = () => {
   return (
@@ -318,7 +319,7 @@ export const MenuComponent: FC<
         // @ts-ignore
         ref={drag}
         {...(integration.disabled &&
-        totalNonDisabledChannels === user?.totalChannels
+        !user?.unlimitedChannels && totalNonDisabledChannels === user?.totalChannels
           ? {
               'data-tooltip-id': 'tooltip',
               'data-tooltip-content': t(
@@ -342,6 +343,14 @@ export const MenuComponent: FC<
           </div>
         )}
       </div>
+      {integration.identifier === 'tiktok' && !integration.refreshNeeded && (
+        <TikTokProfilePopover
+          id={integration.id}
+          name={integration.name}
+          picture={integration.picture || '/no-picture.jpg'}
+          username={integration.display}
+        />
+      )}
       <Menu
         canChangeProfilePicture={integration.changeProfilePicture}
         canChangeNickName={integration.changeNickName}
@@ -350,7 +359,7 @@ export const MenuComponent: FC<
         onChange={update}
         id={integration.id}
         canEnable={
-          user?.totalChannels! > totalNonDisabledChannels &&
+          (user?.unlimitedChannels || (user?.totalChannels || 0) > totalNonDisabledChannels) &&
           integration.disabled
         }
         canDisable={!integration.disabled}

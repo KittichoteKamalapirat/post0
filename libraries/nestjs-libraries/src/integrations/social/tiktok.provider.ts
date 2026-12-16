@@ -9,6 +9,7 @@ import dayjs from 'dayjs';
 import {
   BadBody,
   NotEnoughScopes,
+  RefreshToken,
   SocialAbstract,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
@@ -387,9 +388,39 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
+  async profileDetails(accessToken: string) {
+    const response = await (
+      await this.fetch(
+        'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url,username,bio_description,profile_deep_link,is_verified',
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+        'tiktok-profile'
+      )
+    ).json();
+
+    if (response.error?.code === 'access_token_invalid') {
+      throw new RefreshToken('tiktok-profile', JSON.stringify(response), '{}');
+    }
+    if (response.error?.code !== 'ok' || !response.data?.user) {
+      throw new Error('TikTok profile information is unavailable');
+    }
+
+    const user = response.data.user;
+    return {
+      openId: user.open_id as string,
+      name: user.display_name as string,
+      avatarUrl: user.avatar_url as string | undefined,
+      username: user.username as string | undefined,
+      bio: user.bio_description as string | undefined,
+      profileUrl: user.profile_deep_link as string | undefined,
+      verified: user.is_verified as boolean | undefined,
+    };
+  }
+
   async creatorInfo(accessToken: string) {
     const response = await (
-      await fetch(
+      await this.fetch(
         'https://open.tiktokapis.com/v2/post/publish/creator_info/query/',
         {
           method: 'POST',
@@ -397,16 +428,29 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
             'Content-Type': 'application/json; charset=UTF-8',
             Authorization: `Bearer ${accessToken}`,
           },
-        }
+        },
+        'tiktok-creator-info'
       )
     ).json();
 
     if (response?.error?.code && response.error.code !== 'ok') {
+      const body = JSON.stringify(response);
+      const handled = this.handleErrors(body);
+      if (handled?.type === 'refresh-token') {
+        throw new RefreshToken(
+          'tiktok-creator-info',
+          body,
+          body,
+          handled.value
+        );
+      }
       throw new BadBody(
         'tiktok-creator-info',
-        JSON.stringify(response),
-        Buffer.from(JSON.stringify(response)),
-        response.error.message || 'Unable to load TikTok creator information'
+        body,
+        body,
+        handled?.value ||
+          response.error.message ||
+          'Unable to load TikTok creator information'
       );
     }
 

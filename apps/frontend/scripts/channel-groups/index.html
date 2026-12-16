@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Channel groups · Post0 prototype</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      --ink: #242b2e;
+      --paper: #fbf9f5;
+      --line: #e6e3dd;
+      --soft: #f1eee8;
+      background: #e7e6e2;
+      color: var(--ink);
+      margin: 0;
+      font: 14px -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    }
+    button,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      border: 0;
+      background: none;
+      border-radius: 10px;
+      cursor: pointer;
+      padding: 9px;
+      font-weight: 550;
+    }
+    button:hover,
+    .active,
+    .over {
+      background: var(--soft);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    .primary,
+    .primary:hover,
+    nav .active,
+    .chosen,
+    .chosen:hover {
+      background: var(--ink);
+      color: white;
+    }
+    nav,
+    header,
+    .row,
+    footer,
+    .flex,
+    .bar,
+    .pill,
+    .brand,
+    .person,
+    .logos {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    nav {
+      height: 54px;
+      background: white;
+      border-bottom: 1px solid var(--line);
+      justify-content: center;
+      gap: 2px;
+      font-size: 13px;
+    }
+    nav button {
+      padding: 8px 14px;
+    }
+    nav small {
+      position: absolute;
+      left: 20px;
+    }
+    small,
+    .sub {
+      color: #6b6f70;
+      font-weight: 450;
+    }
+    .grow {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+    }
+    .cut {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #app:not(.phone) aside {
+      flex-shrink: 0;
+    }
+    #app:not(.phone) .calendar {
+      min-width: 700px;
+    }
+    #app {
+      position: relative;
+      display: flex;
+      height: calc(100dvh - 54px);
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .phone {
+      max-width: 404px;
+      margin: 16px auto;
+      height: min(844px, 100dvh - 86px) !important;
+      border-radius: 26px;
+      box-shadow: 0 8px 28px #242b2e16;
+    }
+    .ios {
+      outline: 6px solid #272928;
+      border-radius: 40px;
+      padding: 12px 0 18px;
+    }
+    .ios:after {
+      content: '';
+      position: absolute;
+      bottom: 6px;
+      left: 34%;
+      width: 32%;
+      height: 5px;
+      background: black;
+      border-radius: 10px;
+      z-index: 5;
+    }
+    aside {
+      width: 290px;
+      padding: 22px 16px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .brand {
+      font-size: 20px;
+      letter-spacing: -0.7px;
+      padding-left: 6px;
+    }
+    .brand img {
+      width: 36px;
+    }
+    .primary,
+    .pill {
+      border-radius: 30px;
+      padding: 13px 19px;
+    }
+    .pill {
+      border: 1px solid var(--line);
+      background: white;
+      padding: 9px 15px;
+    }
+    .bar {
+      justify-content: space-between;
+      margin: 10px 0 5px;
+    }
+    .label {
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      font-weight: 700;
+      color: #656a6c;
+      text-transform: uppercase;
+    }
+    .row {
+      gap: 0;
+      border-radius: 12px;
+      margin: 3px 0;
+    }
+    .row:hover {
+      background: #f5f3ee;
+    }
+    .row.active {
+      background: #ebe8e1;
+    }
+    .row button:hover {
+      background: #00000008;
+    }
+    .person {
+      padding: 9px 2px;
+      gap: 10px;
+    }
+    .avatar {
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #e4e0d9;
+      color: white;
+      font-size: 13px;
+      font-weight: 700;
+      position: relative;
+    }
+    .logos {
+      gap: 10px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .logos .logo {
+      width: 24px;
+      height: 24px;
+    }
+    .logo {
+      border-radius: 22%;
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+      vertical-align: middle;
+    }
+    .arrow {
+      font-size: 19px;
+      font-weight: 400;
+      color: #707473;
+      width: 28px;
+    }
+    .child {
+      margin-left: 14px;
+      border-left: 1px solid var(--line);
+      padding-left: 6px;
+    }
+    .account {
+      width: 100%;
+      gap: 12px;
+      padding: 10px 8px;
+    }
+    .account .avatar {
+      width: 40px;
+      height: 40px;
+      object-fit: cover;
+    }
+    .account .logo {
+      width: 28px;
+      height: 28px;
+    }
+    .account small {
+      margin-top: 3px;
+      font-size: 12px;
+    }
+    .warn {
+      color: #bb422c;
+      font-size: 12px;
+    }
+    .all {
+      width: 100%;
+      padding: 12px;
+    }
+    .count {
+      margin-left: auto;
+      color: #707473;
+      font-size: 12px;
+    }
+    .foot {
+      margin-top: auto;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+    main {
+      flex: 1;
+      min-width: 0;
+      overflow: auto;
+      padding: 24px 24px 24px 6px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 28px;
+      letter-spacing: -1px;
+    }
+    header {
+      margin: 4px 0 22px;
+    }
+    .calendar {
+      background: white;
+      border-radius: 20px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      min-height: 80%;
+    }
+    .calendar .bar {
+      margin: 0 0 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    .weekday {
+      text-align: center;
+      padding: 10px 0;
+      font-size: 11px;
+      color: #707473;
+      font-weight: 600;
+    }
+    .day {
+      border-radius: 0;
+      border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line);
+      padding: 5px;
+      min-height: max(94px, calc((100dvh - 245px) / 6));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .day:nth-child(7n) {
+      border-right: 1px solid var(--line);
+    }
+    .other {
+      opacity: 0.42;
+    }
+    .date {
+      border-radius: 50%;
+      width: 25px;
+      line-height: 25px;
+    }
+    .event {
+      display: block;
+      width: 100%;
+      font-size: 12px;
+      text-align: left;
+      border-radius: 7px;
+      background: var(--tint);
+      padding: 7px;
+      line-height: 1.6;
+    }
+    .event small {
+      display: block;
+      color: #454e51;
+    }
+    .event .logo {
+      width: 13px;
+      height: 13px;
+      margin-right: 3px;
+    }
+    .agenda {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .agenda small {
+      display: block;
+      margin-top: 4px;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: #17202449;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 3;
+    }
+    .panel {
+      background: white;
+      width: min(540px, 96%);
+      max-height: 95%;
+      overflow: auto;
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 14px 60px #0002;
+    }
+    .panel h2 {
+      font-size: 21px;
+    }
+    .panel .bar {
+      margin: 0 0 16px;
+    }
+    .panel .row {
+      padding: 8px;
+      gap: 10px;
+    }
+    .panel label.row {
+      cursor: pointer;
+    }
+    .panel label:hover {
+      background: var(--paper);
+    }
+    .panel .logo {
+      width: 21px;
+      height: 21px;
+    }
+    input,
+    textarea {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #d8d5ce;
+      width: 100%;
+      margin: 8px 0 14px;
+    }
+    input[type='checkbox'] {
+      accent-color: var(--ink);
+      width: 19px;
+      height: 19px;
+      margin: 0;
+      flex-shrink: 0;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0;
+    }
+    .chips button {
+      border: 1px solid var(--line);
+      font-size: 13px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: 32dvh;
+    }
+    .panel footer {
+      justify-content: space-between;
+      margin-top: 15px;
+      position: sticky;
+      bottom: -22px;
+      background: white;
+      padding: 12px 0;
+    }
+    .danger {
+      color: #b53628;
+    }
+    .phone main {
+      padding: 14px;
+    }
+    .phone header {
+      margin: 0 0 12px;
+    }
+    .phone h1 {
+      font-size: 21px;
+    }
+    .phone .calendar {
+      min-height: 0;
+      padding: 8px;
+      border-radius: 16px;
+    }
+    .phone .day {
+      padding: 2px;
+      align-items: center;
+      min-height: 52px;
+      border-left: 0;
+      border-right: 0;
+    }
+    .phone .event {
+      font-size: 10px;
+      padding: 2px 0;
+      text-align: center;
+    }
+    .phone .panel {
+      width: 100%;
+      border-radius: 22px 22px 0 0;
+      max-height: 96%;
+      padding: 18px 18px 26px;
+    }
+    .phone .overlay {
+      align-items: flex-end;
+    }
+    .phone .drawer {
+      max-height: 100%;
+      height: 100%;
+      width: 91%;
+      margin-right: auto;
+      border-radius: 0 18px 18px 0;
+      background: var(--paper);
+    }
+    .ios .drawer {
+      height: auto;
+      max-height: 90%;
+      width: 100%;
+      border-radius: 24px 24px 0 0;
+    }
+    .ios .drawer:before {
+      content: '';
+      display: block;
+      width: 38px;
+      height: 5px;
+      background: #ccc;
+      margin: 0 auto 12px;
+      border-radius: 8px;
+    }
+    .phone button {
+      min-height: 42px;
+    }
+    .phone .primary {
+      padding: 12px 16px;
+    }
+    .phone .scroll {
+      max-height: 28dvh;
+    }
+    .phone .pill {
+      max-width: 62%;
+    }
+    .phone .row .person {
+      padding: 10px 4px;
+    }
+    .phone .panel footer {
+      bottom: -18px;
+    }
+    .phone .bar {
+      gap: 4px;
+    }
+    .phone .agenda {
+      font-size: 13px;
+    }
+    .chips:empty {
+      display: none;
+    }
+    nav .scenario {
+      border: 1px solid var(--line);
+      margin-left: 8px;
+    }
+    @media (max-width: 980px) {
+      nav small {
+        display: none;
+      }
+    }
+    @media (max-width: 420px) {
+      nav {
+        font-size: 12px;
+      }
+      nav .scenario {
+        margin-left: 0;
+      }
+    }
+    @media (max-width: 800px) {
+      nav small {
+        display: none;
+      }
+      .phone {
+        margin: 0 auto;
+        border-radius: 0;
+        outline: none;
+        height: calc(100dvh - 54px) !important;
+      }
+      nav button {
+        padding: 8px;
+      }
+    }
+  </style>
+  <nav><small>Post0 &nbsp; / &nbsp; Channel groups prototype</small></nav>
+  <div id="app"></div>
+  <script>
+    const app = document.querySelector('#app'),
+      nav = document.querySelector('nav');
+    const channels = [
+      ['Instagram', 'kodokutennis'],
+      ['TikTok', 'kodoku.tennis'],
+      ['YouTube', 'kodokutennis'],
+      ['Instagram', 'coachandy.app'],
+      ['TikTok', 'coach.andy.tennis'],
+      ['YouTube', 'coachandy'],
+      ['Pinterest', '0349a2hn6st5pc'],
+      ['TikTok', 'piiman.app'],
+      ['TikTok', 'kittishanecool'],
+      ['YouTube', 'Maji Umai', true],
+    ];
+    const seed = {
+      groups: [
+        { id: 'k', name: 'Kodoku Tennis', ids: [0, 1, 2] },
+        { id: 'a', name: 'Coach Andy', ids: [3, 4, 5] },
+        { id: 'p', name: 'Piiman', ids: [6, 7] },
+      ],
+      expanded: ['k'],
+      drafts: [],
+    };
+    const key = 'post0.groups.preview.v1';
+    let emptyPreview = location.search === '?groups=none';
+    const emptyState = () => ({ groups: [], expanded: [], drafts: [] });
+    const loadDemo = () =>
+      emptyPreview
+        ? emptyState()
+        : JSON.parse(localStorage.getItem(key)) || structuredClone(seed);
+    let state = loadDemo();
+    let mode = innerWidth < 820 ? 'Mobile web' : 'Desktop web',
+      filter = 'all',
+      month = 11,
+      day = 15,
+      list = false,
+      drag = null;
+    const colors = ['#49775a', '#416bb9', '#967032', '#9b584a'],
+      tints = ['#e6f1e6', '#e3eefa', '#fff1d4', '#f6e7e2'];
+    const posts = [
+      [2, 0, 'Serve toss basics'],
+      [4, 6, 'Chili ingredients'],
+      [6, 3, 'Footwork drills'],
+      [8, 0, 'Forehand timing'],
+      [10, 3, 'The split step'],
+      [12, 8, 'Weekend practice'],
+      [14, 6, 'Beef chili'],
+      [15, 0, 'Find your contact point'],
+      [15, 3, 'Serve warm-up'],
+      [17, 3, 'Return of serve'],
+      [18, 0, 'Backhand drills'],
+      [20, 6, 'Dinner in 20 minutes'],
+      [22, 0, 'Match highlights'],
+      [23, 3, 'Improve your volley'],
+      [27, 8, 'Sunday recap'],
+      [29, 0, 'Year in review'],
+    ].map(([d, i, title]) => ({
+      month: 11,
+      d,
+      title,
+      ids:
+        i === 8
+          ? [8]
+          : channels.slice(i, i + (i === 6 ? 2 : 3)).map((_, j) => i + j),
+      time: i === 0 ? '09:00' : '18:30',
+    }));
+    const esc = (s) =>
+      String(s)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    const phone = () => mode !== 'Desktop web';
+    const group = (id) => state.groups.find((g) => g.id === id);
+    const title = (i) => (i === 9 ? 'Maji Umai' : '@' + channels[i][1]);
+    const logo = (i) => {
+      const platform = channels[i][0];
+      const src =
+        platform === 'TikTok'
+          ? './tiktok.svg'
+          : platform === 'Pinterest'
+          ? '../../public/icons/platforms/pinterest.png'
+          : '../../public/post0/social/' + platform.toLowerCase() + '.svg';
+      return `<img class="logo" alt="${platform}" src="${src}">`;
+    };
+    const avatar = (name, i) =>
+      '<span class="avatar" style="background:' +
+      colors[Math.floor(i / 3) + (i === 8 ? 1 : 0)] +
+      '">' +
+      esc(
+        name
+          .split(/\s+/)
+          .map((w) => w[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase()
+      ) +
+      '</span>';
+    const selected = () =>
+      group(filter)?.ids ?? (filter === 'all' ? [] : [Number(filter)]);
+    const label = () =>
+      group(filter)?.name ??
+      (filter === 'all' ? 'All channels' : title(+filter));
+    function save() {
+      if (!emptyPreview) localStorage.setItem(key, JSON.stringify(state));
+    }
+    const profiles = [
+      ...Array(3).fill(['Kodoku Tennis', 'ali.jpg']),
+      ...Array(3).fill(['Coach Andy | Tennis', 'andy.jpeg']),
+      ['Piiman', 'henry.jpg'],
+      ['Not Sanji', 'henry.jpg'],
+      ['kittishane', 'george.jpg'],
+      ['Maji Umai', 'josh.jpg'],
+    ];
+    function account(i) {
+      const [name, photo] = profiles[i];
+      const handle = i === 9 ? 'majiumai' : channels[i][1];
+      return `<button draggable="true" data-channel="${i}" class="account flex ${
+        filter === String(i) ? 'active' : ''
+      }" onclick="choose('${i}')">
+        <img class="avatar" alt="" src="../../public/auth/avatars/${photo}">
+        <span class="grow"><span class="cut">${name}</span><small class="cut">@${handle}</small>
+        ${
+          channels[i][2] ? '<small class="warn cut">Reconnect</small>' : ''
+        }</span>
+        ${logo(i)}</button>`;
+    }
+    function sidebar() {
+      const free = channels
+        .map((_, i) => i)
+        .filter((i) => !state.groups.some((g) => g.ids.includes(i)));
+      return (
+        `<button class="flex all ${
+          filter === 'all' ? 'active' : ''
+        }" onclick="choose('all')">All channels<span class="count">10</span></button>
+ <div class="bar"><span class="label">${
+   state.groups.length ? 'Groups' : 'Channels'
+ }</span><button onclick="edit()">＋ ${
+          state.groups.length ? 'New group' : 'Create group'
+        }</button></div>` +
+        state.groups
+          .map(({ id, name, ids }) => {
+            const open = state.expanded.includes(id);
+            return `<section data-group="${id}"><div class="row ${
+              filter === id ? 'active' : ''
+            }">
+ <button class="arrow" aria-label="Toggle ${esc(
+   name
+ )}" aria-expanded="${open}" onclick="expandGroup('${id}')">${
+              open ? '⌄' : '›'
+            }</button>
+ <button class="person grow" onclick="choose('${id}')">${avatar(
+              name,
+              ids[0]
+            )}<span class="grow"><span class="cut">${esc(
+              name
+            )}</span><span class="logos">${ids.slice(0, 3).map(logo).join('')}${
+              ids.length > 3 ? '+' + (ids.length - 3) : ''
+            }${
+              ids.includes(9) ? '<span class="warn">!</span>' : ''
+            }</span></span></button>
+ <button aria-label="Edit ${esc(
+   name
+ )}" onclick="edit('${id}')">•••</button></div>
+ ${
+   open ? '<div class="child">' + ids.map(account).join('') + '</div>' : ''
+ }</section>`;
+          })
+          .join('') +
+        (free.length
+          ? (state.groups.length
+              ? '<div class="bar label">Ungrouped</div>'
+              : '') +
+            '<div>' +
+            free.map(account).join('') +
+            '</div>'
+          : '')
+      );
+    }
+    function choose(id) {
+      filter = id;
+      render();
+    }
+    function expandGroup(id) {
+      const a = state.expanded;
+      a.includes(id) ? a.splice(a.indexOf(id), 1) : a.push(id);
+      save();
+      render();
+      if (phone()) drawer();
+    }
+    function drawer() {
+      panel('Channels', sidebar(), 'drawer');
+    }
+    function panel(name, html, cls = '') {
+      document.querySelector('.overlay')?.remove();
+      app.insertAdjacentHTML(
+        'beforeend',
+        `<div class="overlay"><section role="dialog" aria-modal="true" aria-label="${esc(
+          name
+        )}" class="panel ${cls}"><div class="bar"><h2>${esc(
+          name
+        )}</h2><button aria-label="Close" onclick="render()">✕</button></div>${html}</section></div>`
+      );
+      document.querySelector('.overlay').onclick = (e) => {
+        if (e.target.classList.contains('overlay')) render();
+      };
+      document.querySelector('.panel button').focus();
+    }
+    function rows(ids, editing = false) {
+      return channels
+        .map(
+          ([platform, handle, offline], i) =>
+            `<label class="row">${logo(
+              i
+            )}<span class="grow">${platform}<br><small>${title(
+              i
+            )}</small></span>${
+              offline ? '<span class="warn">Reconnect</span>' : ''
+            }<input type="checkbox" value="${i}" ${
+              ids.includes(i) && (editing || !offline) ? 'checked' : ''
+            } ${offline && !editing ? 'disabled' : ''}></label>`
+        )
+        .join('');
+    }
+    const checked = () =>
+      Array.from(document.querySelectorAll('input:checked'), (el) => +el.value);
+    function edit(id) {
+      const g = group(id);
+      panel(
+        g ? 'Edit group' : 'New group',
+        `<form><label>Group name<input name="name" required maxlength="45" placeholder="e.g. Personal" value="${esc(
+          g?.name || ''
+        )}"></label><div class="scroll">${rows(
+          g?.ids || [],
+          true
+        )}</div><footer>${
+          g
+            ? '<button type="button" class="danger" id="remove">Delete group</button>'
+            : '<span></span>'
+        }<button class="primary">Save group</button></footer></form>`
+      );
+      const form = document.querySelector('form');
+      form.oninput = () =>
+        (form.querySelector('.primary').disabled =
+          !checked().length || !form.elements.name.value.trim());
+      form.oninput();
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const name = form.elements.name.value.trim(),
+          ids = checked();
+        if (g) Object.assign(g, { name, ids });
+        else state.groups.push({ name, ids, id: 'g' + Date.now() });
+        save();
+        render();
+        if (phone()) drawer();
+      };
+      if (g)
+        document.querySelector('#remove').onclick = () => {
+          if (confirm('Delete this group? All channels will stay connected.')) {
+            state.groups = state.groups.filter((x) => x !== g);
+            if (filter === id) filter = 'all';
+            save();
+            render();
+            if (phone()) drawer();
+          }
+        };
+    }
+
+    function compose() {
+      panel(
+        'New post',
+        `<span class="label">Post to</span><div class="chips">${state.groups
+          .map(
+            (g) =>
+              `<button data-pick="${g.id}">${esc(g.name)} · ${
+                g.ids.length
+              }</button>`
+          )
+          .join(
+            ''
+          )}</div><div class="bar"><b id="count"></b><button id="clear">Clear all</button></div><div class="scroll">${rows(
+          selected()
+        )}</div><textarea placeholder="Write a caption…" aria-label="Caption"></textarea><footer><small>Local draft · ${dateLabel(
+          day
+        )}</small><button class="primary" id="draft">Save draft</button></footer>`
+      );
+      const boxes = [...document.querySelectorAll('input')],
+        chips = [...document.querySelectorAll('[data-pick]')],
+        draft = document.querySelector('#draft'),
+        caption = document.querySelector('textarea');
+      function update() {
+        const ids = checked();
+        chips.forEach((b) => {
+          const members = group(b.dataset.pick).ids;
+          b.classList.toggle(
+            'chosen',
+            members.every((i) => ids.includes(i))
+          );
+        });
+        document.querySelector('#count').textContent = ids.length + ' selected';
+        draft.disabled = !ids.length || !caption.value.trim();
+      }
+      boxes.forEach((b) => (b.onchange = update));
+      caption.oninput = update;
+      chips.forEach(
+        (b) =>
+          (b.onclick = () => {
+            const ids = group(b.dataset.pick).ids,
+              add = !ids
+                .filter((i) => !channels[i][2])
+                .every((i) => checked().includes(i));
+            boxes.forEach((x) => {
+              if (ids.includes(+x.value) && !x.disabled) x.checked = add;
+            });
+            if (ids.includes(9)) boxes[9].scrollIntoView({ block: 'nearest' });
+            update();
+          })
+      );
+      document.querySelector('#clear').onclick = () => {
+        boxes.forEach((b) => (b.checked = false));
+        update();
+      };
+      draft.onclick = () => {
+        state.drafts.push({
+          month,
+          d: day,
+          title: caption.value.trim(),
+          ids: checked(),
+          time: 'Draft',
+        });
+        save();
+        filter = 'all';
+        list = true;
+        render();
+        document
+          .querySelector('.draftRow:last-of-type')
+          ?.scrollIntoView({ block: 'center' });
+      };
+      update();
+    }
+    const dateLabel = (d) =>
+      new Date(2026, month, d).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+    const events = () =>
+      [...posts, ...state.drafts]
+        .filter(
+          (p) =>
+            p.month === month &&
+            (filter === 'all' || p.ids.some((i) => selected().includes(i)))
+        )
+        .sort((a, b) => a.d - b.d);
+    function agenda(items) {
+      return (
+        items
+          .map(
+            (p) =>
+              `<div class="flex agenda ${
+                p.time === 'Draft' ? 'draftRow' : ''
+              }"><b>${dateLabel(
+                p.d
+              )}</b><span class="grow"><b class="cut">${esc(
+                p.title
+              )}</b><small>${p.time}</small></span>${p.ids
+                .map(logo)
+                .join('')}</div>`
+          )
+          .join('') ||
+        '<p class="sub" style="padding:20px 0">No posts here yet.</p>'
+      );
+    }
+    function grid() {
+      const offset = (new Date(2026, month, 1).getDay() + 6) % 7;
+      return (
+        '<div class="grid">' +
+        ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+          .map((s) => '<div class="weekday">' + s + '</div>')
+          .join('') +
+        Array.from({ length: 42 }, (_, i) => {
+          const d = i - offset + 1,
+            date = new Date(2026, month, d),
+            other = date.getDate() !== d;
+          const items = events().filter((p) => p.d === d);
+          return `<button class="day ${
+            other ? 'other' : ''
+          }" onclick="move(0,${d})"><span class="date ${
+            d === day ? 'chosen' : ''
+          }">${date.getDate()}</span>${items
+            .slice(0, phone() ? 1 : 2)
+            .map(
+              (p) =>
+                `<span class="event" style="--tint:${
+                  tints[Math.floor(p.ids[0] / 3)]
+                }">${
+                  phone()
+                    ? p.time
+                    : '<span class="cut">' +
+                      esc(p.title) +
+                      '</span><small>' +
+                      p.time +
+                      '</small>' +
+                      p.ids.map(logo).join('')
+                }</span>`
+            )
+            .join('')}${
+            items.length > (phone() ? 1 : 2)
+              ? '<small>+' + (items.length - (phone() ? 1 : 2)) + '</small>'
+              : ''
+          }</button>`;
+        }).join('') +
+        '</div>'
+      );
+    }
+    function move(delta, d = 1) {
+      const next = new Date(2026, month + delta, d);
+      month = (next.getFullYear() - 2026) * 12 + next.getMonth();
+      day = next.getDate();
+      render();
+    }
+    function render() {
+      nav.querySelectorAll('button').forEach((b) => b.remove());
+      for (const m of ['Desktop web', 'Mobile web', 'iOS']) {
+        const b = document.createElement('button');
+        b.textContent = m;
+        b.className = m === mode ? 'active' : '';
+        b.onclick = () => {
+          mode = m;
+          render();
+        };
+        nav.append(b);
+      }
+      const scenario = document.createElement('button');
+      scenario.className = 'scenario';
+      scenario.textContent = emptyPreview ? 'Exit preview' : 'No groups';
+      scenario.onclick = () => {
+        emptyPreview = !emptyPreview;
+        history.replaceState(
+          null,
+          '',
+          location.pathname + (emptyPreview ? '?groups=none' : '')
+        );
+        state = loadDemo();
+        choose('all');
+        if (phone()) drawer();
+      };
+      nav.append(scenario);
+      app.className = phone() ? 'phone' + (mode === 'iOS' ? ' ios' : '') : '';
+      const brand =
+        '<div class="brand"><img src="../../public/post0/logo.svg" alt="">Post0</div>';
+      app.innerHTML =
+        (phone()
+          ? ''
+          : `<aside>${brand}<button class="primary" onclick="compose()">＋ New post</button><div>${sidebar()}</div>${
+              state.groups.length
+                ? '<div class="foot"><small>Drag a channel to move it between groups.</small></div>'
+                : ''
+            }</aside>`) +
+        `<main><header>${
+          phone()
+            ? mode === 'iOS'
+              ? '<h1>Posts</h1>'
+              : brand
+            : '<h1 class="grow cut">' +
+              esc(filter === 'all' ? 'Calendar' : label()) +
+              '</h1>'
+        }<span style="margin-left:auto"></span><button class="${
+          !list ? 'active' : ''
+        }" onclick="list=false;render()">Calendar</button><button class="${
+          list ? 'active' : ''
+        }" onclick="list=true;render()">List</button></header>
+ ${
+   phone()
+     ? '<div class="bar"><button class="pill" onclick="drawer()"><span class="cut">' +
+       esc(label()) +
+       '</span>⌄</button><button class="primary" onclick="compose()">＋ New post</button></div>'
+     : ''
+ }
+ <section class="calendar"><div class="bar"><div class="flex"><button aria-label="Previous month" onclick="move(-1)">‹</button><b>${new Date(
+   2026,
+   month,
+   1
+ ).toLocaleDateString('en-US', {
+   month: 'long',
+   year: 'numeric',
+ })}</b><button aria-label="Next month" onclick="move(1)">›</button></div><button class="pill" onclick="month=11;move(0,15)">Today</button></div>
+ ${list ? agenda(events()) : grid()}</section>
+ ${
+   list
+     ? ''
+     : '<div class="bar"><b>' +
+       dateLabel(day) +
+       '</b><button onclick="compose()">＋ Add draft</button></div>' +
+       agenda(events().filter((p) => p.d === day))
+ }
+ <div class="bar"><small>${
+   emptyPreview
+     ? 'Temporary preview · Changes won’t be saved'
+     : 'Sample workspace · Local only'
+ }</small><button onclick="resetDemo()">Reset demo</button></div></main>`;
+    }
+    function resetDemo() {
+      if (confirm('Reset sample groups and remove local demo drafts?')) {
+        state = emptyPreview ? emptyState() : structuredClone(seed);
+        save();
+        filter = 'all';
+        list = false;
+        month = 11;
+        day = 15;
+        render();
+      }
+    }
+    app.ondragstart = (e) => {
+      const el = e.target.closest('[data-channel]');
+      if (!el) return;
+      drag = {
+        i: +el.dataset.channel,
+        from: el.closest('[data-group]')?.dataset.group,
+      };
+      e.dataTransfer.setData('text/plain', drag.i);
+    };
+    app.ondragover = (e) => {
+      const el = e.target.closest('[data-group]');
+      if (el && drag) {
+        e.preventDefault();
+        el.classList.add('over');
+      }
+    };
+    app.ondragleave = (e) =>
+      e.target.closest('[data-group]')?.classList.remove('over');
+    app.ondragend = () => {
+      drag = null;
+      document
+        .querySelectorAll('.over')
+        .forEach((el) => el.classList.remove('over'));
+    };
+    app.ondrop = (e) => {
+      const to = group(e.target.closest('[data-group]')?.dataset.group);
+      if (!drag || !to) return;
+      e.preventDefault();
+      const from = group(drag.from);
+      if (to === from || to.ids.includes(drag.i)) return;
+      if (from) {
+        if (from.ids.length === 1) {
+          alert('Use Edit group to delete this last channel’s group.');
+          return;
+        }
+        from.ids = from.ids.filter((i) => i !== drag.i);
+      }
+      to.ids.push(drag.i);
+      if (!state.expanded.includes(to.id)) state.expanded.push(to.id);
+      drag = null;
+      save();
+      render();
+    };
+    document.onkeydown = (e) => {
+      if (e.key === 'Escape' && document.querySelector('.overlay')) render();
+    };
+    render();
+  </script>
+</html>

@@ -5,11 +5,14 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { shots } from './shots.mjs';
+import { themeCss } from './themes.mjs';
 
 const base = 'http://localhost:4200';
 const [outArg, ...names] = process.argv.slice(2);
 const outDir = resolve(outArg || new URL('./out', import.meta.url).pathname);
 
+// THEME=<name> overlays a theme from themes.mjs on the running app.
+const theme = process.env.THEME;
 const hideDevChrome = 'nextjs-portal, [data-nextjs-toast] { display: none !important; }';
 
 // A step is a visible text or aria-label to click, { role, name } to click by
@@ -40,6 +43,15 @@ const capture = async (browser, shot) => {
   });
   if (shot.auth) {
     await context.addCookies([{ name: 'auth', value: 'fixture', url: base }]);
+  }
+  if (theme) {
+    await context.addInitScript((css) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = css;
+        document.head.append(style);
+      });
+    }, themeCss(theme).replace(':root {', ':root:root {').replace('\nbody {', '\nhtml body {'));
   }
   const page = await context.newPage();
   page.on('pageerror', (error) => console.log(shot.name, 'pageerror', error.message));

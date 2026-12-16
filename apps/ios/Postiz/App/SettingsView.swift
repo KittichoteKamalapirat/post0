@@ -1,133 +1,571 @@
 import SwiftUI
 
+struct SettingsProfile: Equatable {
+    struct Identity: Decodable, Equatable, Identifiable {
+        let id: String
+        let name: String?
+        var email: String?
+        var orgId: String?
+        var post0Guest: Bool?
+        var channelCount: Int?
+
+        var title: String {
+            let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? SettingsProfile.fallback.workspace : trimmed
+        }
+    }
+
+    let name: String
+    let workspace: String
+    var email: String?
+    var choices: [Identity] = []
+    var activeID: String?
+
+    static let preview = SettingsProfile(name: "Shane", workspace: "My workspace", email: "shane.creator@example.com", choices: [
+        Identity(id: "personal", name: "My workspace", channelCount: 3),
+        Identity(id: "company", name: "Shane Company (Dev)", channelCount: 7)
+    ], activeID: "personal")
+    static let fallback = SettingsProfile(name: "Your account", workspace: "Post0 workspace")
+
+    static func matching(ownerScope: String, person: Identity, organizations: [Identity]) throws -> SettingsProfile {
+        guard person.post0Guest != true,
+              let active = organizations.first(where: { "\(person.id)|\($0.id)" == ownerScope }),
+              person.orgId == nil || person.orgId == active.id else {
+            throw SessionError.staleSession
+        }
+        let name = person.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var profile = SettingsProfile(name: name.isEmpty ? fallback.name : name, workspace: active.title)
+        if let email = person.email?.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty {
+            profile.email = email
+        }
+        if organizations.count > 1 {
+            profile.choices = organizations
+            profile.activeID = active.id
+        }
+        return profile
+    }
+
+    @MainActor
+    static func load(session: PostizSession, ownerScope: String) async throws -> SettingsProfile {
+        func fetch<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
+            let request = URLRequest(url: session.configuration.apiURL(path: path),
+                                     cachePolicy: .reloadIgnoringLocalCacheData)
+            let (data, response) = try await session.send(request)
+            guard response.statusCode == 200 else { throw SessionError.invalidResponse }
+            return try JSONDecoder().decode(type, from: data)
+        }
+        let person = try await fetch("user/self", as: Identity.self)
+        let organizations = try await fetch("user/organizations", as: [Identity].self)
+        try Task.checkCancellation()
+        return try matching(ownerScope: ownerScope, person: person, organizations: organizations)
+    }
+}
+
 struct SettingsView: View {
+    private enum Action {
+        case replay
+        case connect(Provider)
+        case plans
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var isSigningOut = false
-    @State private var replayOnDismiss = false
+    @State private var confirmSignOut = false
+    @State private var nextAction: Action?
+    @State private var profile: SettingsProfile?
+    @State private var choosingChannel = false
+    @State private var pendingProvider: Provider?
+    @State private var choosingWorkspace = false
+    @State private var switching = false
+    @State private var profileFailed = false
+    @State private var profileRetry = 0
+    @State private var managing: Provider?
+    @State private var channelError = false
+    @State private var deletionInfo: PostizSession.DeletionInfo?
+    @State private var deleteFailed = false
+    @State private var deleting = false
+    @State private var switchFailed = false
 
-    let configuration: SessionConfiguration
+    let session: PostizSession
+    let fixture: Bool
+    let ownerScope: String?
     let isAuthenticated: Bool
     let onSignOut: @MainActor () async -> Void
     let onResetOnboarding: @MainActor () -> Void
+    let onSwitchWorkspace: @MainActor (String, String) async throws -> Void
+    let accounts: [ConnectedAccount]
+    let onPause: @MainActor (AccountID, Bool, String) async throws -> Void
+    let onConnect: @MainActor (Provider) -> Void
+    let onShowPro: @MainActor () -> Void
+    let plan: WorkspacePlan
 
-    private let version: String
-    private let build: String
-
-    init(
-        configuration: SessionConfiguration,
-        isAuthenticated: Bool,
-        bundle: Bundle = .main,
-        onSignOut: @escaping @MainActor () async -> Void,
-        onResetOnboarding: @escaping @MainActor () -> Void
-    ) {
-        self.configuration = configuration
-        self.isAuthenticated = isAuthenticated
-        self.onSignOut = onSignOut
-        self.onResetOnboarding = onResetOnboarding
-        version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unavailable"
-        build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unavailable"
-    }
+    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unavailable"
+    private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unavailable"
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Your Post0 workspace")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                        Text("Replay onboarding or find help and account details.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 16)
-                    .listRowBackground(Color.clear)
-                }
-
-                Section {
-                    Button {
-                        replayOnDismiss = true
-                        dismiss()
-                    } label: {
-                        Label("Replay onboarding", systemImage: "arrow.counterclockwise")
-                    }
-                    .accessibilityIdentifier("resetOnboardingButton")
-                } header: {
-                    Text("Onboarding")
-                } footer: {
-                    Text("Start again at the welcome screen to test the first post flow.")
-                }
-
-                Section("Help and legal") {
-                    Link(destination: AppConfiguration.supportURL) {
-                        Label("Contact support", systemImage: "envelope")
-                    }
-                    .accessibilityIdentifier("helpLink")
-
-                    Link(destination: configuration.privacyPolicyURL) {
-                        Label("Privacy policy", systemImage: "hand.raised")
-                    }
-                    .accessibilityIdentifier("privacyPolicyLink")
-
-                    Link(destination: configuration.termsOfServiceURL) {
-                        Label("Terms of service", systemImage: "doc.text")
-                    }
-                    .accessibilityIdentifier("termsOfServiceLink")
-                }
-
-                Section("About") {
-                    LabeledContent("Version", value: version)
-                    LabeledContent("Build", value: build)
-                }
-                .accessibilityIdentifier("appVersionSection")
-
-                if isAuthenticated {
-                    Section {
-                        Button(role: .destructive) {
-                            Task { await signOut() }
-                        } label: {
-                            if isSigningOut {
-                                HStack {
-                                    ProgressView()
-                                    Text("Signing out…")
-                                }
-                            } else {
-                                Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if isAuthenticated {
+                        if profileFailed {
+                            VStack(alignment: .leading) {
+                                Text("Couldn’t load your account").font(.headline)
+                                Button("Try again") { profileRetry += 1 }.frame(minHeight: 44)
                             }
+                        } else if fixture || profile != nil {
+                            profileHeader
+                        } else {
+                            ProgressView("Loading workspace")
                         }
-                        .disabled(isSigningOut)
-                        .accessibilityIdentifier("signOutButton")
-                    } footer: {
-                        Text("You can sign in again at any time.")
+                        if accounts.isEmpty, profile?.choices.isEmpty == false {
+                            Text("Missing channels? Tap the workspace name above to switch workspaces.")
+                                .font(.subheadline)
+                                .foregroundStyle(Post0Design.muted)
+                        }
+                        if fixture || profile != nil {
+                            subscription
+                            channels
+                        }
+                    } else {
+                        HStack(spacing: 12) {
+                            Post0Logo(size: 74)
+                            Text("Post0").font(.largeTitle.bold()).tracking(-1)
+                        }
                     }
+                    help
+                    if isAuthenticated {
+                        signOutButton
+                        deleteButton
+                    }
+                    Text("Post0 \(version) (\(build))")
+                        .font(.footnote)
+                        .foregroundStyle(Post0Design.muted)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("appVersionSection")
                 }
+                .frame(maxWidth: 520)
+                .padding(20)
+                .frame(maxWidth: .infinity)
             }
-            .scrollContentBackground(.hidden)
             .background(Post0Design.canvas.ignoresSafeArea())
-            .tint(Color.primary)
             .accessibilityIdentifier("settingsView")
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .disabled(isSigningOut)
                         .accessibilityIdentifier("settingsDoneButton")
                 }
             }
         }
-        .interactiveDismissDisabled(isSigningOut)
+        .tint(Post0Design.ink)
+        .foregroundStyle(Post0Design.ink)
+        .disabled(isSigningOut || switching || deleting)
+        .interactiveDismissDisabled(isSigningOut || switching || deleting)
+        .alert("Couldn’t load workspace", isPresented: $switchFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your connection and try again.")
+        }
+        .task(id: "\(ownerScope ?? ""):\(profileRetry)") {
+            profileFailed = false
+            profile = nil
+            guard isAuthenticated, !fixture else { return }
+            guard let ownerScope else { profileFailed = true; return }
+            do {
+                profile = try await SettingsProfile.load(session: session, ownerScope: ownerScope)
+            } catch {
+                if !Task.isCancelled { profileFailed = true }
+            }
+        }
         .onDisappear {
-            guard replayOnDismiss else { return }
-            replayOnDismiss = false
-            onResetOnboarding()
+            switch nextAction {
+            case .connect(let provider): onConnect(provider)
+            case .plans: onShowPro()
+            case .replay: onResetOnboarding()
+            case nil: break
+            }
+            nextAction = nil
         }
     }
 
-    @MainActor
-    private func signOut() async {
-        guard !isSigningOut else { return }
-        isSigningOut = true
-        await onSignOut()
+    private var profileHeader: some View {
+        let current = fixture ? SettingsProfile.preview : profile ?? .fallback
+        return VStack(alignment: .leading, spacing: 2) {
+            if current.choices.isEmpty {
+                Text(current.workspace)
+                    .font(.title.bold()).tracking(-0.8)
+                    .accessibilityIdentifier("settingsWorkspace")
+            } else {
+                Button { choosingWorkspace = true } label: {
+                    HStack(spacing: 8) {
+                        Text(current.workspace).font(.title.bold()).tracking(-0.8)
+                            .multilineTextAlignment(.leading)
+                        if switching { ProgressView() }
+                        else { Image(systemName: "chevron.down").font(.subheadline.bold()) }
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("settingsWorkspacePicker")
+                .accessibilityHint("Switch workspace")
+            }
+            if let email = current.email {
+                Text(verbatim: email)
+                    .font(.subheadline)
+                    .foregroundStyle(Post0Design.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .privacySensitive()
+                    .accessibilityIdentifier("settingsEmail")
+            }
+        }
+        .redacted(reason: !fixture && ownerScope != nil && profile == nil ? .placeholder : [])
+        .sheet(isPresented: $choosingWorkspace) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Switch workspace").font(.title2.bold()).padding(.bottom, 14)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(current.choices) { choice in
+                        let selected = choice.id == current.activeID
+                        Button {
+                            choosingWorkspace = false
+                            guard !selected, !switching, !fixture, let ownerScope else { return }
+                            switching = true
+                            Task {
+                                defer { switching = false }
+                                do {
+                                    try await onSwitchWorkspace(choice.id, ownerScope)
+                                    dismiss()
+                                } catch { switchFailed = true }
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(choice.title).font(.body.weight(.semibold))
+                                        .multilineTextAlignment(.leading)
+                                    if let count = choice.channelCount ?? (selected ? accounts.count : nil) {
+                                        Text(count == 1 ? "1 channel" : "\(count) channels")
+                                            .font(.subheadline).foregroundStyle(Post0Design.muted)
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "checkmark").opacity(selected ? 1 : 0)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 44)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("workspaceChoice." + choice.id)
+                        if choice.id != current.choices.last?.id { Divider() }
+                    }
+                }
+                .padding(.horizontal, 22).padding(.vertical, 28)
+            }
+            .tint(Post0Design.ink)
+            .presentationDragIndicator(.visible)
+            .presentationDetents([.height(min(440, 96 + CGFloat(current.choices.count) * 72)), .large])
+        }
+    }
+
+    @ViewBuilder private var subscription: some View {
+        if plan == .stripe {
+            subscriptionLabel
+        } else if plan == .apple {
+            Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
+                subscriptionLabel
+            }
+            .accessibilityIdentifier("settingsManageProButton")
+        } else {
+            Button { finish(.plans) } label: { subscriptionLabel }
+                .accessibilityIdentifier("settingsProButton")
+        }
+    }
+
+    private var planDetail: String {
+        switch plan {
+        case .apple: "Manage App Store subscription"
+        case .stripe: "Included with this workspace"
+        case .free: "View Pro plans or restore"
+        case .unavailable: "Check subscription status"
+        }
+    }
+
+    private struct VideoUsage: Decodable {
+        let orgId: String
+        let used: Int
+        let limit: Int
+        let resetsAt: String
+
+        var detail: String {
+            let date = try? Date(resetsAt, strategy: .iso8601.time(includingFractionalSeconds: true))
+            let reset = date.map { " · Resets " + $0.formatted(date: .abbreviated, time: .shortened) } ?? ""
+            return "\(used) of \(limit) videos used" + reset
+        }
+    }
+
+    @State private var usage: VideoUsage?
+
+    private var subscriptionLabel: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(plan.isPro ? "Post0 Pro" : plan == .free ? "Free plan" : "Workspace plan").font(.headline)
+                if plan == .free, let usage, ownerScope?.hasSuffix("|" + usage.orgId) == true {
+                    Text(usage.detail).font(.subheadline).multilineTextAlignment(.leading)
+                }
+                Text(planDetail)
+                    .font(.subheadline)
+                    .foregroundStyle(Post0Design.muted)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 0)
+            if plan != .stripe {
+                Image(systemName: plan == .apple ? "arrow.up.right" : "chevron.right")
+                    .font(.footnote.bold())
+            }
+        }
+        .task(id: (ownerScope ?? "") + plan.rawValue) {
+            usage = nil
+            guard plan == .free, !fixture, let ownerScope else { return }
+            let request = URLRequest(url: session.configuration.apiURL(path: "post0/video-batches/usage"),
+                                     cachePolicy: .reloadIgnoringLocalCacheData)
+            guard let (data, response) = try? await session.send(request), response.statusCode == 200,
+                  let result = try? JSONDecoder().decode(VideoUsage.self, from: data),
+                  ownerScope.hasSuffix("|" + result.orgId), !Task.isCancelled else { return }
+            usage = result
+        }
+        .padding(14)
+        .background(Post0Design.quietFill, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var channels: some View {
+        let providers = Provider.allCases.filter { provider in accounts.contains { $0.provider == provider } }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Channels").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { choosingChannel = true } label: {
+                    Label("Add channel", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("settingsAddChannel")
+            }
+            if providers.isEmpty {
+                Text("No channels connected").font(.subheadline).foregroundStyle(Post0Design.muted)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(providers, id: \.self) { provider in
+                        let linked = accounts.filter { $0.provider == provider }
+                        if provider != providers.first { Divider().padding(.leading, 44) }
+                        Button { managing = provider } label: {
+                            HStack(spacing: 12) {
+                                ChannelIcon(asset: "Source\(provider.displayName)", size: 32)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(provider.displayName).font(.body.weight(.semibold))
+                                    Text(linked.map(\.displayName).joined(separator: " · "))
+                                        .font(.subheadline).foregroundStyle(Post0Design.muted)
+                                }
+                                Spacer(minLength: 4)
+                                if linked.contains(where: { $0.availability == .paused }) {
+                                    Text("Paused").font(.subheadline.bold())
+                                } else if linked.contains(where: { $0.availability != .ready }) {
+                                    Text("Reconnect").font(.subheadline.bold())
+                                } else {
+                                    Image(systemName: "chevron.right").font(.caption.bold())
+                                        .foregroundStyle(Post0Design.muted)
+                                        .accessibilityLabel("Manage channel")
+                                }
+                            }
+                            .multilineTextAlignment(.leading)
+                            .padding(.vertical, 11)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("settingsChannel.\(provider.rawValue)")
+                    }
+                }
+                .padding(.horizontal, 16)
+                .background(.white, in: RoundedRectangle(cornerRadius: 20))
+            }
+        }
+        .sheet(isPresented: Binding(get: { managing != nil }, set: { if !$0 { managing = nil } }), onDismiss: {
+            if let provider = pendingProvider {
+                pendingProvider = nil
+                finish(.connect(provider))
+            }
+        }) {
+            if let provider = managing { channelManagement(provider) }
+        }
+        .sheet(isPresented: $choosingChannel, onDismiss: {
+            if let provider = pendingProvider {
+                pendingProvider = nil
+                finish(.connect(provider))
+            }
+        }) {
+            ChannelPicker(connected: accounts.map(\.provider)) { provider in
+                pendingProvider = provider
+                choosingChannel = false
+            }
+        }
+    }
+
+    private func channelManagement(_ provider: Provider) -> some View {
+        NavigationStack {
+            List {
+                ForEach(accounts.filter { $0.provider == provider }) { account in
+                    let paused = account.availability == .paused
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(account.displayName).font(.headline)
+                        if paused || account.availability == .ready {
+                            Button(paused ? "Resume channel" : "Pause channel") {
+                                guard !fixture, let ownerScope else { return }
+                                switching = true
+                                Task {
+                                    defer { switching = false }
+                                    do { try await onPause(account.id, !paused, ownerScope) }
+                                    catch { channelError = true }
+                                }
+                            }
+                            .disabled(fixture || switching)
+                        } else {
+                            Button(account.availability == .reconnectRequired ? "Reconnect" : "Finish setup") {
+                                pendingProvider = provider
+                                managing = nil
+                            }
+                        }
+                    }
+                }
+                Button("Add another account") {
+                    pendingProvider = provider
+                    managing = nil
+                }
+            }
+            .disabled(switching)
+            .navigationTitle(provider.displayName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { managing = nil }.disabled(switching) }
+            .alert("Couldn’t update the channel", isPresented: $channelError) {
+                Button("OK", role: .cancel) {}
+            } message: { Text("Refresh your channels and try again.") }
+        }
+        .interactiveDismissDisabled(switching)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            deleting = true
+            Task {
+                defer { deleting = false }
+                do {
+                    deletionInfo = fixture
+                        ? PostizSession.DeletionInfo(hasSubscription: true, hasAdditionalMembers: true)
+                        : try await session.deletionInfo()
+                } catch { deleteFailed = true }
+            }
+        } label: {
+            Text(deleting ? "Please wait…" : "Delete account")
+                .font(.subheadline).foregroundStyle(Post0Design.failure)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .disabled(!fixture && (profile == nil || ownerScope == nil))
+        .accessibilityIdentifier("deleteAccountButton")
+        .alert("Delete your Post0 account?", isPresented: Binding(
+            get: { deletionInfo != nil }, set: { if !$0 { deletionInfo = nil } }
+        ), presenting: deletionInfo) { _ in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete account", role: .destructive) {
+                guard !fixture, let ownerScope else { return }
+                deleting = true
+                Task {
+                    defer { deleting = false }
+                    do {
+                        try await session.deleteAccount(expectedScope: ownerScope)
+                        await onSignOut()
+                        dismiss()
+                    } catch { deleteFailed = true }
+                }
+            }
+        } message: { info in
+            Text("This permanently deletes \(profile?.email ?? "your account") and any workspace where you’re the only owner, including its channels and posts. You’ll leave other workspaces."
+                 + (info.hasAdditionalMembers ? " Other members lose access to deleted workspaces." : "")
+                 + (info.hasSubscription ? " Web subscriptions for deleted workspaces will be canceled." : "")
+                 + " Cancel App Store subscriptions separately in Apple Settings to stop renewals.")
+        }
+        .alert("Couldn’t delete your account", isPresented: $deleteFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your connection and subscription status, then try again or contact support.")
+        }
+    }
+
+    private var help: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Help and legal").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                Link(destination: AppConfiguration.supportURL) {
+                    row("Contact support", icon: "envelope")
+                }
+                .accessibilityIdentifier("helpLink")
+                Divider()
+                Button { finish(.replay) } label: {
+                    row("Replay the walkthrough", icon: "play.circle", external: false)
+                }
+                .accessibilityIdentifier("resetOnboardingButton")
+                Divider()
+                Link(destination: session.configuration.privacyPolicyURL) {
+                    row("Privacy policy", icon: "hand.raised")
+                }
+                .accessibilityIdentifier("privacyPolicyLink")
+                Divider()
+                Link(destination: session.configuration.termsOfServiceURL) {
+                    row("Terms of service", icon: "doc.text")
+                }
+                .accessibilityIdentifier("termsOfServiceLink")
+            }
+            .padding(.horizontal, 16)
+            .background(.white, in: RoundedRectangle(cornerRadius: 20))
+        }
+    }
+
+    private func row(_ title: String, icon: String, external: Bool = true) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).frame(width: 24)
+            Text(title).multilineTextAlignment(.leading)
+            Spacer()
+            Image(systemName: external ? "arrow.up.right" : "chevron.right")
+                .font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
+        }
+        .padding(.vertical, 15)
+        .contentShape(Rectangle())
+    }
+
+    private var signOutButton: some View {
+        Button(role: .destructive) { confirmSignOut = true } label: {
+            Label(isSigningOut ? "Signing out…" : "Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Post0Design.failure)
+                .frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .accessibilityIdentifier("signOutButton")
+        .confirmationDialog("Sign out of Post0?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("Sign out", role: .destructive) {
+                Task {
+                    isSigningOut = true
+                    await onSignOut()
+                    isSigningOut = false
+                    dismiss()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func finish(_ action: Action) {
+        nextAction = action
         dismiss()
     }
 }

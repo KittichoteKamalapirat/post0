@@ -71,6 +71,16 @@ export class OrganizationService {
     return this._organizationRepository.getUserOrg(id);
   }
 
+  async workspacesWithChannelCounts(userId: string) {
+    const [organizations, counts] = await Promise.all([
+      this.getOrgsByUserId(userId),
+      this._organizationRepository.activeChannelCounts(userId),
+    ]);
+    const byId = new Map(counts.map(org => [org.id, org._count.Integration]));
+    return organizations.filter(org => byId.has(org.id))
+      .map(org => ({ ...org, channelCount: byId.get(org.id) }));
+  }
+
   getOrgsByUserId(userId: string) {
     return this._organizationRepository.getOrgsByUserId(userId);
   }

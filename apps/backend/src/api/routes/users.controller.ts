@@ -1,3 +1,4 @@
+import { hasUnlimitedChannels } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 import {
   Body,
   Controller,
@@ -11,6 +12,7 @@ import {
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
+import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { StripeService } from '@gitroom/nestjs-libraries/services/stripe.service';
@@ -36,6 +38,7 @@ import { AuthorizationActions, Sections } from '@gitroom/backend/services/auth/p
 @Controller('/user')
 export class UsersController {
   constructor(
+    private readonly post0Access: Post0AccessService,
     private _subscriptionService: SubscriptionService,
     private _stripeService: StripeService,
     private _authService: AuthService,
@@ -70,15 +73,21 @@ export class UsersController {
       throw new HttpForbiddenException();
     }
 
+    const workspacePlan = this.post0Access.enabled() && !user.post0Guest && !organization.post0Guest
+      ? await this.post0Access.displayPlan(organization.id)
+      : undefined;
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     // @ts-ignore
     return {
       ...user,
       orgId: organization.id,
+      workspacePlan,
+      unlimitedChannels: hasUnlimitedChannels(organization.post0Guest),
       // @ts-ignore
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY ? 10000 : organization?.subscription?.totalChannels || pricing.FREE.channel,
       // @ts-ignore
-      tier: organization?.subscription?.subscriptionTier || (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
+      tier: workspacePlan === 'apple' ? 'PRO' : organization?.subscription?.subscriptionTier ||
+        (!workspacePlan && !process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
@@ -207,9 +216,7 @@ export class UsersController {
 
   @Get('/organizations')
   async getOrgs(@GetUserFromRequest() user: User) {
-    return (await this._orgService.getOrgsByUserId(user.id)).filter(
-      (f) => !f.users[0].disabled
-    );
+    return this._orgService.workspacesWithChannelCounts(user.id);
   }
 
   @Post('/change-org')

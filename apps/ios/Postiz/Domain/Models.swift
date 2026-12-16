@@ -3,6 +3,9 @@ import Foundation
 enum DomainError: Error, Equatable {
     case emptyIdentifier
     case invalidVideo
+    case invalidPhotos
+    case instagramPhotoRatio(slide: Int)
+    case photoRequiresSupportedChannel
     case emptyPostText
     case invalidYouTubeTitle
     case postTextTooLong(provider: Provider, maximum: Int)
@@ -15,7 +18,7 @@ enum DomainError: Error, Equatable {
     case invalidPublicationWindow
 }
 
-struct AccountID: Hashable, Sendable {
+struct AccountID: Hashable, Sendable, Codable {
     let rawValue: String
 
     init(_ value: String) throws {
@@ -70,6 +73,12 @@ struct PublicationRow: Identifiable, Equatable, Sendable {
     let publishTime: Date
     let status: PublicationStatus
     let isRecurring: Bool
+    var isNativeSchedule: Bool = true
+    var canEditSchedule: Bool?
+    var postURL: URL?
+    var previewURL: URL?
+    var mediaCount: Int = 0
+    var hasVideo: Bool = false
 }
 
 struct PublicationChannel: Equatable, Sendable {
@@ -134,6 +143,10 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
     case instagram
     case tiktok
     case youtube
+    case facebook
+    case threads
+    case linkedin
+    case x
 
     var integrationIdentifier: String {
         self == .instagram ? "instagram-standalone" : rawValue
@@ -144,6 +157,10 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
         case .instagram: "Instagram"
         case .tiktok: "TikTok"
         case .youtube: "YouTube"
+        case .facebook: "Facebook"
+        case .threads: "Threads"
+        case .linkedin: "LinkedIn"
+        case .x: "X"
         }
     }
 
@@ -152,11 +169,33 @@ enum Provider: String, CaseIterable, Hashable, Sendable {
         case .instagram: 2_200
         case .tiktok: 2_000
         case .youtube: 5_000
+        case .facebook: 63_206
+        case .threads: 500
+        case .linkedin: 3_000
+        case .x: 280
+        }
+    }
+
+    var maximumPhotoCount: Int {
+        switch self {
+        case .youtube: 0
+        case .x: 4
+        default: LocalMedia.maxPhotos
+        }
+    }
+
+    var maximumVideoSeconds: Int? {
+        switch self {
+        case .instagram: 180
+        case .threads: 300
+        case .x: 140
+        default: nil
         }
     }
 }
 
 enum AccountAvailability: Equatable, Sendable {
+    static let paused = AccountAvailability.unavailable(reason: "Paused. Resume in Settings.")
     case ready
     case reconnectRequired
     case unavailable(reason: String)
@@ -184,13 +223,39 @@ struct ConnectedAccount: Identifiable, Equatable, Sendable {
     }
 }
 
-struct LocalVideo: Identifiable, Equatable, Sendable {
+typealias LocalVideo = LocalMedia
+
+struct LocalMedia: Identifiable, Equatable, Sendable {
+    struct File: Equatable, Sendable {
+        let url: URL
+        let byteCount: Int64
+        let width: Int
+        let height: Int
+
+        var isPhoto: Bool { url.pathExtension.lowercased() == "jpg" }
+    }
+
+    static let maxPhotos = 10
+    static let maxPhotoBytes: Int64 = 10 * 1_024 * 1_024
     let id: VideoID
-    let fileURL: URL
-    let byteCount: Int64
+    let files: [File]
     let durationSeconds: Double
-    let pixelWidth: Int
-    let pixelHeight: Int
+
+    var fileURLs: [URL] { files.map(\.url) }
+    var fileURL: URL { files[0].url }
+    var pixelWidth: Int { files[0].width }
+    var pixelHeight: Int { files[0].height }
+    var byteCount: Int64 { files.reduce(0) { $0 + $1.byteCount } }
+    var isPhoto: Bool { files[0].isPhoto }
+    var photoCount: Int { isPhoto ? files.count : 0 }
+
+    var invalidInstagramSlide: Int? {
+        guard isPhoto, let index = files.firstIndex(where: { photo in
+            let ratio = Double(photo.width) / Double(photo.height)
+            return !(0.8...1.91).contains(ratio)
+        }) else { return nil }
+        return index + 1
+    }
 
     init(
         id: VideoID,
@@ -210,11 +275,29 @@ struct LocalVideo: Identifiable, Equatable, Sendable {
             throw DomainError.invalidVideo
         }
         self.id = id
-        self.fileURL = fileURL
-        self.byteCount = byteCount
+        self.files = [File(url: fileURL, byteCount: byteCount, width: pixelWidth, height: pixelHeight)]
         self.durationSeconds = durationSeconds
-        self.pixelWidth = pixelWidth
-        self.pixelHeight = pixelHeight
+    }
+
+    init(id: VideoID, photos: [File]) throws {
+        guard (1...Self.maxPhotos).contains(photos.count),
+              Set(photos.map(\.url)).count == photos.count,
+              photos.allSatisfy({
+                  $0.url.isFileURL && $0.isPhoto &&
+                  $0.byteCount > 0 && $0.byteCount <= Self.maxPhotoBytes &&
+                  $0.width > 0 && $0.height > 0
+              }) else { throw DomainError.invalidPhotos }
+        self.id = id
+        self.files = photos
+        self.durationSeconds = 0
+    }
+
+    func replacingPhotoURLs(_ urls: [URL]) throws -> LocalMedia {
+        let photos = try urls.map { url in
+            guard let file = files.first(where: { $0.url == url }) else { throw DomainError.invalidPhotos }
+            return file
+        }
+        return try LocalMedia(id: id, photos: photos)
     }
 }
 
@@ -255,7 +338,7 @@ struct PostText: Equatable, Sendable {
     }
 }
 
-enum TikTokPrivacy: String, Equatable, Sendable {
+enum TikTokPrivacy: String, Equatable, Sendable, Codable {
     case publicToEveryone = "PUBLIC_TO_EVERYONE"
     case mutualFollowFriends = "MUTUAL_FOLLOW_FRIENDS"
     case followerOfCreator = "FOLLOWER_OF_CREATOR"
@@ -273,7 +356,7 @@ struct TikTokConfiguration: Equatable, Sendable {
     let aiGenerated: Bool
 }
 
-enum YouTubeVisibility: String, Equatable, Sendable {
+enum YouTubeVisibility: String, Equatable, Sendable, Codable {
     case `public`
     case unlisted
     case `private`
@@ -288,12 +371,20 @@ enum ProviderConfiguration: Equatable, Sendable {
     case instagram
     case tiktok(TikTokConfiguration)
     case youtube(YouTubeConfiguration)
+    case facebook
+    case threads
+    case linkedin
+    case x
 
     var provider: Provider {
         switch self {
         case .instagram: .instagram
         case .tiktok: .tiktok
         case .youtube: .youtube
+        case .facebook: .facebook
+        case .threads: .threads
+        case .linkedin: .linkedin
+        case .x: .x
         }
     }
 }
@@ -322,7 +413,8 @@ struct DraftPost: Equatable, Sendable {
 
     init(video: LocalVideo, text: PostText, destinations: [Destination], scheduledFor: Date? = nil) throws {
         guard !destinations.isEmpty else { throw DomainError.noDestinations }
-        guard Set(destinations.map(\.account.id)).count == destinations.count else {
+        guard Set(destinations.map(\.account.id)).count == destinations.count,
+              Set(destinations.map(\.account.provider)).count == destinations.count else {
             throw DomainError.duplicateDestination
         }
         let providers = Provider.allCases.filter { provider in
@@ -330,9 +422,15 @@ struct DraftPost: Equatable, Sendable {
         }
         for provider in providers {
             try text.validate(for: provider)
-        }
-        if providers.contains(.instagram), video.durationSeconds > 180 {
-            throw DomainError.videoTooLong(provider: .instagram, maximumSeconds: 180)
+            if provider == .instagram, let slide = video.invalidInstagramSlide {
+                throw DomainError.instagramPhotoRatio(slide: slide)
+            }
+            guard video.photoCount <= provider.maximumPhotoCount else {
+                throw DomainError.photoRequiresSupportedChannel
+            }
+            if let limit = provider.maximumVideoSeconds, video.durationSeconds > Double(limit) {
+                throw DomainError.videoTooLong(provider: provider, maximumSeconds: limit)
+            }
         }
         if providers.contains(.youtube) {
             _ = try text.youtubeTitle()

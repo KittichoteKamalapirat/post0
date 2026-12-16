@@ -1,6 +1,8 @@
 import { ConflictException, ForbiddenException, HttpException, Injectable } from '@nestjs/common';
 import { Prisma, Post0Batch, Post } from '@prisma/client';
 import { PrismaService } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
+import { consumeDraft } from './shared-draft.repository';
+import { DraftRef } from './shared-draft';
 import { CreatePostDto } from '@gitroom/nestjs-libraries/dtos/posts/create.post.dto';
 
 export type Post0BatchWithPosts = Post0Batch & { posts: Post[] };
@@ -32,7 +34,8 @@ export class Post0BatchRepository {
     idempotencyKey: string,
     requestHash: string,
     body: CreatePostDto,
-    hasPro: boolean
+    hasPro: boolean,
+    sourceDraft?: DraftRef
   ): Promise<Post0BatchWithPosts> {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.post0Batch.findUnique({
@@ -53,9 +56,6 @@ export class Post0BatchRepository {
       if (!membership) throw new ForbiddenException('Organization access required.');
 
       const account = await tx.post0Account.findUnique({ where: { organizationId } });
-      if (account && account.payerUserId !== userId) {
-        throw new ForbiddenException('This Post0 workspace belongs to another account.');
-      }
       if (!account) {
         await tx.post0Account.create({ data: { organizationId, payerUserId: userId } });
       }
@@ -68,17 +68,17 @@ export class Post0BatchRepository {
         throw new HttpException('Post0 Pro is required.', 402);
       }
 
-      const mediaId = body.posts[0].value[0].image[0].id;
-      const media = await tx.media.findFirst({
-        where: { id: mediaId, organizationId, deletedAt: null },
+      const requested = body.posts[0].value[0].image;
+      const media = await tx.media.findMany({
+        where: { id: { in: requested.map(({ id }) => id) }, organizationId, deletedAt: null },
         select: { id: true, path: true },
       });
-      if (!media || !/\.mp4(?:[?#]|$)/i.test(media.path) || body.posts.some((post) =>
-        post.value[0].image[0].id !== media.id || post.value[0].image[0].path !== media.path
-      )) {
-        throw new ForbiddenException('The video does not belong to this workspace.');
+      const owned = new Map(media.map(({ id, path }) => [id, path]));
+      if (requested.some(({ id, path }) => owned.get(id) !== path)) {
+        throw new ForbiddenException('The media does not belong to this workspace.');
       }
 
+      if (sourceDraft) await consumeDraft(tx, organizationId, sourceDraft);
       const batch = await tx.post0Batch.create({
         data: {
           organizationId, userId, idempotencyKey, requestHash,

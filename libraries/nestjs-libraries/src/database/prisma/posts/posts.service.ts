@@ -1,6 +1,10 @@
+import { POST0_CAPTION_LIMITS, requirePost0Platform } from '@gitroom/nestjs-libraries/integrations/post0-platform.policy';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
   ValidationPipe,
 } from '@nestjs/common';
 import { PostsRepository } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.repository';
@@ -52,6 +56,9 @@ import { stripLinks } from '@gitroom/helpers/utils/strip.links';
 import { Post0AccessService } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { Post0BatchRepository } from '@gitroom/nestjs-libraries/database/prisma/post0/post0-batch.repository';
 import { ForbiddenException, HttpException } from '@nestjs/common';
+import { materializeThreadsClosingReply } from './threads-closing-reply';
+import { calendarMedia } from '../post0/shared-draft';
+import { sanitizePostContent } from '@gitroom/helpers/utils/sanitize.post.content';
 
 type PostWithConditionals = Post & {
   integration?: Integration;
@@ -332,14 +339,22 @@ export class PostsService {
 
   async getPostsMinified(orgId: string, query: GetPostsDto) {
     return minifyPosts({
-      posts: await this._postRepository.getPosts(orgId, query),
+      posts: (await this.getPosts(orgId, query)).map(({ image, ...post }) => ({
+        ...post,
+        ...calendarMedia(image),
+      })),
     });
   }
 
   async getPostsList(orgId: string, query: GetPostsListDto) {
-    return minifyPostsList(
-      await this._postRepository.getPostsList(orgId, query)
-    );
+    const result = await this._postRepository.getPostsList(orgId, query);
+    return minifyPostsList({
+      ...result,
+      posts: result.posts.map(({ image, ...post }) => ({
+        ...post,
+        ...calendarMedia(image),
+      })),
+    });
   }
 
   async updateMedia(id: string, imagesList: any[], convertToJPEG = false) {
@@ -653,6 +668,95 @@ export class PostsService {
       });
   }
 
+  async getScheduledPost(orgId: string, userId: string, id: string) {
+    const post = await this._postRepository.getScheduledPost(orgId, userId, id);
+    if (!post) throw new NotFoundException('This post is no longer scheduled.');
+    return {
+      id,
+      integrationId: post.integrationId,
+      content: post.content,
+      publishTime: post.publishDate.getTime(),
+      version: post.updatedAt.toISOString(),
+    };
+  }
+
+  async changeScheduledPost(orgId: string, userId: string, id: string, body: unknown) {
+    if (!body || typeof body !== 'object' || !('version' in body) || !('action' in body)) {
+      throw new BadRequestException('A schedule action and version are required.');
+    }
+    const post = await this._postRepository.getScheduledPost(orgId, userId, id);
+    if (!post || body.version !== post.updatedAt.toISOString()) {
+      throw new ConflictException('Reload the post before editing.');
+    }
+
+    if (body.action === 'cancel') {
+      const result = await this._postRepository.updateScheduledPost(
+        orgId,
+        userId,
+        id,
+        post.updatedAt,
+        { deletedAt: new Date() }
+      );
+      if (!result.count) throw new ConflictException('The post changed.');
+      // The workflow also re-reads the undeleted destination before dispatch.
+      try {
+        const handle = await this._temporalService.client.getWorkflowHandle(`post_${id}`);
+        await handle?.terminate();
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+      return { id, action: 'cancel' };
+    }
+
+    if (
+      body.action !== 'save' ||
+      !('content' in body) ||
+      typeof body.content !== 'string' ||
+      !('publishTime' in body) ||
+      typeof body.publishTime !== 'number' ||
+      !Number.isSafeInteger(body.publishTime) ||
+      body.publishTime > 8.64e15
+    ) {
+      throw new BadRequestException('A caption and scheduled time are required.');
+    }
+    const provider = post.integration.providerIdentifier;
+    const maximum = POST0_CAPTION_LIMITS[requirePost0Platform(provider)];
+    const content =
+      body.content === post.content ? post.content : sanitizePostContent(body.content);
+    if (!content.trim() || content.length > maximum) {
+      throw new BadRequestException('Invalid caption length.');
+    }
+    if (!(await this._post0Access.hasActivePro(orgId))) {
+      throw new HttpException('Post0 Pro is required.', 402);
+    }
+    if (body.publishTime <= Date.now() + 60_000) {
+      throw new BadRequestException('Choose a time more than one minute ahead.');
+    }
+    const publishDate = new Date(body.publishTime);
+    const updatedAt = new Date(Math.max(Date.now(), post.updatedAt.getTime() + 1));
+    const result = await this._postRepository.updateScheduledPost(
+      orgId,
+      userId,
+      id,
+      post.updatedAt,
+      { content, publishDate, updatedAt },
+      60_000
+    );
+    if (!result.count) throw new ConflictException('The post changed.');
+    if (body.publishTime !== post.publishDate.getTime()) {
+      try {
+        await this.replacePostWorkflow(provider, id, orgId, 'postWorkflowV106');
+      } catch (error) {
+        await this._postRepository.updateScheduledPost(orgId, userId, id, updatedAt, {
+          content: post.content,
+          publishDate: post.publishDate,
+        });
+        throw new ServiceUnavailableException('Reload the schedule and try again.');
+      }
+    }
+    return { id, action: 'save' };
+  }
+
   async deletePost(orgId: string, group: string) {
     const post = await this._postRepository.deletePost(orgId, group);
 
@@ -726,31 +830,40 @@ export class PostsService {
     }
 
     try {
-      await this._temporalService.client
-        .getRawClient()
-        ?.workflow.start(workflowName, {
-          workflowId: `post_${postId}`,
-          taskQueue: 'main',
-          workflowIdConflictPolicy: 'TERMINATE_EXISTING',
-          args: [
-            {
-              taskQueue: taskQueue,
-              postId: postId,
-              organizationId: orgId,
-            },
-          ],
-          typedSearchAttributes: new TypedSearchAttributes([
-            {
-              key: postIdSearchParam,
-              value: postId,
-            },
-            {
-              key: organizationId,
-              value: orgId,
-            },
-          ]),
-        });
+      await this.replacePostWorkflow(taskQueue, postId, orgId, workflowName);
     } catch (err) {}
+  }
+
+  private async replacePostWorkflow(
+    taskQueue: string,
+    postId: string,
+    orgId: string,
+    workflowName: string
+  ) {
+    const client = this._temporalService.client.getRawClient();
+    if (!client) throw new ServiceUnavailableException('Scheduling unavailable.');
+    await client.workflow.start(workflowName, {
+      workflowId: `post_${postId}`,
+      taskQueue: 'main',
+      workflowIdConflictPolicy: 'TERMINATE_EXISTING',
+      args: [
+        {
+          taskQueue: taskQueue,
+          postId: postId,
+          organizationId: orgId,
+        },
+      ],
+      typedSearchAttributes: new TypedSearchAttributes([
+        {
+          key: postIdSearchParam,
+          value: postId,
+        },
+        {
+          key: organizationId,
+          value: orgId,
+        },
+      ]),
+    });
   }
 
   async createPost(
@@ -765,12 +878,13 @@ export class PostsService {
     }
     if (creationMethod !== 'AUTOPOST' && creationMethod !== 'POST0' && body.type !== 'draft') {
       const account = await this._post0Batches.getAccount(orgId);
-      if (account && !(await this._post0Access.hasActivePro(account.payerUserId))) {
+      if (account && !(await this._post0Access.hasActivePro(orgId))) {
         throw new HttpException('Post0 Pro is required.', 402);
       }
     }
     const postList = [];
-    for (const post of body.posts) {
+    for (const incomingPost of body.posts) {
+      const post = materializeThreadsClosingReply(incomingPost);
       const provider = this._integrationManager.getSocialIntegration(
         (post.settings as any)?.__type
       );
@@ -901,7 +1015,7 @@ export class PostsService {
   private async requirePost0Pro(postId: string) {
     const context = await this._post0Batches.getPostContext(postId);
     if (!context?.post0Batch ||
-        !(await this._post0Access.hasActivePro(context.post0Batch.userId))) {
+        !(await this._post0Access.hasActivePro(context.organizationId))) {
       throw new HttpException('Post0 Pro is required.', 402);
     }
   }

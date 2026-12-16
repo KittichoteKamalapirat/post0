@@ -8,7 +8,11 @@ import { useIntegration } from '@gitroom/frontend/components/launches/helpers/us
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 
-export const ThreadFinisher = () => {
+export const ThreadFinisher = ({
+  savedAsReply = false,
+}: {
+  savedAsReply?: boolean;
+}) => {
   const integration = useIntegration();
   const { register, watch, setValue } = useSettings();
   const dummy = useLaunchStore((p) => p.dummy);
@@ -31,7 +35,9 @@ export const ThreadFinisher = () => {
   return (
     <div className="flex flex-col gap-[10px] border-tableBorder border p-[15px] rounded-lg mb-5">
       <div className="flex items-center">
-        <div className="flex-1">Add a thread finisher</div>
+        <div className="flex-1">
+          {savedAsReply ? 'Add a closing reply' : 'Add a thread finisher'}
+        </div>
         <div>
           <Slider
             value={slider ? 'on' : 'off'}
@@ -40,6 +46,12 @@ export const ThreadFinisher = () => {
           />
         </div>
       </div>
+      {savedAsReply && (
+        <div className="text-sm text-textColor opacity-75">
+          Added as the last reply when you save. You can then edit it in the
+          thread.
+        </div>
+      )}
       <div className="w-full mt-[20px]">
         <div
           className={clsx(
