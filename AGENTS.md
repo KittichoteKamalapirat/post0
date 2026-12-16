@@ -38,6 +38,10 @@ For Direct Post, commercial disclosure requires `brand_organic_toggle`, `brand_c
 
 TikTok does not allow branded content with `SELF_ONLY`. When `SELF_ONLY` is selected, keep the reason that Branded content is disabled visible beside that control. Behavior tests for these publishing blocks live beside the TikTok provider in `apps/frontend/src/components/new-launch/providers/tiktok/`.
 
+## Release fallback
+
+For every authorized release to `main` or `develop`, follow [.agents/skills/post0-deploy/SKILL.md](.agents/skills/post0-deploy/SKILL.md) through live verification. If GitHub Actions cannot deliver the release due to billing, quota or infrastructure, deploy the verified commit directly to the matching Railway environment without waiting for another user request. Fix code or migration failures before deploying.
+
 ## Production container deployment
 
 The production Post0 service on Railway pulls the private image `ghcr.io/kittichotekamalapirat/post0:latest`. Railway needs a GitHub Container Registry credential with `read:packages`. Store the credential only in Railway or another secret store. Follow `docs/operations/railway-ghcr.md` when configuring or rotating it.
