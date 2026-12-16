@@ -63,7 +63,9 @@ it('marks only the purchased cycle and uses Apple management', () => {
   );
   expect(screen.queryByText(/Current plan/)).toBeNull();
   expect(screen.getByText('$12.00')).toBeTruthy();
-  expect(screen.getByRole('link').getAttribute('href')).toBe(
+  const link = screen.getByRole('link', { name: 'Manage subscription' });
+  expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(link.getAttribute('href')).toBe(
     'https://apps.apple.com/account/subscriptions'
   );
 });
@@ -75,9 +77,9 @@ it('keeps web management available for canceled subscriptions with remaining acc
   );
   render(<PlanSummary details={details} />);
   expect(screen.getByText('Access until')).toBeTruthy();
-  expect(screen.getByRole('link').getAttribute('href')).toBe(
-    'https://billing.example/manage'
-  );
+  const link = screen.getByRole('link', { name: 'Manage subscription' });
+  expect(link.querySelector('svg[aria-hidden="true"]')).toBeNull();
+  expect(link.getAttribute('href')).toBe('https://billing.example/manage');
 });
 
 it('hides charges and management for promotional access', () => {
