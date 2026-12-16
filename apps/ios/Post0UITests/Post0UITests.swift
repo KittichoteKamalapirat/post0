@@ -692,6 +692,19 @@ final class Post0UITests: XCTestCase {
         }
     }
 
+    func testWebBillingShowsGuidanceWithoutExternalLink() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings", "-post0FixtureWebPro"]
+        app.launch()
+        let billing = app.buttons["settingsBillingButton"]
+        XCTAssertTrue(billing.waitForExistence(timeout: 8))
+        billing.tap()
+        let guidance = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Billed through the web.")).firstMatch
+        XCTAssertTrue(guidance.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.links["Manage subscription"].exists)
+        XCTAssertFalse(app.buttons["Manage subscription"].exists)
+    }
+
     func testProBillingOpensDedicatedPage() {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings", "-post0FixturePro"]

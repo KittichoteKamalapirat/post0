@@ -562,15 +562,12 @@ struct SettingsView: View {
             } else {
                 Divider()
                 Text(plan == .apple ? "Manage or cancel with the Apple Account used to subscribe."
-                     : "The workspace owner can manage or cancel on the web.")
+                     : "Billed through the web. Manage or cancel your subscription where you originally subscribed.")
                     .font(.footnote).foregroundStyle(Post0Design.muted)
                 if plan == .apple {
                     Button { managingApple = true } label: { manageLabel }
                         .manageSubscriptionsSheet(isPresented: $managingApple)
                         .accessibilityIdentifier("settingsManageProButton")
-                } else if owner {
-                    Link(destination: session.configuration.frontendBaseURL
-                        .appendingPathComponent("settings").appending(queryItems: [URLQueryItem(name: "tab", value: "plan")])) { manageLabel }
                 }
             }
         }
@@ -582,7 +579,7 @@ struct SettingsView: View {
             switch plan {
             case .stripe, .apple:
                 NavigationLink { billingPage } label: { subscriptionLabel }
-                    .accessibilityHint("View billing and manage subscription")
+                    .accessibilityHint(plan == .apple ? "View billing and manage subscription" : "View billing details")
                     .accessibilityIdentifier("settingsBillingButton")
             case .free, .unavailable:
                 Button { finish(.plans) } label: { subscriptionLabel }
