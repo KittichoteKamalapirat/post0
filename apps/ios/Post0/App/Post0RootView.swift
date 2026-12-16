@@ -183,9 +183,6 @@ struct Post0RootView: View {
         .sheet(isPresented: providerSheetBinding) {
             providerSheet
         }
-        .sheet(isPresented: $model.showsEmailSignIn, onDismiss: model.emailSignInDismissed) {
-            EmailSignInSheet(model: model)
-        }
         .sheet(isPresented: $showsSettings) {
             settingsSheet
         }
@@ -412,6 +409,9 @@ struct Post0RootView: View {
             .background(Post0Design.canvas.ignoresSafeArea())
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $model.showsEmailSignIn) {
+                EmailSignInScreen(model: model)
+            }
             .toolbar {
                 if canGoBack {
                     ToolbarItem(placement: .topBarLeading) {

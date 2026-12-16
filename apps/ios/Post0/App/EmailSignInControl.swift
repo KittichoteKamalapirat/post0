@@ -32,7 +32,7 @@ private struct EmailSignInButtonStyle: ButtonStyle {
     }
 }
 
-struct EmailSignInSheet: View {
+struct EmailSignInScreen: View {
     @ObservedObject var model: AppModel
     @State private var email = ""
     @State private var password = ""
@@ -46,9 +46,16 @@ struct EmailSignInSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Sign in with email")
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .tracking(-1)
+                    .foregroundStyle(.primary)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+
+                VStack(spacing: 0) {
                     TextField("Email", text: $email)
                         .textContentType(.username)
                         .keyboardType(.emailAddress)
@@ -57,50 +64,62 @@ struct EmailSignInSheet: View {
                         .submitLabel(.next)
                         .focused($focusedField, equals: .email)
                         .onSubmit { focusedField = .password }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: Post0Design.actionHeight)
                         .accessibilityIdentifier("emailSignInEmailField")
+                    Divider().overlay(Post0Design.border)
                     SecureField("Password", text: $password)
                         .textContentType(.password)
                         .submitLabel(.go)
                         .focused($focusedField, equals: .password)
                         .onSubmit(submit)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: Post0Design.actionHeight)
                         .accessibilityIdentifier("emailSignInPasswordField")
-                } footer: {
-                    if let message {
-                        Text(message)
-                            .foregroundStyle(Post0Design.failure)
-                            .accessibilityIdentifier("emailSignInMessage")
-                    }
+                }
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Post0Design.border, lineWidth: 1))
+
+                if let message {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(Post0Design.failure)
+                        .padding(.top, 10)
+                        .accessibilityIdentifier("emailSignInMessage")
                 }
 
-                Section {
-                    Button(action: submit) {
-                        HStack {
-                            Spacer()
-                            if model.isLoading { ProgressView() } else { Text("Sign in").fontWeight(.semibold) }
-                            Spacer()
-                        }
+                Button(action: submit) {
+                    ZStack {
+                        if model.isLoading { ProgressView().tint(Post0Design.actionText) } else { Text("Sign in") }
                     }
-                    .disabled(!canSubmit)
-                    .accessibilityIdentifier("emailSignInSubmitButton")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Post0Design.actionText)
+                    .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
+                    .background(Post0Design.actionFill, in: Capsule())
+                    .opacity(canSubmit || model.isLoading ? 1 : 0.4)
                 }
+                .disabled(!canSubmit)
+                .padding(.top, 20)
+                .accessibilityIdentifier("emailSignInSubmitButton")
 
-                Section {
-                    Button("Create an account or reset password") { model.beginWebSignIn() }
-                        .disabled(model.isLoading)
-                        .accessibilityIdentifier("emailSignInWebButton")
-                }
+                Button("Forgot password or new here? Continue on the web") { model.beginWebSignIn() }
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Post0Design.muted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 18)
+                    .disabled(model.isLoading)
+                    .accessibilityIdentifier("emailSignInWebButton")
             }
-            .navigationTitle("Sign in with email")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { model.showsEmailSignIn = false }
-                        .disabled(model.isLoading)
-                }
-            }
-            .onAppear { focusedField = .email }
+            .frame(maxWidth: 420)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 28)
+            .padding(.bottom, 32)
         }
-        .interactiveDismissDisabled(model.isLoading)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Post0Design.canvas.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(model.isLoading)
+        .onAppear { focusedField = .email }
     }
 
     private func submit() {
