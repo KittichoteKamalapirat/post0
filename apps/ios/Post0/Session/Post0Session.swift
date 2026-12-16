@@ -343,6 +343,96 @@ final class Post0Session {
         guard (200...201).contains(response.statusCode) else { throw SessionError.invalidResponse }
     }
 
+    struct WorkspaceActions: Decodable {
+        let orgId: String
+        let deleteBlocked: String?
+        let mergeSources: [SettingsProfile.Identity]
+    }
+
+    struct WorkspaceFailure: LocalizedError, Decodable {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    enum WorkspaceChange {
+        case delete
+        case merge(SettingsProfile.Identity)
+    }
+
+    func mergedDraftScopes(scope: String) async throws -> [String] {
+        guard let identity = state.billingIdentity(for: scope) else { throw SessionError.staleSession }
+        let request = URLRequest(url: configuration.apiURL(path: "user/workspace-merges"),
+                                 cachePolicy: .reloadIgnoringLocalCacheData)
+        let (data, response) = try await exchange(request, expiresOnForbidden: false) { [executor] in
+            try await executor.execute($0)
+        }
+        if response.statusCode == 404 { return [] }
+        guard response.statusCode == 200 else { throw SessionError.invalidResponse }
+        struct Merges: Decodable { let orgId: String; let sourceIds: [String] }
+        let merges = try JSONDecoder().decode(Merges.self, from: data)
+        guard merges.orgId == identity.workspaceID, state == .authenticated else {
+            throw SessionError.staleSession
+        }
+        return try merges.sourceIds.map { id in
+            guard PublishingWire.validIdentifier(id), !id.contains("|"), id != merges.orgId else {
+                throw SessionError.invalidResponse
+            }
+            return "\(identity.memberID)|\(id)"
+        }
+    }
+
+    func workspaceActions(scope: String) async throws -> WorkspaceActions {
+        guard let identity = state.billingIdentity(for: scope) else { throw SessionError.staleSession }
+        let request = URLRequest(url: configuration.apiURL(path: "user/workspace-actions"),
+                                 cachePolicy: .reloadIgnoringLocalCacheData)
+        let (data, response) = try await exchange(request, expiresOnForbidden: false) { [executor] in
+            try await executor.execute($0)
+        }
+        if response.statusCode == 403 {
+            return WorkspaceActions(orgId: identity.workspaceID,
+                                    deleteBlocked: "Only the owner can manage this workspace.", mergeSources: [])
+        }
+        guard response.statusCode == 200 else { throw SessionError.invalidResponse }
+        let actions = try JSONDecoder().decode(WorkspaceActions.self, from: data)
+        guard actions.orgId == identity.workspaceID else { throw SessionError.staleSession }
+        return actions
+    }
+
+    func changeWorkspace(_ change: WorkspaceChange, scope: String) async throws -> String {
+        guard let identity = state.billingIdentity(for: scope) else { throw SessionError.staleSession }
+        let profile = try await SettingsProfile.load(session: self, ownerScope: scope)
+        guard state == .authenticated, profile.activeID == identity.workspaceID else {
+            throw SessionError.staleSession
+        }
+        var body = ["orgId": identity.workspaceID]
+        let path: String
+        switch change {
+        case .delete:
+            path = "user/delete-workspace"
+        case .merge(let source):
+            guard source.id != identity.workspaceID, profile.choices.contains(where: { $0.id == source.id })
+            else { throw SessionError.staleSession }
+            path = "user/merge-workspace"
+            body["sourceId"] = source.id
+        }
+        var request = URLRequest(url: configuration.apiURL(path: path))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        let (data, response) = try await exchange(request, expiresOnForbidden: false) { [executor] in
+            try await executor.execute($0)
+        }
+        guard (200...201).contains(response.statusCode) else {
+            if let failure = try? JSONDecoder().decode(WorkspaceFailure.self, from: data) { throw failure }
+            throw SessionError.invalidResponse
+        }
+        struct Result: Decodable { let orgId: String }
+        let active = try JSONDecoder().decode(Result.self, from: data).orgId
+        guard profile.choices.contains(where: { $0.id == active }),
+              (active == identity.workspaceID) == (body["sourceId"] != nil) else { throw SessionError.staleSession }
+        return active
+    }
+
     func selectWorkspace(_ id: String) async throws {
         guard state == .authenticated, PublishingWire.validIdentifier(id) else {
             throw SessionError.staleSession
@@ -381,7 +471,7 @@ final class Post0Session {
         }
     }
 
-    private func exchange(_ request: URLRequest, expectsLogout: Bool = false,
+    private func exchange(_ request: URLRequest, expectsLogout: Bool = false, expiresOnForbidden: Bool = true,
                           execute: (URLRequest) async throws -> (Data, HTTPURLResponse)) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url, configuration.trustsAPI(url) else { throw SessionError.untrustedURL }
         let expectedGeneration = generation
@@ -422,7 +512,7 @@ final class Post0Session {
         }
         await task.value
         guard generation == expectedGeneration else { throw SessionError.staleSession }
-        if response.statusCode == 401 || response.statusCode == 403 ||
+        if response.statusCode == 401 || (expiresOnForbidden && response.statusCode == 403) ||
             (!expectsLogout && response.value(forHTTPHeaderField: "logout")?.lowercased() == "true") {
             state = .expired
             throw SessionError.authenticationRequired

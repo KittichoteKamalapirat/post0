@@ -27,6 +27,20 @@ final class LocalDraftStoreTests: XCTestCase {
         super.tearDown()
     }
 
+    func testGuestDraftFollowsClaimAndMergeWithoutOverwritingExistingDraft() async throws {
+        let store = LocalDraftStore(root: root)
+        let draft = try await store.save(ownerScope: "guest|temporary", form: ComposerFormState(text: "Guest"), video: nil)
+        try await store.save(ownerScope: owner, id: draft.id, form: ComposerFormState(text: "Member"), video: nil)
+        try await store.moveDrafts(from: "guest|temporary", to: "creator|temporary")
+        try await store.moveDrafts(from: "creator|temporary", to: owner)
+        try await store.moveDrafts(from: "creator|temporary", to: owner)
+        let saved = try await store.list(ownerScope: owner)
+        let original = try await store.list(ownerScope: "guest|temporary")
+        XCTAssertTrue(original.isEmpty)
+        XCTAssertEqual(saved.map(\.text).sorted(), ["Guest", "Member"])
+        XCTAssertEqual(saved.first(where: { $0.id == draft.id })?.text, "Member")
+    }
+
     func testAccountDeletionOnlyClearsMatchingDraftDirectory() async throws {
         let store = LocalDraftStore(root: root)
         let other = "other|studio"

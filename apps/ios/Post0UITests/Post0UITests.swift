@@ -15,8 +15,21 @@ final class Post0UITests: XCTestCase {
         app.buttons["post0PaywallPrimaryButton"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["post0TrialTimeline"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["post0FreePostButton"].exists)
-        XCTAssertTrue(app.staticTexts["Post unlimited videos. No charge today."].exists)
+        XCTAssertTrue(app.staticTexts["Full Pro access. No charge."].exists)
         attachScreenshot(named: "pre-auth-trial-timeline-preview")
+    }
+
+    func testTrialReminderCanBeDisabledAndReenabled() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureMode", "-post0PaywallPreview", "-post0TrialPreview"]
+        app.launch()
+        let toggle = app.switches["trialReminderToggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "1")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "1")
     }
 
     func testFirstPostRequiresAReadyAccountBeforeContinuing() {
@@ -79,13 +92,29 @@ final class Post0UITests: XCTestCase {
         }
     }
 
+    func testReturningPostResultsShowStatusAndNextAction() {
+        for (scenario, heading, action) in [
+            ("postResultSuccess", "Your post is on its way", "Continue"),
+            ("postResultPartial", "Some posts failed", "Continue"),
+            ("postResultFailed", "Post needs attention", "Edit and retry")
+        ] {
+            let app = launchScenario(scenario)
+            let title = app.staticTexts["firstPostResultScreen"]
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            XCTAssertEqual(title.label, heading)
+            XCTAssertEqual(app.buttons["firstPostPrimaryButton"].label, action)
+            attachScreenshot(named: scenario)
+            app.terminate()
+        }
+    }
+
     func testFailedFirstPostDoesNotShowSuccessHeading() {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureScenario", "onboardingResultFailed"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["firstPostResultScreen"].waitForExistence(timeout: 5))
         attachScreenshot(named: "onboardingResultFailed")
-        XCTAssertTrue(app.staticTexts["Your post needs attention"].exists)
+        XCTAssertTrue(app.staticTexts["Post needs attention"].exists)
         XCTAssertFalse(app.staticTexts["Your post is on its way"].exists)
         app.buttons["firstPostPrimaryButton"].tap()
         XCTAssertTrue(app.buttons["onboardingScheduleButton"].waitForExistence(timeout: 5))
@@ -144,19 +173,67 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.buttons["post0Plan.monthly"].waitForExistence(timeout: 5))
     }
 
+    func testSettingsConnections() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings"]
+        app.launch()
+        let channels = app.buttons["settingsChannels"]
+        XCTAssertTrue(channels.waitForExistence(timeout: 6))
+        channels.tap()
+        XCTAssertTrue(app.buttons["settingsAddChannel"].waitForExistence(timeout: 4))
+        attachScreenshot(named: "social-channels")
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        app.buttons["settingsConnectedApps"].tap()
+        let revoke = app.buttons["revoke.chat"]
+        XCTAssertTrue(revoke.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["My workspace (current)"].exists)
+        attachScreenshot(named: "connected-apps")
+        revoke.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        attachScreenshot(named: "revoke-confirm")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(revoke.exists)
+        revoke.tap()
+        alert.buttons["Revoke"].tap()
+        XCTAssertTrue(revoke.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["revoke.claude"].exists)
+    }
+
+    func testRenameWorkspace() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings"]
+        app.launch()
+        let workspace = app.buttons["settingsWorkspace"]
+        XCTAssertTrue(workspace.waitForExistence(timeout: 6))
+        workspace.tap()
+        let field = app.textFields["workspaceNameField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        let save = app.buttons["workspaceSave"]
+        XCTAssertFalse(save.isEnabled)
+        field.tap()
+        field.typeText(" Studio")
+        field.typeText("\n")
+        save.tap()
+        XCTAssertTrue(app.buttons["Saved"].exists || save.label == "Saved")
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        XCTAssertTrue(workspace.label.contains("Studio"))
+    }
+
     func testWorkspacePickerShowsOtherMemberships() {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureAuthenticated"]
         app.launch()
         XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
         app.buttons["settingsButton"].tap()
+        let workspace = app.buttons["settingsWorkspace"]
+        XCTAssertTrue(workspace.waitForExistence(timeout: 5))
+        XCTAssertTrue(workspace.label.contains("shane.creator@example.com"))
+        attachScreenshot(named: "settings-email")
+        workspace.tap()
         let picker = app.buttons["settingsWorkspacePicker"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        let email = app.staticTexts["settingsEmail"]
-        XCTAssertEqual(email.label, "shane.creator@example.com")
-        XCTAssertLessThanOrEqual(picker.frame.maxY, email.frame.minY)
-        XCTAssertFalse(app.staticTexts["settingsName"].exists)
-        attachScreenshot(named: "settings-email")
+        attachScreenshot(named: "workspace-details")
         picker.tap()
         XCTAssertTrue(app.buttons["workspaceChoice.company"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["workspaceChoice.personal"].isSelected)

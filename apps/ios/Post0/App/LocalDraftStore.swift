@@ -165,6 +165,30 @@ actor LocalDraftStore {
         try files.removeItem(at: directory)
     }
 
+    func moveDrafts(from source: String, to destination: String) throws {
+        guard source != destination else { return }
+        let target = ownerDirectory(destination)
+        for draft in try list(ownerScope: source) {
+            try files.createDirectory(at: target, withIntermediateDirectories: true)
+            let original = ownerDirectory(source).appending(path: draft.id.uuidString)
+            var output = target.appending(path: draft.id.uuidString)
+            var manifest = try readManifest(in: original)
+            if files.fileExists(atPath: output.path) {
+                // Preserve both versions without overwriting or pushing a conflicting edit.
+                output = target.appending(path: UUID().uuidString)
+                manifest.base = nil
+                manifest.form.selectedAccountIDs = []
+                manifest.status = .device
+            }
+            if source.split(separator: "|").last != destination.split(separator: "|").last {
+                // Upload receipts are scoped to the original workspace.
+                manifest.receipts = nil
+            }
+            try JSONEncoder().encode(manifest).write(to: original.appending(path: "draft.json"), options: .atomic)
+            try files.moveItem(at: original, to: output)
+        }
+    }
+
     func eraseAll(ownerScope: String) throws {
         let directory = ownerDirectory(ownerScope)
         if files.fileExists(atPath: directory.path) { try files.removeItem(at: directory) }

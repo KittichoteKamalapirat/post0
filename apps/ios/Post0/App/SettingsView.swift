@@ -19,16 +19,56 @@ struct SettingsProfile: Equatable {
     }
 
     let name: String
-    let workspace: String
+    var workspace: String
     var email: String?
     var choices: [Identity] = []
     var activeID: String?
-    var isOwner = false
+    var role: String?
+    var isOwner: Bool { role == "SUPERADMIN" }
+    var roleTitle: String {
+        switch role {
+        case "SUPERADMIN": "Owner"
+        case "ADMIN": "Admin"
+        case "USER": "Member"
+        default: "Unavailable"
+        }
+    }
+
+    static func validName(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        name.utf16.count <= 80 && !name.unicodeScalars.contains { $0.value < 32 || $0.value == 127 }
+    }
+
+    @MainActor
+    func rename(_ name: String, session: Post0Session, scope: String) async throws {
+        guard isOwner, Self.validName(name), let identity = session.state.billingIdentity(for: scope),
+              try await PublishingClient(session: session).identityScope() == scope else {
+            throw SessionError.staleSession
+        }
+        var request = URLRequest(url: session.configuration.apiURL(path: "user/workspace-name"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["orgId": identity.workspaceID, "name": name])
+        let (data, response) = try await session.send(request)
+        guard (200...299).contains(response.statusCode),
+              let updated = try? JSONDecoder().decode(Identity.self, from: data),
+              updated.id == identity.workspaceID, updated.name == name else { throw SessionError.invalidResponse }
+    }
+
+    func displayName(_ workspace: Identity) -> String {
+        guard choices.contains(where: { $0.id != workspace.id && $0.title == workspace.title })
+        else { return workspace.title }
+        return "\(workspace.title) · \(workspace.id.suffix(6))"
+    }
+
+    var activeName: String {
+        choices.first(where: { $0.id == activeID }).map(displayName) ?? workspace
+    }
 
     static let preview = SettingsProfile(name: "Shane", workspace: "My workspace", email: "shane.creator@example.com", choices: [
         Identity(id: "personal", name: "My workspace", channelCount: 3),
         Identity(id: "company", name: "Shane Company (Dev)", channelCount: 7)
-    ], activeID: "personal")
+    ], activeID: "personal", role: "SUPERADMIN")
     static let fallback = SettingsProfile(name: "Your account", workspace: "Post0 workspace")
 
     static func matching(ownerScope: String, person: Identity, organizations: [Identity]) throws -> SettingsProfile {
@@ -39,7 +79,7 @@ struct SettingsProfile: Equatable {
         }
         let name = person.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var profile = SettingsProfile(name: name.isEmpty ? fallback.name : name, workspace: active.title)
-        profile.isOwner = person.role == "SUPERADMIN"
+        profile.role = person.role
         if let email = person.email?.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty {
             profile.email = email
         }
@@ -81,7 +121,16 @@ struct SettingsView: View {
     @State private var choosingChannel = false
     @State private var pendingProvider: Provider?
     @State private var choosingWorkspace = false
+    @State private var workspaceDraft = ""
+    @State private var savingName = false
+    @State private var saveError = false
+    @State private var saved = false
+    private var current: SettingsProfile { profile ?? (fixture ? .preview : .fallback) }
     @State private var switching = false
+    @State private var actions: Post0Session.WorkspaceActions?
+    @State private var actionFailed = false
+    @State private var pendingChange: Post0Session.WorkspaceChange?
+    @State private var actionError: String?
     @State private var profileFailed = false
     @State private var profileRetry = 0
     @State private var managing: Provider?
@@ -102,6 +151,7 @@ struct SettingsView: View {
     let onSignOut: @MainActor () async -> Void
     let onResetOnboarding: @MainActor () -> Void
     let onSwitchWorkspace: @MainActor (String, String) async throws -> Void
+    let onWorkspaceChange: @MainActor (Post0Session.WorkspaceChange, String) async throws -> Void
     let accounts: [ConnectedAccount]
     let onPause: @MainActor (AccountID, Bool, String) async throws -> Void
     let onRemove: @MainActor (AccountID, String) async throws -> Void
@@ -132,13 +182,13 @@ struct SettingsView: View {
                             ProgressView("Loading workspace")
                         }
                         if accounts.isEmpty, profile?.choices.isEmpty == false {
-                            Text("Missing channels? Tap the workspace name above to switch workspaces.")
+                            Text("Missing channels? Open Workspace to switch workspaces.")
                                 .font(.subheadline)
                                 .foregroundStyle(Post0Design.muted)
                         }
                         if fixture || profile != nil {
                             subscription
-                            channels
+                            connections
                         }
                     } else {
                         HStack(spacing: 12) {
@@ -187,10 +237,22 @@ struct SettingsView: View {
         .task(id: "\(ownerScope ?? ""):\(profileRetry)") {
             profileFailed = false
             profile = nil
+            actions = nil
+            pendingChange = nil
+            actionFailed = false
             guard isAuthenticated, !fixture else { return }
             guard let ownerScope else { profileFailed = true; return }
             do {
                 profile = try await SettingsProfile.load(session: session, ownerScope: ownerScope)
+                if profile?.choices.isEmpty == false {
+                    do {
+                        let available = try await session.workspaceActions(scope: ownerScope)
+                        try Task.checkCancellation()
+                        actions = available
+                    } catch {
+                        if !Task.isCancelled { actionFailed = true }
+                    }
+                }
             } catch {
                 if !Task.isCancelled { profileFailed = true }
             }
@@ -206,38 +268,150 @@ struct SettingsView: View {
         }
     }
 
-    private var profileHeader: some View {
-        let current = fixture ? SettingsProfile.preview : profile ?? .fallback
-        return VStack(alignment: .leading, spacing: 2) {
-            if current.choices.isEmpty {
-                Text(current.workspace)
-                    .font(.title2.bold()).tracking(-0.4)
-                    .accessibilityIdentifier("settingsWorkspace")
-            } else {
-                Button { choosingWorkspace = true } label: {
-                    HStack(spacing: 8) {
-                        Text(current.workspace).font(.title2.bold()).tracking(-0.4)
-                            .multilineTextAlignment(.leading)
-                        if switching { ProgressView() }
-                        else { Image(systemName: "chevron.down").font(.subheadline.bold()) }
+    private func workspaceActions(_ current: SettingsProfile, scope: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let actions, actions.orgId == current.activeID {
+                ForEach(actions.mergeSources) { source in
+                    Button {
+                        pendingChange = .merge(source)
+                    } label: {
+                        Label("Merge \(current.displayName(source)) into this workspace", systemImage: "arrow.triangle.merge")
+                            .frame(minHeight: 44)
                     }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("settingsWorkspacePicker")
-                .accessibilityHint("Switch workspace")
+                if let reason = actions.deleteBlocked {
+                    Text(reason).font(.footnote).foregroundStyle(Post0Design.muted)
+                } else {
+                    Button(role: .destructive) { pendingChange = .delete } label: {
+                        Label("Delete workspace", systemImage: "trash").frame(minHeight: 44)
+                    }
+                }
+            } else if actionFailed {
+                Button("Retry loading workspace options") { profileRetry += 1 }
             }
-            if let email = current.email {
-                Text(verbatim: email)
-                    .font(.subheadline)
-                    .foregroundStyle(Post0Design.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .privacySensitive()
-                    .accessibilityIdentifier("settingsEmail")
+            if let actionError { Text(actionError).font(.footnote).foregroundStyle(.red) }
+        }
+        .alert("Confirm workspace change", isPresented: Binding(
+            get: { pendingChange != nil }, set: { if !$0 { pendingChange = nil } }
+        ), presenting: pendingChange) { change in
+            Button("Cancel", role: .cancel) {}
+            Button(changeLabel(change), role: .destructive) {
+                switching = true
+                actionError = nil
+                Task {
+                    defer { switching = false }
+                    do {
+                        try await onWorkspaceChange(change, scope)
+                        dismiss()
+                    } catch {
+                        actionError = (error as? Post0Session.WorkspaceFailure)?.message
+                            ?? "Couldn’t confirm the change. Reopen Settings to refresh your workspaces."
+                        profileRetry += 1
+                    }
+                }
+            }
+        } message: { change in
+            switch change {
+            case .delete:
+                Text("Delete “\(current.activeName)” and its posts, media and drafts, including drafts on this device? Your account and other workspaces will stay. This can’t be undone.")
+            case .merge(let source):
+                Text("Move channels, uploads and drafts from “\(current.displayName(source))” into “\(current.activeName)”? The guest workspace will be removed. This can’t be undone.")
             }
         }
-        .redacted(reason: !fixture && ownerScope != nil && profile == nil ? .placeholder : [])
+    }
+
+    private func changeLabel(_ change: Post0Session.WorkspaceChange) -> String {
+        switch change {
+        case .delete: "Delete workspace"
+        case .merge: "Merge workspaces"
+        }
+    }
+
+    private var profileHeader: some View {
+        NavigationLink { workspacePage } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(current.activeName).font(.title2.bold()).tracking(-0.4)
+                    if let email = current.email {
+                        Text(verbatim: email).font(.subheadline).foregroundStyle(Post0Design.muted)
+                            .privacySensitive()
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName: "chevron.right").font(.subheadline.bold()).foregroundStyle(Post0Design.muted)
+            }
+            .padding(.vertical, 6).contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("settingsWorkspace")
+        .accessibilityHint("Workspace details and switching")
+    }
+
+    private var workspacePage: some View {
+        let name = workspaceDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let valid = SettingsProfile.validName(name)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Workspace name").font(.headline)
+                    if current.isOwner {
+                        TextField("Workspace name", text: $workspaceDraft)
+                            .accessibilityIdentifier("workspaceNameField")
+                            .submitLabel(.done)
+                            .onChange(of: workspaceDraft) { _, _ in saved = false; saveError = false }
+                            .padding(12)
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Post0Design.border))
+                            .disabled(savingName)
+                        if !valid {
+                            Text("Enter a name with 1 to 80 characters.").font(.footnote)
+                        } else if saveError {
+                            Text("Couldn’t save the name. Check your connection and try again.").font(.footnote)
+                        }
+                        Button { Task { await saveName(name) } } label: {
+                            Text(savingName ? "Saving…" : saved ? "Saved" : "Save changes")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(.white)
+                                .background(Post0Design.ink, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        .opacity(!valid || name == current.workspace ? 0.5 : 1)
+                        .disabled(!valid || name == current.workspace || savingName)
+                        .accessibilityIdentifier("workspaceSave")
+                    } else {
+                        Text(current.workspace)
+                        Text("Only the owner can rename this workspace.").font(.footnote).foregroundStyle(Post0Design.muted)
+                    }
+                }
+                .padding(18).background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                VStack(spacing: 14) {
+                    LabeledContent("Your role", value: current.roleTitle)
+                    if let email = current.email {
+                        Divider()
+                        LabeledContent("Email") { Text(verbatim: email).privacySensitive().textSelection(.enabled) }
+                    }
+                }
+                .font(.subheadline)
+                .padding(18).background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                if !current.choices.isEmpty {
+                    Button { choosingWorkspace = true } label: {
+                        row("Switch workspace", icon: "arrow.left.arrow.right", external: false)
+                    }
+                    .disabled(savingName)
+                    .accessibilityIdentifier("settingsWorkspacePicker")
+                    .padding(.horizontal, 16).padding(.vertical, 4)
+                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                    if let profile, let ownerScope, !fixture {
+                        workspaceActions(profile, scope: ownerScope)
+                            .disabled(savingName)
+                    }
+                }
+            }
+            .frame(maxWidth: 520).padding(20)
+        }
+        .background(Post0Design.canvas.ignoresSafeArea())
+        .navigationTitle("Workspace")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { workspaceDraft = current.workspace; saveError = false; saved = false }
         .sheet(isPresented: $choosingWorkspace) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -259,7 +433,7 @@ struct SettingsView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(choice.title).font(.body.weight(.semibold))
+                                    Text(current.displayName(choice)).font(.body.weight(.semibold))
                                         .multilineTextAlignment(.leading)
                                     if let count = choice.channelCount ?? (selected ? accounts.count : nil) {
                                         Text(count == 1 ? "1 channel" : "\(count) channels")
@@ -287,12 +461,31 @@ struct SettingsView: View {
         }
     }
 
+    private func saveName(_ name: String) async {
+        guard !savingName, current.isOwner, SettingsProfile.validName(name) else { return }
+        savingName = true
+        defer { savingName = false }
+        do {
+            var updated = current
+            if !fixture {
+                guard let ownerScope else { throw SessionError.staleSession }
+                try await updated.rename(name, session: session, scope: ownerScope)
+            }
+            updated.workspace = name
+            if let i = updated.choices.firstIndex(where: { $0.id == updated.activeID }) {
+                updated.choices[i] = .init(id: updated.choices[i].id, name: name, channelCount: updated.choices[i].channelCount)
+            }
+            profile = updated
+            saved = true
+        } catch { saveError = true }
+    }
+
     @State private var showingUsage = false
 
     private var billingPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text((fixture ? SettingsProfile.preview : profile ?? .fallback).workspace)
+                Text(current.workspace)
                     .font(.subheadline).foregroundStyle(Post0Design.muted)
                 proSummary
                     .padding(18)
@@ -486,11 +679,45 @@ struct SettingsView: View {
         }
     }
 
+    private var connections: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Connections").font(.headline).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                NavigationLink {
+                    ScrollView { channels.frame(maxWidth: 520).padding(20) }
+                        .background(Post0Design.canvas.ignoresSafeArea())
+                        .navigationTitle("Social channels")
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "person.2").frame(width: 24)
+                        Text("Social channels")
+                        Spacer()
+                        if accounts.contains(where: { $0.availability != .ready && $0.availability != .paused }) {
+                            Text("Reconnect").font(.footnote).foregroundStyle(Post0Design.attention)
+                        }
+                        Text(String(accounts.count)).foregroundStyle(Post0Design.muted)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
+                    }
+                    .frame(minHeight: 48).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("settingsChannels")
+                Divider()
+                NavigationLink {
+                    ConnectedAppsView(session: session, scope: ownerScope, profile: current, fixture: fixture)
+                } label: { row("Connected apps", icon: "square.grid.2x2", external: false) }
+                .accessibilityIdentifier("settingsConnectedApps")
+            }
+            .padding(.horizontal, 16)
+            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        }
+    }
+
     private var channels: some View {
         let providers = Provider.allCases.filter { provider in accounts.contains { $0.provider == provider } }
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Channels").font(.headline).accessibilityAddTraits(.isHeader)
+                Text(isAuthenticated ? current.activeName : "Channels").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { choosingChannel = true } label: {
                     Label("Add channel", systemImage: "plus")

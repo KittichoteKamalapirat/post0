@@ -475,13 +475,14 @@ export class AuthController {
       req?.cookies?.org
     );
 
-    const { jwt, token, addedOrg } = await this._authService.checkExists(
+    const { jwt, token, addedOrg, organizationId } = await this._authService.checkExists(
       provider,
       code,
       redirect_uri,
       state,
       req?.cookies?.oauth_state,
-      getOrgFromCookie
+      getOrgFromCookie,
+      await this._authService.getPost0GuestFromCookie(req?.cookies?.auth)
     );
 
     if (token) {
@@ -503,11 +504,11 @@ export class AuthController {
       response.header('auth', jwt);
     }
 
-    // Joined a new org via the invite: tell the frontend to switch the active
-    // org to it (mirrors register/login). showorg is also a header so the
-    // NOT_SECURED setup, which can't set cross-site cookies, still works.
-    if (typeof addedOrg !== 'boolean' && addedOrg?.organizationId) {
-      response.cookie('showorg', addedOrg.organizationId, {
+    const activeOrg = typeof addedOrg !== 'boolean' && addedOrg?.organizationId
+      ? addedOrg.organizationId
+      : organizationId;
+    if (activeOrg) {
+      response.cookie('showorg', activeOrg, {
         ...(!process.env.NOT_SECURED
           ? {
               secure: true,
@@ -519,7 +520,7 @@ export class AuthController {
       });
 
       if (process.env.NOT_SECURED) {
-        response.header('showorg', addedOrg.organizationId);
+        response.header('showorg', activeOrg);
       }
     }
 

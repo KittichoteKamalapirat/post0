@@ -143,7 +143,9 @@ export class AuthService {
         addedOrg,
         jwt: await this.jwt(user),
         created: false,
-        organizationId: await this.afterGuestClaim(user.id, claimedOrganizationId),
+        organizationId: guestUserId
+          ? await this.afterGuestClaim(user.id, claimedOrganizationId)
+          : undefined,
       };
     }
 
@@ -151,12 +153,9 @@ export class AuthService {
       provider,
       body as CreateOrgUserDto,
       ip,
-      userAgent
+      userAgent,
+      guestUserId
     );
-
-    const claimedOrganizationId = guestUserId
-      ? await this._authIdentityService.claimGuestForUser(guestUserId, resolved.user.id)
-      : undefined;
 
     const addedOrg =
       addToOrg && typeof addToOrg !== 'boolean'
@@ -171,7 +170,9 @@ export class AuthService {
       addedOrg,
       jwt: await this.jwt(resolved.user),
       created: resolved.created,
-      organizationId: await this.afterGuestClaim(resolved.user.id, claimedOrganizationId),
+      organizationId: guestUserId && !resolved.created
+        ? await this.afterGuestClaim(resolved.user.id, resolved.organizationId)
+        : guestUserId ? resolved.organizationId : undefined,
     };
   }
 
@@ -196,10 +197,9 @@ export class AuthService {
   }
 
   private async afterGuestClaim(member: string, claimed?: string) {
-    if (!claimed) return;
     const memberships = await this._organizationService.getOrgsByUserId(member, true);
     const existing = memberships.filter((org) =>
-      org.id !== claimed && org.users[0]?.disabled === false
+      !org.post0Guest && org.id !== claimed && org.users[0]?.disabled === false
     );
     // Keep the claimed workspace intact, including any drafts created before sign-in.
     return existing.find((org) => org._count.Integration > 0)?.id
@@ -257,7 +257,8 @@ export class AuthService {
     provider: Provider,
     body: CreateOrgUserDto,
     ip: string,
-    userAgent: string
+    userAgent: string,
+    guestUserId?: string
   ) {
     const providerInstance = this._providerManager.getProvider(provider);
     const providerUser = await providerInstance.getUser(body.providerToken);
@@ -278,7 +279,8 @@ export class AuthService {
             ip,
             userAgent,
           }
-        : undefined
+        : undefined,
+      guestUserId
     );
 
     if (resolved.created) {
@@ -308,7 +310,8 @@ export class AuthService {
 
   private async resolveExternalIdentity(
     identity: ExternalIdentity,
-    creation?: ExternalAccountCreation
+    creation?: ExternalAccountCreation,
+    guestUserId?: string
   ) {
     let resolution = await this._authIdentityService.resolve(identity);
 
@@ -323,6 +326,9 @@ export class AuthService {
       if (!(await this.canRegister(identity.provider))) {
         throw new Error('Registration is disabled');
       }
+      if (guestUserId) {
+        return this._authIdentityService.claimGuest(identity, guestUserId, creation);
+      }
       resolution = await this._authIdentityService.resolve(identity, creation);
     }
 
@@ -333,6 +339,10 @@ export class AuthService {
       throw new Error('Unable to resolve external identity');
     }
 
+    if (guestUserId) {
+      const organizationId = await this._authIdentityService.claimGuestForUser(guestUserId, resolution.user.id);
+      return { user: resolution.user, created: false, organizationId };
+    }
     return {
       user: resolution.user,
       created: resolution.outcome === 'created',
@@ -453,7 +463,8 @@ export class AuthService {
     redirectUri?: string,
     state?: string,
     stateCookie?: string,
-    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
+    addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string },
+    guestUserId?: string
   ) {
     // the mobile app passes redirect_uri and keeps no cookies, the web flow
     // never passes it, so the state nonce is only enforced for the web flow
@@ -491,7 +502,16 @@ export class AuthService {
               addToOrg.role
             )
           : false;
-      return { jwt: await this.jwt(resolution.user), addedOrg };
+      const claimed = guestUserId
+        ? await this._authIdentityService.claimGuestForUser(guestUserId, resolution.user.id)
+        : undefined;
+      return {
+        jwt: await this.jwt(resolution.user),
+        addedOrg,
+        organizationId: guestUserId
+          ? await this.afterGuestClaim(resolution.user.id, claimed)
+          : undefined,
+      };
     }
     if (resolution.outcome === 'proofRequired') {
       throw new Error('Account ownership proof is required');
