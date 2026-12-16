@@ -56,6 +56,7 @@ enum ComposerValidationIssue: Error, Equatable {
 struct ComposerFormState: Equatable, Codable {
     var text = ""
     var selectedAccountIDs: Set<AccountID> = []
+    var coverMilliseconds: Int?
     var tiktokPrivacy: TikTokPrivacy?
     var tiktokInbox: Bool?
     var tiktokAutoMusic: Bool?
@@ -176,7 +177,7 @@ struct ComposerFormState: Equatable, Codable {
         let destinations = try selectedAccounts(from: accounts).map { account in
             try Destination(account: account, configuration: configuration(for: account, isPhoto: video.isPhoto))
         }
-        return try DraftPost(video: video, text: postText, destinations: destinations)
+        return try DraftPost(video: video, text: postText, destinations: destinations, coverMilliseconds: coverMilliseconds)
     }
 
     private func selectedAccounts(from accounts: [ConnectedAccount]) -> [ConnectedAccount] {

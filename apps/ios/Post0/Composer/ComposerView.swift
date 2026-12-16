@@ -16,6 +16,12 @@ struct ComposerView: View {
     var groups: [ChannelGroup] = []
     var onRetry: ((AccountID) -> Void)? = nil
 
+    @State private var editingCover = false
+    private enum Replacement { case video, photos }
+    @State private var replacement: Replacement?
+    @State private var replacing = false
+    @State private var pickVideo = false
+    @State private var pickPhotos = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var reviewingChannels = false
@@ -148,12 +154,9 @@ struct ComposerView: View {
     }
 
     private var mediaSection: some View {
-        let empty = model.video == nil
-        let videoLabel = pickerLabel(empty ? "Video" : "New video", symbol: "video", prominent: empty)
-        let photosLabel = pickerLabel(empty ? "Photos" : "New photos", symbol: "photo.on.rectangle", prominent: empty)
         return VStack(alignment: .leading, spacing: 10) {
             if let media = model.video {
-                MediaPreview(media: media)
+                MediaPreview(media: media, coverMilliseconds: model.form.coverMilliseconds)
                 if media.isPhoto && model.canEditMedia {
                     Text("\(media.fileURLs.count) of \(LocalMedia.maxPhotos) photos")
                         .font(.subheadline.weight(.medium))
@@ -191,23 +194,86 @@ struct ComposerView: View {
                 ProgressView("Preparing media on this iPhone…")
                     .accessibilityIdentifier("videoImportProgress")
             } else if model.canEditMedia {
-                HStack(spacing: 12) {
-                    PhotosPicker(selection: $pickerItem, matching: .videos) {
-                        videoLabel
-                    }
-                    .accessibilityIdentifier("chooseVideoButton")
-                    PhotosPicker(selection: $photoItems, maxSelectionCount: LocalMedia.maxPhotos,
-                                 selectionBehavior: .ordered, matching: .images) {
-                        photosLabel
-                    }
-                    .accessibilityIdentifier("choosePhotosButton")
-                }
-                .buttonStyle(.plain)
+                mediaControls
                 if let message = model.mediaError {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
                         .foregroundStyle(Post0Design.failure)
                         .accessibilityIdentifier("mediaImportError")
+                }
+            }
+        }
+    }
+
+    private var mediaControls: some View {
+        let empty = model.video == nil
+        return VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                if empty {
+                    Button { pickVideo = true } label: { pickerLabel("Video", symbol: "video", prominent: true) }
+                        .accessibilityIdentifier("chooseVideoButton")
+                    Button { pickPhotos = true } label: { pickerLabel("Photos", symbol: "photo.on.rectangle", prominent: true) }
+                        .accessibilityIdentifier("choosePhotosButton")
+                } else {
+                    if model.video?.isPhoto == false {
+                        Button { writingCaption = false; editingCover = true } label: {
+                            pickerLabel("Edit cover", symbol: "rectangle.stack", prominent: false)
+                        }
+                        .accessibilityIdentifier("editCover")
+                    }
+                    Button { writingCaption = false; replacing = true } label: {
+                        pickerLabel("Replace media", symbol: "arrow.triangle.2.circlepath", prominent: false)
+                    }
+                    .accessibilityIdentifier("replaceMedia")
+                }
+            }
+            .buttonStyle(.plain)
+            if let time = model.form.coverMilliseconds {
+                Text("Cover at \(Double(time) / 1000, specifier: "%.2f") s · TikTok Direct Post and Instagram Reels. Drafts with a cover stay on this iPhone.")
+                    .font(.footnote).foregroundStyle(Post0Design.muted)
+            }
+        }
+        .photosPicker(isPresented: $pickVideo, selection: $pickerItem, matching: .videos)
+        .photosPicker(isPresented: $pickPhotos, selection: $photoItems, maxSelectionCount: LocalMedia.maxPhotos,
+                      selectionBehavior: .ordered, matching: .images)
+        .sheet(isPresented: $replacing, onDismiss: {
+            switch replacement {
+            case .video: pickVideo = true
+            case .photos: pickPhotos = true
+            case nil: break
+            }
+            replacement = nil
+        }) {
+            NavigationStack {
+                List {
+                    Section {
+                        Button { replacement = .video; replacing = false } label: {
+                            Label("Choose video", systemImage: "video").frame(minHeight: 44)
+                        }
+                        Button { replacement = .photos; replacing = false } label: {
+                            Label("Choose photos", systemImage: "photo.on.rectangle").frame(minHeight: 44)
+                        }
+                    } footer: {
+                        Text(model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts)
+                             ? "Your selection replaces the current media. Choosing photos also removes YouTube from this post."
+                             : "Your selection replaces the current media. Your caption stays.")
+                    }
+                }
+                .navigationTitle("Replace media")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { replacing = false }.accessibilityIdentifier("cancelReplacement")
+                    }
+                }
+            }
+            .tint(Post0Design.ink)
+            .presentationDetents([.height(330), .large])
+        }
+        .sheet(isPresented: $editingCover) {
+            if let video = model.video, !video.isPhoto {
+                CoverEditor(video: video, initial: model.form.coverMilliseconds) { value in
+                    if model.video == video, model.canEditMedia { model.form.coverMilliseconds = value }
                 }
             }
         }
@@ -530,6 +596,10 @@ struct ComposerView: View {
                 }
                 .labelsHidden()
                 .accessibilityIdentifier("tiktokPrivacyPicker")
+            }
+            if !model.audiences.isEmpty && !model.audiences.contains(.publicToEveryone) {
+                Text("TikTok hasn’t made Everyone available for this selection. Check the privacy settings of your selected TikTok accounts.")
+                    .font(.footnote).foregroundStyle(Post0Design.muted)
             }
             Toggle("Allow comments", isOn: formBinding(\.tiktokAllowComments))
                 .disabled(!model.commentsAvailable)

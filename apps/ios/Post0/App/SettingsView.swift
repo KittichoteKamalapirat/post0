@@ -124,7 +124,7 @@ struct SettingsView: View {
     @State private var workspaceDraft = ""
     @State private var savingName = false
     @State private var saveError = false
-    @State private var saved = false
+    @State private var renaming = false
     private var current: SettingsProfile { profile ?? (fixture ? .preview : .fallback) }
     @State private var switching = false
     @State private var actions: Post0Session.WorkspaceActions?
@@ -182,12 +182,21 @@ struct SettingsView: View {
                             ProgressView("Loading workspace")
                         }
                         if accounts.isEmpty, profile?.choices.isEmpty == false {
-                            Text("Missing channels? Open Workspace to switch workspaces.")
+                            Text("Missing channels? Open General to switch workspaces.")
                                 .font(.subheadline)
                                 .foregroundStyle(Post0Design.muted)
                         }
                         if fixture || profile != nil {
-                            subscription
+                            VStack(spacing: 0) {
+                                NavigationLink { workspacePage } label: {
+                                    row("General", icon: "gearshape", external: false)
+                                }
+                                .accessibilityIdentifier("settingsWorkspace")
+                                .padding(.horizontal, 16)
+                                Divider().padding(.horizontal, 16)
+                                subscription
+                            }
+                            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
                             connections
                         }
                     } else {
@@ -201,7 +210,7 @@ struct SettingsView: View {
                     if isAuthenticated || accountState == .guest {
                         VStack(spacing: 0) {
                             if isAuthenticated { signOutButton }
-                            deleteButton
+                            if !isAuthenticated || profileFailed { deleteButton }
                         }
                     }
                     Text("Post0 \(version) (\(build))")
@@ -338,61 +347,72 @@ struct SettingsView: View {
     }
 
     private var profileHeader: some View {
-        NavigationLink { workspacePage } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(current.activeName).font(.title2.bold()).tracking(-0.4)
-                    if let email = current.email {
-                        Text(verbatim: email).font(.subheadline).foregroundStyle(Post0Design.muted)
-                            .privacySensitive()
-                    }
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(current.activeName).font(.title2.bold()).tracking(-0.4)
+                if let email = current.email {
+                    Text(verbatim: email).font(.subheadline).foregroundStyle(Post0Design.muted)
+                        .privacySensitive()
                 }
-                .multilineTextAlignment(.leading)
-                Spacer()
-                Image(systemName: "chevron.right").font(.subheadline.bold()).foregroundStyle(Post0Design.muted)
             }
-            .padding(.vertical, 6).contentShape(Rectangle())
+            .multilineTextAlignment(.leading)
+            Spacer()
         }
-        .accessibilityIdentifier("settingsWorkspace")
-        .accessibilityHint("Workspace details and switching")
+        .padding(.vertical, 6)
+    }
+
+    private var renameSheet: some View {
+        let name = workspaceDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let valid = SettingsProfile.validName(name)
+        return NavigationStack {
+            Form {
+                Section {
+                    TextField("Workspace name", text: $workspaceDraft)
+                        .accessibilityIdentifier("workspaceNameField")
+                        .onChange(of: workspaceDraft) { _, _ in saveError = false }
+                        .disabled(savingName)
+                } footer: {
+                    if !valid { Text("Enter a name with 1 to 80 characters.") }
+                    else if saveError { Text("Couldn’t save the name. Check your connection and try again.") }
+                }
+            }
+            .navigationTitle("Rename workspace")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { renaming = false }.disabled(savingName)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(savingName ? "Saving…" : "Save") { Task { await saveName(name) } }
+                        .disabled(!valid || name == current.workspace || savingName)
+                        .accessibilityIdentifier("workspaceSave")
+                }
+            }
+        }
+        .interactiveDismissDisabled(savingName)
+        .presentationDetents([.height(245), .large])
     }
 
     private var workspacePage: some View {
-        let name = workspaceDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let valid = SettingsProfile.validName(name)
-        return ScrollView {
+        ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Workspace name").font(.headline)
-                    if current.isOwner {
-                        TextField("Workspace name", text: $workspaceDraft)
-                            .accessibilityIdentifier("workspaceNameField")
-                            .submitLabel(.done)
-                            .onChange(of: workspaceDraft) { _, _ in saved = false; saveError = false }
-                            .padding(12)
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Post0Design.border))
-                            .disabled(savingName)
-                        if !valid {
-                            Text("Enter a name with 1 to 80 characters.").font(.footnote)
-                        } else if saveError {
-                            Text("Couldn’t save the name. Check your connection and try again.").font(.footnote)
-                        }
-                        Button { Task { await saveName(name) } } label: {
-                            Text(savingName ? "Saving…" : saved ? "Saved" : "Save changes")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .foregroundStyle(.white)
-                                .background(Post0Design.ink, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .opacity(!valid || name == current.workspace ? 0.5 : 1)
-                        .disabled(!valid || name == current.workspace || savingName)
-                        .accessibilityIdentifier("workspaceSave")
-                    } else {
-                        Text(current.workspace)
-                        Text("Only the owner can rename this workspace.").font(.footnote).foregroundStyle(Post0Design.muted)
+                Button {
+                    workspaceDraft = current.workspace
+                    saveError = false
+                    renaming = true
+                } label: {
+                    HStack {
+                        Text("Workspace name")
+                        Spacer()
+                        Text(current.workspace).foregroundStyle(Post0Design.muted).lineLimit(2)
+                        if current.isOwner { Text("Edit").font(.subheadline.weight(.medium)) }
                     }
+                    .frame(minHeight: 60).contentShape(Rectangle())
                 }
-                .padding(18).background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                .disabled(!current.isOwner)
+                .accessibilityIdentifier("renameWorkspace")
+                .padding(.horizontal, 16)
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
                 VStack(spacing: 14) {
                     LabeledContent("Your role", value: current.roleTitle)
                     if let email = current.email {
@@ -417,13 +437,14 @@ struct SettingsView: View {
                 } else if profile != nil && current.isOwner && !fixture {
                     deletionUnavailable("You can’t delete your only workspace. Join another workspace first.")
                 }
+                deleteButton
             }
             .frame(maxWidth: 520).padding(20)
         }
         .background(Post0Design.canvas.ignoresSafeArea())
-        .navigationTitle("Workspace")
+        .navigationTitle("General")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { workspaceDraft = current.workspace; saveError = false; saved = false }
+        .sheet(isPresented: $renaming) { renameSheet }
         .sheet(isPresented: $choosingWorkspace) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -488,7 +509,7 @@ struct SettingsView: View {
                 updated.choices[i] = .init(id: updated.choices[i].id, name: name, channelCount: updated.choices[i].channelCount)
             }
             profile = updated
-            saved = true
+            renaming = false
         } catch { saveError = true }
     }
 
@@ -593,10 +614,9 @@ struct SettingsView: View {
                 usageButton(currentUsage)
             }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, currentUsage == nil ? 14 : 4)
+        .padding(.leading, 16)
+        .padding(.trailing, currentUsage == nil ? 16 : 4)
         .padding(.vertical, 4)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
         .task(id: (ownerScope ?? "") + plan.rawValue) {
             showingUsage = false
             usage = nil
@@ -635,7 +655,7 @@ struct SettingsView: View {
 
     private var subscriptionLabel: some View {
         HStack(spacing: 10) {
-            Image(systemName: "creditcard").accessibilityHidden(true)
+            Image(systemName: "creditcard").frame(width: 24).accessibilityHidden(true)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { planTitle }
                     .fixedSize(horizontal: true, vertical: false)
@@ -648,7 +668,7 @@ struct SettingsView: View {
                     .accessibilityHidden(true)
             }
         }
-        .frame(minHeight: Post0Design.touchTarget)
+        .frame(minHeight: 52)
         .contentShape(Rectangle())
     }
 
@@ -711,7 +731,7 @@ struct SettingsView: View {
                         Text(String(accounts.count)).foregroundStyle(Post0Design.muted)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
                     }
-                    .frame(minHeight: 48).contentShape(Rectangle())
+                    .frame(minHeight: 60).contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("settingsChannels")
                 Divider()
@@ -875,8 +895,8 @@ struct SettingsView: View {
             }
         } label: {
             Text(deleting ? "Please wait…" : "Delete account")
-                .font(.subheadline).foregroundStyle(Post0Design.failure)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .font(.body.weight(.medium)).foregroundStyle(Post0Design.failure)
+                .frame(maxWidth: .infinity, minHeight: 48)
         }
         .disabled(!fixture && ((isAuthenticated && profile == nil) || ownerScope == nil))
         .accessibilityIdentifier("deleteAccountButton")
@@ -1011,7 +1031,7 @@ struct SettingsView: View {
                 .font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
         }
         .padding(.vertical, 10)
-        .frame(minHeight: Post0Design.touchTarget)
+        .frame(minHeight: 60)
         .contentShape(Rectangle())
     }
 

@@ -33,6 +33,7 @@ struct PinterestBoard: Decodable, Identifiable, Sendable {
 }
 
 struct UploadedMedia: Equatable, Sendable {
+    var coverMilliseconds: Int?
     var pinCover: UploadedFile? = nil
     let local: LocalMedia
     let files: [UploadedFile]
@@ -227,6 +228,7 @@ final class PublishingClient {
         do {
             guard media.local == draft.video, media.files.count == draft.video.files.count else { throw PublishingError.invalidMedia }
             var media = media
+            media.coverMilliseconds = draft.coverMilliseconds
             if !draft.video.isPhoto, let video = media.files.first,
                draft.destinations.contains(where: { $0.account.provider == .pinterest }) {
                 if pinCovers[video.id] == nil {
@@ -402,6 +404,7 @@ enum PublishingWire {
 
     static func post(text: PostText, destination: Destination, media: UploadedMedia, date: Date) throws -> Data {
         var files = media.files
+        var useVideoCover = false
         let settings: [String: Any]
         switch destination.configuration {
         case .pinterest(let board, let title, let link):
@@ -415,6 +418,7 @@ enum PublishingWire {
             pin["link"] = link
             settings = pin
         case .instagram, .facebook:
+            useVideoCover = destination.account.provider == .instagram
             settings = ["post_type": "post"]
         case .threads:
             settings = [:]
@@ -432,6 +436,7 @@ enum PublishingWire {
                             "disclose": false, "video_made_with_ai": false, "autoAddMusic": "no"]
                 break
             }
+            useVideoCover = true
             guard !value.brandedContent || value.privacy != .selfOnly,
                   value.discloseCommercialContent == (value.brandedContent || value.yourBrand) else {
                 throw PublishingError.invalidResponse
@@ -443,10 +448,16 @@ enum PublishingWire {
                         "disclose": value.discloseCommercialContent, "video_made_with_ai": value.aiGenerated,
                         "autoAddMusic": media.local.isPhoto && value.autoAddMusic ? "yes" : "no"]
         }
+        var images: [[String: Any]] = files.map { ["id": $0.id, "path": $0.path] }
+        if useVideoCover, let timestamp = media.coverMilliseconds {
+            guard images.count == 1, !media.local.isPhoto, timestamp >= 0,
+                  Double(timestamp) < media.local.durationSeconds * 1000 else { throw PublishingError.invalidMedia }
+            images[0]["thumbnailTimestamp"] = timestamp
+        }
         return try JSONSerialization.data(withJSONObject: [
             "type": "now", "shortLink": false, "date": ISO8601DateFormatter().string(from: date), "tags": [],
             "posts": [["integration": ["id": destination.account.id.rawValue],
-                       "value": [["content": text.value, "image": files.map { ["id": $0.id, "path": $0.path] }]],
+                       "value": [["content": text.value, "image": images]],
                        "settings": settings]]
         ], options: [.sortedKeys])
     }

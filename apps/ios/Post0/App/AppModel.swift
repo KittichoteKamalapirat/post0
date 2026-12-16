@@ -1144,10 +1144,14 @@ extension AppModel {
                         }
                         continue
                     }
-                    let canRetry = draft.syncStatus != .failed && editingDraft?.id != draft.id &&
+                    // Shared drafts currently discard frame timestamps. Never overwrite
+                    // a cloud draft with an incomplete copy or lose the local selection.
+                    let canRetry = !draft.hasLocalCover && draft.syncStatus != .failed && editingDraft?.id != draft.id &&
                         !isWorkingOnDraft && !draft.selectedAccountIDs.isEmpty
                     if current?.reference != draft.base && (current == nil || !canRetry) {
                         draft.syncStatus = .conflict
+                    } else if draft.hasLocalCover && draft.syncStatus != .failed {
+                        draft.syncStatus = .device
                     } else if draft.selectedAccountIDs.isEmpty {
                         draft.syncStatus = .needsChannel
                     } else if canRetry {
@@ -1210,7 +1214,7 @@ extension AppModel {
         isWorkingOnDraft = true
         defer { isWorkingOnDraft = false }
         do {
-            let status: DraftSyncStatus = isFixture ? .device :
+            let status: DraftSyncStatus = isFixture || composer.form.coverMilliseconds != nil ? .device :
                 (composer.form.selectedAccountIDs.isEmpty ? .needsChannel : .pending)
             let saved = try await draftStore.save(ownerScope: owner,
                 id: editingDraft.flatMap { sharedDrafts[$0.id] == nil && $0.syncStatus != .conflict ? $0.id : nil },
