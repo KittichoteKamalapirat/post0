@@ -9,8 +9,9 @@ vi.mock('@post0/react/translation/get.transation.service.client', () => ({
 }));
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({ useFetch: () => vi.fn() }));
 vi.mock('@post0/react/toaster/toaster', () => ({ useToaster: () => ({ show: vi.fn() }) }));
+const workspaces = vi.hoisted(() => [{ id: 'one', name: 'Home' }, { id: 'two', name: 'Studio' }]);
 vi.mock('swr', () => ({ default: () => ({
-  data: [{ id: 'one', name: 'Home' }, { id: 'two', name: 'Studio' }],
+  data: workspaces,
 }) }));
 
 beforeEach(() => {
@@ -22,15 +23,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.each(['SUPERADMIN', 'ADMIN', 'USER'])('shows rename only to the workspace owner (%s)', async role => {
+it.each(['SUPERADMIN', 'ADMIN', 'USER'])('only offers switching (%s)', async role => {
   user.role = role;
   render(<OrganizationSelector />);
   fireEvent.click(screen.getByRole('button', { name: 'Switch workspace, Home' }));
   await screen.findByText('Studio');
-  const link = screen.queryByText('Rename workspace')?.closest('a');
-  if (role === 'SUPERADMIN') {
-    expect(link?.getAttribute('href')).toBe('/settings?tab=global_settings#workspace-name');
-  } else {
-    expect(link).toBeUndefined();
+  expect(screen.queryByText('Rename workspace')).toBeNull();
+});
+
+it('displays a single workspace as text without a menu', () => {
+  user.role = 'SUPERADMIN';
+  const second = workspaces.pop()!;
+  try {
+    render(<OrganizationSelector />);
+    expect(screen.getByText('Home')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  } finally {
+    workspaces.push(second);
   }
 });

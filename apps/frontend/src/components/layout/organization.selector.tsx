@@ -6,8 +6,7 @@ import useSWR from 'swr';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Menu } from '@mantine/core';
-import { Check, ChevronDown, Edit2, Briefcase } from 'lucide-react';
-import Link from 'next/link';
+import { Check, ChevronDown, Briefcase } from 'lucide-react';
 import { useToaster } from '@post0/react/toaster/toaster';
 
 type Workspace = { name: string; id: string; users?: { role: string }[] };
@@ -53,8 +52,7 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
   }
 
   if (isLoading || !data?.length) return null;
-  const canRename = user?.role === 'SUPERADMIN' && !user.post0Guest && current;
-  const label = data.length > 1 ? t('switch_workspace', 'Switch workspace') : t('settings_workspace', 'Workspace');
+  const label = t('switch_workspace', 'Switch workspace');
   if (asOpenSelect) {
     if (data.length < 2) return null;
     return (
@@ -69,7 +67,15 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
       </div>
     );
   }
-  if (data.length === 1 && !canRename) return null;
+  if (data.length === 1) {
+    if (!current || user?.post0Guest) return null;
+    return (
+      <span className="flex items-center gap-[6px] px-1 text-[13px]">
+        <Briefcase size={16} aria-hidden />
+        <span className="max-w-[180px] mobile:max-w-[30vw] truncate">{current.name}</span>
+      </span>
+    );
+  }
 
   return (
     <Menu withinPortal position="bottom-end" width={260} radius={12} shadow="md" zIndex={210}
@@ -93,14 +99,6 @@ export const OrganizationSelector: FC<{ asOpenSelect?: boolean }> = ({
             <span className="block break-words">{org.name}</span>
           </Menu.Item>
         ))}
-        {canRename && (
-          <>
-            <Menu.Divider />
-            <Menu.Item component={Link} href="/settings?tab=global_settings#workspace-name" icon={<Edit2 size={15} />}>
-              {t('rename_workspace', 'Rename workspace')}
-            </Menu.Item>
-          </>
-        )}
       </Menu.Dropdown>
     </Menu>
   );

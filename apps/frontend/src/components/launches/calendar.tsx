@@ -1036,6 +1036,7 @@ export const CalendarColumn: FC<{
         }
         return;
       }
+      toaster.show(t('post_moved_to', 'Post moved to {{date}}', { date: date.format('MMM D, HH:mm') }), 'success');
       if (item.interval || action === 'schedule') reloadCalendarView();
     },
     collect: (monitor) => ({
