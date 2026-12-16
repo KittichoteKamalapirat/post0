@@ -173,19 +173,67 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.buttons["post0Plan.monthly"].waitForExistence(timeout: 5))
     }
 
+    func testSettingsConnections() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings"]
+        app.launch()
+        let channels = app.buttons["settingsChannels"]
+        XCTAssertTrue(channels.waitForExistence(timeout: 6))
+        channels.tap()
+        XCTAssertTrue(app.buttons["settingsAddChannel"].waitForExistence(timeout: 4))
+        attachScreenshot(named: "social-channels")
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        app.buttons["settingsConnectedApps"].tap()
+        let revoke = app.buttons["revoke.chat"]
+        XCTAssertTrue(revoke.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["My workspace (current)"].exists)
+        attachScreenshot(named: "connected-apps")
+        revoke.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        attachScreenshot(named: "revoke-confirm")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(revoke.exists)
+        revoke.tap()
+        alert.buttons["Revoke"].tap()
+        XCTAssertTrue(revoke.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["revoke.claude"].exists)
+    }
+
+    func testRenameWorkspace() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings"]
+        app.launch()
+        let workspace = app.buttons["settingsWorkspace"]
+        XCTAssertTrue(workspace.waitForExistence(timeout: 6))
+        workspace.tap()
+        let field = app.textFields["workspaceNameField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        let save = app.buttons["workspaceSave"]
+        XCTAssertFalse(save.isEnabled)
+        field.tap()
+        field.typeText(" Studio")
+        field.typeText("\n")
+        save.tap()
+        XCTAssertTrue(app.buttons["Saved"].exists || save.label == "Saved")
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        XCTAssertTrue(workspace.label.contains("Studio"))
+    }
+
     func testWorkspacePickerShowsOtherMemberships() {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureAuthenticated"]
         app.launch()
         XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
         app.buttons["settingsButton"].tap()
+        let workspace = app.buttons["settingsWorkspace"]
+        XCTAssertTrue(workspace.waitForExistence(timeout: 5))
+        XCTAssertTrue(workspace.label.contains("shane.creator@example.com"))
+        attachScreenshot(named: "settings-email")
+        workspace.tap()
         let picker = app.buttons["settingsWorkspacePicker"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        let email = app.staticTexts["settingsEmail"]
-        XCTAssertEqual(email.label, "shane.creator@example.com")
-        XCTAssertLessThanOrEqual(picker.frame.maxY, email.frame.minY)
-        XCTAssertFalse(app.staticTexts["settingsName"].exists)
-        attachScreenshot(named: "settings-email")
+        attachScreenshot(named: "workspace-details")
         picker.tap()
         XCTAssertTrue(app.buttons["workspaceChoice.company"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["workspaceChoice.personal"].isSelected)
@@ -642,6 +690,22 @@ final class Post0UITests: XCTestCase {
             if element.isHittable { return }
             app.swipeUp()
         }
+    }
+
+    func testProBillingOpensDedicatedPage() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings", "-post0FixturePro"]
+        app.launch()
+        let billing = app.buttons["settingsBillingButton"]
+        XCTAssertTrue(billing.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["settingsManageProButton"].exists)
+        attachScreenshot(named: "Settings")
+        billing.tap()
+        XCTAssertTrue(app.buttons["settingsManageProButton"].waitForExistence(timeout: 5))
+        let cycle = app.descendants(matching: .any)["billingCycle"]
+        XCTAssertTrue(cycle.waitForExistence(timeout: 3))
+        XCTAssertTrue(cycle.label.contains("Monthly") || (cycle.value as? String) == "Monthly")
+        attachScreenshot(named: "Billing")
     }
 
     private func attachScreenshot(named name: String) {
