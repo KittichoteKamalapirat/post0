@@ -9,7 +9,7 @@ vi.mock('@post0/helpers/utils/custom.fetch', () => ({ useFetch: () => request })
 vi.mock('../layout/user.context', () => ({
   useUser: () => ({ role: 'SUPERADMIN', orgId: 'one' }),
 }));
-vi.mock('./workspace-actions', () => ({ WorkspaceActions: () => null }));
+vi.mock('./workspace-actions', () => ({ WorkspaceActions: (): null => null }));
 vi.mock('@post0/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));
