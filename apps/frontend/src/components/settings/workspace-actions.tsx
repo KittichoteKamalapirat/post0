@@ -11,6 +11,7 @@ type Workspace = { id: string; name: string };
 type Actions = {
   orgId: string;
   deleteBlocked: string | null;
+  impact?: { channels: number; scheduledPosts: number };
   mergeSources: Workspace[];
 };
 
@@ -40,6 +41,19 @@ export function WorkspaceActions({ current, disabled }: { current: Workspace; di
     return duplicate ? `${source.name} · ${source.id.slice(-6)}` : source.name;
   }
 
+  function deletionMessage() {
+    const { channels = 0, scheduledPosts = 0 } = data?.impact ?? {};
+    const effects = [];
+    if (channels) effects.push(channels === 1
+      ? t('workspace_disconnect_one', 'Post0 will disconnect 1 channel.')
+      : t('workspace_disconnect_many', 'Post0 will disconnect {{total}} channels.', { total: channels }));
+    if (scheduledPosts) effects.push(scheduledPosts === 1
+      ? t('workspace_cancel_one', '1 scheduled post will be canceled.')
+      : t('workspace_cancel_many', '{{total}} scheduled posts will be canceled.', { total: scheduledPosts }));
+    effects.push(t('workspace_delete_content', 'Drafts and media will be permanently deleted. Your social accounts, published posts and other workspaces will stay intact.'));
+    return effects.join(' ');
+  }
+
   async function confirmAction(source?: Workspace) {
     if (busy || disabled || !data || error || (!source && data.deleteBlocked !== null)) return;
     setBusy(true);
@@ -53,7 +67,7 @@ export function WorkspaceActions({ current, disabled }: { current: Workspace; di
             t('workspace_keep_separate', 'Keep separate')
           )
         : await deleteDialog(
-            t('workspace_delete_description', 'You’ll lose access to all content in “{{name}}”. Your account and other workspaces will stay intact. This can’t be undone.', { name: current.name }),
+            deletionMessage(),
             remove, t('workspace_delete_title', 'Delete “{{name}}”?', { name: current.name }),
             undefined, true
           );
@@ -64,7 +78,7 @@ export function WorkspaceActions({ current, disabled }: { current: Workspace; di
 
       const response = await fetch(source ? '/user/merge-workspace' : '/user/delete-workspace', {
         method: 'POST',
-        body: JSON.stringify({ orgId: current.id, sourceId: source?.id }),
+        body: JSON.stringify(source ? { orgId: current.id, sourceId: source.id } : { orgId: current.id, impact: data.impact }),
       });
       const result = await response.json();
       if (!response.ok) {

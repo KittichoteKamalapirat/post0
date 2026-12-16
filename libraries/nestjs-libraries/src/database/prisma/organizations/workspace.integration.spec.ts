@@ -5,6 +5,8 @@ import { AuthIdentityRepository } from '../auth-identities/auth-identity.reposit
 import { WorkspaceRepository } from './workspace.repository';
 import { WorkspaceService } from './workspace.service';
 
+jest.mock('../posts/posts.service', () => ({ PostsService: class {} }));
+
 jest.mock('@post0/nestjs-libraries/upload/upload.factory', () => ({
   UploadFactory: { createStorage: () => ({}) },
 }));
@@ -19,6 +21,7 @@ integration('workspace lifecycle in PostgreSQL', () => {
   let auth: AuthIdentityRepository;
   let service: WorkspaceService;
   const erase = jest.fn();
+  const stopScheduledWorkflow = jest.fn();
   const displayPlan = jest.fn();
   beforeAll(() => {
     db = new PrismaClient({ datasourceUrl: url }) as PrismaService;
@@ -26,7 +29,8 @@ integration('workspace lifecycle in PostgreSQL', () => {
     service = new WorkspaceService(
       new WorkspaceRepository(db),
       { enabled: () => true, displayPlan } as any,
-      { deleteIntegrationsForAccount: erase } as any
+      { deleteIntegrationsForAccount: erase } as any,
+      { stopScheduledWorkflow } as any
     );
   });
   afterAll(async () => {
@@ -34,6 +38,7 @@ integration('workspace lifecycle in PostgreSQL', () => {
   });
   beforeEach(() => {
     erase.mockClear();
+    stopScheduledWorkflow.mockClear();
     displayPlan.mockReset().mockResolvedValue('free');
   });
 
@@ -75,7 +80,7 @@ integration('workspace lifecycle in PostgreSQL', () => {
     }
     expect(await db.userOrganization.count({ where: { userId } })).toBe(1);
     await expect(service.remove(userId, orgId)).rejects.toThrow(
-      'Keep at least one'
+      'You can’t delete your only workspace. Join another workspace first.'
     );
     const paid = await create(true);
     await db.organization.update({
@@ -143,13 +148,11 @@ integration('workspace lifecycle in PostgreSQL', () => {
     expect((await service.actions(userId, orgId)).mergeSources).toEqual([
       { id: organizationId, name: 'My workspace' },
     ]);
-    await expect(service.remove(userId, organizationId)).rejects.toThrow(
-      'Disconnect'
-    );
+    const preview = await service.actions(userId, organizationId);
+    expect(preview.deleteBlocked).toBeNull();
+    expect(preview.impact).toEqual({ channels: 1, scheduledPosts: 0 });
     await db.post.update({ where: { id: draft.id }, data: { state: 'QUEUE' } });
-    await expect(service.remove(userId, organizationId)).rejects.toThrow(
-      'scheduled'
-    );
+    await expect(service.remove(userId, organizationId, preview.impact)).rejects.toThrow('changed');
     await expect(service.merge(userId, orgId, organizationId)).rejects.toThrow(
       'no longer'
     );
@@ -199,6 +202,43 @@ integration('workspace lifecycle in PostgreSQL', () => {
       service.merge(userId, orgId, organizationId)
     ).rejects.toThrow();
     expect(await db.userOrganization.count({ where: { userId } })).toBe(1);
+  });
+
+  it('disconnects and cancels only in the confirmed workspace before file erasure', async () => {
+    const { userId, orgId } = await create();
+    const other = await db.organization.create({ data: {
+      name: 'Keep', users: { create: { userId, role: 'SUPERADMIN' } },
+    } });
+    const internalId = randomUUID();
+    async function schedule(organizationId: string) {
+      const channel = await db.integration.create({ data: {
+        organizationId, internalId, name: 'Channel', type: 'social', providerIdentifier: 'youtube',
+        token: 'fixture', refreshToken: 'fixture-refresh',
+      } });
+      const post = await db.post.create({ data: {
+        organizationId, integrationId: channel.id, group: randomUUID(), content: 'Later',
+        state: 'QUEUE', creationMethod: 'POST0', publishDate: new Date(Date.now() + 3600000),
+      } });
+      return { channel, post };
+    }
+    const remove = await schedule(orgId);
+    const keep = await schedule(other.id);
+    const preview = await service.actions(userId, orgId);
+    expect(preview.deleteBlocked).toBeNull();
+    expect(preview.impact).toEqual({ channels: 1, scheduledPosts: 1 });
+    await expect(service.remove(userId, orgId)).rejects.toThrow('changed');
+    expect(stopScheduledWorkflow).not.toHaveBeenCalled();
+    erase.mockRejectedValueOnce(new Error('storage unavailable'));
+    expect(await service.remove(userId, orgId, preview.impact)).toBe(other.id);
+    expect(stopScheduledWorkflow).toHaveBeenCalledTimes(1);
+    expect(stopScheduledWorkflow).toHaveBeenCalledWith(remove.post.id);
+    expect(await db.integration.findUnique({ where: { id: remove.channel.id } })).toMatchObject({
+      token: '', refreshToken: null, disabled: true, deletedAt: expect.any(Date),
+    });
+    expect(await db.post.findUnique({ where: { id: remove.post.id } })).toMatchObject({ deletedAt: expect.any(Date) });
+    expect(await db.integration.findUnique({ where: { id: keep.channel.id } })).toEqual(keep.channel);
+    expect(await db.post.findUnique({ where: { id: keep.post.id } })).toEqual(keep.post);
+    expect((await service.actions(userId, other.id)).deleteBlocked).toContain('only workspace');
   });
 
   it('refuses paid, unverifiable and shared workspaces, then returns the surviving ID', async () => {
