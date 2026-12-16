@@ -1,3 +1,4 @@
+import { NewsletterService } from '@post0/nestjs-libraries/newsletter/newsletter.service';
 import { Provider } from '@prisma/client';
 import { AuthService as TokenService } from '@post0/helpers/auth/auth.service';
 import { AuthService } from './auth.service';
@@ -6,6 +7,7 @@ import { AUTH_IDENTITY_NAMESPACES } from '@post0/nestjs-libraries/database/prism
 describe('AuthService web provider authentication', () => {
   beforeEach(() => {
     process.env.JWT_SECRET = 'web-auth-test-secret';
+    jest.restoreAllMocks();
   });
 
   const makeService = (resolution: object) => {
@@ -20,21 +22,69 @@ describe('AuthService web provider authentication', () => {
       },
     };
     const provider = {
+      postRegistration: jest.fn(),
       getToken: jest.fn().mockResolvedValue('provider-token'),
       getUser: jest.fn().mockResolvedValue(providerIdentity),
     };
-    const resolver = { resolve: jest.fn().mockResolvedValue(resolution) };
+    const resolver = {
+      resolve: jest.fn().mockResolvedValue(resolution),
+      claimGuest: jest.fn(),
+      claimGuestForUser: jest.fn(),
+    };
+    const attribution = { lead: jest.fn().mockResolvedValue(undefined) };
+    const organizations = { getOrgsByUserId: jest.fn().mockResolvedValue([
+      { id: 'original', users: [{ disabled: false }], _count: { Integration: 1 } },
+    ]) };
     const service = new AuthService(
       {} as any,
-      {} as any,
+      organizations as any,
       {} as any,
       { getProvider: jest.fn().mockReturnValue(provider) } as any,
       {} as any,
       resolver as any,
-      {} as any
+      attribution as any
     );
-    return { service, resolver, providerIdentity };
+    return { service, resolver, providerIdentity, provider, attribution };
   };
+
+  const signup = { providerToken: 'provider-token', company: 'Acorn', attribution: {} } as any;
+
+  it('registers a provider on the existing guest workspace without creating another', async () => {
+    const { service, resolver, provider, attribution } = makeService({ outcome: 'registrationRequired' });
+    jest.spyOn(service, 'canRegister').mockResolvedValue(true);
+    jest.spyOn(NewsletterService, 'register').mockResolvedValue(undefined);
+    const user = { id: 'guest', email: 'person@gmail.com' };
+    resolver.claimGuest.mockResolvedValue({ created: true, organizationId: 'guest-org', user });
+    const result = await service.routeAuth(Provider.GOOGLE, signup, 'ip', 'agent', false, 'guest');
+    expect(result.organizationId).toBe('guest-org');
+    expect(resolver.resolve).toHaveBeenCalledTimes(1);
+    expect(resolver.claimGuestForUser).not.toHaveBeenCalled();
+    expect(resolver.claimGuest).toHaveBeenCalledWith(expect.anything(), 'guest', {
+      company: 'Acorn', ip: 'ip', userAgent: 'agent',
+    });
+    expect(attribution.lead).toHaveBeenCalledWith(user, signup.attribution);
+    expect(provider.postRegistration).toHaveBeenCalledWith('provider-token', 'guest-org');
+    expect(NewsletterService.register).toHaveBeenCalledWith(user.email);
+  });
+
+  it.each([
+    ['proofRequired', 'Account ownership proof is required'],
+    ['registrationRequired', 'Registration is disabled'],
+  ])('preserves the provider signup gate for %s', async (outcome, error) => {
+    const { service, resolver } = makeService({ outcome });
+    jest.spyOn(service, 'canRegister').mockResolvedValue(false);
+    await expect(service.routeAuth(Provider.GOOGLE, signup, 'ip', 'agent', false, 'guest')).rejects.toThrow(error);
+    expect(resolver.claimGuest).not.toHaveBeenCalled();
+    expect(resolver.claimGuestForUser).not.toHaveBeenCalled();
+  });
+
+  it('claims the guest on an existing web OAuth login and reopens the original workspace', async () => {
+    const { service, resolver } = makeService({ outcome: 'authenticated', user: { id: 'returning' } });
+    resolver.claimGuestForUser.mockResolvedValue('guest-org');
+    const result = await service.checkExists(Provider.GOOGLE, 'code', undefined, 'nonce', 'nonce', false, 'guest');
+    expect(resolver.claimGuestForUser).toHaveBeenCalledWith('guest', 'returning');
+    expect(result.organizationId).toBe('original');
+  });
 
   it('uses the shared resolver for the exists choreography and returns the linked user', async () => {
     const { service, resolver, providerIdentity } = makeService({

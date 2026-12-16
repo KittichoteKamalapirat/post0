@@ -17,6 +17,7 @@ enum FixtureScenario: String {
     case composerPrepared
     case composerUploading
     case composerResults
+    case postResultSuccess, postResultFailed, postResultPartial
     case onboardingWelcome
     case onboardingConnect
     case onboardingConnectEmpty
@@ -37,9 +38,13 @@ enum FixtureScenario: String {
     }
 
     var isAuthenticated: Bool { self != .signedOut }
+    var isPostResult: Bool {
+        self == .postResultSuccess || self == .postResultFailed || self == .postResultPartial
+    }
     var isComposer: Bool {
         switch self {
-        case .composerBlank, .composerPhotos, .composerPrepared, .composerUploading, .composerResults,
+        case .postResultSuccess, .postResultFailed, .postResultPartial,
+             .composerBlank, .composerPhotos, .composerPrepared, .composerUploading, .composerResults,
              .onboardingCompose, .onboardingSchedule, .onboardingReview, .onboardingResult,
              .onboardingResultSuccess, .onboardingResultFailed: true
         default: false
@@ -103,6 +108,7 @@ final class AppModel: ObservableObject {
     @Published var showsEmailSignIn = false
     private var opensWebSignInAfterEmail = false
     @Published var guestWorkspaceToOffer: String?
+    private(set) var canMergeGuest = false
 
     static func previousGuestWorkspace(scope: String?, member: BillingIdentity,
                                        hasChannels: Bool, hasDrafts: Bool, hasPosts: Bool) -> String? {
@@ -297,8 +303,10 @@ final class AppModel: ObservableObject {
                     form.tiktokPrivacy = .selfOnly
                     form.selectedAccountIDs = Set(accounts.map(\.id))
                 }
+                let hasSubmitted = scenario.isPostResult || scenario == .composerUploading || scenario == .composerResults
+                    || scenario == .onboardingResult || scenario == .onboardingResultSuccess || scenario == .onboardingResultFailed
                 var publishState: PublishState?
-                if let video, scenario == .composerUploading || scenario == .composerResults || scenario == .onboardingResult || scenario == .onboardingResultSuccess || scenario == .onboardingResultFailed {
+                if let video, hasSubmitted {
                     var state = PublishState(draft: try form.makeDraft(video: video, accounts: accounts))
                     try state.apply(.uploadStarted)
                     if scenario == .composerUploading {
@@ -309,11 +317,11 @@ final class AppModel: ObservableObject {
                             try state.apply(.submissionStarted(account.id))
                             try state.apply(.accepted(account.id, try PostID("fixture-result-\(account.provider.rawValue)")))
                         }
-                        if scenario == .onboardingResultFailed {
+                        if scenario == .onboardingResultFailed || scenario == .postResultFailed {
                             for account in accounts {
                                 try state.apply(.failed(account.id, "The channel rejected this video.", .editDraft))
                             }
-                        } else if scenario == .onboardingResultSuccess {
+                        } else if scenario == .onboardingResultSuccess || scenario == .postResultSuccess {
                             for account in accounts {
                                 try state.apply(.published(account.id))
                             }
@@ -330,7 +338,7 @@ final class AppModel: ObservableObject {
                     video: video,
                     form: form,
                     publishState: publishState,
-                    hasSubmitted: scenario == .composerUploading || scenario == .composerResults || scenario == .onboardingResult || scenario == .onboardingResultSuccess || scenario == .onboardingResultFailed,
+                    hasSubmitted: hasSubmitted,
                     isPublishing: scenario == .composerUploading
                 )
             } else {
@@ -714,6 +722,39 @@ final class AppModel: ObservableObject {
         return try ProviderWebRouter(configuration: session.configuration).page(for: providerFlow)
     }
 
+    func changeWorkspace(_ change: Post0Session.WorkspaceChange, from scope: String) async throws {
+        guard let member = billingIdentity, scope == sessionScope, !isLoading, connectingProvider == nil,
+              !isWorkingOnDraft, syncingID == nil, composer?.isPublishing != true,
+              composer?.isImportingMedia != true else { throw SessionError.staleSession }
+        let generation = sessionGeneration
+        isLoading = true
+        defer { isLoading = false }
+        draftRefresh?.cancel()
+        await draftRefresh?.value
+        try ensureCurrentSession(generation, ownerScope: scope)
+        let active = try await session.changeWorkspace(change, scope: scope)
+        try ensureCurrentSession(generation, ownerScope: scope)
+        let expected = "\(member.memberID)|\(active)"
+        do {
+            switch change {
+            case .delete:
+                UserDefaults.standard.removeObject(forKey: workspaceKey(member.memberID))
+                try await draftStore.eraseAll(ownerScope: scope)
+            case .merge(let source):
+                try await draftStore.moveDrafts(from: "\(member.memberID)|\(source.id)", to: scope)
+            }
+        } catch {
+            errorMessage = "The change was saved, but Post0 couldn’t update your drafts on this device."
+        }
+        do {
+            try ensureCurrentSession(generation, ownerScope: scope)
+            try await refreshAccounts(expectedScope: expected)
+        } catch {
+            if generation == sessionGeneration, active != member.workspaceID { session.expireWorkspaceSession() }
+            throw error
+        }
+    }
+
     func switchWorkspace(to id: String, from scope: String) async throws {
         guard let user = billingIdentity?.memberID, scope == sessionScope, !isLoading, connectingProvider == nil,
               !isWorkingOnDraft, composer?.isPublishing != true,
@@ -834,9 +875,27 @@ final class AppModel: ObservableObject {
         // Fetch before discarding the old workspace so a failed switch can roll back.
         let staged = expectedScope == nil ? nil : try await publishing.accounts()
         guard requestedGeneration == sessionGeneration else { throw CancellationError() }
-        let previousGuest = session.state.billingIdentity(for: refreshedScope).flatMap { member in
+        var previousGuest = session.state.billingIdentity(for: refreshedScope).flatMap { member in
             Self.previousGuestWorkspace(scope: guestScope, member: member, hasChannels: !accounts.isEmpty,
                                         hasDrafts: !drafts.isEmpty, hasPosts: history.snapshot?.rows.isEmpty == false)
+        }
+        canMergeGuest = false
+        if let guestScope, let member = session.state.billingIdentity(for: refreshedScope),
+           guestScope != refreshedScope, let guest = SessionState.authenticated.billingIdentity(for: guestScope) {
+            let profile = try await SettingsProfile.load(session: session, ownerScope: refreshedScope)
+            guard requestedGeneration == sessionGeneration else { throw CancellationError() }
+            let retained = profile.choices.contains { $0.id == guest.workspaceID }
+            if !retained {
+                previousGuest = nil
+            } else if let options = try? await session.workspaceActions(scope: refreshedScope) {
+                guard requestedGeneration == sessionGeneration else { throw CancellationError() }
+                canMergeGuest = options.mergeSources.contains { $0.id == guest.workspaceID }
+                if canMergeGuest { previousGuest = guest.workspaceID }
+            }
+            let destination = retained ? "\(member.memberID)|\(guest.workspaceID)" : refreshedScope
+            draftRefresh?.cancel()
+            try await draftStore.moveDrafts(from: guestScope, to: destination)
+            guard requestedGeneration == sessionGeneration else { throw CancellationError() }
         }
         if sessionScope != refreshedScope {
             groupSnapshot = nil
@@ -874,7 +933,7 @@ final class AppModel: ObservableObject {
         if let member = billingIdentity {
             UserDefaults.standard.set(member.workspaceID, forKey: workspaceKey(member.memberID))
         }
-        Task { await self.reloadDrafts() }
+        Task { await self.refreshWorkspaceDrafts() }
         if let composer {
             composer.replaceAccounts(refreshed)
         } else {
@@ -886,8 +945,26 @@ final class AppModel: ObservableObject {
         await reconcileSavedPublications()
     }
 
+    // A merge can finish on the web, on another phone, or while this app is closing.
+    // Retry on sign-in, workspace refresh and foreground, not on every draft edit.
+    func refreshWorkspaceDrafts() async {
+        guard let scope = draftScope else { return }
+        let generation = sessionGeneration
+        if !isFixture, billingIdentity != nil,
+           let sources = try? await session.mergedDraftScopes(scope: scope), !sources.isEmpty {
+            await draftRefresh?.value
+            for source in sources {
+                guard isCurrentSession(generation, ownerScope: scope) else { return }
+                do { try await draftStore.moveDrafts(from: source, to: scope) }
+                catch { errorMessage = "Couldn’t restore all merged drafts. Pull to refresh and try again." }
+            }
+        }
+        guard !Task.isCancelled, generation == sessionGeneration else { return }
+        await reloadDrafts()
+    }
+
     func refreshPublicationStatuses() async {
-        Task { await self.reloadDrafts() }
+        Task { await self.refreshWorkspaceDrafts() }
         await refreshHistory()
         await reconcileSavedPublications()
     }

@@ -9,6 +9,12 @@ datasource db {
 }
 
 model Organization {
+  claimedGuestById String?
+  mergedIntoId String?
+  erasureDueAt DateTime?
+
+  @@index([erasureDueAt])
+  @@index([mergedIntoId])
   channelGroups Json @default("[]")
   channelGroupsRevision Int @default(0)
   id                  String               @id @default(uuid())

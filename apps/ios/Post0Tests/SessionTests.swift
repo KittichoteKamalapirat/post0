@@ -150,6 +150,64 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.state, .signedOut)
     }
 
+    func testMergedDraftRecoveryRequiresCurrentTargetAndScopesSourcesToMember() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor,
+                                    cookieStore: MemorySessionCookieStore([cookie()]), now: { self.instant })
+        try await session.restore()
+        executor.responses["workspace-merges"] = #"{"orgId":"studio","sourceIds":["guest","other"]}"#
+        let scopes = try await session.mergedDraftScopes(scope: "member|studio")
+        XCTAssertEqual(scopes, ["member|guest", "member|other"])
+        do {
+            _ = try await session.mergedDraftScopes(scope: "member|stale")
+            XCTFail("Changed workspace")
+        } catch SessionError.staleSession {}
+        executor.status = 404
+        let legacy = try await session.mergedDraftScopes(scope: "member|studio")
+        XCTAssertTrue(legacy.isEmpty)
+        XCTAssertEqual(session.state, .authenticated)
+    }
+
+    func testWorkspaceChangesVerifyScopeAndSendExplicitSourceAndTarget() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor,
+                                    cookieStore: MemorySessionCookieStore([cookie()]), now: { self.instant })
+        try await session.restore()
+        executor.responses = [
+            "self": #"{"id":"member","orgId":"main"}"#,
+            "organizations": #"[{"id":"main"},{"id":"guest"}]"#,
+            "workspace-actions": #"{"orgId":"main","deleteBlocked":null,"mergeSources":[{"id":"guest","name":"My workspace"}]}"#,
+            "merge-workspace": #"{"orgId":"main"}"#,
+            "delete-workspace": #"{"orgId":"guest"}"#
+        ]
+        let scope = "member|main"
+        do {
+            _ = try await session.changeWorkspace(.delete, scope: "other|main")
+            XCTFail("Should reject a stale session")
+        } catch SessionError.staleSession {}
+        XCTAssertFalse(executor.requests.contains { $0.httpMethod == "POST" })
+        executor.status = 403
+        let restricted = try await session.workspaceActions(scope: scope)
+        XCTAssertNotNil(restricted.deleteBlocked)
+        XCTAssertTrue(restricted.mergeSources.isEmpty)
+        XCTAssertEqual(session.state, .authenticated)
+        executor.status = 200
+        let options = try await session.workspaceActions(scope: scope)
+        let source = try XCTUnwrap(options.mergeSources.first)
+        let merged = try await session.changeWorkspace(.merge(source), scope: scope)
+        XCTAssertEqual(merged, "main")
+        let merge = try XCTUnwrap(executor.requests.last)
+        XCTAssertEqual(merge.httpMethod, "POST")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(merge.httpBody)),
+                       ["orgId":"main", "sourceId":"guest"])
+        let remaining = try await session.changeWorkspace(.delete, scope: scope)
+        XCTAssertEqual(remaining, "guest")
+        let deletion = try XCTUnwrap(executor.requests.last)
+        XCTAssertEqual(deletion.httpMethod, "POST")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(deletion.httpBody)),
+                       ["orgId":"main"])
+    }
+
     func testAppleDeletionSendsFreshCodeOnlyInRequestBody() async throws {
         let executor = StubSessionExecutor()
         let session = Post0Session(configuration: try configuration(), executor: executor,
@@ -499,6 +557,7 @@ private final class MemorySessionCookieStore: SessionCookieStore {
 @MainActor
 private final class StubSessionExecutor: SessionHTTPExecutor {
     var requests: [URLRequest] = []
+    var responses: [String: String] = [:]
     var logoutOnDeletion = false
     var status = 200
     var headers: [String: String] = [:]
@@ -507,7 +566,8 @@ private final class StubSessionExecutor: SessionHTTPExecutor {
         requests.append(request)
         let responseHeaders = logoutOnDeletion && request.url?.lastPathComponent == "delete-account"
             ? ["logout": "true"] : headers
-        return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: responseHeaders)!)
+        let result = responses[request.url!.lastPathComponent].map { Data($0.utf8) } ?? body
+        return (result, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: responseHeaders)!)
     }
     func upload(_ request: URLRequest, fromFile file: URL,
                 progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse) {

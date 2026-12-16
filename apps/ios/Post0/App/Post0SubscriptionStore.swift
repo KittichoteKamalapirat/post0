@@ -1,3 +1,5 @@
+import CryptoKit
+import UserNotifications
 import Combine
 import Foundation
 import RevenueCat
@@ -21,6 +23,38 @@ enum WorkspacePlan: String, Decodable {
     }
 }
 
+
+struct PlanDetails {
+    let cycle: String?
+    let paid: String?
+    let expiration: Date?
+    let willRenew: Bool
+    let trial: Bool
+    let complimentary: Bool
+
+    static func cycle(for product: String) -> String? {
+        switch product {
+        case "post0_pro_monthly", "post0_pro_monthly_web", "post0_pro_monthly_1499": "Monthly"
+        case "post0_pro_yearly", "post0_pro_yearly_web", "post0_pro_yearly_9999": "Yearly"
+        case "post0_pro_weekly": "Weekly"
+        default: nil
+        }
+    }
+
+    static func active(in info: CustomerInfo, plan: WorkspacePlan) -> Self? {
+        guard let pro = info.entitlements.active["pro"], plan.isPro else { return nil }
+        if pro.store == .promotional {
+            return Self(cycle: nil, paid: nil, expiration: pro.expirationDate, willRenew: false,
+                        trial: false, complimentary: true)
+        }
+        guard plan == .apple ? pro.store == .appStore : [.stripe, .rcBilling].contains(pro.store) else { return nil }
+        let sub = info.subscriptionsByProductIdentifier[pro.productIdentifier]
+        let paid = sub?.store == pro.store && sub?.isActive == true && pro.periodType != .trial
+            ? sub?.price?.formatted : nil
+        return Self(cycle: cycle(for: pro.productIdentifier), paid: paid, expiration: pro.expirationDate,
+                    willRenew: pro.willRenew, trial: pro.periodType == .trial, complimentary: false)
+    }
+}
 
 enum Post0Plan: String, CaseIterable, Identifiable {
     case monthly, yearly
@@ -57,6 +91,8 @@ final class Post0SubscriptionStore: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var isPurchasing = false
     @Published private var workspacePlan: WorkspacePlan = .unavailable
+    private(set) var reminderUnavailable = false
+    @Published private(set) var details: PlanDetails?
     @Published var notice: String?
 
     static let shared = Post0SubscriptionStore()
@@ -149,8 +185,9 @@ final class Post0SubscriptionStore: ObservableObject {
         return false
     }
 
-    func purchase(_ plan: Post0Plan, userID: BillingIdentity?) async -> Bool {
+    func purchase(_ plan: Post0Plan, userID: BillingIdentity?, remindBeforeRenewal: Bool = false) async -> Bool {
         guard let userID, canBill(userID), let package = packages[plan], !isPurchasing else { return false }
+        reminderUnavailable = false
         isPurchasing = true
         notice = nil
         defer { isPurchasing = false }
@@ -167,6 +204,15 @@ final class Post0SubscriptionStore: ObservableObject {
             }
             let result = try await Purchases.shared.purchase(package: package)
             guard identity == userID, !result.userCancelled else { return false }
+            if remindBeforeRenewal, let expiration = Post0TrialReminder.expiration(in: result.customerInfo) {
+                let scheduled = await Post0TrialReminder.schedule(expiration: expiration, for: userID)
+                guard identity == userID else { return false }
+                reminderUnavailable = !scheduled
+            } else {
+                UNUserNotificationCenter.current().removePendingNotificationRequests(
+                    withIdentifiers: [Post0TrialReminder.identifier(for: userID)]
+                )
+            }
             await refresh(userID)
             guard identity == userID else { return false }
             if !workspacePlan.isPro {
@@ -218,7 +264,29 @@ final class Post0SubscriptionStore: ObservableObject {
             } catch {
                 if identity == member { notice = "Could not connect to the App Store. Try again." }
             }
+            await loadDetails(member, requestID: revision)
         }
+        await cancelStaleReminder(for: member)
+    }
+
+    private func cancelStaleReminder(for member: BillingIdentity) async {
+        let center = UNUserNotificationCenter.current()
+        let id = Post0TrialReminder.identifier(for: member)
+        guard await center.pendingNotificationRequests().contains(where: { $0.identifier == id }),
+              identity == member, Purchases.shared.appUserID == member.customerID, !isPurchasing,
+              let info = try? await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent),
+              identity == member, Purchases.shared.appUserID == member.customerID, !isPurchasing,
+              Post0TrialReminder.expiration(in: info) == nil else { return }
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+    }
+
+    private func loadDetails(_ member: BillingIdentity, requestID: Int) async {
+        guard identity == member, workspacePlan.isPro, isConfigured,
+              Purchases.shared.appUserID == member.customerID else { return }
+        let info = try? await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent)
+        guard requestID == revision, member == identity, session?.state == .authenticated,
+              Purchases.shared.appUserID == member.customerID, !Task.isCancelled else { return }
+        details = info.flatMap { PlanDetails.active(in: $0, plan: workspacePlan) }
     }
 
     private func refresh(_ member: BillingIdentity) async {
@@ -236,16 +304,20 @@ final class Post0SubscriptionStore: ObservableObject {
             verified = .unavailable
         }
         guard requestID == revision, identity == member, session.state == .authenticated else { return }
+        if previous != verified { details = nil }
         workspacePlan = verified
         if verified == .unavailable {
             notice = "Could not verify the plan for this workspace. Try again."
         } else if previous == .unavailable {
             notice = nil
         }
+        await loadDetails(member, requestID: requestID)
     }
 
     func clearIdentity() {
         revision += 1
+        reminderUnavailable = false
+        details = nil
         identity = nil
         session = nil
         workspacePlan = .unavailable
@@ -258,5 +330,46 @@ final class Post0SubscriptionStore: ObservableObject {
         clearIdentity()
         guard isConfigured else { return }
         _ = try? await Purchases.shared.logOut()
+    }
+}
+
+enum Post0TrialReminder {
+    static func fireDate(expiration: Date, now: Date = .now, calendar: Calendar = .autoupdatingCurrent) -> Date? {
+        // Leave an hour of margin before the 24-hour cancellation window.
+        let deadline = expiration.addingTimeInterval(-24 * 3600)
+        let latest = deadline.addingTimeInterval(-3600)
+        guard let morning = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: latest),
+              let target = morning <= latest ? morning : calendar.date(byAdding: .day, value: -1, to: morning)
+        else { return nil }
+        if target > now { return target }
+        return now < deadline.addingTimeInterval(-15 * 60) ? now.addingTimeInterval(60) : nil
+    }
+
+    static func identifier(for user: BillingIdentity) -> String {
+        let scope = Data("\(user.memberID)|\(user.workspaceID)".utf8)
+        return "post0.trial." + SHA256.hash(data: scope).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func expiration(in info: CustomerInfo) -> Date? {
+        guard let pro = info.entitlements["pro"], pro.isActive, pro.store == .appStore,
+              pro.periodType == .trial, pro.willRenew, pro.ownershipType != .familyShared else { return nil }
+        return pro.expirationDate
+    }
+
+    static func schedule(expiration: Date, for user: BillingIdentity) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        do {
+            guard try await center.requestAuthorization(options: [.alert, .sound]),
+                  let date = fireDate(expiration: expiration) else { return false }
+            let content = UNMutableNotificationContent()
+            content.title = "Your Post0 Pro trial ends soon"
+            content.body = "Your plan renews on \(expiration.formatted(date: .abbreviated, time: .shortened)). Manage it in App Store subscriptions."
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
+            try await center.add(UNNotificationRequest(identifier: identifier(for: user), content: content, trigger: trigger))
+            return true
+        } catch {
+            return false
+        }
     }
 }
