@@ -33,11 +33,12 @@ struct PostsWorkspaceView: View {
     @State private var selectedDay = Date.now
     @State private var draftToDelete: LocalDraft?
 
+    private let createButtonSpace: CGFloat = 76
+
     var body: some View {
-        VStack(spacing: 0) {
-            content
-            createButton
-        }
+        content
+        .padding(.bottom, showsCalendar ? createButtonSpace : 0)
+        .overlay(alignment: .bottomTrailing) { createButton }
         .background(Post0Design.canvas.ignoresSafeArea())
         .foregroundStyle(Post0Design.ink)
         .onChange(of: !showsCalendar && filter == .drafts) { _, visible in
@@ -70,7 +71,7 @@ struct PostsWorkspaceView: View {
             .frame(maxWidth: 230)
             .padding(.horizontal, Post0Design.touchTarget)
             .frame(maxWidth: .infinity)
-            .overlay(alignment: .trailing) {
+            .overlay(alignment: .leading) {
                 Button(action: onSettings) {
                     Image(systemName: "gearshape")
                         .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
@@ -84,15 +85,31 @@ struct PostsWorkspaceView: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.horizontal, 12)
             .overlay(alignment: .bottom) { Divider() }
-            if !model.accounts.isEmpty && (showsCalendar || filter != .drafts) {
-                Button { showGroups = true } label: {
-                    HStack {
-                        Image(systemName: "line.3.horizontal.decrease.circle")
-                        Text(model.channelFilter?.name ?? "All channels").lineLimit(1)
-                        Image(systemName: "chevron.down").font(.caption)
-                    }.frame(minHeight: 44)
+            .overlay(alignment: .trailing) {
+                if canFilter {
+                    Button { showGroups = true } label: {
+                        Image(systemName: model.channelFilter == nil
+                              ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                            .frame(width: 44, height: 44)
+                    }
+                    .padding(.trailing, 12)
+                    .accessibilityLabel("Filter channels")
+                    .accessibilityValue(model.channelFilter?.name ?? "All channels")
+                    .accessibilityIdentifier("filterChannels")
                 }
-                .sheet(isPresented: $showGroups) { ChannelGroupSheet(model: model) }
+            }
+            .sheet(isPresented: $showGroups) { ChannelGroupSheet(model: model) }
+            if canFilter, let selected = model.channelFilter {
+                HStack(spacing: 0) {
+                    Button(selected.name) { showGroups = true }
+                        .lineLimit(1).padding(.leading, 16).frame(minHeight: 44)
+                    Button { model.channelFilter = nil } label: {
+                        Image(systemName: "xmark").font(.caption.bold()).frame(width: 44, height: 44)
+                    }.accessibilityLabel("Clear channel filter")
+                }
+                .font(.subheadline.weight(.medium))
+                .background(Post0Design.quietFill, in: Capsule())
+                .padding(.horizontal, 16).padding(.top, 6)
             }
             if showsCalendar {
                 CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, state: state, loadMonth: loadMonth,
@@ -112,7 +129,9 @@ struct PostsWorkspaceView: View {
                                     PublicationCards(rows: rows, onManage: onManage)
                                 }
                                 VStack(spacing: 2) {
-                                    Text("\(snapshot.window.start.formatted(date: .abbreviated, time: .omitted)) – \(snapshot.window.end.formatted(date: .abbreviated, time: .omitted))")
+                                    let style = Date.FormatStyle(date: .abbreviated, time: .omitted,
+                                                                 calendar: PostsMonth.displayCalendar(from: .current))
+                                    Text("\(snapshot.window.start.formatted(style)) – \(snapshot.window.end.formatted(style))")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                     Button("Browse other dates in Calendar") {
@@ -129,6 +148,7 @@ struct PostsWorkspaceView: View {
                     }
                     .padding(.horizontal, Post0Design.pagePadding)
                     .padding(.vertical, 16)
+                    .padding(.bottom, createButtonSpace)
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
                 }
@@ -142,23 +162,26 @@ struct PostsWorkspaceView: View {
         }
     }
 
+    private var canFilter: Bool {
+        !model.accounts.isEmpty && (showsCalendar || filter != .drafts)
+    }
+
     private var createButton: some View {
         Button(action: onCompose) {
-            Label("Create a post", systemImage: "plus")
-                .font(.headline)
-                .foregroundStyle(Post0Design.actionText)
-                .frame(maxWidth: 500, minHeight: Post0Design.actionHeight)
-                .background(Post0Design.actionFill, in: Capsule())
+            Image(systemName: "plus")
+                .font(.title2.weight(.medium))
+                .frame(width: 56, height: 56)
+                .background(Post0Design.card, in: Circle())
+                .overlay(Circle().strokeBorder(Post0Design.border))
+                .shadow(color: .black.opacity(0.12), radius: 7, y: 3)
         }
         .buttonStyle(.plain)
         .disabled(!canCompose)
         .opacity(canCompose ? 1 : 0.45)
+        .accessibilityLabel("Create a post")
         .accessibilityIdentifier("newPostButton")
         .padding(.horizontal, Post0Design.pagePadding)
         .padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(Post0Design.card.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Divider() }
     }
 
     private func viewButton(calendarMode: Bool) -> some View {
@@ -1270,6 +1293,7 @@ private struct ChannelGroupSheet: View {
                         .accessibilityLabel(account.provider.displayName)
                 }.contentShape(Rectangle())
             }
+            .accessibilityIdentifier("filterChannel." + account.id.rawValue)
             .draggable("\(dragScope)|\(model.groupSnapshot?.revision ?? -1)|\(source ?? "")|\(index)")
             Menu {
                 Button("Refresh channel info", systemImage: "arrow.clockwise") { refresh(account) }

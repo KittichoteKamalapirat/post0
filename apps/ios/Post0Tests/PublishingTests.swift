@@ -179,6 +179,32 @@ final class PublishingTests: XCTestCase {
         }
     }
 
+    func testVideoCoverIsScopedToReelsAndTikTokDirectPost() throws {
+        let inbox = TikTokConfiguration(privacy: .selfOnly, allowComments: false, allowDuet: false,
+                                        allowStitch: false, brandedContent: false, yourBrand: false,
+                                        discloseCommercialContent: false, aiGenerated: false, inbox: true)
+        let channels = try Provider.allCases.map { try destination($0, id: $0.rawValue) }
+            + [destination(.tiktok, id: "inbox", configuration: .tiktok(inbox))]
+        var media = try receipt()
+        for timestamp in [0, 1234] {
+            media.coverMilliseconds = timestamp
+            let data = try PublishingWire.batch(text: PostText("Test caption"), destinations: channels,
+                                                media: media, date: date, scheduled: timestamp != 0)
+            let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let posts = try XCTUnwrap(payload["posts"] as? [[String: Any]])
+            XCTAssertEqual(posts.count, channels.count)
+            for (post, channel) in zip(posts, channels) {
+                let value = try XCTUnwrap((post["value"] as? [[String: Any]])?.first)
+                let file = try XCTUnwrap((value["image"] as? [[String: Any]])?.first)
+                let enabled = ["instagram", "tiktok"].contains(channel.account.id.rawValue)
+                XCTAssertEqual(file["thumbnailTimestamp"] as? Int, enabled ? timestamp : nil)
+            }
+        }
+        media.coverMilliseconds = 3000
+        XCTAssertThrowsError(try PublishingWire.post(text: PostText("Caption"), destination: destination(.instagram, id: "ig"),
+                                                     media: media, date: date))
+    }
+
     func testProviderMappingUsesOneTextAndCorrectSettings() throws {
         let text = try PostText("Video title\nFull caption")
         for provider in Provider.allCases {

@@ -295,6 +295,7 @@ final class ComposerViewModel: ObservableObject {
                 }
                 form.selectedAccountIDs.subtract(accounts.filter { $0.provider == .youtube }.map(\.id))
             }
+            form.coverMilliseconds = nil
             video = imported
         } catch is CancellationError {
             return
@@ -321,6 +322,7 @@ final class ComposerViewModel: ObservableObject {
         guard let video, canEditMedia, video.fileURLs.contains(url) else { return }
         if video.fileURLs.count == 1 {
             mediaError = nil
+            form.coverMilliseconds = nil
             self.video = nil
             errorMessage = nil
             await discard(video)
@@ -344,7 +346,8 @@ final class ComposerViewModel: ObservableObject {
         do {
             let composed = try form.makeDraft(video: video, accounts: accounts)
             draft = try DraftPost(video: composed.video, text: composed.text,
-                                  destinations: composed.destinations, scheduledFor: scheduledFor)
+                                  destinations: composed.destinations, scheduledFor: scheduledFor,
+                                  coverMilliseconds: composed.coverMilliseconds)
         } catch let issue as ComposerValidationIssue {
             errorMessage = issue.message
             return

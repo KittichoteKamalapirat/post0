@@ -1128,7 +1128,7 @@ private struct FirstPostReviewView: View {
                     .tracking(-1.5)
                     .accessibilityIdentifier("firstPostReviewScreen")
                 if let media = composer.video {
-                    MediaPreview(media: media)
+                    MediaPreview(media: media, coverMilliseconds: composer.form.coverMilliseconds)
                     if media.isPhoto {
                         Text(media.photoCount == 1 ? "1 photo" : "\(media.photoCount) photos")
                             .font(.footnote.weight(.medium)).foregroundStyle(.secondary)

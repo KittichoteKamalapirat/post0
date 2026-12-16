@@ -454,8 +454,11 @@ struct DraftPost: Equatable, Sendable {
     let text: PostText
     let destinations: [Destination]
     let scheduledFor: Date?
+    let coverMilliseconds: Int?
 
-    init(video: LocalVideo, text: PostText, destinations: [Destination], scheduledFor: Date? = nil) throws {
+    init(video: LocalVideo, text: PostText, destinations: [Destination], scheduledFor: Date? = nil,
+         coverMilliseconds: Int? = nil) throws {
+        self.coverMilliseconds = coverMilliseconds
         guard !destinations.isEmpty else { throw DomainError.noDestinations }
         guard Set(destinations.map(\.account.id)).count == destinations.count,
               destinations.count <= 10 else {
