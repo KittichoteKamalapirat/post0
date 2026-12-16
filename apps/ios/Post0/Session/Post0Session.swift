@@ -343,7 +343,20 @@ final class Post0Session {
         guard (200...201).contains(response.statusCode) else { throw SessionError.invalidResponse }
     }
 
+    struct DeletionImpact: Codable, Equatable {
+        let channels: Int
+        let scheduledPosts: Int
+
+        var summary: String {
+            var changes: [String] = []
+            if channels > 0 { changes.append("disconnect \(channels) \(channels == 1 ? "channel" : "channels")") }
+            if scheduledPosts > 0 { changes.append("cancel \(scheduledPosts) scheduled \(scheduledPosts == 1 ? "post" : "posts")") }
+            return changes.isEmpty ? "" : "Post0 will " + changes.joined(separator: " and ") + ". "
+        }
+    }
+
     struct WorkspaceActions: Decodable {
+        let impact: DeletionImpact?
         let orgId: String
         let deleteBlocked: String?
         let mergeSources: [SettingsProfile.Identity]
@@ -355,7 +368,7 @@ final class Post0Session {
     }
 
     enum WorkspaceChange {
-        case delete
+        case delete(DeletionImpact?)
         case merge(SettingsProfile.Identity)
     }
 
@@ -389,7 +402,7 @@ final class Post0Session {
             try await executor.execute($0)
         }
         if response.statusCode == 403 {
-            return WorkspaceActions(orgId: identity.workspaceID,
+            return WorkspaceActions(impact: nil, orgId: identity.workspaceID,
                                     deleteBlocked: "Only the owner can manage this workspace.", mergeSources: [])
         }
         guard response.statusCode == 200 else { throw SessionError.invalidResponse }
@@ -404,16 +417,22 @@ final class Post0Session {
         guard state == .authenticated, profile.activeID == identity.workspaceID else {
             throw SessionError.staleSession
         }
-        var body = ["orgId": identity.workspaceID]
+        struct ChangeBody: Encodable {
+            let orgId: String
+            var sourceId: String?
+            var impact: DeletionImpact?
+        }
+        var body = ChangeBody(orgId: identity.workspaceID)
         let path: String
         switch change {
-        case .delete:
+        case .delete(let impact):
+            body.impact = impact
             path = "user/delete-workspace"
         case .merge(let source):
             guard source.id != identity.workspaceID, profile.choices.contains(where: { $0.id == source.id })
             else { throw SessionError.staleSession }
             path = "user/merge-workspace"
-            body["sourceId"] = source.id
+            body.sourceId = source.id
         }
         var request = URLRequest(url: configuration.apiURL(path: path))
         request.httpMethod = "POST"
@@ -429,7 +448,7 @@ final class Post0Session {
         struct Result: Decodable { let orgId: String }
         let active = try JSONDecoder().decode(Result.self, from: data).orgId
         guard profile.choices.contains(where: { $0.id == active }),
-              (active == identity.workspaceID) == (body["sourceId"] != nil) else { throw SessionError.staleSession }
+              (active == identity.workspaceID) == (body.sourceId != nil) else { throw SessionError.staleSession }
         return active
     }
 
