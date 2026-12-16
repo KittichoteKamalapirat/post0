@@ -50,6 +50,7 @@ vi.mock('../plugs/plugs', () => ({
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  document.querySelector('meta[name=post0-analytics]')?.remove();
   Object.assign(state, { tab: '', available: false, key: '' });
 });
 
@@ -72,11 +73,27 @@ it('falls back from restricted tabs, then shows only available features', () => 
 });
 
 it('routes old integration links to revocation and tracks only the resolved tab', () => {
-  const capture = vi.fn();
-  vi.stubGlobal('posthog', { capture });
+  const meta = document.createElement('meta');
+  meta.name = 'post0-analytics';
+  meta.content = 'phc_test';
+  document.head.append(meta);
+  const capture = vi.fn().mockResolvedValue(new Response());
+  vi.stubGlobal('fetch', capture);
   state.tab = 'integrations';
   render(<SettingsPopup />);
   expect(screen.queryByText('Integrations')).toBeNull();
   expect(screen.getByText('Revoke access')).toBeTruthy();
-  expect(capture).toHaveBeenCalledWith('settings_opened', { feature: 'apps' });
+  expect(capture).toHaveBeenCalledTimes(1);
+  const [url, request] = capture.mock.calls[0];
+  expect(url).toBe('https://us.i.posthog.com/i/v0/e/');
+  expect(request).toMatchObject({
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+  });
+  expect(JSON.parse(request.body)).toEqual({
+    api_key: 'phc_test',
+    distinct_id: expect.any(String),
+    event: 'settings_opened',
+    properties: { feature: 'apps', $process_person_profile: false },
+  });
 });

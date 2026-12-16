@@ -69,15 +69,20 @@ export const Autopost: FC = () => {
   );
   const changeActive = useCallback(
     (data: any) => async (ac: 'on' | 'off') => {
-      await fetch(`/autopost/${data.id}/active`, {
+      const response = await fetch(`/autopost/${data.id}/active`, {
         body: JSON.stringify({
           active: ac === 'on',
         }),
         method: 'POST',
       });
+      if (!response.ok) {
+        toaster.show('Could not update RSS feed', 'warning');
+        return;
+      }
+      trackSetting('autopost', ac === 'on' ? 'enabled' : 'disabled');
       mutate();
     },
-    [mutate]
+    [fetch, mutate, toaster]
   );
   return (
     <div className="flex flex-col gap-[16px]">

@@ -24,6 +24,7 @@ import { ChangeDirClient } from '@post0/frontend/components/new-layout/change.di
 import { CUSTOMER_BRAND_DOMAIN } from '@post0/helpers/configuration/brand.config';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
+  const analyticsToken = process.env.POST0_POSTHOG_PROJECT_TOKEN;
   const cookieStore = await cookies();
   const language = cookieStore.get(cookieName)?.value || fallbackLng;
   const Plausible = !!process.env.STRIPE_PUBLISHABLE_KEY
@@ -32,6 +33,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <html>
       <head>
+        {process.env.POST0_ENABLED === 'true' && analyticsToken?.startsWith('phc_') && (
+          <meta name="post0-analytics" content={analyticsToken} />
+        )}
         <link rel="icon" href="/favicon.png" sizes="any" />
         {!!process.env.DATAFAST_WEBSITE_ID && (
           <Script
