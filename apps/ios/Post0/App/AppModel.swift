@@ -106,7 +106,6 @@ final class AppModel: ObservableObject {
     @Published var providerFlow: ProviderWebFlow?
     @Published var errorMessage: String?
     @Published var showsEmailSignIn = false
-    private var opensWebSignInAfterEmail = false
     @Published var guestWorkspaceToOffer: String?
     private(set) var canMergeGuest = false
 
@@ -371,20 +370,6 @@ final class AppModel: ObservableObject {
     func beginSignIn() {
         errorMessage = nil
         showsEmailSignIn = true
-    }
-
-    /// Opens the web sign-in page, for creating an account or resetting a password.
-    func beginWebSignIn() {
-        errorMessage = nil
-        opensWebSignInAfterEmail = true
-        showsEmailSignIn = false
-    }
-
-    /// The web sheet can only open once the email sheet has finished closing.
-    func emailSignInDismissed() {
-        guard opensWebSignInAfterEmail else { return }
-        opensWebSignInAfterEmail = false
-        providerFlow = .signIn
     }
 
     /// Returns a message to show in the email form, or nil once signed in.

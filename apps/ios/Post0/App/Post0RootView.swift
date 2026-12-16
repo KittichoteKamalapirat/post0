@@ -183,8 +183,12 @@ struct Post0RootView: View {
         .sheet(isPresented: providerSheetBinding) {
             providerSheet
         }
-        .sheet(isPresented: $model.showsEmailSignIn, onDismiss: model.emailSignInDismissed) {
-            EmailSignInSheet(model: model)
+        .sheet(isPresented: $model.showsEmailSignIn) {
+            EmailSignInSheet(model: model, onGetStarted: model.session.state == .guest ? nil : {
+                model.showsEmailSignIn = false
+                offerAfterSignIn = false
+                preAuthStage = .welcome
+            })
         }
         .sheet(isPresented: $showsSettings) {
             settingsSheet

@@ -34,6 +34,9 @@ private struct EmailSignInButtonStyle: ButtonStyle {
 
 struct EmailSignInSheet: View {
     @ObservedObject var model: AppModel
+    /// Shown as "Don't have an account? Get started"; nil hides it.
+    var onGetStarted: (() -> Void)?
+    @Environment(\.openURL) private var openURL
     @State private var email = ""
     @State private var password = ""
     @State private var message: String?
@@ -65,10 +68,21 @@ struct EmailSignInSheet: View {
                         .onSubmit(submit)
                         .accessibilityIdentifier("emailSignInPasswordField")
                 } footer: {
-                    if let message {
-                        Text(message)
-                            .foregroundStyle(Post0Design.failure)
-                            .accessibilityIdentifier("emailSignInMessage")
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let message {
+                            Text(message)
+                                .foregroundStyle(Post0Design.failure)
+                                .accessibilityIdentifier("emailSignInMessage")
+                        }
+                        Button {
+                            openURL(model.session.configuration.frontendBaseURL.appendingPathComponent("auth/forgot"))
+                        } label: {
+                            Text("Forgot your password?").underline()
+                        }
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .disabled(model.isLoading)
+                        .accessibilityIdentifier("emailSignInForgotPasswordButton")
                     }
                 }
 
@@ -84,12 +98,24 @@ struct EmailSignInSheet: View {
                     .accessibilityIdentifier("emailSignInSubmitButton")
                 }
 
-                Section {
-                    Button("Create an account or reset password") { model.beginWebSignIn() }
-                        .disabled(model.isLoading)
-                        .accessibilityIdentifier("emailSignInWebButton")
+                if let onGetStarted {
+                    Section {
+                        HStack(spacing: 4) {
+                            Text("Don't have an account?")
+                                .foregroundStyle(.secondary)
+                            Button("Get started", action: onGetStarted)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.primary)
+                                .disabled(model.isLoading)
+                                .accessibilityIdentifier("emailSignInGetStartedButton")
+                        }
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                    }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Sign in with email")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
