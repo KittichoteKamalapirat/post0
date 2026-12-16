@@ -3,6 +3,24 @@ import XCTest
 @testable import Post0
 
 final class SettingsTests: XCTestCase {
+    func testSingleWorkspaceOwnerCanRename() throws {
+        var user = SettingsProfile.Identity(id: "u", name: nil, orgId: "o", role: "SUPERADMIN")
+        let org = SettingsProfile.Identity(id: "o", name: "Studio")
+        func profile() throws -> SettingsProfile {
+            try SettingsProfile.matching(ownerScope: "u|o", person: user, organizations: [org])
+        }
+        XCTAssertTrue(try profile().isOwner)
+        XCTAssertTrue(try profile().choices.isEmpty)
+        user.role = "ADMIN"
+        XCTAssertFalse(try profile().isOwner)
+        user.role = "USER"
+        XCTAssertFalse(try profile().isOwner)
+        XCTAssertFalse(SettingsProfile.validName("   "))
+        XCTAssertFalse(SettingsProfile.validName("a\nb"))
+        XCTAssertTrue(SettingsProfile.validName(String(repeating: "🌱", count: 40)))
+        XCTAssertFalse(SettingsProfile.validName(String(repeating: "🌱", count: 41)))
+    }
+
     func testSettingsShowOnlyTheActiveUsersWorkspace() throws {
         let person = SettingsProfile.Identity(id: "u-1", name: " Shane ")
         let workspaces = [

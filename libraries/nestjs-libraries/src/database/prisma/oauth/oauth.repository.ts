@@ -332,10 +332,15 @@ export class OAuthRepository {
         revokedAt: null,
         accessToken: { not: null },
       },
-      include: {
+      select: {
+        id: true,
+        createdAt: true,
+        organizationId: true,
         oauthApp: {
-          include: {
-            picture: true,
+          select: {
+            name: true,
+            description: true,
+            picture: { select: { path: true } },
           },
         },
       },

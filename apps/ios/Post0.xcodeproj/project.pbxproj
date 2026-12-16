@@ -56,6 +56,7 @@
 		DFCB0072E178AF3D9F45F8CF10CD15A6 /* SessionConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C34A3E17F1988F8F6E2E0251647B14 /* SessionConfiguration.swift */; };
 		E82C9140042BA9CC0737CEA935E8609D /* NativeAuthenticationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E16A8AF4101EC499A50FCBB4B7E0F3 /* NativeAuthenticationTests.swift */; };
 		E83F0773BAA71431500F77E716632A77 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47F50FE30290442D100B279A792B06C2 /* SettingsView.swift */; };
+		A17C885469CC45FCB01A16E2 /* ConnectedAppsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41B10DAA26FD4F3996E43C74 /* ConnectedAppsView.swift */; };
 		E9A712D59413E96494677BB08B84DC95 /* EmailSignInControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C1F2167B9123208A9C48E01FE994F0 /* EmailSignInControl.swift */; };
 		E9F557DEB8342DD9C89BF984A0D55501 /* ComposerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2553D7DE42325735300BD37A196A9FDD /* ComposerState.swift */; };
 		F4E72F8179C277D9229BBE8FEB0B5FD3 /* MultipartVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C8738369A2909635C98805475F3032 /* MultipartVideo.swift */; };
@@ -97,6 +98,7 @@
 		331A77C8BB76BCE404F9DF0F899DD606 /* VideoStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VideoStore.swift; sourceTree = "<group>"; };
 		3558A978AD230A0EFC2ECADDE4FE8580 /* AppModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		47F50FE30290442D100B279A792B06C2 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		41B10DAA26FD4F3996E43C74 /* ConnectedAppsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConnectedAppsView.swift; sourceTree = "<group>"; };
 		47F60B281EA924245885D5E22E0CF158 /* ComposerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ComposerView.swift; sourceTree = "<group>"; };
 		4FF1D473CC2DE24D4580F5CD /* RetrySelection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RetrySelection.swift; sourceTree = "<group>"; };
 		501853CB1C346666B83FF9C5AE20DE44 /* Post0.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; name = Post0.app; path = Post0.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -270,6 +272,7 @@
 				1076B9552A7DD072E8E96EAF4C4D74A1 /* Post0RootView.swift */,
 				D35D72B804A05F3330DC7A45 /* WelcomeArtwork.swift */,
 				47F50FE30290442D100B279A792B06C2 /* SettingsView.swift */,
+				41B10DAA26FD4F3996E43C74 /* ConnectedAppsView.swift */,
 				A5BBABD3190D9586C94DDE99 /* LocalDraftStore.swift */,
 				7AFE147C7A958A45AC253FF8 /* PostsCalendar.swift */,
 				8C17074EC254A3AC403CD1D6 /* PostsWorkspaceView.swift */,
@@ -492,6 +495,7 @@
 				326FC35A5432C46FB6989F90ABAD9D49 /* Post0RootView.swift in Sources */,
 				D35D72B804A05F3330DC7A44 /* WelcomeArtwork.swift in Sources */,
 				E83F0773BAA71431500F77E716632A77 /* SettingsView.swift in Sources */,
+				A17C885469CC45FCB01A16E2 /* ConnectedAppsView.swift in Sources */,
 				31DFAA1B8634BEEFF00A66E085CA2D2D /* NativeAuthentication.swift in Sources */,
 				E9F557DEB8342DD9C89BF984A0D55501 /* ComposerState.swift in Sources */,
 				0AFFC537F3AF893F7ACC2B6453A82A6D /* ComposerView.swift in Sources */,

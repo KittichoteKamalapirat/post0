@@ -266,7 +266,8 @@ struct Post0RootView: View {
     }
 
     private var settingsSheet: some View {
-        SettingsView(
+        let previewPro = fixtureAuthenticated && ProcessInfo.processInfo.arguments.contains("-post0FixturePro")
+        return SettingsView(
             session: model.session,
             fixture: fixtureAuthenticated || fixtureMode,
             ownerScope: model.onboardingOwnerScope,
@@ -289,7 +290,14 @@ struct Post0RootView: View {
             onDeleted: model.eraseDeletedAccountDrafts,
             onConnect: model.beginProviderConnection,
             onShowPro: requestUpgrade,
-            plan: fixtureAuthenticated ? .free : subscriptionStore.plan(for: model.billingIdentity)
+            plan: fixtureAuthenticated ? (previewPro ? .apple : .free) : subscriptionStore.plan(for: model.billingIdentity),
+            planDetails: previewPro ? PlanDetails(
+                cycle: "Monthly", paid: "$14.99", expiration: Date(timeIntervalSince1970: 1797422400),
+                willRenew: true, trial: false, complimentary: false
+            ) : subscriptionStore.details,
+            onRefreshBilling: {
+                if !fixtureAuthenticated { await subscriptionStore.refreshIfIdle(model.billingIdentity) }
+            }
         )
     }
 
