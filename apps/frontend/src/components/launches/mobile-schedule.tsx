@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@post0/react/form/button';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { deleteDialog } from '@post0/react/helpers/delete.dialog';
+import { useFormClose, useModals } from '../layout/new-modal';
 import { getTimezone, newDayjs } from '../layout/set.timezone';
 
 type Schedule = {
@@ -51,12 +51,10 @@ const minute = 'YYYY-MM-DDTHH:mm';
 export function MobileSchedule({
   post,
   account,
-  close,
   refresh,
 }: {
   post: Schedule;
   account: string;
-  close: () => void;
   refresh: () => void;
 }) {
   const t = useT();
@@ -67,6 +65,14 @@ export function MobileSchedule({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const dirty = time !== original || content !== post.content;
+
+  const { closeCurrent } = useModals();
+  const requestClose = useFormClose(
+    closeCurrent,
+    dirty,
+    busy,
+    t('discard_post_title', 'Discard this post?')
+  );
 
   const save = async () => {
     if (busy || !dirty) return;
@@ -109,7 +115,7 @@ export function MobileSchedule({
       return;
     }
     refresh();
-    close();
+    closeCurrent();
   };
   return (
     <div className="flex flex-col gap-4 text-post0-ink">
@@ -146,22 +152,7 @@ export function MobileSchedule({
         <Button
           secondary
           disabled={busy}
-          onClick={async () => {
-            if (
-              !dirty ||
-              (await deleteDialog(
-                t(
-                  'discard_changes_text',
-                  "Anything you haven't saved will be lost."
-                ),
-                t('discard', 'Discard'),
-                t('discard_post_title', 'Discard this post?'),
-                t('keep_editing', 'Keep editing'),
-                true
-              ))
-            )
-              close();
-          }}
+          onClick={requestClose}
         >
           {t('close', 'Close')}
         </Button>

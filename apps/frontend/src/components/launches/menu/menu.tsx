@@ -297,7 +297,6 @@ export const Menu: FC<{
       withCloseButton: true,
       closeOnEscape: false,
       closeOnClickOutside: false,
-      askClose: 'neutral',
       title: t('time_table_slots', 'Time slots'),
       children: <TimeTable integration={findIntegration!} mutate={mutate} />,
     });
@@ -328,7 +327,6 @@ export const Menu: FC<{
         removeLayout: true,
         closeOnEscape: false,
         withCloseButton: false,
-        askClose: true,
         fullScreen: true,
         classNames: {
           modal: 'w-[100%] max-w-[1400px] text-textColor',

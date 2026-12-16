@@ -33,6 +33,15 @@ export function editorSnapshot(state: Composer) {
   });
 }
 
+export function hasEditorChanges(state: Composer, initial: string) {
+  return (
+    editorSnapshot(state) !== initial ||
+    state.selectedIntegrations.some(
+      ({ integration }) => state.channelState[integration.id]?.dirty
+    )
+  );
+}
+
 // Only the original destination may update this row. The composer also assigns
 // temporary IDs to brand-new items, so the presence of an ID alone isn't enough.
 export function postVersion(
