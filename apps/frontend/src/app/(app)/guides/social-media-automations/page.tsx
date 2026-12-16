@@ -32,6 +32,7 @@ export default function SocialMediaAutomationsGuide() {
         title={guide.title}
         description={guide.summary}
         answerText={intro}
+        image="/post0/automations.png"
         publishedOn="2026-12-16"
         updatedOn={guide.updatedOn}
       />
@@ -63,15 +64,22 @@ export default function SocialMediaAutomationsGuide() {
           </p>
         </header>
         <figure className="my-10">
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${videoId}`}
-            className="aspect-video w-full rounded-xl bg-post0-fill"
-            title={guide.title}
-            loading="lazy"
-            allow="encrypted-media; picture-in-picture; fullscreen"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-          />
+          <video
+            aria-label={guide.title}
+            className="aspect-video w-full rounded-xl border border-post0-line bg-post0-fill"
+            controls
+            playsInline
+            preload="none"
+            poster="/post0/automations.png"
+            src="/post0/automations.mp4"
+          >
+            <track
+              kind="captions"
+              src="/post0/automations.vtt"
+              srcLang="en"
+              label="English"
+            />
+          </video>
           <figcaption className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-post0-muted [&_a]:underline [&_a]:underline-offset-4">
             <a href={`https://youtu.be/${videoId}`}>Watch on YouTube (0:57)</a>
             <a href="#rss">RSS drafts</a>

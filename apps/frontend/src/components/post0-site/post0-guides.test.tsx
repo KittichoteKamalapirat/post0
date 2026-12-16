@@ -17,8 +17,14 @@ it('connects the public automation guide to the tutorial and both settings', asy
   expect(page.querySelector('h1')?.textContent).toBe(
     POST0_GUIDES.find((guide) => '/guides/' + guide.slug === path)?.title
   );
-  expect(page.querySelector('iframe')?.src).toBe(
-    'https://www.youtube-nocookie.com/embed/Qz-LK9vLj6A'
+  expect(page.querySelector('video[controls]')?.getAttribute('src')).toBe(
+    '/post0/automations.mp4'
+  );
+  expect(
+    page.querySelector('track[kind="captions"]')?.getAttribute('src')
+  ).toBe('/post0/automations.vtt');
+  expect(page.querySelector('figure a')?.getAttribute('href')).toBe(
+    'https://youtu.be/Qz-LK9vLj6A'
   );
   for (const tab of ['autopost', 'plugs']) {
     expect(
