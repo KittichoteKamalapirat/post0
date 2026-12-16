@@ -32,20 +32,17 @@ export type Post0ArticleProps = {
   children: ReactNode;
 };
 
-export const Post0Article = ({
+export const Post0ArticleSchema = ({
   path,
   section,
   title,
   description,
-  answer,
   answerText,
   updatedOn,
   publishedOn,
   image,
   faq = [],
-  sources = [],
-  children,
-}: Post0ArticleProps) => {
+}: Omit<Post0ArticleProps, 'answer' | 'children' | 'sources'>) => {
   const url = `${POST0_SITE.url}${path}`;
   const schema = post0Graph(
     post0OrganizationSchema,
@@ -90,9 +87,23 @@ export const Post0Article = ({
       : [])
   );
 
+  return <Post0JsonLd data={schema} />;
+};
+
+export const Post0Article = (props: Post0ArticleProps) => {
+  const {
+    section,
+    title,
+    updatedOn,
+    publishedOn,
+    answer,
+    children,
+    faq = [],
+    sources = [],
+  } = props;
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
-      <Post0JsonLd data={schema} />
+      <Post0ArticleSchema {...props} />
       <Post0SiteHeader />
       <article className="px-6 pb-20 pt-8 md:px-12">
         <div className="mx-auto max-w-3xl">

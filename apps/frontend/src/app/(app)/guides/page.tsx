@@ -14,9 +14,9 @@ import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/p
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = post0PageMetadata({
-  title: 'Guides for Posting Short Video to TikTok, Reels and Shorts',
+  title: 'Social media publishing and automation guides | Post0',
   description:
-    'Practical guides for creators who post the same short video to TikTok, Instagram Reels and YouTube Shorts: specs, cross-posting and scheduling.',
+    'Learn how to turn articles into social drafts, automate replies on X and publish short videos across TikTok, Instagram and YouTube.',
   path: '/guides',
 });
 
@@ -31,8 +31,7 @@ export default function Post0GuidesIndex() {
             Guides
           </h1>
           <p className="mt-6 text-lg leading-8 text-[#625f58]">
-            How to get one short video onto TikTok, Instagram Reels and YouTube
-            Shorts without redoing the work three times.
+            Set up automations, prepare your videos and share them across channels.
           </p>
           <div className="mt-10 grid gap-4 md:grid-cols-2">
             {POST0_GUIDES.map((guide) => (
