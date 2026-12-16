@@ -334,7 +334,6 @@ const OpenModal: FC<{
           removeLayout: true,
           closeOnEscape: false,
           withCloseButton: false,
-          askClose: 'neutral',
           size: '80%',
           title: ``,
           classNames: {

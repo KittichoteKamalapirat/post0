@@ -171,9 +171,9 @@ const usePostActions = (onMutate?: () => void) => {
           title: t('edit_scheduled_post', 'Edit scheduled post'),
           closeOnClickOutside: false, closeOnEscape: false, withCloseButton: false,
           classNames: { modal: 'w-full max-w-[520px]' },
-          children: (close) => (
+          children: (
             <MobileSchedule post={scheduled} account={post.integration?.name}
-              close={close} refresh={mutate} />
+              refresh={mutate} />
           ),
         });
         return;
@@ -209,7 +209,6 @@ const usePostActions = (onMutate?: () => void) => {
         removeLayout: true,
         closeOnEscape: false,
         withCloseButton: false,
-        askClose: true,
         fullScreen: true,
         classNames: {
           modal: 'w-[100%] max-w-[1400px] text-textColor',
@@ -1079,7 +1078,6 @@ export const CalendarColumn: FC<{
       removeLayout: true,
       closeOnEscape: false,
       withCloseButton: false,
-      askClose: true,
       fullScreen: true,
       classNames: {
         modal: 'w-[100%] max-w-[1400px] text-textColor',
