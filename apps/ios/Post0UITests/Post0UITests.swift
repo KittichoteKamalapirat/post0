@@ -740,6 +740,43 @@ final class Post0UITests: XCTestCase {
         }
     }
 
+    func testEmailPasswordVisibilityPreservesInput() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureMode", "-post0FixtureEmailSignIn"]
+        app.launch()
+        let secure = app.secureTextFields["emailSignInPasswordField"]
+        let plain = app.textFields["emailSignInPasswordField"]
+        let toggle = app.buttons["emailSignInPasswordVisibilityButton"]
+        XCTAssertTrue(secure.waitForExistence(timeout: 8))
+        secure.tap()
+        secure.typeText("example123")
+        XCTAssertEqual(toggle.label, "Show password")
+        toggle.tap()
+        XCTAssertTrue(plain.waitForExistence(timeout: 4))
+        XCTAssertEqual(plain.value as? String, "example123")
+        XCTAssertEqual(toggle.label, "Hide password")
+        toggle.tap()
+        XCTAssertTrue(secure.waitForExistence(timeout: 4))
+        XCTAssertFalse(plain.exists)
+        XCTAssertEqual(toggle.label, "Show password")
+        toggle.tap()
+        XCTAssertTrue(plain.waitForExistence(timeout: 4))
+        XCTAssertEqual(plain.value as? String, "example123")
+    }
+
+    func testWebBillingShowsGuidanceWithoutExternalLink() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings", "-post0FixtureWebPro"]
+        app.launch()
+        let billing = app.buttons["settingsBillingButton"]
+        XCTAssertTrue(billing.waitForExistence(timeout: 8))
+        billing.tap()
+        let guidance = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Billed through the web.")).firstMatch
+        XCTAssertTrue(guidance.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.links["Manage subscription"].exists)
+        XCTAssertFalse(app.buttons["Manage subscription"].exists)
+    }
+
     func testProBillingOpensDedicatedPage() {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureAuthenticated", "-post0FixtureSettings", "-post0FixturePro"]

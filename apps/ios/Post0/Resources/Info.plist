@@ -38,7 +38,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>7</string>
 	<key>GIDClientID</key>
 	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
 	<key>GIDServerClientID</key>
@@ -47,12 +47,14 @@
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select photos or a video to share on your connected social accounts.</string>
-	<key>Post0RevenueCatAPIKey</key>
-	<string>appl_uElKQaRaLkvjfVtpOBVKrVVivwg</string>
 	<key>Post0APIURL</key>
 	<string>https://post0.ai/api</string>
 	<key>Post0FrontendURL</key>
 	<string>https://post0.ai</string>
+	<key>Post0RevenueCatAPIKey</key>
+	<string>appl_uElKQaRaLkvjfVtpOBVKrVVivwg</string>
+	<key>UILaunchScreen</key>
+	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
@@ -64,8 +66,6 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>UILaunchScreen</key>
-	<dict/>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
 </dict>
