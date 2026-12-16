@@ -40,6 +40,7 @@ struct EmailSignInSheet: View {
     @State private var email = ""
     @State private var password = ""
     @State private var message: String?
+    @State private var showsPassword = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case email, password }
@@ -61,12 +62,35 @@ struct EmailSignInSheet: View {
                         .focused($focusedField, equals: .email)
                         .onSubmit { focusedField = .password }
                         .accessibilityIdentifier("emailSignInEmailField")
-                    SecureField("Password", text: $password)
+                    HStack(spacing: 8) {
+                        Group {
+                            if showsPassword {
+                                TextField("Password", text: $password)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            } else {
+                                SecureField("Password", text: $password)
+                            }
+                        }
                         .textContentType(.password)
                         .submitLabel(.go)
                         .focused($focusedField, equals: .password)
                         .onSubmit(submit)
                         .accessibilityIdentifier("emailSignInPasswordField")
+
+                        Button {
+                            showsPassword.toggle()
+                            focusedField = .password
+                        } label: {
+                            Image(systemName: showsPassword ? "eye.slash" : "eye")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 32, height: 32)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(showsPassword ? "Hide password" : "Show password")
+                        .accessibilityIdentifier("emailSignInPasswordVisibilityButton")
+                    }
                 } footer: {
                     VStack(alignment: .leading, spacing: 10) {
                         if let message {
