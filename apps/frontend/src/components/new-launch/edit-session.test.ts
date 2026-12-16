@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
-import { editorSnapshot, postVersion } from './edit-session';
+import { editorSnapshot, hasEditorChanges, postVersion } from './edit-session';
 
 function fixture() {
   return {
     date: new Date('2027-01-01'),
+    channelState: {},
     channelDates: { ig: new Date('2027-01-01') },
     selectedIntegrations: [{ integration: { id: 'ig' } }],
     global: [{ content: '', media: [] }],
@@ -51,4 +52,24 @@ it('includes only the original channel and item version when saving an edit', ()
   expect(postVersion(groups, 'x', '2', false)).toEqual({});
   expect(postVersion(groups, 'ig', 'new', false)).toEqual({});
   expect(postVersion(groups, 'ig', '2', true)).toEqual({});
+});
+
+it('protects changes to sets while allowing untouched and reverted forms to close', () => {
+  const state = fixture();
+  state.isCreateSet = true;
+  const saved = editorSnapshot(state);
+  expect(hasEditorChanges(state, saved)).toBe(false);
+  state.channelState.ig = { dirty: true, settings: {}, missing: [] };
+  expect(hasEditorChanges(state, saved)).toBe(true);
+
+  state.selectedIntegrations = [];
+  state.internal = [];
+  const blank = editorSnapshot(state);
+  expect(hasEditorChanges(state, blank)).toBe(false);
+  state.global[0].content = '<p>Caption</p>';
+  expect(hasEditorChanges(state, blank)).toBe(true);
+  state.global[0].content = '<p><br></p>';
+  expect(hasEditorChanges(state, blank)).toBe(false);
+  state.selectedIntegrations = fixture().selectedIntegrations;
+  expect(hasEditorChanges(state, blank)).toBe(true);
 });

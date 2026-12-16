@@ -22,7 +22,7 @@ import { useToaster } from '@post0/react/toaster/toaster';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
-import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { useFormClose, useModals } from '@post0/frontend/components/layout/new-modal';
 import { CopilotPopup } from '@copilotkit/react-ui';
 import { useClickOutside } from '@mantine/hooks';
 import {
@@ -54,7 +54,7 @@ import {
   ComposerRail,
   usePreflight,
 } from '@post0/frontend/components/new-launch/composer.rail';
-import { editorSnapshot, postVersion } from './edit-session';
+import { editorSnapshot, hasEditorChanges, postVersion } from './edit-session';
 import { PostStart } from '@post0/frontend/components/new-launch/post.start';
 import { tikTokDeclaration } from './providers/tiktok/tiktok-publishing-block';
 
@@ -258,37 +258,14 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     initial.current = editorSnapshot(useLaunchStore.getState());
   }, []);
 
-  const askClose = useCallback(async () => {
-    if (!activateExitButton || dummy) {
-      return;
-    }
-
-    const state = useLaunchStore.getState();
-    const dirty =
-      addEditSets ||
-      postNow ||
-      editorSnapshot(state) !== initial.current ||
-      state.selectedIntegrations.some(
-        ({ integration }) => state.channelState[integration.id]?.dirty
-      );
-
-    if (
-      !dirty ||
-      await deleteDialog(
-        t('discard_changes_text', "Anything you haven't saved will be lost."),
-        t('discard', 'Discard'),
-        t('discard_post_title', 'Discard this post?'),
-        t('keep_editing', 'Keep editing'),
-        true
-      )
-    ) {
-      if (customClose) {
-        customClose();
-        return;
-      }
-      modal.closeAll();
-    }
-  }, [activateExitButton, dummy, existingData.integration, addEditSets, postNow, customClose, modal, t]);
+  const askClose = useFormClose(
+    customClose ?? modal.closeAll,
+    () => postNow || hasEditorChanges(useLaunchStore.getState(), initial.current),
+    !activateExitButton || dummy,
+    addEditSets
+      ? t('discard_changes_title', 'Discard changes?')
+      : t('discard_post_title', 'Discard this post?')
+  );
 
   const deletePost = useCallback(async () => {
     setLoading(true);

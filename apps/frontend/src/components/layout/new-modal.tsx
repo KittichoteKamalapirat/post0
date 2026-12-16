@@ -11,6 +11,8 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useLayoutEffect,
+  useRef,
 } from 'react';
 import { Button } from '@post0/react/form/button';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -73,6 +75,37 @@ const useModalStore = create<State>((set) => ({
 
 const CurrentModalContext = createContext({ id: '' });
 
+// The header, backdrop and Escape must use the same live form state as Cancel.
+type CloseHandler = () => void;
+const DismissContext = createContext<React.RefObject<CloseHandler | null> | null>(
+  null
+);
+
+export function useFormClose(
+  close: CloseHandler,
+  dirty: boolean | (() => boolean),
+  busy = false,
+  title?: string
+) {
+  const handler = useContext(DismissContext);
+  const decision = useDecisionModal();
+  const requestClose = async () => {
+    if (busy) return;
+    const changed = typeof dirty === 'function' ? dirty() : dirty;
+    if (!changed || (await decision.open({ title, destructive: true }))) {
+      close();
+    }
+  };
+  useLayoutEffect(() => {
+    if (!handler) return;
+    handler.current = requestClose;
+    return () => {
+      handler.current = null;
+    };
+  });
+  return requestClose;
+}
+
 interface ModalManagerInterface extends ModalManagerStoreInterface {
   closeCurrent(): void;
 }
@@ -108,7 +141,9 @@ export const Component: FC<{
 }> = memo(({ isLast, modal, closeModal, zIndex }) => {
   const t = useT();
   const decision = useDecisionModal();
+  const dismiss = useRef<CloseHandler | null>(null);
   const closeModalFunction = useCallback(async () => {
+    if (dismiss.current) return dismiss.current();
     if (modal.askClose) {
       const open = await decision.open(
         modal.askClose === 'neutral'
@@ -180,9 +215,9 @@ export const Component: FC<{
               )}
               {...(modal.size && { style: { width: modal.size } })}
             >
-              {typeof modal.children === 'function'
-                ? modal.children(closeModalFunction)
-                : modal.children}
+              <DismissContext.Provider value={dismiss}>
+                {RenderComponent}
+              </DismissContext.Provider>
             </div>
           </div>
         </div>
@@ -251,7 +286,9 @@ export const Component: FC<{
                   !!modal.height && !!modal.size && 'flex flex-1 flex-col'
                 )}
               >
-                {RenderComponent}
+                <DismissContext.Provider value={dismiss}>
+                  {RenderComponent}
+                </DismissContext.Provider>
               </div>
             </div>
           </div>

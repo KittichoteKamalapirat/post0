@@ -2,7 +2,7 @@
 
 import React, { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { useFormClose, useModals } from '@post0/frontend/components/layout/new-modal';
 import { useCalendar } from '@post0/frontend/components/launches/calendar.context';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -68,8 +68,7 @@ const captionText = (html: string) =>
 const BulkVideosModal: FC<{
   sets: { id: string; name: string; content: unknown }[];
   onDone: () => void;
-  close: () => void;
-}> = ({ sets, onDone, close }) => {
+}> = ({ sets, onDone }) => {
   const t = useT();
   const fetch = useFetch();
   const modals = useModals();
@@ -77,6 +76,13 @@ const BulkVideosModal: FC<{
   const [setId, setSetId] = useState(sets[0]?.id);
   const [videos, setVideos] = useState<BulkVideo[]>([]);
   const [saving, setSaving] = useState(false);
+
+  const pending = videos.filter((video) => !video.scheduledAt);
+  const requestClose = useFormClose(
+    modals.closeCurrent,
+    pending.length > 0,
+    saving
+  );
 
   const template = useMemo(() => {
     const content = sets.find((item) => item.id === setId)?.content;
@@ -206,10 +212,8 @@ const BulkVideosModal: FC<{
     setSaving(false);
     onDone();
     toaster.show(t('videos_scheduled', 'Videos scheduled'), 'success');
-    close();
-  }, [close, fetch, onDone, postsFor, showError, t, template, toaster, videos]);
-
-  const pending = videos.filter((video) => !video.scheduledAt);
+    modals.closeCurrent();
+  }, [modals, fetch, onDone, postsFor, showError, t, template, toaster, videos]);
 
   return (
     <div className="flex flex-col gap-[20px]">
@@ -306,7 +310,7 @@ const BulkVideosModal: FC<{
       </div>
 
       <ModalActions>
-        <Button type="button" secondary onClick={close} disabled={saving}>
+        <Button type="button" secondary onClick={requestClose} disabled={saving}>
           {t('cancel', 'Cancel')}
         </Button>
         <Button
@@ -349,13 +353,11 @@ export const BulkVideos: FC = () => {
       title: t('bulk_add_videos', 'Schedule several videos'),
       closeOnClickOutside: false,
       closeOnEscape: true,
-      askClose: true,
       size: '720px',
-      children: (close) => (
+      children: (
         <BulkVideosModal
           sets={sets}
           onDone={reloadCalendarView}
-          close={close}
         />
       ),
     });
