@@ -236,12 +236,15 @@ export const ContinueIntegration: FC<{
         return;
       }
 
+      const message = searchParams.refresh
+        ? t('post0_channel_reconnected', '{{channel}} reconnected', { channel: platformName(provider) })
+        : 'Channel Updated';
       navigateOrShow(
-        `/launches?added=${provider}&msg=Channel Updated${
+        `/launches?added=${provider}&msg=${encodeURIComponent(message)}${
           onboarding ? '&onboarding=true' : ''
         }`,
         returnURL,
-        'Channel Updated'
+        message
       );
     })();
   }, []);
