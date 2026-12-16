@@ -105,7 +105,7 @@ export const CalendarNav: FC<{
       {calendar.integrations.length > 0 && createPortal(
         <>
           <div className="flex items-center justify-between px-[10px] pt-[18px] pb-[6px] shrink-0">
-            <SectionLabel>{t('filter_by_channel', 'Filter by channel')}</SectionLabel>
+            <SectionLabel>{t('channels', 'Channels')}</SectionLabel>
             {calendar.selectedChannels && (
               <button type="button" className="text-[13px] hover:underline"
                 onClick={() => calendar.setSelectedChannels(null)}>
@@ -113,9 +113,7 @@ export const CalendarNav: FC<{
               </button>
             )}
           </div>
-          <div className="min-h-0 overflow-y-auto pb-[10px] [scrollbar-width:thin]">
-            {children}
-          </div>
+          {children}
         </>,
         target
       )}

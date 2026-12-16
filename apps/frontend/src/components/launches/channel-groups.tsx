@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { Menu } from '@mantine/core';
+import { FolderPlus, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
+import { useRefreshChannels } from './channel-refresh';
 import useSWR from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useUser } from '../layout/user.context';
@@ -160,10 +163,85 @@ function GroupSection({
   );
 }
 
+type SidebarActions = { addChannel: () => void; label: string };
+
+function ChannelFooter({
+  refresh,
+  sidebar,
+  createGroup,
+}: {
+  refresh: ReturnType<typeof useRefreshChannels>;
+  sidebar: SidebarActions;
+  createGroup?: () => void;
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-1 pt-1 text-sm">
+      <button
+        type="button"
+        onClick={sidebar.addChannel}
+        className="flex h-10 flex-1 items-center gap-2 rounded-xl px-[10px] font-semibold hover:bg-post0-fill focus-visible:ring-2 focus-visible:ring-post0-ink"
+      >
+        <Plus size={18} aria-hidden />
+        {sidebar.label}
+      </button>
+      {(createGroup || refresh.supported) && (
+        <Menu
+          withinPortal
+          position="top-end"
+          width={212}
+          radius={12}
+          shadow="md"
+          zIndex={210}
+          styles={{
+            dropdown: { borderColor: 'var(--post0-line)', padding: 5 },
+            item: {
+              borderRadius: 8,
+              color: 'var(--post0-ink)',
+              '&[data-hovered]': { background: 'var(--post0-fill)' },
+            },
+          }}
+        >
+          <Menu.Target>
+            <button
+              type="button"
+              aria-label="Channel actions"
+              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-post0-fill focus-visible:ring-2 focus-visible:ring-post0-ink"
+            >
+              {refresh.busy ? (
+                <RefreshCw size={16} className="animate-spin" aria-hidden />
+              ) : (
+                <MoreHorizontal size={18} aria-hidden />
+              )}
+            </button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {createGroup && (
+              <Menu.Item icon={<FolderPlus size={16} />} onClick={createGroup}>
+                Create group
+              </Menu.Item>
+            )}
+            {refresh.supported && (
+              <Menu.Item
+                icon={<RefreshCw size={16} />}
+                disabled={refresh.disabled}
+                onClick={refresh.refreshAll}
+              >
+                {refresh.busy ? 'Refreshing…' : 'Refresh all channels'}
+              </Menu.Item>
+            )}
+          </Menu.Dropdown>
+        </Menu>
+      )}
+    </div>
+  );
+}
+
 export function GroupedChannels({
   rows,
   renderRows,
+  sidebar,
 }: {
+  sidebar?: SidebarActions;
   rows: Row[];
   renderRows: RenderRows;
 }) {
@@ -226,16 +304,23 @@ export function GroupedChannels({
     }),
     [data, busy]
   );
+  const refresh = useRefreshChannels(sidebar ? rows : []);
+  const scrollClass = sidebar
+    ? 'min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]'
+    : '';
   if (editing) {
     const { snapshot, group } = editing;
     const existing = snapshot.groups.some((g) => g.id === group.id);
     const update = (change: Partial<ChannelGroup>) =>
       setEditing({ snapshot, group: { ...group, ...change } });
     return (
-      <div className="p-2 flex flex-col gap-3 text-sm">
+      <div
+        className={`p-2 flex flex-col gap-3 text-sm [&>*]:shrink-0 ${scrollClass}`}
+      >
         <strong>{existing ? 'Edit group' : 'Create group'}</strong>
         <input
           className="w-full p-2 rounded-lg border border-post0-line bg-white"
+          autoFocus={!!sidebar}
           placeholder="Group name"
           aria-label="Group name"
           maxLength={60}
@@ -332,21 +417,20 @@ export function GroupedChannels({
       </div>
     );
   }
-  return (
+  const createGroup =
+    data && !busy
+      ? () =>
+          setEditing({
+            snapshot: data,
+            group: { id: crypto.randomUUID(), name: '', ids: [] },
+          })
+      : undefined;
+  const list = (
     <>
-      {data && (
+      {!sidebar && data && (
         <div className="flex justify-between items-center px-2 text-sm">
           <strong>{groups.length ? 'Groups' : 'Channels'}</strong>
-          <button
-            disabled={busy}
-            className="py-2"
-            onClick={() =>
-              setEditing({
-                snapshot: data,
-                group: { id: crypto.randomUUID(), name: '', ids: [] },
-              })
-            }
-          >
+          <button disabled={busy} className="py-2" onClick={createGroup}>
             ＋ {groups.length ? 'New group' : 'Create group'}
           </button>
         </div>
@@ -381,6 +465,17 @@ export function GroupedChannels({
         )}
         {!!free.length && renderRows('', free)}
       </div>
+    </>
+  );
+  if (!sidebar) return list;
+  return (
+    <>
+      <div className={scrollClass}>{list}</div>
+      <ChannelFooter
+        refresh={refresh}
+        sidebar={sidebar}
+        createGroup={createGroup}
+      />
     </>
   );
 }
