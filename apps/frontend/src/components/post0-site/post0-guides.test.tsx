@@ -5,7 +5,9 @@ import AutomationsGuide, {
 } from '../../app/(app)/guides/social-media-automations/page';
 import { POST0_GUIDES } from './post0-guides';
 
-vi.mock('./site-account', () => ({ getSiteAccount: async () => null }));
+vi.mock('./site-account', () => ({
+  getSiteAccount: async (): Promise<null> => null,
+}));
 
 it('connects the public automation guide to the tutorial and both settings', async () => {
   const path = '/guides/social-media-automations';
