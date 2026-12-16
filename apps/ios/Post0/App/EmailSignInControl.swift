@@ -115,6 +115,7 @@ struct EmailSignInSheet: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Sign in with email")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
