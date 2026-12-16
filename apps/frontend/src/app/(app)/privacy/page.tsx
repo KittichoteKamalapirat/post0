@@ -460,9 +460,9 @@ export default function PrivacyPage() {
 
         <h2 className="text-xl font-semibold mt-8 mb-3">11. Data Deletion</h2>
         <p className="mb-6">
-          On iOS, open Settings and choose Delete account. Deleting your
-          account does not cancel App Store renewals. Manage those in your
-          Apple Account subscriptions.
+          On iOS, open Settings in Post0, tap General, then tap Delete account.
+          Deleting your account does not cancel App Store renewals.
+          Manage those in your Apple Account subscriptions.
         </p>
         <p className="mb-6">
           You can also request deletion of all data associated with your account at
