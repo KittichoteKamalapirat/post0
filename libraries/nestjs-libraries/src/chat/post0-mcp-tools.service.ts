@@ -6,6 +6,7 @@ import {
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { validate } from 'class-validator';
+import { timer } from '@post0/helpers/utils/timer';
 import { plainToInstance } from 'class-transformer';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
@@ -80,6 +81,35 @@ const publicPinterestMediaParameterSchema = z
  * public: the same tools for every other MCP client.
  */
 export type Post0ToolsVariant = 'chatgpt' | 'public';
+
+const linkHint =
+  ' Keep each postId. Links may take a few minutes. Call getPost0Posts with the postIds to check status instead of publishing again. A profile link is not a post permalink.';
+
+const postStatusSchema = z.object({
+  postId: z.string(),
+  channelId: z.string(),
+  platform: z.string(),
+  state: z.enum(['QUEUE', 'PUBLISHED', 'ERROR', 'DRAFT']),
+  releaseURL: z.string().nullable(),
+  releaseURLIsProfile: z
+    .boolean()
+    .optional()
+    .describe(
+      'True if releaseURL opens the profile. Do not present it as a post link.'
+    ),
+  note: z.string().optional(),
+  error: z.string().nullable(),
+  publishedAt: z
+    .string()
+    .nullable()
+    .describe('Post0 publish date in UTC for published posts.'),
+});
+
+const createdPostsSchema = {
+  // Retain the original channel alias for existing clients.
+  posts: z.array(postStatusSchema.extend({ integration: z.string() })),
+  next: z.string().optional(),
+};
 
 const settingsSchema = z
   .record(z.any())
@@ -189,6 +219,72 @@ export class Post0McpToolsService {
     private readonly postsService: PostsService,
     private readonly fileIngestion: OpenAiFileIngestionService
   ) {}
+
+  private async createdPosts(
+    org: string,
+    type: string,
+    platform: string,
+    created: { postId: string; integration: string }[],
+    settings: Record<string, unknown> = {}
+  ) {
+    const note = socialIntegrationList
+      .find((provider) => provider.identifier === platform)
+      ?.pendingPublicationNote?.(settings);
+    let posts: z.infer<typeof createdPostsSchema.posts> = created.map(
+      (item) => ({
+        ...item,
+        ...(note ? { note } : {}),
+        channelId: item.integration,
+        platform,
+        state: type === 'draft' ? 'DRAFT' : 'QUEUE',
+        releaseURL: null,
+        error: null,
+        publishedAt: null,
+      })
+    );
+    if (type !== 'now' || !posts.length) return { posts };
+
+    const ids = posts.map((post) => post.postId);
+    const deadline = Date.now() + 20_000;
+    // Never turn a committed create into a failed tool call. A client retry
+    // could publish duplicates. Keep the last known results on timeout.
+    while (Date.now() < deadline) {
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const rows = await Promise.race([
+          this.postsService.getPostStatuses(org, ids, false),
+          new Promise<null>((resolve) => {
+            timeout = setTimeout(() => resolve(null), deadline - Date.now());
+          }),
+        ]);
+        if (!rows) break;
+        posts = rows.map((row) => ({
+          ...row,
+          ...(note && row.state === 'QUEUE' ? { note } : {}),
+          integration: row.channelId,
+        }));
+      } catch {
+        break;
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (!posts.some((post) => post.state === 'QUEUE')) break;
+      await timer(Math.min(1500, deadline - Date.now()));
+    }
+
+    const pending = posts.some(
+      (post) =>
+        post.state === 'QUEUE' ||
+        (post.state === 'PUBLISHED' &&
+          (!post.releaseURL || post.releaseURLIsProfile))
+    );
+    return pending
+      ? {
+          posts,
+          next: 'call getPost0Posts with these postIds in a few minutes',
+        }
+      : { posts };
+  }
 
   tools(variant: Post0ToolsVariant = 'chatgpt') {
     const fileSchema =
@@ -360,10 +456,40 @@ export class Post0McpToolsService {
           };
         },
       }),
+      getPost0Posts: createTool({
+        id: 'getPost0Posts',
+        description:
+          "Check whether posts went live and get their public links. Links can take a few minutes after a 'now' post.",
+        mcp: {
+          annotations: {
+            title: 'Check Post0 post status and links',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: true,
+          },
+          _meta: {
+            securitySchemes: [{ type: 'oauth2', scopes: ['mcp:read'] }],
+          },
+        },
+        inputSchema: z
+          .object({
+            postIds: z.array(z.string().trim().min(1).max(128)).min(1).max(20),
+          })
+          .strict(),
+        outputSchema: z.object({ posts: z.array(postStatusSchema) }),
+        execute: async (input, context) => ({
+          posts: await this.postsService.getPostStatuses(
+            organizationId(input, context),
+            input.postIds
+          ),
+        }),
+      }),
       createPost0VideoPost: createTool({
         id: 'createPost0VideoPost',
         description:
           'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and coverFile to set the Instagram Reel cover or YouTube thumbnail.' +
+          linkHint +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
@@ -396,9 +522,7 @@ export class Post0McpToolsService {
             ),
         }),
         outputSchema: z.object({
-          posts: z.array(
-            z.object({ postId: z.string(), integration: z.string() })
-          ),
+          ...createdPostsSchema,
           media: z.object({
             id: z.string(),
             path: z.string(),
@@ -493,7 +617,13 @@ export class Post0McpToolsService {
             'MCP'
           );
           return {
-            posts,
+            ...(await this.createdPosts(
+              org,
+              input.type,
+              channel.providerIdentifier,
+              posts,
+              input.settings
+            )),
             media: { id: media.id, path: media.path, name: media.name },
           };
         },
@@ -502,6 +632,7 @@ export class Post0McpToolsService {
         id: 'createPost0PinterestPin',
         description:
           'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Use a board ID returned by inspectPost0Channel.' +
+          linkHint +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
@@ -548,9 +679,7 @@ export class Post0McpToolsService {
             }
           }),
         outputSchema: z.object({
-          posts: z.array(
-            z.object({ postId: z.string(), integration: z.string() })
-          ),
+          ...createdPostsSchema,
           media: z.object({
             id: z.string(),
             path: z.string(),
@@ -634,7 +763,12 @@ export class Post0McpToolsService {
             'MCP'
           );
           return {
-            posts,
+            ...(await this.createdPosts(
+              org,
+              input.type,
+              channel.providerIdentifier,
+              posts
+            )),
             media: { id: media.id, path: media.path, name: media.name },
           };
         },
@@ -643,6 +777,7 @@ export class Post0McpToolsService {
         id: 'createPost0PhotoPost',
         description:
           'Create a Post0 photo post (a single image or a photo carousel / slideshow, in order) as a draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it. Add firstComment to post a comment right after the photos.' +
+          linkHint +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
@@ -678,9 +813,7 @@ export class Post0McpToolsService {
           firstComment: firstCommentSchema,
         }),
         outputSchema: z.object({
-          posts: z.array(
-            z.object({ postId: z.string(), integration: z.string() })
-          ),
+          ...createdPostsSchema,
           media: z.array(
             z.object({ id: z.string(), path: z.string(), name: z.string() })
           ),
@@ -803,7 +936,13 @@ export class Post0McpToolsService {
             'MCP'
           );
           return {
-            posts,
+            ...(await this.createdPosts(
+              org,
+              input.type,
+              channel.providerIdentifier,
+              posts,
+              input.settings
+            )),
             media: media.map(({ id, path, name }) => ({ id, path, name })),
             // A draft is saved anyway; say now what would block publishing
             ...(validation.errors !== true

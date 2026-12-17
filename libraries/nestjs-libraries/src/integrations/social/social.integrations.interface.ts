@@ -5,6 +5,14 @@ export interface ClientInformation {
   client_secret: string;
   instanceUrl: string;
 }
+export interface PublicationLink {
+  releaseURL: string | null;
+  releaseURLIsProfile?: boolean;
+  note?: string;
+  needsLookup?: boolean;
+  inbox?: boolean;
+}
+
 export interface IAuthenticator {
   authenticate(
     params: {
@@ -34,6 +42,11 @@ export interface IAuthenticator {
     postId: string,
     fromDate: number
   ): Promise<AnalyticsData[]>;
+  // Some providers store a profile or an inbox handoff until a link is available.
+  pendingPublicationNote?(
+    settings: Record<string, unknown>
+  ): string | undefined;
+  publicationLink?(url: string, releaseId: string): PublicationLink;
   resolveReleaseId?(
     accessToken: string,
     releaseId: string,

@@ -1,3 +1,6 @@
+import { PostsRepository } from '../database/prisma/posts/posts.repository';
+import { PostsService } from '../database/prisma/posts/posts.service';
+import { IntegrationManager } from '../integrations/integration.manager';
 import { Post0McpToolsService } from './post0-mcp-tools.service';
 
 describe('Post0McpToolsService', () => {
@@ -8,6 +11,7 @@ describe('Post0McpToolsService', () => {
       'getPost0Profile',
       'listPost0Channels',
       'inspectPost0Channel',
+      'getPost0Posts',
       'createPost0VideoPost',
       'createPost0PinterestPin',
       'createPost0PhotoPost',
@@ -184,6 +188,17 @@ describe('Post0McpToolsService', () => {
         getIntegrationById: jest.fn().mockResolvedValue(channel),
       };
       const postsService = {
+        getPostStatuses: jest.fn().mockResolvedValue([
+          {
+            postId: 'post-1',
+            channelId: 'channel-1',
+            platform: 'youtube',
+            state: 'PUBLISHED',
+            releaseURL: 'https://www.youtube.com/watch?v=abc',
+            publishedAt: '2026-12-17T02:00:00.000Z',
+            error: null,
+          },
+        ]),
         createPost: jest
           .fn()
           .mockResolvedValue([{ postId: 'post-1', integration: 'channel-1' }]),
@@ -207,6 +222,97 @@ describe('Post0McpToolsService', () => {
       disabled: false,
       deletedAt: null,
     };
+
+    const publish = (tool: any, type = 'now') =>
+      tool.execute(
+        tool.inputSchema.parse({
+          channelId: youtube.id,
+          file,
+          title: 'My video',
+          type,
+          settings: { type: 'public' },
+          ...(type === 'schedule' ? { date: '2032-12-17T02:00:00.000Z' } : {}),
+        }),
+        context
+      );
+    const queued = {
+      postId: 'post-1',
+      channelId: youtube.id,
+      platform: 'youtube',
+      state: 'QUEUE',
+      releaseURL: null,
+      error: null,
+      publishedAt: null,
+    };
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('returns the live link after the worker finishes without re-creating', async () => {
+      jest.useFakeTimers();
+      const { tool, postsService } = setup(youtube);
+      postsService.getPostStatuses.mockResolvedValueOnce([queued]);
+      const result = publish(tool);
+      await jest.advanceTimersByTimeAsync(2000);
+      const output = tool.outputSchema.parse(await result);
+      expect(output.posts[0]).toMatchObject({
+        postId: 'post-1',
+        integration: youtube.id,
+        channelId: youtube.id,
+        platform: 'youtube',
+        state: 'PUBLISHED',
+        releaseURL: 'https://www.youtube.com/watch?v=abc',
+      });
+      expect(output.next).toBeUndefined();
+      expect(postsService.createPost).toHaveBeenCalledTimes(1);
+      expect(postsService.getPostStatuses).toHaveBeenCalledWith(
+        'org-1',
+        ['post-1'],
+        false
+      );
+    });
+
+    it('returns queued IDs and a follow-up hint after 20 seconds', async () => {
+      jest.useFakeTimers();
+      const { tool, postsService } = setup(youtube);
+      postsService.getPostStatuses.mockResolvedValue([queued]);
+      const result = publish(tool);
+      await jest.advanceTimersByTimeAsync(20000);
+      expect(tool.outputSchema.parse(await result)).toMatchObject({
+        posts: [queued],
+        next: 'call getPost0Posts with these postIds in a few minutes',
+      });
+      expect(postsService.createPost).toHaveBeenCalledTimes(1);
+    });
+
+    it('bounds polling even when the status query hangs', async () => {
+      jest.useFakeTimers();
+      const { tool, postsService } = setup(youtube);
+      postsService.getPostStatuses
+        .mockResolvedValueOnce([queued])
+        .mockImplementation(() => new Promise(() => {}));
+      const result = publish(tool);
+      await jest.advanceTimersByTimeAsync(20000);
+      expect(await result).toMatchObject({
+        posts: [queued],
+        next: expect.stringContaining('getPost0Posts'),
+      });
+      expect(postsService.getPostStatuses).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['draft', 'schedule'])(
+      'returns %s without polling',
+      async (type) => {
+        const { tool, postsService } = setup(youtube);
+        const result = await publish(tool, type);
+        expect(result.posts[0]).toMatchObject({
+          ...queued,
+          state: type === 'draft' ? 'DRAFT' : 'QUEUE',
+        });
+        expect(postsService.getPostStatuses).not.toHaveBeenCalled();
+      }
+    );
 
     it('accepts nested YouTube settings such as tags', async () => {
       const { tool, postsService } = setup(youtube);
@@ -253,6 +359,7 @@ describe('Post0McpToolsService', () => {
         getIntegrationById: jest.fn().mockResolvedValue(channel),
       };
       const postsService = {
+        getPostStatuses: jest.fn().mockRejectedValue(new Error('offline')),
         validatePosts: jest.fn().mockResolvedValue([
           {
             valid: true,
@@ -325,6 +432,8 @@ describe('Post0McpToolsService', () => {
       );
 
       const [, body] = postsService.createPost.mock.calls[0];
+      expect(result.posts[0].note).toContain('TikTok Inbox');
+      expect(result.posts[0].releaseURL).toBeNull();
       expect(body.type).toBe('now');
       expect(body.posts[0].settings).toMatchObject({
         __type: 'tiktok',
@@ -441,6 +550,7 @@ describe('Post0McpToolsService', () => {
         }),
       };
       const postsService = {
+        getPostStatuses: jest.fn().mockRejectedValue(new Error('offline')),
         createPost: jest
           .fn()
           .mockResolvedValue([{ postId: 'post-1', integration: 'channel-1' }]),
@@ -573,5 +683,151 @@ describe('Post0McpToolsService', () => {
       expect(properties.firstComment.maxLength).toBe(2200);
       expect(properties.coverFile.required).toEqual(['download_url', 'file_id']);
     });
+  });
+});
+
+describe('getPost0Posts', () => {
+  const context = {
+    mcp: { extra: { authInfo: { id: 'org-1' } } },
+    requestContext: new Map(),
+  };
+  const date = new Date('2026-12-17T04:00:00Z');
+  const row = {
+    id: 'live',
+    integrationId: 'chan',
+    integration: { providerIdentifier: 'instagram-standalone' },
+    publishDate: date,
+    state: 'PUBLISHED',
+    releaseId: '42',
+    releaseURL: 'https://www.instagram.com/reel/foo/',
+  };
+  function setup(rows: any[]) {
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const repository = Object.assign(Object.create(PostsRepository.prototype), {
+      _post: { model: { post: { findMany } } },
+    });
+    const service = Object.assign(Object.create(PostsService.prototype), {
+      _postRepository: repository,
+      _integrationManager: Object.create(IntegrationManager.prototype),
+    });
+    const tool = new Post0McpToolsService(null!, null!, service, null!).tools()
+      .getPost0Posts as any;
+    return { tool, findMany, service };
+  }
+
+  it('limits reads to 1–20 IDs and the read scope', () => {
+    const { tool } = setup([]);
+    for (const postIds of [[], [' '], Array(21).fill('a')]) {
+      expect(() => tool.inputSchema.parse({ postIds })).toThrow();
+    }
+    expect(tool.mcp.annotations.readOnlyHint).toBe(true);
+    expect(tool.mcp._meta.securitySchemes[0].scopes).toEqual(['mcp:read']);
+  });
+
+  it('rejects mixed workspaces before any link resolution', async () => {
+    const { tool, findMany } = setup([row]);
+    await expect(
+      tool.execute({ postIds: ['live', 'foreign'] }, context)
+    ).rejects.toThrow('not found');
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      organizationId: 'org-1',
+      id: { in: ['live', 'foreign'] },
+      deletedAt: null,
+      integration: { organizationId: 'org-1', deletedAt: null },
+    });
+  });
+
+  it('returns ordered links and curated errors without stale links or internal data', async () => {
+    const { tool } = setup([
+      row,
+      {
+        ...row,
+        id: 'failed',
+        state: 'ERROR',
+        error: JSON.stringify({
+          cause: { type: 'bad_body', failure: { message: 'Video too long' } },
+          secret: 'private',
+        }),
+      },
+      { ...row, id: 'raw', state: 'ERROR', error: 'private' },
+      { ...row, id: 'profile', releaseURL: 'https://www.instagram.com/piiman' },
+    ]);
+    const out = tool.outputSchema.parse(
+      await tool.execute(
+        {
+          postIds: ['failed', 'live', 'raw', 'profile'],
+        },
+        context
+      )
+    );
+    expect(out.posts).toMatchObject([
+      {
+        postId: 'failed',
+        state: 'ERROR',
+        error: 'Video too long',
+        publishedAt: null,
+        releaseURL: null,
+      },
+      {
+        postId: 'live',
+        channelId: 'chan',
+        platform: 'instagram-standalone',
+        state: 'PUBLISHED',
+        publishedAt: date.toISOString(),
+        releaseURL: row.releaseURL,
+        error: null,
+      },
+      { postId: 'raw', error: null },
+      { postId: 'profile', releaseURLIsProfile: true },
+    ]);
+    expect(JSON.stringify(out)).not.toContain('private');
+  });
+
+  it('hides the TikTok inbox and resolves delayed IDs once per read', async () => {
+    const { service, tool } = setup([
+      {
+        ...row,
+        integration: { providerIdentifier: 'tiktok' },
+        releaseId: 'missing',
+        releaseURL: 'https://www.tiktok.com/messages?lang=en#v_inbox_file~42',
+      },
+    ]);
+    const url = 'https://www.tiktok.com/@creator/video/123';
+    service._postRepository.getPostById = jest.fn().mockResolvedValue({
+      ...row,
+      releaseId: 'missing',
+      releaseURL: 'https://www.tiktok.com/messages?lang=en#v_inbox_file~42',
+      integration: {
+        providerIdentifier: 'tiktok',
+        organizationId: 'org-1',
+        profile: 'creator',
+        token: 'test',
+      },
+    });
+    service._postRepository.updateResolvedRelease = jest.fn();
+    const provider = service._integrationManager.getSocialIntegration('tiktok');
+    const request = jest
+      .spyOn(provider, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({ data: { status: 'SEND_TO_USER_INBOX' } })
+      )
+      .mockResolvedValueOnce(
+        Response.json({ data: { publicaly_available_post_id: [123] } })
+      );
+    const input = { postIds: ['live', 'live'] };
+    expect((await tool.execute(input, context)).posts[0]).toMatchObject({
+      releaseURL: null,
+      publishedAt: null,
+      note: expect.stringContaining('Inbox'),
+    });
+    expect((await tool.execute(input, context)).posts[0].releaseURL).toBe(url);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(service._postRepository.updateResolvedRelease).toHaveBeenCalledWith(
+      'live',
+      'org-1',
+      '123',
+      url
+    );
+    request.mockRestore();
   });
 });

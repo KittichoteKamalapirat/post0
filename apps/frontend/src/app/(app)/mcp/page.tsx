@@ -118,6 +118,11 @@ const TOOLS: { name: string; description: string }[] = [
       'Reads one channel’s posting rules and settings, so the assistant fills them in correctly.',
   },
   {
+    name: 'getPost0Posts',
+    description:
+      'Checks up to 20 posts for publishing errors and live links. Links can take a few minutes to appear.',
+  },
+  {
     name: 'createPost0VideoPost',
     description:
       'Creates a draft, a scheduled post or an immediate post with one video on one channel (not Pinterest).',

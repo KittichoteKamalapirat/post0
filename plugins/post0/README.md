@@ -17,6 +17,12 @@ requirements, and create drafts, scheduled posts, or immediate posts. Use the
 video or photo tool where supported. For Pinterest, use the dedicated Pin tool
 with a board ID from `inspectPost0Channel` and an image or video. Video Pins also require a cover image.
 
+After publishing, keep the Post0 `postId` for each destination. Call
+`getPost0Posts` with 1–20 IDs to check status and get `releaseURL`. If a link
+is pending, check again in a few minutes instead of reposting. A response
+marked `releaseURLIsProfile` opens a profile. TikTok Inbox uploads require
+the creator to finish posting in TikTok.
+
 The server filters connected channels through `POST0_PLATFORM_IDENTIFIERS`
 and each provider's `isConnectable()` check. The supported platforms are
 Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest.

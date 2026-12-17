@@ -2,6 +2,7 @@ import {
   AnalyticsData,
   AuthTokenDetails,
   PendingCheckResponse,
+  PublicationLink,
   PostDetails,
   PostResponse,
   SocialProvider,
@@ -478,6 +479,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
         'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url,username,bio_description,profile_deep_link,is_verified',
         {
           headers: { Authorization: `Bearer ${accessToken}` },
+          signal: AbortSignal.timeout(5000),
         },
         'tiktok-profile'
       )
@@ -670,9 +672,16 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       // the profile URL and keep the publish_id (resolveReleaseId fixes it later)
       return {
         status: 'completed',
-        releaseURL: !publicPostId
+        releaseURL: publicPostId
+          ? await this.postUrl(
+              accessToken,
+              integration,
+              pendingData.publishId,
+              publicPostId
+            )
+          : integration.profile
           ? `https://www.tiktok.com/@${integration.profile}`
-          : this.postUrl(integration, pendingData.publishId, publicPostId),
+          : '',
         postId: !publicPostId ? pendingData.publishId : publicPostId,
       };
     }
@@ -691,10 +700,45 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     return { status: 'pending', pendingData };
   }
 
-  // photo posts (p_pub_... / p_inbox_...) live under /photo/, TikTok rejects
-  // /video/ for them
-  private postUrl(integration: Integration, publishId: string, postId: string) {
-    return `https://www.tiktok.com/@${integration.profile}/${
+  pendingPublicationNote(settings: Record<string, unknown>) {
+    if (settings?.content_posting_method === 'UPLOAD') {
+      return 'TikTok Inbox upload. Finish publishing in the TikTok app to get a public link.';
+    }
+    return undefined;
+  }
+
+  publicationLink(url: string, releaseId: string): PublicationLink {
+    if (
+      /^https:\/\/www\.tiktok\.com\/@(?!null\/|undefined\/)[\w.]+\/(video|photo)\/\d+/.test(
+        url
+      )
+    ) {
+      return { releaseURL: url };
+    }
+    return {
+      releaseURL: null,
+      needsLookup: true,
+      ...(releaseId === 'missing'
+        ? {
+            inbox: true,
+            note: 'Sent to TikTok Inbox. Finish publishing in TikTok. Only public posts get links.',
+          }
+        : {}),
+    };
+  }
+
+  // Photo posts (p_pub_... / p_inbox_...) live under /photo/.
+  private async postUrl(
+    accessToken: string,
+    integration: Integration,
+    publishId: string,
+    postId: string
+  ) {
+    const username =
+      integration.profile ||
+      (await this.profileDetails(accessToken).catch(() => undefined))?.username;
+    if (!username) return '';
+    return `https://www.tiktok.com/@${username.replace(/^@/, '')}/${
       publishId.indexOf('p_') === 0 ? 'photo' : 'video'
     }/${postId}`;
   }
@@ -703,7 +747,8 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
   // rounds past 2^53 - pull the digits out of the raw body before parsing.
   private parsePublishStatus(raw: string) {
     const [, publicPostId] =
-      raw.match(/"publicaly_available_post_id"\s*:\s*\[\s*"?(\d+)/) || [];
+      raw.match(/"public(?:aly|ly)_available_post_id"\s*:\s*\[\s*"?(\d+)/) ||
+      [];
 
     return { post: JSON.parse(raw), publicPostId };
   }
@@ -1396,6 +1441,13 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     // a draft sent to the inbox (UPLOAD) is stored as 'missing' with its
     // publish id in the URL fragment
     const draft = releaseId === 'missing';
+    if (
+      /^\d+$/.test(releaseId) &&
+      !this.publicationLink(releaseURL, releaseId).releaseURL
+    ) {
+      const url = await this.releaseUrl(accessToken, releaseId);
+      return url ? { postId: releaseId, releaseURL: url } : undefined;
+    }
     const publishId = draft ? releaseURL?.split('#')[1] || '' : releaseId;
     if (
       publishId.indexOf('_pub_') === -1 &&
@@ -1408,7 +1460,9 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     // (a draft ignores the privacy setting, the user picks it in the app)
     if (
       !draft &&
-      ['SELF_ONLY', 'MUTUAL_FOLLOW_FRIENDS'].includes(settings?.privacy_level)
+      ['SELF_ONLY', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR'].includes(
+        settings?.privacy_level
+      )
     ) {
       return { unavailable: true as const };
     }
@@ -1423,6 +1477,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
               'Content-Type': 'application/json; charset=UTF-8',
               Authorization: `Bearer ${accessToken}`,
             },
+            signal: AbortSignal.timeout(5000),
             body: JSON.stringify({
               publish_id: publishId,
             }),
@@ -1439,7 +1494,12 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
 
     return {
       postId: publicPostId,
-      releaseURL: this.postUrl(integration, publishId, publicPostId),
+      releaseURL: await this.postUrl(
+        accessToken,
+        integration,
+        publishId,
+        publicPostId
+      ),
     };
   }
 
@@ -1448,6 +1508,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       await this.fetch(
         'https://open.tiktokapis.com/v2/video/query/?fields=id,share_url',
         {
+          signal: AbortSignal.timeout(5000),
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

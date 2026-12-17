@@ -66,6 +66,14 @@ export class PinterestProvider
   implements SocialProvider
 {
   identifier = 'pinterest';
+
+  publicationLink(url: string, releaseId: string) {
+    return {
+      releaseURL: /^\d+$/.test(releaseId)
+        ? `https://www.pinterest.com/pin/${releaseId}/`
+        : url || null,
+    };
+  }
   name = 'Pinterest';
   isBetweenSteps = false;
   scopes = [
@@ -628,7 +636,7 @@ export class PinterestProvider
     return {
       status: 'completed',
       postId: pId,
-      releaseURL: `https://www.pinterest.com/pin/${pId}`,
+      releaseURL: `https://www.pinterest.com/pin/${pId}/`,
     };
   }
 
