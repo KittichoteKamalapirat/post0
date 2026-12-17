@@ -66,6 +66,8 @@ test('Pinterest MCP image tool creates a draft with the selected board', async (
     };
     const result = await tool.execute(input, context);
     assert.equal(result.posts[0].postId, 'draft-1');
+    assert.equal(result.posts[0].releaseURL, null);
+    assert.equal(result.posts[0].state, 'DRAFT');
     assert.equal(calls[0][0], 'org-1');
     assert.equal(calls[0][1].posts[0].settings.board, '123456');
     assert.equal(calls[0][1].posts[0].settings.__type, 'pinterest');
@@ -134,6 +136,8 @@ test('Pinterest MCP video Pin includes the required cover image', async () => {
           calls.push(args);
           return [{ postId: 'video-1', integration: 'pin-channel' }];
         },
+        getMcpReceipt: async () => null,
+        getPostStatuses: async () => assert.fail('create must not poll'),
       } as any,
       {
         ingestVideo: async () => ({
@@ -153,9 +157,11 @@ test('Pinterest MCP video Pin includes the required cover image', async () => {
       mcp: { extra: { authInfo: { id: 'org-1' } } },
       requestContext: new Map(),
     };
-    await tool.execute(
+    const result = await tool.execute(
       {
         ...input,
+        type: 'now',
+        idempotencyKey: 'pin-test-01',
         mediaType: 'video',
         file: {
           download_url: 'https://example.com/pin.mp4',
@@ -168,6 +174,11 @@ test('Pinterest MCP video Pin includes the required cover image', async () => {
       },
       context
     );
+    assert.equal(result.posts[0].postId, 'video-1');
+    assert.equal(result.posts[0].releaseURL, null);
+    assert.equal(result.posts[0].state, 'QUEUE');
+    assert.match(result.next, /getPost0Posts/);
+    assert.deepEqual(calls[0][5].result.media, result.media);
     assert.deepEqual(calls[0][1].posts[0].value[0].image, [
       { id: 'video-1', path: 'https://media.example.com/pin.mp4' },
       { id: 'cover-1', path: 'https://media.example.com/cover.png' },

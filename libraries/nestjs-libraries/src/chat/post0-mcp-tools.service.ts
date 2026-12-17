@@ -1,11 +1,13 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { validate } from 'class-validator';
+import { createHash } from 'node:crypto';
 import { plainToInstance } from 'class-transformer';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
@@ -80,6 +82,76 @@ const publicPinterestMediaParameterSchema = z
  * public: the same tools for every other MCP client.
  */
 export type Post0ToolsVariant = 'chatgpt' | 'public';
+
+type McpRequest = {
+  keyHash: string;
+  requestHash: string;
+  immediate: boolean;
+  settings?: Record<string, unknown>;
+};
+
+const idempotencyKey = z
+  .string()
+  .regex(/^[A-Za-z0-9._:-]{8,128}$/)
+  .optional()
+  .describe(
+    'Generate a unique key per intended post and channel. Reuse it with identical input on retries.'
+  );
+
+// Sort nested settings but preserve carousel order. Hash the parsed input
+// before generating timestamps and IDs. Never persist attachment URLs as keys.
+function digest(value: unknown) {
+  const canonical = JSON.stringify(value, (_, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.keys(item)
+            .sort()
+            .map((key) => [key, item[key]])
+        )
+      : item
+  );
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
+const mediaResult = z.object({
+  id: z.string(),
+  path: z.string(),
+  name: z.string(),
+});
+const singleResult = z.object({ media: mediaResult });
+const photoResult = z.object({
+  media: z.array(mediaResult),
+  warning: z.string().optional(),
+});
+
+const linkHint =
+  ' Use a unique idempotencyKey per destination and reuse it only for identical retries. Creation returns immediately after saving. Keep each postId. Links may take a few minutes. Call getPost0Posts with the postIds to check status instead of publishing again. A profile link is not a post permalink.';
+
+const postStatusSchema = z.object({
+  postId: z.string(),
+  channelId: z.string(),
+  platform: z.string(),
+  state: z.enum(['QUEUE', 'PUBLISHED', 'ERROR', 'DRAFT']),
+  releaseURL: z.string().nullable(),
+  releaseURLIsProfile: z
+    .boolean()
+    .optional()
+    .describe(
+      'True if releaseURL opens the profile. Do not present it as a post link.'
+    ),
+  note: z.string().optional(),
+  error: z.string().nullable(),
+  publishedAt: z
+    .string()
+    .nullable()
+    .describe('Post0 publish date in UTC for published posts.'),
+});
+
+const createdPostsSchema = {
+  // Retain the original channel alias for existing clients.
+  posts: z.array(postStatusSchema.extend({ integration: z.string() })),
+  next: z.string().optional(),
+};
 
 const settingsSchema = z
   .record(z.any())
@@ -189,6 +261,131 @@ export class Post0McpToolsService {
     private readonly postsService: PostsService,
     private readonly fileIngestion: OpenAiFileIngestionService
   ) {}
+
+  private request(
+    org: string,
+    tool: string,
+    input: {
+      idempotencyKey?: string;
+      type?: string;
+      settings?: Record<string, unknown>;
+    }
+  ) {
+    if (!input.idempotencyKey) return undefined;
+    return {
+      keyHash: digest([org, input.idempotencyKey]),
+      requestHash: digest([tool, input]),
+      immediate: input.type === 'now',
+      settings: input.settings,
+    };
+  }
+
+  private async replay<T extends typeof singleResult | typeof photoResult>(
+    org: string,
+    request: McpRequest | undefined,
+    schema: T
+  ) {
+    if (!request) return;
+    const post = await this.postsService.getMcpReceipt(org, request.keyHash);
+    if (!post?.mcpReceipt) return;
+    if (post.mcpReceipt.requestHash !== request.requestHash) {
+      throw new ConflictException(
+        'This idempotencyKey was already used for a different post.'
+      );
+    }
+    if (post.deletedAt) {
+      throw new ConflictException(
+        'The original post was deleted. Use a new key for a new post.'
+      );
+    }
+    const result: z.infer<T> = schema.parse(post.mcpReceipt.result);
+    const [row] = await this.postsService.getPostStatuses(
+      org,
+      [post.id],
+      false
+    );
+    const note =
+      row.state === 'QUEUE' || row.state === 'DRAFT'
+        ? this.pendingNote(row.platform, request.settings)
+        : undefined;
+    return {
+      ...result,
+      posts: [
+        { ...row, integration: row.channelId, ...(note ? { note } : {}) },
+      ],
+      ...(request.immediate ? this.followUp(row) : {}),
+    };
+  }
+
+  private pendingNote(
+    platform: string,
+    settings: Record<string, unknown> = {}
+  ) {
+    return socialIntegrationList
+      .find((provider) => provider.identifier === platform)
+      ?.pendingPublicationNote?.(settings);
+  }
+
+  private followUp(row: z.infer<typeof postStatusSchema>) {
+    return row.state === 'QUEUE' ||
+      (row.state === 'PUBLISHED' &&
+        (!row.releaseURL || row.releaseURLIsProfile))
+      ? {
+          next: 'Call getPost0Posts with the returned postIds to check status. Do not publish again.',
+        }
+      : {};
+  }
+
+  private async submit<T extends typeof singleResult | typeof photoResult>(
+    org: string,
+    request: McpRequest | undefined,
+    schema: T,
+    result: z.infer<T>,
+    body: Parameters<PostsService['createPost']>[1],
+    platform: string,
+    settings: Record<string, unknown> = {}
+  ) {
+    let created: { postId: string; integration: string }[];
+    try {
+      created = await this.postsService.createPost(
+        org,
+        body,
+        'MCP',
+        false,
+        undefined,
+        request && {
+          keyHash: request.keyHash,
+          requestHash: request.requestHash,
+          result,
+        }
+      );
+    } catch (error) {
+      // A racing create may have committed after our initial lookup.
+      if (request) {
+        const previous = await this.replay(org, request, schema);
+        if (previous) return previous;
+      }
+      throw error;
+    }
+    const note = this.pendingNote(platform, settings);
+    const posts: z.infer<typeof createdPostsSchema.posts> = created.map(
+      (item) => ({
+        ...item,
+        ...(note ? { note } : {}),
+        channelId: item.integration,
+        platform,
+        state: body.type === 'draft' ? 'DRAFT' : 'QUEUE',
+        releaseURL: null,
+        error: null,
+        publishedAt: null,
+      })
+    );
+    return {
+      ...result,
+      posts,
+      ...(body.type === 'now' && posts.length ? this.followUp(posts[0]) : {}),
+    };
+  }
 
   tools(variant: Post0ToolsVariant = 'chatgpt') {
     const fileSchema =
@@ -360,10 +557,40 @@ export class Post0McpToolsService {
           };
         },
       }),
+      getPost0Posts: createTool({
+        id: 'getPost0Posts',
+        description:
+          "Check whether posts went live and get their public links. Links can take a few minutes after a 'now' post.",
+        mcp: {
+          annotations: {
+            title: 'Check Post0 post status and links',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: true,
+          },
+          _meta: {
+            securitySchemes: [{ type: 'oauth2', scopes: ['mcp:read'] }],
+          },
+        },
+        inputSchema: z
+          .object({
+            postIds: z.array(z.string().trim().min(1).max(128)).min(1).max(20),
+          })
+          .strict(),
+        outputSchema: z.object({ posts: z.array(postStatusSchema) }),
+        execute: async (input, context) => ({
+          posts: await this.postsService.getPostStatuses(
+            organizationId(input, context),
+            input.postIds
+          ),
+        }),
+      }),
       createPost0VideoPost: createTool({
         id: 'createPost0VideoPost',
         description:
           'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and coverFile to set the Instagram Reel cover or YouTube thumbnail.' +
+          linkHint +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
@@ -381,6 +608,7 @@ export class Post0McpToolsService {
           },
         },
         inputSchema: z.object({
+          idempotencyKey,
           channelId: z.string(),
           file: fileSchema,
           title: z.string().min(2).max(100),
@@ -396,17 +624,16 @@ export class Post0McpToolsService {
             ),
         }),
         outputSchema: z.object({
-          posts: z.array(
-            z.object({ postId: z.string(), integration: z.string() })
-          ),
-          media: z.object({
-            id: z.string(),
-            path: z.string(),
-            name: z.string(),
-          }),
+          ...createdPostsSchema,
+          ...singleResult.shape,
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
+          const request = this.request(org, 'createPost0VideoPost', input);
+          if (request) {
+            const previous = await this.replay(org, request, singleResult);
+            if (previous) return previous;
+          }
           if (input.type === 'schedule' && !input.date)
             throw new BadRequestException(
               'A UTC date is required for a scheduled post.'
@@ -460,8 +687,13 @@ export class Post0McpToolsService {
             ? await this.fileIngestion.ingestImage(org, input.coverFile)
             : undefined;
           const media = await this.fileIngestion.ingestVideo(org, input.file);
-          const posts = await this.postsService.createPost(
+          return this.submit(
             org,
+            request,
+            singleResult,
+            {
+              media: { id: media.id, path: media.path, name: media.name },
+            },
             {
               date: input.date || new Date().toISOString(),
               type: input.type,
@@ -490,18 +722,16 @@ export class Post0McpToolsService {
                 },
               ],
             },
-            'MCP'
+            channel.providerIdentifier,
+            input.settings
           );
-          return {
-            posts,
-            media: { id: media.id, path: media.path, name: media.name },
-          };
         },
       }),
       createPost0PinterestPin: createTool({
         id: 'createPost0PinterestPin',
         description:
           'Create an image or video Pin draft, scheduled Pin, or immediate Pin on a connected Pinterest account. Video Pins require a cover image. Use a board ID returned by inspectPost0Channel.' +
+          linkHint +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
@@ -520,6 +750,7 @@ export class Post0McpToolsService {
         },
         inputSchema: z
           .object({
+            idempotencyKey,
             channelId: z.string(),
             boardId: z.string().regex(/^\d+$/),
             mediaType: z.enum(['image', 'video']).default('image'),
@@ -548,17 +779,16 @@ export class Post0McpToolsService {
             }
           }),
         outputSchema: z.object({
-          posts: z.array(
-            z.object({ postId: z.string(), integration: z.string() })
-          ),
-          media: z.object({
-            id: z.string(),
-            path: z.string(),
-            name: z.string(),
-          }),
+          ...createdPostsSchema,
+          ...singleResult.shape,
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
+          const request = this.request(org, 'createPost0PinterestPin', input);
+          if (request) {
+            const previous = await this.replay(org, request, singleResult);
+            if (previous) return previous;
+          }
           if (input.type === 'schedule' && !input.date)
             throw new BadRequestException(
               'A UTC date is required for a scheduled post.'
@@ -605,8 +835,13 @@ export class Post0McpToolsService {
           const cover = input.coverFile
             ? await this.fileIngestion.ingestImage(org, input.coverFile)
             : undefined;
-          const posts = await this.postsService.createPost(
+          return this.submit(
             org,
+            request,
+            singleResult,
+            {
+              media: { id: media.id, path: media.path, name: media.name },
+            },
             {
               date: input.date || new Date().toISOString(),
               type: input.type,
@@ -631,18 +866,15 @@ export class Post0McpToolsService {
                 },
               ],
             },
-            'MCP'
+            channel.providerIdentifier
           );
-          return {
-            posts,
-            media: { id: media.id, path: media.path, name: media.name },
-          };
         },
       }),
       createPost0PhotoPost: createTool({
         id: 'createPost0PhotoPost',
         description:
           'Create a Post0 photo post (a single image or a photo carousel / slideshow, in order) as a draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it. Add firstComment to post a comment right after the photos.' +
+          linkHint +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
@@ -660,6 +892,7 @@ export class Post0McpToolsService {
           },
         },
         inputSchema: z.object({
+          idempotencyKey,
           channelId: z.string(),
           images: z
             .array(imageFileSchema)
@@ -678,12 +911,8 @@ export class Post0McpToolsService {
           firstComment: firstCommentSchema,
         }),
         outputSchema: z.object({
-          posts: z.array(
-            z.object({ postId: z.string(), integration: z.string() })
-          ),
-          media: z.array(
-            z.object({ id: z.string(), path: z.string(), name: z.string() })
-          ),
+          ...createdPostsSchema,
+          media: photoResult.shape.media,
           warning: z
             .string()
             .optional()
@@ -693,6 +922,11 @@ export class Post0McpToolsService {
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
+          const request = this.request(org, 'createPost0PhotoPost', input);
+          if (request) {
+            const previous = await this.replay(org, request, photoResult);
+            if (previous) return previous;
+          }
           if (input.type === 'schedule' && !input.date)
             throw new BadRequestException(
               'A UTC date is required for a scheduled post.'
@@ -776,8 +1010,17 @@ export class Post0McpToolsService {
             }
           }
 
-          const posts = await this.postsService.createPost(
+          return this.submit(
             org,
+            request,
+            photoResult,
+            {
+              media: media.map(({ id, path, name }) => ({ id, path, name })),
+              // A draft is saved anyway; say now what would block publishing
+              ...(validation.errors !== true
+                ? { warning: `${validation.name}: ${validation.errors}` }
+                : {}),
+            },
             {
               date: input.date || new Date().toISOString(),
               type: input.type,
@@ -800,16 +1043,9 @@ export class Post0McpToolsService {
                 },
               ],
             },
-            'MCP'
+            channel.providerIdentifier,
+            input.settings
           );
-          return {
-            posts,
-            media: media.map(({ id, path, name }) => ({ id, path, name })),
-            // A draft is saved anyway; say now what would block publishing
-            ...(validation.errors !== true
-              ? { warning: `${validation.name}: ${validation.errors}` }
-              : {}),
-          };
         },
       }),
       // Shell agents PUT local files here; ChatGPT attaches files instead

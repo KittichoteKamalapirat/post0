@@ -81,3 +81,62 @@ describe('Instagram aspect ratio check', () => {
     ).resolves.toContain('Image 1 is 721x142');
   });
 });
+
+describe('Instagram publication links', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('uses the published media ID for a Reel and tolerates a missing permalink', async () => {
+    const provider = new InstagramProvider();
+    const request = jest
+      .spyOn(provider as any, 'fetch')
+      .mockResolvedValueOnce(Response.json({ id: '891' }))
+      .mockResolvedValueOnce(
+        Response.json({ permalink: 'https://www.instagram.com/reel/xyz/' })
+      )
+      .mockResolvedValueOnce(Response.json({ id: '892' }))
+      .mockResolvedValueOnce(Response.json({}));
+    const publish = () =>
+      provider.finalizePost(
+        'token',
+        {
+          type: 'graph.instagram.com',
+          postType: 'single',
+          containers: ['123'],
+        },
+        { profile: 'creator', internalId: '321' } as any
+      );
+    expect(await publish()).toMatchObject({
+      postId: '891',
+      releaseURL: 'https://www.instagram.com/reel/xyz/',
+    });
+    expect(request.mock.calls[1][0]).toContain('/891?fields=permalink');
+    expect(await publish()).toMatchObject({
+      postId: '892',
+      releaseURL: 'https://www.instagram.com/creator',
+    });
+  });
+
+  it('retries only the permalink for an existing profile fallback', async () => {
+    const request = jest
+      .spyOn(InstagramProvider.prototype as any, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({ permalink: 'https://www.instagram.com/p/abc/' })
+      );
+    const provider = new InstagramStandaloneProvider();
+    const result = await provider.resolveReleaseId(
+      'token',
+      '456',
+      {} as any,
+      {},
+      'https://www.instagram.com/creator'
+    );
+    expect(result).toEqual({
+      postId: '456',
+      releaseURL: 'https://www.instagram.com/p/abc/',
+    });
+    expect(request.mock.calls[0][0]).toContain('graph.instagram.com/');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+});

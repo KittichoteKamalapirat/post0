@@ -26,6 +26,25 @@ export class InstagramStandaloneProvider
   implements SocialProvider
 {
   identifier = 'instagram-standalone';
+  publicationLink(url: string) {
+    return instagramProvider.publicationLink(url);
+  }
+  async resolveReleaseId(
+    token: string,
+    mediaId: string,
+    integration: Integration,
+    settings: unknown,
+    url: string
+  ) {
+    return instagramProvider.resolveReleaseId(
+      token,
+      mediaId,
+      integration,
+      settings,
+      url,
+      'graph.instagram.com'
+    );
+  }
   name = 'Instagram';
   isBetweenSteps = false;
   refreshCron = true;

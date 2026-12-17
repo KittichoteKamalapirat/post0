@@ -159,6 +159,48 @@ export class PostsRepository {
     }
   }
 
+  getMcpReceipt(orgId: string, keyHash: string) {
+    // Include soft-deleted posts so a retry cannot resurrect a deleted post.
+    return this._post.model.post.findFirst({
+      where: { organizationId: orgId, mcpReceipt: { keyHash } },
+      select: {
+        id: true,
+        deletedAt: true,
+        mcpReceipt: { select: { requestHash: true, result: true } },
+      },
+    });
+  }
+
+  async getPostStatuses(orgId: string, postIds: string[]) {
+    const rows = await this._post.model.post.findMany({
+      where: {
+        id: { in: postIds },
+        organizationId: orgId,
+        deletedAt: null,
+        parentPostId: null,
+        integration: {
+          organizationId: orgId,
+          deletedAt: null,
+          providerIdentifier: { in: [...POST0_PLATFORM_IDENTIFIERS] },
+        },
+      },
+      select: {
+        id: true,
+        integrationId: true,
+        integration: { select: { providerIdentifier: true } },
+        state: true,
+        releaseId: true,
+        releaseURL: true,
+        publishDate: true,
+        error: true,
+      },
+    });
+    return rows.map((row) => ({
+      ...row,
+      error: row.state === 'ERROR' ? this.curatedError(row.error) : null,
+    }));
+  }
+
   // includeFailureDetails: Post0 callers that need the raw stored error (they
   // classify it themselves) get it unchanged instead of the curated message.
   async getPosts(

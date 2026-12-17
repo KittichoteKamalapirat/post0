@@ -311,3 +311,37 @@ describe('TiktokProvider publish-time creator check', () => {
     ).rejects.toBeInstanceOf(BadBody);
   });
 });
+
+describe('TikTok publication links', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('resolves the exact 64-bit video ID after moderation', async () => {
+    const provider = new TiktokProvider();
+    const request = jest
+      .spyOn(provider as any, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({ data: { status: 'PUBLISH_COMPLETE' } })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          '{"data":{"status":"PUBLISH_COMPLETE","publicaly_available_post_id":[7491234567890123456]}}'
+        )
+      );
+    const lookup = () =>
+      provider.resolveReleaseId(
+        'token',
+        'v_pub_file~123',
+        { profile: 'creator' } as any,
+        {},
+        'https://www.tiktok.com/@creator'
+      );
+    expect(await lookup()).toEqual({ pending: true });
+    expect(await lookup()).toEqual({
+      postId: '7491234567890123456',
+      releaseURL: 'https://www.tiktok.com/@creator/video/7491234567890123456',
+    });
+    expect(request.mock.calls[0][0]).toContain('/publish/status/fetch/');
+  });
+});

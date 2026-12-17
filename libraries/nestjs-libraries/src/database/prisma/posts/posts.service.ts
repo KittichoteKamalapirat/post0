@@ -56,6 +56,7 @@ import {
 } from '@post0/nestjs-libraries/temporal/temporal.search.attribute';
 import {
   AnalyticsData,
+  PublicationLink,
   PostPublication,
 } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import { timer } from '@post0/helpers/utils/timer';
@@ -217,6 +218,85 @@ export class PostsService {
     );
   }
 
+  getMcpReceipt(orgId: string, keyHash: string) {
+    return this._postRepository.getMcpReceipt(orgId, keyHash);
+  }
+
+  async getPostStatuses(orgId: string, postIds: string[], resolveLinks = true) {
+    const rows = await this._postRepository.getPostStatuses(orgId, postIds);
+    const found = new Set(rows.map((row) => row.id));
+    // Reject the whole request before any provider calls, including mixed batches.
+    if (postIds.some((id) => !found.has(id))) {
+      throw new NotFoundException('One or more posts were not found.');
+    }
+
+    const statuses = await Promise.all(
+      rows.map(async (row) => {
+        const platform = row.integration.providerIdentifier;
+        const published = row.state === 'PUBLISHED';
+        const provider =
+          this._integrationManager.getSocialIntegration(platform);
+        const linkFor = (url: string): PublicationLink =>
+          provider?.publicationLink?.(url, row.releaseId || '') ?? {
+            releaseURL: url || null,
+          };
+        let link: PublicationLink = published
+          ? linkFor(row.releaseURL || '')
+          : { releaseURL: null };
+        // Keep retries local to Post0. Resolve delayed platform IDs on an
+        // explicit status read, once per distinct post.
+        if (resolveLinks && link.needsLookup) {
+          // Do not use getReleaseURL's token refresh / disconnect flow on an MCP read.
+          const result = await this.resolveStatusLink(orgId, row.id);
+          if (result?.unavailable) {
+            link = {
+              releaseURL: null,
+              note: 'The selected audience has no public link.',
+            };
+          } else if (result?.releaseURL) {
+            link = linkFor(result.releaseURL);
+          }
+        }
+        return {
+          postId: row.id,
+          channelId: row.integrationId,
+          platform,
+          state: row.state === 'BLOCKED' ? ('ERROR' as const) : row.state,
+          releaseURL: link.releaseURL?.startsWith('https://')
+            ? link.releaseURL
+            : null,
+          ...(link.releaseURLIsProfile ? { releaseURLIsProfile: true } : {}),
+          ...(link.note ? { note: link.note } : {}),
+          error:
+            row.state === 'BLOCKED' ? 'Publishing was blocked.' : row.error,
+          publishedAt:
+            published && !link.inbox ? row.publishDate.toISOString() : null,
+        };
+      })
+    );
+    const results = new Map(statuses.map((status) => [status.postId, status]));
+    return postIds.map((id) => results.get(id)!);
+  }
+
+  private async resolveStatusLink(orgId: string, id: string) {
+    try {
+      const post = await this._postRepository.getPostById(id, orgId);
+      if (
+        !post ||
+        post.deletedAt ||
+        post.integration.deletedAt ||
+        post.integration.organizationId !== orgId ||
+        post.state !== 'PUBLISHED' ||
+        !post.releaseId
+      )
+        return null;
+      return await this.resolveRelease(orgId, post);
+    } catch {
+      // Keep the other destinations and the original fallback on transient errors.
+      return null;
+    }
+  }
+
   async resolveRelease(
     orgId: string,
     post: {
@@ -241,7 +321,8 @@ export class PostsService {
     if (
       !resolved ||
       !('postId' in resolved) ||
-      resolved.postId === post.releaseId
+      (resolved.postId === post.releaseId &&
+        resolved.releaseURL === post.releaseURL)
     ) {
       return {
         releaseId: post.releaseId,
@@ -1469,8 +1550,18 @@ export class PostsService {
     body: CreatePostDto,
     creationMethod: CreationMethod,
     keepGroup = false,
-    userId?: string
+    userId?: string,
+    receipt?: {
+      keyHash: string;
+      requestHash: string;
+      result: Prisma.InputJsonObject;
+    }
   ): Promise<any[]> {
+    if (receipt && (creationMethod !== 'MCP' || body.posts.length !== 1)) {
+      throw new BadRequestException(
+        'MCP receipts require a single destination.'
+      );
+    }
     for (const value of body.posts.flatMap((post) => post.value)) {
       if (
         value.id &&
@@ -1566,6 +1657,13 @@ export class PostsService {
             batchId,
             tx
           );
+          // A concurrent retry loses the unique key race here. Its entire
+          // transaction rolls back before any publishing workflow can start.
+          if (receipt) {
+            await tx.mcpPostReceipt.create({
+              data: { ...receipt, postId: posts[0].id },
+            });
+          }
           result.push({ posts, post });
         }
         return result;

@@ -2,6 +2,7 @@ import {
   AnalyticsData,
   AuthTokenDetails,
   PendingCheckResponse,
+  PublicationLink,
   PostDetails,
   PostResponse,
   SocialProvider,
@@ -778,8 +779,40 @@ export class InstagramProvider
     }
   }
 
-  // The post is live, the permalink is only cosmetic: never fail (and risk
-  // re-publishing) a live post over it.
+  publicationLink(url: string): PublicationLink {
+    if (!url) return { releaseURL: null, needsLookup: true };
+    return /^https:\/\/(?:www\.)?instagram\.com\/[^/?#]+\/?(?:[?#].*)?$/.test(
+      url
+    )
+      ? { releaseURL: url, releaseURLIsProfile: true, needsLookup: true }
+      : { releaseURL: url };
+  }
+
+  // Retry just the read for a historical profile fallback. Never publish again
+  // or guess the media ID from the most recent post on the account.
+  async resolveReleaseId(
+    token: string,
+    mediaId: string,
+    integration: Integration,
+    _settings: unknown,
+    url: string,
+    type = 'graph.facebook.com'
+  ) {
+    if (!this.publicationLink(url).needsLookup || !/^\d+$/.test(mediaId)) {
+      return undefined;
+    }
+    const [accessToken, userToken] = token.split('___');
+    const permalink = await this.igPermalink(
+      mediaId,
+      userToken || accessToken,
+      type,
+      integration
+    );
+    return this.publicationLink(permalink).needsLookup
+      ? undefined
+      : { postId: mediaId, releaseURL: permalink };
+  }
+
   private async igPermalink(
     mediaId: string,
     checkToken: string,
@@ -789,13 +822,17 @@ export class InstagramProvider
     try {
       const { permalink } = await (
         await this.fetch(
-          `https://${type}/${META_GRAPH_API_VERSION}/${mediaId}?fields=permalink&access_token=${checkToken}`
+          `https://${type}/${META_GRAPH_API_VERSION}/${mediaId}?fields=permalink&access_token=${checkToken}`,
+          { signal: AbortSignal.timeout(5000) }
         )
       ).json();
-      return permalink;
-    } catch (err) {
-      return `https://www.instagram.com/${integration.profile}`;
+      if (typeof permalink === 'string' && permalink.trim()) return permalink;
+    } catch {
+      // Publishing succeeded. A failed lookup must never trigger a second publish.
     }
+    return integration.profile
+      ? `https://www.instagram.com/${integration.profile}`
+      : '';
   }
 
   async postPending(

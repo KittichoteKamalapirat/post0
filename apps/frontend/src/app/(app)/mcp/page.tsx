@@ -118,6 +118,11 @@ const TOOLS: { name: string; description: string }[] = [
       'Reads one channel’s posting rules and settings, so the assistant fills them in correctly.',
   },
   {
+    name: 'getPost0Posts',
+    description:
+      'Checks up to 20 posts for publishing errors and live links. Links can take a few minutes to appear.',
+  },
+  {
     name: 'createPost0VideoPost',
     description:
       'Creates a draft, a scheduled post or an immediate post with one video on one channel (not Pinterest).',
@@ -141,6 +146,7 @@ const TOOLS: { name: string; description: string }[] = [
 
 const LIMITS = [
   'Media is a public https link, or a local file the assistant uploads with `createPost0UploadUrl`. Images are JPEG, PNG or WebP up to 10 MB, and videos are MP4 up to 1 GB.',
+  'Creating a post returns its ID once saved. Use a unique idempotencyKey per post and channel, reuse it for identical retries, and check getPost0Posts for live links.',
   'A post has one video or up to 35 images.',
   'The photo and upload tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
   'Channels are connected in the Post0 app, not through MCP.',
