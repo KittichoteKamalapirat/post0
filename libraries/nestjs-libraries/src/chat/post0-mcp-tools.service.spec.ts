@@ -188,6 +188,7 @@ describe('Post0McpToolsService', () => {
         getIntegrationById: jest.fn().mockResolvedValue(channel),
       };
       const postsService = {
+        getMcpReceipt: jest.fn().mockResolvedValue(null),
         getPostStatuses: jest.fn().mockResolvedValue([
           {
             postId: 'post-1',
@@ -223,7 +224,7 @@ describe('Post0McpToolsService', () => {
       deletedAt: null,
     };
 
-    const publish = (tool: any, type = 'now') =>
+    const publish = (tool: any, type = 'now', overrides = {}, auth = context) =>
       tool.execute(
         tool.inputSchema.parse({
           channelId: youtube.id,
@@ -232,8 +233,9 @@ describe('Post0McpToolsService', () => {
           type,
           settings: { type: 'public' },
           ...(type === 'schedule' ? { date: '2032-12-17T02:00:00.000Z' } : {}),
+          ...overrides,
         }),
-        context
+        auth
       );
     const queued = {
       postId: 'post-1',
@@ -245,60 +247,100 @@ describe('Post0McpToolsService', () => {
       publishedAt: null,
     };
 
-    afterEach(() => {
-      jest.useRealTimers();
+    const keyed = { idempotencyKey: 'video-test-1' };
+
+    it('returns the saved ID without polling or requiring a key', async () => {
+      const { tool, postsService } = setup(youtube);
+      const output = tool.outputSchema.parse(await publish(tool));
+      expect(output).toMatchObject({
+        posts: [{ ...queued, integration: youtube.id }],
+        next: expect.stringContaining('getPost0Posts'),
+      });
+      expect(postsService.getPostStatuses).not.toHaveBeenCalled();
+      expect(postsService.getMcpReceipt).not.toHaveBeenCalled();
+      expect(postsService.createPost).toHaveBeenCalledTimes(1);
     });
 
-    it('returns the live link after the worker finishes without re-creating', async () => {
-      jest.useFakeTimers();
-      const { tool, postsService } = setup(youtube);
-      postsService.getPostStatuses.mockResolvedValueOnce([queued]);
-      const result = publish(tool);
-      await jest.advanceTimersByTimeAsync(2000);
-      const output = tool.outputSchema.parse(await result);
-      expect(output.posts[0]).toMatchObject({
-        postId: 'post-1',
-        integration: youtube.id,
-        channelId: youtube.id,
-        platform: 'youtube',
+    it('replays a committed post before upload and rejects changed inputs or deleted posts', async () => {
+      const { tool, postsService, fileIngestion } = setup(youtube);
+      const first = await publish(tool, 'now', keyed);
+      const receipt = postsService.createPost.mock.calls[0][5];
+      expect(JSON.stringify(receipt)).not.toContain(file.download_url);
+      expect(JSON.stringify(receipt)).not.toContain(keyed.idempotencyKey);
+      postsService.getMcpReceipt.mockResolvedValue({
+        id: 'post-1',
+        mcpReceipt: receipt,
+      });
+      const second = tool.outputSchema.parse(await publish(tool, 'now', keyed));
+      expect(second.media).toEqual(first.media);
+      expect(second.posts[0]).toMatchObject({
+        postId: first.posts[0].postId,
         state: 'PUBLISHED',
         releaseURL: 'https://www.youtube.com/watch?v=abc',
       });
-      expect(output.next).toBeUndefined();
+      expect(second.next).toBeUndefined();
+      for (const change of [
+        { title: 'Different' },
+        { channelId: 'another' },
+        { type: 'draft' },
+        { file: { ...file, download_url: 'https://example.org/new.mp4' } },
+      ]) {
+        await expect(
+          publish(tool, 'now', { ...keyed, ...change })
+        ).rejects.toThrow('different post');
+      }
+      postsService.getMcpReceipt.mockResolvedValue({
+        id: 'post-1',
+        mcpReceipt: receipt,
+        deletedAt: new Date(),
+      });
+      await expect(publish(tool, 'now', keyed)).rejects.toThrow('deleted');
+      expect(fileIngestion.ingestVideo).toHaveBeenCalledTimes(1);
       expect(postsService.createPost).toHaveBeenCalledTimes(1);
-      expect(postsService.getPostStatuses).toHaveBeenCalledWith(
-        'org-1',
-        ['post-1'],
-        false
+    });
+
+    it('scopes keys by workspace and preserves independent new posts', async () => {
+      const { tool, postsService } = setup(youtube);
+      await publish(tool, 'now', keyed);
+      await publish(tool, 'now', keyed, {
+        mcp: { extra: { authInfo: { id: 'org-2' } } },
+        requestContext: new Map(),
+      });
+      await publish(tool, 'now', { idempotencyKey: 'video-test-2' });
+      const hashes = postsService.getMcpReceipt.mock.calls.map(
+        ([, hash]) => hash
       );
+      expect(new Set(hashes).size).toBe(3);
     });
 
-    it('returns queued IDs and a follow-up hint after 20 seconds', async () => {
-      jest.useFakeTimers();
+    it('recovers the winner of a concurrent retry without starting a second workflow', async () => {
       const { tool, postsService } = setup(youtube);
-      postsService.getPostStatuses.mockResolvedValue([queued]);
-      const result = publish(tool);
-      await jest.advanceTimersByTimeAsync(20000);
-      expect(tool.outputSchema.parse(await result)).toMatchObject({
-        posts: [queued],
-        next: 'call getPost0Posts with these postIds in a few minutes',
+      let winner: any;
+      postsService.getMcpReceipt.mockImplementation(async () => winner);
+      postsService.createPost.mockImplementation(async (...args) => {
+        if (winner) throw new Error('unique constraint');
+        winner = { id: 'post-1', mcpReceipt: args[5] };
+        return [{ postId: 'post-1', integration: youtube.id }];
       });
-      expect(postsService.createPost).toHaveBeenCalledTimes(1);
+      const results = await Promise.all([
+        publish(tool, 'now', keyed),
+        publish(tool, 'now', keyed),
+      ]);
+      expect(postsService.createPost).toHaveBeenCalledTimes(2);
+      expect(results.map((r) => r.posts[0].postId)).toEqual([
+        'post-1',
+        'post-1',
+      ]);
+      expect(postsService.getMcpReceipt).toHaveBeenCalledTimes(3);
     });
 
-    it('bounds polling even when the status query hangs', async () => {
-      jest.useFakeTimers();
+    it('propagates a failed write when there is no receipt', async () => {
       const { tool, postsService } = setup(youtube);
-      postsService.getPostStatuses
-        .mockResolvedValueOnce([queued])
-        .mockImplementation(() => new Promise(() => {}));
-      const result = publish(tool);
-      await jest.advanceTimersByTimeAsync(20000);
-      expect(await result).toMatchObject({
+      postsService.createPost.mockRejectedValueOnce(new Error('write failed'));
+      await expect(publish(tool, 'now', keyed)).rejects.toThrow('write failed');
+      await expect(publish(tool, 'now', keyed)).resolves.toMatchObject({
         posts: [queued],
-        next: expect.stringContaining('getPost0Posts'),
       });
-      expect(postsService.getPostStatuses).toHaveBeenCalledTimes(2);
     });
 
     it.each(['draft', 'schedule'])(
@@ -359,7 +401,8 @@ describe('Post0McpToolsService', () => {
         getIntegrationById: jest.fn().mockResolvedValue(channel),
       };
       const postsService = {
-        getPostStatuses: jest.fn().mockRejectedValue(new Error('offline')),
+        getPostStatuses: jest.fn(),
+        getMcpReceipt: jest.fn(),
         validatePosts: jest.fn().mockResolvedValue([
           {
             valid: true,
@@ -423,6 +466,7 @@ describe('Post0McpToolsService', () => {
       const result = await tool.execute(
         tool.inputSchema.parse({
           channelId: 'tt',
+          idempotencyKey: 'carousel-1',
           images,
           description: 'Caption',
           type: 'now',
@@ -432,6 +476,10 @@ describe('Post0McpToolsService', () => {
       );
 
       const [, body] = postsService.createPost.mock.calls[0];
+      expect(postsService.createPost.mock.calls[0][5].result.media).toEqual(
+        result.media
+      );
+      expect(postsService.getPostStatuses).not.toHaveBeenCalled();
       expect(result.posts[0].note).toContain('TikTok Inbox');
       expect(result.posts[0].releaseURL).toBeNull();
       expect(body.type).toBe('now');
@@ -445,6 +493,39 @@ describe('Post0McpToolsService', () => {
         'm3',
       ]);
       expect(result.media).toHaveLength(3);
+    });
+
+    it('preserves the Inbox note without a publish-now hint on scheduled retries', async () => {
+      const { service, postsService } = setup();
+      const tool = service.tools('public').createPost0PhotoPost as any;
+      const input = tool.inputSchema.parse({
+        channelId: 'tt',
+        idempotencyKey: 'carousel-2',
+        images,
+        type: 'schedule',
+        date: '2032-12-17T02:00:00.000Z',
+        settings: tiktokUpload,
+      });
+      const first = await tool.execute(input, context);
+      postsService.getMcpReceipt.mockResolvedValue({
+        id: 'p1',
+        mcpReceipt: postsService.createPost.mock.calls[0][5],
+      });
+      postsService.getPostStatuses.mockResolvedValue([
+        {
+          postId: 'p1',
+          channelId: 'tt',
+          platform: 'tiktok',
+          state: 'QUEUE',
+          releaseURL: null,
+          error: null,
+          publishedAt: null,
+        },
+      ]);
+      expect(first.next).toBeUndefined();
+      expect(first.posts[0].note).toContain('TikTok Inbox');
+      expect(await tool.execute(input, context)).toEqual(first);
+      expect(postsService.createPost).toHaveBeenCalledTimes(1);
     });
 
     it('refuses a post the channel rules reject', async () => {
@@ -550,7 +631,8 @@ describe('Post0McpToolsService', () => {
         }),
       };
       const postsService = {
-        getPostStatuses: jest.fn().mockRejectedValue(new Error('offline')),
+        getPostStatuses: jest.fn(),
+        getMcpReceipt: jest.fn(),
         createPost: jest
           .fn()
           .mockResolvedValue([{ postId: 'post-1', integration: 'channel-1' }]),

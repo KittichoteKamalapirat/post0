@@ -218,6 +218,10 @@ export class PostsService {
     );
   }
 
+  getMcpReceipt(orgId: string, keyHash: string) {
+    return this._postRepository.getMcpReceipt(orgId, keyHash);
+  }
+
   async getPostStatuses(orgId: string, postIds: string[], resolveLinks = true) {
     const rows = await this._postRepository.getPostStatuses(orgId, postIds);
     const found = new Set(rows.map((row) => row.id));
@@ -239,8 +243,8 @@ export class PostsService {
         let link: PublicationLink = published
           ? linkFor(row.releaseURL || '')
           : { releaseURL: null };
-        // The create wait polls only Post0. Resolve delayed platform IDs on an
-        // explicit status read, once per distinct post, outside the polling loop.
+        // Keep retries local to Post0. Resolve delayed platform IDs on an
+        // explicit status read, once per distinct post.
         if (resolveLinks && link.needsLookup) {
           // Do not use getReleaseURL's token refresh / disconnect flow on an MCP read.
           const result = await this.resolveStatusLink(orgId, row.id);
@@ -1546,8 +1550,18 @@ export class PostsService {
     body: CreatePostDto,
     creationMethod: CreationMethod,
     keepGroup = false,
-    userId?: string
+    userId?: string,
+    receipt?: {
+      keyHash: string;
+      requestHash: string;
+      result: Prisma.InputJsonObject;
+    }
   ): Promise<any[]> {
+    if (receipt && (creationMethod !== 'MCP' || body.posts.length !== 1)) {
+      throw new BadRequestException(
+        'MCP receipts require a single destination.'
+      );
+    }
     for (const value of body.posts.flatMap((post) => post.value)) {
       if (
         value.id &&
@@ -1643,6 +1657,13 @@ export class PostsService {
             batchId,
             tx
           );
+          // A concurrent retry loses the unique key race here. Its entire
+          // transaction rolls back before any publishing workflow can start.
+          if (receipt) {
+            await tx.mcpPostReceipt.create({
+              data: { ...receipt, postId: posts[0].id },
+            });
+          }
           result.push({ posts, post });
         }
         return result;

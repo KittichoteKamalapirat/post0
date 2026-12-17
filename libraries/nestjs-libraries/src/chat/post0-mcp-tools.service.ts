@@ -1,12 +1,13 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { validate } from 'class-validator';
-import { timer } from '@post0/helpers/utils/timer';
+import { createHash } from 'node:crypto';
 import { plainToInstance } from 'class-transformer';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
@@ -82,8 +83,49 @@ const publicPinterestMediaParameterSchema = z
  */
 export type Post0ToolsVariant = 'chatgpt' | 'public';
 
+type McpRequest = {
+  keyHash: string;
+  requestHash: string;
+  immediate: boolean;
+  settings?: Record<string, unknown>;
+};
+
+const idempotencyKey = z
+  .string()
+  .regex(/^[A-Za-z0-9._:-]{8,128}$/)
+  .optional()
+  .describe(
+    'Generate a unique key per intended post and channel. Reuse it with identical input on retries.'
+  );
+
+// Sort nested settings but preserve carousel order. Hash the parsed input
+// before generating timestamps and IDs. Never persist attachment URLs as keys.
+function digest(value: unknown) {
+  const canonical = JSON.stringify(value, (_, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.keys(item)
+            .sort()
+            .map((key) => [key, item[key]])
+        )
+      : item
+  );
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
+const mediaResult = z.object({
+  id: z.string(),
+  path: z.string(),
+  name: z.string(),
+});
+const singleResult = z.object({ media: mediaResult });
+const photoResult = z.object({
+  media: z.array(mediaResult),
+  warning: z.string().optional(),
+});
+
 const linkHint =
-  ' Keep each postId. Links may take a few minutes. Call getPost0Posts with the postIds to check status instead of publishing again. A profile link is not a post permalink.';
+  ' Use a unique idempotencyKey per destination and reuse it only for identical retries. Creation returns immediately after saving. Keep each postId. Links may take a few minutes. Call getPost0Posts with the postIds to check status instead of publishing again. A profile link is not a post permalink.';
 
 const postStatusSchema = z.object({
   postId: z.string(),
@@ -220,70 +262,129 @@ export class Post0McpToolsService {
     private readonly fileIngestion: OpenAiFileIngestionService
   ) {}
 
-  private async createdPosts(
+  private request(
     org: string,
-    type: string,
+    tool: string,
+    input: {
+      idempotencyKey?: string;
+      type?: string;
+      settings?: Record<string, unknown>;
+    }
+  ) {
+    if (!input.idempotencyKey) return undefined;
+    return {
+      keyHash: digest([org, input.idempotencyKey]),
+      requestHash: digest([tool, input]),
+      immediate: input.type === 'now',
+      settings: input.settings,
+    };
+  }
+
+  private async replay<T extends typeof singleResult | typeof photoResult>(
+    org: string,
+    request: McpRequest | undefined,
+    schema: T
+  ) {
+    if (!request) return;
+    const post = await this.postsService.getMcpReceipt(org, request.keyHash);
+    if (!post?.mcpReceipt) return;
+    if (post.mcpReceipt.requestHash !== request.requestHash) {
+      throw new ConflictException(
+        'This idempotencyKey was already used for a different post.'
+      );
+    }
+    if (post.deletedAt) {
+      throw new ConflictException(
+        'The original post was deleted. Use a new key for a new post.'
+      );
+    }
+    const result: z.infer<T> = schema.parse(post.mcpReceipt.result);
+    const [row] = await this.postsService.getPostStatuses(
+      org,
+      [post.id],
+      false
+    );
+    const note =
+      row.state === 'QUEUE' || row.state === 'DRAFT'
+        ? this.pendingNote(row.platform, request.settings)
+        : undefined;
+    return {
+      ...result,
+      posts: [
+        { ...row, integration: row.channelId, ...(note ? { note } : {}) },
+      ],
+      ...(request.immediate ? this.followUp(row) : {}),
+    };
+  }
+
+  private pendingNote(
     platform: string,
-    created: { postId: string; integration: string }[],
     settings: Record<string, unknown> = {}
   ) {
-    const note = socialIntegrationList
+    return socialIntegrationList
       .find((provider) => provider.identifier === platform)
       ?.pendingPublicationNote?.(settings);
-    let posts: z.infer<typeof createdPostsSchema.posts> = created.map(
+  }
+
+  private followUp(row: z.infer<typeof postStatusSchema>) {
+    return row.state === 'QUEUE' ||
+      (row.state === 'PUBLISHED' &&
+        (!row.releaseURL || row.releaseURLIsProfile))
+      ? {
+          next: 'Call getPost0Posts with the returned postIds to check status. Do not publish again.',
+        }
+      : {};
+  }
+
+  private async submit<T extends typeof singleResult | typeof photoResult>(
+    org: string,
+    request: McpRequest | undefined,
+    schema: T,
+    result: z.infer<T>,
+    body: Parameters<PostsService['createPost']>[1],
+    platform: string,
+    settings: Record<string, unknown> = {}
+  ) {
+    let created: { postId: string; integration: string }[];
+    try {
+      created = await this.postsService.createPost(
+        org,
+        body,
+        'MCP',
+        false,
+        undefined,
+        request && {
+          keyHash: request.keyHash,
+          requestHash: request.requestHash,
+          result,
+        }
+      );
+    } catch (error) {
+      // A racing create may have committed after our initial lookup.
+      if (request) {
+        const previous = await this.replay(org, request, schema);
+        if (previous) return previous;
+      }
+      throw error;
+    }
+    const note = this.pendingNote(platform, settings);
+    const posts: z.infer<typeof createdPostsSchema.posts> = created.map(
       (item) => ({
         ...item,
         ...(note ? { note } : {}),
         channelId: item.integration,
         platform,
-        state: type === 'draft' ? 'DRAFT' : 'QUEUE',
+        state: body.type === 'draft' ? 'DRAFT' : 'QUEUE',
         releaseURL: null,
         error: null,
         publishedAt: null,
       })
     );
-    if (type !== 'now' || !posts.length) return { posts };
-
-    const ids = posts.map((post) => post.postId);
-    const deadline = Date.now() + 20_000;
-    // Never turn a committed create into a failed tool call. A client retry
-    // could publish duplicates. Keep the last known results on timeout.
-    while (Date.now() < deadline) {
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const rows = await Promise.race([
-          this.postsService.getPostStatuses(org, ids, false),
-          new Promise<null>((resolve) => {
-            timeout = setTimeout(() => resolve(null), deadline - Date.now());
-          }),
-        ]);
-        if (!rows) break;
-        posts = rows.map((row) => ({
-          ...row,
-          ...(note && row.state === 'QUEUE' ? { note } : {}),
-          integration: row.channelId,
-        }));
-      } catch {
-        break;
-      } finally {
-        clearTimeout(timeout);
-      }
-      if (!posts.some((post) => post.state === 'QUEUE')) break;
-      await timer(Math.min(1500, deadline - Date.now()));
-    }
-
-    const pending = posts.some(
-      (post) =>
-        post.state === 'QUEUE' ||
-        (post.state === 'PUBLISHED' &&
-          (!post.releaseURL || post.releaseURLIsProfile))
-    );
-    return pending
-      ? {
-          posts,
-          next: 'call getPost0Posts with these postIds in a few minutes',
-        }
-      : { posts };
+    return {
+      ...result,
+      posts,
+      ...(body.type === 'now' && posts.length ? this.followUp(posts[0]) : {}),
+    };
   }
 
   tools(variant: Post0ToolsVariant = 'chatgpt') {
@@ -507,6 +608,7 @@ export class Post0McpToolsService {
           },
         },
         inputSchema: z.object({
+          idempotencyKey,
           channelId: z.string(),
           file: fileSchema,
           title: z.string().min(2).max(100),
@@ -523,14 +625,15 @@ export class Post0McpToolsService {
         }),
         outputSchema: z.object({
           ...createdPostsSchema,
-          media: z.object({
-            id: z.string(),
-            path: z.string(),
-            name: z.string(),
-          }),
+          ...singleResult.shape,
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
+          const request = this.request(org, 'createPost0VideoPost', input);
+          if (request) {
+            const previous = await this.replay(org, request, singleResult);
+            if (previous) return previous;
+          }
           if (input.type === 'schedule' && !input.date)
             throw new BadRequestException(
               'A UTC date is required for a scheduled post.'
@@ -584,8 +687,13 @@ export class Post0McpToolsService {
             ? await this.fileIngestion.ingestImage(org, input.coverFile)
             : undefined;
           const media = await this.fileIngestion.ingestVideo(org, input.file);
-          const posts = await this.postsService.createPost(
+          return this.submit(
             org,
+            request,
+            singleResult,
+            {
+              media: { id: media.id, path: media.path, name: media.name },
+            },
             {
               date: input.date || new Date().toISOString(),
               type: input.type,
@@ -614,18 +722,9 @@ export class Post0McpToolsService {
                 },
               ],
             },
-            'MCP'
+            channel.providerIdentifier,
+            input.settings
           );
-          return {
-            ...(await this.createdPosts(
-              org,
-              input.type,
-              channel.providerIdentifier,
-              posts,
-              input.settings
-            )),
-            media: { id: media.id, path: media.path, name: media.name },
-          };
         },
       }),
       createPost0PinterestPin: createTool({
@@ -651,6 +750,7 @@ export class Post0McpToolsService {
         },
         inputSchema: z
           .object({
+            idempotencyKey,
             channelId: z.string(),
             boardId: z.string().regex(/^\d+$/),
             mediaType: z.enum(['image', 'video']).default('image'),
@@ -680,14 +780,15 @@ export class Post0McpToolsService {
           }),
         outputSchema: z.object({
           ...createdPostsSchema,
-          media: z.object({
-            id: z.string(),
-            path: z.string(),
-            name: z.string(),
-          }),
+          ...singleResult.shape,
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
+          const request = this.request(org, 'createPost0PinterestPin', input);
+          if (request) {
+            const previous = await this.replay(org, request, singleResult);
+            if (previous) return previous;
+          }
           if (input.type === 'schedule' && !input.date)
             throw new BadRequestException(
               'A UTC date is required for a scheduled post.'
@@ -734,8 +835,13 @@ export class Post0McpToolsService {
           const cover = input.coverFile
             ? await this.fileIngestion.ingestImage(org, input.coverFile)
             : undefined;
-          const posts = await this.postsService.createPost(
+          return this.submit(
             org,
+            request,
+            singleResult,
+            {
+              media: { id: media.id, path: media.path, name: media.name },
+            },
             {
               date: input.date || new Date().toISOString(),
               type: input.type,
@@ -760,17 +866,8 @@ export class Post0McpToolsService {
                 },
               ],
             },
-            'MCP'
+            channel.providerIdentifier
           );
-          return {
-            ...(await this.createdPosts(
-              org,
-              input.type,
-              channel.providerIdentifier,
-              posts
-            )),
-            media: { id: media.id, path: media.path, name: media.name },
-          };
         },
       }),
       createPost0PhotoPost: createTool({
@@ -795,6 +892,7 @@ export class Post0McpToolsService {
           },
         },
         inputSchema: z.object({
+          idempotencyKey,
           channelId: z.string(),
           images: z
             .array(imageFileSchema)
@@ -814,9 +912,7 @@ export class Post0McpToolsService {
         }),
         outputSchema: z.object({
           ...createdPostsSchema,
-          media: z.array(
-            z.object({ id: z.string(), path: z.string(), name: z.string() })
-          ),
+          media: photoResult.shape.media,
           warning: z
             .string()
             .optional()
@@ -826,6 +922,11 @@ export class Post0McpToolsService {
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
+          const request = this.request(org, 'createPost0PhotoPost', input);
+          if (request) {
+            const previous = await this.replay(org, request, photoResult);
+            if (previous) return previous;
+          }
           if (input.type === 'schedule' && !input.date)
             throw new BadRequestException(
               'A UTC date is required for a scheduled post.'
@@ -909,8 +1010,17 @@ export class Post0McpToolsService {
             }
           }
 
-          const posts = await this.postsService.createPost(
+          return this.submit(
             org,
+            request,
+            photoResult,
+            {
+              media: media.map(({ id, path, name }) => ({ id, path, name })),
+              // A draft is saved anyway; say now what would block publishing
+              ...(validation.errors !== true
+                ? { warning: `${validation.name}: ${validation.errors}` }
+                : {}),
+            },
             {
               date: input.date || new Date().toISOString(),
               type: input.type,
@@ -933,22 +1043,9 @@ export class Post0McpToolsService {
                 },
               ],
             },
-            'MCP'
+            channel.providerIdentifier,
+            input.settings
           );
-          return {
-            ...(await this.createdPosts(
-              org,
-              input.type,
-              channel.providerIdentifier,
-              posts,
-              input.settings
-            )),
-            media: media.map(({ id, path, name }) => ({ id, path, name })),
-            // A draft is saved anyway; say now what would block publishing
-            ...(validation.errors !== true
-              ? { warning: `${validation.name}: ${validation.errors}` }
-              : {}),
-          };
         },
       }),
       // Shell agents PUT local files here; ChatGPT attaches files instead

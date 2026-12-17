@@ -483,7 +483,17 @@ model Comments {
   @@index([deletedAt])
 }
 
+// One receipt per keyed MCP create. The post and receipt commit together.
+model McpPostReceipt {
+  keyHash     String @id
+  requestHash String
+  postId      String @unique
+  result      Json
+  post        Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
 model Post {
+  mcpReceipt                 McpPostReceipt?
   id                         String                    @id @default(cuid())
   state                      State                     @default(QUEUE)
   publishDate                DateTime

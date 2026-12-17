@@ -159,6 +159,18 @@ export class PostsRepository {
     }
   }
 
+  getMcpReceipt(orgId: string, keyHash: string) {
+    // Include soft-deleted posts so a retry cannot resurrect a deleted post.
+    return this._post.model.post.findFirst({
+      where: { organizationId: orgId, mcpReceipt: { keyHash } },
+      select: {
+        id: true,
+        deletedAt: true,
+        mcpReceipt: { select: { requestHash: true, result: true } },
+      },
+    });
+  }
+
   async getPostStatuses(orgId: string, postIds: string[]) {
     const rows = await this._post.model.post.findMany({
       where: {

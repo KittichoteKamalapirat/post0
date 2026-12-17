@@ -146,6 +146,7 @@ const TOOLS: { name: string; description: string }[] = [
 
 const LIMITS = [
   'Media is a public https link, or a local file the assistant uploads with `createPost0UploadUrl`. Images are JPEG, PNG or WebP up to 10 MB, and videos are MP4 up to 1 GB.',
+  'Creating a post returns its ID once saved. Use a unique idempotencyKey per post and channel, reuse it for identical retries, and check getPost0Posts for live links.',
   'A post has one video or up to 35 images.',
   'The photo and upload tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
   'Channels are connected in the Post0 app, not through MCP.',
