@@ -32,3 +32,22 @@ final class TodayLinkTests: XCTestCase {
         }
     }
 }
+
+final class TodayCalendarTests: XCTestCase {
+    func testTheDisplayCalendarIsGregorianInTheDevicesTimeZone() {
+        var device = Calendar(identifier: .buddhist)
+        device.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        device.firstWeekday = 2
+        let display = TodayCalendar.display(from: device)
+        XCTAssertEqual(display.identifier, .gregorian)
+        XCTAssertEqual(display.timeZone.identifier, "Asia/Bangkok")
+        XCTAssertEqual(display.firstWeekday, 2)
+        XCTAssertEqual(display.component(.year, from: Fixtures.at("2026-12-18 10:00", display)), 2026)
+    }
+
+    func testTimesAreTwentyFourHourInTheCalendarsTimeZone() {
+        let instant = Fixtures.at("2026-12-18 19:05", Fixtures.tokyo)
+        XCTAssertEqual(instant.formatted(TodayCalendar.timeFormat(in: Fixtures.tokyo)), "19:05")
+        XCTAssertEqual(instant.formatted(TodayCalendar.timeFormat(in: Fixtures.losAngeles)), "02:05")
+    }
+}
