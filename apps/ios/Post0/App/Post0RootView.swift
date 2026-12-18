@@ -142,6 +142,7 @@ struct Post0RootView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, !fixtureMode, !fixtureAuthenticated else { return }
             Task { await model.refreshPublicationStatuses() }
+            Task { await model.syncInspirationWithShareExtension() }
             Task { await subscriptionStore.refreshIfIdle(model.billingIdentity) }
         }
         .onChange(of: model.authenticatedOwnerRevision) { _, _ in

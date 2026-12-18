@@ -52,23 +52,27 @@ struct InspirationOutbox: Sendable {
         try? FileManager.default.removeItem(at: fileURL(item))
     }
 
-    /// Sends the waiting saves of this member and workspace, oldest first. An item leaves the outbox only
-    /// once the server has it, so a failure keeps it for the next time. The first connection or sign-in
-    /// failure stops the run, since the rest would fail the same way.
+    /// Sends the waiting saves of this member and workspace, oldest first, and returns how many the server
+    /// took. An item leaves the outbox only once the server has it, so a failure keeps it for the next time.
+    /// The first connection or sign-in failure stops the run, since the rest would fail the same way.
     @MainActor
-    func send(scope: String, knownChannelIDs: Set<String>, using client: InspirationClient) async {
+    @discardableResult
+    func send(scope: String, knownChannelIDs: Set<String>, using client: InspirationClient) async -> Int {
+        var sent = 0
         for item in items(scope: scope) {
             do {
                 try await client.save(item.url, note: item.note, channelIDs: item.channelIDs(within: knownChannelIDs))
                 remove(item)
+                sent += 1
             } catch InspirationError.unreachable, InspirationError.signedOut {
-                return
+                break
             } catch is CancellationError {
-                return
+                break
             } catch {
                 continue
             }
         }
+        return sent
     }
 
     private func fileURL(_ item: OutboxItem) -> URL {

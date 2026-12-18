@@ -148,6 +148,10 @@ final class AppModel: ObservableObject {
     private let pendingPublications = PendingPublicationStore()
     private var sessionGeneration = 0
     private var sessionScope: String?
+    /// The workspace `accounts` was last loaded for. The share extension is only told about channels once they are known.
+    private var channelsScope: String?
+    /// Set when the share extension sends the person here to see what they saved.
+    @Published var opensInspiration = false
     @Published private(set) var billingIdentity: BillingIdentity?
     var onboardingOwnerScope: String? { sessionScope }
     private var historyRefreshTask: Task<Void, Never>?
@@ -156,20 +160,23 @@ final class AppModel: ObservableObject {
     private var historyRefreshOwner: String?
 
     init(configuration: SessionConfiguration, sharedSession: (any SharedSessionStoring)? = nil,
-         inspirationTransport: (any InspirationTransport)? = nil) {
+         inspirationTransport: (any InspirationTransport)? = nil,
+         inspirationOutbox: InspirationOutbox? = nil, channelSnapshots: ChannelSnapshotStore? = nil) {
         let session = Post0Session(configuration: configuration, sharedSession: sharedSession)
         self.session = session
         publishing = PublishingClient(session: session)
         videos = VideoStore()
-        inspiration = InspirationLibrary(client: InspirationClient(
-            configuration: configuration, transport: inspirationTransport ?? session
-        ))
+        inspiration = InspirationLibrary(
+            client: InspirationClient(configuration: configuration, transport: inspirationTransport ?? session),
+            outbox: inspirationOutbox, snapshots: channelSnapshots
+        )
     }
 
     static func live() -> AppModel {
         do {
             return AppModel(configuration: try AppConfiguration.bundled().session,
-                            sharedSession: KeychainSharedSessionStore.bundled())
+                            sharedSession: KeychainSharedSessionStore.bundled(),
+                            inspirationOutbox: .shared(), channelSnapshots: .shared())
         } catch {
             preconditionFailure("Invalid bundled Post0 configuration: \(error)")
         }
@@ -430,6 +437,10 @@ final class AppModel: ObservableObject {
     }
 
     func handleOpenURL(_ url: URL) async {
+        if InspirationWire.isOpenURL(url) {
+            opensInspiration = true
+            return
+        }
         if nativeAuthenticator.handleGoogleCallback(url) { return }
         do {
             try await receiveCallback(url)
@@ -552,6 +563,7 @@ final class AppModel: ObservableObject {
         channelFilter = nil
         groupLoadFailed = false
         sessionScope = nil
+        channelsScope = nil
         resetDraftSession()
         inspiration.reset()
         accounts = []
@@ -919,6 +931,7 @@ final class AppModel: ObservableObject {
             inspiration.reset()
             publishing.clearSessionData(accounts: staged ?? [])
             accounts = []
+            channelsScope = nil
             composer = nil
         }
         sessionScope = refreshedScope
@@ -932,6 +945,8 @@ final class AppModel: ObservableObject {
         else { refreshed = try await publishing.accounts() }
         guard isCurrentSession(generation, ownerScope: refreshedScope) else { throw CancellationError() }
         accounts = refreshed
+        channelsScope = refreshedScope
+        Task { await self.syncInspirationWithShareExtension() }
         if let filter = channelFilter, filter.id.hasPrefix("account:") {
             channelFilter = filter.members(in: refreshed).first.map {
                 ChannelGroup(id: filter.id, name: $0.displayName, ids: filter.ids)
@@ -951,6 +966,11 @@ final class AppModel: ObservableObject {
             composer?.channelOrderScope = sessionScope
         }
         await reconcileSavedPublications()
+    }
+
+    func syncInspirationWithShareExtension() async {
+        guard !isFixture, let scope = sessionScope, channelsScope == scope else { return }
+        await inspiration.syncWithShareExtension(scope: scope, channels: accounts.map(\.summary))
     }
 
     // A merge can finish on the web, on another phone, or while this app is closing.

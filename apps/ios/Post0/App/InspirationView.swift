@@ -213,7 +213,7 @@ private struct InspirationCard: View {
     var body: some View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 9) {
-                InspirationCover(item: item)
+                InspirationCover(cover: item.cover, provider: item.provider)
                     .overlay(alignment: .topTrailing) {
                         if item.isUsed {
                             Label("Used", systemImage: "checkmark")
@@ -250,43 +250,5 @@ private struct InspirationCard: View {
     private var accessibilityLabel: String {
         [item.displayTitle, item.creatorName, item.provider?.displayName, item.isUsed ? "Used" : nil]
             .compactMap { $0 }.joined(separator: ", ")
-    }
-}
-
-/// A video's cover, or a quiet tile with its platform mark when there is none.
-struct InspirationCover: View {
-    static let aspectRatio: CGFloat = 4.0 / 5.0
-    let item: Inspiration
-    var radius = Post0Design.cardRadius
-    var showsLabel = true
-
-    var body: some View {
-        Color.clear
-            .aspectRatio(Self.aspectRatio, contentMode: .fit)
-            .overlay {
-                if let cover = item.cover {
-                    AsyncImage(url: cover) { phase in
-                        switch phase {
-                        case .success(let image): image.resizable().scaledToFill()
-                        case .failure: placeholder
-                        default: Post0Design.quietFill
-                        }
-                    }
-                } else {
-                    placeholder
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .accessibilityHidden(true)
-    }
-
-    private var placeholder: some View {
-        ZStack {
-            Post0Design.quietFill
-            VStack(spacing: 8) {
-                if let provider = item.provider { ChannelIcon(asset: provider.badgeAssetName, size: showsLabel ? 34 : 24) }
-                if showsLabel { Text("No preview").font(.caption).foregroundStyle(.secondary) }
-            }
-        }
     }
 }

@@ -176,4 +176,57 @@ final class InspirationLibraryTests: XCTestCase {
         XCTAssertEqual(library.unsyncedNotes, [:])
         XCTAssertEqual(library.phase, .loading)
     }
+    func testSyncGivesTheShareExtensionTheChannelsAndSendsWhatWasSavedOffline() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sync-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let outbox = InspirationOutbox(directory: directory.appendingPathComponent("Outbox"))
+        let snapshots = ChannelSnapshotStore(file: directory.appendingPathComponent("channels.json"))
+        let video = URL(string: "https://youtu.be/abc")!
+        let mine = OutboxItem(scope: "m|w1", url: video, note: "why", channelIDs: ["c1"])
+        let theirs = OutboxItem(scope: "m|w2", url: video, note: nil, channelIDs: nil)
+        try outbox.add(mine)
+        try outbox.add(theirs)
+        let transport = ScriptedTransport { request in
+            request.httpMethod == "POST" ? .json(InspirationClientTests.saved(created: true)) : .json(Self.page(1, Self.item("a")))
+        }
+        let library = InspirationLibrary(client: ScriptedTransport.client(transport), outbox: outbox, snapshots: snapshots)
+        let channel = ChannelSummary(id: "c1", name: "Kodoku", provider: .youtube, pictureURL: nil)
+
+        await library.syncWithShareExtension(scope: "m|w1", channels: [channel])
+
+        XCTAssertEqual(snapshots.load(scope: "m|w1"), [channel])
+        XCTAssertEqual(outbox.items(scope: "m|w1"), [])
+        XCTAssertEqual(outbox.items(scope: "m|w2"), [theirs])
+        XCTAssertEqual(try InspirationClientTests.body(transport.requests[0])["channelIds"] as? [String], ["c1"])
+        XCTAssertEqual(library.items.map(\.id), ["a"])
+    }
+
+    func testSyncWithNothingWaitingDoesNotTouchTheLibrary() async {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sync-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = ScriptedTransport(.json(Self.page(1, Self.item("a"))))
+        let library = InspirationLibrary(client: ScriptedTransport.client(transport),
+                                         outbox: InspirationOutbox(directory: directory.appendingPathComponent("Outbox")),
+                                         snapshots: ChannelSnapshotStore(file: directory.appendingPathComponent("channels.json")))
+        await library.syncWithShareExtension(scope: "m|w1", channels: [])
+        XCTAssertTrue(transport.requests.isEmpty)
+    }
+
+    func testResetTakesTheChannelsBackOutOfTheSharedContainer() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sync-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let snapshots = ChannelSnapshotStore(file: directory.appendingPathComponent("channels.json"))
+        let channel = ChannelSummary(id: "c1", name: "Kodoku", provider: .youtube, pictureURL: nil)
+        try snapshots.save(ChannelSnapshot(scope: "m|w1", channels: [channel]))
+        InspirationLibrary(client: ScriptedTransport.client(ScriptedTransport(.json("{}"))), snapshots: snapshots).reset()
+        XCTAssertEqual(snapshots.load(scope: "m|w1"), [])
+    }
+
+    func testTheShareExtensionsOpenLinkAsksForTheInspirationTab() async {
+        let model = AppModel.fixture()
+        XCTAssertFalse(model.opensInspiration)
+        await model.handleOpenURL(InspirationWire.openURL)
+        XCTAssertTrue(model.opensInspiration)
+        XCTAssertNil(model.errorMessage)
+    }
 }

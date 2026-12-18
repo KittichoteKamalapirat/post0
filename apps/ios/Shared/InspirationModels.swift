@@ -111,6 +111,14 @@ enum InspirationWire {
 
     static let maximumNoteLength = 2000
 
+    /// Where the share extension sends people to see what they saved.
+    static let openURL = URL(string: "post0://inspiration")!
+
+    static func isOpenURL(_ url: URL) -> Bool {
+        url.scheme == openURL.scheme && url.host == openURL.host && url.path.isEmpty
+            && url.user == nil && url.port == nil && url.query == nil && url.fragment == nil
+    }
+
     /// Title, author and cover are often missing, so a video is still named by where it came from.
     static func title(_ title: String?, provider: Provider?) -> String {
         if let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty { return title }

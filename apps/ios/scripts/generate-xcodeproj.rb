@@ -45,11 +45,14 @@ def add_resources(project, target, root)
   end
 end
 
+# The extension comes first so its objects get their ids before the app's dependency on it is reached.
+share = project.new_target(:app_extension, 'Post0Share', :ios, '17.0')
 app = project.new_target(:application, 'Post0', :ios, '17.0')
 unit = project.new_target(:unit_test_bundle, 'Post0Tests', :ios, '17.0')
 ui = project.new_target(:ui_test_bundle, 'Post0UITests', :ios, '17.0')
 
-[[app, 'com.kittishane.post0'], [unit, 'com.kittishane.post0.tests'], [ui, 'com.kittishane.post0.uitests']].each do |target, identifier|
+[[app, 'com.kittishane.post0'], [share, 'com.kittishane.post0.share'],
+ [unit, 'com.kittishane.post0.tests'], [ui, 'com.kittishane.post0.uitests']].each do |target, identifier|
   target.build_configurations.each do |configuration|
     settings = configuration.build_settings
     settings['PRODUCT_BUNDLE_IDENTIFIER'] = identifier
@@ -75,6 +78,20 @@ app.build_configurations.each do |configuration|
   settings['GOOGLE_SERVER_CLIENT_ID'] = '505093554934-alkd3pekt0ss6lbg7o9s37tff30quhm8.apps.googleusercontent.com'
 end
 
+share.build_configurations.each do |configuration|
+  settings = configuration.build_settings
+  settings['GENERATE_INFOPLIST_FILE'] = 'NO'
+  settings['INFOPLIST_FILE'] = 'Post0Share/Info.plist'
+  settings['PRODUCT_NAME'] = 'Post0Share'
+  settings['PRODUCT_MODULE_NAME'] = 'Post0Share'
+  settings['CODE_SIGN_ENTITLEMENTS'] = 'Post0Share/Post0Share.entitlements'
+  settings['CODE_SIGN_STYLE'] = 'Automatic'
+  settings['DEVELOPMENT_TEAM'] = '2G97CBB7LF'
+  settings['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
+  settings['SKIP_INSTALL'] = 'YES'
+  settings['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']
+end
+
 unit.build_configurations.each do |configuration|
   configuration.build_settings['TEST_HOST'] = '$(BUILT_PRODUCTS_DIR)/Post0.app/Post0'
   configuration.build_settings['BUNDLE_LOADER'] = '$(TEST_HOST)'
@@ -87,8 +104,17 @@ ui.add_dependency(app)
 unit_dependency = unit.dependencies.last
 ui_dependency = ui.dependencies.last
 
+# The share extension ships inside the app.
+app.add_dependency(share)
+app_dependency = app.dependencies.last
+embed = app.new_copy_files_build_phase('Embed Foundation Extensions')
+embed.dst_subfolder_spec = '13'
+embed.add_file_reference(share.product_reference, true).settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+
 add_sources(project, app, root, 'Post0')
-add_shared(project, [app], root)
+add_shared(project, [app, share], root)
+share_group = add_sources(project, share, root, 'Post0Share')
+share.resources_build_phase.add_file_reference(share_group.new_file('PrivacyInfo.xcprivacy'))
 add_sources(project, unit, root, 'Post0Tests')
 add_sources(project, ui, root, 'Post0UITests')
 add_resources(project, app, root)
@@ -130,6 +156,8 @@ project.save
 project_file = File.join(project_path, 'project.pbxproj')
 contents = File.read(project_file)
 stable_uuids = {
+  app_dependency.uuid => 'Post0 dependency',
+  app_dependency.target_proxy.uuid => 'Post0 target proxy',
   unit_dependency.uuid => 'Post0Tests dependency',
   unit_dependency.target_proxy.uuid => 'Post0Tests target proxy',
   ui_dependency.uuid => 'Post0UITests dependency',

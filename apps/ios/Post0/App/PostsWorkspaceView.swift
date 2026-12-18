@@ -68,6 +68,11 @@ struct PostsWorkspaceView: View {
         .onChange(of: tab == .list && filter == .drafts) { _, visible in
             if visible { Task { await onRefreshDrafts() } }
         }
+        .onChange(of: model.opensInspiration, initial: true) { _, requested in
+            guard requested else { return }
+            tab = .inspiration
+            model.opensInspiration = false
+        }
         .onChange(of: drafts) {
             if let draftToDelete, !drafts.contains(draftToDelete) { self.draftToDelete = nil }
         }

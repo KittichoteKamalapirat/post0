@@ -167,17 +167,8 @@ struct InspirationDetailSheet: View {
     }
 
     private func summary(_ item: Inspiration) -> some View {
-        HStack(spacing: 12) {
-            InspirationCover(item: item, radius: 10, showsLabel: false).frame(width: 60)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(2)
-                Text(item.creatorName ?? item.provider?.displayName ?? "")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let provider = item.provider { ChannelIcon(asset: provider.badgeAssetName, size: 30) }
-        }
-        .accessibilityElement(children: .combine)
+        InspirationSummaryRow(cover: item.cover, provider: item.provider, title: item.displayTitle,
+                              subtitle: item.creatorName ?? item.provider?.displayName ?? "")
     }
 
     private func noteField(_ item: Inspiration) -> some View {

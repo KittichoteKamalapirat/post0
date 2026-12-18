@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "C8DE7DF1A8CA77C6A6CCC62EE2E372CF"
+               BlueprintIdentifier = "808B144768BF9D302D71CB9A51190624"
                BuildableName = "Post0.app"
                BlueprintName = "Post0"
                ReferencedContainer = "container:Post0.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "C8DE7DF1A8CA77C6A6CCC62EE2E372CF"
+            BlueprintIdentifier = "808B144768BF9D302D71CB9A51190624"
             BuildableName = "Post0.app"
             BlueprintName = "Post0"
             ReferencedContainer = "container:Post0.xcodeproj">
@@ -41,7 +41,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "CDF528C71D5A407A4D8A61F26F5B36C8"
+               BlueprintIdentifier = "9595CE0F4F35689D21DF169A4593FB61"
                BuildableName = "Post0Tests.xctest"
                BlueprintName = "Post0Tests"
                ReferencedContainer = "container:Post0.xcodeproj">
@@ -73,7 +73,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "C8DE7DF1A8CA77C6A6CCC62EE2E372CF"
+            BlueprintIdentifier = "808B144768BF9D302D71CB9A51190624"
             BuildableName = "Post0.app"
             BlueprintName = "Post0"
             ReferencedContainer = "container:Post0.xcodeproj">
@@ -90,7 +90,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "C8DE7DF1A8CA77C6A6CCC62EE2E372CF"
+            BlueprintIdentifier = "808B144768BF9D302D71CB9A51190624"
             BuildableName = "Post0.app"
             BlueprintName = "Post0"
             ReferencedContainer = "container:Post0.xcodeproj">

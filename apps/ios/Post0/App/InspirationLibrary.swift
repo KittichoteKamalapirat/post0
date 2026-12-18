@@ -26,6 +26,8 @@ final class InspirationLibrary {
     private(set) var filter = InspirationFilter()
 
     @ObservationIgnored private let client: InspirationClient
+    @ObservationIgnored private let outbox: InspirationOutbox?
+    @ObservationIgnored private let snapshots: ChannelSnapshotStore?
     @ObservationIgnored private var page = 0
     @ObservationIgnored private var pageCount = 0
     @ObservationIgnored private var generation = 0
@@ -33,14 +35,18 @@ final class InspirationLibrary {
     @ObservationIgnored private var noteFlushes: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var bannerTimer: Task<Void, Never>?
 
-    init(client: InspirationClient) {
+    /// `outbox` and `snapshots` are the files shared with the share extension; without them there is none.
+    init(client: InspirationClient, outbox: InspirationOutbox? = nil, snapshots: ChannelSnapshotStore? = nil) {
         self.client = client
+        self.outbox = outbox
+        self.snapshots = snapshots
     }
 
     var canLoadMore: Bool { page < pageCount }
 
     /// Forgets everything, for a different member or workspace.
     func reset() {
+        snapshots?.clear()
         filter = InspirationFilter()
         restart()
         banner = nil
@@ -48,6 +54,16 @@ final class InspirationLibrary {
         loadedAt = nil
         noteFlushes.values.forEach { $0.cancel() }
         noteFlushes = [:]
+    }
+
+    /// Gives the share extension this workspace's channels to offer, then sends the saves it kept while
+    /// offline. Call it only once the channels are known: a save is sent with its channels dropped if they
+    /// no longer exist.
+    func syncWithShareExtension(scope: String, channels: [ChannelSummary]) async {
+        try? snapshots?.save(ChannelSnapshot(scope: scope, channels: channels))
+        guard let outbox else { return }
+        let sent = await outbox.send(scope: scope, knownChannelIDs: Set(channels.map(\.id)), using: client)
+        if sent > 0 { await reload() }
     }
 
     func apply(_ filter: InspirationFilter) async {

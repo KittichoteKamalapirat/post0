@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import XCTest
 @testable import Post0
 
@@ -40,6 +41,52 @@ final class SharedLinkTests: XCTestCase {
     func testFindsNothingWithoutALink() {
         XCTAssertNil(savable(""))
         XCTAssertNil(savable("a great video about cooking"))
+    }
+
+    func testKnowsThePlatformOfALinkFromItsHostAlone() {
+        func provider(_ text: String) -> Provider? { SharedLink.provider(of: URL(string: text)!) }
+        XCTAssertEqual(provider("https://www.instagram.com/reel/x/"), .instagram)
+        XCTAssertEqual(provider("https://vm.tiktok.com/ZM/"), .tiktok)
+        XCTAssertEqual(provider("https://youtu.be/abc"), .youtube)
+        XCTAssertNil(provider("https://example.com/video"))
+        XCTAssertNil(provider("https://notyoutube.com/watch"))
+    }
+
+    private func provider(url: String) -> NSItemProvider {
+        NSItemProvider(item: NSURL(string: url), typeIdentifier: UTType.url.identifier)
+    }
+
+    private func provider(text: String) -> NSItemProvider {
+        NSItemProvider(item: text as NSString, typeIdentifier: UTType.plainText.identifier)
+    }
+
+    func testReadsTheLinkFromWhatAnotherAppShared() async {
+        let link = await SharedLink.load(from: [provider(url: "https://www.instagram.com/reel/C8abc/")])
+        XCTAssertEqual(link?.absoluteString, "https://www.instagram.com/reel/C8abc/")
+        let fromText = await SharedLink.load(from: [provider(text: "Watch this https://youtu.be/abc123 now")])
+        XCTAssertEqual(fromText?.absoluteString, "https://youtu.be/abc123")
+    }
+
+    func testAnExplicitLinkBeatsALinkInsideText() async {
+        let link = await SharedLink.load(from: [provider(text: "see https://youtu.be/fromtext"),
+                                                provider(url: "https://youtu.be/explicit")])
+        XCTAssertEqual(link?.absoluteString, "https://youtu.be/explicit")
+    }
+
+    func testSharedContentWithoutASavableLinkFindsNothing() async {
+        let none = await SharedLink.load(from: [provider(url: "https://example.com/post"), provider(text: "buy milk"),
+                                                provider(url: "file:///private/var/mobile/photo.jpg")])
+        XCTAssertNil(none)
+        let empty = await SharedLink.load(from: [])
+        XCTAssertNil(empty)
+    }
+
+    func testTheOpenLinkOfTheShareExtensionIsRecognisedExactly() {
+        XCTAssertTrue(InspirationWire.isOpenURL(URL(string: "post0://inspiration")!))
+        XCTAssertFalse(InspirationWire.isOpenURL(URL(string: "post0://inspiration/extra")!))
+        XCTAssertFalse(InspirationWire.isOpenURL(URL(string: "post0://inspiration?next=1")!))
+        XCTAssertFalse(InspirationWire.isOpenURL(URL(string: "post0://oauth")!))
+        XCTAssertFalse(InspirationWire.isOpenURL(URL(string: "https://inspiration")!))
     }
 }
 
@@ -275,7 +322,8 @@ final class InspirationOutboxTests: XCTestCase {
     func testSentItemsLeaveTheOutbox() async throws {
         try outbox.add(item(note: "why"))
         let transport = ScriptedTransport(.json(InspirationClientTests.saved(created: true)))
-        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport))
+        let sent = await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport))
+        XCTAssertEqual(sent, 1)
         XCTAssertEqual(outbox.items(scope: "m|w1"), [])
         XCTAssertEqual(try InspirationClientTests.body(transport.requests[0])["note"] as? String, "why")
     }
