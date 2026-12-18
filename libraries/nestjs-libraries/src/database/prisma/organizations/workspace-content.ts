@@ -20,6 +20,7 @@ export const unusedWorkspace: Prisma.OrganizationWhereInput = {
   customers: { none: {} },
   errors: { none: {} },
   github: { none: {} },
+  inspirations: { none: {} },
   Integration: { none: {} },
   media: { none: {} },
   buyerOrganization: { none: {} },
@@ -36,6 +37,27 @@ export const unusedWorkspace: Prisma.OrganizationWhereInput = {
   oauthApp: { none: {} },
   oauthAuthorizations: { none: {} },
 };
+
+// What a guest workspace brings along when it is merged into an account: the
+// links the account has not saved itself. A link both saved stays with the
+// guest and goes with it, the account's own save wins.
+export async function carriedInspirations(
+  tx: Prisma.TransactionClient,
+  sourceId: string,
+  targetId: string
+) {
+  const own = await tx.inspiration.findMany({
+    where: { organizationId: targetId },
+    select: { url: true },
+  });
+  const saved = new Set(own.map((inspiration) => inspiration.url));
+  const guest = await tx.inspiration.findMany({
+    where: { organizationId: sourceId },
+    select: { id: true, url: true, cover: true },
+  });
+
+  return guest.filter((inspiration) => !saved.has(inspiration.url));
+}
 
 export async function isWorkspaceEmpty(
   tx: Prisma.TransactionClient,
