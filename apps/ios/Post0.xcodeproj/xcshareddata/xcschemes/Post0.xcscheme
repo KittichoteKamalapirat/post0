@@ -51,6 +51,16 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "70A4057BD6EA116C748D87557F6169E6"
+               BuildableName = "Post0WidgetsTests.xctest"
+               BlueprintName = "Post0WidgetsTests"
+               ReferencedContainer = "container:Post0.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "7AD3FD2A16B1EEF404C70BFC34A0C074"
                BuildableName = "Post0UITests.xctest"
                BlueprintName = "Post0UITests"

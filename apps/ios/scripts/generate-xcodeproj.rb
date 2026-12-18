@@ -38,9 +38,10 @@ app = project.new_target(:application, 'Post0', :ios, '17.0')
 unit = project.new_target(:unit_test_bundle, 'Post0Tests', :ios, '17.0')
 ui = project.new_target(:ui_test_bundle, 'Post0UITests', :ios, '17.0')
 widgets = project.new_target(:app_extension, 'Post0Widgets', :ios, '17.0')
+widget_tests = project.new_target(:unit_test_bundle, 'Post0WidgetsTests', :ios, '17.0')
 
 [[app, 'com.kittishane.post0'], [unit, 'com.kittishane.post0.tests'], [ui, 'com.kittishane.post0.uitests'],
- [widgets, 'com.kittishane.post0.widgets']].each do |target, identifier|
+ [widgets, 'com.kittishane.post0.widgets'], [widget_tests, 'com.kittishane.post0.widgetstests']].each do |target, identifier|
   target.build_configurations.each do |configuration|
     settings = configuration.build_settings
     settings['PRODUCT_BUNDLE_IDENTIFIER'] = identifier
@@ -95,6 +96,7 @@ add_sources(project, app, root, 'Post0')
 add_sources(project, unit, root, 'Post0Tests')
 add_sources(project, ui, root, 'Post0UITests')
 add_sources(project, widgets, root, 'Post0Widgets')
+add_sources(project, widget_tests, root, 'Post0WidgetsTests')
 add_resources(project, app, root)
 
 # The widgets draw with the app's own colours: one file, compiled into both.
@@ -105,6 +107,13 @@ widgets.source_build_phase.add_file_reference(post0_design)
 widgets_group = project.main_group.groups.find { |group| group.display_name == 'Post0Widgets' }
 widgets_assets = widgets_group.new_group('Resources', 'Resources').new_file('Assets.xcassets')
 widgets.resources_build_phase.add_file_reference(widgets_assets)
+
+# The widget views are drawn to images in a test bundle of their own, everything but the extension's entry point.
+widgets_group.files.reject { |file| file.display_name == 'Post0WidgetsBundle.swift' }.each do |file|
+  widget_tests.source_build_phase.add_file_reference(file)
+end
+widget_tests.source_build_phase.add_file_reference(post0_design)
+widget_tests.resources_build_phase.add_file_reference(widgets_assets)
 
 # The app embeds the widget extension and depends on it.
 app.add_dependency(widgets)
@@ -150,7 +159,7 @@ app.frameworks_build_phase.files << build_file
 today_package = project.new(Xcodeproj::Project::Object::XCLocalSwiftPackageReference)
 today_package.relative_path = 'Packages/Post0Today'
 project.root_object.package_references << today_package
-[app, widgets, unit].each do |target|
+[app, widgets, unit, widget_tests].each do |target|
   dependency = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
   dependency.package = today_package
   dependency.product_name = 'Post0Today'
@@ -198,6 +207,7 @@ scheme = Xcodeproj::XCScheme.new
 scheme.add_build_target(app)
 scheme.set_launch_target(app)
 scheme.add_test_target(unit)
+scheme.add_test_target(widget_tests)
 scheme.add_test_target(ui)
 scheme.save_as(project_path, 'Post0', true)
 
