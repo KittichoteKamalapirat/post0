@@ -17,7 +17,7 @@ export const buildPrompt = (items: Inspiration[]) =>
     ...items.map((item) =>
       [
         `- ${item.title || `${platformLabel(item.platform)} video`}${
-          item.author ? ` by @${item.author}` : ''
+          item.author ? ` by ${item.author}` : ''
         } (${platformLabel(item.platform)}) ${item.url}`,
         `  Why I saved it: ${item.note?.trim() || 'no note'}`,
       ].join('\n')

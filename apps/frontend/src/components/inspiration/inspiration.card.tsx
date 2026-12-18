@@ -76,18 +76,14 @@ export const InspirationCard: FC<{
           </div>
           {!!item.author && (
             <div className="text-[12.5px] leading-[1.35] text-post0-muted truncate">
-              @{item.author}
+              {item.author}
             </div>
           )}
         </div>
       </div>
-      {item.note ? (
+      {!!item.note && (
         <p className="text-[13.5px] leading-[1.4] text-post0-ink line-clamp-3 [overflow-wrap:anywhere]">
           {item.note}
-        </p>
-      ) : (
-        <p className="text-[13.5px] leading-[1.4] text-post0-muted">
-          {t('inspiration_no_note', 'No note')}
         </p>
       )}
       {tags.length > 0 && (

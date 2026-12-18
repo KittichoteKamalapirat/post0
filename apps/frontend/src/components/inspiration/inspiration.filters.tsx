@@ -25,7 +25,7 @@ const Chip: FC<{ on: boolean; onClick: () => void; children: string }> = ({
     aria-pressed={on}
     onClick={onClick}
     className={clsx(
-      'h-[34px] mobile:h-[40px] px-[14px] rounded-full border text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink',
+      'shrink-0 whitespace-nowrap h-[34px] mobile:h-[40px] px-[14px] rounded-full border text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink',
       on
         ? 'bg-post0-fill-strong border-post0-fill-strong font-[700] text-post0-ink'
         : 'bg-white border-post0-line font-[500] text-post0-ink hover:bg-post0-hover'
@@ -56,28 +56,30 @@ export const InspirationFilterBar: FC<{
   const searchLabel = t('inspiration_search', 'Search saved videos');
 
   return (
-    <div className="flex flex-wrap items-center gap-[8px] mobile:gap-[8px]">
-      <div
-        role="group"
-        aria-label={t('inspiration_filter_platform', 'Platform')}
-        className="flex flex-wrap gap-[8px]"
-      >
-        <Chip on={filters.platform === null} onClick={() => onPlatform(null)}>
-          {t('inspiration_all', 'All')}
-        </Chip>
-        {PLATFORMS.map((platform) => (
-          <Chip
-            key={platform.identifier}
-            on={filters.platform === platform.identifier}
-            onClick={() => onPlatform(platform.identifier)}
-          >
-            {platform.label}
+    <div className="flex flex-wrap items-center gap-[8px]">
+      <div className="flex gap-[8px] mobile:w-full mobile:overflow-x-auto mobile:p-[2px] mobile:-m-[2px]">
+        <div
+          role="group"
+          aria-label={t('inspiration_filter_platform', 'Platform')}
+          className="flex gap-[8px]"
+        >
+          <Chip on={filters.platform === null} onClick={() => onPlatform(null)}>
+            {t('inspiration_all', 'All')}
           </Chip>
-        ))}
+          {PLATFORMS.map((platform) => (
+            <Chip
+              key={platform.identifier}
+              on={filters.platform === platform.identifier}
+              onClick={() => onPlatform(platform.identifier)}
+            >
+              {platform.label}
+            </Chip>
+          ))}
+        </div>
+        <Chip on={filters.unused} onClick={() => onUnused(!filters.unused)}>
+          {t('inspiration_not_used', 'Not used yet')}
+        </Chip>
       </div>
-      <Chip on={filters.unused} onClick={() => onUnused(!filters.unused)}>
-        {t('inspiration_not_used', 'Not used yet')}
-      </Chip>
       {channels.length > 0 && (
         <div className="w-[200px] mobile:w-auto mobile:flex-1 mobile:min-w-[140px]">
           <SettingsPicker

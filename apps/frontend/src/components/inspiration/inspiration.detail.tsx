@@ -137,7 +137,7 @@ export const InspirationDetail: FC<{
             className="shrink-0"
           />
           <span className="truncate">
-            {!!item.author && `@${item.author} · `}
+            {!!item.author && `${item.author} · `}
             {t('inspiration_saved_on', 'Saved {{date}}', { date: saved })}
           </span>
         </div>
@@ -240,8 +240,8 @@ export const InspirationDetail: FC<{
               {t('remove', 'Remove')}
             </button>
           </div>
-          {/* the main action stays at the bottom of the screen on phones */}
-          <div className="ms-auto phone:ms-0 phone:sticky phone:bottom-0 phone:z-20 phone:bg-newBgColorInner phone:pt-[8px]">
+          {/* the main action stays at the bottom of the screen on phones, past the 50px the modal keeps free there */}
+          <div className="ms-auto phone:ms-0 phone:sticky phone:bottom-[-50px] phone:z-20 phone:bg-newBgColorInner phone:pt-[8px] phone:pb-[12px] phone:-mb-[12px]">
             <button
               type="button"
               onClick={() => {

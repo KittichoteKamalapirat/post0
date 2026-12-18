@@ -297,7 +297,7 @@ it('copies a prompt with the links, titles and notes of the chosen videos', asyn
   await screen.findByRole('button', { name: 'Copied' });
   const prompt = writeText.mock.calls[0][0] as string;
   expect(prompt).toContain('Read these 2 saved videos');
-  expect(prompt).toContain('- Video 1 by @maker (TikTok) https://www.tiktok.com/@maker/video/1');
+  expect(prompt).toContain('- Video 1 by maker (TikTok) https://www.tiktok.com/@maker/video/1');
   expect(prompt).toContain('Why I saved it: no note');
 });
 

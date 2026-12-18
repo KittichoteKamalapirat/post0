@@ -137,12 +137,26 @@ const TOOLS: { name: string; description: string }[] = [
     description:
       'Gives the assistant a temporary upload link for a file on your computer, so tools like Codex and Claude Code can post local images and videos. The link expires after 3 hours.',
   },
+  {
+    name: 'listPost0Inspiration',
+    description:
+      'Reads the Instagram, TikTok and YouTube links you saved in Inspiration, with your notes, so the assistant can suggest video ideas from them.',
+  },
+  {
+    name: 'savePost0Inspiration',
+    description: 'Saves a video link to Inspiration, with a note and channels.',
+  },
+  {
+    name: 'updatePost0Inspiration',
+    description:
+      'Changes the note or channels of a saved link, or marks it as used.',
+  },
 ];
 
 const LIMITS = [
   'Media is a public https link, or a local file the assistant uploads with `createPost0UploadUrl`. Images are JPEG, PNG or WebP up to 10 MB, and videos are MP4 up to 1 GB.',
   'A post has one video or up to 35 images.',
-  'The photo and upload tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
+  'The photo, upload and Inspiration tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
   'Channels are connected in the Post0 app, not through MCP.',
   'The assistant can only reach the workspace you signed in to. You can see and revoke connected apps in Settings, Apps.',
 ];
