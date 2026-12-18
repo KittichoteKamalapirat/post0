@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "8B22AE3709DB2F0D18525BF287794A25"
+               BlueprintIdentifier = "7F0543C6CB8BFD88CB65BC9DF11DD2B5"
                BuildableName = "Post0.app"
                BlueprintName = "Post0"
                ReferencedContainer = "container:Post0.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "8B22AE3709DB2F0D18525BF287794A25"
+            BlueprintIdentifier = "7F0543C6CB8BFD88CB65BC9DF11DD2B5"
             BuildableName = "Post0.app"
             BlueprintName = "Post0"
             ReferencedContainer = "container:Post0.xcodeproj">
@@ -41,7 +41,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "47B951714D3D00AA4ED7009CB5A2C4A9"
+               BlueprintIdentifier = "06AE5C7D317E7735D8CACFF48BFD7F8E"
                BuildableName = "Post0Tests.xctest"
                BlueprintName = "Post0Tests"
                ReferencedContainer = "container:Post0.xcodeproj">
@@ -51,7 +51,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "FD550F18C0F47A95CFEFCED5817135F4"
+               BlueprintIdentifier = "7AD3FD2A16B1EEF404C70BFC34A0C074"
                BuildableName = "Post0UITests.xctest"
                BlueprintName = "Post0UITests"
                ReferencedContainer = "container:Post0.xcodeproj">
@@ -73,7 +73,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "8B22AE3709DB2F0D18525BF287794A25"
+            BlueprintIdentifier = "7F0543C6CB8BFD88CB65BC9DF11DD2B5"
             BuildableName = "Post0.app"
             BlueprintName = "Post0"
             ReferencedContainer = "container:Post0.xcodeproj">
@@ -90,7 +90,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "8B22AE3709DB2F0D18525BF287794A25"
+            BlueprintIdentifier = "7F0543C6CB8BFD88CB65BC9DF11DD2B5"
             BuildableName = "Post0.app"
             BlueprintName = "Post0"
             ReferencedContainer = "container:Post0.xcodeproj">

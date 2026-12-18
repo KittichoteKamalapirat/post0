@@ -37,8 +37,10 @@ end
 app = project.new_target(:application, 'Post0', :ios, '17.0')
 unit = project.new_target(:unit_test_bundle, 'Post0Tests', :ios, '17.0')
 ui = project.new_target(:ui_test_bundle, 'Post0UITests', :ios, '17.0')
+widgets = project.new_target(:app_extension, 'Post0Widgets', :ios, '17.0')
 
-[[app, 'com.kittishane.post0'], [unit, 'com.kittishane.post0.tests'], [ui, 'com.kittishane.post0.uitests']].each do |target, identifier|
+[[app, 'com.kittishane.post0'], [unit, 'com.kittishane.post0.tests'], [ui, 'com.kittishane.post0.uitests'],
+ [widgets, 'com.kittishane.post0.widgets']].each do |target, identifier|
   target.build_configurations.each do |configuration|
     settings = configuration.build_settings
     settings['PRODUCT_BUNDLE_IDENTIFIER'] = identifier
@@ -61,6 +63,20 @@ app.build_configurations.each do |configuration|
   settings['GOOGLE_IOS_CLIENT_ID'] = '505093554934-us6sdb18h2ecsr85mn3mfj5hvu2bp4ne.apps.googleusercontent.com'
   settings['GOOGLE_REVERSED_CLIENT_ID'] = 'com.googleusercontent.apps.505093554934-us6sdb18h2ecsr85mn3mfj5hvu2bp4ne'
   settings['GOOGLE_SERVER_CLIENT_ID'] = '505093554934-alkd3pekt0ss6lbg7o9s37tff30quhm8.apps.googleusercontent.com'
+  settings['ASSETCATALOG_COMPILER_APPICON_NAME'] = configuration.name == 'Debug' ? 'AppIconDev' : 'AppIcon'
+end
+
+# The Home Screen widgets share the app group with the app and read the snapshot it writes.
+widgets.build_configurations.each do |configuration|
+  settings = configuration.build_settings
+  settings['GENERATE_INFOPLIST_FILE'] = 'NO'
+  settings['INFOPLIST_FILE'] = 'Post0Widgets/Info.plist'
+  settings['PRODUCT_NAME'] = '$(TARGET_NAME)'
+  settings['CODE_SIGN_ENTITLEMENTS'] = 'Post0Widgets/Post0Widgets.entitlements'
+  settings['CODE_SIGN_STYLE'] = 'Automatic'
+  settings['DEVELOPMENT_TEAM'] = '2G97CBB7LF'
+  settings['SKIP_INSTALL'] = 'YES'
+  settings['LD_RUNPATH_SEARCH_PATHS'] = '$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks'
 end
 
 unit.build_configurations.each do |configuration|
@@ -78,7 +94,24 @@ ui_dependency = ui.dependencies.last
 add_sources(project, app, root, 'Post0')
 add_sources(project, unit, root, 'Post0Tests')
 add_sources(project, ui, root, 'Post0UITests')
+add_sources(project, widgets, root, 'Post0Widgets')
 add_resources(project, app, root)
+
+# The widgets draw with the app's own colours: one file, compiled into both.
+post0_design = project.main_group.groups.find { |group| group.display_name == 'Post0' }
+                      .groups.find { |group| group.display_name == 'App' }.files.find { |file| file.display_name == 'Post0Design.swift' }
+widgets.source_build_phase.add_file_reference(post0_design)
+
+widgets_group = project.main_group.groups.find { |group| group.display_name == 'Post0Widgets' }
+widgets_assets = widgets_group.new_group('Resources', 'Resources').new_file('Assets.xcassets')
+widgets.resources_build_phase.add_file_reference(widgets_assets)
+
+# The app embeds the widget extension and depends on it.
+app.add_dependency(widgets)
+widgets_dependency = app.dependencies.last
+embed_extensions = app.new_copy_files_build_phase('Embed Foundation Extensions')
+embed_extensions.symbol_dst_subfolder_spec = :plug_ins
+embed_extensions.add_file_reference(widgets.product_reference).settings = { 'ATTRIBUTES' => %w[RemoveHeadersOnCopy] }
 
 google_package = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
 google_package.repositoryURL = 'https://github.com/google/GoogleSignIn-iOS.git'
@@ -112,6 +145,21 @@ build_file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
 build_file.product_ref = dependency
 app.frameworks_build_phase.files << build_file
 
+# Post0Today decides what the widgets show. The app writes its snapshot, the widgets read it, and its tests run with
+# `swift test` in Packages/Post0Today.
+today_package = project.new(Xcodeproj::Project::Object::XCLocalSwiftPackageReference)
+today_package.relative_path = 'Packages/Post0Today'
+project.root_object.package_references << today_package
+[app, widgets, unit].each do |target|
+  dependency = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)
+  dependency.package = today_package
+  dependency.product_name = 'Post0Today'
+  target.package_product_dependencies << dependency
+  build_file = project.new(Xcodeproj::Project::Object::PBXBuildFile)
+  build_file.product_ref = dependency
+  target.frameworks_build_phase.files << build_file
+end
+
 project.predictabilize_uuids
 project.save
 project_file = File.join(project_path, 'project.pbxproj')
@@ -120,7 +168,9 @@ stable_uuids = {
   unit_dependency.uuid => 'Post0Tests dependency',
   unit_dependency.target_proxy.uuid => 'Post0Tests target proxy',
   ui_dependency.uuid => 'Post0UITests dependency',
-  ui_dependency.target_proxy.uuid => 'Post0UITests target proxy'
+  ui_dependency.target_proxy.uuid => 'Post0UITests target proxy',
+  widgets_dependency.uuid => 'Post0Widgets dependency',
+  widgets_dependency.target_proxy.uuid => 'Post0Widgets target proxy'
 }
 stable_uuids.each_key.with_index do |generated, index|
   contents.gsub!(generated, "POST0UUIDPLACEHOLDER#{index}")
@@ -150,3 +200,7 @@ scheme.set_launch_target(app)
 scheme.add_test_target(unit)
 scheme.add_test_target(ui)
 scheme.save_as(project_path, 'Post0', true)
+
+# Debug builds that never archive: the same scheme with archiving off.
+scheme.build_action.entries.each { |entry| entry.build_for_archiving = false }
+scheme.save_as(project_path, 'Post0 Dev', true)

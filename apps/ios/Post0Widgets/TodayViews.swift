@@ -1,0 +1,366 @@
+import Post0Today
+import SwiftUI
+import UIKit
+import WidgetKit
+
+extension TodaySnapshot.Platform {
+    var assetName: String? {
+        switch self {
+        case .instagram: "PlatformInstagram"
+        case .tiktok: "PlatformTikTok"
+        case .youtube: "SourceYouTube"
+        case .facebook: "SourceFacebook"
+        case .threads: "SourceThreads"
+        case .linkedin: "SourceLinkedIn"
+        case .x: "SourceX"
+        case .pinterest: "SourcePinterest"
+        case .other: nil
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .instagram: "Instagram"
+        case .tiktok: "TikTok"
+        case .youtube: "YouTube"
+        case .facebook: "Facebook"
+        case .threads: "Threads"
+        case .linkedin: "LinkedIn"
+        case .x: "X"
+        case .pinterest: "Pinterest"
+        case .other: "Other channel"
+        }
+    }
+}
+
+extension Image {
+    /// Pictures stay recognisable in the tinted Home Screen style, only without their colour.
+    @ViewBuilder
+    func desaturatedWhenTinted() -> some View {
+        if #available(iOS 18.0, *) {
+            widgetAccentedRenderingMode(.desaturated)
+        } else {
+            self
+        }
+    }
+
+    /// Platform marks keep their brand colours in the tinted style.
+    @ViewBuilder
+    func fullColorWhenTinted() -> some View {
+        if #available(iOS 18.0, *) {
+            widgetAccentedRenderingMode(.fullColor)
+        } else {
+            self
+        }
+    }
+}
+
+/// The failure colour on a light or dark widget. Post0Design.failure is tuned for the light app, so dark
+/// widgets use a lighter tone of the same red.
+struct FailureStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.colorScheme == .dark ? Color(red: 0.96, green: 0.40, blue: 0.47) : Post0Design.failure
+    }
+}
+
+struct PublishedCheck: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: size))
+            .foregroundStyle(Post0Design.success)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The hat from the app icon: a small mark for empty widgets, never the bird.
+struct PostHat: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image("Post0Hat")
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .foregroundStyle(.primary)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A platform mark. Icons are small in widgets, which the owner accepted for widgets only. The YouTube mark keeps
+/// its whole shape inside a white tile and is never cropped, recoloured or faded.
+struct ChannelMark: View {
+    let platform: TodaySnapshot.Platform
+    let size: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+        ZStack {
+            (platform == .tiktok ? Color.black : Color.white)
+            if let asset = platform.assetName {
+                Image(asset)
+                    .resizable()
+                    .fullColorWhenTinted()
+                    .scaledToFit()
+                    .frame(width: size * (platform == .youtube ? 0.8 : 1))
+            } else {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: size * 0.55, weight: .semibold))
+                    .foregroundStyle(.black)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay {
+            if platform == .youtube { shape.strokeBorder(Color.black.opacity(0.12), lineWidth: 1) }
+        }
+        .background {
+            // One point of the widget's own background around each icon, so an icon on top cuts into the one beneath.
+            RoundedRectangle(cornerRadius: size * 0.25 + 1, style: .continuous).fill(.background).padding(-1)
+        }
+    }
+}
+
+/// Every channel a post goes to, overlapping by a third of their size with the first on top.
+struct ChannelMarks: View {
+    let platforms: [TodaySnapshot.Platform]
+    let size: CGFloat
+
+    private static let limit = 4
+
+    var body: some View {
+        HStack(spacing: -size / 3) {
+            ForEach(Array(platforms.prefix(Self.limit).enumerated()), id: \.offset) { index, platform in
+                ChannelMark(platform: platform, size: size).zIndex(Double(Self.limit - index))
+            }
+            if platforms.count > Self.limit {
+                Text("+\(platforms.count - Self.limit)")
+                    .font(.system(size: size * 0.6, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, size / 2)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A downscaled picture from the shared folder, decoded at the size it is drawn so a widget stays far below its memory limit.
+struct StoredThumbnail: View {
+    let name: String?
+    let width: CGFloat
+    let height: CGFloat
+    var corner: CGFloat?
+    @Environment(\.displayScale) private var displayScale
+
+    init(name: String?, side: CGFloat) {
+        self.init(name: name, width: side, height: side)
+    }
+
+    init(name: String?, width: CGFloat, height: CGFloat, corner: CGFloat? = nil) {
+        self.name = name
+        self.width = width
+        self.height = height
+        self.corner = corner
+    }
+
+    var body: some View {
+        ZStack {
+            if let image = decoded {
+                Image(uiImage: image).resizable().desaturatedWhenTinted().scaledToFill()
+            } else {
+                Post0Design.quietFill
+                Image(systemName: "text.alignleft")
+                    .font(.system(size: min(width, height) * 0.35, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: corner ?? min(width, height) * 0.22, style: .continuous))
+        .privacySensitive()
+        .accessibilityHidden(true)
+    }
+
+    private var decoded: UIImage? {
+        guard let name, let store = TodayWidgetData.store else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            // The long side is capped, so ask for a bit more to fill the short side of a non-square picture.
+            kCGImageSourceThumbnailMaxPixelSize: Int((max(width, height) * displayScale * 1.4).rounded(.up)),
+        ]
+        guard let source = CGImageSourceCreateWithURL(store.thumbnailURL(named: name) as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+}
+
+/// The short note beside a day's name.
+struct DayStatusView: View {
+    let status: DayStatus
+    var compact = false
+
+    var body: some View {
+        switch status {
+        case .none:
+            EmptyView()
+        case let .progress(posted, total):
+            Text("\(posted) of \(total) posted").foregroundStyle(.secondary)
+        case let .failed(count):
+            Text(compact ? "\(count) failed" : "\(count) failed today").fontWeight(.semibold).foregroundStyle(FailureStyle())
+        case .done:
+            HStack(spacing: 3) {
+                PublishedCheck(size: 12)
+                Text("Today’s done").fontWeight(.semibold).foregroundStyle(Post0Design.success)
+            }
+        case let .count(count):
+            Text("\(count) posts").foregroundStyle(.secondary)
+        case let .more(count):
+            Text(compact ? "+\(count)" : "+\(count) more").foregroundStyle(.secondary)
+        }
+    }
+}
+
+extension DayLabel {
+    var title: LocalizedStringKey {
+        switch self {
+        case .today: "Today"
+        case .tomorrow: "Tomorrow"
+        }
+    }
+}
+
+/// "Today" and its note on one line.
+struct DayHeader: View {
+    let day: DayLabel
+    let status: DayStatus
+    var compact = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(day.title).font(.system(size: 15, weight: .bold))
+            Spacer(minLength: 4)
+            DayStatusView(status: status, compact: compact)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+}
+
+extension TodayPlan.Row {
+    var spokenState: String {
+        switch state {
+        case .next, .upcoming: String(localized: "Scheduled")
+        case .published: String(localized: "Published")
+        case .unconfirmed: String(localized: "Time has passed, not confirmed yet")
+        case .failed: String(localized: "Failed")
+        }
+    }
+
+    func spokenSummary(calendar: Calendar) -> String {
+        let title = post.title.isEmpty ? String(localized: "Untitled post") : post.title
+        let time = post.publishTime.formatted(TodayCalendar.timeFormat(in: calendar))
+        let channels = post.platforms.map(\.displayName).formatted()
+        return "\(title), \(time), \(channels), \(spokenState)"
+    }
+
+    var displayTitle: String {
+        post.title.isEmpty ? String(localized: "Untitled post") : post.title
+    }
+}
+
+/// One post as a line: picture, time, title and what became of it.
+struct PostRow: View {
+    let row: TodayPlan.Row
+    let calendar: Calendar
+    var thumbnail: CGFloat = 32
+
+    private var isOver: Bool { !row.state.isUpcoming }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            StoredThumbnail(name: row.post.thumbnail, side: thumbnail).opacity(isOver ? 0.55 : 1)
+            Text(row.post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
+                .font(.system(size: 13, weight: isOver ? .regular : .semibold).monospacedDigit())
+                .fixedSize()
+            Text(verbatim: row.displayTitle)
+                .font(.system(size: 13))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .privacySensitive()
+            Spacer(minLength: 4)
+            RowOutcome(row: row, size: 18)
+        }
+        .foregroundStyle(isOver ? .secondary : .primary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.spokenSummary(calendar: calendar))
+    }
+}
+
+/// A check only when the server said published, the word Failed when it failed, and the channels otherwise.
+struct RowOutcome: View {
+    let row: TodayPlan.Row
+    let size: CGFloat
+
+    var body: some View {
+        switch row.state {
+        case .published:
+            PublishedCheck(size: size)
+        case .failed:
+            Text("Failed").font(.system(size: 12, weight: .semibold)).foregroundStyle(FailureStyle())
+        case .next, .upcoming, .unconfirmed:
+            ChannelMarks(platforms: row.post.platforms, size: size)
+        }
+    }
+}
+
+/// An empty widget: the hat, a plain sentence and one line on what is next.
+struct EmptyDayView: View {
+    let empty: EmptyDay
+    let calendar: Calendar
+
+    var body: some View {
+        VStack(spacing: 3) {
+            PostHat(size: 34).padding(.bottom, 2)
+            Text(empty.title == .nothingToday ? "Nothing today" : "Nothing tomorrow")
+                .font(.system(size: 15, weight: .semibold))
+            detail
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 230)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch empty.detail {
+        case let .next(date):
+            Text("Next: tomorrow \(date.formatted(TodayCalendar.timeFormat(in: calendar)))")
+        case let .status(status):
+            DayStatusView(status: status)
+        case .addPost:
+            Text("Tap to add a post")
+        }
+    }
+}
+
+/// Shown until the app has written a snapshot: signed out, or not opened since installing.
+struct OpenPost0View: View {
+    var body: some View {
+        VStack(spacing: 3) {
+            PostHat(size: 34).padding(.bottom, 2)
+            Text("Open Post0").font(.system(size: 15, weight: .semibold))
+            Text("to see your posts here")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
