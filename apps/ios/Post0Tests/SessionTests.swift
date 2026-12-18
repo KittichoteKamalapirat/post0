@@ -279,9 +279,18 @@ final class SessionTests: XCTestCase {
     }
 
     #if DEBUG
+    func testDebugBuildsCanPointAtALocalAPIOrigin() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "SessionTests.\(UUID())"))
+        defaults.set("http://127.0.0.1:4310", forKey: "post0DebugAPIOrigin")
+        let config = try AppConfiguration.bundled(defaults: defaults).session
+        XCTAssertEqual(config.frontendBaseURL.absoluteString, "http://127.0.0.1:4310")
+        XCTAssertEqual(config.apiBaseURL.absoluteString, "http://127.0.0.1:4310/api")
+    }
+
     func testChannelRequestsUseTheSchemeHost() throws {
         let host = "dev.post0.ai"
-        let config = try AppConfiguration.bundled().session
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "SessionTests.\(UUID())"))
+        let config = try AppConfiguration.bundled(defaults: defaults).session
         XCTAssertEqual(config.frontendBaseURL.host, host)
         XCTAssertFalse(config.owns(cookie(domain: ".post0.ai")))
         XCTAssertTrue(config.owns(cookie(domain: "dev.post0.ai")))
