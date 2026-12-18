@@ -27,6 +27,10 @@ enum FixtureScenario: String {
     case onboardingResult
     case onboardingResultSuccess
     case onboardingResultFailed
+    case inspirationLoaded
+    case inspirationEmpty
+    case inspirationLoading
+    case inspirationFailure
 
     init?(arguments: [String]) {
         guard let flag = arguments.firstIndex(of: "-post0FixtureScenario"),
@@ -38,6 +42,14 @@ enum FixtureScenario: String {
     }
 
     var isAuthenticated: Bool { self != .signedOut }
+    var inspirationBehavior: FixtureInspirationTransport.Behavior {
+        switch self {
+        case .inspirationEmpty: .empty
+        case .inspirationLoading: .loading
+        case .inspirationFailure: .failing
+        default: .library
+        }
+    }
     var isPostResult: Bool {
         self == .postResultSuccess || self == .postResultFailed || self == .postResultPartial
     }
@@ -56,6 +68,7 @@ enum FixtureScenario: String {
 final class AppModel: ObservableObject {
     private let logger = Logger(subsystem: "com.kittishane.post0", category: "authentication")
     let session: Post0Session
+    let inspiration: InspirationLibrary
     let providerController = ProviderWebController()
     private(set) lazy var nativeAuthenticator = NativeAuthenticator(session: session)
 
@@ -142,10 +155,15 @@ final class AppModel: ObservableObject {
     private var historyRefreshGeneration: Int?
     private var historyRefreshOwner: String?
 
-    init(configuration: SessionConfiguration, sharedSession: (any SharedSessionStoring)? = nil) {
-        session = Post0Session(configuration: configuration, sharedSession: sharedSession)
+    init(configuration: SessionConfiguration, sharedSession: (any SharedSessionStoring)? = nil,
+         inspirationTransport: (any InspirationTransport)? = nil) {
+        let session = Post0Session(configuration: configuration, sharedSession: sharedSession)
+        self.session = session
         publishing = PublishingClient(session: session)
         videos = VideoStore()
+        inspiration = InspirationLibrary(client: InspirationClient(
+            configuration: configuration, transport: inspirationTransport ?? session
+        ))
     }
 
     static func live() -> AppModel {
@@ -165,7 +183,8 @@ final class AppModel: ObservableObject {
                 apiBaseURL: base.appendingPathComponent("api"),
                 environment: .localhostDevelopment
             )
-            let model = AppModel(configuration: configuration)
+            let model = AppModel(configuration: configuration,
+                                 inspirationTransport: FixtureInspirationTransport(scenario.inspirationBehavior))
             var accounts = [
                 ConnectedAccount(id: try AccountID("fixture-instagram"), provider: .instagram,
                                  displayName: "Kodoku Tennis", availability: .ready),
@@ -534,6 +553,7 @@ final class AppModel: ObservableObject {
         groupLoadFailed = false
         sessionScope = nil
         resetDraftSession()
+        inspiration.reset()
         accounts = []
         history = .idle
         composer = nil
@@ -896,6 +916,7 @@ final class AppModel: ObservableObject {
             pendingPublications.retain(ownerScope: refreshedScope)
             history = .idle
             resetDraftSession()
+            inspiration.reset()
             publishing.clearSessionData(accounts: staged ?? [])
             accounts = []
             composer = nil

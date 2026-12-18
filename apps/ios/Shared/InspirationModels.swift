@@ -14,6 +14,8 @@ struct Inspiration: Equatable, Identifiable, Sendable {
 
     var provider: Provider? { Provider(integrationIdentifier: platform) }
     var isUsed: Bool { usedAt != nil }
+    var displayTitle: String { InspirationWire.title(title, provider: provider) }
+    var creatorName: String? { InspirationWire.creator(author) }
 }
 
 extension Inspiration: Decodable {
@@ -46,6 +48,8 @@ struct InspirationPreview: Equatable, Sendable {
     var saved: Inspiration?
 
     var provider: Provider? { Provider(integrationIdentifier: platform) }
+    var displayTitle: String { InspirationWire.title(title, provider: provider) }
+    var creatorName: String? { InspirationWire.creator(author) }
 }
 
 extension InspirationPreview: Decodable {
@@ -104,6 +108,20 @@ enum InspirationWire {
         }
         return decoder
     }()
+
+    static let maximumNoteLength = 2000
+
+    /// Title, author and cover are often missing, so a video is still named by where it came from.
+    static func title(_ title: String?, provider: Provider?) -> String {
+        if let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty { return title }
+        return provider.map { "\($0.displayName) video" } ?? "Saved video"
+    }
+
+    /// The creator exactly as the provider names them: a display name on YouTube and Instagram, an @handle on TikTok.
+    static func creator(_ author: String?) -> String? {
+        guard let author = author?.trimmingCharacters(in: .whitespacesAndNewlines), !author.isEmpty else { return nil }
+        return author
+    }
 
     /// Covers are shown from the network, so only secure addresses count. Local development servers are plain http.
     static func coverURL(_ value: String?) -> URL? {

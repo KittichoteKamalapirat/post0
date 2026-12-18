@@ -42,6 +42,20 @@ struct Post0PrimaryButtonStyle: PrimitiveButtonStyle {
     }
 }
 
+/// An outlined capsule for the alternative to a primary action. The label sets its own height.
+struct Post0SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? Post0Design.ink : Color(uiColor: .secondaryLabel))
+            .background(Post0Design.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(Post0Design.border))
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Capsule())
+    }
+}
+
 struct ChannelIcon: View {
     let asset: String
     let size: CGFloat

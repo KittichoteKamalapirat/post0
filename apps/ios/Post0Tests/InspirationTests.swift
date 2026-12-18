@@ -56,6 +56,28 @@ final class InspirationClientTests: XCTestCase {
         XCTAssertFalse(item.isUsed)
     }
 
+    func testTheCreatorIsShownAsTheProviderNamesThem() throws {
+        func video(_ platform: String, author: String?, title: String? = nil) throws -> Inspiration {
+            let values = [("platform", platform), ("title", title), ("author", author)]
+                .map { #""\#($0.0)":\#($0.1.map { "\"\($0)\"" } ?? "null")"# }.joined(separator: ",")
+            return try InspirationWire.decoder.decode(Inspiration.self, from: Data(
+                #"{"id":"i1","url":"https://youtu.be/abc",\#(values),"cover":null,"note":null,"usedAt":null,"createdAt":"2026-12-18T10:00:00Z","channelIds":[]}"#.utf8))
+        }
+        XCTAssertEqual(try video("youtube", author: "Rick Astley").creatorName, "Rick Astley")
+        XCTAssertEqual(try video("tiktok", author: "@tiktok").creatorName, "@tiktok")
+        XCTAssertEqual(try video("instagram-standalone", author: "  NASA  ").creatorName, "NASA")
+        XCTAssertNil(try video("youtube", author: "  ").creatorName)
+        XCTAssertNil(try video("youtube", author: nil).creatorName)
+    }
+
+    func testAVideoWithoutATitleIsNamedByItsPlatform() throws {
+        let item = try InspirationWire.decoder.decode(Inspiration.self, from: Data("""
+        {"id":"i1","url":"https://www.instagram.com/reel/x/","platform":"instagram-standalone","title":" ","author":null,
+         "cover":null,"note":null,"usedAt":null,"createdAt":"2026-12-18T10:00:00Z","channelIds":[]}
+        """.utf8))
+        XCTAssertEqual(item.displayTitle, "Instagram video")
+    }
+
     func testDecodesDatesWithAndWithoutFractionalSeconds() throws {
         func decode(_ created: String, used: String) throws -> Inspiration {
             try InspirationWire.decoder.decode(Inspiration.self, from: Data("""

@@ -999,7 +999,7 @@ private struct PublishChannelGrid: View {
     var body: some View {
         let accounts = model.displayAccounts
         let rects = accounts.map { frames[$0.id] ?? .zero }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: max(60, cellWidth)), spacing: 4)], spacing: 16) {
+        LazyVGrid(columns: ChannelTile.columns(cellWidth: cellWidth), spacing: ChannelTile.gridSpacing) {
             ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
                 tile(account, index: index, count: accounts.count)
                     .onGeometryChange(for: CGRect.self) { proxy in

@@ -61,3 +61,37 @@ struct ChannelTile: View {
         .contentShape(Rectangle())
     }
 }
+
+extension ChannelTile {
+    static let gridSpacing: CGFloat = 16
+
+    static func columns(cellWidth: CGFloat) -> [GridItem] {
+        [GridItem(.adaptive(minimum: max(60, cellWidth)), spacing: 4)]
+    }
+}
+
+/// Channels as tiles the person taps to choose, for screens that do not reorder them.
+struct ChannelTileGrid: View {
+    let channels: [ChannelSummary]
+    let selected: Set<String>
+    let onToggle: (ChannelSummary, Bool) -> Void
+    @ScaledMetric(relativeTo: .caption) private var cellWidth: CGFloat = 62
+
+    var body: some View {
+        LazyVGrid(columns: ChannelTile.columns(cellWidth: cellWidth), spacing: ChannelTile.gridSpacing) {
+            ForEach(channels) { channel in
+                let isOn = selected.contains(channel.id)
+                Button { onToggle(channel, !isOn) } label: {
+                    ChannelTile(channel: channel, selected: isOn)
+                }
+                .buttonStyle(.plain)
+                .accessibilityRepresentation {
+                    Toggle("\(channel.provider.displayName) channel \(channel.name)", isOn: Binding(
+                        get: { isOn }, set: { onToggle(channel, $0) }
+                    ))
+                    .accessibilityIdentifier("channelTile.\(channel.id)")
+                }
+            }
+        }
+    }
+}
