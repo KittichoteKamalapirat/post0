@@ -44,7 +44,8 @@ const YOUTUBE_HOSTS = [
 ];
 const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
-// The video a youtube.com or youtu.be link points to, as its canonical link
+// The video a youtube.com or youtu.be link points to, as its canonical link.
+// A short is the same video under two addresses, so it has one here.
 const youtubeVideo = (url: URL) => {
   if (!isPlainWebUrl(url)) {
     return undefined;
@@ -52,7 +53,6 @@ const youtubeVideo = (url: URL) => {
 
   const path = url.pathname.split('/').filter(Boolean);
   let id: string | undefined;
-  let shorts = false;
   if (url.hostname === 'youtu.be') {
     id = path.length === 1 ? path[0] : undefined;
   } else if (YOUTUBE_HOSTS.includes(url.hostname)) {
@@ -60,7 +60,6 @@ const youtubeVideo = (url: URL) => {
       id = url.searchParams.get('v') ?? undefined;
     } else if (path.length === 2 && ['shorts', 'live'].includes(path[0])) {
       id = path[1];
-      shorts = path[0] === 'shorts';
     }
   }
 
@@ -68,9 +67,7 @@ const youtubeVideo = (url: URL) => {
     return undefined;
   }
 
-  return shorts
-    ? `https://www.youtube.com/shorts/${id}`
-    : `https://www.youtube.com/watch?v=${id}`;
+  return `https://www.youtube.com/watch?v=${id}`;
 };
 
 const clientAndYoutube = () => {

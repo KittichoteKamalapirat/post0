@@ -258,14 +258,16 @@ export class WorkspaceRepository {
         await tx.integration.updateMany({ where, data });
         await tx.post.updateMany({ where, data });
         await tx.media.updateMany({ where, data });
-        await tx.inspiration.updateMany({
+        const carried = await carriedInspirations(tx, sourceId, orgId);
+        // a workspace holds a link once, the account's removed ones make room
+        await tx.inspiration.deleteMany({
           where: {
-            id: {
-              in: (await carriedInspirations(tx, sourceId, orgId)).map(
-                (inspiration) => inspiration.id
-              ),
-            },
+            organizationId: orgId,
+            url: { in: carried.map(({ url }) => url) },
           },
+        });
+        await tx.inspiration.updateMany({
+          where: { id: { in: carried.map(({ id }) => id) } },
           data,
         });
         await tx.organization.updateMany({

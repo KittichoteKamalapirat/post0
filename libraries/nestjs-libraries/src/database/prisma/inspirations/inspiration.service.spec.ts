@@ -218,6 +218,15 @@ describe('InspirationService links', () => {
     );
   });
 
+  it('asks again when the platform named neither a title nor a cover', async () => {
+    const { service } = setup();
+    youtube.linkInformation.mockResolvedValueOnce({ url: YOUTUBE });
+
+    await service.preview('org', YOUTUBE);
+
+    expect(mockRedis.set).not.toHaveBeenCalled();
+  });
+
   it('does not keep a link that no platform knows', async () => {
     const { service } = setup();
 

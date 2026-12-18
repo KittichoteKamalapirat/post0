@@ -188,7 +188,11 @@ export const InspirationDetail: FC<{
                         on ? 'text-post0-ink font-[600]' : 'text-post0-muted'
                       )}
                     >
-                      <ChannelAvatar integration={channel} on={on} />
+                      <ChannelAvatar
+                        integration={channel}
+                        on={on}
+                        className={clsx(channelDimClass(channel))}
+                      />
                       <span
                         className={clsx(
                           'max-w-full line-clamp-2 [overflow-wrap:anywhere]',

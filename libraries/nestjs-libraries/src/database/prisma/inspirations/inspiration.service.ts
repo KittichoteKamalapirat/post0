@@ -174,7 +174,8 @@ export class InspirationService {
 
   // The first Post0 platform that knows the link answers for it. A lookup is
   // kept for a few minutes: the same link is previewed and then saved, and
-  // every lookup reaches out to another service.
+  // every lookup reaches out to another service. One that found nothing is not
+  // kept, the platform may answer the next time.
   private async lookup(href: string): Promise<LinkLookup> {
     let url: URL;
     try {
@@ -195,12 +196,14 @@ export class InspirationService {
       const link = await provider.linkInformation!(url);
       if (link) {
         const found = { platform: provider.identifier, link };
-        await ioRedis.set(
-          key,
-          JSON.stringify(found),
-          'EX',
-          LOOKUP_CACHE_SECONDS
-        );
+        if (link.title || link.cover) {
+          await ioRedis.set(
+            key,
+            JSON.stringify(found),
+            'EX',
+            LOOKUP_CACHE_SECONDS
+          );
+        }
         return found;
       }
     }

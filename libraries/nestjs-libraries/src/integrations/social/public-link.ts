@@ -3,14 +3,14 @@ import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssr
 
 // Reading what a platform shows publicly about a link, without a login. The
 // lookups say who they are and never pass for a browser or a crawler.
-export const LINK_LOOKUP_USER_AGENT =
+const LINK_LOOKUP_USER_AGENT =
   'Post0LinkPreview/1.0 (+https://post0.ai)';
-export const LINK_LOOKUP_TIMEOUT_MS = 5000;
+const LINK_LOOKUP_TIMEOUT_MS = 5000;
 const MAX_REDIRECTS = 5;
 const MAX_JSON_BYTES = 64 * 1024;
 const MAX_TEXT_LENGTH = 300;
 
-export type PublicResponse = {
+type PublicResponse = {
   status: number;
   headers: Headers;
   body: Buffer;

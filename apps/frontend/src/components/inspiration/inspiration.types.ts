@@ -1,5 +1,5 @@
 // The shape the /inspirations endpoints return, and the filters the board
-// sends back. The API contract is .scratch/inspiration-contract.md.
+// sends back. The API contract is docs/architecture/inspiration.md.
 export type Inspiration = {
   id: string;
   url: string;

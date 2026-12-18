@@ -264,6 +264,33 @@ it('loads the next page on request', async () => {
   expect(calls().map((call) => call.path)).toContain('/inspirations?page=2');
 });
 
+it('loads the next page after a filter was picked', async () => {
+  saved = [1, 2, 3].map((n) => video(n));
+  await renderBoard();
+  press('TikTok');
+  await waitFor(() =>
+    expect(calls().some(({ path }) => path.includes('platform=tiktok'))).toBe(
+      true
+    )
+  );
+
+  press('Load more');
+  await screen.findByLabelText('Open Video 3');
+});
+
+it('skips no video when one is removed before the next page is loaded', async () => {
+  saved = [1, 2, 3, 4, 5].map((n) => video(n));
+  await renderBoard();
+  press('Load more');
+  await screen.findByLabelText('Open Video 4');
+  saved = saved.filter((item) => item.id !== 'v1');
+
+  press('Load more');
+  await screen.findByLabelText('Open Video 5');
+  expect(screen.queryByLabelText('Open Video 1')).toBeNull();
+  expect(screen.getByLabelText('Open Video 3')).toBeTruthy();
+});
+
 it('removes a video and brings it back with Undo', async () => {
   await renderBoard();
   fireEvent.click(screen.getByLabelText('Open Video 1'));

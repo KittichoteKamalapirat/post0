@@ -112,14 +112,14 @@ describe('YoutubeProvider.linkInformation', () => {
     });
   });
 
-  it('keeps a short as a short', async () => {
+  it('gives a short the same link as the video', async () => {
     fakeFetch({});
     await expect(
       lookup(
         provider,
         'https://www.youtube.com/shorts/uO2yCibJr80?feature=share'
       )
-    ).resolves.toEqual({ url: 'https://www.youtube.com/shorts/uO2yCibJr80' });
+    ).resolves.toEqual({ url: 'https://www.youtube.com/watch?v=uO2yCibJr80' });
   });
 
   it.each([
@@ -149,7 +149,7 @@ describe('YoutubeProvider.linkInformation', () => {
   });
 
   it('adds title, author and a cover that does not expire from oEmbed', async () => {
-    const video = 'https://www.youtube.com/shorts/uO2yCibJr80';
+    const video = 'https://www.youtube.com/watch?v=uO2yCibJr80';
     fakeFetch({
       [oembed(video)]: json({
         title: "idk @LillySingh you've been looking iconic",
@@ -387,7 +387,7 @@ describe('TiktokProvider.linkInformation', () => {
 
 describe('InstagramStandaloneProvider.linkInformation', () => {
   const provider = new InstagramStandaloneProvider();
-  const reel = 'https://www.instagram.com/reel/DgnVN8gvDk7/';
+  const reel = 'https://www.instagram.com/p/DgnVN8gvDk7/';
   const page = (
     title: string,
     image = 'https://scontent.cdninstagram.com/v/t51/cover.jpg?a=1&amp;b=2'
@@ -413,7 +413,7 @@ describe('InstagramStandaloneProvider.linkInformation', () => {
     ],
     [
       'https://www.instagram.com/tv/DfdSpM1PMVs',
-      'https://www.instagram.com/tv/DfdSpM1PMVs/',
+      'https://www.instagram.com/p/DfdSpM1PMVs/',
     ],
   ])('reads %s', async (link, canonical) => {
     fakeFetch({});

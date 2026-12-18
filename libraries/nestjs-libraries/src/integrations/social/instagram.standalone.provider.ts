@@ -34,7 +34,8 @@ const INSTAGRAM_POST_KINDS = ['reel', 'reels', 'p', 'tv'];
 const INSTAGRAM_PAGE_BYTES = 256 * 1024;
 
 // What an Instagram link points to: a reel or post, optionally behind the
-// username, or a share link that has to be followed to find out
+// username, or a share link that has to be followed to find out. Instagram
+// opens every kind of post under /p/, so a post has one address here.
 const instagramLink = (
   url: URL
 ): { url: string; share: boolean } | undefined => {
@@ -67,9 +68,7 @@ const instagramLink = (
       : [];
   return INSTAGRAM_POST_KINDS.includes(kind) && code.test(id)
     ? {
-        url: `https://www.instagram.com/${
-          kind === 'reels' ? 'reel' : kind
-        }/${id}/`,
+        url: `https://www.instagram.com/p/${id}/`,
         share: false,
       }
     : undefined;

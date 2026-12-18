@@ -474,12 +474,12 @@ integration('saved links in PostgreSQL', () => {
       );
     });
 
-    it('merge into an account, where a link both saved stays the account’s own', async () => {
+    it('merge into an account, where the account’s own save stays and its removed links make room', async () => {
       const { orgId, userId } = await create();
       const both = video(randomUUID().slice(0, 11));
       const onlyGuest = video(randomUUID().slice(0, 11));
       const removedByGuest = video(randomUUID().slice(0, 11));
-      const removedByBoth = video(randomUUID().slice(0, 11));
+      const removedByAccount = video(randomUUID().slice(0, 11));
       jest
         .spyOn(global, 'fetch')
         .mockImplementation(async () => new Response(JPEG));
@@ -488,7 +488,7 @@ integration('saved links in PostgreSQL', () => {
         url: both,
         note: 'account',
       });
-      const ownRemoved = await inspirations.save(orgId, { url: removedByBoth });
+      const ownRemoved = await inspirations.save(orgId, { url: removedByAccount });
       await inspirations.remove(orgId, ownRemoved.inspiration.id);
 
       const guest = await create(true);
@@ -506,8 +506,8 @@ integration('saved links in PostgreSQL', () => {
         url: removedByGuest,
       });
       await inspirations.remove(guest.orgId, gone.inspiration.id);
-      const removedBoth = await inspirations.save(guest.orgId, {
-        url: removedByBoth,
+      const stillSaved = await inspirations.save(guest.orgId, {
+        url: removedByAccount,
         note: 'guest again',
       });
 
@@ -522,17 +522,19 @@ integration('saved links in PostgreSQL', () => {
       });
       const byUrl = Object.fromEntries(mine.map((row) => [row.url, row]));
       expect(Object.keys(byUrl).sort()).toEqual(
-        [both, onlyGuest, removedByGuest, removedByBoth].sort()
+        [both, onlyGuest, removedByGuest, removedByAccount].sort()
       );
-      // the account's own save wins, live or removed
+      // the account's own save wins
       expect(byUrl[both]).toMatchObject({
         id: own.inspiration.id,
         note: 'account',
       });
-      expect(byUrl[removedByBoth]).toMatchObject({
-        id: ownRemoved.inspiration.id,
+      // a link the account removed comes back when the guest still has it
+      expect(byUrl[removedByAccount]).toMatchObject({
+        id: stillSaved.inspiration.id,
+        note: 'guest again',
+        deletedAt: null,
       });
-      expect(byUrl[removedByBoth].deletedAt).not.toBeNull();
       // the others moved with their state, cover and channels
       expect(byUrl[onlyGuest]).toMatchObject({
         id: carried.inspiration.id,
@@ -543,15 +545,15 @@ integration('saved links in PostgreSQL', () => {
         guestChannel.id,
       ]);
       expect(byUrl[removedByGuest].deletedAt).not.toBeNull();
-      expect((await inspirations.list(orgId, {})).results).toHaveLength(2);
+      expect((await inspirations.list(orgId, {})).results).toHaveLength(3);
 
       // the guest's copies of the shared links stay behind with the retired workspace
       const left = await db.inspiration.findMany({
         where: { organizationId: guest.orgId },
         select: { id: true },
       });
-      expect(left.map((row) => row.id).sort()).toEqual(
-        [bothAsGuest.inspiration.id, removedBoth.inspiration.id].sort()
+      expect(left.map((row) => row.id)).toEqual(
+        [bothAsGuest.inspiration.id]
       );
       expect(erase).toHaveBeenCalledWith(guest.orgId);
 

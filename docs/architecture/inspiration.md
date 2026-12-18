@@ -20,7 +20,9 @@ A saved link keeps its channels through a disconnect: channel deletion is a soft
 - Every outbound request goes through `getSsrfSafeDispatcher()`, has a 5 second timeout for the whole lookup and a cap on the bytes read.
 - TikTok's oEmbed currently answers without title, author or thumbnail, so a TikTok link is saved with the author taken from the `@handle` in the link, no title and no cover. The video page does hold them, but reading them would mean scraping, which was left out on purpose.
 
-A lookup is cached in Redis for ten minutes (`inspiration:link:<sha256 of the link>`). Without `REDIS_URL`, `ioRedis` is an in-memory mock that ignores the expiry, which is fine for local development only.
+One video has one canonical link, because a link is saved once per workspace: every YouTube address becomes `watch?v=`, and every Instagram post, reel or not, becomes `/p/<code>/`.
+
+A lookup that found a title or a cover is cached in Redis for ten minutes (`inspiration:link:<sha256 of the link>`). Without `REDIS_URL`, `ioRedis` is an in-memory mock that ignores the expiry, which is fine for local development only.
 
 ## Covers
 
@@ -28,7 +30,7 @@ A cover whose address expires (TikTok, Instagram) is fetched once when the link 
 
 ## Workspaces
 
-Saved links count as workspace content (`workspace-content.ts`), so a guest whose only content is saved links is kept and can be merged. On a merge the links move to the account; if both hold the same link the account's row wins and the guest's is erased with the guest workspace. `InspirationsController` is in both the authenticated and the guest controller lists.
+Saved links count as workspace content (`workspace-content.ts`), so a guest whose only content is saved links is kept and can be merged. On a merge the links move to the account; if both still hold the same link the account's row wins and the guest's is erased with the guest workspace. A link the account had removed is replaced by the guest's. `InspirationsController` is in both the authenticated and the guest controller lists.
 
 ## HTTP and MCP
 

@@ -87,7 +87,9 @@ export const useInspirationBoard = (filters: InspirationFilters) => {
     (index, previous) =>
       previous && index >= previous.pages ? null : listPath(filters, index + 1),
     load,
-    { keepPreviousData: true }
+    // every loaded page is asked again, not only the first: a change on one
+    // moves the links on the pages after it
+    { keepPreviousData: true, revalidateAll: true }
   );
 
   const loadedPages = data?.length ?? 0;
@@ -97,7 +99,7 @@ export const useInspirationBoard = (filters: InspirationFilters) => {
     if (hasMore && !loadingMore) {
       setSize(size + 1);
     }
-  }, [hasMore, loadingMore, size]);
+  }, [hasMore, loadingMore, size, setSize]);
 
   // A change under a filter can take a link out of the list (marking it used
   // under "Not used yet"), so the pages are loaded again then.

@@ -228,7 +228,7 @@ export const InspirationBoard: FC = () => {
           </button>
         </div>
       )}
-      {board.isLoading && (
+      {board.isLoading && board.items.length === 0 && (
         <div className={gridClassName} aria-busy="true">
           {[0, 1, 2, 3, 4, 5, 6, 7].map((tile) => (
             <Skeleton key={tile} className="aspect-[4/5] rounded-[12px]" />
