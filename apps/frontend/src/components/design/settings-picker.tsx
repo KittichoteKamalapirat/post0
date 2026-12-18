@@ -7,18 +7,22 @@ import { SettingsSelect } from './primitives';
 
 type Choice = { value: string; label: string; keywords?: string };
 
-export function SettingsPicker({ label, value, options, onChange, disabled }: {
+// `fill` makes the picker as wide as its container instead of a settings row's
+// fixed width, for a toolbar.
+export function SettingsPicker({ label, value, options, onChange, disabled, fill }: {
   label: string;
   value: string;
   options: Choice[];
   onChange: (next: string) => void;
   disabled?: boolean;
+  fill?: boolean;
 }) {
   const t = useT();
   const mobile = useMediaQuery('(max-width: 1025px) and (pointer: coarse)');
   if (mobile) {
     return (
       <SettingsSelect label={label} value={value} disabled={disabled}
+        className={fill ? '!w-full' : undefined}
         onChange={event => onChange(event.target.value)}>
         {options.map(option => (
           <option key={option.value} value={option.value}>{option.label}</option>
@@ -30,7 +34,7 @@ export function SettingsPicker({ label, value, options, onChange, disabled }: {
   return (
     <Select
       aria-label={label}
-      className="w-[280px] mobile:w-full"
+      className={fill ? 'w-full' : 'w-[280px] mobile:w-full'}
       data={options}
       value={value}
       disabled={disabled}
