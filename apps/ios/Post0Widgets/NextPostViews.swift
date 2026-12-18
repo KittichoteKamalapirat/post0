@@ -137,10 +137,11 @@ private struct MediumNextPost: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            // Taller than any medium widget, then cropped to its height, so the picture bleeds off the top, right and bottom on every iPhone.
-            StoredThumbnail(name: row.post.thumbnail, width: 142, height: 200, corner: 0)
+            // The picture is taller than any medium widget and cropped to it, so it bleeds off the top, right and bottom
+            // on every iPhone. As an overlay it cannot push the text down.
+            Color.clear
                 .frame(width: 142)
-                .frame(maxHeight: .infinity)
+                .overlay { StoredThumbnail(name: row.post.thumbnail, width: 142, height: 200, corner: 0) }
                 .clipped()
         }
         .accessibilityElement(children: .ignore)
