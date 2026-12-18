@@ -9,8 +9,13 @@ struct TodayEntry: TimelineEntry {
 
 /// What every widget in the bundle reads: the snapshot the app wrote and the app's calendar.
 enum TodayWidgetData {
-    static var store: TodayStore? { TodayStore.appGroup() }
+    /// A variable only so the rendering tests can point the views at a folder of their own.
+    static var store: TodayStore? = TodayStore.appGroup()
     static var calendar: Calendar { TodayCalendar.display(from: .autoupdatingCurrent) }
+    /// Where the asset catalog lives: the extension in the app, the test bundle in the rendering tests.
+    static let bundle = Bundle(for: BundleToken.self)
+
+    private final class BundleToken {}
 }
 
 /// One timeline entry now and one at every moment the answer can change, so a widget moves on the minute

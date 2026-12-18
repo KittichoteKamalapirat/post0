@@ -2,9 +2,24 @@ import Post0Today
 import SwiftUI
 import WidgetKit
 
+struct NextPostWidget: Widget {
+    static let kind = "Post0NextPost"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: Self.kind, provider: TodayProvider()) { entry in
+            WidgetFamilyReader { NextPostWidgetView(entry: entry, family: $0) }
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Next post")
+        .description("Your next post, with a bigger picture.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
+    }
+}
+
 struct NextPostWidgetView: View {
     let entry: TodayEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     var body: some View {
         let next = entry.plan.nextPost()
@@ -47,10 +62,16 @@ private struct WhenHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(day.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-            Text(row.post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
-                .font(.system(size: 20, weight: .semibold).monospacedDigit())
+            // The time is the point of this widget, so at large text sizes it shrinks before it would ever truncate.
+            Text(day.title)
+                .scaledFont(12, weight: .semibold)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(row.post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
+                .scaledFont(20, weight: .semibold, monospacedDigit: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
     }
 }
@@ -70,13 +91,13 @@ private struct SmallNextPost: View {
             }
             Spacer(minLength: 6)
             Text(verbatim: row.displayTitle)
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(15, weight: .semibold)
                 .lineLimit(2)
                 .truncationMode(.tail)
                 .privacySensitive()
             Spacer(minLength: 6)
             if case .failed = status {
-                DayStatusView(status: status).font(.system(size: 12, weight: .medium))
+                DayStatusView(status: status).scaledFont(12, weight: .medium)
             } else {
                 ChannelMarks(platforms: row.post.platforms, size: 18)
             }
@@ -100,7 +121,7 @@ private struct MediumNextPost: View {
                 WhenHeader(day: day, row: row, calendar: calendar)
                 Spacer(minLength: 8)
                 Text(verbatim: row.displayTitle)
-                    .font(.system(size: 17, weight: .semibold))
+                    .scaledFont(17, weight: .semibold)
                     .lineLimit(2)
                     .truncationMode(.tail)
                     .privacySensitive()
@@ -109,15 +130,18 @@ private struct MediumNextPost: View {
                     ChannelMarks(platforms: row.post.platforms, size: 20)
                     Spacer(minLength: 6)
                     DayStatusView(status: status)
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(12, weight: .medium)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            StoredThumbnail(name: row.post.thumbnail, width: 142, height: 158, corner: 0)
+            // Taller than any medium widget, then cropped to its height, so the picture bleeds off the top, right and bottom on every iPhone.
+            StoredThumbnail(name: row.post.thumbnail, width: 142, height: 200, corner: 0)
+                .frame(width: 142)
                 .frame(maxHeight: .infinity)
+                .clipped()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spokenSummary(calendar: calendar))

@@ -57,9 +57,42 @@ extension Image {
 
 /// The failure colour on a light or dark widget. Post0Design.failure is tuned for the light app, so dark
 /// widgets use a lighter tone of the same red.
+/// A text size from the design that still follows Dynamic Type: the number is the size at the default text size.
+private struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+    private let monospacedDigit: Bool
+
+    init(size: CGFloat, weight: Font.Weight, monospacedDigit: Bool) {
+        _size = ScaledMetric(wrappedValue: size)
+        self.weight = weight
+        self.monospacedDigit = monospacedDigit
+    }
+
+    func body(content: Content) -> some View {
+        let font = Font.system(size: size, weight: weight)
+        content.font(monospacedDigit ? font.monospacedDigit() : font)
+    }
+}
+
+extension View {
+    func scaledFont(_ size: CGFloat, weight: Font.Weight = .regular, monospacedDigit: Bool = false) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, monospacedDigit: monospacedDigit))
+    }
+}
+
+/// WidgetKit hands the family to a view through an environment value that cannot be set from outside,
+/// so this reads it once and passes it on as a plain value.
+struct WidgetFamilyReader<Content: View>: View {
+    @Environment(\.widgetFamily) private var family
+    let content: (WidgetFamily) -> Content
+
+    var body: some View { content(family) }
+}
+
 struct FailureStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.colorScheme == .dark ? Color(red: 0.96, green: 0.40, blue: 0.47) : Post0Design.failure
+        environment.colorScheme == .dark ? Post0Design.failureOnDark : Post0Design.failure
     }
 }
 
@@ -79,7 +112,7 @@ struct PostHat: View {
     let size: CGFloat
 
     var body: some View {
-        Image("Post0Hat")
+        Image("Post0Hat", bundle: TodayWidgetData.bundle)
             .renderingMode(.template)
             .resizable()
             .scaledToFit()
@@ -100,7 +133,7 @@ struct ChannelMark: View {
         ZStack {
             (platform == .tiktok ? Color.black : Color.white)
             if let asset = platform.assetName {
-                Image(asset)
+                Image(asset, bundle: TodayWidgetData.bundle)
                     .resizable()
                     .fullColorWhenTinted()
                     .scaledToFit()
@@ -239,10 +272,10 @@ struct DayHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(day.title).font(.system(size: 15, weight: .bold))
+            Text(day.title).scaledFont(15, weight: .bold)
             Spacer(minLength: 4)
             DayStatusView(status: status, compact: compact)
-                .font(.system(size: 12, weight: .medium))
+                .scaledFont(12, weight: .medium)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -283,17 +316,18 @@ struct PostRow: View {
         HStack(spacing: 8) {
             StoredThumbnail(name: row.post.thumbnail, side: thumbnail).opacity(isOver ? 0.55 : 1)
             Text(row.post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
-                .font(.system(size: 13, weight: isOver ? .regular : .semibold).monospacedDigit())
+                .scaledFont(13, weight: isOver ? .regular : .semibold, monospacedDigit: true)
                 .fixedSize()
             Text(verbatim: row.displayTitle)
-                .font(.system(size: 13))
+                .scaledFont(13)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .privacySensitive()
             Spacer(minLength: 4)
             RowOutcome(row: row, size: 18)
         }
-        .foregroundStyle(isOver ? .secondary : .primary)
+        // Concrete colours, not the hierarchical styles: inside a Link those would pick up the tint and turn blue.
+        .foregroundStyle(isOver ? Color.secondary : Color.primary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spokenSummary(calendar: calendar))
     }
@@ -309,7 +343,7 @@ struct RowOutcome: View {
         case .published:
             PublishedCheck(size: size)
         case .failed:
-            Text("Failed").font(.system(size: 12, weight: .semibold)).foregroundStyle(FailureStyle())
+            Text("Failed").scaledFont(12, weight: .semibold).foregroundStyle(FailureStyle())
         case .next, .upcoming, .unconfirmed:
             ChannelMarks(platforms: row.post.platforms, size: size)
         }
@@ -325,9 +359,9 @@ struct EmptyDayView: View {
         VStack(spacing: 3) {
             PostHat(size: 34).padding(.bottom, 2)
             Text(empty.title == .nothingToday ? "Nothing today" : "Nothing tomorrow")
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(15, weight: .semibold)
             detail
-                .font(.system(size: 12, weight: .medium))
+                .scaledFont(12, weight: .medium)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 230)
         }
@@ -354,9 +388,9 @@ struct OpenPost0View: View {
     var body: some View {
         VStack(spacing: 3) {
             PostHat(size: 34).padding(.bottom, 2)
-            Text("Open Post0").font(.system(size: 15, weight: .semibold))
+            Text("Open Post0").scaledFont(15, weight: .semibold)
             Text("to see your posts here")
-                .font(.system(size: 12, weight: .medium))
+                .scaledFont(12, weight: .medium)
                 .foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.center)

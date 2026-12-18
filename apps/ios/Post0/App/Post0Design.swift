@@ -21,6 +21,8 @@ enum Post0Design {
     static let success = Color(red: 0, green: 188 / 255, blue: 125 / 255)
     static let connected = success
     static let failure = Color(red: 0.72, green: 0.12, blue: 0.21)
+    /// The failure tone on a dark surface, where `failure` falls below readable contrast.
+    static let failureOnDark = Color(red: 0.96, green: 0.40, blue: 0.47)
 
     static let touchTarget: CGFloat = 44
     static let actionHeight: CGFloat = 52

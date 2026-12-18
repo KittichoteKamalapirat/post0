@@ -2,9 +2,23 @@ import Post0Today
 import SwiftUI
 import WidgetKit
 
+struct DayListWidget: Widget {
+    static let kind = "Post0DayList"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: Self.kind, provider: TodayProvider()) { entry in
+            WidgetFamilyReader { DayListWidgetView(entry: entry, family: $0) }
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Day list")
+        .description("What Post0 publishes today, or tomorrow once today is done.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    }
+}
+
 struct DayListWidgetView: View {
     let entry: TodayEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
 
     private var size: DayListSize {
         switch family {
@@ -66,7 +80,7 @@ private struct SmallSingleDay: View {
                     StoredThumbnail(name: row.post.thumbnail, side: 52)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(row.post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
-                            .font(.system(size: 20, weight: .semibold).monospacedDigit())
+                            .scaledFont(20, weight: .semibold, monospacedDigit: true)
                             .minimumScaleFactor(0.8)
                             .lineLimit(1)
                         ChannelMarks(platforms: row.post.platforms, size: 16)
@@ -74,7 +88,7 @@ private struct SmallSingleDay: View {
                 }
                 Spacer(minLength: 6)
                 Text(verbatim: row.displayTitle)
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, weight: .medium)
                     .lineLimit(2)
                     .truncationMode(.tail)
                     .privacySensitive()
@@ -102,13 +116,13 @@ private struct SmallDayRows: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 4) {
                                 Text(row.post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
-                                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                                    .scaledFont(14, weight: .semibold, monospacedDigit: true)
                                     .fixedSize()
                                 Spacer(minLength: 2)
                                 ChannelMarks(platforms: row.post.platforms, size: 16)
                             }
                             Text(verbatim: row.displayTitle)
-                                .font(.system(size: 12))
+                                .scaledFont(12)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                                 .privacySensitive()
@@ -154,8 +168,7 @@ private struct LargeDaySections: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             section(today)
-            Spacer(minLength: 12)
-            section(tomorrow)
+            section(tomorrow).padding(.top, 14)
             Spacer(minLength: 0)
         }
     }
@@ -165,7 +178,7 @@ private struct LargeDaySections: View {
             DayHeader(day: section.day, status: section.status)
             if section.rows.isEmpty {
                 Text("Nothing scheduled")
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, weight: .medium)
                     .foregroundStyle(.secondary)
             }
             ForEach(section.rows) { row in
