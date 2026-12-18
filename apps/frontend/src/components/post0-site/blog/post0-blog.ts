@@ -23,11 +23,17 @@ export const post0BlogPublishedLabel = (post: Post0BlogPost) =>
   );
 
 // The platforms a post is about, read from its title, as PlatformIcon
-// identifiers. A post about all three lists all three.
+// identifiers. A post about several platforms lists each of them.
 const POST0_BLOG_PLATFORMS = [
   { identifier: 'tiktok', pattern: /tiktok/i },
   { identifier: 'instagram-standalone', pattern: /instagram|reels?\b/i },
   { identifier: 'youtube', pattern: /youtube|\bshorts\b/i },
+  { identifier: 'facebook', pattern: /facebook/i },
+  { identifier: 'threads', pattern: /\bthreads\b/i },
+  { identifier: 'linkedin', pattern: /linkedin/i },
+  // Case-sensitive: a lone capital X, or Twitter.
+  { identifier: 'x', pattern: /\bX\b|twitter/ },
+  { identifier: 'pinterest', pattern: /pinterest|\bpins?\b/i },
 ];
 
 export const post0BlogPlatforms = (post: Post0BlogPost) =>
