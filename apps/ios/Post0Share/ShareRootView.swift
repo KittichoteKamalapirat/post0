@@ -54,6 +54,8 @@ private struct ShareFrame<Content: View>: View {
                 }
             }
             .padding(.horizontal, Post0Design.pagePadding)
+            // Like a navigation bar, the title row stops growing before Cancel and the title would collide.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             content
         }
     }
@@ -106,7 +108,8 @@ private struct ShareEditor: View {
             .buttonStyle(Post0PrimaryButtonStyle())
             .disabled(model.stage == .saving)
             .padding(.horizontal, Post0Design.pagePadding)
-            .padding(.bottom, 8)
+            .padding(.vertical, 8)
+            .background(Post0Design.canvas)
         }
     }
 
