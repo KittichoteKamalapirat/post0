@@ -150,6 +150,29 @@ final class WidgetRenderTests: XCTestCase {
         XCTAssertEqual(rendered, scenarios.count * 5 * 2 * 2)
     }
 
+    /// The widget cannot share the app's asset catalog, so it keeps copies of the platform marks. This fails when
+    /// the app's mark changes and the widget's copy does not.
+    func testThePlatformMarksMatchTheAppsOriginals() throws {
+        let ios = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let widgetCatalog = ios.appendingPathComponent("Post0Widgets/Resources/Assets.xcassets")
+        let appCatalog = ios.appendingPathComponent("Post0/Resources/Assets.xcassets")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: widgetCatalog, includingPropertiesForKeys: [.isRegularFileKey]))
+        var compared = 0
+        for case let copy as URL in files where copy.pathExtension != "json" {
+            guard try copy.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+            let imageset = copy.deletingLastPathComponent().lastPathComponent
+            let original = appCatalog.appendingPathComponent(imageset).appendingPathComponent(copy.lastPathComponent)
+            // The hat is drawn from the app icon, so the app has no imageset of that name.
+            guard FileManager.default.fileExists(atPath: original.path) else {
+                XCTAssertEqual(imageset, "Post0Hat.imageset", "\(imageset) has no original in the app")
+                continue
+            }
+            XCTAssertEqual(try Data(contentsOf: copy), try Data(contentsOf: original), "\(imageset) differs from the app's mark")
+            compared += 1
+        }
+        XCTAssertGreaterThan(compared, 5)
+    }
+
     func testTheTintedStyleKeepsEveryStateReadableWithoutColour() throws {
         // The system's tinted style paints every pixel in one colour. This stands in for it: grey, then one tint.
         let output = ProcessInfo.processInfo.environment["WIDGET_SHOTS_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
