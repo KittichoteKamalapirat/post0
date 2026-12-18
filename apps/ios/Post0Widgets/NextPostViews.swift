@@ -104,8 +104,7 @@ private struct SmallNextPost: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.spokenSummary(calendar: calendar))
+        .spoken(row, day: day, status: status, calendar: calendar)
     }
 }
 
@@ -144,7 +143,6 @@ private struct MediumNextPost: View {
                 .overlay { StoredThumbnail(name: row.post.thumbnail, width: 142, height: 200, corner: 0) }
                 .clipped()
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.spokenSummary(calendar: calendar))
+        .spoken(row, day: day, status: status, calendar: calendar)
     }
 }

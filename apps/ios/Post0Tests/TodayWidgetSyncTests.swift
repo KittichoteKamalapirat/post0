@@ -53,6 +53,18 @@ final class TodayWidgetSyncTests: XCTestCase {
         PublicationSnapshot(window: .recent(around: now), observedAt: now, rows: rows, omittedInvalidRowCount: 0)
     }
 
+    private func writePicture() throws -> URL {
+        let picture = directory.appendingPathComponent("big.png")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let size = CGSize(width: 2000, height: 1000)
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        try image.pngData()!.write(to: picture)
+        return picture
+    }
+
     // MARK: Mapping
 
     func testOnlyTheServersWordCountsAsPublishedOrFailed() {
@@ -76,16 +88,16 @@ final class TodayWidgetSyncTests: XCTestCase {
         XCTAssertEqual(TodayWidgetSync.title(of: try row("abc", preview: "Post abc is here")), "Post abc is here")
     }
 
-    func testRowsBeforeTodayAndAfterTheFourDayWindowAreLeftOut() throws {
+    func testRowsBeforeTodayAreLeftOut() throws {
         var calendar = utc
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
-        // 19:00 in Tokyo on the 18th. Today there starts at 15:00 UTC on the 17th and the window ends four days later.
+        // 19:00 in Tokyo on the 18th. Today there starts at 15:00 UTC on the 17th.
         let rows = try [
             row("yesterday", hoursFromNow: -20), row("today-early", hoursFromNow: -4), row("soon", hoursFromNow: 2),
             row("day3", hoursFromNow: 24 * 3), row("day4", hoursFromNow: 24 * 4),
         ]
         let kept = TodayWidgetSync.rows(in: snapshot(rows), now: now, calendar: calendar)
-        XCTAssertEqual(kept.map(\.id.rawValue), ["today-early", "soon", "day3"])
+        XCTAssertEqual(kept.map(\.id.rawValue), ["today-early", "soon", "day3", "day4"])
     }
 
     // MARK: Files
@@ -111,13 +123,14 @@ final class TodayWidgetSyncTests: XCTestCase {
         XCTAssertEqual(reloads, 2)
     }
 
-    func testLoadingAndFailedStatesKeepWhatTheWidgetsHave() async throws {
+    func testStatesWithoutNewPostsKeepWhatTheWidgetsHave() async throws {
         let sync = sync()
         let loaded = snapshot([try row("a")])
         sync.historyDidChange(.loaded(loaded))
         await sync.settle()
         sync.historyDidChange(.loading(previous: loaded))
         sync.historyDidChange(.failed(previous: loaded))
+        sync.historyDidChange(.idle)
         XCTAssertEqual(store.load()?.entries.map(\.postID), ["a"])
         XCTAssertEqual(reloads, 1)
     }
@@ -128,12 +141,25 @@ final class TodayWidgetSyncTests: XCTestCase {
         sync.historyDidChange(.loaded(snapshot([try row("a")])))
         await sync.settle()
         reloads = 0
-        sync.historyDidChange(.idle)
+        sync.clear()
         XCTAssertNil(store.load())
         XCTAssertFalse(store.hasThumbnail(named: "x.jpg"))
         XCTAssertEqual(reloads, 1)
-        sync.historyDidChange(.idle)
+        sync.clear()
         XCTAssertEqual(reloads, 1, "already empty")
+    }
+
+    func testSigningOutDuringADownloadLeavesNothingBehind() async throws {
+        let picture = try writePicture()
+        let sync = sync()
+        sync.historyDidChange(.loaded(snapshot([try row("a", previewURL: picture)])))
+        XCTAssertNotNil(store.load(), "the posts are written before the picture arrives")
+        XCTAssertEqual(reloads, 1)
+        await Task.yield()
+        sync.clear()
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertNil(store.load())
+        XCTAssertFalse(store.hasThumbnail(named: TodayStore.thumbnailName(for: picture)))
     }
 
     func testGoingToTheBackgroundWritesAgainAndAlwaysReloads() async throws {
@@ -150,14 +176,7 @@ final class TodayWidgetSyncTests: XCTestCase {
     }
 
     func testPicturesAreDownscaledStoredByAddressAndPrunedWhenNoLongerUsed() async throws {
-        let picture = directory.appendingPathComponent("big.png")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let size = CGSize(width: 2000, height: 1000)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.orange.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        try image.pngData()!.write(to: picture)
+        let picture = try writePicture()
         let sync = sync()
         sync.historyDidChange(.loaded(snapshot([try row("a", previewURL: picture)])))
         await sync.settle()

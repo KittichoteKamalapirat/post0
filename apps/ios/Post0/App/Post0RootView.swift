@@ -148,6 +148,9 @@ struct Post0RootView: View {
             Task { await model.refreshPublicationStatuses() }
             Task { await subscriptionStore.refreshIfIdle(model.billingIdentity) }
         }
+        .onChange(of: model.session.state) { _, state in
+            if state == .expired { model.sessionDidExpire() }
+        }
         .onChange(of: model.authenticatedOwnerRevision) { _, _ in
             authenticatedPath.removeAll()
             managedPost = nil
@@ -184,7 +187,7 @@ struct Post0RootView: View {
         .onOpenURL { url in
             Task { await model.handleOpenURL(url) }
         }
-        .task(id: TodayLinkRequest(link: model.todayLink, readiness: isAuthenticated ? historyReadiness : 0)) { openTodayLink() }
+        .task(id: TodayLinkRequest(link: model.todayLink, readiness: historyReadiness)) { openTodayLink() }
         .sheet(isPresented: providerSheetBinding) {
             providerSheet
         }
@@ -199,8 +202,12 @@ struct Post0RootView: View {
             settingsSheet
         }
         .sheet(item: $managedPost) { row in
-            ScheduledPostSheet(row: row, session: model.session, fixture: fixtureMode || fixtureAuthenticated) { replacement in
-                await model.scheduleChanged(row, replacement: replacement)
+            if row.canManageSchedule {
+                ScheduledPostSheet(row: row, session: model.session, fixture: fixtureMode || fixtureAuthenticated) { replacement in
+                    await model.scheduleChanged(row, replacement: replacement)
+                }
+            } else {
+                PostDetails(row: row)
             }
         }
         .sheet(isPresented: $showsPro, onDismiss: { offerAfterSignIn = false }) {

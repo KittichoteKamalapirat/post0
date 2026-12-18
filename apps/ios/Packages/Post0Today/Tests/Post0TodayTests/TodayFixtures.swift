@@ -40,7 +40,7 @@ enum Fixtures {
     }
 
     static func snapshot(_ entries: [TodaySnapshot.Entry]) -> TodaySnapshot {
-        TodaySnapshot(updatedAt: at("2026-12-18 08:00"), entries: entries)
+        TodaySnapshot(coveredUntil: at("2027-01-18 00:00"), entries: entries)
     }
 
     /// The prototype's "Three posts" day: two out by noon, one at 19:00 to three channels, two more tomorrow.

@@ -38,7 +38,7 @@ final class TodayPlanTests: XCTestCase {
         XCTAssertEqual(plan.lead?.post.title, "Pesto pasta")
         XCTAssertEqual(plan.tomorrow.map(\.state), [.next, .upcoming])
         XCTAssertEqual(plan.today.map(\.state), [.published, .published, .unconfirmed])
-        XCTAssertEqual(plan.status, .progress(posted: 2, total: 3), "the 19:00 post is not confirmed, so the day is not done")
+        XCTAssertEqual(plan.status, .none, "the 19:00 post is not confirmed, so the day is not done and not counted")
     }
 
     func testTodaysDoneOnceEverythingWentOutAndTomorrowLeads() {
@@ -124,7 +124,35 @@ final class TodayPlanTests: XCTestCase {
         XCTAssertEqual(plan.today.map(\.state), [.unconfirmed, .next])
         XCTAssertEqual(plan.postedToday, 0)
         XCTAssertEqual(plan.failedToday, 0)
-        XCTAssertEqual(plan.status, .progress(posted: 0, total: 2))
+        XCTAssertEqual(plan.status, .none, "the 09:00 post may well be out, so no count claims otherwise")
+    }
+
+    func testPastTheDaysItCoversTheSnapshotSaysNothing() {
+        var snapshot = Fixtures.snapshot([Fixtures.entry("a", at("2026-12-18 09:00"))])
+        snapshot.coveredUntil = at("2026-12-20 00:00")
+        XCTAssertEqual(plan(snapshot, "2026-12-19 23:59").phase, .emptyTomorrow)
+        XCTAssertEqual(plan(snapshot, "2026-12-20 00:00").phase, .signedOut)
+    }
+
+    func testTomorrowLeadsOnlyWithAPostStillToCome() {
+        let snapshot = Fixtures.snapshot([
+            Fixtures.entry("a", at("2026-12-18 09:00"), outcome: .published),
+            Fixtures.entry("b", at("2026-12-19 08:00"), outcome: .failed),
+            Fixtures.entry("c", at("2026-12-19 10:00")),
+        ])
+        XCTAssertEqual(plan(snapshot, "2026-12-18 12:00").lead?.post.id, "c")
+        let failedOnly = Fixtures.snapshot(Array(snapshot.entries.prefix(2)))
+        XCTAssertEqual(plan(failedOnly, "2026-12-18 12:00").phase, .emptyTomorrow)
+    }
+
+    func testTomorrowStartsAtItsRealMidnightWhereTheClocksSkipOne() {
+        // In Beirut the clocks went from 00:00 to 01:00 on 29 March 2026, so the 30th must still start at 00:00.
+        let calendar = Fixtures.beirut
+        let snapshot = Fixtures.snapshot([Fixtures.entry("a", at("2026-03-30 00:30", calendar))])
+        let plan = TodayPlan(snapshot: snapshot, at: at("2026-03-29 12:00", calendar), calendar: calendar)
+        XCTAssertEqual(plan.startOfTomorrow, at("2026-03-30 00:00", calendar))
+        XCTAssertTrue(plan.today.isEmpty)
+        XCTAssertEqual(plan.tomorrow.map(\.id), ["a"])
     }
 
     // MARK: Several channels in one post
@@ -285,12 +313,6 @@ final class TodayPlanTests: XCTestCase {
         XCTAssertEqual(plan(nil, "2026-12-18 10:00").phase, .signedOut)
         XCTAssertEqual(plan(nil, "2026-12-18 10:00").dayList(.large), .signedOut)
         XCTAssertEqual(plan(nil, "2026-12-18 10:00").nextPost(), .signedOut)
-    }
-
-    func testASnapshotFromAnotherVersionIsTreatedAsMissing() {
-        var snapshot = Fixtures.threePosts()
-        snapshot.version = TodaySnapshot.currentVersion + 1
-        XCTAssertEqual(plan(snapshot, "2026-12-18 10:00").phase, .signedOut)
     }
 
     // MARK: Change dates

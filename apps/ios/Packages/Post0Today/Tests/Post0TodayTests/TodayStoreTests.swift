@@ -21,11 +21,19 @@ final class TodayStoreTests: XCTestCase {
     }
 
     func testSavingTheSamePostsLeavesTheFileAlone() throws {
-        XCTAssertTrue(try store.save(Fixtures.threePosts()))
-        var later = Fixtures.threePosts()
-        later.updatedAt = later.updatedAt.addingTimeInterval(600)
-        XCTAssertFalse(try store.save(later))
-        XCTAssertEqual(store.load()?.updatedAt, Fixtures.threePosts().updatedAt)
+        var snapshot = Fixtures.threePosts()
+        // The app's loaded days end a millisecond before midnight, which no Double holds exactly.
+        snapshot.coveredUntil = snapshot.coveredUntil.addingTimeInterval(-0.001)
+        XCTAssertTrue(try store.save(snapshot))
+        XCTAssertFalse(try store.save(snapshot))
+    }
+
+    func testTheSamePostsOverMoreDaysAreSaved() throws {
+        try store.save(Fixtures.threePosts())
+        var longer = Fixtures.threePosts()
+        longer.coveredUntil = longer.coveredUntil.addingTimeInterval(86_400)
+        XCTAssertTrue(try store.save(longer))
+        XCTAssertEqual(store.load()?.coveredUntil, longer.coveredUntil)
     }
 
     func testAChangedPostIsSaved() throws {
@@ -49,7 +57,7 @@ final class TodayStoreTests: XCTestCase {
         try store.save(Fixtures.threePosts())
         let data = try Data(contentsOf: store.directory.appendingPathComponent("snapshot.json"))
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(Set(root.keys), ["version", "updatedAt", "entries"])
+        XCTAssertEqual(Set(root.keys), ["version", "coveredUntil", "entries"])
         let entry = try XCTUnwrap((root["entries"] as? [[String: Any]])?.first)
         XCTAssertTrue(Set(entry.keys).isSubset(of: ["postID", "channelID", "platform", "publishTime", "title", "outcome", "thumbnail"]))
     }

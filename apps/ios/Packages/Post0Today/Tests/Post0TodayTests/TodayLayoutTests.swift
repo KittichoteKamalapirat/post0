@@ -115,7 +115,7 @@ final class TodayLayoutTests: XCTestCase {
             Fixtures.entry("b", at("2026-12-19 08:00")),
         ])
         guard case let .rows(waiting) = plan(unconfirmed, "2026-12-18 12:00").dayList(.medium) else { return XCTFail() }
-        XCTAssertEqual(waiting.status, .progress(posted: 1, total: 2))
+        XCTAssertEqual(waiting.status, .none)
     }
 
     // MARK: Large
@@ -146,6 +146,11 @@ final class TodayLayoutTests: XCTestCase {
         guard case let .sections(today, _) = plan(snapshot, "2026-12-18 12:00").dayList(.large) else { return XCTFail() }
         XCTAssertEqual(today.status, .failed(1))
         XCTAssertEqual(today.rows.map(\.state), [.failed, .next])
+    }
+
+    func testLargeCountsNothingWhileAPostIsUnconfirmed() {
+        guard case let .sections(today, _) = plan(Fixtures.threePosts(confirmed: false), "2026-12-18 10:00").dayList(.large) else { return XCTFail() }
+        XCTAssertEqual(today.status, .none)
     }
 
     func testLargeIsEmptyOnlyWhenBothDaysAre() {

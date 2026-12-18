@@ -13,8 +13,8 @@ public struct TodayStore: Sendable {
     }
 
     /// The store in the shared app group container, or nil when the app group is not provisioned.
-    public static func appGroup(fileManager: FileManager = .default) -> TodayStore? {
-        fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
+    public static func appGroup() -> TodayStore? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)
             .map { TodayStore(directory: $0.appendingPathComponent("Today", isDirectory: true)) }
     }
 
@@ -33,12 +33,14 @@ public struct TodayStore: Sendable {
     /// Returns false, and leaves the file alone, when the posts are the same as what is already stored.
     @discardableResult
     public func save(_ snapshot: TodaySnapshot) throws -> Bool {
-        if load()?.entries == snapshot.entries { return false }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .millisecondsSince1970
         encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(snapshot).write(to: snapshotURL, options: .atomic)
+        // Compared as written: a date loses a fraction of a millisecond on its way through the file.
+        let data = try encoder.encode(snapshot)
+        if (try? Data(contentsOf: snapshotURL)) == data { return false }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: snapshotURL, options: .atomic)
         return true
     }
 

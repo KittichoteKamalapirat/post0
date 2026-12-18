@@ -211,7 +211,7 @@ final class WidgetRenderTests: XCTestCase {
                 ))
             }
         }
-        let snapshot = TodaySnapshot(updatedAt: now, entries: entries)
+        let snapshot = TodaySnapshot(coveredUntil: now.addingTimeInterval(30 * 86_400), entries: entries)
         return TodayEntry(date: now, plan: TodayPlan(snapshot: snapshot, at: now, calendar: calendar))
     }
 

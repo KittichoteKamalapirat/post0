@@ -26,7 +26,7 @@ enum TodayPreviewData {
             + post("noodles", time(0, 19), "Chilli egg noodles, up close", [.instagram, .tiktok, .youtube])
             + post("pesto", time(1, 8, 30), "Pesto pasta for tired evenings", [.instagram])
             + post("veg", time(1, 18), "One tray of roast vegetables", [.tiktok, .youtube])
-        return TodaySnapshot(updatedAt: now, entries: entries)
+        return TodaySnapshot(coveredUntil: now.addingTimeInterval(30 * 86_400), entries: entries)
     }
 }
 

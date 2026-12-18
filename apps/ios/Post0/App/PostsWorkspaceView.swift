@@ -1,5 +1,6 @@
 import AVFoundation
 import ImageIO
+import Post0Today
 import SwiftUI
 
 struct PostsWorkspaceView: View {
@@ -543,7 +544,7 @@ private struct PostStatusLabel: View {
     }
 }
 
-private struct PostDetails: View {
+struct PostDetails: View {
     let row: PublicationRow
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
@@ -1019,10 +1020,7 @@ private struct CalendarAgenda: View {
                 ForEach(posts.prefix(visible)) { post in
                     HStack(spacing: 2) {
                         PostThumbnail(row: post, compact: true)
-                        Text(post.publishTime, format: .verbatim(
-                            "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
-                            timeZone: calendar.timeZone, calendar: calendar
-                        ))
+                        Text(post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
                             .font(.system(size: 10, weight: .semibold).monospacedDigit())
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)

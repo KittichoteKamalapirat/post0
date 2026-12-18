@@ -55,8 +55,6 @@ extension Image {
     }
 }
 
-/// The failure colour on a light or dark widget. Post0Design.failure is tuned for the light app, so dark
-/// widgets use a lighter tone of the same red.
 /// A text size from the design that still follows Dynamic Type: the number is the size at the default text size.
 private struct ScaledFont: ViewModifier {
     @ScaledMetric private var size: CGFloat
@@ -90,6 +88,8 @@ struct WidgetFamilyReader<Content: View>: View {
     var body: some View { content(family) }
 }
 
+/// The failure colour on a light or dark widget. Post0Design.failure is tuned for the light app, so dark
+/// widgets use a lighter tone of the same red.
 struct FailureStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
         environment.colorScheme == .dark ? Post0Design.failureOnDark : Post0Design.failure
@@ -238,28 +238,39 @@ struct DayStatusView: View {
         switch status {
         case .none:
             EmptyView()
-        case let .progress(posted, total):
-            Text("\(posted) of \(total) posted").foregroundStyle(.secondary)
+        case .progress, .count:
+            Text(status.words).foregroundStyle(.secondary)
         case let .failed(count):
-            Text(compact ? "\(count) failed" : "\(count) failed today").fontWeight(.semibold).foregroundStyle(FailureStyle())
+            Text(compact ? String(localized: "\(count) failed") : status.words).fontWeight(.semibold).foregroundStyle(FailureStyle())
         case .done:
             HStack(spacing: 3) {
                 PublishedCheck(size: 12)
-                Text("Today’s done").fontWeight(.semibold).foregroundStyle(Post0Design.success)
+                Text(status.words).fontWeight(.semibold).foregroundStyle(Post0Design.success)
             }
-        case let .count(count):
-            Text("\(count) posts").foregroundStyle(.secondary)
         case let .more(count):
-            Text(compact ? "+\(count)" : "+\(count) more").foregroundStyle(.secondary)
+            Text(compact ? "+\(count)" : status.words).foregroundStyle(.secondary)
+        }
+    }
+}
+
+extension DayStatus {
+    var words: String {
+        switch self {
+        case .none: ""
+        case let .progress(posted, total): String(localized: "\(posted) of \(total) posted")
+        case let .failed(count): String(localized: "\(count) failed today")
+        case .done: String(localized: "Today’s done")
+        case let .count(count): String(localized: "\(count) posts")
+        case let .more(count): String(localized: "+\(count) more")
         }
     }
 }
 
 extension DayLabel {
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .today: "Today"
-        case .tomorrow: "Tomorrow"
+        case .today: String(localized: "Today")
+        case .tomorrow: String(localized: "Tomorrow")
         }
     }
 }
@@ -292,8 +303,8 @@ extension TodayPlan.Row {
         }
     }
 
-    func spokenSummary(calendar: Calendar) -> String {
-        let title = post.title.isEmpty ? String(localized: "Untitled post") : post.title
+    func spokenSummary(calendar: Calendar, hidesTitle: Bool) -> String {
+        let title = hidesTitle ? String(localized: "Post") : displayTitle
         let time = post.publishTime.formatted(TodayCalendar.timeFormat(in: calendar))
         let channels = post.platforms.map(\.displayName).formatted()
         return "\(title), \(time), \(channels), \(spokenState)"
@@ -328,8 +339,7 @@ struct PostRow: View {
         }
         // Concrete colours, not the hierarchical styles: inside a Link those would pick up the tint and turn blue.
         .foregroundStyle(isOver ? Color.secondary : Color.primary)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.spokenSummary(calendar: calendar))
+        .spoken(row, calendar: calendar)
     }
 }
 
@@ -396,5 +406,28 @@ struct OpenPost0View: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Speaks a drawn post as one sentence, with the day and its note when the widget shows them around it.
+/// On a locked phone the title is hidden on screen, so it is left out here too.
+private struct SpokenPost: ViewModifier {
+    @Environment(\.redactionReasons) private var redactionReasons
+    let row: TodayPlan.Row
+    let day: DayLabel?
+    let status: DayStatus
+    let calendar: Calendar
+
+    func body(content: Content) -> some View {
+        let summary = row.spokenSummary(calendar: calendar, hidesTitle: redactionReasons.contains(.privacy))
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([day?.title ?? "", summary, status.words].filter { !$0.isEmpty }.joined(separator: ", "))
+    }
+}
+
+extension View {
+    func spoken(_ row: TodayPlan.Row, day: DayLabel? = nil, status: DayStatus = .none, calendar: Calendar) -> some View {
+        modifier(SpokenPost(row: row, day: day, status: status, calendar: calendar))
     }
 }

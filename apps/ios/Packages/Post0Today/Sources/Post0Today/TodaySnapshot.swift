@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the app tells the widgets about scheduled posts.
-/// It holds what a Home Screen widget draws and nothing that could sign in: no tokens, cookies or account identifiers.
+/// It holds what a Home Screen widget draws and nothing that could sign in: no tokens, cookies or credentials.
 public struct TodaySnapshot: Codable, Equatable, Sendable {
     public static let currentVersion = 1
 
@@ -46,12 +46,13 @@ public struct TodaySnapshot: Codable, Equatable, Sendable {
     }
 
     public var version: Int
-    public var updatedAt: Date
+    /// The end of the calendar the app had loaded. After it the widgets know nothing, which is not the same as nothing scheduled.
+    public var coveredUntil: Date
     public var entries: [Entry]
 
-    public init(updatedAt: Date, entries: [Entry]) {
+    public init(coveredUntil: Date, entries: [Entry]) {
         version = Self.currentVersion
-        self.updatedAt = updatedAt
+        self.coveredUntil = coveredUntil
         self.entries = entries
     }
 }

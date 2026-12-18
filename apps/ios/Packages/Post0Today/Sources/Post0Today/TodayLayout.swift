@@ -80,9 +80,13 @@ public extension TodayPlan {
         return Array(rows[start..<min(rows.count, start + limit)])
     }
 
+    /// A post whose time passed may well be out, so a count that leaves it out would be wrong.
+    private var awaitsConfirmation: Bool { today.contains { $0.state == .unconfirmed } }
+
     /// The note beside the leading day's name.
     var status: DayStatus {
         if failedToday > 0 { return .failed(failedToday) }
+        if awaitsConfirmation { return .none }
         switch phase {
         case .today: return today.count > 1 ? .progress(posted: postedToday, total: today.count) : .none
         case .tomorrow, .emptyTomorrow:
@@ -107,8 +111,6 @@ public extension TodayPlan {
         }
         let detail: EmptyDay.Detail = if let first = tomorrow.first {
             .next(first.post.publishTime)
-        } else if failedToday > 0 {
-            .status(status)
         } else {
             .addPost
         }
@@ -120,12 +122,12 @@ public extension TodayPlan {
         if size == .large {
             if today.isEmpty && tomorrow.isEmpty { return .empty(empty) }
             let shownToday = Self.fit(today, limit: size.rowLimit)
-            let shownTomorrow = Array(tomorrow.prefix(shownToday.isEmpty ? 7 : 7 - shownToday.count))
+            let shownTomorrow = Array(tomorrow.prefix(7 - shownToday.count))
             let more = tomorrow.count - shownTomorrow.count
-            let todayStatus: DayStatus = if today.isEmpty {
-                .none
-            } else if failedToday > 0 {
+            let todayStatus: DayStatus = if failedToday > 0 {
                 .failed(failedToday)
+            } else if today.isEmpty || awaitsConfirmation {
+                .none
             } else {
                 .progress(posted: postedToday, total: today.count)
             }

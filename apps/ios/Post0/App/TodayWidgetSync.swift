@@ -11,9 +11,7 @@ import WidgetKit
 /// widget until the app next loads the calendar.
 @MainActor
 final class TodayWidgetSync {
-    /// Today and the three days after it, so a widget can move through midnight twice without the app running.
-    static let snapshotDays = 4
-    /// Pictures fetched in one update, nearest posts first. Each is a downscaled JPEG, so the folder stays small.
+    /// Only the nearest posts get a picture. Each is a downscaled JPEG, so the folder stays small.
     private static let thumbnailLimit = 24
     private static let thumbnailPixels = 480
 
@@ -27,11 +25,7 @@ final class TodayWidgetSync {
     }
 
     func historyDidChange(_ state: PublicationHistoryState) {
-        switch state {
-        case .idle: clear()
-        case let .loaded(snapshot): update(snapshot, alwaysReload: false)
-        case .loading, .failed: break
-        }
+        if case let .loaded(snapshot) = state { update(snapshot, alwaysReload: false) }
     }
 
     /// Writes what the app last knew and asks the widgets to redraw, so they start from the app's last state.
@@ -39,7 +33,8 @@ final class TodayWidgetSync {
         if case let .loaded(snapshot) = state { update(snapshot, alwaysReload: true) }
     }
 
-    /// Signing out, switching workspace and deleting the account all end here: the widgets forget everything.
+    /// Signing out, an expired session, switching workspace and deleting the account all end here: the widgets
+    /// forget everything.
     func clear() {
         task?.cancel()
         task = nil
@@ -56,18 +51,19 @@ final class TodayWidgetSync {
         task?.cancel()
         let now = Date()
         let rows = Self.rows(in: history, now: now, calendar: TodayCalendar.display(from: .autoupdatingCurrent))
+        let coveredUntil = history.window.end
+        // The posts go out before any picture is fetched: iOS can suspend the app during a download.
+        if Self.write(rows, coveredUntil: coveredUntil, store: store) || alwaysReload { reload() }
+        let missing = Self.missingThumbnails(for: rows, in: store)
+        guard !missing.isEmpty else { return }
         task = Task { [reload] in
-            var changed = Self.write(rows, now: now, store: store)
-            let missing = Self.missingThumbnails(for: rows, in: store)
-            if !missing.isEmpty {
-                for url in missing {
-                    guard !Task.isCancelled else { return }
-                    await Self.fetchThumbnail(url, into: store)
-                }
-                changed = Self.write(rows, now: now, store: store) || changed
+            for url in missing {
+                let picture = await Self.fetchThumbnail(url)
+                // Signing out cancels this and empties the folder, so nothing may be written after it.
+                guard !Task.isCancelled else { return }
+                if let picture { try? store.writeThumbnail(picture, named: TodayStore.thumbnailName(for: url)) }
             }
-            guard !Task.isCancelled else { return }
-            if changed || alwaysReload { reload() }
+            if Self.write(rows, coveredUntil: coveredUntil, store: store) { reload() }
         }
     }
 
@@ -75,8 +71,7 @@ final class TodayWidgetSync {
 
     static func rows(in history: PublicationSnapshot, now: Date, calendar: Calendar) -> [PublicationRow] {
         let start = calendar.startOfDay(for: now)
-        guard let end = calendar.date(byAdding: .day, value: snapshotDays, to: start) else { return [] }
-        return history.rows.filter { start <= $0.publishTime && $0.publishTime < end }
+        return history.rows.filter { start <= $0.publishTime }
             .sorted { ($0.publishTime, $0.id.rawValue) < ($1.publishTime, $1.id.rawValue) }
     }
 
@@ -118,12 +113,12 @@ final class TodayWidgetSync {
 
     // MARK: Files
 
-    private static func write(_ rows: [PublicationRow], now: Date, store: TodayStore) -> Bool {
+    private static func write(_ rows: [PublicationRow], coveredUntil: Date, store: TodayStore) -> Bool {
         let entries = entries(from: rows) { url in
             let name = TodayStore.thumbnailName(for: url)
             return store.hasThumbnail(named: name) ? name : nil
         }
-        let changed = (try? store.save(TodaySnapshot(updatedAt: now, entries: entries))) ?? false
+        let changed = (try? store.save(TodaySnapshot(coveredUntil: coveredUntil, entries: entries))) ?? false
         store.removeThumbnails(except: Set(entries.compactMap(\.thumbnail)))
         return changed
     }
@@ -131,14 +126,12 @@ final class TodayWidgetSync {
     private static func missingThumbnails(for rows: [PublicationRow], in store: TodayStore) -> [URL] {
         var seen = Set<URL>()
         return rows.compactMap(\.previewURL)
-            .filter { seen.insert($0).inserted && !store.hasThumbnail(named: TodayStore.thumbnailName(for: $0)) }
+            .filter { seen.insert($0).inserted }
             .prefix(thumbnailLimit)
-            .map { $0 }
+            .filter { !store.hasThumbnail(named: TodayStore.thumbnailName(for: $0)) }
     }
 
-    nonisolated private static func fetchThumbnail(_ url: URL, into store: TodayStore) async {
-        guard let image = await PostThumbnail.load(url, maxSize: thumbnailPixels),
-              let data = image.jpegData(compressionQuality: 0.7) else { return }
-        try? store.writeThumbnail(data, named: TodayStore.thumbnailName(for: url))
+    nonisolated private static func fetchThumbnail(_ url: URL) async -> Data? {
+        await PostThumbnail.load(url, maxSize: thumbnailPixels)?.jpegData(compressionQuality: 0.7)
     }
 }

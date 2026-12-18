@@ -8,7 +8,7 @@ import Foundation
 /// the header until midnight because it is still one of today's posts.
 public struct TodayPlan: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
-        /// No snapshot: signed out, or the app has not written one yet.
+        /// No snapshot: signed out, not written yet, or older than the days it covers.
         case signedOut
         /// A post is still to come today.
         case today
@@ -53,7 +53,7 @@ public struct TodayPlan: Equatable, Sendable {
     public var lead: Row? {
         switch phase {
         case .today: today.first(where: { $0.state == .next })
-        case .tomorrow: tomorrow.first
+        case .tomorrow: tomorrow.first(where: { $0.state == .next })
         case .signedOut, .emptyToday, .emptyTomorrow: nil
         }
     }
@@ -64,11 +64,11 @@ public struct TodayPlan: Equatable, Sendable {
     public init(snapshot: TodaySnapshot?, at now: Date, calendar: Calendar) {
         self.calendar = calendar
         let startOfToday = calendar.startOfDay(for: now)
-        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday.addingTimeInterval(86_400)
-        let startAfter = calendar.date(byAdding: .day, value: 2, to: startOfToday) ?? startOfTomorrow.addingTimeInterval(86_400)
+        let startOfTomorrow = Self.startOfDay(1, after: startOfToday, calendar: calendar)
+        let startAfter = Self.startOfDay(2, after: startOfToday, calendar: calendar)
         self.startOfToday = startOfToday
         self.startOfTomorrow = startOfTomorrow
-        guard let snapshot, snapshot.version == TodaySnapshot.currentVersion else {
+        guard let snapshot, now < snapshot.coveredUntil else {
             phase = .signedOut
             today = []
             tomorrow = []
@@ -85,10 +85,8 @@ public struct TodayPlan: Equatable, Sendable {
             phase = .today
         } else if todayRows.isEmpty, now < evening {
             phase = .emptyToday
-        } else if let first = tomorrowRows.indices.first {
-            if tomorrowRows[first].state == .upcoming {
-                tomorrowRows[first] = Row(post: tomorrowRows[first].post, state: .next)
-            }
+        } else if let next = tomorrowRows.firstIndex(where: { $0.state == .upcoming }) {
+            tomorrowRows[next] = Row(post: tomorrowRows[next].post, state: .next)
             phase = .tomorrow
         } else {
             phase = .emptyTomorrow
@@ -105,6 +103,12 @@ public struct TodayPlan: Equatable, Sendable {
         }
     }
 
+    /// Some time zones skip midnight when the clocks change, so a day is added and then its real start is taken.
+    private static func startOfDay(_ days: Int, after start: Date, calendar: Calendar) -> Date {
+        calendar.startOfDay(for: calendar.date(byAdding: .day, value: days, to: start)
+            ?? start.addingTimeInterval(TimeInterval(days * 86_400)))
+    }
+
     private static func evening(on startOfDay: Date, calendar: Calendar) -> Date {
         calendar.date(bySettingHour: eveningHour, minute: 0, second: 0, of: startOfDay)
             ?? startOfDay.addingTimeInterval(TimeInterval(eveningHour * 3600))
@@ -114,8 +118,8 @@ public struct TodayPlan: Equatable, Sendable {
     /// every post time, both evenings and both midnights. A timeline holds one entry for each.
     public static func changeDates(snapshot: TodaySnapshot?, after now: Date, calendar: Calendar) -> [Date] {
         let startOfToday = calendar.startOfDay(for: now)
-        guard let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday),
-              let startAfter = calendar.date(byAdding: .day, value: 2, to: startOfToday) else { return [] }
+        let startOfTomorrow = startOfDay(1, after: startOfToday, calendar: calendar)
+        let startAfter = startOfDay(2, after: startOfToday, calendar: calendar)
         var moments: Set<Date> = [
             startOfTomorrow, startAfter,
             evening(on: startOfToday, calendar: calendar), evening(on: startOfTomorrow, calendar: calendar),

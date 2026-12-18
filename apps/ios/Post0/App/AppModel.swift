@@ -365,7 +365,10 @@ final class AppModel: ObservableObject {
         async let cleanup = try? videos.cleanupAbandoned(keeping: [])
         let hasSession = await session.hasSavedSession()
         _ = await cleanup
-        guard hasSession, session.state == .signedOut else { return }
+        guard hasSession, session.state == .signedOut else {
+            if !hasSession { widgets?.clear() }
+            return
+        }
         do {
             try await session.restore()
             try await refreshAccounts()
@@ -435,7 +438,13 @@ final class AppModel: ObservableObject {
         todayLink = nil
     }
 
+    /// The session ended without a sign-out here: revoked, or the account was deleted somewhere else.
+    func sessionDidExpire() {
+        widgets?.clear()
+    }
+
     func appDidEnterBackground() {
+        guard session.state != .expired else { return }
         widgets?.appDidEnterBackground(history)
     }
 
@@ -556,6 +565,7 @@ final class AppModel: ObservableObject {
         resetDraftSession()
         accounts = []
         history = .idle
+        widgets?.clear()
         todayLink = nil
         composer = nil
     }
@@ -905,6 +915,8 @@ final class AppModel: ObservableObject {
             guard requestedGeneration == sessionGeneration else { throw CancellationError() }
         }
         if sessionScope != refreshedScope {
+            // The first load after launch keeps what the widgets have until the new posts replace it.
+            if sessionScope != nil { widgets?.clear() }
             groupSnapshot = nil
             channelFilter = nil
             groupLoadFailed = false

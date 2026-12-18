@@ -94,8 +94,7 @@ private struct SmallSingleDay: View {
                     .privacySensitive()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(section.day == .today ? "Today" : "Tomorrow"), \(row.spokenSummary(calendar: calendar))")
+            .spoken(row, day: section.day, status: section.status, calendar: calendar)
         }
     }
 }
@@ -128,8 +127,7 @@ private struct SmallDayRows: View {
                                 .privacySensitive()
                         }
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(row.spokenSummary(calendar: calendar))
+                    .spoken(row, calendar: calendar)
                 }
             }
             Spacer(minLength: 0)
