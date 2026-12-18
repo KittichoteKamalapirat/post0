@@ -59,10 +59,10 @@ final class InspirationLibrary {
     /// Gives the share extension this workspace's channels to offer, then sends the saves it kept while
     /// offline. Call it only once the channels are known: a save is sent with its channels dropped if they
     /// no longer exist.
-    func syncWithShareExtension(scope: String, channels: [ChannelSummary]) async {
+    func syncWithShareExtension(scope: String, channels: [ChannelSummary], while isCurrent: () -> Bool) async {
         try? snapshots?.save(ChannelSnapshot(scope: scope, channels: channels))
         guard let outbox else { return }
-        let sent = await outbox.send(scope: scope, knownChannelIDs: Set(channels.map(\.id)), using: client)
+        let sent = await outbox.send(scope: scope, knownChannelIDs: Set(channels.map(\.id)), using: client, while: isCurrent)
         if sent > 0 { await reload() }
     }
 

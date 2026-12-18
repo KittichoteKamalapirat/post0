@@ -192,7 +192,7 @@ final class InspirationLibraryTests: XCTestCase {
         let library = InspirationLibrary(client: ScriptedTransport.client(transport), outbox: outbox, snapshots: snapshots)
         let channel = ChannelSummary(id: "c1", name: "Kodoku", provider: .youtube, pictureURL: nil)
 
-        await library.syncWithShareExtension(scope: "m|w1", channels: [channel])
+        await library.syncWithShareExtension(scope: "m|w1", channels: [channel], while: { true })
 
         XCTAssertEqual(snapshots.load(scope: "m|w1"), [channel])
         XCTAssertEqual(outbox.items(scope: "m|w1"), [])
@@ -208,7 +208,7 @@ final class InspirationLibraryTests: XCTestCase {
         let library = InspirationLibrary(client: ScriptedTransport.client(transport),
                                          outbox: InspirationOutbox(directory: directory.appendingPathComponent("Outbox")),
                                          snapshots: ChannelSnapshotStore(file: directory.appendingPathComponent("channels.json")))
-        await library.syncWithShareExtension(scope: "m|w1", channels: [])
+        await library.syncWithShareExtension(scope: "m|w1", channels: [], while: { true })
         XCTAssertTrue(transport.requests.isEmpty)
     }
 

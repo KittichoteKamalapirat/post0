@@ -148,7 +148,8 @@ final class AppModel: ObservableObject {
     private let pendingPublications = PendingPublicationStore()
     private var sessionGeneration = 0
     private var sessionScope: String?
-    /// The workspace `accounts` was last loaded for. The share extension is only told about channels once they are known.
+    /// The workspace `accounts` was last loaded for, and nil while the workspace is changing. The share extension is only
+    /// told about channels, and its waiting saves only sent, while this is the workspace on screen.
     private var channelsScope: String?
     /// Set when the share extension sends the person here to see what they saved.
     @Published var opensInspiration = false
@@ -750,7 +751,15 @@ final class AppModel: ObservableObject {
         draftRefresh?.cancel()
         await draftRefresh?.value
         try ensureCurrentSession(generation, ownerScope: scope)
-        let active = try await session.changeWorkspace(change, scope: scope)
+        let knownChannels = channelsScope
+        channelsScope = nil
+        let active: String
+        do {
+            active = try await session.changeWorkspace(change, scope: scope)
+        } catch {
+            if generation == sessionGeneration { channelsScope = knownChannels }
+            throw error
+        }
         try ensureCurrentSession(generation, ownerScope: scope)
         let expected = "\(member.memberID)|\(active)"
         do {
@@ -782,6 +791,8 @@ final class AppModel: ObservableObject {
         defer { isLoading = false }
         let expected = "\(user)|\(id)"
         guard let previous = scope.split(separator: "|").last else { throw SessionError.staleSession }
+        let knownChannels = channelsScope
+        channelsScope = nil
         do {
             try await session.selectWorkspace(id)
             try await refreshAccounts(expectedScope: expected)
@@ -791,6 +802,7 @@ final class AppModel: ObservableObject {
                 do {
                     try await session.selectWorkspace(String(previous))
                     guard try await publishing.identityScope() == scope else { throw SessionError.staleSession }
+                    channelsScope = knownChannels
                 } catch {
                     if generation == sessionGeneration { await session.expireWorkspaceSession() }
                 }
@@ -970,7 +982,9 @@ final class AppModel: ObservableObject {
 
     func syncInspirationWithShareExtension() async {
         guard !isFixture, let scope = sessionScope, channelsScope == scope else { return }
-        await inspiration.syncWithShareExtension(scope: scope, channels: accounts.map(\.summary))
+        await inspiration.syncWithShareExtension(scope: scope, channels: accounts.map(\.summary)) {
+            channelsScope == scope
+        }
     }
 
     // A merge can finish on the web, on another phone, or while this app is closing.

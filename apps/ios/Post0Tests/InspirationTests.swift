@@ -322,7 +322,7 @@ final class InspirationOutboxTests: XCTestCase {
     func testSentItemsLeaveTheOutbox() async throws {
         try outbox.add(item(note: "why"))
         let transport = ScriptedTransport(.json(InspirationClientTests.saved(created: true)))
-        let sent = await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport))
+        let sent = await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
         XCTAssertEqual(sent, 1)
         XCTAssertEqual(outbox.items(scope: "m|w1"), [])
         XCTAssertEqual(try InspirationClientTests.body(transport.requests[0])["note"] as? String, "why")
@@ -333,9 +333,20 @@ final class InspirationOutboxTests: XCTestCase {
         try outbox.add(mine)
         try outbox.add(theirs)
         let transport = ScriptedTransport(.json(InspirationClientTests.saved(created: true)))
-        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport))
+        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
         XCTAssertEqual(transport.requests.count, 1)
         XCTAssertEqual(outbox.items(scope: "m|w2"), [theirs])
+    }
+
+    func testAWorkspaceSwitchStopsTheRunAndKeepsTheRest() async throws {
+        let first = item(at: 1), second = item(at: 2)
+        try outbox.add(first)
+        try outbox.add(second)
+        let transport = ScriptedTransport(.json(InspirationClientTests.saved(created: true)))
+        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport),
+                          while: { transport.requests.isEmpty })
+        XCTAssertEqual(transport.requests.count, 1)
+        XCTAssertEqual(outbox.items(scope: "m|w1"), [second])
     }
 
     func testAFailedSendKeepsTheItemAndStopsTheRun() async throws {
@@ -343,7 +354,7 @@ final class InspirationOutboxTests: XCTestCase {
         try outbox.add(first)
         try outbox.add(second)
         let transport = ScriptedTransport(.failure(URLError(.notConnectedToInternet)))
-        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport))
+        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
         XCTAssertEqual(outbox.items(scope: "m|w1"), [first, second])
         XCTAssertEqual(transport.requests.count, 1)
     }
@@ -357,14 +368,14 @@ final class InspirationOutboxTests: XCTestCase {
             calls += 1
             return calls == 1 ? .status(400, #"{"message":"no"}"#) : .json(InspirationClientTests.saved(created: true))
         }
-        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport))
+        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
         XCTAssertEqual(outbox.items(scope: "m|w1"), [refused])
     }
 
     func testASignedOutSessionKeepsEveryItem() async throws {
         try outbox.add(item(at: 1))
         let transport = ScriptedTransport(.status(401, ""))
-        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport))
+        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
         XCTAssertEqual(outbox.items(scope: "m|w1").count, 1)
     }
 
@@ -372,7 +383,7 @@ final class InspirationOutboxTests: XCTestCase {
         try outbox.add(item(at: 1))
         try outbox.add(item(at: 2))
         let transport = ScriptedTransport(.json(InspirationClientTests.saved(created: false)))
-        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport))
+        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
         XCTAssertEqual(outbox.items(scope: "m|w1"), [])
         XCTAssertEqual(transport.requests.map(\.httpMethod), ["POST", "POST"])
     }
@@ -382,7 +393,7 @@ final class InspirationOutboxTests: XCTestCase {
         let transport = ScriptedTransport { request in
             request.httpMethod == "PUT" ? .json(InspirationClientTests.saved(created: true, wrapped: false)) : .json(InspirationClientTests.saved(created: false))
         }
-        await outbox.send(scope: "m|w1", knownChannelIDs: ["c1", "c2"], using: ScriptedTransport.client(transport))
+        await outbox.send(scope: "m|w1", knownChannelIDs: ["c1", "c2"], using: ScriptedTransport.client(transport), while: { true })
         XCTAssertEqual(transport.requests.map(\.httpMethod), ["POST", "PUT"])
         XCTAssertEqual(try InspirationClientTests.body(transport.requests[1])["channelIds"] as? [String], ["c1"])
         XCTAssertEqual(outbox.items(scope: "m|w1"), [])

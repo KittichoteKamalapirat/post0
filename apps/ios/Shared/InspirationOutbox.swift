@@ -54,12 +54,14 @@ struct InspirationOutbox: Sendable {
 
     /// Sends the waiting saves of this member and workspace, oldest first, and returns how many the server
     /// took. An item leaves the outbox only once the server has it, so a failure keeps it for the next time.
-    /// The first connection or sign-in failure stops the run, since the rest would fail the same way.
+    /// The first connection or sign-in failure stops the run, since the rest would fail the same way. So does
+    /// `isCurrent` turning false: after a workspace switch the rest would land in the wrong workspace.
     @MainActor
     @discardableResult
-    func send(scope: String, knownChannelIDs: Set<String>, using client: InspirationClient) async -> Int {
+    func send(scope: String, knownChannelIDs: Set<String>, using client: InspirationClient,
+              while isCurrent: () -> Bool) async -> Int {
         var sent = 0
-        for item in items(scope: scope) {
+        for item in items(scope: scope) where isCurrent() {
             do {
                 try await client.save(item.url, note: item.note, channelIDs: item.channelIDs(within: knownChannelIDs))
                 remove(item)
