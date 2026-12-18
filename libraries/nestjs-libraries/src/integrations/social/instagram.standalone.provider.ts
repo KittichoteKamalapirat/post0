@@ -1,5 +1,6 @@
 import {
   AuthTokenDetails,
+  LinkInformation,
   PostDetails,
   PostResponse,
   SocialProvider,
@@ -15,8 +16,69 @@ import { InstagramProvider } from '@post0/nestjs-libraries/integrations/social/i
 import { META_GRAPH_API_VERSION } from '@post0/nestjs-libraries/integrations/social/facebook.provider';
 import { Integration } from '@prisma/client';
 import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
+import {
+  asText,
+  coverOn,
+  followRedirects,
+  isPlainWebUrl,
+  linkLookupSignal,
+  readMetaTags,
+  readPublicUrl,
+} from '@post0/nestjs-libraries/integrations/social/public-link';
 
 const instagramProvider = new InstagramProvider();
+
+const INSTAGRAM_HOSTS = ['instagram.com', 'www.instagram.com'];
+const INSTAGRAM_IMAGE_HOSTS = ['cdninstagram.com', 'fbcdn.net'];
+const INSTAGRAM_POST_KINDS = ['reel', 'reels', 'p', 'tv'];
+const INSTAGRAM_PAGE_BYTES = 256 * 1024;
+
+// What an Instagram link points to: a reel or post, optionally behind the
+// username, or a share link that has to be followed to find out
+const instagramLink = (
+  url: URL
+): { url: string; share: boolean } | undefined => {
+  if (!isPlainWebUrl(url) || !INSTAGRAM_HOSTS.includes(url.hostname)) {
+    return undefined;
+  }
+
+  const path = url.pathname.split('/').filter(Boolean);
+  const code = /^[A-Za-z0-9_-]{4,40}$/;
+  if (path[0] === 'share') {
+    const [, kind, id] = path.length === 3 ? path : [path[0], '', path[1]];
+    return path.length >= 2 &&
+      path.length <= 3 &&
+      (!kind || INSTAGRAM_POST_KINDS.includes(kind)) &&
+      code.test(id)
+      ? {
+          url: `https://www.instagram.com/share/${
+            kind ? `${kind}/` : ''
+          }${id}/`,
+          share: true,
+        }
+      : undefined;
+  }
+
+  const [kind, id] =
+    path.length === 3 && /^[A-Za-z0-9._]{1,30}$/.test(path[0])
+      ? path.slice(1)
+      : path.length === 2
+      ? path
+      : [];
+  return INSTAGRAM_POST_KINDS.includes(kind) && code.test(id)
+    ? {
+        url: `https://www.instagram.com/${
+          kind === 'reels' ? 'reel' : kind
+        }/${id}/`,
+        share: false,
+      }
+    : undefined;
+};
+
+// "Name on Instagram: "caption"", what a public post answers as its title.
+// The login page has no such title, so it never counts as a post.
+const instagramTitle = (value: string | undefined) =>
+  value?.trim().match(/^(.+?) on Instagram(?:: "([\s\S]*)")?$/);
 
 @Rules(
   "Instagram should have at least one attachment, if it's a story, it can have only one picture"
@@ -119,6 +181,53 @@ export class InstagramStandaloneProvider
       name: name || username,
       picture: profile_picture_url || '',
       username,
+    };
+  }
+
+  async linkInformation(url: URL): Promise<LinkInformation | undefined> {
+    const link = instagramLink(url);
+    if (!link) {
+      return undefined;
+    }
+
+    const signal = linkLookupSignal();
+    let post = link;
+    if (link.share) {
+      const target = await followRedirects(
+        new URL(link.url),
+        (next) => !!instagramLink(next),
+        signal
+      );
+      const resolved = target && instagramLink(target);
+      // a share link that does not lead to a post is kept as it is, which is
+      // also what happens when Instagram asks to log in first
+      if (!resolved || resolved.share) {
+        return { url: link.url };
+      }
+      post = resolved;
+    }
+
+    // Instagram has no public API for a link. The page of a public post names
+    // itself in its Open Graph tags, the same way a chat app shows a preview.
+    const page = await readPublicUrl(post.url, {
+      signal,
+      maxBytes: INSTAGRAM_PAGE_BYTES,
+      accept: 'text/html',
+    });
+    const tags =
+      page?.status === 200
+        ? readMetaTags(page.body.toString('utf8'))
+        : undefined;
+    const title = instagramTitle(tags?.get('og:title'));
+    if (!tags || !title) {
+      return { url: post.url };
+    }
+
+    return {
+      url: post.url,
+      title: asText(title[2]),
+      author: asText(title[1]),
+      cover: coverOn(tags.get('og:image'), INSTAGRAM_IMAGE_HOSTS, true),
     };
   }
 

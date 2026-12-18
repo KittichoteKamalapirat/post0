@@ -193,6 +193,13 @@ export type FetchPageInformationResult = {
   username: string;
 };
 
+export type LinkInformation = {
+  url: string;
+  title?: string;
+  author?: string;
+  cover?: { url: string; expires: boolean };
+};
+
 export interface SocialProvider
   extends IAuthenticator,
     ISocialMediaIntegration {
@@ -268,6 +275,13 @@ export interface SocialProvider
     accessToken: string,
     internalId: string
   ): Promise<{ name: string; picture: string; username?: string }>;
+  // What a public video link on this platform points to, used to save links
+  // as inspiration. Answers undefined when the link is not a video or post of
+  // this platform. Otherwise it returns the canonical link (tracking removed)
+  // plus whatever the platform shows publicly without a login: a lookup that
+  // finds nothing still returns the canonical link. The cover says whether its
+  // address expires, so the caller copies it instead of keeping the address.
+  linkInformation?(url: URL): Promise<LinkInformation | undefined>;
   readPublishedPost?(
     accessToken: string,
     postId: string

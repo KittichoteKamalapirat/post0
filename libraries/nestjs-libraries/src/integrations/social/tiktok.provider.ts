@@ -1,6 +1,7 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  LinkInformation,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -28,6 +29,63 @@ import { Integration } from '@prisma/client';
 import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
 import type { PublicPostFailureCode } from '@post0/nestjs-libraries/integrations/public.post.failure';
 import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
+import {
+  asText,
+  coverOn,
+  followRedirects,
+  isPlainWebUrl,
+  linkLookupSignal,
+  readPublicJson,
+} from '@post0/nestjs-libraries/integrations/social/public-link';
+
+const TIKTOK_HOSTS = ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com'];
+const TIKTOK_SHORT_HOSTS = ['vm.tiktok.com', 'vt.tiktok.com'];
+const TIKTOK_IMAGE_HOSTS = [
+  'tiktokcdn.com',
+  'tiktokcdn-us.com',
+  'tiktokcdn-eu.com',
+];
+
+// What a TikTok link points to: a video or photo post, or a short link that
+// has to be followed to find out
+const tiktokLink = (
+  url: URL
+): { url: string; short: boolean; author?: string } | undefined => {
+  if (!isPlainWebUrl(url)) {
+    return undefined;
+  }
+
+  const path = url.pathname.split('/').filter(Boolean);
+  const shortCode = /^[A-Za-z0-9]{4,30}$/;
+  if (TIKTOK_SHORT_HOSTS.includes(url.hostname)) {
+    return path.length === 1 && shortCode.test(path[0])
+      ? { url: `https://${url.hostname}/${path[0]}/`, short: true }
+      : undefined;
+  }
+  if (!TIKTOK_HOSTS.includes(url.hostname)) {
+    return undefined;
+  }
+
+  if (path.length === 2 && path[0] === 't' && shortCode.test(path[1])) {
+    return { url: `https://www.tiktok.com/t/${path[1]}/`, short: true };
+  }
+
+  const [handle, kind, id] = path;
+  if (
+    path.length === 3 &&
+    /^@[A-Za-z0-9._]{1,64}$/.test(handle) &&
+    (kind === 'video' || kind === 'photo') &&
+    /^\d{6,25}$/.test(id)
+  ) {
+    return {
+      url: `https://www.tiktok.com/${handle}/${kind}/${id}`,
+      short: false,
+      author: handle,
+    };
+  }
+
+  return undefined;
+};
 
 // creator_info error codes that mean "the creator can't post right now".
 const TIKTOK_CANNOT_POST_NOW_CODES = [
@@ -368,6 +426,43 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     );
 
     return { name, picture: avatarUrl || '', username };
+  }
+
+  async linkInformation(url: URL): Promise<LinkInformation | undefined> {
+    const link = tiktokLink(url);
+    if (!link) {
+      return undefined;
+    }
+
+    const signal = linkLookupSignal();
+    let post = link;
+    if (link.short) {
+      const target = await followRedirects(
+        new URL(link.url),
+        (next) => !!tiktokLink(next),
+        signal
+      );
+      const resolved = target && tiktokLink(target);
+      // a short link that does not lead to a post on TikTok is kept as it is
+      if (!resolved || resolved.short) {
+        return { url: link.url };
+      }
+      post = resolved;
+    }
+
+    // oEmbed is public and needs no API key. It may answer without a title or
+    // a cover, the author then comes from the @handle in the link.
+    const oembed = await readPublicJson(
+      `https://www.tiktok.com/oembed?${new URLSearchParams({ url: post.url })}`,
+      signal
+    );
+
+    return {
+      url: post.url,
+      title: asText(oembed?.title),
+      author: asText(oembed?.author_name) ?? post.author,
+      cover: coverOn(oembed?.thumbnail_url, TIKTOK_IMAGE_HOSTS, true),
+    };
   }
 
   async generateAuthUrl() {
