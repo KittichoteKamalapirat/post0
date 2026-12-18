@@ -186,9 +186,11 @@ const Me: FC = () => {
   );
 };
 
+// min-w-fit: the tabs share the width equally until a label needs more, so
+// the longest ("Inspiration") keeps its whole name on a 320px phone.
 const tabClassName = (active: boolean) =>
   clsx(
-    'flex-1 min-w-0 h-[52px] flex flex-col items-center justify-center gap-[3px] text-[10.5px] leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-post0-ink',
+    'flex-1 min-w-fit h-[52px] flex flex-col items-center justify-center gap-[3px] text-[10.5px] leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-post0-ink',
     '[&_svg]:w-[22px] [&_svg]:h-[22px]',
     active ? 'text-post0-ink font-[600]' : 'text-post0-muted'
   );
