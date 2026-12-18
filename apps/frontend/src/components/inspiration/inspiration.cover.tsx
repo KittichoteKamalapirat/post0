@@ -2,6 +2,7 @@
 
 import { FC, useState } from 'react';
 import clsx from 'clsx';
+import { ImageOff } from 'lucide-react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   Inspiration,
@@ -36,14 +37,13 @@ const CoverImage: FC<{ src: string; onFail: () => void }> = ({
 );
 
 // The picture of a saved video, filling its parent. With no cover, or one
-// that does not load, it shows the title on the plain tile, so a video the
-// page told us little about still looks like a choice rather than a gap.
+// that does not load, it shows a quiet tile instead. The title is already next
+// to the cover, so the tile does not repeat it.
 export const Cover: FC<{
   item: Inspiration;
   className?: string;
 }> = ({ item, className }) => {
   const t = useT();
-  const name = useVideoName()(item);
   const cover = webUrl(item.cover);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -57,11 +57,9 @@ export const Cover: FC<{
       {cover && failed !== cover ? (
         <CoverImage src={cover} onFail={() => setFailed(cover)} />
       ) : (
-        <div className="absolute inset-0 p-[14px] flex flex-col justify-end gap-[4px] text-start">
-          <span className="text-[16px] leading-[1.25] font-[700] tracking-[-0.01em] text-post0-ink line-clamp-4 [overflow-wrap:anywhere]">
-            {name}
-          </span>
-          <span className="text-[13px] leading-[1.3] text-post0-muted">
+        <div className="absolute inset-0 p-[14px] flex flex-col items-center justify-center gap-[8px] text-post0-muted">
+          <ImageOff size={22} aria-hidden />
+          <span className="text-[13px] leading-[1.3] text-center">
             {t('inspiration_no_preview', 'No preview available')}
           </span>
         </div>

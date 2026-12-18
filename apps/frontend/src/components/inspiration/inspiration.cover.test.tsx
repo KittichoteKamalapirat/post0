@@ -24,14 +24,14 @@ const item = (extra: Partial<Inspiration>): Inspiration => ({
 
 afterEach(cleanup);
 
-it('shows the platform name on the plain tile when there is no cover or title', () => {
-  render(<Cover item={item({})} />);
+it('shows a plain tile that does not repeat the title when there is no cover', () => {
+  render(<Cover item={item({ title: 'Pasta' })} />);
 
-  expect(screen.getByText('Instagram video')).toBeTruthy();
   expect(screen.getByText('No preview available')).toBeTruthy();
+  expect(screen.queryByText('Pasta')).toBeNull();
 });
 
-it('falls back to the same tile, with the title, when the cover does not load', () => {
+it('falls back to the same tile when the cover does not load', () => {
   const { container } = render(
     <Cover item={item({ title: 'Pasta', cover: 'https://cdn.example.com/a.jpg' })} />
   );
@@ -39,7 +39,7 @@ it('falls back to the same tile, with the title, when the cover does not load', 
 
   fireEvent.error(container.querySelector('img')!);
 
-  expect(screen.getByText('Pasta')).toBeTruthy();
+  expect(container.querySelector('img')).toBeNull();
   expect(screen.getByText('No preview available')).toBeTruthy();
 });
 
