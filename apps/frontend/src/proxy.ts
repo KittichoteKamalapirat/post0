@@ -19,8 +19,24 @@ const isIndexableHost = () =>
   !!process.env.FRONTEND_URL &&
   new URL(process.env.FRONTEND_URL).host === new URL(POST0_SITE.url).host;
 
+// Deployments other than production (dev.post0.ai, local) show the logo with
+// a red DEV pill, so it is obvious which environment is open. Same image, so
+// this is decided per request instead of at build time.
+const devLogos: Record<string, string> = {
+  '/logo.svg': '/dev/logo.svg',
+  '/post0/logo.svg': '/dev/logo.svg',
+  '/logo-white.svg': '/dev/logo-white.svg',
+  '/favicon.png': '/dev/favicon.png',
+  '/favicon.ico': '/dev/favicon.ico',
+};
+
 export async function proxy(request: NextRequest) {
   const nextUrl = request.nextUrl;
+  if (devLogos[nextUrl.pathname]) {
+    return process.env.FRONTEND_URL && !isIndexableHost()
+      ? NextResponse.rewrite(new URL(devLogos[nextUrl.pathname], nextUrl.href))
+      : NextResponse.next();
+  }
   const authCookie =
     request.cookies.get('auth') ||
     request.headers.get('auth') ||
@@ -229,5 +245,12 @@ export async function proxy(request: NextRequest) {
 
 // See "Matching Paths" below to learn more
 export const config = {
-  matcher: '/((?!api/|_next/|_static/|_vercel|[\\w-]+\\.\\w+).*)',
+  matcher: [
+    '/((?!api/|_next/|_static/|_vercel|[\\w-]+\\.\\w+).*)',
+    '/logo.svg',
+    '/post0/logo.svg',
+    '/logo-white.svg',
+    '/favicon.png',
+    '/favicon.ico',
+  ],
 };
