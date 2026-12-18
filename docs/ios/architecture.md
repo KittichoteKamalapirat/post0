@@ -45,10 +45,27 @@ apps/ios/Post0/
   Resources/      configuration and localizable strings
 apps/ios/Post0Tests/
 apps/ios/Post0UITests/
+apps/ios/Post0Widgets/        WidgetKit extension: timelines and views only
+apps/ios/Post0WidgetsTests/   renders every widget state to images and checks them
+apps/ios/Packages/Post0Today/ the one module that decides what the widgets show
 apps/ios/scripts/
 ```
 
-These folders remain in one app target. A package split is not justified until another target consumes a boundary.
+The app folders remain in one app target. `Post0Today` is a local package because two targets consume it, the app and the widget extension.
+
+## Home Screen widgets
+
+`Post0Today` takes a snapshot, a date and a calendar, and returns what to show plus the moments the answer changes. `TodayPlan` picks the day (today leads, tomorrow only after today is done or after 18:00 when today is empty, a failed note stays until midnight). `TodayLayout` fits rows to each widget family. `TodayLink` builds and parses the `post0://today/post/<id>` and `post0://today/day/YYYY-MM-DD` taps that `AppModel.handleOpenURL` routes. The widget views draw that answer and decide nothing.
+
+The app writes the snapshot to the app group `group.com.kittishane.post0`, in `Today/snapshot.json` with downscaled 480 px thumbnails under `Today/Thumbnails/`. `TodayWidgetSync` does this whenever history loads or changes and when the app goes to the background, then reloads the timelines. Signing out, switching workspace and deleting the account clear the snapshot and thumbnails. The snapshot holds post titles, times, channel names, state and thumbnails. It holds no cookie, token or credential.
+
+Rows group the way the Posts list and calendar group them. The server sends no group key, so a post is grouped by the same publish time to the second and the same title, and one channel never joins a group twice.
+
+A post whose time passed is not proof it was published. The widget shows the check only for a post the server reported as published, and shows a neutral state until the app next loads history.
+
+The widget does not refresh on its own. The session cookie lives in the app's `WKWebsiteDataStore`. Sharing it with the extension would put the credential in a second process and in the app group. No narrow read-only endpoint exists. The trade is that confirmation arrives when the app next opens or goes to the background. A future read-only widget token would change this.
+
+`Post0.xcodeproj` is generated. Run `ruby apps/ios/scripts/generate-xcodeproj.rb` after adding or removing a source file. Provisioning the extension needs the App Group `group.com.kittishane.post0` and the App IDs `com.kittishane.post0` and `com.kittishane.post0.widgets` with that capability in the Apple Developer account.
 
 ## Session and OAuth
 
