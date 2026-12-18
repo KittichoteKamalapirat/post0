@@ -142,15 +142,16 @@ final class AppModel: ObservableObject {
     private var historyRefreshGeneration: Int?
     private var historyRefreshOwner: String?
 
-    init(configuration: SessionConfiguration) {
-        session = Post0Session(configuration: configuration)
+    init(configuration: SessionConfiguration, sharedSession: (any SharedSessionStoring)? = nil) {
+        session = Post0Session(configuration: configuration, sharedSession: sharedSession)
         publishing = PublishingClient(session: session)
         videos = VideoStore()
     }
 
     static func live() -> AppModel {
         do {
-            return AppModel(configuration: try AppConfiguration.bundled().session)
+            return AppModel(configuration: try AppConfiguration.bundled().session,
+                            sharedSession: KeychainSharedSessionStore.bundled())
         } catch {
             preconditionFailure("Invalid bundled Post0 configuration: \(error)")
         }
@@ -735,7 +736,7 @@ final class AppModel: ObservableObject {
             try ensureCurrentSession(generation, ownerScope: scope)
             try await refreshAccounts(expectedScope: expected)
         } catch {
-            if generation == sessionGeneration, active != member.workspaceID { session.expireWorkspaceSession() }
+            if generation == sessionGeneration, active != member.workspaceID { await session.expireWorkspaceSession() }
             throw error
         }
     }
@@ -759,7 +760,7 @@ final class AppModel: ObservableObject {
                     try await session.selectWorkspace(String(previous))
                     guard try await publishing.identityScope() == scope else { throw SessionError.staleSession }
                 } catch {
-                    if generation == sessionGeneration { session.expireWorkspaceSession() }
+                    if generation == sessionGeneration { await session.expireWorkspaceSession() }
                 }
             }
             throw error
@@ -900,6 +901,7 @@ final class AppModel: ObservableObject {
             composer = nil
         }
         sessionScope = refreshedScope
+        await session.identify(scope: refreshedScope)
         // A guest can become a member without changing the user or workspace ID.
         billingIdentity = session.state.billingIdentity(for: refreshedScope)
         let generation = sessionGeneration

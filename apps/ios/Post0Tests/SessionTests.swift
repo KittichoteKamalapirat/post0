@@ -548,7 +548,7 @@ final class SessionTests: XCTestCase {
 }
 
 @MainActor
-private final class MemorySessionCookieStore: SessionCookieStore {
+final class MemorySessionCookieStore: SessionCookieStore {
     var values: [HTTPCookie]
     init(_ values: [HTTPCookie] = []) { self.values = values }
     func allCookies() async -> [HTTPCookie] { values }
@@ -559,7 +559,7 @@ private final class MemorySessionCookieStore: SessionCookieStore {
 }
 
 @MainActor
-private final class StubSessionExecutor: SessionHTTPExecutor {
+final class StubSessionExecutor: SessionHTTPExecutor {
     var requests: [URLRequest] = []
     var responses: [String: String] = [:]
     var logoutOnDeletion = false

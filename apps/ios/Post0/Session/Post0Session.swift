@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import WebKit
 
 struct BillingIdentity: Equatable {
@@ -99,70 +100,6 @@ final class PersistentSessionCookieStore: SessionCookieStore {
 }
 
 @MainActor
-protocol SessionHTTPExecutor {
-    func execute(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
-    func upload(_ request: URLRequest, fromFile file: URL,
-                progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse)
-}
-
-extension SessionHTTPExecutor {
-    func upload(_ request: URLRequest, fromFile file: URL,
-                progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse) {
-        throw SessionError.invalidConfiguration
-    }
-}
-
-private class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest,
-                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
-}
-
-private final class UploadProgressDelegate: NoRedirectDelegate, @unchecked Sendable {
-    let progress: @MainActor @Sendable (Double) -> Void
-
-    init(progress: @escaping @MainActor @Sendable (Double) -> Void) { self.progress = progress }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
-                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
-        guard totalBytesExpectedToSend > 0 else { return }
-        let fraction = min(1, max(0, Double(totalBytesSent) / Double(totalBytesExpectedToSend)))
-        Task { @MainActor in progress(fraction) }
-    }
-}
-
-@MainActor
-final class URLSessionHTTPExecutor: SessionHTTPExecutor {
-    private let session: URLSession
-
-    init() {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpCookieStorage = nil
-        configuration.httpShouldSetCookies = false
-        configuration.urlCredentialStorage = nil
-        configuration.urlCache = nil
-        session = URLSession(configuration: configuration, delegate: NoRedirectDelegate(), delegateQueue: nil)
-    }
-
-    func execute(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw SessionError.invalidResponse }
-        return (data, response)
-    }
-
-    func upload(_ request: URLRequest, fromFile file: URL,
-                progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.upload(for: request, fromFile: file,
-                                                       delegate: UploadProgressDelegate(progress: progress))
-        guard let response = response as? HTTPURLResponse else { throw SessionError.invalidResponse }
-        return (data, response)
-    }
-}
-
-@MainActor
 @Observable
 final class Post0Session {
     let configuration: SessionConfiguration
@@ -170,14 +107,18 @@ final class Post0Session {
     @ObservationIgnored private let dataStore: WKWebsiteDataStore
     @ObservationIgnored private let cookies: any SessionCookieStore
     @ObservationIgnored private let executor: any SessionHTTPExecutor
+    @ObservationIgnored private let sharedSession: (any SharedSessionStoring)?
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private var sharedScope: String?
     @ObservationIgnored private var generation: UInt64 = 0
     @ObservationIgnored private var mutationTail: Task<Void, Never>?
+    private static let logger = Logger(subsystem: "com.kittishane.post0", category: "shared-session")
 
     init(configuration: SessionConfiguration,
          executor: (any SessionHTTPExecutor)? = nil,
          cookieStore: (any SessionCookieStore)? = nil,
          dataStore: WKWebsiteDataStore? = nil,
+         sharedSession: (any SharedSessionStoring)? = nil,
          now: @escaping () -> Date = Date.init) {
         self.configuration = configuration
         let owner = dataStore ?? .default()
@@ -187,6 +128,7 @@ final class Post0Session {
             owns: configuration.owns
         )
         self.executor = executor ?? URLSessionHTTPExecutor()
+        self.sharedSession = sharedSession
         self.now = now
     }
 
@@ -216,6 +158,7 @@ final class Post0Session {
                 throw SessionError.invalidResponse
             }
             state = response.value(forHTTPHeaderField: "post0-guest") == "true" ? .guest : .authenticated
+            await publishSharedSession()
         } catch {
             if generation == expectedGeneration {
                 if case SessionError.authenticationRequired = error, previous == .signedOut {
@@ -237,6 +180,7 @@ final class Post0Session {
             throw SessionError.serverUnavailable
         }
         state = .guest
+        await publishSharedSession()
     }
 
     @discardableResult
@@ -249,17 +193,50 @@ final class Post0Session {
     func signOut() async {
         generation &+= 1
         state = .signedOut
+        sharedScope = nil
         let task = enqueueMutation { [self] in
             for cookie in await cookies.allCookies() where configuration.owns(cookie) {
                 await cookies.delete(cookie)
+            }
+            await sharedSession?.delete()
+        }
+        await task.value
+    }
+
+    func expireWorkspaceSession() async {
+        generation &+= 1
+        state = .expired
+        await discardSharedSession()
+    }
+
+    /// Tells the share extension which member and workspace the app is showing.
+    func identify(scope: String) async {
+        sharedScope = scope
+        await publishSharedSession()
+    }
+
+    /// Copies the owned, unexpired cookies where the share extension can read them. The app stays the only
+    /// owner: the extension never writes cookies back.
+    private func publishSharedSession() async {
+        guard let sharedSession, state == .authenticated || state == .guest else { return }
+        let expectedGeneration = generation
+        let task = enqueueMutation { [self] in
+            guard generation == expectedGeneration else { return }
+            let live = await cookies.allCookies().filter { configuration.owns($0) && ($0.expiresDate.map { $0 > now() } ?? true) }
+            guard generation == expectedGeneration, live.contains(where: { $0.name == "auth" }) else { return }
+            do {
+                try await sharedSession.save(SharedSessionRecord(configuration: configuration, cookies: live, scope: sharedScope))
+            } catch {
+                Self.logger.error("Could not share the session with the share extension: \(String(describing: error), privacy: .public)")
             }
         }
         await task.value
     }
 
-    func expireWorkspaceSession() {
-        generation &+= 1
-        state = .expired
+    private func discardSharedSession() async {
+        guard let sharedSession else { return }
+        sharedScope = nil
+        await enqueueMutation { await sharedSession.delete() }.value
     }
 
     struct DeletionInfo: Decodable {
@@ -499,16 +476,7 @@ final class Post0Session {
             .filter { CookiePolicy.applies($0, to: url, now: now()) }
             .sorted { $0.path.count > $1.path.count }
         guard generation == expectedGeneration else { throw SessionError.staleSession }
-        var authenticatedRequest = request
-        authenticatedRequest.httpShouldHandleCookies = false
-        // Caller-supplied authentication cannot bypass the single cookie owner.
-        for header in ["Cookie", "auth", "showorg", "impersonate", "Authorization"] {
-            authenticatedRequest.setValue(nil, forHTTPHeaderField: header)
-        }
-        for (name, value) in HTTPCookie.requestHeaderFields(with: applicable) {
-            authenticatedRequest.setValue(value, forHTTPHeaderField: name)
-        }
-        let result = try await execute(authenticatedRequest)
+        let result = try await execute(CookiePolicy.authenticating(request, with: applicable))
         guard generation == expectedGeneration else { throw SessionError.staleSession }
         guard result.1.url == url else { throw SessionError.untrustedURL }
         let response = result.1
@@ -534,8 +502,10 @@ final class Post0Session {
         if response.statusCode == 401 || (expiresOnForbidden && response.statusCode == 403) ||
             (!expectsLogout && response.value(forHTTPHeaderField: "logout")?.lowercased() == "true") {
             state = .expired
+            await discardSharedSession()
             throw SessionError.authenticationRequired
         }
+        if !responseCookies.isEmpty { await publishSharedSession() }
         return result
     }
 
