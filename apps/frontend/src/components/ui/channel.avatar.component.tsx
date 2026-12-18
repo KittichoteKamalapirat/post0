@@ -4,12 +4,21 @@ import { FC } from 'react';
 import clsx from 'clsx';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
+import { channelDimClass } from '@post0/frontend/components/design/primitives';
 import type { Integrations } from '@post0/frontend/components/launches/calendar.context';
 
 // A channel's profile picture in a ring, with its platform icon on the
 // corner. Wrap it in the control that picks the channel; `on` shows the pick.
 export const ChannelAvatar: FC<{
-  integration: Pick<Integrations, 'name' | 'picture' | 'identifier'>;
+  integration: Pick<
+    Integrations,
+    | 'name'
+    | 'picture'
+    | 'identifier'
+    | 'disabled'
+    | 'refreshNeeded'
+    | 'inBetweenSteps'
+  >;
   on: boolean;
 }> = ({ integration, on }) => (
   <div
@@ -25,7 +34,8 @@ export const ChannelAvatar: FC<{
       src={integration.picture || '/no-picture.jpg'}
       className={clsx(
         'rounded-full w-[44px] h-[44px] object-cover transition-all',
-        !on && 'grayscale opacity-[0.55]'
+        !on && 'grayscale opacity-[0.55]',
+        channelDimClass(integration)
       )}
       alt={integration.name}
       width={44}
