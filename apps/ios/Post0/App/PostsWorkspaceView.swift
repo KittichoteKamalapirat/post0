@@ -13,6 +13,8 @@ struct PostsWorkspaceView: View {
     let onRefresh: () async -> Void
     let onRefreshDrafts: () async -> Void
     let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
+    /// A day to open in the calendar, set by a Home Screen widget tap and cleared once shown.
+    @Binding var requestedDay: Date?
     let onManage: (PublicationRow) -> Void
     let onOpenDraft: (LocalDraft) -> Void
     let onDeleteDraft: (LocalDraft) -> Void
@@ -31,6 +33,7 @@ struct PostsWorkspaceView: View {
         return UserDefaults.standard.object(forKey: preference) as? Bool ?? true
     }
     @State private var selectedDay = Date.now
+    @State private var showingDay = false
     @State private var draftToDelete: LocalDraft?
 
     private let createButtonSpace: CGFloat = 76
@@ -41,6 +44,13 @@ struct PostsWorkspaceView: View {
         .overlay(alignment: .bottomTrailing) { createButton }
         .background(Post0Design.canvas.ignoresSafeArea())
         .foregroundStyle(Post0Design.ink)
+        .task(id: requestedDay) {
+            guard let day = requestedDay else { return }
+            showsCalendar = true
+            selectedDay = day
+            showingDay = true
+            requestedDay = nil
+        }
         .onChange(of: !showsCalendar && filter == .drafts) { _, visible in
             if visible { Task { await onRefreshDrafts() } }
         }
@@ -112,8 +122,8 @@ struct PostsWorkspaceView: View {
                 .padding(.horizontal, 16).padding(.top, 6)
             }
             if showsCalendar {
-                CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, state: state, loadMonth: loadMonth,
-                               onRefresh: onRefresh, onManage: onManage)
+                CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, showingDay: $showingDay, state: state,
+                               loadMonth: loadMonth, onRefresh: onRefresh, onManage: onManage)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -702,7 +712,7 @@ struct PostThumbnail: View {
             }
     }
 
-    nonisolated private static func load(_ url: URL, maxSize: Int) async -> UIImage? {
+    nonisolated static func load(_ url: URL, maxSize: Int) async -> UIImage? {
         guard url.isFileURL || url.scheme == "https" else { return nil }
         if ["mp4", "mov", "m4v"].contains(url.pathExtension.lowercased()) {
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
@@ -793,6 +803,7 @@ private extension View {
 private struct CalendarAgenda: View {
     let channelIDs: [String]?
     @Binding var selection: Date
+    @Binding var showingDay: Bool
     let state: PublicationHistoryState
     let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
     let onRefresh: () async -> Void
@@ -805,7 +816,6 @@ private struct CalendarAgenda: View {
     @State private var remote: PublicationHistoryState = .idle
     @State private var request: MonthRequest?
     @State private var retryID = 0
-    @State private var showingDay = false
 
     private struct MonthRequest: Equatable {
         let window: PublicationWindow

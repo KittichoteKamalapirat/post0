@@ -3,6 +3,7 @@ import Combine
 import Foundation
 import OSLog
 import PhotosUI
+import Post0Today
 import SwiftUI
 
 enum FixtureScenario: String {
@@ -99,7 +100,13 @@ final class AppModel: ObservableObject {
     }
 
     @Published private(set) var composer: ComposerViewModel?
-    @Published private(set) var history: PublicationHistoryState = .idle
+    @Published private(set) var history: PublicationHistoryState = .idle {
+        didSet { widgets?.historyDidChange(history) }
+    }
+    /// Set for the live app only. Fixtures and tests never write to the shared app group.
+    private var widgets: TodayWidgetSync?
+    /// Where a Home Screen widget tap should land, until the screen has opened it.
+    @Published private(set) var todayLink: TodayLink?
     @Published private(set) var authenticatedOwnerRevision = 0
     @Published private(set) var isLoading = false
     @Published private(set) var connectingProvider: Provider?
@@ -150,7 +157,9 @@ final class AppModel: ObservableObject {
 
     static func live() -> AppModel {
         do {
-            return AppModel(configuration: try AppConfiguration.bundled().session)
+            let model = AppModel(configuration: try AppConfiguration.bundled().session)
+            model.widgets = TodayWidgetSync()
+            return model
         } catch {
             preconditionFailure("Invalid bundled Post0 configuration: \(error)")
         }
@@ -410,12 +419,24 @@ final class AppModel: ObservableObject {
     }
 
     func handleOpenURL(_ url: URL) async {
+        if let link = TodayLink(url: url) {
+            todayLink = link
+            return
+        }
         if nativeAuthenticator.handleGoogleCallback(url) { return }
         do {
             try await receiveCallback(url)
         } catch {
             errorMessage = "The callback was not accepted. Try connecting again."
         }
+    }
+
+    func consumeTodayLink() {
+        todayLink = nil
+    }
+
+    func appDidEnterBackground() {
+        widgets?.appDidEnterBackground(history)
     }
 
     func beginAccountConnection() {
@@ -535,6 +556,7 @@ final class AppModel: ObservableObject {
         resetDraftSession()
         accounts = []
         history = .idle
+        todayLink = nil
         composer = nil
     }
 
