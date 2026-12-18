@@ -384,7 +384,8 @@ final class AppModel: ObservableObject {
         async let cleanup = try? videos.cleanupAbandoned(keeping: [])
         let hasSession = await session.hasSavedSession()
         _ = await cleanup
-        guard hasSession, session.state == .signedOut else { return }
+        guard session.state == .signedOut else { return }
+        guard hasSession else { return await session.discardSharedSession() }
         do {
             try await session.restore()
             try await refreshAccounts()
@@ -753,11 +754,15 @@ final class AppModel: ObservableObject {
         try ensureCurrentSession(generation, ownerScope: scope)
         let knownChannels = channelsScope
         channelsScope = nil
+        await session.identify(scope: nil)
         let active: String
         do {
             active = try await session.changeWorkspace(change, scope: scope)
         } catch {
-            if generation == sessionGeneration { channelsScope = knownChannels }
+            if generation == sessionGeneration {
+                channelsScope = knownChannels
+                await session.identify(scope: scope)
+            }
             throw error
         }
         try ensureCurrentSession(generation, ownerScope: scope)
@@ -793,6 +798,7 @@ final class AppModel: ObservableObject {
         guard let previous = scope.split(separator: "|").last else { throw SessionError.staleSession }
         let knownChannels = channelsScope
         channelsScope = nil
+        await session.identify(scope: nil)
         do {
             try await session.selectWorkspace(id)
             try await refreshAccounts(expectedScope: expected)
@@ -803,6 +809,7 @@ final class AppModel: ObservableObject {
                     try await session.selectWorkspace(String(previous))
                     guard try await publishing.identityScope() == scope else { throw SessionError.staleSession }
                     channelsScope = knownChannels
+                    await session.identify(scope: scope)
                 } catch {
                     if generation == sessionGeneration { await session.expireWorkspaceSession() }
                 }

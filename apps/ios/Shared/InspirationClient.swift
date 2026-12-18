@@ -23,15 +23,36 @@ struct InspirationClient {
     }
 
     /// Saves a link, then applies the note and channels the person chose. The server returns the first
-    /// save unchanged when the link is already there, so repeating this call is safe.
+    /// save unchanged when the link is already there, so repeating this call is safe. With `addingToSaved` the
+    /// note and channels of that first save are kept and these are added: the person never saw them, so they
+    /// cannot have meant to replace them.
     @discardableResult
-    func save(_ url: URL, note: String? = nil, channelIDs: [String]? = nil) async throws -> Inspiration {
+    func save(_ url: URL, note: String? = nil, channelIDs: [String]? = nil,
+              addingToSaved: Bool = false) async throws -> Inspiration {
         struct Body: Encodable { let url: String; let note: String?; let channelIds: [String]? }
         struct Saved: Decodable { let inspiration: Inspiration; let created: Bool }
         let saved: Saved = try await perform(.post, "inspirations",
                                              body: Body(url: url.absoluteString, note: note, channelIds: channelIDs))
         guard !saved.created, note != nil || channelIDs != nil else { return saved.inspiration }
-        return try await update(saved.inspiration.id, InspirationChange(note: note, channelIDs: channelIDs))
+        let first = saved.inspiration
+        guard addingToSaved else {
+            return try await update(first.id, InspirationChange(note: note, channelIDs: channelIDs))
+        }
+        let change = InspirationChange(
+            note: note.flatMap { Self.note(first.note ?? "", adding: $0) },
+            channelIDs: channelIDs.flatMap { chosen in
+                let new = chosen.filter { !first.channelIDs.contains($0) }
+                return new.isEmpty ? nil : first.channelIDs + new
+            }
+        )
+        return change == InspirationChange() ? first : try await update(first.id, change)
+    }
+
+    /// Nil when there is nothing to add: the text is already there, or it would not fit.
+    private static func note(_ first: String, adding text: String) -> String? {
+        guard !text.isEmpty, !first.contains(text) else { return nil }
+        let joined = first.isEmpty ? text : first + "\n" + text
+        return joined.count <= InspirationWire.maximumNoteLength ? joined : nil
     }
 
     func update(_ id: String, _ change: InspirationChange) async throws -> Inspiration {

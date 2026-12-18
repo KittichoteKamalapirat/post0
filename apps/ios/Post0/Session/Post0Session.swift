@@ -209,8 +209,9 @@ final class Post0Session {
         await discardSharedSession()
     }
 
-    /// Tells the share extension which member and workspace the app is showing.
-    func identify(scope: String) async {
+    /// Tells the share extension which member and workspace the app is showing. Nil while that is changing:
+    /// the extension can still save, but offers no channels of a workspace it may no longer be in.
+    func identify(scope: String?) async {
         sharedScope = scope
         await publishSharedSession()
     }
@@ -233,7 +234,8 @@ final class Post0Session {
         await task.value
     }
 
-    private func discardSharedSession() async {
+    /// Signs the share extension out. The Keychain outlives a deleted app, so a new install starts with this.
+    func discardSharedSession() async {
         guard let sharedSession else { return }
         sharedScope = nil
         await enqueueMutation { await sharedSession.delete() }.value

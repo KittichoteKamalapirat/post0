@@ -50,6 +50,16 @@ apps/ios/scripts/
 
 These folders remain in one app target. A package split is not justified until another target consumes a boundary.
 
+## Inspiration and the share extension
+
+`Shared/` is compiled into both the app and `Post0Share`: the API client, the link rules, `ShareModel` (everything the share sheet decides) and the files both sides use. The backend side is in `docs/architecture/inspiration.md`.
+
+The app is the only owner of the session. It copies the cookies to a Keychain access group (`com.kittishane.post0.shared`) that the extension can read, and removes them on sign-out, on expiry and on the first start of a new install, because the Keychain outlives a deleted app. While the workspace is changing the copy names no workspace, so the extension offers no channels of the old one.
+
+The app group `group.com.kittishane.post0` holds nothing secret: the workspace's channels, and an outbox with the saves made without a connection. The app sends the outbox once it has loaded the channels of the same member and workspace. A save the server refuses leaves the outbox and the person is told why; any other failure is tried again. A note or channel chosen without seeing that the video was already saved is added to the first save, it never replaces it.
+
+Edits to one video are sent one after another, and only the last answer is shown.
+
 ## Session and OAuth
 
 A persistent `WKWebsiteDataStore` is the single durable cookie owner. Native requests use a controlled session adapter that reads applicable Post0 cookies through `WKHTTPCookieStore` and applies response cookie changes before the next authenticated exchange. Cookies and JWTs never enter URLs, JavaScript globals, logs, `UserDefaults`, or domain state.

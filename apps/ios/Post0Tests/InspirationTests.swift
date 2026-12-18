@@ -225,6 +225,14 @@ final class InspirationClientTests: XCTestCase {
         XCTAssertNil(body["used"])
     }
 
+    func testAddingANoteThatIsAlreadyThereOrDoesNotFitChangesNothing() async throws {
+        let transport = ScriptedTransport(.json(Self.saved(created: false, note: "first")))
+        let video = URL(string: "https://youtu.be/abc")!
+        try await client(transport).save(video, note: "first", addingToSaved: true)
+        try await client(transport).save(video, note: String(repeating: "a", count: InspirationWire.maximumNoteLength), addingToSaved: true)
+        XCTAssertEqual(transport.requests.map(\.httpMethod), ["POST", "POST"])
+    }
+
     func testUpdateRemoveAndRestoreUseTheirOwnRoutes() async throws {
         let transport = ScriptedTransport { request in
             request.httpMethod == "DELETE" ? .json(#"{"id":"i1"}"#) : .json(Self.saved(created: true, wrapped: false))
@@ -296,8 +304,9 @@ final class InspirationOutboxTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    private func item(_ scope: String = "m|w1", at time: TimeInterval = 0, note: String? = nil, channelIDs: [String]? = nil) -> OutboxItem {
-        OutboxItem(scope: scope, url: video, note: note, channelIDs: channelIDs, createdAt: Date(timeIntervalSince1970: time))
+    private func item(_ scope: String = "m|w1", at time: TimeInterval = 0, note: String? = nil, channelIDs: [String]? = nil,
+                      addsToSaved: Bool = false) -> OutboxItem {
+        OutboxItem(scope: scope, url: video, note: note, channelIDs: channelIDs, addsToSaved: addsToSaved, createdAt: Date(timeIntervalSince1970: time))
     }
 
     func testItemsComeBackOldestFirstForOneMemberAndWorkspaceOnly() throws {
@@ -322,8 +331,8 @@ final class InspirationOutboxTests: XCTestCase {
     func testSentItemsLeaveTheOutbox() async throws {
         try outbox.add(item(note: "why"))
         let transport = ScriptedTransport(.json(InspirationClientTests.saved(created: true)))
-        let sent = await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
-        XCTAssertEqual(sent, 1)
+        let result = await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
+        XCTAssertEqual(result, InspirationOutbox.Result(sent: 1))
         XCTAssertEqual(outbox.items(scope: "m|w1"), [])
         XCTAssertEqual(try InspirationClientTests.body(transport.requests[0])["note"] as? String, "why")
     }
@@ -359,7 +368,7 @@ final class InspirationOutboxTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, 1)
     }
 
-    func testARefusedItemStaysButTheRestStillGoOut() async throws {
+    func testARefusedItemIsDroppedWithItsReasonAndTheRestStillGoOut() async throws {
         let refused = item(at: 1), fine = item(at: 2)
         try outbox.add(refused)
         try outbox.add(fine)
@@ -368,8 +377,9 @@ final class InspirationOutboxTests: XCTestCase {
             calls += 1
             return calls == 1 ? .status(400, #"{"message":"no"}"#) : .json(InspirationClientTests.saved(created: true))
         }
-        await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
-        XCTAssertEqual(outbox.items(scope: "m|w1"), [refused])
+        let result = await outbox.send(scope: "m|w1", knownChannelIDs: [], using: ScriptedTransport.client(transport), while: { true })
+        XCTAssertEqual(result, InspirationOutbox.Result(sent: 1, refusal: "no"))
+        XCTAssertEqual(outbox.items(scope: "m|w1"), [])
     }
 
     func testASignedOutSessionKeepsEveryItem() async throws {
@@ -397,6 +407,17 @@ final class InspirationOutboxTests: XCTestCase {
         XCTAssertEqual(transport.requests.map(\.httpMethod), ["POST", "PUT"])
         XCTAssertEqual(try InspirationClientTests.body(transport.requests[1])["channelIds"] as? [String], ["c1"])
         XCTAssertEqual(outbox.items(scope: "m|w1"), [])
+    }
+
+    func testAWaitingSaveMadeWithoutSeeingTheFirstOneAddsToIt() async throws {
+        try outbox.add(item(note: "later", channelIDs: ["c1"], addsToSaved: true))
+        let transport = ScriptedTransport { request in
+            request.httpMethod == "PUT"
+                ? .json(InspirationClientTests.saved(created: true, wrapped: false))
+                : .json(InspirationClientTests.saved(created: false, note: "first"))
+        }
+        await outbox.send(scope: "m|w1", knownChannelIDs: ["c1"], using: ScriptedTransport.client(transport), while: { true })
+        XCTAssertEqual(try InspirationClientTests.body(transport.requests[1])["note"] as? String, "first\nlater")
     }
 
     func testChannelsThatAreAllGoneAreLeftAloneRatherThanCleared() {
@@ -437,6 +458,8 @@ final class ScriptedTransport: InspirationTransport {
     }
 
     private(set) var requests: [URLRequest] = []
+    /// How long the server takes to answer a request. The answer is decided when the request arrives.
+    var delay: (URLRequest) -> Duration = { _ in .zero }
     private let respond: (URLRequest) -> Reply
 
     init(_ reply: Reply) { respond = { _ in reply } }
@@ -450,6 +473,8 @@ final class ScriptedTransport: InspirationTransport {
         case .status(let code, let text): (status, body) = (code, text)
         case .failure(let error): throw error
         }
+        let wait = delay(request)
+        if wait > .zero { try await Task.sleep(for: wait) }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         return (Data(body.utf8), response)
     }

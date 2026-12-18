@@ -178,6 +178,31 @@ final class ShareModelTests: XCTestCase {
         XCTAssertEqual(model.selectedChannelIDs, ["c2"])
     }
 
+    func testANoteTypedWithoutSeeingTheFirstSaveIsAddedToIt() async throws {
+        let first = Self.saved(note: "first", channels: ["c1"])
+        let (model, transport) = try await makeModel(server(
+            preview: .failure(URLError(.timedOut)),
+            post: .json(#"{"inspiration":\#(first),"created":false}"#)))
+        await model.start(with: providers())
+        model.setNote("second")
+        model.setChannel("c2", on: true)
+        await model.save()
+        let body = try InspirationClientTests.body(transport.requests[2])
+        XCTAssertEqual(body["note"] as? String, "first\nsecond")
+        XCTAssertEqual(body["channelIds"] as? [String], ["c1", "c2"])
+    }
+
+    func testThePreviewThatArrivesDuringAFailedSaveIsShown() async throws {
+        let (model, transport) = try await makeModel(scope: nil, server(preview: .json(Self.preview()), post: .failure(URLError(.timedOut))))
+        transport.delay = { $0.url?.lastPathComponent == "preview" ? .milliseconds(60) : .zero }
+        async let started: Void = model.start(with: providers())
+        while model.stage != .editing { await Task.yield() }
+        await model.save()
+        await started
+        XCTAssertEqual(model.stage, .editing)
+        guard case .loaded = model.preview else { return XCTFail("the preview was dropped") }
+    }
+
     func testWithoutAConnectionTheSaveIsKeptOnThePhoneForThisWorkspace() async throws {
         let (model, _) = try await makeModel(server(preview: .failure(URLError(.notConnectedToInternet)),
                                                post: .failure(URLError(.notConnectedToInternet))))
@@ -190,6 +215,7 @@ final class ShareModelTests: XCTestCase {
         XCTAssertEqual(kept.url.absoluteString, reel)
         XCTAssertEqual(kept.note, "why")
         XCTAssertEqual(kept.channelIDs, ["c1"])
+        XCTAssertTrue(kept.addsToSaved)
         XCTAssertEqual(outbox.items(scope: "m|w2"), [])
     }
 

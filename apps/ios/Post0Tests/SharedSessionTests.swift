@@ -88,6 +88,25 @@ final class SharedSessionTests: XCTestCase {
         XCTAssertEqual(record?.cookies.filter { $0.name == "auth" }.map(\.value), ["second"])
     }
 
+    func testDuringAWorkspaceChangeTheOldWorkspaceIsNoLongerShared() async throws {
+        let store = MemorySharedSessionStore()
+        let live = try makeSession(cookies: [cookie()], store: store)
+        try await live.restore()
+        await live.identify(scope: "member|workspace")
+        await live.identify(scope: nil)
+        let record = await store.record
+        XCTAssertNotNil(record)
+        XCTAssertNil(record?.scope)
+    }
+
+    func testANewInstallForgetsTheSessionTheKeychainKept() async throws {
+        let store = MemorySharedSessionStore()
+        await store.save(SharedSessionRecord(configuration: try configuration(), cookies: [cookie()], scope: "member|workspace"))
+        await AppModel(configuration: try configuration(), sharedSession: store).start()
+        let record = await store.record
+        XCTAssertNil(record)
+    }
+
     func testSigningOutRemovesTheSharedSession() async throws {
         let store = MemorySharedSessionStore()
         let live = try makeSession(cookies: [cookie()], store: store)

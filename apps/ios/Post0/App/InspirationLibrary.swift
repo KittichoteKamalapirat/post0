@@ -30,7 +30,15 @@ final class InspirationLibrary {
     @ObservationIgnored private let snapshots: ChannelSnapshotStore?
     @ObservationIgnored private var page = 0
     @ObservationIgnored private var pageCount = 0
+    /// Videos left the list since the last page was loaded, so the next ones moved up into that page.
+    @ObservationIgnored private var lastPageMoved = false
     @ObservationIgnored private var generation = 0
+    /// Changes with the member or workspace. What was started for the old one must not touch the new one.
+    @ObservationIgnored private var owner = 0
+    /// The last edit of each video that is still being sent. The next edit of that video waits for it.
+    @ObservationIgnored private var sends: [String: Task<Bool, Never>] = [:]
+    /// What the server last said about each video with an edit still being sent.
+    @ObservationIgnored private var confirmed: [String: Inspiration] = [:]
     @ObservationIgnored private var loadedAt: Date?
     @ObservationIgnored private var noteFlushes: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var bannerTimer: Task<Void, Never>?
@@ -47,6 +55,9 @@ final class InspirationLibrary {
     /// Forgets everything, for a different member or workspace.
     func reset() {
         snapshots?.clear()
+        owner += 1
+        sends = [:]
+        confirmed = [:]
         filter = InspirationFilter()
         restart()
         banner = nil
@@ -62,8 +73,12 @@ final class InspirationLibrary {
     func syncWithShareExtension(scope: String, channels: [ChannelSummary], while isCurrent: () -> Bool) async {
         try? snapshots?.save(ChannelSnapshot(scope: scope, channels: channels))
         guard let outbox else { return }
-        let sent = await outbox.send(scope: scope, knownChannelIDs: Set(channels.map(\.id)), using: client, while: isCurrent)
-        if sent > 0 { await reload() }
+        let result = await outbox.send(scope: scope, knownChannelIDs: Set(channels.map(\.id)), using: client, while: isCurrent)
+        guard isCurrent() else { return }
+        if let reason = result.refusal {
+            show("A video you shared while offline couldn’t be saved. \(reason)", untilDismissed: true)
+        }
+        if result.sent > 0 { await reload() }
     }
 
     func apply(_ filter: InspirationFilter) async {
@@ -80,7 +95,10 @@ final class InspirationLibrary {
 
     /// Loads the first page. The videos already on screen stay until the new ones arrive.
     func reload() async {
+        let started = owner
         await retryUnsyncedNotes()
+        for send in Array(sends.values) { _ = await send.value }
+        guard started == owner else { return }
         generation += 1
         let mine = generation
         isLoadingMore = false
@@ -91,6 +109,7 @@ final class InspirationLibrary {
             items = result.results
             page = 1
             pageCount = result.pages
+            lastPageMoved = false
             loadMoreFailed = false
             loadedAt = Date()
             phase = .loaded
@@ -103,7 +122,9 @@ final class InspirationLibrary {
     func loadMore() async {
         guard phase == .loaded, canLoadMore, !isLoadingMore else { return }
         let mine = generation
-        let next = page + 1
+        let repeatsLastPage = lastPageMoved
+        let next = repeatsLastPage ? page : page + 1
+        lastPageMoved = false
         isLoadingMore = true
         loadMoreFailed = false
         do {
@@ -115,6 +136,7 @@ final class InspirationLibrary {
             pageCount = result.pages
         } catch {
             guard mine == generation else { return }
+            lastPageMoved = lastPageMoved || repeatsLastPage
             loadMoreFailed = true
         }
         isLoadingMore = false
@@ -141,9 +163,10 @@ final class InspirationLibrary {
     }
 
     /// Keeps what the person types and sends it a moment after they stop. Closing the sheet does not lose it.
+    /// Typing back to the saved note sends nothing, unless another version is already on its way.
     func typeNote(_ id: String, _ text: String) {
         noteFlushes[id]?.cancel()
-        guard text != (items.first { $0.id == id }?.note ?? "") else {
+        guard sends[id] != nil || text != (items.first { $0.id == id }?.note ?? "") else {
             unsyncedNotes[id] = nil
             return
         }
@@ -164,14 +187,10 @@ final class InspirationLibrary {
 
     private func sendNote(_ id: String) async -> Bool {
         guard let text = unsyncedNotes[id] else { return true }
-        do {
-            let updated = try await client.update(id, InspirationChange(note: text))
-            replace(updated)
-            if unsyncedNotes[id] == text { unsyncedNotes[id] = nil }
-            return true
-        } catch {
-            return false
-        }
+        let mine = owner
+        let saved = await send(id, InspirationChange(note: text))
+        if saved, mine == owner, unsyncedNotes[id] == text { unsyncedNotes[id] = nil }
+        return saved
     }
 
     func retryUnsyncedNotes() async {
@@ -184,11 +203,16 @@ final class InspirationLibrary {
         let item = items.remove(at: index)
         unsyncedNotes[id] = nil
         noteFlushes[id]?.cancel()
+        let mine = owner, listed = generation
         do {
             try await client.remove(id)
+            guard mine == owner else { return }
+            lastPageMoved = true
             show("Removed from Inspiration", undo: item)
         } catch {
-            insert(item)
+            guard mine == owner else { return }
+            // A list loaded since then still has the video where it belongs.
+            if listed == generation { insert(item) }
             show("Couldn’t remove this video. Try again.")
         }
     }
@@ -196,9 +220,14 @@ final class InspirationLibrary {
     func undoRemoval() async {
         guard let item = banner?.undo else { return }
         banner = nil
+        let mine = owner, listed = generation
         do {
-            insert(try await client.restore(item.id))
+            let restored = try await client.restore(item.id)
+            guard mine == owner else { return }
+            // Only the server knows whether the video belongs under a filter.
+            if listed == generation, filter == InspirationFilter() { insert(restored) } else { await reload() }
         } catch {
+            guard mine == owner else { return }
             show("Couldn’t undo. Try again.")
         }
     }
@@ -209,18 +238,40 @@ final class InspirationLibrary {
 
     private func edit(_ id: String, change: InspirationChange, failure: String, apply: (inout Inspiration) -> Void) async {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        let before = items[index]
+        if confirmed[id] == nil { confirmed[id] = items[index] }
         apply(&items[index])
-        do {
-            replace(try await client.update(id, change))
-        } catch {
-            if let current = items.firstIndex(where: { $0.id == id }) { items[current] = before }
-            show(failure)
-        }
+        let mine = owner
+        let saved = await send(id, change)
+        guard mine == owner else { return }
+        if saved { lastPageMoved = lastPageMoved || filter != InspirationFilter() } else { show(failure) }
     }
 
-    private func replace(_ updated: Inspiration) {
-        if let index = items.firstIndex(where: { $0.id == updated.id }) { items[index] = updated }
+    /// Sends one change after the ones before it for the same video. Only the last answer is shown, so an
+    /// earlier answer never takes back something chosen since; a refused change leaves what the server has.
+    private func send(_ id: String, _ change: InspirationChange) async -> Bool {
+        let previous = sends[id]
+        let mine = owner
+        if confirmed[id] == nil { confirmed[id] = items.first { $0.id == id } }
+        let task = Task { [client] in
+            _ = await previous?.value
+            guard mine == owner else { return false }
+            do {
+                let updated = try await client.update(id, change)
+                if mine == owner { confirmed[id] = updated }
+                return true
+            } catch {
+                return false
+            }
+        }
+        sends[id] = task
+        let saved = await task.value
+        if mine == owner, sends[id] == task {
+            sends[id] = nil
+            if let latest = confirmed.removeValue(forKey: id), let index = items.firstIndex(where: { $0.id == id }) {
+                items[index] = latest
+            }
+        }
+        return saved
     }
 
     private func insert(_ item: Inspiration) {
@@ -233,15 +284,18 @@ final class InspirationLibrary {
         items = []
         page = 0
         pageCount = 0
+        lastPageMoved = false
         isLoadingMore = false
         loadMoreFailed = false
         phase = .loading
     }
 
-    private func show(_ message: String, undo: Inspiration? = nil) {
+    /// `untilDismissed` is for news the person may not be on this tab to see.
+    private func show(_ message: String, undo: Inspiration? = nil, untilDismissed: Bool = false) {
         let value = Banner(message: message, undo: undo)
         banner = value
         bannerTimer?.cancel()
+        guard !untilDismissed else { return }
         bannerTimer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
             guard !Task.isCancelled, self?.banner == value else { return }

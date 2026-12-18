@@ -98,12 +98,13 @@ final class ShareModel {
             return
         }
         stage = .saving
-        let outcome: Outcome = alreadySaved == nil ? .saved : .updated
+        let unseen = alreadySaved == nil
+        let outcome: Outcome = unseen ? .saved : .updated
         do {
-            try await client.save(link, note: change.note, channelIDs: change.channelIDs)
+            try await client.save(link, note: change.note, channelIDs: change.channelIDs, addingToSaved: unseen)
             stage = .saved(outcome)
         } catch InspirationError.unreachable {
-            keepOnThisPhone(link, change)
+            keepOnThisPhone(link, change, addsToSaved: unseen)
         } catch InspirationError.signedOut {
             stage = .signedOut
         } catch InspirationError.rejected(let message) {
@@ -126,10 +127,11 @@ final class ShareModel {
         )
     }
 
-    private func keepOnThisPhone(_ link: URL, _ change: InspirationChange) {
+    private func keepOnThisPhone(_ link: URL, _ change: InspirationChange, addsToSaved: Bool) {
         guard let outbox, let scope else { return fail() }
         do {
-            try outbox.add(OutboxItem(scope: scope, url: link, note: change.note, channelIDs: change.channelIDs))
+            try outbox.add(OutboxItem(scope: scope, url: link, note: change.note, channelIDs: change.channelIDs,
+                                      addsToSaved: addsToSaved))
             stage = .saved(.onThisPhone)
         } catch {
             fail()
@@ -145,7 +147,8 @@ final class ShareModel {
         guard let client else { return }
         do {
             let result = try await client.preview(url)
-            guard stage == .editing else { return }
+            // While a save is on its way too: if it fails, the sheet opens again with the preview in it.
+            guard stage == .editing || stage == .saving else { return }
             preview = .loaded(result)
             if let saved = result.saved {
                 if !touchedNote { note = saved.note ?? "" }
@@ -156,7 +159,7 @@ final class ShareModel {
         } catch InspirationError.rejected(let message) {
             if stage == .editing { stage = .unsupported(message) }
         } catch {
-            if stage == .editing { preview = .unavailable }
+            preview = .unavailable
         }
     }
 }
