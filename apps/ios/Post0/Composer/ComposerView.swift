@@ -467,7 +467,7 @@ struct ComposerView: View {
                 if !selected.isEmpty {
                     Button { reviewingChannels = true } label: {
                         HStack {
-                            Text("\(selected.count) selected · " + selected.map(\.channelLabel).joined(separator: ", "))
+                            Text("\(selected.count) selected · " + selected.map(\.summary.label).joined(separator: ", "))
                                 .font(.subheadline.weight(.semibold)).lineLimit(1)
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
@@ -484,7 +484,7 @@ struct ComposerView: View {
             NavigationStack {
                 List(model.displayAccounts.filter { model.form.isSelected($0) }) { account in
                     HStack(spacing: 12) {
-                        ChannelAvatar(account: account, selected: false)
+                        ChannelAvatar(channel: account.summary, selected: false)
                         VStack(alignment: .leading) {
                             Text(account.displayName).font(.headline)
                             Text(account.provider.displayName).font(.subheadline).foregroundStyle(.secondary)
@@ -888,16 +888,6 @@ struct ComposerView: View {
     }
 }
 
-extension Provider {
-    var badgeAssetName: String {
-        switch self {
-        case .instagram: "PlatformInstagram"
-        case .tiktok: "PlatformTikTok"
-        case .youtube, .facebook, .threads, .linkedin, .x, .pinterest: "Source\(displayName)"
-        }
-    }
-}
-
 private extension View {
     func editorCard() -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -948,42 +938,6 @@ struct ChannelRows<Row: View>: View {
                 else if target == account.id { target = nil }
             }
         }
-    }
-}
-
-private extension ConnectedAccount {
-    var channelLabel: String {
-        displayName.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? provider.displayName
-    }
-}
-
-private struct ChannelAvatar: View {
-    let account: ConnectedAccount
-    let selected: Bool
-
-    var body: some View {
-        AsyncImage(url: account.profileImageURL) { phase in
-            if case .success(let image) = phase {
-                image.resizable().scaledToFill()
-            } else {
-                ZStack {
-                    Circle().fill(Post0Design.quietFill)
-                    Text(String(account.channelLabel.prefix(1))).font(.headline)
-                }
-            }
-        }
-        .frame(width: 50, height: 50)
-        .clipShape(Circle())
-        .overlay {
-            if selected { Circle().stroke(Post0Design.ink, lineWidth: 2).padding(-3) }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            ChannelIcon(asset: account.provider.badgeAssetName, size: 19)
-                .padding(1.5)
-                .background(.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .offset(x: 2, y: 2)
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -1096,17 +1050,7 @@ private struct PublishChannelGrid: View {
         let blocked = account.availability != .ready || mediaIssue != nil
         let binding = Binding(get: { model.form.isSelected(account) }, set: { model.select(account, selected: $0) })
         return Button { binding.wrappedValue.toggle() } label: {
-            VStack(spacing: 8) {
-                ChannelAvatar(account: account, selected: selected)
-                    .opacity(selected ? 1 : 0.48)
-                Text(account.channelLabel)
-                    .font(.caption.weight(selected ? .bold : .medium))
-                    .foregroundStyle(selected ? Post0Design.ink : Post0Design.muted)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            ChannelTile(channel: account.summary, selected: selected)
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation {

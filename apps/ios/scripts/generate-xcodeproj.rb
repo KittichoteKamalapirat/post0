@@ -10,7 +10,7 @@ project.build_configurations.each do |configuration|
   configuration.build_settings['SWIFT_VERSION'] = '5.0'
 end
 
-def add_sources(project, target, root, folder)
+def add_sources(project, targets, root, folder)
   top = project.main_group.new_group(folder, folder)
   Dir.glob(File.join(root, folder, '**', '*.swift')).sort.each do |path|
     relative = path.delete_prefix(File.join(root, folder) + '/')
@@ -18,7 +18,18 @@ def add_sources(project, target, root, folder)
     group = names[0...-1].reduce(top) do |parent, name|
       parent.groups.find { |child| child.display_name == name } || parent.new_group(name, name)
     end
-    target.source_build_phase.add_file_reference(group.new_file(names.last))
+    reference = group.new_file(names.last)
+    Array(targets).each { |target| target.source_build_phase.add_file_reference(reference) }
+  end
+  top
+end
+
+# Shared/ holds the code and asset catalogs that more than one product compiles.
+def add_shared(project, targets, root)
+  group = add_sources(project, targets, root, 'Shared')
+  Dir.glob(File.join(root, 'Shared', '*.xcassets')).sort.each do |path|
+    reference = group.new_file(File.basename(path))
+    Array(targets).each { |target| target.resources_build_phase.add_file_reference(reference) }
   end
 end
 
@@ -55,6 +66,7 @@ app.build_configurations.each do |configuration|
   settings['INFOPLIST_FILE'] = 'Post0/Resources/Info.plist'
   settings['PRODUCT_NAME'] = 'Post0'
   settings['PRODUCT_MODULE_NAME'] = 'Post0'
+  settings['ASSETCATALOG_COMPILER_APPICON_NAME'] = configuration.name == 'Debug' ? 'AppIconDev' : 'AppIcon'
   settings['CODE_SIGN_ENTITLEMENTS'] = 'Post0/Resources/Post0.entitlements'
   settings['CODE_SIGN_STYLE'] = 'Automatic'
   settings['DEVELOPMENT_TEAM'] = '2G97CBB7LF'
@@ -76,6 +88,7 @@ unit_dependency = unit.dependencies.last
 ui_dependency = ui.dependencies.last
 
 add_sources(project, app, root, 'Post0')
+add_shared(project, [app], root)
 add_sources(project, unit, root, 'Post0Tests')
 add_sources(project, ui, root, 'Post0UITests')
 add_resources(project, app, root)
