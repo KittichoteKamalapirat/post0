@@ -8,12 +8,10 @@ import { pillPrimaryClassName } from '@post0/frontend/components/design/primitiv
 export type PasteMessage = {
   tone: 'info' | 'error';
   text: string;
-  // set when the message offers to take back what was just done
-  undo?: () => void;
 };
 
 // The field a link goes into, and the one line beside it that says how the
-// last save, removal or refusal went.
+// last save or refusal went.
 export const PasteLink: FC<{
   value: string;
   saving: boolean;
@@ -65,20 +63,7 @@ export const PasteLink: FC<{
           message?.tone === 'error' ? 'text-post0-accent' : 'text-post0-muted'
         )}
       >
-        {message && (
-          <>
-            {message.text}
-            {message.undo && (
-              <button
-                type="button"
-                onClick={message.undo}
-                className="ms-[8px] font-[700] text-post0-ink underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-post0-ink rounded-[4px]"
-              >
-                {t('inspiration_undo', 'Undo')}
-              </button>
-            )}
-          </>
-        )}
+        {message?.text}
       </p>
     </div>
   );

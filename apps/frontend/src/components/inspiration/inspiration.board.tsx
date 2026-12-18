@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { FC, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark } from 'lucide-react';
 import { useDebounce } from 'use-debounce';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -29,6 +29,7 @@ import {
   PasteMessage,
 } from '@post0/frontend/components/inspiration/inspiration.paste';
 import { SelectionBar } from '@post0/frontend/components/inspiration/inspiration.selection.bar';
+import { RemovedBar } from '@post0/frontend/components/inspiration/inspiration.removed.bar';
 
 const gridClassName =
   'grid grid-cols-[repeat(auto-fill,minmax(208px,1fr))] gap-x-[20px] gap-y-[28px] mobile:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] mobile:gap-x-[12px] mobile:gap-y-[24px]';
@@ -78,6 +79,9 @@ export const InspirationBoard: FC = () => {
   const [link, setLink] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<PasteMessage | null>(null);
+  const [removedId, setRemovedId] = useState<string | null>(null);
+
+  const dismissRemoved = useCallback(() => setRemovedId(null), []);
 
   const clearFilters = () => {
     setPlatform(null);
@@ -97,6 +101,7 @@ export const InspirationBoard: FC = () => {
     }
     setSaving(true);
     setMessage(null);
+    setRemovedId(null);
     const outcome = await board.save(url);
     setSaving(false);
     if (outcome.kind === 'saved') {
@@ -119,7 +124,7 @@ export const InspirationBoard: FC = () => {
   };
 
   const restore = async (id: string) => {
-    setMessage(null);
+    setRemovedId(null);
     if (!(await board.restore(id))) {
       toaster.show(
         t('inspiration_restore_failed', 'Could not bring that video back.'),
@@ -137,11 +142,7 @@ export const InspirationBoard: FC = () => {
       return;
     }
     selection.drop(item.id);
-    setMessage({
-      tone: 'info',
-      text: t('inspiration_removed', 'Removed.'),
-      undo: () => void restore(item.id),
-    });
+    setRemovedId(item.id);
   };
 
   const open = (item: Inspiration) =>
@@ -191,12 +192,18 @@ export const InspirationBoard: FC = () => {
         message={message}
         onChange={(value) => {
           setLink(value);
-          if (message && !message.undo) {
-            setMessage(null);
-          }
+          setMessage(null);
         }}
         onSubmit={() => void save()}
       />
+      {removedId && (
+        <RemovedBar
+          key={removedId}
+          lifted={selection.selected.length > 0}
+          onUndo={() => void restore(removedId)}
+          onDismiss={dismissRemoved}
+        />
+      )}
       <InspirationFilterBar
         filters={{ platform, unused, channelId }}
         search={searchText}

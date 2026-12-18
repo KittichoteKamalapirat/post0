@@ -270,12 +270,17 @@ it('removes a video and brings it back with Undo', async () => {
   press('Remove');
 
   await waitFor(() => expect(screen.queryByLabelText('Open Video 1')).toBeNull());
-  await waitFor(() => expect(status().textContent).toContain('Removed.'));
-  expect(calls().some((call) => call.method === 'DELETE' && call.path === '/inspirations/v1')).toBe(true);
+  await screen.findByText('Removed.');
+  expect(
+    calls().some(
+      (call) => call.method === 'DELETE' && call.path === '/inspirations/v1'
+    )
+  ).toBe(true);
 
   press('Undo');
 
   await screen.findByLabelText('Open Video 1');
+  expect(screen.queryByText('Removed.')).toBeNull();
   expect(calls().some((call) => call.path === '/inspirations/v1/restore')).toBe(true);
 });
 
