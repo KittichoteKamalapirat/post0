@@ -596,7 +596,7 @@ struct ComposerView: View {
     private var tiktokAudiencePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Who can view")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: model.audiences.count == 3 ? 3 : 2), spacing: 8) {
                 ForEach(model.audiences, id: \.rawValue) { privacy in
                     let selected = model.form.tiktokPrivacy == privacy
                     Button {

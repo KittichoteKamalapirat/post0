@@ -1195,7 +1195,7 @@ private struct FirstPostReviewView: View {
                 .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
 
                 ReviewSection(title: "When") {
-                    ReviewRow(label: "Publish", value: composer.scheduledFor?.formatted(date: .abbreviated, time: .shortened) ?? "Now")
+                    ReviewRow(label: "Publish", value: composer.scheduledFor?.formatted(date: .abbreviated, time: .shortened) ?? "Now", divided: false)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -1299,6 +1299,9 @@ private struct FirstPostReviewView: View {
                         ReviewRow(label: "Stitch", value: form.tiktokAllowStitch ? "On" : "Off")
                     }
                 }
+                if composer.video?.isPhoto != true {
+                    ReviewRow(label: "AI-generated", value: form.tiktokAIGenerated ? "Yes" : "No")
+                }
                 if form.tiktokBrandedContent {
                     ReviewRow(label: "Label", value: "Paid partnership")
                 } else if form.tiktokYourBrand {
@@ -1348,10 +1351,11 @@ private struct ReviewRow: View {
     let value: String
     var stacked = false
     var attention = false
+    var divided = true
 
     var body: some View {
         VStack(spacing: 0) {
-            Divider().padding(.leading, 16)
+            if divided { Divider().padding(.leading, 16) }
             Group {
                 if stacked {
                     VStack(alignment: .leading, spacing: 2) {
