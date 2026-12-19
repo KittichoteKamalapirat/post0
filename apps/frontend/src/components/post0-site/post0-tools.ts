@@ -200,6 +200,9 @@ export type Post0BestTimePlatform = {
   sources: { label: string; url: string }[];
 };
 
+// Update when the per-platform steps, tips or FAQ below change.
+export const BEST_TIME_PLATFORMS_CHECKED_ON = '2026-12-19';
+
 export const POST0_BEST_TIME_PLATFORMS: Post0BestTimePlatform[] = [
   {
     slug: 'instagram',
@@ -336,6 +339,52 @@ export const POST0_BEST_TIME_PLATFORMS: Post0BestTimePlatform[] = [
       {
         label: 'YouTube Help: schedule your video’s publish time',
         url: 'https://support.google.com/youtube/answer/1270709',
+      },
+    ],
+  },
+  {
+    slug: 'facebook',
+    name: 'Facebook',
+    identifier: 'facebook',
+    title: 'Best Time to Post on Facebook Today (Free Tool)',
+    description:
+      'See good times to post on Facebook today in your own time zone, then find your Page’s active times in Meta Business Suite. Free, no signup.',
+    where: [
+      'Open Meta Business Suite on a computer or in the app, with your Facebook Page selected.',
+      'Start a new post and open the scheduling options.',
+      'Pick Active times to see the hours Meta recommends for your followers, based on their recent activity.',
+      'Note the slots it suggests across a few days, since one quiet week can shift them.',
+    ],
+    whereNote:
+      'Menu names in Meta Business Suite change often. If you cannot find Active times, use the times above and compare reach after a few weeks.',
+    tips: [
+      'Post just before the busiest slot Meta suggests, so the post is ready when followers scroll.',
+      'A clear first line and picture matter more than the exact minute you post.',
+      'Reels on Facebook are recommended to people who do not follow you, so timing matters less for them.',
+      'Schedule the post so it goes live at that time without you.',
+    ],
+    faq: [
+      {
+        question: 'What is the best time to post on Facebook today?',
+        answer:
+          'Use the next window in the tool above, in your followers’ time zone. Then check Active times in Meta Business Suite and switch to the hours it suggests.',
+      },
+      {
+        question:
+          'Can I post the same video to Facebook and Instagram at once?',
+        answer:
+          'Yes. Meta Business Suite can post to both, and Post0 can post one video to a Facebook Page, Instagram, TikTok and YouTube together.',
+      },
+      {
+        question: 'Where do these times come from?',
+        answer:
+          'Facebook does not publish best posting times. These are a rule of thumb based on when people usually check their phones: before work, at lunch and in the evening. Treat them as a first test.',
+      },
+    ],
+    sources: [
+      {
+        label: 'Meta Business Suite',
+        url: 'https://business.facebook.com/',
       },
     ],
   },
