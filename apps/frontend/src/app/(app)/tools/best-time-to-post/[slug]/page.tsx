@@ -13,7 +13,7 @@ import { BestTimeToPost } from '@post0/frontend/components/post0-site/best-time-
 import {
   POST0_BEST_TIME_PLATFORMS,
   POST0_POSTING_WINDOWS,
-  POSTING_WINDOWS_CHECKED_ON,
+  BEST_TIME_PLATFORMS_CHECKED_ON,
   findPost0BestTimePlatform,
   post0PostingWindowsText,
 } from '@post0/frontend/components/post0-site/post0-tools';
@@ -67,7 +67,7 @@ export default async function Post0BestTimePlatformPage({ params }: Params) {
         </div>
       }
       answerText={answerText}
-      updatedOn={POSTING_WINDOWS_CHECKED_ON}
+      updatedOn={BEST_TIME_PLATFORMS_CHECKED_ON}
       faq={item.faq}
       sources={item.sources}
     >

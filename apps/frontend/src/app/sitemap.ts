@@ -11,7 +11,7 @@ import {
 } from '@post0/frontend/components/post0-site/post0-assistants';
 import {
   POST0_BEST_TIME_PLATFORMS,
-  POSTING_WINDOWS_CHECKED_ON,
+  BEST_TIME_PLATFORMS_CHECKED_ON,
   POST0_TOOLS,
 } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
@@ -55,7 +55,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     ...POST0_BEST_TIME_PLATFORMS.map((item) => ({
       url: url(`/tools/best-time-to-post/${item.slug}`),
-      lastModified: POSTING_WINDOWS_CHECKED_ON,
+      lastModified: BEST_TIME_PLATFORMS_CHECKED_ON,
       changeFrequency: 'monthly' as const,
       priority: 0.8,
     })),

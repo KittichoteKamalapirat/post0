@@ -200,6 +200,9 @@ export type Post0BestTimePlatform = {
   sources: { label: string; url: string }[];
 };
 
+// Update when the per-platform steps, tips or FAQ below change.
+export const BEST_TIME_PLATFORMS_CHECKED_ON = '2026-12-19';
+
 export const POST0_BEST_TIME_PLATFORMS: Post0BestTimePlatform[] = [
   {
     slug: 'instagram',
