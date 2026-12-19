@@ -14,7 +14,7 @@ import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-s
 export const metadata: Metadata = post0PageMetadata({
   title: 'Post0 Alternatives and Comparisons',
   description:
-    'Honest comparisons of Post0 with Buffer, Hootsuite, Later, Publer, Repurpose.io, Postiz, Post Bridge and more: pricing, accounts, platforms and who each fits.',
+    'Honest comparisons of Post0 with Hootsuite, Buffer, Later, Publer, Repurpose.io, Postiz, Post Bridge and more: pricing, accounts, platforms and who each fits.',
   path: '/compare',
 });
 

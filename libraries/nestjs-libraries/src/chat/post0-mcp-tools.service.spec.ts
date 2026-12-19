@@ -90,6 +90,8 @@ describe('Post0McpToolsService', () => {
     ).tools('public');
     expect(Object.keys(publicTools)).toEqual([
       ...Object.keys(tools),
+      'listPost0Posts',
+      'getPost0PostInsights',
       'createPost0UploadUrl',
       'listPost0Inspiration',
       'savePost0Inspiration',
