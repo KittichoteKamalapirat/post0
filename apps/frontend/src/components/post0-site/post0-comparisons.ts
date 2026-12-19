@@ -52,12 +52,33 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     answer:
       'Pick Post Bridge if you run many accounts, need 10 platforms, or want a public API. Pick Post0 if you are one creator posting the same short video to your own TikTok, Instagram and YouTube and want to do it from your phone or ChatGPT for about half the price.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Marketer $39/month (15 accounts); Operator $99/month (99 accounts, then $1 each)' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Marketer $39/month (15 accounts); Operator $99/month (99 accounts, then $1 each)',
+      },
       { label: 'Free option', post0: post0Free, them: '7-day free trial' },
-      { label: 'Accounts', post0: post0Accounts, them: '15 accounts on Marketer, several per platform allowed' },
-      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'X, Instagram, LinkedIn, Facebook, TikTok, YouTube, Bluesky, Threads, Pinterest, Google Business' },
-      { label: 'Built around', post0: 'One short video to several platforms, from an iPhone', them: 'Scheduling text, image and video posts from a web dashboard' },
-      { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients, video upload included', them: 'MCP server and public API included' },
+      {
+        label: 'Accounts',
+        post0: post0Accounts,
+        them: '15 accounts on Marketer, several per platform allowed',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'X, Instagram, LinkedIn, Facebook, TikTok, YouTube, Bluesky, Threads, Pinterest, Google Business',
+      },
+      {
+        label: 'Built around',
+        post0: 'One short video to several platforms, from an iPhone',
+        them: 'Scheduling text, image and video posts from a web dashboard',
+      },
+      {
+        label: 'AI assistants',
+        post0:
+          'Post from ChatGPT, Claude and other MCP clients, video upload included',
+        them: 'MCP server and public API included',
+      },
     ],
     theyAreBetterFor: [
       'Running many accounts, including several on the same platform.',
@@ -72,8 +93,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     faq: [
       {
         question: 'Is Post0 cheaper than Post Bridge?',
-        answer:
-          `Yes for a solo creator. Post0 is free for ${freeVideos}, and Pro is ${proPrices}. Post Bridge starts at $39 a month for 15 accounts. If you need more than a handful of accounts, Post Bridge is the better value.`,
+        answer: `Yes for a solo creator. Post0 is free for ${freeVideos}, and Pro is ${proPrices}. Post Bridge starts at $39 a month for 15 accounts. If you need more than a handful of accounts, Post Bridge is the better value.`,
       },
       {
         question: 'Can Post0 post to several TikTok accounts like Post Bridge?',
@@ -93,12 +113,36 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     answer:
       'Buffer is the better pick if you want a free plan, a web calendar for many kinds of posts, or team approvals. Post0 is the better pick if your main job is getting one short video onto TikTok, Instagram Reels and YouTube Shorts with each platform’s settings handled, from your phone.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Free for 3 channels; Essentials $5 per channel per month billed yearly ($60/year); Team $10 per channel per month billed yearly' },
-      { label: 'Free option', post0: post0Free, them: 'Free plan: 3 channels, 10 scheduled posts per channel; 14-day trial on paid plans' },
-      { label: 'Pricing model', post0: 'Flat price, unlimited channels', them: 'Per channel' },
-      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Threads, Pinterest, Google Business Profile, Bluesky, Mastodon, Substack' },
-      { label: 'Built around', post0: 'One short video to several platforms', them: 'A queue and calendar for all post types, plus analytics' },
-      { label: 'Teams', post0: 'Solo creators', them: 'Team plan with approvals and access levels' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Free for 3 channels; Essentials $5 per channel per month billed yearly ($60/year); Team $10 per channel per month billed yearly',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: 'Free plan: 3 channels, 10 scheduled posts per channel; 14-day trial on paid plans',
+      },
+      {
+        label: 'Pricing model',
+        post0: 'Flat price, unlimited channels',
+        them: 'Per channel',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Threads, Pinterest, Google Business Profile, Bluesky, Mastodon, Substack',
+      },
+      {
+        label: 'Built around',
+        post0: 'One short video to several platforms',
+        them: 'A queue and calendar for all post types, plus analytics',
+      },
+      {
+        label: 'Teams',
+        post0: 'Solo creators',
+        them: 'Team plan with approvals and access levels',
+      },
     ],
     theyAreBetterFor: [
       'A free plan you can keep using with up to 3 channels.',
@@ -113,13 +157,12 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     faq: [
       {
         question: 'Is Buffer free?',
-        answer:
-          `Buffer has a free plan with 3 channels and 10 scheduled posts per channel. Post0’s free plan covers ${freeVideos} on as many channels as you like.`,
+        answer: `Buffer has a free plan with 3 channels and 10 scheduled posts per channel. Post0’s free plan covers ${freeVideos} on as many channels as you like.`,
       },
       {
-        question: 'How much does Buffer cost for TikTok, Instagram and YouTube?',
-        answer:
-          `Three channels on Buffer Essentials cost $15 a month billed yearly ($180 a year) at $5 per channel. Post0 Pro is ${yearly.price} a year with unlimited channels.`,
+        question:
+          'How much does Buffer cost for TikTok, Instagram and YouTube?',
+        answer: `Three channels on Buffer Essentials cost $15 a month billed yearly ($180 a year) at $5 per channel. Post0 Pro is ${yearly.price} a year with unlimited channels.`,
       },
     ],
   },
@@ -129,17 +172,40 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     checkedOn: '2026-11-06',
     pricingUrl: 'https://repurpose.io/pricing/',
     title: 'Post0 vs Repurpose.io (2026): Control vs Automation',
-    description:
-      `Post0 vs Repurpose.io on price and control. Repurpose.io auto-reposts from $35/month; Post0 posts one video with per-platform settings, free for ${freeVideos}.`,
+    description: `Post0 vs Repurpose.io on price and control. Repurpose.io auto-reposts from $35/month; Post0 posts one video with per-platform settings, free for ${freeVideos}.`,
     answer:
       'Repurpose.io is better if you want hands-free reposting: it watches one account and republishes to others automatically. Post0 is better if you want to choose each post, adjust the caption and settings per platform, and pay less.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Starter $35/month or $349/year; Pro $79/month; Agency $179/month' },
-      { label: 'Free option', post0: post0Free, them: '14-day trial or 10 published videos, no card needed' },
-      { label: 'Accounts', post0: post0Accounts, them: 'Starter: up to 3 accounts per network' },
-      { label: 'How posting works', post0: 'You pick the video and review each platform before it posts', them: 'Automatic: new posts on a source account are republished to other networks' },
-      { label: 'Video volume', post0: `${freeVideos} free; unlimited on Pro`, them: 'Starter: 5,000 published videos/month; Pro: unlimited' },
-      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'TikTok, Instagram Reels, Facebook, YouTube Shorts, Snapchat, Pinterest, X, LinkedIn and more' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Starter $35/month or $349/year; Pro $79/month; Agency $179/month',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: '14-day trial or 10 published videos, no card needed',
+      },
+      {
+        label: 'Accounts',
+        post0: post0Accounts,
+        them: 'Starter: up to 3 accounts per network',
+      },
+      {
+        label: 'How posting works',
+        post0: 'You pick the video and review each platform before it posts',
+        them: 'Automatic: new posts on a source account are republished to other networks',
+      },
+      {
+        label: 'Video volume',
+        post0: `${freeVideos} free; unlimited on Pro`,
+        them: 'Starter: 5,000 published videos/month; Pro: unlimited',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'TikTok, Instagram Reels, Facebook, YouTube Shorts, Snapchat, Pinterest, X, LinkedIn and more',
+      },
     ],
     theyAreBetterFor: [
       'Fully automatic reposting from one source account.',
@@ -159,8 +225,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       },
       {
         question: 'Is there a cheaper alternative to Repurpose.io?',
-        answer:
-          `For one creator posting a few videos a week, Post0 is free for ${freeVideos}, and Pro costs ${proPrices}, compared with $35 a month for Repurpose.io Starter.`,
+        answer: `For one creator posting a few videos a week, Post0 is free for ${freeVideos}, and Pro costs ${proPrices}, compared with $35 a month for Repurpose.io Starter.`,
       },
     ],
   },
@@ -170,17 +235,41 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     checkedOn: '2026-11-13',
     pricingUrl: 'https://www.shortsync.app/pricing',
     title: 'Post0 vs ShortSync (2026): Short Video Cross-Posting',
-    description:
-      `Post0 vs ShortSync for short video. Both have a free plan for 5 videos a month; ShortSync covers 17 platforms, Post0 checks TikTok, Reels and Shorts settings. Pro is ${proMonth}.`,
+    description: `Post0 vs ShortSync for short video. Both have a free plan for 5 videos a month; ShortSync covers 17 platforms, Post0 checks TikTok, Reels and Shorts settings. Pro is ${proMonth}.`,
     answer:
       'Pick ShortSync if you want 17 platforms, automatic reposting from a source account, or an inbox and DM automation. Pick Post0 if you mainly post to TikTok, Instagram and YouTube and want each platform’s settings checked before every post, with unlimited channels on the free plan.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Free; Creator $19.99/month; Team $59.99/month (20% off billed yearly)' },
-      { label: 'Free option', post0: post0Free, them: 'Free plan with 5 uploads a month, no card needed' },
-      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: '17, including Snapchat, Pinterest, Reddit, Bluesky, Mastodon and Google Business Profile' },
-      { label: 'How posting works', post0: 'You pick the video and review each platform before it posts', them: 'Upload or bulk upload and schedule, or repost new posts from a source account automatically' },
-      { label: 'Apps', post0: 'Web, plus ChatGPT and Claude; iPhone app coming to the App Store', them: 'Web, Android app; iOS app in beta on TestFlight' },
-      { label: 'Extras', post0: 'Per-platform results for every post', them: 'Analytics, inbox, AI writing, DM automation (+$12/month on Creator)' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Free; Creator $19.99/month; Team $59.99/month (20% off billed yearly)',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: 'Free plan with 5 uploads a month, no card needed',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: '17, including Snapchat, Pinterest, Reddit, Bluesky, Mastodon and Google Business Profile',
+      },
+      {
+        label: 'How posting works',
+        post0: 'You pick the video and review each platform before it posts',
+        them: 'Upload or bulk upload and schedule, or repost new posts from a source account automatically',
+      },
+      {
+        label: 'Apps',
+        post0:
+          'Web, plus ChatGPT and Claude; iPhone app coming to the App Store',
+        them: 'Web, Android app; iOS app in beta on TestFlight',
+      },
+      {
+        label: 'Extras',
+        post0: 'Per-platform results for every post',
+        them: 'Analytics, inbox, AI writing, DM automation (+$12/month on Creator)',
+      },
     ],
     theyAreBetterFor: [
       'Snapchat, Reddit and other platforms Post0 does not cover.',
@@ -194,8 +283,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     faq: [
       {
         question: 'Is ShortSync free?',
-        answer:
-          `ShortSync has a free plan with 5 uploads a month. Its Creator plan is $19.99 a month for unlimited uploads. Post0 is also free for ${freeVideos}, with unlimited channels; Pro is ${proPrices}.`,
+        answer: `ShortSync has a free plan with 5 uploads a month. Its Creator plan is $19.99 a month for unlimited uploads. Post0 is also free for ${freeVideos}, with unlimited channels; Pro is ${proPrices}.`,
       },
       {
         question: 'Does Post0 repost automatically like ShortSync?',
@@ -215,12 +303,32 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     answer:
       'Pick Later if you want a visual planner for Instagram and other networks, Snapchat, team seats, and Instagram analytics. Pick Post0 if your job is getting one short video onto TikTok, Instagram Reels and YouTube Shorts with each platform’s settings handled, without monthly post limits.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Billed yearly: Starter $18.75/month; Growth $37.50/month; Scale $82.50/month' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Billed yearly: Starter $18.75/month; Growth $37.50/month; Scale $82.50/month',
+      },
       { label: 'Free option', post0: post0Free, them: '14-day free trial' },
-      { label: 'Post limits', post0: `${freeVideos} free; unlimited on Pro`, them: 'Starter 30 posts per profile a month; Growth 180; Scale unlimited' },
-      { label: 'Accounts', post0: post0Accounts, them: 'Starter: 1 social set (one profile per platform); Growth 2; Scale 6' },
-      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Instagram, Facebook, Threads, Pinterest, TikTok, LinkedIn, YouTube, Snapchat' },
-      { label: 'Built around', post0: 'One short video to several platforms', them: 'A visual planner and analytics for all post types, Instagram first' },
+      {
+        label: 'Post limits',
+        post0: `${freeVideos} free; unlimited on Pro`,
+        them: 'Starter 30 posts per profile a month; Growth 180; Scale unlimited',
+      },
+      {
+        label: 'Accounts',
+        post0: post0Accounts,
+        them: 'Starter: 1 social set (one profile per platform); Growth 2; Scale 6',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'Instagram, Facebook, Threads, Pinterest, TikTok, LinkedIn, YouTube, Snapchat',
+      },
+      {
+        label: 'Built around',
+        post0: 'One short video to several platforms',
+        them: 'A visual planner and analytics for all post types, Instagram first',
+      },
     ],
     theyAreBetterFor: [
       'Planning an Instagram grid visually, with analytics history.',
@@ -235,8 +343,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     faq: [
       {
         question: 'How much does Later cost?',
-        answer:
-          `Billed yearly, Later Starter is $18.75 a month, Growth $37.50 and Scale $82.50, with a 14-day free trial. Post0 is free for ${freeVideos}; Pro is ${proPrices}.`,
+        answer: `Billed yearly, Later Starter is $18.75 a month, Growth $37.50 and Scale $82.50, with a 14-day free trial. Post0 is free for ${freeVideos}; Pro is ${proPrices}.`,
       },
       {
         question: 'Is Later good for TikTok and YouTube Shorts?',
@@ -255,12 +362,37 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     answer:
       'Pick OneUp if you want a full social media manager: an inbox for comments and DMs, approvals, recurring posts, bulk uploads from a spreadsheet, and 12 networks including Pinterest and Google Business. Pick Post0 if your job is getting one short video onto TikTok, Instagram and YouTube with each platform’s settings checked, with a free plan and no account cap.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Basic $25/month or $180/year (5 accounts); Intermediate $48; Growth $84; Business $240 (billed yearly)' },
-      { label: 'Free option', post0: post0Free, them: '7-day free trial, no free plan' },
-      { label: 'Accounts', post0: post0Accounts, them: 'Basic: 5 accounts, 300 scheduled posts; extra accounts $5/month each' },
-      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Facebook, Instagram, TikTok, YouTube, X, LinkedIn, Threads, Pinterest, Google Business, Snapchat, Bluesky, Discord' },
-      { label: 'Built around', post0: 'One short video to several platforms, checked per platform', them: 'A scheduler plus inbox, approvals and reporting for all post types' },
-      { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients, video upload included', them: 'Posting, analytics and reply APIs, plus an MCP server' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Basic $25/month or $180/year (5 accounts); Intermediate $48; Growth $84; Business $240 (billed yearly)',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: '7-day free trial, no free plan',
+      },
+      {
+        label: 'Accounts',
+        post0: post0Accounts,
+        them: 'Basic: 5 accounts, 300 scheduled posts; extra accounts $5/month each',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'Facebook, Instagram, TikTok, YouTube, X, LinkedIn, Threads, Pinterest, Google Business, Snapchat, Bluesky, Discord',
+      },
+      {
+        label: 'Built around',
+        post0: 'One short video to several platforms, checked per platform',
+        them: 'A scheduler plus inbox, approvals and reporting for all post types',
+      },
+      {
+        label: 'AI assistants',
+        post0:
+          'Post from ChatGPT, Claude and other MCP clients, video upload included',
+        them: 'Posting, analytics and reply APIs, plus an MCP server',
+      },
     ],
     theyAreBetterFor: [
       'Replying to comments and DMs from one inbox.',
@@ -276,8 +408,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     faq: [
       {
         question: 'Is OneUp free?',
-        answer:
-          `No. OneUp has a 7-day free trial, then Basic is $25 a month or $180 a year for 5 accounts. Post0 is free for ${POST0_FREE.videosPerMonth} videos a month, and Pro is ${proPrices}.`,
+        answer: `No. OneUp has a 7-day free trial, then Basic is $25 a month or $180 a year for 5 accounts. Post0 is free for ${POST0_FREE.videosPerMonth} videos a month, and Pro is ${proPrices}.`,
       },
       {
         question: 'Does OneUp support Instagram Trial Reels?',
@@ -290,18 +421,43 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     slug: 'publer',
     name: 'Publer',
     checkedOn: '2026-12-10',
-    pricingUrl: 'https://publer.com/help/en/article/what-are-publers-plans-and-pricing-15h4yqh',
+    pricingUrl:
+      'https://publer.com/help/en/article/what-are-publers-plans-and-pricing-15h4yqh',
     title: 'Post0 vs Publer (2026): Free Plans and Video Posting',
     description: `Post0 vs Publer. Publer is free for 3 accounts and priced per account after that; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month on unlimited channels.`,
     answer:
       'Pick Publer if you want a cheap all-round scheduler for text, image and video posts on many networks, with post recycling, RSS automation and analytics. Pick Post0 if you mainly post short video to TikTok, Instagram and YouTube and want each platform’s settings checked, on as many channels as you like.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Free; Professional from $5/month and Business from $10/month for one account, more per extra account (20% off yearly)' },
-      { label: 'Free option', post0: post0Free, them: 'Free plan: 3 accounts (not X), 10 scheduled posts per account at a time' },
-      { label: 'Pricing model', post0: 'Flat price, unlimited channels', them: 'Per account and per team member' },
-      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Facebook, Instagram, X, LinkedIn, Pinterest, Google Business, YouTube, TikTok, Threads, Bluesky, Mastodon, Telegram, WordPress' },
-      { label: 'Built around', post0: 'One short video to several platforms, checked per platform', them: 'A calendar for all post types, with bulk scheduling and recycling' },
-      { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients on both plans', them: 'API and MCP server on the Business plan' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Free; Professional from $5/month and Business from $10/month for one account, more per extra account (20% off yearly)',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: 'Free plan: 3 accounts (not X), 10 scheduled posts per account at a time',
+      },
+      {
+        label: 'Pricing model',
+        post0: 'Flat price, unlimited channels',
+        them: 'Per account and per team member',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'Facebook, Instagram, X, LinkedIn, Pinterest, Google Business, YouTube, TikTok, Threads, Bluesky, Mastodon, Telegram, WordPress',
+      },
+      {
+        label: 'Built around',
+        post0: 'One short video to several platforms, checked per platform',
+        them: 'A calendar for all post types, with bulk scheduling and recycling',
+      },
+      {
+        label: 'AI assistants',
+        post0: 'Post from ChatGPT, Claude and other MCP clients on both plans',
+        them: 'API and MCP server on the Business plan',
+      },
     ],
     theyAreBetterFor: [
       'A low price for one or two accounts.',
@@ -316,13 +472,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     faq: [
       {
         question: 'Is Publer free?',
-        answer:
-          `Publer has a free plan with 3 accounts (X is not included) and 10 scheduled posts per account at a time. Post0 is free for ${POST0_FREE.videosPerMonth} videos a month on as many channels as you like.`,
+        answer: `Publer has a free plan with 3 accounts (X is not included) and 10 scheduled posts per account at a time. Post0 is free for ${POST0_FREE.videosPerMonth} videos a month on as many channels as you like.`,
       },
       {
         question: 'Is Publer cheaper than Post0?',
-        answer:
-          `For one or two accounts, usually yes: Publer Professional starts at $5 a month per account. Post0 Pro is ${proPrices} for unlimited channels, so it can cost less once you post to four or more accounts.`,
+        answer: `For one or two accounts, usually yes: Publer Professional starts at $5 a month per account. Post0 Pro is ${proPrices} for unlimited channels, so it can cost less once you post to four or more accounts.`,
       },
     ],
   },
@@ -336,12 +490,36 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     answer:
       'Pick Hootsuite if you are a brand or agency team that needs a social inbox, listening, approvals and reports across many accounts. Pick Post0 if you are a creator or small business posting short video to your own TikTok, Instagram and YouTube and do not want to pay $69 to $99 a month per user.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Essentials $99 per user/month, or $69/month billed yearly; Standard $149 ($99 yearly); Professional $299 ($199 yearly); Advanced $499 ($399 yearly)' },
-      { label: 'Free option', post0: post0Free, them: '14-day free trial, no free plan' },
-      { label: 'Accounts', post0: post0Accounts, them: '5 accounts on Essentials, 10 on Standard, unlimited from Professional' },
-      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Pinterest, Threads, Google Business Profile, WhatsApp' },
-      { label: 'Built around', post0: 'One short video to several platforms, checked per platform', them: 'A full social media suite: publishing, inbox, listening, analytics and team workflows' },
-      { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients on both plans', them: 'OwlyWriter AI for captions inside Hootsuite' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Essentials $99 per user/month, or $69/month billed yearly; Standard $149 ($99 yearly); Professional $299 ($199 yearly); Advanced $499 ($399 yearly)',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: '14-day free trial, no free plan',
+      },
+      {
+        label: 'Accounts',
+        post0: post0Accounts,
+        them: '5 accounts on Essentials, 10 on Standard, unlimited from Professional',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Pinterest, Threads, Google Business Profile, WhatsApp',
+      },
+      {
+        label: 'Built around',
+        post0: 'One short video to several platforms, checked per platform',
+        them: 'A full social media suite: publishing, inbox, listening, analytics and team workflows',
+      },
+      {
+        label: 'AI assistants',
+        post0: 'Post from ChatGPT, Claude and other MCP clients on both plans',
+        them: 'OwlyWriter AI for captions inside Hootsuite',
+      },
     ],
     theyAreBetterFor: [
       'Teams that need approvals, roles and shared inboxes for comments and messages.',
@@ -356,8 +534,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     faq: [
       {
         question: 'Is there a free Hootsuite alternative?',
-        answer:
-          `Yes. Post0 is free for ${freeVideos} on as many channels as you like, with no card needed. Hootsuite has a 14-day trial and no free plan.`,
+        answer: `Yes. Post0 is free for ${freeVideos} on as many channels as you like, with no card needed. Hootsuite has a 14-day trial and no free plan.`,
       },
       {
         question: 'Why is Hootsuite so expensive?',
@@ -381,12 +558,38 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     answer:
       'Pick Postiz if you want open-source software you can host yourself, or a hosted scheduler with many networks, a public API and team features. Pick Post0 if you mainly post short video to TikTok, Instagram and YouTube, want an iPhone app, and want a free plan or a lower flat price.',
     rows: [
-      { label: 'Price', post0: post0Price, them: 'Standard $29/month ($23 billed yearly, 5 channels); Team $39 ($31, 10 channels); Pro $49 ($39, 30 channels); Ultimate $99 ($79, 100 channels)' },
-      { label: 'Free option', post0: post0Free, them: '7-day free trial on hosted plans; free if you host it yourself' },
-      { label: 'Pricing model', post0: 'Flat price, unlimited channels', them: 'Tiers by number of channels, unlimited posts' },
-      { label: 'Self-hosting', post0: 'No, hosted only', them: 'Yes, open source (AGPL)' },
-      { label: 'Built around', post0: 'One short video to several platforms, from the web, an iPhone or an AI assistant', them: 'A web calendar for all post types across 30+ networks' },
-      { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients, video upload included', them: 'MCP server, CLI, public API and webhooks on all plans' },
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Standard $29/month ($23 billed yearly, 5 channels); Team $39 ($31, 10 channels); Pro $49 ($39, 30 channels); Ultimate $99 ($79, 100 channels)',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: '7-day free trial on hosted plans; free if you host it yourself',
+      },
+      {
+        label: 'Pricing model',
+        post0: 'Flat price, unlimited channels',
+        them: 'Tiers by number of channels, unlimited posts',
+      },
+      {
+        label: 'Self-hosting',
+        post0: 'No, hosted only',
+        them: 'Yes, open source (AGPL)',
+      },
+      {
+        label: 'Built around',
+        post0:
+          'One short video to several platforms, from the web, an iPhone or an AI assistant',
+        them: 'A web calendar for all post types across 30+ networks',
+      },
+      {
+        label: 'AI assistants',
+        post0:
+          'Post from ChatGPT, Claude and other MCP clients, video upload included',
+        them: 'MCP server, CLI, public API and webhooks on all plans',
+      },
     ],
     theyAreBetterFor: [
       'Hosting the scheduler on your own server.',
@@ -406,12 +609,15 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       },
       {
         question: 'Which is better for TikTok, Reels and Shorts?',
-        answer:
-          `Both can post video to TikTok, Instagram and YouTube. Post0 is built for that one job: pick the video once, check each platform’s settings, and post from the web, an iPhone or ChatGPT. It is free for ${freeVideos}, then ${proPrices} for unlimited channels.`,
+        answer: `Both can post video to TikTok, Instagram and YouTube. Post0 is built for that one job: pick the video once, check each platform’s settings, and post from the web, an iPhone or ChatGPT. It is free for ${freeVideos}, then ${proPrices} for unlimited channels.`,
       },
     ],
   },
 ];
+
+// Each competitor's own site icon, saved in public/post0/compare/<slug>.png.
+export const post0ComparisonLogo = (slug: string) =>
+  `/post0/compare/${slug}.png`;
 
 export const findPost0Comparison = (slug: string) =>
   POST0_COMPARISONS.find((item) => item.slug === slug);

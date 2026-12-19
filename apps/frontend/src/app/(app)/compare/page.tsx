@@ -1,10 +1,14 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import {
   Post0SiteFooter,
   Post0SiteHeader,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
-import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
+import {
+  POST0_COMPARISONS,
+  post0ComparisonLogo,
+} from '@post0/frontend/components/post0-site/post0-comparisons';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
@@ -32,10 +36,21 @@ export default function Post0CompareIndex() {
               <Link
                 key={item.slug}
                 href={`/compare/${item.slug}`}
-                className="rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm hover:border-[#151515]"
+                className="flex gap-4 rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm hover:border-[#151515]"
               >
-                <h2 className="text-xl font-semibold">Post0 vs {item.name}</h2>
-                <p className="mt-2 leading-7 text-[#625f58]">{item.answer}</p>
+                <Image
+                  src={post0ComparisonLogo(item.slug)}
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="h-10 w-10 shrink-0 rounded-[8px] border border-[#e5dfd5] object-contain"
+                />
+                <div>
+                  <h2 className="text-xl font-semibold">
+                    Post0 vs {item.name}
+                  </h2>
+                  <p className="mt-2 leading-7 text-[#625f58]">{item.answer}</p>
+                </div>
               </Link>
             ))}
           </div>

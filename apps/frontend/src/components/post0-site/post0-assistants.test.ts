@@ -2,6 +2,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
+import {
+  POST0_COMPARISONS,
+  post0ComparisonLogo,
+} from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import {
   toPlain,
@@ -9,6 +13,7 @@ import {
 } from '@post0/frontend/components/post0-site/linkedin-text-formatter';
 
 const appDir = join(__dirname, '../../app/(app)');
+const publicDir = join(__dirname, '../../../public');
 
 describe('assistant guides', () => {
   it('has unique, URL-safe slugs with setup steps', () => {
@@ -38,5 +43,16 @@ describe('LinkedIn text formatter', () => {
     const bold = toStyle('Post0 rocks!', 'bold');
     expect(bold).toBe('𝗣𝗼𝘀𝘁𝟬 𝗿𝗼𝗰𝗸𝘀!');
     expect(toPlain(toStyle(bold, 'italic'))).toBe('Post0 rocks!');
+  });
+});
+
+describe('comparisons', () => {
+  it('has an icon for every competitor', () => {
+    for (const item of POST0_COMPARISONS) {
+      expect(
+        existsSync(join(publicDir, post0ComparisonLogo(item.slug))),
+        item.slug
+      ).toBe(true);
+    }
   });
 });
