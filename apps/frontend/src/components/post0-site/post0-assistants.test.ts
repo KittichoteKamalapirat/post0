@@ -8,6 +8,11 @@ import {
 } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import {
+  buildYouTubeTags,
+  youTubeTagsLength,
+} from '@post0/frontend/components/post0-site/youtube-tag-generator';
+import { buildInstagramBios } from '@post0/frontend/components/post0-site/instagram-bio-generator';
+import {
   toPlain,
   toStyle,
 } from '@post0/frontend/components/post0-site/linkedin-text-formatter';
@@ -54,5 +59,43 @@ describe('comparisons', () => {
         item.slug
       ).toBe(true);
     }
+  });
+});
+
+describe('YouTube tag generator', () => {
+  it('counts commas and quote marks the way YouTube does', () => {
+    expect(youTubeTagsLength(['sourdough bread', 'starter'])).toBe(
+      15 + 2 + 1 + 7
+    );
+  });
+  it('builds unique tags from the topic and extra words', () => {
+    const tags = buildYouTubeTags('Sourdough Bread', 'starter, Starter');
+    expect(tags[0]).toBe('sourdough bread');
+    expect(new Set(tags).size).toBe(tags.length);
+    expect(tags).toContain('sourdough bread starter');
+  });
+});
+
+describe('Instagram bio generator', () => {
+  it('builds distinct bios only once there is something to say', () => {
+    expect(
+      buildInstagramBios({
+        who: '',
+        what: '',
+        proof: '',
+        action: '',
+        emoji: true,
+      })
+    ).toEqual([]);
+    const bios = buildInstagramBios({
+      who: 'Home cook',
+      what: 'quick dinners',
+      proof: '',
+      action: 'Recipes below',
+      emoji: false,
+    });
+    expect(bios.length).toBeGreaterThan(2);
+    expect(new Set(bios).size).toBe(bios.length);
+    expect(bios.every((bio) => !/\n\n|^\s|\s$/.test(bio))).toBe(true);
   });
 });

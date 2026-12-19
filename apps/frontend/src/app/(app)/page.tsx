@@ -141,8 +141,7 @@ const features: ({
 const steps = [
   {
     title: 'Connect your accounts',
-    detail:
-      'Choose a channel and sign in with its official login.',
+    detail: 'Choose a channel and sign in with its official login.',
   },
   {
     title: 'Pick your video',
@@ -213,6 +212,17 @@ const ScreenFrame = ({
   </div>
 );
 
+// Shown next to the sign-up buttons. Pro is billed through the App Store or
+// RevenueCat Web Billing, and both let people cancel any time.
+const signupTerms = `Free for ${POST0_FREE.videosPerMonth} videos a month. No card needed. Cancel Pro anytime.`;
+
+// The ChatGPT demo recorded for the ChatGPT app review (unlisted on YouTube).
+const demoVideo = {
+  id: 'HS2fJ6sqOrQ',
+  title: 'Post0 demo: posting a video from ChatGPT',
+  caption: 'Watch Post0 post a video from ChatGPT (2:40).',
+};
+
 const FounderAvatar = ({ size }: { size: number }) => (
   <Image
     src={POST0_SITE.founder.photo}
@@ -253,9 +263,7 @@ export default async function Post0PublicHome() {
             </div>
             <h1 className="mt-6 text-[2.5rem] font-bold leading-[1.05] tracking-[-0.02em] md:text-6xl lg:text-[4rem]">
               Upload once.{' '}
-              <span className="md:block">
-                Publish across your channels.
-              </span>
+              <span className="md:block">Publish across your channels.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-7 text-[#625f58] md:text-xl md:leading-8">
               Post0 helps you publish photos and videos to your social accounts.
@@ -275,6 +283,9 @@ export default async function Post0PublicHome() {
                 See pricing
               </Link>
             </div>
+            {!account && (
+              <p className="mt-4 text-sm text-[#625f58]">{signupTerms}</p>
+            )}
             <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#625f58]">
               <FounderAvatar size={28} />
               Built and supported by {POST0_SITE.founder.name}
@@ -343,6 +354,20 @@ export default async function Post0PublicHome() {
             to YouTube Shorts with the title &lsquo;Three-minute
             pasta&rsquo;.&rdquo;
           </blockquote>
+          <figure className="md:col-span-2">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${demoVideo.id}`}
+              title={demoVideo.title}
+              loading="lazy"
+              allowFullScreen
+              allow="encrypted-media; picture-in-picture; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="aspect-video w-full rounded-[14px] border border-[#e5dfd5] bg-[#151515]"
+            />
+            <figcaption className="mt-3 text-sm text-[#625f58]">
+              {demoVideo.caption}
+            </figcaption>
+          </figure>
         </div>
       </section>
 
@@ -485,8 +510,8 @@ export default async function Post0PublicHome() {
             Post your next video everywhere at once
           </h2>
           <p className="mt-4 max-w-md text-lg leading-7 text-post0-chevron">
-            Connect your channels and post your next{' '}
-            {POST0_FREE.videosPerMonth} videos for free.
+            Connect your channels and post your next {POST0_FREE.videosPerMonth}{' '}
+            videos for free.
           </p>
           <Link
             href={ctaHref}
@@ -494,6 +519,9 @@ export default async function Post0PublicHome() {
           >
             {ctaLabel}
           </Link>
+          {!account && (
+            <p className="mt-4 text-sm text-post0-chevron">{signupTerms}</p>
+          )}
         </div>
       </section>
 

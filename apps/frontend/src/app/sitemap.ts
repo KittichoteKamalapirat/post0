@@ -9,7 +9,11 @@ import {
   ASSISTANTS_CHECKED_ON,
   POST0_ASSISTANTS,
 } from '@post0/frontend/components/post0-site/post0-assistants';
-import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import {
+  POST0_BEST_TIME_PLATFORMS,
+  POSTING_WINDOWS_CHECKED_ON,
+  POST0_TOOLS,
+} from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import {
@@ -46,6 +50,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...POST0_TOOLS.map((tool) => ({
       url: url(`/tools/${tool.slug}`),
       lastModified: tool.updatedOn,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+    ...POST0_BEST_TIME_PLATFORMS.map((item) => ({
+      url: url(`/tools/best-time-to-post/${item.slug}`),
+      lastModified: POSTING_WINDOWS_CHECKED_ON,
       changeFrequency: 'monthly' as const,
       priority: 0.8,
     })),

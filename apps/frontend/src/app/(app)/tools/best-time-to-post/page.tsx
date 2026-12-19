@@ -6,13 +6,15 @@ import {
   P,
   Post0Article,
   Table,
+  UL,
 } from '@post0/frontend/components/post0-site/post0-article';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { BestTimeToPost } from '@post0/frontend/components/post0-site/best-time-to-post';
 import {
   POST0_POSTING_WINDOWS,
   POSTING_WINDOWS_CHECKED_ON,
-  type Post0PostingWindow,
+  POST0_BEST_TIME_PLATFORMS,
+  post0PostingWindowsText,
 } from '@post0/frontend/components/post0-site/post0-tools';
 
 const path = '/tools/best-time-to-post';
@@ -26,12 +28,7 @@ export const metadata: Metadata = post0PageMetadata({
   path,
 });
 
-const hour = (value: number) =>
-  value === 12 ? '12 pm' : value > 12 ? `${value - 12} pm` : `${value} am`;
-const windows = (list: Post0PostingWindow[]) =>
-  list
-    .map((window) => `${hour(window.startHour)}–${hour(window.endHour)}`)
-    .join(', ');
+const windows = post0PostingWindowsText;
 
 const answerText = `There is no single best time: it is when your own followers are online. As a starting point, post on weekdays at ${windows(
   POST0_POSTING_WINDOWS.weekday
@@ -86,6 +83,15 @@ export default function BestTimeToPostPage() {
       ]}
     >
       <BestTimeToPost />
+
+      <H2>Best time to post on each app</H2>
+      <UL
+        items={POST0_BEST_TIME_PLATFORMS.map((item) => (
+          <A key={item.slug} href={`/tools/best-time-to-post/${item.slug}`}>
+            Best time to post on {item.name}
+          </A>
+        ))}
+      />
 
       <H2>Find your real best time in each app</H2>
       <Table

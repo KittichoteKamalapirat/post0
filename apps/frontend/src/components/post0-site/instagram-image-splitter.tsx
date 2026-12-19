@@ -146,7 +146,7 @@ const downloadAll = (tiles: Tile[]) => {
   });
 };
 
-const usePicture = () => {
+export const usePicture = () => {
   const [picture, setPicture] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState('');
   // Only the newest pick may show, if two images load out of order.
@@ -212,7 +212,7 @@ const useTiles = (
   return tiles;
 };
 
-const Choice = ({
+export const Choice = ({
   label,
   options,
   value,
@@ -242,7 +242,7 @@ const Choice = ({
   </div>
 );
 
-const PictureDrop = ({
+export const PictureDrop = ({
   onFile,
   picture,
 }: {
@@ -273,7 +273,7 @@ const TileActions = ({ tiles }: { tiles: Tile[] }) => (
   </button>
 );
 
-const ErrorNote = ({ error }: { error: string }) =>
+export const ErrorNote = ({ error }: { error: string }) =>
   error ? (
     <p
       role="alert"
