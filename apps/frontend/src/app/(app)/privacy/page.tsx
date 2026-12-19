@@ -17,7 +17,7 @@ export const metadata: Metadata = post0PageMetadata({
   // Lead with the exact app name so the browser-tab title matches it (TikTok review).
   title: `${CUSTOMER_BRAND_NAME} — Privacy Policy`,
   description:
-    'How Post0 collects, uses, stores and deletes your data, including data from connected social accounts and planned Pinterest connections.',
+    'How Post0 collects, uses, stores and deletes your data, including data from connected social accounts and subscription purchases.',
   path: '/privacy',
 });
 
@@ -58,9 +58,22 @@ export default function PrivacyPage() {
           permissions you grant on Google&apos;s consent screen.
         </p>
         <p className="mb-3">
+          <strong>Sign in with Apple.</strong> We use your Apple sign-in
+          identifier and any name and email address Apple shares with us,
+          including a relay address if you choose Hide My Email, to create
+          and authenticate your account.
+        </p>
+        <p className="mb-3">
+          <strong>Subscriptions.</strong> Apple processes purchases on iOS.
+          We use RevenueCat to verify purchases, restore access and keep
+          your plan in sync across devices. RevenueCat processes a workspace
+          identifier, purchase records, subscription status and technical
+          information about your device and app version for these purposes.
+        </p>
+        <p className="mb-3">
           <strong>Connected social accounts.</strong> When you connect a
           third-party social account (such as Instagram, Facebook, Threads,
-          TikTok, YouTube, or Pinterest when available) to the Service, we
+          TikTok, YouTube, LinkedIn, X, or Pinterest) to the Service, we
           receive an OAuth access token and, where provided, a refresh token
           from that provider, together with basic account metadata such as the
           account ID, username, display name, and profile picture URL. We store
@@ -319,8 +332,7 @@ export default function PrivacyPage() {
           6. Data from Pinterest
         </h2>
         <p className="mb-3">
-          If you connect a Pinterest account after the feature becomes
-          available, we will request these permissions through Pinterest
+          When you connect a Pinterest account, we request these permissions through Pinterest
           authorization:
         </p>
         <ul className="list-disc ml-6 mb-3 space-y-1">
@@ -346,12 +358,12 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p className="mb-6">
-          We will use Pinterest data to show your connected account, let you
+          We use Pinterest data to show your connected account, let you
           create a public board in Post0 at your request or select an existing
           board, publish your Pins through Post0 or an MCP client you authorize,
-          and display analytics. We will store the connection credentials,
+          and display analytics. We store the connection credentials,
           account and board identifiers, published Pin identifiers, and content
-          needed to provide those features. We will share Pinterest data only as
+          needed to provide those features. We share Pinterest data only as
           described in Section 7. You can disconnect the channel to stop new
           publishing. To request deletion of stored connection data, follow
           Section 11.
@@ -368,6 +380,10 @@ export default function PrivacyPage() {
             <strong>With the third-party platforms you have connected</strong>,
             when you publish a post or comment through the Service — by design,
             the post becomes visible on that platform.
+          </li>
+          <li>
+            <strong>With RevenueCat</strong> to verify subscriptions and
+            provide access to paid features as described above.
           </li>
           <li>
             <strong>With our infrastructure providers</strong> (for example, our
@@ -453,7 +469,12 @@ export default function PrivacyPage() {
 
         <h2 className="text-xl font-semibold mt-8 mb-3">11. Data Deletion</h2>
         <p className="mb-6">
-          You can request deletion of all data associated with your account at
+          On iOS, open Settings in Post0, tap General, then tap Delete account.
+          Deleting your account does not cancel App Store renewals.
+          Manage those in your Apple Account subscriptions.
+        </p>
+        <p className="mb-6">
+          You can also request deletion of all data associated with your account at
           any time by emailing <LegalEmail /> from your account&apos;s
           email address. We will confirm and complete the deletion within 30
           days. If you used Sign in with Google or connected a Meta-platform or
