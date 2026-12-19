@@ -10,7 +10,10 @@ import {
 import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
-import { post0AgentLinkHeader } from '@post0/frontend/components/post0-site/post0-agent-urls';
+import {
+  post0AgentLinkHeader,
+  post0MarkdownPath,
+} from '@post0/frontend/components/post0-site/post0-agent-urls';
 acceptLanguage.languages(languages);
 
 // Only the production site may be indexed. Other deployments of the same
@@ -68,15 +71,19 @@ export async function proxy(request: NextRequest) {
     topResponse.headers.set('X-Robots-Tag', 'noindex');
   }
 
-  // Agents asking for Markdown get the homepage as Markdown; everyone else
-  // gets HTML, plus Link headers to the agent discovery documents.
-  if (nextUrl.pathname === '/') {
+  // Agents asking for Markdown get the homepage and blog as Markdown
+  // (src/app/.well-known/agent-markdown); everyone else gets HTML.
+  const markdownPath = post0MarkdownPath(nextUrl.pathname);
+  if (markdownPath) {
     topResponse.headers.append('Vary', 'Accept');
     if (/\btext\/markdown\b/i.test(request.headers.get('accept') || '')) {
-      const markdown = NextResponse.rewrite(new URL('/.well-known/agent-markdown', nextUrl.href));
+      const markdown = NextResponse.rewrite(new URL(markdownPath, nextUrl.href));
       markdown.headers.append('Vary', 'Accept');
       return markdown;
     }
+  }
+  // Link headers to the agent discovery documents.
+  if (nextUrl.pathname === '/') {
     topResponse.headers.set('Link', post0AgentLinkHeader());
   }
 

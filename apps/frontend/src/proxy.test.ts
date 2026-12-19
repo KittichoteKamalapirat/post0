@@ -77,6 +77,25 @@ describe('Agent discovery', () => {
   });
 
   it.each([
+    ['/blog', 'https://dev.post0.ai/.well-known/agent-markdown/blog'],
+    [
+      '/blog/some-post',
+      'https://dev.post0.ai/.well-known/agent-markdown/blog/some-post',
+    ],
+  ])('serves %s as Markdown when asked for it', async (path, target) => {
+    const req = new NextRequest('https://dev.post0.ai' + path, {
+      headers: { accept: 'text/markdown' },
+    });
+    const response = await proxy(req);
+    expect(response.headers.get('x-middleware-rewrite')).toBe(target);
+  });
+
+  it('serves the blog as HTML by default', async () => {
+    const response = await request('/blog', false);
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it.each([
     '/.well-known/api-catalog',
     '/.well-known/ai-catalog.json',
     '/.well-known/agent-skills/index.json',

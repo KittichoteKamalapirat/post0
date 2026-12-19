@@ -14,7 +14,12 @@ import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-as
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
-import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
+import {
+  post0BlogPublishedOn,
+  post0BlogUpdatedOn,
+  post0LiveBlogPosts,
+  type Post0BlogPost,
+} from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 export const post0Host = () => new URL(post0Origin()).host;
 
@@ -232,4 +237,67 @@ export const post0Search = (query: string, limit = 10) => {
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((item) => item.entry);
+};
+
+const markdownHeaders = {
+  'Content-Type': 'text/markdown; charset=utf-8',
+  Vary: 'Accept',
+};
+
+export const post0Markdown = (body: string, status = 200) =>
+  new Response(body, { status, headers: markdownHeaders });
+
+// Root-relative links ("/blog/x") become absolute so the Markdown stands on
+// its own outside the site.
+const absoluteLinks = (markdown: string) =>
+  markdown.replace(/\]\(\//g, `](${post0Origin()}/`);
+
+const frontMatter = (fields: Record<string, string>) =>
+  `---\n${Object.entries(fields)
+    .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
+    .join('\n')}\n---\n\n`;
+
+export const post0BlogIndexMarkdown = () => {
+  const posts = post0LiveBlogPosts();
+  return `${frontMatter({
+    title: 'Post0 Blog',
+    url: `${post0Origin()}/blog`,
+  })}# Post0 Blog
+
+Answers for creators who post short video to TikTok, Instagram Reels and YouTube Shorts.
+
+${posts
+  .map(
+    (post) =>
+      `- [${post.title}](${post0Origin()}/blog/${post.slug}) (${post0BlogPublishedOn(
+        post
+      )}): ${post.answer}`
+  )
+  .join('\n')}
+`;
+};
+
+export const post0BlogPostMarkdown = (post: Post0BlogPost) => {
+  const faq = post.faq?.length
+    ? `\n\n## FAQ\n\n${post.faq
+        .map((item) => `### ${item.question}\n\n${item.answer}`)
+        .join('\n\n')}`
+    : '';
+  const sources = post.sources?.length
+    ? `\n\n## Sources\n\n${post.sources
+        .map((item) => `- [${item.label}](${item.url})`)
+        .join('\n')}`
+    : '';
+  return `${frontMatter({
+    title: post.title,
+    description: post.description,
+    url: `${post0Origin()}/blog/${post.slug}`,
+    published: post0BlogPublishedOn(post),
+    updated: post0BlogUpdatedOn(post),
+  })}# ${post.title}
+
+${post.answer}
+
+${absoluteLinks(post.body.trim())}${absoluteLinks(faq)}${sources}
+`;
 };

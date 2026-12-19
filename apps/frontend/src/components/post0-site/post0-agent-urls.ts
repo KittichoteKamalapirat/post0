@@ -34,3 +34,14 @@ export const post0AgentLinkHeader = () => {
   ].join(', ');
 };
 
+
+// The Markdown version of a public page, for requests with
+// Accept: text/markdown: the homepage, the blog index and each blog post.
+export const post0MarkdownPath = (pathname: string) => {
+  const path = pathname.replace(/\/$/, '') || '/';
+  if (path === '/') return '/.well-known/agent-markdown';
+  if (path === '/blog' || /^\/blog\/[a-z0-9-]+$/.test(path)) {
+    return `/.well-known/agent-markdown${path}`;
+  }
+  return null;
+};
