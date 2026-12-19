@@ -22,6 +22,8 @@ export type Post0Comparison = {
   name: string;
   checkedOn: string;
   pricingUrl: string;
+  // One row of the all-tools table on /compare. Keep each cell short.
+  overview: { free: string; paidFrom: string; bestFor: string };
   title: string;
   description: string;
   answer: string;
@@ -48,6 +50,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Hootsuite',
     checkedOn: '2026-12-19',
     pricingUrl: 'https://www.hootsuite.com/plans',
+    overview: {
+      free: '14-day trial',
+      paidFrom: '$99 per user/month ($69 billed yearly)',
+      bestFor: 'Brand and agency teams',
+    },
     title: 'Hootsuite Alternative for Creators (2026): Post0 vs Hootsuite',
     description: `Post0 vs Hootsuite. Hootsuite starts at $99 per user a month ($69 billed yearly) for 5 accounts; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month, then ${proMonth}.`,
     answer:
@@ -116,6 +123,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Buffer',
     checkedOn: '2026-11-06',
     pricingUrl: 'https://buffer.com/pricing',
+    overview: {
+      free: '3 channels, 10 scheduled posts each',
+      paidFrom: '$5 per channel/month, billed yearly',
+      bestFor: 'All post types on a calendar, with team approvals',
+    },
     title: 'Post0 vs Buffer (2026): Video Cross-Posting Compared',
     description:
       'Post0 vs Buffer for short video. Buffer charges per channel with a free plan for 3; Post0 posts one video to TikTok, Reels and Shorts with settings checked.',
@@ -180,6 +192,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Later',
     checkedOn: '2026-11-13',
     pricingUrl: 'https://later.com/pricing/',
+    overview: {
+      free: '14-day trial',
+      paidFrom: '$18.75/month, billed yearly',
+      bestFor: 'Planning an Instagram feed visually',
+    },
     title: 'Post0 vs Later (2026): Pricing and Video Posting',
     description:
       'Post0 vs Later for creators. Later starts at $18.75/month billed yearly with a 30-post limit per profile; Post0 posts one video to TikTok, Reels and Shorts.',
@@ -241,6 +258,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     checkedOn: '2026-12-10',
     pricingUrl:
       'https://publer.com/help/en/article/what-are-publers-plans-and-pricing-15h4yqh',
+    overview: {
+      free: '3 accounts, 10 scheduled posts each',
+      paidFrom: '$5/month for one account',
+      bestFor: 'Low-cost scheduling of text, image and video',
+    },
     title: 'Post0 vs Publer (2026): Free Plans and Video Posting',
     description: `Post0 vs Publer. Publer is free for 3 accounts and priced per account after that; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month on unlimited channels.`,
     answer:
@@ -303,6 +325,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Repurpose.io',
     checkedOn: '2026-11-06',
     pricingUrl: 'https://repurpose.io/pricing/',
+    overview: {
+      free: '14-day trial or 10 videos',
+      paidFrom: '$35/month',
+      bestFor: 'Automatic reposting from one account to others',
+    },
     title: 'Post0 vs Repurpose.io (2026): Control vs Automation',
     description: `Post0 vs Repurpose.io on price and control. Repurpose.io auto-reposts from $35/month; Post0 posts one video with per-platform settings, free for ${freeVideos}.`,
     answer:
@@ -366,6 +393,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Postiz',
     checkedOn: '2026-12-19',
     pricingUrl: 'https://postiz.com/pricing',
+    overview: {
+      free: '7-day trial, or free if you host it',
+      paidFrom: '$29/month ($23 billed yearly)',
+      bestFor: 'Open source you can host yourself',
+    },
     title: 'Postiz Alternative (2026): Post0 vs Postiz Compared',
     description: `Post0 vs Postiz. Postiz is open source with hosted plans from $29 a month for 5 channels; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month on unlimited channels.`,
     answer:
@@ -431,6 +463,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'Post Bridge',
     checkedOn: '2026-11-06',
     pricingUrl: 'https://www.post-bridge.com/pricing',
+    overview: {
+      free: '7-day trial',
+      paidFrom: '$39/month',
+      bestFor: 'Many accounts, or a public API',
+    },
     title: 'Post0 vs Post Bridge (2026): Cross-Posting for Creators',
     description:
       'Post0 vs Post Bridge on price, accounts and workflow. Post Bridge is $39/month for 15 accounts; Post0 is built for one creator posting to TikTok, Reels, Shorts.',
@@ -492,6 +529,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'OneUp',
     checkedOn: '2026-12-10',
     pricingUrl: 'https://www.oneupapp.io/price',
+    overview: {
+      free: '7-day trial',
+      paidFrom: '$25/month ($15 billed yearly)',
+      bestFor: 'Recurring posts, bulk uploads and an inbox',
+    },
     title: 'Post0 vs OneUp (2026): Price, Accounts and Video Posting',
     description: `Post0 vs OneUp for creators. OneUp starts at $25/month (or $15 billed yearly) for 5 accounts; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month on unlimited channels.`,
     answer:
@@ -557,6 +599,11 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     name: 'ShortSync',
     checkedOn: '2026-11-13',
     pricingUrl: 'https://www.shortsync.app/pricing',
+    overview: {
+      free: '5 uploads a month',
+      paidFrom: '$19.99/month',
+      bestFor: '17 platforms, auto-reposting and an inbox',
+    },
     title: 'Post0 vs ShortSync (2026): Short Video Cross-Posting',
     description: `Post0 vs ShortSync for short video. Both have a free plan for 5 videos a month; ShortSync covers 17 platforms, Post0 checks TikTok, Reels and Shorts settings. Pro is ${proMonth}.`,
     answer:
@@ -618,6 +665,13 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
 ];
 
 // Each competitor's own site icon, saved in public/post0/compare/<slug>.png.
+// Post0's own row for the all-tools table on /compare.
+export const POST0_OVERVIEW = {
+  free: `${freeVideos}, unlimited channels`,
+  paidFrom: `${monthly.price}/month`,
+  bestFor: 'One short video to your own TikTok, Instagram and YouTube',
+};
+
 export const post0ComparisonLogo = (slug: string) =>
   `/post0/compare/${slug}.png`;
 
