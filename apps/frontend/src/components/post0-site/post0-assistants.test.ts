@@ -25,7 +25,10 @@ describe('assistant guides', () => {
 describe('free tools', () => {
   it('has a page for every listed tool', () => {
     for (const tool of POST0_TOOLS) {
-      expect(existsSync(join(appDir, 'tools', tool.slug, 'page.tsx')), tool.slug).toBe(true);
+      expect(
+        existsSync(join(appDir, 'tools', tool.slug, 'page.tsx')),
+        tool.slug
+      ).toBe(true);
     }
   });
 });

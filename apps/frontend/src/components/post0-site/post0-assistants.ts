@@ -53,7 +53,8 @@ export const POST0_ASSISTANTS: Post0Assistant[] = [
     slug: 'chatgpt',
     name: 'ChatGPT',
     client: 'ChatGPT',
-    title: 'Schedule Social Media Posts from ChatGPT (TikTok, Instagram, YouTube)',
+    title:
+      'Schedule Social Media Posts from ChatGPT (TikTok, Instagram, YouTube)',
     description:
       'Use ChatGPT to post and schedule videos to TikTok, Instagram, YouTube and more with the Post0 app. Setup takes a minute: connect the app and sign in.',
     answer:
@@ -208,7 +209,7 @@ export const POST0_ASSISTANTS: Post0Assistant[] = [
       },
       {
         problem: 'Unattended runs ask you to sign in again',
-        fix: 'Sign-in tokens refresh automatically, but unattended runs are more reliable with an API key: add `http_headers = { Authorization = "Bearer <your key>" }` under [mcp_servers.post0].',
+        fix: 'Sign-in tokens refresh on their own, but unattended runs are more reliable with an API key. Put it in an environment variable such as POST0_API_KEY and add `bearer_token_env_var = "POST0_API_KEY"` under [mcp_servers.post0].',
       },
       mediaTrouble,
     ],
@@ -220,7 +221,8 @@ export const POST0_ASSISTANTS: Post0Assistant[] = [
       },
       {
         question: 'Where do I find my Post0 API key?',
-        answer: 'In the Post0 app, under Settings. Keep it secret; it can post to every channel in that workspace.',
+        answer:
+          'In the Post0 app, under Settings. Keep it secret; it can post to every channel in that workspace.',
       },
     ],
   },
@@ -238,7 +240,11 @@ export const POST0_ASSISTANTS: Post0Assistant[] = [
       'Open Cursor Settings, then MCP, and choose Connect next to post0 to sign in.',
     ],
     codeLabel: 'mcp.json',
-    code: JSON.stringify({ mcpServers: { post0: { url: POST0_MCP_URL } } }, null, 2),
+    code: JSON.stringify(
+      { mcpServers: { post0: { url: POST0_MCP_URL } } },
+      null,
+      2
+    ),
     agentPrompt: `Add a server named post0 with url ${POST0_MCP_URL} to ~/.cursor/mcp.json, keeping any servers already there. Then tell me to open Cursor Settings, MCP, and choose Connect next to post0.`,
     prompts: [
       'Post ./demo.mp4 to LinkedIn and X with a short changelog caption, scheduled for 10 am tomorrow.',

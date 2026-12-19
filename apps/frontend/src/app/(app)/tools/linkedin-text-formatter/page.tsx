@@ -11,7 +11,7 @@ import { LinkedInTextFormatter } from '@post0/frontend/components/post0-site/lin
 import {
   LINKEDIN_FOLD,
   LINKEDIN_POST_LIMIT,
-  POST_TOOLS_CHECKED_ON,
+  SOCIAL_TOOLS_CHECKED_ON,
 } from '@post0/frontend/components/post0-site/post0-tools';
 
 const path = '/tools/linkedin-text-formatter';
@@ -19,9 +19,17 @@ const title = 'LinkedIn Text Formatter: Bold, Italic and Bullets (Free)';
 const description =
   'Make bold and italic text and bullet points for LinkedIn posts, count characters against the 3,000 limit, and preview the “see more” cut. Free, no signup.';
 
-export const metadata: Metadata = post0PageMetadata({ title, description, path });
+export const metadata: Metadata = post0PageMetadata({
+  title,
+  description,
+  path,
+});
 
-const answerText = `LinkedIn has no bold or italic button, so select text below and press Bold or Italic: it swaps the letters for Unicode letters that look bold or italic and paste anywhere. Then copy the post into LinkedIn. Posts can be ${LINKEDIN_POST_LIMIT.toLocaleString('en-US')} characters, but only about the first ${LINKEDIN_FOLD.desktop} show before “see more”.`;
+const answerText = `LinkedIn has no bold or italic button, so select text below and press Bold or Italic: it swaps the letters for Unicode letters that look bold or italic and paste anywhere. Then copy the post into LinkedIn. Posts can be ${LINKEDIN_POST_LIMIT.toLocaleString(
+  'en-US'
+)} characters, but only about the first ${
+  LINKEDIN_FOLD.desktop
+} show before “see more”.`;
 
 export default function LinkedInTextFormatterPage() {
   return (
@@ -32,7 +40,7 @@ export default function LinkedInTextFormatterPage() {
       description={description}
       answer={<p>{answerText}</p>}
       answerText={answerText}
-      updatedOn={POST_TOOLS_CHECKED_ON}
+      updatedOn={SOCIAL_TOOLS_CHECKED_ON}
       faq={[
         {
           question: 'How do you bold text on LinkedIn?',
@@ -50,7 +58,9 @@ export default function LinkedInTextFormatterPage() {
         },
         {
           question: 'What is the LinkedIn post character limit?',
-          answer: `${LINKEDIN_POST_LIMIT.toLocaleString('en-US')} characters for a post. Styled letters and most emoji count as two.`,
+          answer: `${LINKEDIN_POST_LIMIT.toLocaleString(
+            'en-US'
+          )} characters for a post. This tool counts styled letters and most emoji as two characters, so leave some room.`,
         },
       ]}
     >
@@ -68,9 +78,8 @@ export default function LinkedInTextFormatterPage() {
 
       <H2>Schedule it instead of posting live</H2>
       <P>
-        Post0 can{' '}
-        <A href="/schedule/linkedin">schedule LinkedIn posts</A> to your
-        profile from the web or your iPhone, next to the same post for X,
+        Post0 can <A href="/schedule/linkedin">schedule LinkedIn posts</A> to
+        your profile from the web or your iPhone, next to the same post for X,
         Threads and Facebook. See{' '}
         <A href="/blog/how-to-schedule-linkedin-posts">
           how to schedule LinkedIn posts

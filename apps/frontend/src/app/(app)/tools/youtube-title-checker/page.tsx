@@ -11,7 +11,7 @@ import { YouTubeTitleChecker } from '@post0/frontend/components/post0-site/youtu
 import {
   YOUTUBE_TITLE_LIMIT,
   YOUTUBE_TITLE_VIEWS,
-  POST_TOOLS_CHECKED_ON,
+  SOCIAL_TOOLS_CHECKED_ON,
 } from '@post0/frontend/components/post0-site/post0-tools';
 
 const path = '/tools/youtube-title-checker';
@@ -19,11 +19,15 @@ const title = 'YouTube Title Checker: Length and Character Limit (Free)';
 const description =
   'Check a YouTube title against the 100-character limit and see where phones and desktop search cut it off. Free, no signup, works for videos and Shorts.';
 
-export const metadata: Metadata = post0PageMetadata({ title, description, path });
+export const metadata: Metadata = post0PageMetadata({
+  title,
+  description,
+  path,
+});
 
 const [mobile, desktop] = YOUTUBE_TITLE_VIEWS;
 
-const answerText = `YouTube titles can be up to ${YOUTUBE_TITLE_LIMIT} characters and cannot contain < or >. Phones show only about the first ${mobile.visible} characters and desktop search about ${desktop.visible}, so put the words people search for at the start. Type a title below to check it.`;
+const answerText = `YouTube titles can be up to ${YOUTUBE_TITLE_LIMIT} characters and cannot contain < or >. Phones often cut titles after about ${mobile.visible} characters and desktop search after about ${desktop.visible}, depending on the screen, so put the words people search for at the start. Type a title below to check it.`;
 
 export default function YouTubeTitleCheckerPage() {
   return (
@@ -34,7 +38,7 @@ export default function YouTubeTitleCheckerPage() {
       description={description}
       answer={<p>{answerText}</p>}
       answerText={answerText}
-      updatedOn={POST_TOOLS_CHECKED_ON}
+      updatedOn={SOCIAL_TOOLS_CHECKED_ON}
       faq={[
         {
           question: 'What is the YouTube title character limit?',
@@ -47,7 +51,7 @@ export default function YouTubeTitleCheckerPage() {
         {
           question: 'Do Shorts titles work the same way?',
           answer:
-            'Yes. Shorts use the same 100-character limit. In the Shorts player the title sits over the video and is cut even sooner, so lead with the hook.',
+            'Yes. Shorts use the same 100-character limit. In the Shorts player the title sits over the video with little room, so lead with the hook.',
         },
       ]}
     >

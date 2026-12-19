@@ -30,14 +30,14 @@ export const metadata: Metadata = post0PageMetadata({
 });
 
 // The assistants with their own guide, then a catch-all for other clients.
-const SETUP: Pick<
+// A slug means the assistant has its own guide page.
+const SETUP: (Pick<
   Post0Assistant,
-  'slug' | 'name' | 'client' | 'steps' | 'codeLabel' | 'code'
->[] = [
+  'name' | 'client' | 'steps' | 'codeLabel' | 'code'
+> & { slug?: string })[] = [
   ...POST0_ASSISTANTS,
   {
-    slug: '',
-    name: '',
+    name: 'MCP client',
     client: 'Any other MCP client',
     steps: [
       'Add a remote (streamable HTTP) server with the URL above. Post0 supports OAuth 2.1 with PKCE and dynamic client registration, so the client registers itself and you only sign in.',

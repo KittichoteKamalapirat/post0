@@ -8,14 +8,18 @@ import {
 } from '@post0/frontend/components/post0-site/post0-article';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { InstagramGridMaker } from '@post0/frontend/components/post0-site/instagram-image-splitter';
-import { POST_TOOLS_CHECKED_ON } from '@post0/frontend/components/post0-site/post0-tools';
+import { SOCIAL_TOOLS_CHECKED_ON } from '@post0/frontend/components/post0-site/post0-tools';
 
 const path = '/tools/instagram-grid-maker';
 const title = 'Instagram Grid Maker: Split a Picture into a 3×3 Grid (Free)';
 const description =
   'Split one picture into 3, 6, 9 or 12 Instagram posts that line up on the new 3:4 profile grid. Free, no signup, and your picture never leaves your browser.';
 
-export const metadata: Metadata = post0PageMetadata({ title, description, path });
+export const metadata: Metadata = post0PageMetadata({
+  title,
+  description,
+  path,
+});
 
 const answerText =
   'Drop a picture, pick how many rows you want, and download the tiles. Each tile is a 1080×1350 post. The tiles overlap a little so the picture lines up on the 3:4 profile grid Instagram uses now. Post them starting with #1 (the bottom right tile) and end with the top left one.';
@@ -29,7 +33,7 @@ export default function InstagramGridMakerPage() {
       description={description}
       answer={<p>{answerText}</p>}
       answerText={answerText}
-      updatedOn={POST_TOOLS_CHECKED_ON}
+      updatedOn={SOCIAL_TOOLS_CHECKED_ON}
       faq={[
         {
           question: 'What size is the Instagram grid now?',
@@ -58,7 +62,7 @@ export default function InstagramGridMakerPage() {
       <H2>How to post an Instagram grid</H2>
       <OL
         items={[
-          'Pick a picture that is at least 2,000 px wide, so the tiles stay sharp.',
+          'Pick a tall or square picture, ideally about 3,100 px wide, so the tiles stay sharp. A wide picture gets its sides cut.',
           'Choose 3, 6, 9 or 12 posts. More rows means a taller picture is used.',
           'Download all tiles. They are numbered in posting order.',
           'Post #1 first, then #2 and so on, with nothing else in between. Choose 4:5 (portrait) in the Instagram crop screen so nothing is cut.',

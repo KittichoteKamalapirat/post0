@@ -45,7 +45,13 @@ export const Post0McpUrlBox = () => (
   </div>
 );
 
-export const Post0CodeBlock = ({ label, code }: { label: string; code: string }) => (
+export const Post0CodeBlock = ({
+  label,
+  code,
+}: {
+  label: string;
+  code: string;
+}) => (
   <div className="mt-4 rounded-[8px] bg-[#151515] text-[#fbfaf7]">
     <div className="flex items-center justify-between gap-3 border-b border-white/10 py-2 pe-3 ps-4">
       <span className="text-xs text-[#a8a29e]">{label}</span>

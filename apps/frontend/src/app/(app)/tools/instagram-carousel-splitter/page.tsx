@@ -8,14 +8,18 @@ import {
 } from '@post0/frontend/components/post0-site/post0-article';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { InstagramCarouselSplitter } from '@post0/frontend/components/post0-site/instagram-image-splitter';
-import { POST_TOOLS_CHECKED_ON } from '@post0/frontend/components/post0-site/post0-tools';
+import { SOCIAL_TOOLS_CHECKED_ON } from '@post0/frontend/components/post0-site/post0-tools';
 
 const path = '/tools/instagram-carousel-splitter';
 const title = 'Instagram Carousel Splitter: Seamless Panorama Slides (Free)';
 const description =
   'Cut a wide picture into 2 to 10 slides for a seamless Instagram carousel, in 4:5, 1:1 or 3:4. Free, no signup, and your picture never leaves your browser.';
 
-export const metadata: Metadata = post0PageMetadata({ title, description, path });
+export const metadata: Metadata = post0PageMetadata({
+  title,
+  description,
+  path,
+});
 
 const answerText =
   'Drop a wide picture, pick the number of slides and the shape, and download the slides. Each slide is 1080 px wide, cut edge to edge, so the picture continues as people swipe. Portrait 4:5 (1080×1350) takes the most room in the feed.';
@@ -29,7 +33,7 @@ export default function InstagramCarouselSplitterPage() {
       description={description}
       answer={<p>{answerText}</p>}
       answerText={answerText}
-      updatedOn={POST_TOOLS_CHECKED_ON}
+      updatedOn={SOCIAL_TOOLS_CHECKED_ON}
       faq={[
         {
           question: 'What size should Instagram carousel slides be?',
@@ -67,8 +71,8 @@ export default function InstagramCarouselSplitterPage() {
 
       <H2>Schedule it with the rest of your posts</H2>
       <P>
-        Post0 can post photo carousels to Instagram and TikTok, from
-        the web, your iPhone or an AI assistant. See{' '}
+        Post0 can post photo carousels to Instagram and TikTok, from the web,
+        your iPhone or an AI assistant. See{' '}
         <A href="/schedule/instagram">how to schedule Instagram posts</A>. For a
         picture that spreads across your profile, use the{' '}
         <A href="/tools/instagram-grid-maker">Instagram grid maker</A>.
