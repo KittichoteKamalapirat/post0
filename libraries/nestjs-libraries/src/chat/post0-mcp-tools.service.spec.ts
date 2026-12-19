@@ -83,6 +83,8 @@ describe('Post0McpToolsService', () => {
     ).tools('public');
     expect(Object.keys(publicTools)).toEqual([
       ...Object.keys(tools),
+      'listPost0Posts',
+      'getPost0PostInsights',
       'createPost0UploadUrl',
     ]);
 
@@ -572,6 +574,189 @@ describe('Post0McpToolsService', () => {
       ].jsonSchema.input({ target: 'draft-07' }).properties;
       expect(properties.firstComment.maxLength).toBe(2200);
       expect(properties.coverFile.required).toEqual(['download_url', 'file_id']);
+    });
+  });
+
+  describe('post insights', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1' } } },
+      requestContext: new Map<string, string>(),
+    };
+    const setup = (postsService: Record<string, unknown>) =>
+      new Post0McpToolsService(null!, null!, postsService as any, null!).tools(
+        'public'
+      );
+
+    const livePost = {
+      id: 'post-1',
+      deletedAt: null,
+      integration: { providerIdentifier: 'youtube', deletedAt: null },
+    };
+
+    it.each([
+      ['another organization', null],
+      ['a deleted post', { ...livePost, deletedAt: new Date() }],
+      [
+        'a deleted channel',
+        { ...livePost, integration: { ...livePost.integration, deletedAt: new Date() } },
+      ],
+      [
+        'a platform hidden from MCP',
+        { ...livePost, integration: { providerIdentifier: 'gmb', deletedAt: null } },
+      ],
+    ])('does not read insights of %s', async (_name, post) => {
+      const checkPostAnalytics = jest.fn();
+      const getPostById = jest.fn().mockResolvedValue(post);
+      const tool = setup({ checkPostAnalytics, getPostById })
+        .getPost0PostInsights as any;
+      await expect(
+        tool.execute({ postId: 'post-1' }, context)
+      ).rejects.toThrow('Post0 post not found.');
+      expect(getPostById).toHaveBeenCalledWith('post-1', 'org-1');
+      expect(checkPostAnalytics).not.toHaveBeenCalled();
+    });
+
+    it('keeps the insight tools off the reviewed ChatGPT surface', () => {
+      expect(Object.keys(tools)).not.toContain('getPost0PostInsights');
+      expect(Object.keys(tools)).not.toContain('listPost0Posts');
+    });
+
+    it('lists the organization posts newest first, with trial reels marked', async () => {
+      const getPosts = jest.fn().mockResolvedValue([
+        {
+          id: 'old',
+          publishDate: new Date('2026-12-10T00:00:00Z'),
+          state: 'PUBLISHED',
+          releaseURL: 'https://instagram.com/reel/1',
+          settings: JSON.stringify({ is_trial_reel: true }),
+          content: '<p>Sour &amp; sweet <b>jelly</b> bar</p>',
+          integration: { id: 'ig', name: 'Piiman', providerIdentifier: 'instagram-standalone' },
+        },
+        {
+          id: 'new',
+          publishDate: new Date('2026-12-18T00:00:00Z'),
+          state: 'QUEUE',
+          releaseURL: null,
+          settings: null,
+          content: '<p>Cake</p>',
+          integration: { id: 'yt', name: 'Piiman', providerIdentifier: 'youtube' },
+        },
+      ]);
+      const tool = setup({ getPosts }).listPost0Posts as any;
+
+      const result = await tool.execute(
+        tool.inputSchema.parse({
+          startDate: '2026-12-01T00:00:00Z',
+          endDate: '2026-12-19T00:00:00Z',
+        }),
+        context
+      );
+
+      expect(getPosts).toHaveBeenCalledWith('org-1', {
+        startDate: '2026-12-01T00:00:00.000Z',
+        endDate: '2026-12-19T00:00:00.000Z',
+      });
+      expect(result.posts.map((post: any) => post.id)).toEqual(['new', 'old']);
+      expect(result.posts[1]).toMatchObject({
+        channel: { id: 'ig', platform: 'instagram-standalone' },
+        url: 'https://instagram.com/reel/1',
+        isTrialReel: true,
+        text: 'Sour & sweet jelly bar',
+      });
+      expect(result.posts[0].url).toBeUndefined();
+
+      const igOnly = await tool.execute(
+        tool.inputSchema.parse({ channelId: 'ig' }),
+        context
+      );
+      expect(igOnly.posts.map((post: any) => post.id)).toEqual(['old']);
+    });
+
+    it('drops repeating posts dated outside the range and rejects a reversed range', async () => {
+      const getPosts = jest.fn().mockResolvedValue([
+        {
+          id: 'repeat',
+          publishDate: new Date('2026-01-01T00:00:00Z'),
+          state: 'QUEUE',
+          settings: null,
+          content: 'x',
+          integration: { id: 'yt', name: 'Piiman', providerIdentifier: 'youtube' },
+        },
+      ]);
+      const tool = setup({ getPosts }).listPost0Posts as any;
+      const result = await tool.execute(
+        tool.inputSchema.parse({
+          startDate: '2026-12-01T00:00:00Z',
+          endDate: '2026-12-19T00:00:00Z',
+        }),
+        context
+      );
+      expect(result.posts).toEqual([]);
+      await expect(
+        tool.execute(
+          tool.inputSchema.parse({
+            startDate: '2026-12-19T00:00:00Z',
+            endDate: '2026-12-01T00:00:00Z',
+          }),
+          context
+        )
+      ).rejects.toThrow('endDate must be after startDate.');
+    });
+
+    it('refuses a range longer than 92 days', async () => {
+      const getPosts = jest.fn();
+      const tool = setup({ getPosts }).listPost0Posts as any;
+      await expect(
+        tool.execute(
+          tool.inputSchema.parse({
+            startDate: '2026-01-01T00:00:00Z',
+            endDate: '2026-12-01T00:00:00Z',
+          }),
+          context
+        )
+      ).rejects.toThrow('at most 92 days');
+      expect(getPosts).not.toHaveBeenCalled();
+    });
+
+    it('returns the latest value of each metric of the post', async () => {
+      const checkPostAnalytics = jest.fn().mockResolvedValue([
+        { label: 'Views', percentageChange: 0, data: [{ total: '120', date: '2026-12-19' }] },
+        { label: '3s Hold Rate (%)', percentageChange: 0, data: [{ total: '62.5', date: '2026-12-19' }] },
+        { label: 'Empty', percentageChange: 0, data: [] },
+      ]);
+      const tool = setup({
+        checkPostAnalytics,
+        getPostById: jest.fn().mockResolvedValue(livePost),
+      }).getPost0PostInsights as any;
+
+      const result = await tool.execute({ postId: 'post-1' }, context);
+
+      expect(checkPostAnalytics).toHaveBeenCalledWith('org-1', 'post-1', 30);
+      expect(result).toEqual({
+        postId: 'post-1',
+        metrics: [
+          { label: 'Views', value: '120' },
+          { label: '3s Hold Rate (%)', value: '62.5' },
+        ],
+      });
+    });
+
+    it('explains an empty result instead of returning bare nothing', async () => {
+      const tool = setup({
+        checkPostAnalytics: jest.fn().mockResolvedValue([]),
+        getPostById: jest.fn().mockResolvedValue(livePost),
+      }).getPost0PostInsights as any;
+      const result = await tool.execute({ postId: 'post-1' }, context);
+      expect(result.metrics).toEqual([]);
+      expect(result.note).toMatch(/No insights yet/);
+
+      const missing = setup({
+        checkPostAnalytics: jest.fn().mockResolvedValue({ missing: true }),
+        getPostById: jest.fn().mockResolvedValue(livePost),
+      }).getPost0PostInsights as any;
+      expect((await missing.execute({ postId: 'post-1' }, context)).note).toMatch(
+        /no longer on the platform/
+      );
     });
   });
 });
