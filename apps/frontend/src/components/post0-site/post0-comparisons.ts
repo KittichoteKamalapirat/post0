@@ -23,7 +23,15 @@ export type Post0Comparison = {
   checkedOn: string;
   pricingUrl: string;
   // One row of the all-tools table on /compare. Keep each cell short.
-  overview: { free: string; paidFrom: string; bestFor: string };
+  overview: {
+    free: string;
+    paidFrom: string;
+    // Lowest monthly price in paidFrom, for the price chart.
+    paidFromUsd: number;
+    // A plain fact about what the tool does best, never a ranking.
+    badge: string;
+    bestFor: string;
+  };
   title: string;
   description: string;
   answer: string;
@@ -53,6 +61,8 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     overview: {
       free: '14-day trial',
       paidFrom: '$99 per user/month ($69 billed yearly)',
+      paidFromUsd: 69,
+      badge: 'Most team features',
       bestFor: 'Brand and agency teams',
     },
     title: 'Hootsuite Alternative for Creators (2026): Post0 vs Hootsuite',
@@ -126,6 +136,8 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     overview: {
       free: '3 channels, 10 scheduled posts each',
       paidFrom: '$5 per channel/month, billed yearly',
+      paidFromUsd: 5,
+      badge: 'Free plan',
       bestFor: 'All post types on a calendar, with team approvals',
     },
     title: 'Post0 vs Buffer (2026): Video Cross-Posting Compared',
@@ -195,6 +207,8 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     overview: {
       free: '14-day trial',
       paidFrom: '$18.75/month, billed yearly',
+      paidFromUsd: 18.75,
+      badge: 'Visual Instagram planner',
       bestFor: 'Planning an Instagram feed visually',
     },
     title: 'Post0 vs Later (2026): Pricing and Video Posting',
@@ -261,6 +275,8 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     overview: {
       free: '3 accounts, 10 scheduled posts each',
       paidFrom: '$5/month for one account',
+      paidFromUsd: 5,
+      badge: 'Free plan',
       bestFor: 'Low-cost scheduling of text, image and video',
     },
     title: 'Post0 vs Publer (2026): Free Plans and Video Posting',
@@ -323,27 +339,29 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
   {
     slug: 'repurpose-io',
     name: 'Repurpose.io',
-    checkedOn: '2026-11-06',
+    checkedOn: '2026-12-19',
     pricingUrl: 'https://repurpose.io/pricing/',
     overview: {
-      free: '14-day trial or 10 videos',
-      paidFrom: '$35/month',
+      free: '10 free posts, no card needed',
+      paidFrom: '$350/year (about $29/month)',
+      paidFromUsd: 29.17,
+      badge: 'Hands-free reposting',
       bestFor: 'Automatic reposting from one account to others',
     },
     title: 'Post0 vs Repurpose.io (2026): Control vs Automation',
-    description: `Post0 vs Repurpose.io on price and control. Repurpose.io auto-reposts from $35/month; Post0 posts one video with per-platform settings, free for ${freeVideos}.`,
+    description: `Post0 vs Repurpose.io on price and control. Repurpose.io auto-reposts from $350 a year; Post0 posts one video with per-platform settings, free for ${freeVideos}.`,
     answer:
       'Repurpose.io is better if you want hands-free reposting: it watches one account and republishes to others automatically. Post0 is better if you want to choose each post, adjust the caption and settings per platform, and pay less.',
     rows: [
       {
         label: 'Price',
         post0: post0Price,
-        them: 'Starter $35/month or $349/year; Pro $79/month; Agency $179/month',
+        them: 'Billed yearly: Starter $350, Pro $790, Agency $1,790 (monthly billing is also offered)',
       },
       {
         label: 'Free option',
         post0: post0Free,
-        them: '14-day trial or 10 published videos, no card needed',
+        them: 'Free plan: 10 posts in total, no card needed',
       },
       {
         label: 'Accounts',
@@ -358,7 +376,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       {
         label: 'Video volume',
         post0: `${freeVideos} free; unlimited on Pro`,
-        them: 'Starter: 5,000 published videos/month; Pro: unlimited',
+        them: 'Starter: 1,000 posts/month; Pro: unlimited',
       },
       {
         label: 'Platforms',
@@ -374,7 +392,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     post0IsBetterFor: [
       'Choosing each post and adjusting it per platform before it goes out.',
       'Uploading your original file instead of re-sharing a downloaded copy.',
-      `A lower price for one creator: ${proMonth} vs $35, and a free plan.`,
+      `A lower price for one creator: ${proPrices} vs $350 a year, and a free plan you can keep.`,
     ],
     faq: [
       {
@@ -384,7 +402,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       },
       {
         question: 'Is there a cheaper alternative to Repurpose.io?',
-        answer: `For one creator posting a few videos a week, Post0 is free for ${freeVideos}, and Pro costs ${proPrices}, compared with $35 a month for Repurpose.io Starter.`,
+        answer: `For one creator posting a few videos a week, Post0 is free for ${freeVideos}, and Pro costs ${proPrices}, compared with $350 a year for Repurpose.io Starter.`,
       },
     ],
   },
@@ -396,6 +414,8 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     overview: {
       free: '7-day trial, or free if you host it',
       paidFrom: '$29/month ($23 billed yearly)',
+      paidFromUsd: 23,
+      badge: 'Open source',
       bestFor: 'Open source you can host yourself',
     },
     title: 'Postiz Alternative (2026): Post0 vs Postiz Compared',
@@ -466,6 +486,8 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     overview: {
       free: '7-day trial',
       paidFrom: '$39/month',
+      paidFromUsd: 39,
+      badge: 'Many accounts',
       bestFor: 'Many accounts, or a public API',
     },
     title: 'Post0 vs Post Bridge (2026): Cross-Posting for Creators',
@@ -532,6 +554,8 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     overview: {
       free: '7-day trial',
       paidFrom: '$25/month ($15 billed yearly)',
+      paidFromUsd: 15,
+      badge: 'Recurring posts',
       bestFor: 'Recurring posts, bulk uploads and an inbox',
     },
     title: 'Post0 vs OneUp (2026): Price, Accounts and Video Posting',
@@ -597,17 +621,19 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
   {
     slug: 'shortsync',
     name: 'ShortSync',
-    checkedOn: '2026-11-13',
+    checkedOn: '2026-12-19',
     pricingUrl: 'https://www.shortsync.app/pricing',
     overview: {
       free: '5 uploads a month',
       paidFrom: '$19.99/month',
-      bestFor: '17 platforms, auto-reposting and an inbox',
+      paidFromUsd: 19.99,
+      badge: 'Most platforms',
+      bestFor: '22 platforms, auto-reposting and an inbox',
     },
     title: 'Post0 vs ShortSync (2026): Short Video Cross-Posting',
-    description: `Post0 vs ShortSync for short video. Both have a free plan for 5 videos a month; ShortSync covers 17 platforms, Post0 checks TikTok, Reels and Shorts settings. Pro is ${proMonth}.`,
+    description: `Post0 vs ShortSync for short video. Both have a free plan for 5 videos a month; ShortSync covers 22 platforms, Post0 checks TikTok, Reels and Shorts settings. Pro is ${proMonth}.`,
     answer:
-      'Pick ShortSync if you want 17 platforms, automatic reposting from a source account, or an inbox and DM automation. Pick Post0 if you mainly post to TikTok, Instagram and YouTube and want each platform’s settings checked before every post, with unlimited channels on the free plan.',
+      'Pick ShortSync if you want 22 platforms, automatic reposting from a source account, or an inbox and DM automation. Pick Post0 if you mainly post to TikTok, Instagram and YouTube and want each platform’s settings checked before every post, with unlimited channels on the free plan.',
     rows: [
       {
         label: 'Price',
@@ -622,7 +648,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       {
         label: 'Platforms',
         post0: POST0_PLATFORM_SUMMARY,
-        them: '17, including Snapchat, Pinterest, Reddit, Bluesky, Mastodon and Google Business Profile',
+        them: '22, including Snapchat, Pinterest, Reddit, Bluesky, Mastodon and Google Business Profile',
       },
       {
         label: 'How posting works',
@@ -631,8 +657,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       },
       {
         label: 'Apps',
-        post0:
-          'Web, plus ChatGPT and Claude; iPhone app coming to the App Store',
+        post0: 'Web and iPhone app, plus ChatGPT and Claude',
         them: 'Web, Android app; iOS app in beta on TestFlight',
       },
       {
@@ -647,7 +672,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     ],
     post0IsBetterFor: [
       'Creators who want to review TikTok, Instagram and YouTube settings for each video before it goes out.',
-      'A tool built for one job, posting short video, instead of 17 platforms and an inbox.',
+      'A tool built for one job, posting short video, instead of 22 platforms and an inbox.',
       `Unlimited channels on the free plan, and ${yearly.price} a year for Pro.`,
     ],
     faq: [
@@ -666,11 +691,25 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
 
 // Each competitor's own site icon, saved in public/post0/compare/<slug>.png.
 // Post0's own row for the all-tools table on /compare.
+const post0YearlyPerMonth = Math.round((yearly.priceValue / 12) * 100) / 100;
 export const POST0_OVERVIEW = {
   free: `${freeVideos}, unlimited channels`,
-  paidFrom: `${monthly.price}/month`,
+  paidFrom: `${monthly.price}/month ($${post0YearlyPerMonth} billed yearly)`,
+  paidFromUsd: post0YearlyPerMonth,
+  badge: 'Built for short video',
   bestFor: 'One short video to your own TikTok, Instagram and YouTube',
 };
+
+// Where other tools beat Post0, said plainly on /compare. Each line matches a
+// "they are better for" point on the comparison pages.
+export const POST0_WEAK_SPOTS = [
+  'No team approvals, roles or client reports.',
+  'No shared inbox for comments and DMs.',
+  'No automatic reposting from one account to the others.',
+  'Fewer networks: no Bluesky, Google Business, Snapchat, Reddit or Mastodon.',
+  'No public REST API for your own automations; AI assistants connect through MCP.',
+  'You can’t host it on your own server.',
+];
 
 export const post0ComparisonLogo = (slug: string) =>
   `/post0/compare/${slug}.png`;
