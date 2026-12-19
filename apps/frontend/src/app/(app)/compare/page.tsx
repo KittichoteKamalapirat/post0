@@ -109,7 +109,7 @@ export default function Post0CompareIndex() {
                     </Badge>
                   </div>
                   <p className="mt-4 text-xs uppercase text-[#78716c]">
-                    Pick it if you want
+                    Best for
                   </p>
                   <p className="mt-1 leading-6">{tool.overview.bestFor}</p>
                   <p className="mt-auto pt-4 text-sm text-[#625f58]">
@@ -195,30 +195,6 @@ export default function Post0CompareIndex() {
               tool.overview.bestFor,
             ])}
           />
-          <h2 className="mt-14 text-2xl font-semibold">Full comparisons</h2>
-          <div className="mt-6 grid gap-4">
-            {POST0_COMPARISONS.map((item) => (
-              <Link
-                key={item.slug}
-                href={`/compare/${item.slug}`}
-                className="flex gap-4 rounded-[8px] border border-[#e5dfd5] bg-white p-6 shadow-sm hover:border-[#151515]"
-              >
-                <Image
-                  src={post0ComparisonLogo(item.slug)}
-                  alt=""
-                  width={40}
-                  height={40}
-                  className="h-10 w-10 shrink-0 rounded-[8px] object-contain"
-                />
-                <div>
-                  <h2 className="text-xl font-semibold">
-                    Post0 vs {item.name}
-                  </h2>
-                  <p className="mt-2 leading-7 text-[#625f58]">{item.answer}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
         </div>
       </section>
       <Post0SiteFooter />
