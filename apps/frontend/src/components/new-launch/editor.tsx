@@ -516,7 +516,7 @@ export const EditorWrapper: FC<{
             <div className="text-[14px] font-[600] text-white mobile:text-textColor">
               {t(
                 'cant_edit_networks_when_creating_set',
-                "You can't edit networks when creating a set"
+                "You can't edit networks when creating a template"
               )}
             </div>
           </div>

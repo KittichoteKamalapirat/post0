@@ -1,5 +1,6 @@
 'use client';
 
+import { trackSetting } from '../settings/settings-events';
 import React, { FC, useCallback, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
@@ -38,8 +39,8 @@ export const Autopost: FC = () => {
     (data?: any) => () => {
       modal.openModal({
         title: data
-          ? t('edit_autopost', 'Edit autopost')
-          : t('add_autopost_title', 'Add autopost'),
+          ? t('edit_autopost', 'Edit RSS feed')
+          : t('add_autopost_title', 'Add RSS feed'),
         withCloseButton: true,
         children: <AddOrEditWebhook data={data} reload={mutate} />,
       });
@@ -52,8 +53,8 @@ export const Autopost: FC = () => {
         await deleteDialog(
           t(
             'are_you_sure_you_want_to_delete',
-            `Are you sure you want to delete ${data.name}?`,
-            { name: data.name }
+            `Are you sure you want to delete ${data.title}?`,
+            { name: data.title }
           )
         )
       ) {
@@ -61,34 +62,39 @@ export const Autopost: FC = () => {
           method: 'DELETE',
         });
         mutate();
-        toaster.show(t('webhook_deleted_successfully', 'Webhook deleted successfully'), 'success');
+        toaster.show(t('rss_feed_deleted', 'RSS feed deleted'), 'success');
       }
     },
     []
   );
   const changeActive = useCallback(
     (data: any) => async (ac: 'on' | 'off') => {
-      await fetch(`/autopost/${data.id}/active`, {
+      const response = await fetch(`/autopost/${data.id}/active`, {
         body: JSON.stringify({
           active: ac === 'on',
         }),
         method: 'POST',
       });
+      if (!response.ok) {
+        toaster.show('Could not update RSS feed', 'warning');
+        return;
+      }
+      trackSetting('autopost', ac === 'on' ? 'enabled' : 'disabled');
       mutate();
     },
-    [mutate]
+    [fetch, mutate, toaster]
   );
   return (
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
-        title={t('autopost', 'Autopost')}
+        title={t('autopost', 'RSS to drafts')}
         description={t(
           'autopost_creates_drafts_from_your_rss_new_items',
-          'Autopost creates drafts from your RSS new items. Review and schedule them from the calendar to publish them.'
+          'Turn new articles from an RSS feed into drafts. Review and schedule them in the calendar.'
         )}
         action={
           <Button onClick={addWebhook()} className="font-[600]">
-            {t('add_an_autopost', 'Add an autopost')}
+            {t('add_an_autopost', 'Add RSS feed')}
           </Button>
         }
       />
@@ -117,7 +123,7 @@ export const Autopost: FC = () => {
         </SettingsCard>
       ) : (
         <SettingsEmpty>
-          {t('no_autoposts_yet', 'No autoposts yet')}
+          {t('no_autoposts_yet', 'No RSS feeds yet')}
         </SettingsEmpty>
       )}
     </div>
@@ -140,11 +146,11 @@ const details = object().shape({
 });
 const getOptions = (t: (key: string, fallback: string) => string) => [
   {
-    label: t('all_integrations', 'All integrations'),
+    label: t('all_channels', 'All channels'),
     value: 'all',
   },
   {
-    label: t('specific_integrations', 'Specific integrations'),
+    label: t('specific_channels', 'Specific channels'),
     value: 'specific',
   },
 ];
@@ -219,7 +225,9 @@ export const AddOrEditWebhook: FC<{
     });
   const callBack = useCallback(
     async (values: any) => {
-      await fetch(data?.id ? `/autopost/${data?.id}` : '/autopost', {
+      if (values.url !== valid || (!values.syncLast && !lastUrl) ||
+        (allIntegrations.value === 'specific' && !values.integrations?.length)) return;
+      const response = await fetch(data?.id ? `/autopost/${data?.id}` : '/autopost', {
         method: data?.id ? 'PUT' : 'POST',
         body: JSON.stringify({
           ...(data?.id
@@ -237,16 +245,21 @@ export const AddOrEditWebhook: FC<{
               }),
         }),
       });
+      if (!response.ok) {
+        toast.show('Could not save RSS feed', 'warning');
+        return;
+      }
+      trackSetting('autopost', 'saved');
       toast.show(
         data?.id
-          ? t('autopost_updated_successfully', 'Autopost updated successfully')
-          : t('autopost_added_successfully', 'Autopost added successfully'),
+          ? t('autopost_updated_successfully', 'RSS feed updated')
+          : t('autopost_added_successfully', 'RSS feed added'),
         'success'
       );
       modal.closeAll();
       reload();
     },
-    [data, integrations, lastUrl, syncLast]
+    [data, valid, allIntegrations.value, lastUrl, syncLast, fetch, modal, reload, toast, t]
   );
   const sendTest = useCallback(async () => {
     const url = form.getValues('url');
@@ -259,7 +272,7 @@ export const AddOrEditWebhook: FC<{
           },
         })
       ).json();
-      if (!success) {
+      if (!success || !newUrl) {
         setValid('');
         toast.show(t('could_not_use_rss_feed', 'Could not use this RSS feed'), 'warning');
         return;
@@ -267,8 +280,9 @@ export const AddOrEditWebhook: FC<{
       toast.show(t('rss_valid', 'RSS valid!'), 'success');
       setValid(url);
       setLastUrl(newUrl);
-    } catch (e: any) {
-      /** empty **/
+    } catch {
+      setValid('');
+      toast.show(t('could_not_use_rss_feed', 'Could not use this RSS feed'), 'warning');
     }
   }, []);
 

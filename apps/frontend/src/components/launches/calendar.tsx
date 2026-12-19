@@ -1047,7 +1047,7 @@ export const CalendarColumn: FC<{
       ? undefined
       : await new Promise((resolve) => {
           modal.openModal({
-            title: t('select_set', 'Select a Set'),
+            title: t('select_set', 'Choose a template'),
             closeOnClickOutside: true,
             askClose: false,
             closeOnEscape: true,

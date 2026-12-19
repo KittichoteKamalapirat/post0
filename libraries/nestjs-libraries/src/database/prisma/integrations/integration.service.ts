@@ -848,7 +848,10 @@ export class IntegrationService {
     currentRun: number;
   }) {
     const getPlugById = await this._integrationRepository.getPlug(data.plugId);
-    if (!getPlugById) {
+    // A rule may have been paused while this post waited for its next check.
+    if (!getPlugById?.activated || getPlugById.integration.disabled ||
+        getPlugById.integration.deletedAt || getPlugById.integration.refreshNeeded ||
+        getPlugById.integration.inBetweenSteps) {
       return true;
     }
 

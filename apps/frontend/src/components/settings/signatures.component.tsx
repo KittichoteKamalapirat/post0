@@ -1,3 +1,4 @@
+import { trackSetting } from '../settings/settings-events';
 import React, { FC, useCallback } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
@@ -36,8 +37,8 @@ export const SignaturesComponent: FC<{
     (data?: any) => () => {
       modal.openModal({
         title: data
-          ? t('top_title_edit_signature', 'Edit signature')
-          : t('top_title_add_signature', 'Add signature'),
+          ? t('top_title_edit_signature', 'Edit caption')
+          : t('top_title_add_signature', 'Add caption'),
         withCloseButton: true,
         children: <AddOrRemoveSignature data={data} reload={mutate} />,
       });
@@ -60,7 +61,7 @@ export const SignaturesComponent: FC<{
           method: 'DELETE',
         });
         mutate();
-        toaster.show('Signature deleted successfully', 'success');
+        toaster.show('Caption deleted successfully', 'success');
       }
     },
     []
@@ -69,14 +70,14 @@ export const SignaturesComponent: FC<{
   return (
     <div className="flex flex-col gap-[16px]">
       <SettingsHeader
-        title={appendSignature ? undefined : t('signatures', 'Signatures')}
+        title={appendSignature ? undefined : t('signatures', 'Saved captions')}
         description={t(
           'you_can_add_signatures_to_your_account_to_be_used_in_your_posts',
-          'You can add signatures to your account to be used in your posts.'
+          'Save text or hashtags to reuse in posts. You can also add them to new posts automatically.'
         )}
         action={
           <Button onClick={addSignature()} className="font-[600]">
-            {t('add_a_signature', 'Add a signature')}
+            {t('add_a_signature', 'Add caption')}
           </Button>
         }
       />
@@ -101,8 +102,11 @@ export const SignaturesComponent: FC<{
             >
               <div className="flex gap-[8px]">
                 {!!appendSignature && (
-                  <RowButton onClick={() => appendSignature(p.content)}>
-                    {t('use_signature', 'Use signature')}
+                  <RowButton onClick={() => {
+                    appendSignature(p.content);
+                    trackSetting('signatures', 'used');
+                  }}>
+                    {t('use_signature', 'Insert caption')}
                   </RowButton>
                 )}
                 <RowButton onClick={addSignature(p)}>
@@ -117,7 +121,7 @@ export const SignaturesComponent: FC<{
         </SettingsCard>
       ) : (
         <SettingsEmpty>
-          {t('no_signatures_yet', 'No signatures yet')}
+          {t('no_signatures_yet', 'No saved captions yet')}
         </SettingsEmpty>
       )}
     </div>
@@ -146,14 +150,19 @@ const AddOrRemoveSignature: FC<{
   const modal = useModals();
   const callBack = useCallback(
     async (values: any) => {
-      await fetch(data?.id ? `/signatures/${data.id}` : '/signatures', {
+      const response = await fetch(data?.id ? `/signatures/${data.id}` : '/signatures', {
         method: data?.id ? 'PUT' : 'POST',
         body: JSON.stringify(values),
       });
+      if (!response.ok) {
+        toast.show('Could not save caption', 'warning');
+        return;
+      }
+      trackSetting('signatures', 'saved');
       toast.show(
         data?.id
-          ? 'Signature updated successfully'
-          : 'Signature added successfully',
+          ? 'Caption updated successfully'
+          : 'Caption added successfully',
         'success'
       );
       modal.closeCurrent();
@@ -179,7 +188,7 @@ const AddOrRemoveSignature: FC<{
             }}
             placeholder={t(
               'write_your_signature_placeholder',
-              'Write your signature...'
+              'Write your caption…'
             )}
             autosuggestionsConfig={{
               textareaPurpose: `Assist me in writing social media signature`,

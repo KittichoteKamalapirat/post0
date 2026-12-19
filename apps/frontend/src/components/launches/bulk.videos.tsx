@@ -220,11 +220,11 @@ const BulkVideosModal: FC<{
       <p className="text-[14px] text-post0-muted">
         {t(
           'bulk_videos_explainer',
-          'Each video goes to the channels in the set, with the set’s settings, at your next free posting time.'
+          'Each video uses the channels and settings in your template at the next free posting time.'
         )}
       </p>
       <Select
-        label={t('set', 'Set')}
+        label={t('post_template', 'Post template')}
         name="set"
         disableForm={true}
         hideErrors={true}
@@ -343,7 +343,7 @@ export const BulkVideos: FC = () => {
       toaster.show(
         t(
           'bulk_videos_needs_set',
-          'Save a set first: create a post with your channels and settings, then choose Save as set. Bulk scheduling uses it for every video.'
+          'Create a post template with your channels and settings first. Bulk scheduling uses it for every video.'
         ),
         'warning'
       );

@@ -1,3 +1,4 @@
+import { trackSetting } from '../settings/settings-events';
 import React, { FC, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
@@ -24,14 +25,17 @@ export const SetSelectionModal: FC<{
   return (
     <div className="flex flex-col gap-4">
       <div className="text-lg font-medium">
-        {t('choose_set_or_continue', 'Choose a set or continue without one')}
+        {t('choose_set_or_continue', 'Choose a template or start from scratch.')}
       </div>
 
       <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
         {sets.map((set) => (
           <div
             key={set.id}
-            onClick={() => onSelect(set)}
+            onClick={() => {
+              trackSetting('sets', 'used');
+              onSelect(set);
+            }}
             className="p-3 border border-tableBorder rounded-lg cursor-pointer hover:transition-colors"
           >
             <div className="font-medium">{set.name}</div>
@@ -49,7 +53,7 @@ export const SetSelectionModal: FC<{
           onClick={onContinueWithoutSet}
           className="flex-1 px-4 py-2 text-textColor rounded-lg hover:transition-colors"
         >
-          {t('continue_without_set', 'Continue without set')}
+          {t('continue_without_set', 'Start from scratch')}
         </button>
       </div>
     </div>
@@ -73,7 +77,7 @@ export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
       ? undefined
       : await new Promise((resolve) => {
           modal.openModal({
-            title: t('select_set', 'Select a Set'),
+            title: t('select_set', 'Choose a template'),
             closeOnClickOutside: true,
             closeOnEscape: true,
             withCloseButton: false,
