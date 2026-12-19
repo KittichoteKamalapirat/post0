@@ -1,4 +1,5 @@
 import { getSiteAccount } from './site-account';
+import { Post0WebMcp } from './post0-webmcp';
 import Image from 'next/image';
 import Link from 'next/link';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
@@ -36,6 +37,7 @@ export const Post0SiteHeader = async () => {
   const account = await getSiteAccount();
   return (
     <header className="relative px-6 py-5 md:px-12">
+      <Post0WebMcp />
       <nav className="mx-auto flex max-w-6xl items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <Image

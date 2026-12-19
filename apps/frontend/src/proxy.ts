@@ -10,6 +10,7 @@ import {
 import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
+import { post0AgentLinkHeader } from '@post0/frontend/components/post0-site/post0-agent-urls';
 acceptLanguage.languages(languages);
 
 // Only the production site may be indexed. Other deployments of the same
@@ -67,6 +68,18 @@ export async function proxy(request: NextRequest) {
     topResponse.headers.set('X-Robots-Tag', 'noindex');
   }
 
+  // Agents asking for Markdown get the homepage as Markdown; everyone else
+  // gets HTML, plus Link headers to the agent discovery documents.
+  if (nextUrl.pathname === '/') {
+    topResponse.headers.append('Vary', 'Accept');
+    if (/\btext\/markdown\b/i.test(request.headers.get('accept') || '')) {
+      const markdown = NextResponse.rewrite(new URL('/index.md', nextUrl.href));
+      markdown.headers.append('Vary', 'Accept');
+      return markdown;
+    }
+    topResponse.headers.set('Link', post0AgentLinkHeader());
+  }
+
   if (nextUrl.pathname.startsWith('/modal/') && !authCookie) {
     return NextResponse.redirect(new URL(`/auth/login-required`, nextUrl.href));
   }
@@ -80,6 +93,11 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/.well-known/oauth-authorization-server/') ||
     nextUrl.pathname.startsWith('/.well-known/oauth-protected-resource/') ||
     nextUrl.pathname === '/.well-known/openai-apps-challenge' ||
+    // Agent discovery documents (src/components/post0-site/post0-agents.ts).
+    nextUrl.pathname === '/.well-known/api-catalog' ||
+    nextUrl.pathname === '/.well-known/ai-catalog.json' ||
+    nextUrl.pathname.startsWith('/.well-known/agent-skills/') ||
+    nextUrl.pathname === '/.well-known/search' ||
     // the consent screen of MCP / OAuth clients handles signed-out visitors
     // itself (sign in and come back, or connect a self-hosted instance)
     nextUrl.pathname.startsWith('/oauth/authorize') ||
@@ -91,6 +109,9 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||
     nextUrl.pathname === '/mcp' ||
+    nextUrl.pathname.startsWith('/mcp/') ||
+    nextUrl.pathname === '/schedule' ||
+    nextUrl.pathname.startsWith('/schedule/') ||
     nextUrl.pathname.startsWith('/mcp/') ||
     nextUrl.pathname === '/guides' ||
     nextUrl.pathname.startsWith('/guides/') ||
