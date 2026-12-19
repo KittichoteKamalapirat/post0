@@ -41,71 +41,8 @@ const post0Free = `Free plan: ${freeVideos}, unlimited channels, no card needed`
 const post0Accounts = `As many as you like, several per platform; up to ${POST0_LIMITS.destinationsPerBatch} destinations per video`;
 
 // Most searched first (US brand searches per month, OpenSEO, 2026-12-19).
+// Hootsuite leads: "buffer" is a common word, so its brand volume is unclear.
 export const POST0_COMPARISONS: Post0Comparison[] = [
-  {
-    slug: 'buffer',
-    name: 'Buffer',
-    checkedOn: '2026-11-06',
-    pricingUrl: 'https://buffer.com/pricing',
-    title: 'Post0 vs Buffer (2026): Video Cross-Posting Compared',
-    description:
-      'Post0 vs Buffer for short video. Buffer charges per channel with a free plan for 3; Post0 posts one video to TikTok, Reels and Shorts with settings checked.',
-    answer:
-      'Buffer is the better pick if you want a free plan, a web calendar for many kinds of posts, or team approvals. Post0 is the better pick if your main job is getting one short video onto TikTok, Instagram Reels and YouTube Shorts with each platform’s settings handled, from your phone.',
-    rows: [
-      {
-        label: 'Price',
-        post0: post0Price,
-        them: 'Free for 3 channels; Essentials $5 per channel per month billed yearly ($60/year); Team $10 per channel per month billed yearly',
-      },
-      {
-        label: 'Free option',
-        post0: post0Free,
-        them: 'Free plan: 3 channels, 10 scheduled posts per channel; 14-day trial on paid plans',
-      },
-      {
-        label: 'Pricing model',
-        post0: 'Flat price, unlimited channels',
-        them: 'Per channel',
-      },
-      {
-        label: 'Platforms',
-        post0: POST0_PLATFORM_SUMMARY,
-        them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Threads, Pinterest, Google Business Profile, Bluesky, Mastodon, Substack',
-      },
-      {
-        label: 'Built around',
-        post0: 'One short video to several platforms',
-        them: 'A queue and calendar for all post types, plus analytics',
-      },
-      {
-        label: 'Teams',
-        post0: 'Solo creators',
-        them: 'Team plan with approvals and access levels',
-      },
-    ],
-    theyAreBetterFor: [
-      'A free plan you can keep using with up to 3 channels.',
-      'Teams that need approvals and access levels.',
-      'Text and image posts, analytics and more platforms.',
-    ],
-    post0IsBetterFor: [
-      'Posting one short video to TikTok, Reels and Shorts in one step.',
-      'Per-platform video settings (like TikTok privacy and disclosure) checked before posting.',
-      'A flat price instead of paying per channel.',
-    ],
-    faq: [
-      {
-        question: 'Is Buffer free?',
-        answer: `Buffer has a free plan with 3 channels and 10 scheduled posts per channel. Post0’s free plan covers ${freeVideos} on as many channels as you like.`,
-      },
-      {
-        question:
-          'How much does Buffer cost for TikTok, Instagram and YouTube?',
-        answer: `Three channels on Buffer Essentials cost $15 a month billed yearly ($180 a year) at $5 per channel. Post0 Pro is ${yearly.price} a year with unlimited channels.`,
-      },
-    ],
-  },
   {
     slug: 'hootsuite',
     name: 'Hootsuite',
@@ -171,6 +108,70 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
         question: 'Can I move from Hootsuite to Post0?',
         answer:
           'Yes. Connect your TikTok, Instagram, YouTube and other accounts to Post0 with each platform’s own sign-in, then schedule new posts there. Posts already scheduled in Hootsuite stay in Hootsuite, so let them go out or cancel them first.',
+      },
+    ],
+  },
+  {
+    slug: 'buffer',
+    name: 'Buffer',
+    checkedOn: '2026-11-06',
+    pricingUrl: 'https://buffer.com/pricing',
+    title: 'Post0 vs Buffer (2026): Video Cross-Posting Compared',
+    description:
+      'Post0 vs Buffer for short video. Buffer charges per channel with a free plan for 3; Post0 posts one video to TikTok, Reels and Shorts with settings checked.',
+    answer:
+      'Buffer is the better pick if you want a free plan, a web calendar for many kinds of posts, or team approvals. Post0 is the better pick if your main job is getting one short video onto TikTok, Instagram Reels and YouTube Shorts with each platform’s settings handled, from your phone.',
+    rows: [
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Free for 3 channels; Essentials $5 per channel per month billed yearly ($60/year); Team $10 per channel per month billed yearly',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: 'Free plan: 3 channels, 10 scheduled posts per channel; 14-day trial on paid plans',
+      },
+      {
+        label: 'Pricing model',
+        post0: 'Flat price, unlimited channels',
+        them: 'Per channel',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Threads, Pinterest, Google Business Profile, Bluesky, Mastodon, Substack',
+      },
+      {
+        label: 'Built around',
+        post0: 'One short video to several platforms',
+        them: 'A queue and calendar for all post types, plus analytics',
+      },
+      {
+        label: 'Teams',
+        post0: 'Solo creators',
+        them: 'Team plan with approvals and access levels',
+      },
+    ],
+    theyAreBetterFor: [
+      'A free plan you can keep using with up to 3 channels.',
+      'Teams that need approvals and access levels.',
+      'Text and image posts, analytics and more platforms.',
+    ],
+    post0IsBetterFor: [
+      'Posting one short video to TikTok, Reels and Shorts in one step.',
+      'Per-platform video settings (like TikTok privacy and disclosure) checked before posting.',
+      'A flat price instead of paying per channel.',
+    ],
+    faq: [
+      {
+        question: 'Is Buffer free?',
+        answer: `Buffer has a free plan with 3 channels and 10 scheduled posts per channel. Post0’s free plan covers ${freeVideos} on as many channels as you like.`,
+      },
+      {
+        question:
+          'How much does Buffer cost for TikTok, Instagram and YouTube?',
+        answer: `Three channels on Buffer Essentials cost $15 a month billed yearly ($180 a year) at $5 per channel. Post0 Pro is ${yearly.price} a year with unlimited channels.`,
       },
     ],
   },
