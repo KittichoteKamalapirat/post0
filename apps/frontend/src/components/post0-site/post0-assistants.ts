@@ -302,6 +302,16 @@ export const POST0_MCP_TOOLS: { name: string; description: string }[] = [
       'Creates an image or video Pin on a Pinterest board, as a draft, scheduled or right away.',
   },
   {
+    name: 'listPost0Posts',
+    description:
+      'Lists your posts from a date range (the last 30 days by default), so the assistant can find one to check.',
+  },
+  {
+    name: 'getPost0PostInsights',
+    description:
+      'Reads a published post’s live numbers from its platform: views, likes, comments, shares and saves, plus watch time and 3-second hold rate for Instagram Reels, retention for YouTube and video stats for Pinterest.',
+  },
+  {
     name: 'createPost0UploadUrl',
     description:
       'Gives the assistant a temporary upload link for a file on your computer, so tools like Codex and Claude Code can post local images and videos. The link expires after 3 hours.',

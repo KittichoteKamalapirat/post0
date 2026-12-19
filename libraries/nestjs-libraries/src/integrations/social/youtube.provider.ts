@@ -1161,6 +1161,27 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
         });
       }
 
+      const retention = await this.videoRetention(
+        client,
+        postId,
+        dayjs(video.snippet?.publishedAt || undefined).format('YYYY-MM-DD'),
+        today
+      );
+      const retentionLabels: Record<string, string> = {
+        engagedViews: 'Engaged Views',
+        averageViewDuration: 'Avg View Duration (s)',
+        averageViewPercentage: 'Avg Percentage Viewed (%)',
+      };
+      for (const [metric, label] of Object.entries(retentionLabels)) {
+        if (retention?.[metric] !== undefined) {
+          result.push({
+            label,
+            percentageChange: 0,
+            data: [{ total: String(retention[metric]), date: today }],
+          });
+        }
+      }
+
       return result;
     } catch (err: any) {
       // Expired or revoked token, checkPostAnalytics refreshes it and retries once
@@ -1177,5 +1198,45 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
       );
       return [];
     }
+  }
+
+  // Lifetime watch metrics of one video from the YouTube Analytics API, read
+  // live and never written to the database. engagedViews is newer than the other metrics, so a
+  // report that refuses it is asked again without it. Returns undefined when
+  // the channel has no analytics for the video yet.
+  private async videoRetention(
+    client: OAuth2Client,
+    videoId: string,
+    startDate: string,
+    endDate: string
+  ): Promise<Record<string, number> | undefined> {
+    const { youtubeAnalytics } = clientAndYoutube();
+    const report = async (metrics: string) => {
+      try {
+        const { data } = await youtubeAnalytics(client).reports.query({
+          ids: 'channel==MINE',
+          startDate,
+          endDate,
+          metrics,
+          filters: `video==${videoId}`,
+        });
+        const row = data?.rows?.[0];
+        if (!row) return undefined;
+        return (data.columnHeaders || []).reduce((acc, header, index) => {
+          acc[header.name!] = Number(row[index]);
+          return acc;
+        }, {} as Record<string, number>);
+      } catch {
+        return null;
+      }
+    };
+
+    const all = await report(
+      'engagedViews,averageViewDuration,averageViewPercentage'
+    );
+    if (all !== null) return all;
+    return (
+      (await report('averageViewDuration,averageViewPercentage')) || undefined
+    );
   }
 }
