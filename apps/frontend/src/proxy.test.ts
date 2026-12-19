@@ -57,3 +57,35 @@ describe('Marketing and login routing', () => {
     );
   });
 });
+
+describe('Agent discovery', () => {
+  it('links agents to the discovery documents from the homepage', async () => {
+    const response = await request('/', false);
+    expect(response.headers.get('link')).toContain('rel="api-catalog"');
+    expect(response.headers.get('link')).toContain('rel="ai-catalog"');
+    expect(response.headers.get('vary')).toContain('Accept');
+  });
+
+  it('serves the homepage as Markdown when asked for it', async () => {
+    const req = new NextRequest('https://dev.post0.ai/', {
+      headers: { accept: 'text/markdown' },
+    });
+    const response = await proxy(req);
+    expect(response.headers.get('x-middleware-rewrite')).toBe(
+      'https://dev.post0.ai/index.md'
+    );
+  });
+
+  it.each([
+    '/.well-known/api-catalog',
+    '/.well-known/ai-catalog.json',
+    '/.well-known/agent-skills/index.json',
+    '/.well-known/search',
+    '/mcp/server-card',
+    '/mcp/claude',
+    '/schedule/tiktok',
+  ])('keeps %s public', async (path) => {
+    const response = await request(path, false);
+    expect(response.headers.get('location')).toBeNull();
+  });
+});
