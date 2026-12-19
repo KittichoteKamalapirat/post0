@@ -579,10 +579,12 @@ struct ComposerView: View {
 
     private var directTikTokSettings: some View {
         VStack(spacing: 14) {
-            ForEach(model.tikTokAccounts) { account in
-                Text(model.creators[account.id]?.nickname ?? account.displayName)
-                    .font(.subheadline.weight(.medium))
+            LabeledContent(model.tikTokAccounts.count == 1 ? "Posting as" : "Posting to") {
+                Text(model.tikTokAccounts.map { model.creators[$0.id]?.nickname ?? $0.displayName }.joined(separator: ", "))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
             }
+            .accessibilityIdentifier("tiktokCreatorName")
             if model.creatorLoadFailed {
                 Button("Retry TikTok permissions") { Task { await model.refreshCreators() } }
             }
@@ -595,6 +597,8 @@ struct ComposerView: View {
                     }
                 }
                 .labelsHidden()
+                .lineLimit(1)
+                .fixedSize()
                 .accessibilityIdentifier("tiktokPrivacyPicker")
             }
             if !model.audiences.isEmpty && !model.audiences.contains(.publicToEveryone) {
