@@ -133,6 +133,16 @@ const TOOLS: { name: string; description: string }[] = [
       'Creates an image or video Pin on a Pinterest board, as a draft, scheduled or right away.',
   },
   {
+    name: 'listPost0Posts',
+    description:
+      'Lists your posts from a date range (the last 30 days by default), so the assistant can find one to check.',
+  },
+  {
+    name: 'getPost0PostInsights',
+    description:
+      'Reads a published post’s live numbers from its platform: views, likes, comments, shares and saves, plus watch time and 3-second hold rate for Instagram Reels, retention for YouTube and video stats for Pinterest.',
+  },
+  {
     name: 'createPost0UploadUrl',
     description:
       'Gives the assistant a temporary upload link for a file on your computer, so tools like Codex and Claude Code can post local images and videos. The link expires after 3 hours.',
@@ -142,7 +152,7 @@ const TOOLS: { name: string; description: string }[] = [
 const LIMITS = [
   'Media is a public https link, or a local file the assistant uploads with `createPost0UploadUrl`. Images are JPEG, PNG or WebP up to 10 MB, and videos are MP4 up to 1 GB.',
   'A post has one video or up to 35 images.',
-  'The photo and upload tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
+  'The photo, upload and insights tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
   'Channels are connected in the Post0 app, not through MCP.',
   'The assistant can only reach the workspace you signed in to. You can see and revoke connected apps in Settings, Apps.',
 ];
