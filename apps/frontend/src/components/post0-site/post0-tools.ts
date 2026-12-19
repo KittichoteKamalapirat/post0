@@ -11,6 +11,8 @@ import {
 export type Post0Tool = {
   slug: string;
   title: string;
+  // Short name for the footer.
+  label: string;
   summary: string;
   updatedOn: string;
 };
@@ -39,6 +41,7 @@ export const POST0_TOOLS: Post0Tool[] = [
   {
     slug: 'video-spec-checker',
     title: 'Video spec checker',
+    label: 'Video spec checker',
     summary:
       'Drop a video to see if it meets TikTok, Instagram Reels and YouTube Shorts limits for length, file size, shape and format.',
     updatedOn: VIDEO_SPECS_CHECKED_ON,
@@ -46,6 +49,7 @@ export const POST0_TOOLS: Post0Tool[] = [
   {
     slug: 'safe-zone-checker',
     title: 'Safe zone checker for TikTok, Reels and Shorts',
+    label: 'Safe zone checker',
     summary:
       'See where captions and buttons cover your vertical video on each app, and download a free 1080×1920 safe zone overlay template.',
     updatedOn: SAFE_ZONES_CHECKED_ON,
@@ -53,6 +57,7 @@ export const POST0_TOOLS: Post0Tool[] = [
   {
     slug: 'caption-hashtag-generator',
     title: 'Caption and hashtag generator',
+    label: 'Caption generator',
     summary:
       'Turn a topic into caption hooks and a short set of relevant hashtags, then check the caption against TikTok, Instagram and YouTube limits.',
     updatedOn: CAPTION_LIMITS_CHECKED_ON,
@@ -60,6 +65,7 @@ export const POST0_TOOLS: Post0Tool[] = [
   {
     slug: 'best-time-to-post',
     title: 'Best time to post on TikTok, Instagram and YouTube',
+    label: 'Best time to post',
     summary:
       'Starting posting times for today in your own time zone, converted from your audience’s time zone, plus where each app shows your real best time.',
     updatedOn: POSTING_WINDOWS_CHECKED_ON,
@@ -67,6 +73,7 @@ export const POST0_TOOLS: Post0Tool[] = [
   {
     slug: 'instagram-grid-maker',
     title: 'Instagram grid maker',
+    label: 'Instagram grid maker',
     summary:
       'Split one picture into 3, 6, 9 or 12 posts that line up on the new 3:4 Instagram profile grid, numbered in posting order.',
     updatedOn: SOCIAL_TOOLS_CHECKED_ON,
@@ -74,6 +81,7 @@ export const POST0_TOOLS: Post0Tool[] = [
   {
     slug: 'instagram-carousel-splitter',
     title: 'Instagram carousel splitter',
+    label: 'Carousel splitter',
     summary:
       'Cut a wide picture into 2 to 10 slides for a seamless swipe-through Instagram carousel, in 4:5, 1:1 or 3:4.',
     updatedOn: SOCIAL_TOOLS_CHECKED_ON,
@@ -81,6 +89,7 @@ export const POST0_TOOLS: Post0Tool[] = [
   {
     slug: 'linkedin-text-formatter',
     title: 'LinkedIn text formatter',
+    label: 'LinkedIn text formatter',
     summary:
       'Make bold and italic text and bullet points for LinkedIn posts, count characters, and preview where “see more” cuts your hook.',
     updatedOn: SOCIAL_TOOLS_CHECKED_ON,
@@ -88,6 +97,7 @@ export const POST0_TOOLS: Post0Tool[] = [
   {
     slug: 'youtube-title-checker',
     title: 'YouTube title checker',
+    label: 'YouTube title checker',
     summary:
       'Check a YouTube title against the 100-character limit and see where phones and desktop search cut it off.',
     updatedOn: SOCIAL_TOOLS_CHECKED_ON,
