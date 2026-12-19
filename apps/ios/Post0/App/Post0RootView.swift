@@ -1174,46 +1174,43 @@ private struct FirstPostReviewView: View {
                     .font(.system(size: 32, weight: .bold, design: .rounded))
                     .tracking(-1.5)
                     .accessibilityIdentifier("firstPostReviewScreen")
-                if let media = composer.video {
-                    MediaPreview(media: media, coverMilliseconds: composer.form.coverMilliseconds)
-                    if media.isPhoto {
-                        Text(media.photoCount == 1 ? "1 photo" : "\(media.photoCount) photos")
-                            .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 14) {
+                    if let media = composer.video {
+                        MediaPreview(media: media, coverMilliseconds: composer.form.coverMilliseconds)
+                            .frame(width: 96)
                     }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Caption").font(.footnote).foregroundStyle(Post0Design.muted)
+                        Text(composer.form.text.isEmpty ? "No caption" : composer.form.text)
+                            .font(.body)
+                            .lineLimit(8)
+                        if let media = composer.video, media.isPhoto {
+                            Text(media.photoCount == 1 ? "1 photo" : "\(media.photoCount) photos")
+                                .font(.footnote).foregroundStyle(Post0Design.muted)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                VStack(alignment: .leading, spacing: 15) {
-                    Text(composer.form.text.isEmpty ? "No caption" : composer.form.text)
-                        .font(.body)
+                .padding(12)
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
 
-                    if let scheduledFor = composer.scheduledFor {
-                        Divider()
-                        Label(scheduledFor.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar.badge.clock")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    Divider()
+                ReviewSection(title: "When") {
+                    ReviewRow(label: "Publish", value: composer.scheduledFor?.formatted(date: .abbreviated, time: .shortened) ?? "Now", divided: false)
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(selected.count == 1 ? "Posting to 1 channel" : "Posting to \(selected.count) channels")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Post0Design.muted)
+                        .padding(.horizontal, 4)
                     ForEach(selected) { account in
-                        HStack(spacing: 10) {
-                            ChannelIcon(asset: "Source\(account.provider.displayName)", size: 25)
-                            Text("\(account.provider.displayName) · \(composer.creators[account.id]?.nickname ?? account.displayName)")
-                                .font(.subheadline.weight(.medium))
-                        }
-                    }
-                    if let title = composer.selectedYouTubeTitle {
-                        LabeledContent("YouTube title", value: title)
-                        LabeledContent("Visibility", value: composer.form.youtubeVisibility.composerLabel)
-                    }
-                    if !composer.tikTokAccounts.isEmpty {
-                        if composer.form.tiktokInbox == true {
-                            Text("Finish publishing from the notification in your TikTok inbox.")
-                        } else {
-                            LabeledContent("TikTok audience", value: composer.form.tiktokPrivacy?.composerLabel ?? "Choose audience")
-                            Text("TikTok may take a few minutes to process your post.").font(.footnote)
+                        ReviewCard {
+                            channelHeader(account)
+                            channelSettings(account)
                         }
                     }
                 }
-                .padding(20)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white, in: RoundedRectangle(cornerRadius: 20))
+
                 if composer.isPublishing, case .uploading(let fraction) = composer.publishState?.upload {
                     ProgressView("Uploading media", value: fraction)
                 }
@@ -1265,6 +1262,139 @@ private struct FirstPostReviewView: View {
         }
         .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
+    }
+
+    private func channelHeader(_ account: ConnectedAccount) -> some View {
+        HStack(spacing: 12) {
+            ChannelIcon(asset: "Source\(account.provider.displayName)", size: 32)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(account.provider.displayName).font(.subheadline.weight(.semibold))
+                Text(composer.creators[account.id]?.nickname ?? account.displayName)
+                    .font(.footnote).foregroundStyle(Post0Design.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func channelSettings(_ account: ConnectedAccount) -> some View {
+        let form = composer.form
+        switch account.provider {
+        case .tiktok:
+            if form.tiktokInbox == true {
+                ReviewRow(label: "Sends to", value: "TikTok Inbox")
+                ReviewNote(text: "Finish publishing from the notification in your TikTok inbox.")
+            } else {
+                ReviewRow(label: "Who can view", value: form.tiktokPrivacy?.composerLabel ?? "Not chosen",
+                          attention: form.tiktokPrivacy == nil)
+                ReviewRow(label: "Comments", value: form.tiktokAllowComments ? "On" : "Off")
+                if composer.video?.isPhoto != true {
+                    if form.tiktokAllowDuet == form.tiktokAllowStitch {
+                        ReviewRow(label: "Duet · Stitch", value: form.tiktokAllowDuet ? "On" : "Off")
+                    } else {
+                        ReviewRow(label: "Duet", value: form.tiktokAllowDuet ? "On" : "Off")
+                        ReviewRow(label: "Stitch", value: form.tiktokAllowStitch ? "On" : "Off")
+                    }
+                }
+                if composer.video?.isPhoto != true {
+                    ReviewRow(label: "AI-generated", value: form.tiktokAIGenerated ? "Yes" : "No")
+                }
+                if form.tiktokBrandedContent {
+                    ReviewRow(label: "Label", value: "Paid partnership")
+                } else if form.tiktokYourBrand {
+                    ReviewRow(label: "Label", value: "Promotional content")
+                }
+                ReviewNote(text: "TikTok may take a few minutes to process your post.")
+            }
+        case .youtube:
+            if let title = composer.selectedYouTubeTitle {
+                ReviewRow(label: "Title", value: title, stacked: true)
+            }
+            ReviewRow(label: "Visibility", value: form.youtubeVisibility.composerLabel)
+            ReviewRow(label: "Made for kids", value: form.youtubeMadeForKids ? "Yes" : "No")
+        default:
+            EmptyView()
+        }
+    }
+}
+
+private struct ReviewSection<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
+                .padding(.horizontal, 4)
+            ReviewCard { content }
+        }
+    }
+}
+
+private struct ReviewCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
+    }
+}
+
+/// One setting on the review screen: label on the left, a single-line value on the right.
+/// Long values such as a title sit under their label instead.
+private struct ReviewRow: View {
+    let label: String
+    let value: String
+    var stacked = false
+    var attention = false
+    var divided = true
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if divided { Divider().padding(.leading, 16) }
+            Group {
+                if stacked {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label).font(.footnote).foregroundStyle(Post0Design.muted)
+                        Text(value).font(.subheadline)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 10)
+                } else {
+                    HStack(spacing: 12) {
+                        Text(label).font(.subheadline)
+                        Spacer(minLength: 8)
+                        Text(value)
+                            .font(.subheadline.weight(attention ? .semibold : .regular))
+                            .foregroundStyle(attention ? Post0Design.attention : Post0Design.muted)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .frame(minHeight: 44)
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ReviewNote: View {
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider().padding(.leading, 16)
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(Post0Design.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+        }
     }
 }
 
