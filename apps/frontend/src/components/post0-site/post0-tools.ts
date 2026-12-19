@@ -34,6 +34,23 @@ export const YOUTUBE_TITLE_VIEWS = [
   { id: 'desktop', label: 'Desktop search (estimate)', visible: 70 },
 ];
 
+// YouTube allows 500 characters of tags in total. The Data API counts the
+// commas between tags and two quote marks around a tag with a space, and
+// YouTube Studio counts the same way.
+export const YOUTUBE_TAGS_LIMIT = 500;
+
+// Instagram stops the bio at 150 characters, line breaks and emoji included.
+export const INSTAGRAM_BIO_LIMIT = 150;
+
+// YouTube recommends 3840×2160 for video thumbnails (2160×3840 for Shorts),
+// at least 640 px on the short side, JPG or PNG, under 50 MB on desktop.
+export const YOUTUBE_THUMBNAIL_MAX_MB = 50;
+export const YOUTUBE_THUMBNAIL_SIZES = [
+  { id: 'hd', label: 'Video 1280×720', width: 1280, height: 720 },
+  { id: '4k', label: 'Video 3840×2160 (4K)', width: 3840, height: 2160 },
+  { id: 'shorts', label: 'Shorts 1080×1920', width: 1080, height: 1920 },
+];
+
 // Update when the posting windows below change.
 export const POSTING_WINDOWS_CHECKED_ON = '2026-11-13';
 
@@ -102,6 +119,30 @@ export const POST0_TOOLS: Post0Tool[] = [
       'Check a YouTube title against the 100-character limit and see where phones and desktop search cut it off.',
     updatedOn: SOCIAL_TOOLS_CHECKED_ON,
   },
+  {
+    slug: 'youtube-tag-generator',
+    title: 'YouTube tag generator',
+    label: 'YouTube tag generator',
+    summary:
+      'Turn a topic into a short list of YouTube tags, keep the ones you want, and check them against the 500-character limit.',
+    updatedOn: SOCIAL_TOOLS_CHECKED_ON,
+  },
+  {
+    slug: 'instagram-bio-generator',
+    title: 'Instagram bio generator',
+    label: 'Instagram bio generator',
+    summary:
+      'Write five Instagram bio ideas from what you post and who it is for, each checked against the 150-character limit.',
+    updatedOn: SOCIAL_TOOLS_CHECKED_ON,
+  },
+  {
+    slug: 'youtube-thumbnail-resizer',
+    title: 'YouTube thumbnail resizer',
+    label: 'Thumbnail resizer',
+    summary:
+      'Resize any picture to a 1280×720, 4K or Shorts YouTube thumbnail, cropped or with a blurred background, in your browser.',
+    updatedOn: SOCIAL_TOOLS_CHECKED_ON,
+  },
 ];
 
 // Starting posting windows for the best time to post tool, in the audience's
@@ -129,3 +170,176 @@ export const POST0_POSTING_WINDOWS: {
     { startHour: 19, endHour: 21, label: 'Evening' },
   ],
 };
+
+// "7 am–9 am, 12 pm–1 pm" for page text.
+const postingHour = (value: number) =>
+  value === 12 ? '12 pm' : value > 12 ? `${value - 12} pm` : `${value} am`;
+export const post0PostingWindowsText = (list: Post0PostingWindow[]) =>
+  list
+    .map(
+      (window) =>
+        `${postingHour(window.startHour)}–${postingHour(window.endHour)}`
+    )
+    .join(', ');
+
+// Per-platform best time to post pages under /tools/best-time-to-post/<slug>.
+// They reuse the posting windows above (the platforms publish no best times),
+// and add where each app shows the real answer for an account.
+export type Post0BestTimePlatform = {
+  slug: string;
+  name: string;
+  // Identifier for PlatformIcon.
+  identifier: string;
+  title: string;
+  description: string;
+  // Where the app shows when followers are online, step by step.
+  where: string[];
+  whereNote: string;
+  tips: string[];
+  faq: { question: string; answer: string }[];
+  sources: { label: string; url: string }[];
+};
+
+export const POST0_BEST_TIME_PLATFORMS: Post0BestTimePlatform[] = [
+  {
+    slug: 'instagram',
+    name: 'Instagram',
+    identifier: 'instagram',
+    title: 'Best Time to Post on Instagram Today (Free Tool)',
+    description:
+      'See good times to post on Instagram today in your own time zone, then find your followers’ most active times in Insights. Free, no signup.',
+    where: [
+      'Switch to a professional (creator or business) account if you have not already. Personal accounts have no Insights.',
+      'Open your profile and tap Professional dashboard, then Insights.',
+      'Tap Total followers and scroll to Most active times.',
+      'Switch between Hours and Days to see when your followers are online.',
+    ],
+    whereNote:
+      'Instagram shows this once you have about 100 followers. Until then, use the times above.',
+    tips: [
+      'Post 30 to 60 minutes before your busiest hour in Most active times, so the Reel is ready when followers open the app.',
+      'Reels keep reaching new people for days, so a good hook matters more than the minute you post.',
+      'Stories disappear after 24 hours, so post them when your followers are awake, not overnight.',
+      'Instagram lets you schedule posts and Reels in the app, so you do not need to be online at that time.',
+    ],
+    faq: [
+      {
+        question: 'What is the best time to post on Instagram today?',
+        answer:
+          'Use the next window in the tool above, in your followers’ time zone. Then check Most active times in Insights and switch to the hours it shows.',
+      },
+      {
+        question: 'Is the best time different for Reels and feed posts?',
+        answer:
+          'Instagram does not publish different times for each. Reels are recommended to people who do not follow you, so timing matters less for them than for Stories.',
+      },
+      {
+        question: 'Where do these times come from?',
+        answer:
+          'Instagram does not publish best posting times. These are a rule of thumb based on when people usually check their phones: before work, at lunch and in the evening. Treat them as a first test.',
+      },
+    ],
+    sources: [
+      {
+        label: 'Instagram Help: schedule posts and Reels',
+        url: 'https://help.instagram.com/iphone-app/439971288310029',
+      },
+    ],
+  },
+  {
+    slug: 'tiktok',
+    name: 'TikTok',
+    identifier: 'tiktok',
+    title: 'Best Time to Post on TikTok Today (Free Tool)',
+    description:
+      'See good times to post on TikTok today in your own time zone, then find when your followers are most active in TikTok Studio. Free, no signup.',
+    where: [
+      'Open your profile and tap the menu, then TikTok Studio.',
+      'Tap Analytics, then the Followers tab.',
+      'Scroll to Follower activity to see the hours and days your followers are most active.',
+      'On a computer, open TikTok Studio in the browser and go to Analytics, then Followers.',
+    ],
+    whereNote:
+      'Follower activity needs some followers and a few weeks of history. Until then, use the times above.',
+    tips: [
+      'Post an hour or so before your followers’ busiest hour, so the first viewers arrive soon after it goes live.',
+      'Most views on TikTok come from the For You feed, not from followers, so the video’s first seconds matter more than the time.',
+      'If your followers live in another country, use their time zone. The tool above converts it for you.',
+      'Schedule the video in TikTok Studio on the web, or with a scheduler, so it goes live at that time without you.',
+    ],
+    faq: [
+      {
+        question: 'What is the best time to post on TikTok today?',
+        answer:
+          'Start with the next window in the tool above, in your followers’ time zone. Once Follower activity shows data, switch to the hours it shows.',
+      },
+      {
+        question: 'Does posting time matter on TikTok?',
+        answer:
+          'A little. TikTok shows videos to people who do not follow you for days after posting, so a strong video beats a perfect time. Posting before your followers are online gives it a better start.',
+      },
+      {
+        question: 'Where do these times come from?',
+        answer:
+          'TikTok does not publish best posting times. These are a rule of thumb based on when people usually check their phones: before work, at lunch and in the evening. Treat them as a first test.',
+      },
+    ],
+    sources: [
+      {
+        label: 'TikTok Creator Academy: analytics',
+        url: 'https://www.tiktok.com/creator-academy/en/article/tool-analytics-intro',
+      },
+    ],
+  },
+  {
+    slug: 'youtube',
+    name: 'YouTube',
+    identifier: 'youtube',
+    title: 'Best Time to Post on YouTube and Shorts Today (Free Tool)',
+    description:
+      'See good times to publish YouTube videos and Shorts today in your own time zone, then find when your viewers are on YouTube in Studio. Free, no signup.',
+    where: [
+      'Open YouTube Studio on a computer and click Analytics.',
+      'Open the Audience tab.',
+      'Find the “When your viewers are on YouTube” card. Darker squares are the hours most of your viewers are online.',
+    ],
+    whereNote:
+      'The card needs enough views to show. Until then, use the times above.',
+    tips: [
+      'Publish an hour or two before the darkest squares, so the video is ready when viewers arrive.',
+      'Long videos and Shorts are recommended for weeks, so the title, thumbnail and first seconds matter more than the hour.',
+      'Schedule the video in YouTube Studio by setting it to Scheduled with a date and time.',
+      'If you also post the same video as a Reel or TikTok, you can publish all three at once.',
+    ],
+    faq: [
+      {
+        question: 'What is the best time to post on YouTube today?',
+        answer:
+          'Start with the next window in the tool above, in your viewers’ time zone. Then switch to the hours in “When your viewers are on YouTube” in YouTube Studio.',
+      },
+      {
+        question: 'Is the best time for Shorts the same as for videos?',
+        answer:
+          'YouTube does not publish different times. The Audience report covers your whole channel, so use it for both.',
+      },
+      {
+        question: 'Where do these times come from?',
+        answer:
+          'YouTube does not publish best posting times. These are a rule of thumb based on when people usually check their phones: before work, at lunch and in the evening. Treat them as a first test.',
+      },
+    ],
+    sources: [
+      {
+        label: 'YouTube Help: tips to learn what viewers are watching',
+        url: 'https://support.google.com/youtube/answer/13616337',
+      },
+      {
+        label: 'YouTube Help: schedule your video’s publish time',
+        url: 'https://support.google.com/youtube/answer/1270709',
+      },
+    ],
+  },
+];
+
+export const findPost0BestTimePlatform = (slug: string) =>
+  POST0_BEST_TIME_PLATFORMS.find((item) => item.slug === slug);
