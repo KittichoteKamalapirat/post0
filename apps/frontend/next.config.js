@@ -46,6 +46,12 @@ const nextConfig = {
   },
   async rewrites() {
     return [
+      // Route folders ending in .md are dropped by .dockerignore (**/*.md),
+      // so the skill file is served from a folder without the extension.
+      {
+        source: '/.well-known/agent-skills/post0-mcp/SKILL.md',
+        destination: '/.well-known/agent-skills/post0-mcp/skill',
+      },
       {
         source: '/uploads/:path*',
         destination:

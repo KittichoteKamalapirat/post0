@@ -73,7 +73,7 @@ export async function proxy(request: NextRequest) {
   if (nextUrl.pathname === '/') {
     topResponse.headers.append('Vary', 'Accept');
     if (/\btext\/markdown\b/i.test(request.headers.get('accept') || '')) {
-      const markdown = NextResponse.rewrite(new URL('/index.md', nextUrl.href));
+      const markdown = NextResponse.rewrite(new URL('/.well-known/agent-markdown', nextUrl.href));
       markdown.headers.append('Vary', 'Accept');
       return markdown;
     }
