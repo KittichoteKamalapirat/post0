@@ -23,6 +23,9 @@ Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest.
 Use `listPost0Channels` to see which channels the account has connected and
 check the disabled flag before posting.
 
+Releasing a new version (accounts, Rescan, upload, review, publish):
+see `docs/operations/chatgpt-plugin-release.md`.
+
 ## Production setup
 
 1. Deploy the Prisma migration in
@@ -32,10 +35,8 @@ check the disabled flag before posting.
    must be `https://post0.ai` (or their exact deployment equivalents).
 3. Configure either Cloudflare R2 or local upload storage. The MCP file path
    streams images and videos into the configured Post0 storage provider.
-4. In Post0's developer settings, create the one static OAuth application for
-   the ChatGPT listing. Use the exact callback URL supplied by the ChatGPT
-   submission UI. Copy the client secret at creation time and store it only in
-   the ChatGPT publisher configuration or the deployment secret manager.
+4. ChatGPT registers its own OAuth client through dynamic client registration,
+   so no OAuth app needs to be created by hand.
 5. Configure the listing with `plugin.json` and `mcp.json`, then exercise all
    positive and negative review cases included in `plugin.json`.
 
