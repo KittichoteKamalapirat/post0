@@ -11,6 +11,13 @@ export type Post0Guide = {
 
 export const POST0_GUIDES: Post0Guide[] = [
   {
+    slug: 'social-media-automations',
+    title: 'How to automate RSS drafts and replies on X',
+    summary:
+      'Turn new articles into drafts you can review, or have Post0 send a reply when a post on X reaches a like count you choose.',
+    updatedOn: '2026-12-16',
+  },
+  {
     slug: 'post-one-video-to-tiktok-instagram-youtube',
     title: 'How to Post One Video to TikTok, Instagram and YouTube',
     summary:
