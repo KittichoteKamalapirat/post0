@@ -91,6 +91,7 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||
     nextUrl.pathname === '/mcp' ||
+    nextUrl.pathname.startsWith('/mcp/') ||
     nextUrl.pathname === '/guides' ||
     nextUrl.pathname.startsWith('/guides/') ||
     nextUrl.pathname === '/compare' ||

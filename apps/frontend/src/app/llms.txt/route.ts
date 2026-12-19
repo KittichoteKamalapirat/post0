@@ -11,6 +11,7 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.config';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
+import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
@@ -84,6 +85,12 @@ ${POST0_TOOLS.map(
 
 ${POST0_COMPARISONS.map(
   (item) => `- [Post0 vs ${item.name}](${POST0_SITE.url}/compare/${item.slug}): ${item.answer}`
+).join('\n')}
+
+## Post from AI assistants
+
+${POST0_ASSISTANTS.map(
+  (item) => `- [${item.title}](${POST0_SITE.url}/mcp/${item.slug}): ${item.answer}`
 ).join('\n')}
 
 ## Scheduling by platform

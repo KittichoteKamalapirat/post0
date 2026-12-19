@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import {
@@ -205,6 +206,10 @@ const footerColumns = [
       ...POST0_GUIDES.map((guide) => ({
         href: `/guides/${guide.slug}`,
         label: guide.title,
+      })),
+      ...POST0_ASSISTANTS.map((item) => ({
+        href: `/mcp/${item.slug}`,
+        label: `Post from ${item.name}`,
       })),
       { href: '/cross-post', label: 'Cross-post guides' },
       { href: '/blog', label: 'Blog' },

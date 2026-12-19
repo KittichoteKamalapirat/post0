@@ -1,0 +1,39 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
+import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import {
+  toPlain,
+  toStyle,
+} from '@post0/frontend/components/post0-site/linkedin-text-formatter';
+
+const appDir = join(__dirname, '../../app/(app)');
+
+describe('assistant guides', () => {
+  it('has unique, URL-safe slugs with setup steps', () => {
+    const slugs = POST0_ASSISTANTS.map((item) => item.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const item of POST0_ASSISTANTS) {
+      expect(item.slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(item.steps.length).toBeGreaterThan(0);
+      expect(item.prompts.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('free tools', () => {
+  it('has a page for every listed tool', () => {
+    for (const tool of POST0_TOOLS) {
+      expect(existsSync(join(appDir, 'tools', tool.slug, 'page.tsx')), tool.slug).toBe(true);
+    }
+  });
+});
+
+describe('LinkedIn text formatter', () => {
+  it('styles letters and digits, and clears any style back to plain text', () => {
+    const bold = toStyle('Post0 rocks!', 'bold');
+    expect(bold).toBe('𝗣𝗼𝘀𝘁𝟬 𝗿𝗼𝗰𝗸𝘀!');
+    expect(toPlain(toStyle(bold, 'italic'))).toBe('Post0 rocks!');
+  });
+});
