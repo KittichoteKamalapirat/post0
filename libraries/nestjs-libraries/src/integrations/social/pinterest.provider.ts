@@ -847,10 +847,67 @@ export class PinterestProvider
         }
       }
 
+      result.push(
+        ...(await this.videoPinAnalytics(accessToken, postId, since, today))
+      );
+
       return result;
     } catch (err) {
       console.error('Error fetching Pinterest post analytics:', err);
       return [];
     }
+  }
+
+  // Video Pin metrics, in their own request so an image Pin (which has none)
+  // never costs the main metrics. Pinterest reports average watch time in
+  // milliseconds.
+  private async videoPinAnalytics(
+    accessToken: string,
+    postId: string,
+    since: string,
+    today: string
+  ): Promise<AnalyticsData[]> {
+    const metrics = await fetch(
+      pinterestApiUrl(
+        `/pins/${postId}/analytics?start_date=${since}&end_date=${today}&metric_types=VIDEO_START,VIDEO_10S_VIEW,QUARTILE_95_PERCENT_VIEW,VIDEO_AVG_WATCH_TIME`
+      ),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    )
+      .then((response) => response.json())
+      .then((body) => body?.all?.summary_metrics)
+      .catch(() => undefined);
+
+    if (typeof metrics?.VIDEO_START !== 'number') {
+      return [];
+    }
+
+    const labels: Record<string, string> = {
+      VIDEO_START: 'Video Starts',
+      VIDEO_10S_VIEW: '10s Views',
+      QUARTILE_95_PERCENT_VIEW: '95% Completions',
+      VIDEO_AVG_WATCH_TIME: 'Avg Watch Time (s)',
+    };
+    return Object.entries(labels)
+      .filter(([metric]) => typeof metrics[metric] === 'number')
+      .map(([metric, label]) => ({
+        label,
+        percentageChange: 0,
+        data: [
+          {
+            total: String(
+              metric === 'VIDEO_AVG_WATCH_TIME'
+                ? Math.round(metrics[metric] / 100) / 10
+                : metrics[metric]
+            ),
+            date: today,
+          },
+        ],
+      }));
   }
 }

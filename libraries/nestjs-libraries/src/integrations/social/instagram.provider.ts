@@ -1452,10 +1452,53 @@ export class InstagramProvider
         }
       }
 
+      result.push(...(await this.reelAnalytics(type, postId, accessToken, today)));
+
       return result;
     } catch (err) {
       console.error('Error fetching Instagram post analytics:', err);
       return [];
     }
+  }
+
+  // Reel-only metrics: asking for them on a photo or carousel fails the whole
+  // insights call, so they get their own request and a non-reel returns none.
+  // reels_skip_rate is the share of views skipped in the first 3 seconds, so
+  // the 3-second hold rate is its complement.
+  private async reelAnalytics(
+    type: string,
+    postId: string,
+    accessToken: string,
+    today: string
+  ): Promise<AnalyticsData[]> {
+    const data = await fetch(
+      `https://${type}/${META_GRAPH_API_VERSION}/${postId}/insights?metric=ig_reels_avg_watch_time,reels_skip_rate&access_token=${accessToken}`
+    )
+      .then((response) => response.json())
+      .then((body) => body?.data as any[] | undefined)
+      .catch(() => undefined);
+
+    const value = (name: string) => {
+      const found = data?.find((metric: any) => metric.name === name)
+        ?.values?.[0]?.value;
+      return typeof found === 'number' ? found : undefined;
+    };
+    const point = (label: string, total: number) => ({
+      label,
+      percentageChange: 0,
+      data: [{ total: String(Math.round(total * 10) / 10), date: today }],
+    });
+
+    const result: AnalyticsData[] = [];
+    const watchTime = value('ig_reels_avg_watch_time');
+    if (watchTime !== undefined) {
+      result.push(point('Avg Watch Time (s)', watchTime / 1000));
+    }
+    const skipRate = value('reels_skip_rate');
+    if (skipRate !== undefined) {
+      result.push(point('3s Skip Rate (%)', skipRate));
+      result.push(point('3s Hold Rate (%)', 100 - skipRate));
+    }
+    return result;
   }
 }

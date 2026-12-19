@@ -28,6 +28,11 @@ import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@post0/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
 import { PinterestProvider } from '@post0/nestjs-libraries/integrations/social/pinterest.provider';
 import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
+import { GetPostsDto } from '@post0/nestjs-libraries/dtos/posts/get.posts.dto';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+
+dayjs.extend(utc);
 
 export const openAiFileParameterSchema = z
   .object({
@@ -140,6 +145,30 @@ function contentHtml(title: string, description: string) {
     .filter(Boolean)
     .map((value) => `<p>${escape(value)}</p>`)
     .join('');
+}
+
+// A post's stored HTML as short plain text, for picking it out of a list
+function plainText(html: string | null | undefined) {
+  const text = (html || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > 200 ? `${text.slice(0, 199)}…` : text;
+}
+
+function isTrialReel(settings: string | null | undefined) {
+  try {
+    const value = JSON.parse(settings || '{}')?.is_trial_reel;
+    return value === true || value === 'true';
+  } catch {
+    return false;
+  }
 }
 
 function isMcpConnectablePlatform(identifier: string): boolean {
@@ -859,6 +888,172 @@ export class Post0McpToolsService {
 
   private publicOnlyTools() {
     return {
+      listPost0Posts: createTool({
+        id: 'listPost0Posts',
+        description:
+          'List Post0 posts published or scheduled in a date range (default: the last 30 days), newest first, to find the postId for getPost0PostInsights. Optionally limit to one channel.',
+        mcp: {
+          annotations: {
+            title: 'List Post0 posts',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: {
+            securitySchemes: [{ type: 'oauth2', scopes: ['mcp:read'] }],
+          },
+        },
+        inputSchema: z.object({
+          startDate: z
+            .string()
+            .datetime()
+            .optional()
+            .describe('UTC ISO date. Defaults to 30 days ago.'),
+          endDate: z
+            .string()
+            .datetime()
+            .optional()
+            .describe('UTC ISO date. Defaults to now.'),
+          channelId: z
+            .string()
+            .optional()
+            .describe('Only posts of this channel (id from listPost0Channels).'),
+        }),
+        outputSchema: z.object({
+          posts: z.array(
+            z.object({
+              id: z.string(),
+              channel: z.object({
+                id: z.string(),
+                name: z.string(),
+                platform: z.string(),
+              }),
+              publishDate: z.string(),
+              state: z.string(),
+              url: z.string().optional(),
+              isTrialReel: z.boolean(),
+              text: z.string(),
+            })
+          ),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          const endDate = input.endDate ? dayjs.utc(input.endDate) : dayjs.utc();
+          const startDate = input.startDate
+            ? dayjs.utc(input.startDate)
+            : endDate.subtract(30, 'day');
+          if (endDate.isBefore(startDate))
+            throw new BadRequestException(
+              'endDate must be after startDate.'
+            );
+          if (endDate.diff(startDate, 'day') > 92)
+            throw new BadRequestException(
+              'The date range can be at most 92 days.'
+            );
+          const posts = await this.postsService.getPosts(org, {
+            startDate: startDate.toISOString(),
+            endDate: endDate.toISOString(),
+          } as GetPostsDto);
+          return {
+            posts: (posts as any[])
+              .filter(
+                (post) =>
+                  // repeating posts come back whatever their date
+                  !dayjs.utc(post.publishDate).isBefore(startDate) &&
+                  !dayjs.utc(post.publishDate).isAfter(endDate) &&
+                  isMcpConnectablePlatform(
+                    post.integration.providerIdentifier
+                  ) &&
+                  (!input.channelId || post.integration.id === input.channelId)
+              )
+              .sort(
+                (a, b) =>
+                  dayjs(b.publishDate).valueOf() -
+                  dayjs(a.publishDate).valueOf()
+              )
+              .map((post) => ({
+                id: post.id,
+                channel: {
+                  id: post.integration.id,
+                  name: post.integration.name,
+                  platform: post.integration.providerIdentifier,
+                },
+                publishDate: dayjs(post.publishDate).toISOString(),
+                state: post.state,
+                ...(post.releaseURL ? { url: post.releaseURL } : {}),
+                isTrialReel: isTrialReel(post.settings),
+                text: plainText(post.content),
+              })),
+          };
+        },
+      }),
+      getPost0PostInsights: createTool({
+        id: 'getPost0PostInsights',
+        description:
+          'Read the live insights of one published Post0 post from its platform: views, likes, comments, shares and saves, plus watch metrics where the platform shares them. Instagram Reels (trial reels too) add average watch time, 3s skip rate and 3s hold rate (100 minus skip rate); YouTube adds engaged views, average view duration and average percentage viewed; Pinterest video Pins add video starts, 10s views, 95% completions and average watch time. Instagram numbers can lag up to 48 hours. Use listPost0Posts to find the postId.',
+        mcp: {
+          annotations: {
+            title: 'Get Post0 post insights',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: true,
+          },
+          _meta: {
+            securitySchemes: [{ type: 'oauth2', scopes: ['mcp:read'] }],
+          },
+        },
+        inputSchema: z.object({
+          postId: z.string().describe('Post id from listPost0Posts or a create tool.'),
+        }),
+        outputSchema: z.object({
+          postId: z.string(),
+          metrics: z.array(z.object({ label: z.string(), value: z.string() })),
+          note: z.string().optional(),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          const post = await this.postsService.getPostById(input.postId, org);
+          if (
+            !post ||
+            post.deletedAt ||
+            post.integration?.deletedAt ||
+            !isMcpConnectablePlatform(post.integration?.providerIdentifier)
+          )
+            throw new BadRequestException('Post0 post not found.');
+          const analytics = await this.postsService.checkPostAnalytics(
+            org,
+            input.postId,
+            30
+          );
+          if (!Array.isArray(analytics))
+            return {
+              postId: input.postId,
+              metrics: [],
+              note: 'This post is no longer on the platform, so it has no insights.',
+            };
+          const metrics = analytics
+            .map((item) => ({
+              label: item.label,
+              value: item.data?.[item.data.length - 1]?.total,
+            }))
+            .filter(
+              (item): item is { label: string; value: string } =>
+                item.value !== undefined && item.value !== null
+            )
+            .map((item) => ({ label: item.label, value: String(item.value) }));
+          return {
+            postId: input.postId,
+            metrics,
+            ...(metrics.length
+              ? {}
+              : {
+                  note: 'No insights yet. The post may not be published, the platform may not have reported numbers yet (Instagram can take up to 48 hours), or the platform does not share insights for it.',
+                }),
+          };
+        },
+      }),
       createPost0UploadUrl: createTool({
         id: 'createPost0UploadUrl',
         description:
