@@ -41,6 +41,8 @@ test('Pinterest remains hidden and rejects direct OAuth until enabled with crede
     );
     await assert.rejects(provider.generateAuthUrl(), /not enabled/);
 
+    delete process.env.PINTEREST_ENABLED;
+    assert.equal(provider.isConnectable(), true);
     process.env.PINTEREST_ENABLED = 'true';
     delete process.env.PINTEREST_CLIENT_SECRET;
     assert.equal(provider.isConnectable(), false);
@@ -112,13 +114,20 @@ test('Pinterest refresh persists the rotated refresh token', async () => {
                 refresh_token: 'new-refresh',
                 expires_in: 3600,
               }
-            : { id: '123', username: 'tester', profile_image: 'avatar' }
+            : {
+                id: '123',
+                business_name: 'Piiman',
+                username: 'tester',
+                profile_image: 'avatar',
+              }
         ),
         { status: 200 }
       );
     }) as typeof fetch;
     try {
       const result = await new PinterestProvider().refreshToken('old-refresh');
+      assert.equal(result.name, 'Piiman');
+      assert.equal(result.username, 'tester');
       assert.equal(result.refreshToken, 'new-refresh');
       assert.equal(result.accessToken, 'new-access');
       assert.equal(requests.length, 2);
@@ -535,6 +544,21 @@ test('Pinterest asks for a token refresh when boards or board creation get a 401
       RefreshToken
     );
     assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('Pinterest channel updates keep the handle separate from the business name', async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    for (const business_name of [' Piiman ', ' ', undefined]) {
+      globalThis.fetch = async () =>
+        Response.json({ id: '123', business_name, username: '0349example' });
+      const profile = await new PinterestProvider().channelInformation('token');
+      assert.equal(profile.name, business_name?.trim() || '0349example');
+      assert.equal(profile.username, '0349example');
+    }
   } finally {
     globalThis.fetch = previousFetch;
   }

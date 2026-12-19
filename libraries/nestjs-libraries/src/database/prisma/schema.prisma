@@ -9,6 +9,14 @@ datasource db {
 }
 
 model Organization {
+  claimedGuestById String?
+  mergedIntoId String?
+  erasureDueAt DateTime?
+
+  @@index([erasureDueAt])
+  @@index([mergedIntoId])
+  channelGroups Json @default("[]")
+  channelGroupsRevision Int @default(0)
   id                  String               @id @default(uuid())
   post0Guest          Boolean              @default(false)
   name                String
@@ -30,6 +38,7 @@ model Organization {
   errors              Errors[]
   github              GitHub[]
   Integration         Integration[]
+  inspirations        Inspiration[]
   media               Media[]
   buyerOrganization   MessagesGroup[]
   notifications       Notifications[]
@@ -159,6 +168,7 @@ model UsedCodes {
 }
 
 model UserOrganization {
+  channelOrder   String[]     @default([])
   id             String       @id @default(uuid())
   userId         String
   organizationId String
@@ -412,6 +422,7 @@ model Integration {
   customer              Customer?              @relation(fields: [customerId], references: [id])
   organization          Organization           @relation(fields: [organizationId], references: [id])
   webhooks              IntegrationsWebhooks[]
+  inspirations          InspirationChannels[]
   orderItems            OrderItems[]
   plugs                 Plugs[]
   posts                 Post[]
@@ -711,6 +722,36 @@ model IntegrationsWebhooks {
   @@unique([integrationId, webhookId])
   @@index([integrationId])
   @@index([webhookId])
+}
+
+model Inspiration {
+  id             String                @id @default(uuid())
+  organizationId String
+  url            String
+  platform       String
+  title          String?
+  author         String?
+  cover          String?
+  note           String?
+  usedAt         DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  deletedAt      DateTime?
+  organization   Organization          @relation(fields: [organizationId], references: [id])
+  channels       InspirationChannels[]
+
+  @@unique([organizationId, url])
+  @@index([organizationId, createdAt])
+}
+
+model InspirationChannels {
+  inspirationId String
+  integrationId String
+  inspiration   Inspiration @relation(fields: [inspirationId], references: [id], onDelete: Cascade)
+  integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@id([inspirationId, integrationId])
+  @@index([integrationId])
 }
 
 model Webhooks {

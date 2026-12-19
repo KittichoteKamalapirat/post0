@@ -8,9 +8,7 @@ import { Select } from '@post0/react/form/select';
 import { Button } from '@post0/react/form/button';
 import utc from 'dayjs/plugin/utc';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
-// @ts-ignore
-import useKeypress from 'react-use-keypress';
-import { useModals } from '@post0/frontend/components/layout/new-modal';
+import { useFormClose, useModals } from '@post0/frontend/components/layout/new-modal';
 import { sortBy } from 'lodash';
 import { usePreventWindowUnload } from '@post0/react/helpers/use.prevent.window.unload';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -49,24 +47,13 @@ export const TimeTable: FC<{
   const [minute, setMinute] = useState(0);
   const fetch = useFetch();
   const modal = useModals();
-  usePreventWindowUnload(true);
-
-  const askClose = useCallback(async () => {
-    if (
-      !(await deleteDialog(
-        t('discard_changes_text', "Anything you haven't saved will be lost."),
-        t('discard', 'Discard'),
-        t('discard_changes_title', 'Discard changes?'),
-        t('keep_editing', 'Keep editing'),
-        true
-      ))
-    ) {
-      return;
-    }
-    modal.closeAll();
-  }, []);
-
-  useKeypress('Escape', askClose);
+  const [originalTimes] = useState(() => sortBy(time.map((slot) => slot.time)));
+  const values = sortBy(currentTimes.map((slot) => slot.time));
+  const dirty =
+    values.length !== originalTimes.length ||
+    values.some((value, index) => value !== originalTimes[index]);
+  usePreventWindowUnload(dirty);
+  useFormClose(modal.closeCurrent, dirty);
 
   const removeSlot = useCallback(
     (index: number) => async () => {

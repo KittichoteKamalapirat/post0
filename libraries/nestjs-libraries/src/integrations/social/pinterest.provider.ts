@@ -84,7 +84,7 @@ export class PinterestProvider
 
   override isConnectable(): boolean {
     return (
-      process.env.PINTEREST_ENABLED === 'true' &&
+      (process.env.PINTEREST_ENABLED ?? 'true') === 'true' &&
       !!process.env.PINTEREST_CLIENT_ID?.trim() &&
       !!process.env.PINTEREST_CLIENT_SECRET?.trim()
     );
@@ -214,15 +214,23 @@ export class PinterestProvider
       );
     }
 
+    return {
+      ...(await this.readProfile(access_token)),
+      accessToken: access_token,
+      refreshToken: refresh_token || refreshToken,
+      expiresIn: expires_in,
+    };
+  }
+
+  private async readProfile(accessToken: string) {
     const profileResponse = await fetch(pinterestApiUrl('/user_account'), {
       method: 'GET',
       headers: {
-        Authorization: `Bearer ${access_token}`,
+        Authorization: `Bearer ${accessToken}`,
       },
     });
-    const { id, profile_image, username } = await this.readPinterestResponse(
-      profileResponse
-    );
+    const { id, profile_image, username, business_name } =
+      await this.readPinterestResponse(profileResponse);
     if (!id || !username) {
       throw new Error(
         'Pinterest profile response did not include an id or username'
@@ -230,27 +238,16 @@ export class PinterestProvider
     }
 
     return {
-      id: id,
-      name: username,
-      accessToken: access_token,
-      refreshToken: refresh_token || refreshToken,
-      expiresIn: expires_in,
+      id,
+      name: business_name?.trim() || username,
       picture: profile_image || '',
       username,
     };
   }
 
   async channelInformation(accessToken: string) {
-    const { profile_image, username } = await this.readPinterestResponse(
-      await fetch('https://api.pinterest.com/v5/user_account', {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      })
-    );
-
-    return { name: username, picture: profile_image || '', username };
+    const { name, picture, username } = await this.readProfile(accessToken);
+    return { name, picture, username };
   }
 
   async generateAuthUrl() {
@@ -302,29 +299,11 @@ export class PinterestProvider
 
     this.checkScopes(this.scopes, scope);
 
-    const profileResponse = await fetch(pinterestApiUrl('/user_account'), {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${access_token}`,
-      },
-    });
-    const { id, profile_image, username } = await this.readPinterestResponse(
-      profileResponse
-    );
-    if (!id || !username) {
-      throw new Error(
-        'Pinterest profile response did not include an id or username'
-      );
-    }
-
     return {
-      id: id,
-      name: username,
+      ...(await this.readProfile(access_token)),
       accessToken: access_token,
       refreshToken: refresh_token,
       expiresIn: expires_in,
-      picture: profile_image,
-      username,
     };
   }
 
@@ -868,10 +847,67 @@ export class PinterestProvider
         }
       }
 
+      result.push(
+        ...(await this.videoPinAnalytics(accessToken, postId, since, today))
+      );
+
       return result;
     } catch (err) {
       console.error('Error fetching Pinterest post analytics:', err);
       return [];
     }
+  }
+
+  // Video Pin metrics, in their own request so an image Pin (which has none)
+  // never costs the main metrics. Pinterest reports average watch time in
+  // milliseconds.
+  private async videoPinAnalytics(
+    accessToken: string,
+    postId: string,
+    since: string,
+    today: string
+  ): Promise<AnalyticsData[]> {
+    const metrics = await fetch(
+      pinterestApiUrl(
+        `/pins/${postId}/analytics?start_date=${since}&end_date=${today}&metric_types=VIDEO_START,VIDEO_10S_VIEW,QUARTILE_95_PERCENT_VIEW,VIDEO_AVG_WATCH_TIME`
+      ),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    )
+      .then((response) => response.json())
+      .then((body) => body?.all?.summary_metrics)
+      .catch(() => undefined);
+
+    if (typeof metrics?.VIDEO_START !== 'number') {
+      return [];
+    }
+
+    const labels: Record<string, string> = {
+      VIDEO_START: 'Video Starts',
+      VIDEO_10S_VIEW: '10s Views',
+      QUARTILE_95_PERCENT_VIEW: '95% Completions',
+      VIDEO_AVG_WATCH_TIME: 'Avg Watch Time (s)',
+    };
+    return Object.entries(labels)
+      .filter(([metric]) => typeof metrics[metric] === 'number')
+      .map(([metric, label]) => ({
+        label,
+        percentageChange: 0,
+        data: [
+          {
+            total: String(
+              metric === 'VIDEO_AVG_WATCH_TIME'
+                ? Math.round(metrics[metric] / 100) / 10
+                : metrics[metric]
+            ),
+            date: today,
+          },
+        ],
+      }));
   }
 }

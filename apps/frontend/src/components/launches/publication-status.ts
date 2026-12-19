@@ -9,6 +9,20 @@ type PublicationPost = {
   publishDate: Date | string;
 };
 
+// Mobile batches only support mutations through the scheduled-post API.
+// canEditSchedule comes from the server and includes ownership checks.
+export function canModifyCalendarPost(post: {
+  creationMethod?: string | null;
+  state: State;
+  canEditSchedule?: boolean;
+  intervalInDays?: number | null;
+}): boolean {
+  return (
+    post.creationMethod !== 'POST0' ||
+    (post.state === 'QUEUE' && post.canEditSchedule === true && !post.intervalInDays)
+  );
+}
+
 const publicationStatuses = {
   draft: {
     phase: 'draft',

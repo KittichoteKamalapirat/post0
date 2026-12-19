@@ -1,6 +1,7 @@
 'use client';
 
-import { FC, ReactNode, useCallback, useMemo, useState } from 'react';
+import { FC, useId, useCallback, useMemo, useState } from 'react';
+import { useIntegration } from '@post0/frontend/components/launches/helpers/use.integration';
 import useSWR from 'swr';
 import clsx from 'clsx';
 import { Button } from '@post0/react/form/button';
@@ -34,15 +35,28 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   swrKey: string;
   titleKey: string;
   titleDefault: string;
-  emptyStateMessages: EmptyStateMessage[];
+  emptyStateMessages?: EmptyStateMessage[];
+  EmptyState?: FC<{
+    alreadyConnected: boolean;
+    retry?: () => void;
+    checking: boolean;
+    failed: boolean;
+  }>;
   getSelectionValue: (item: TItem) => TSelection;
   transformSaveData: (selection: TSelection) => any;
-  renderItem: (item: TItem, isSelected: boolean) => ReactNode;
   isSelected: (item: TItem, selection: TSelection | null) => boolean;
+  details?: (item: TItem) => string;
   getItemId: (item: TItem) => string;
 }
 
-export function withContinueProvider<TItem, TSelection>(
+interface ChannelOption {
+  name: string;
+  picture?: string | { data?: { url?: string } };
+  username?: string;
+  subscriberCount?: string;
+}
+
+export function withContinueProvider<TItem extends ChannelOption, TSelection>(
   config: ContinueProviderConfig<TItem, TSelection>
 ): FC<ContinueProviderProps> {
   const {
@@ -50,36 +64,30 @@ export function withContinueProvider<TItem, TSelection>(
     swrKey,
     titleKey,
     titleDefault,
-    emptyStateMessages,
+    emptyStateMessages = [],
+    EmptyState,
     getSelectionValue,
     transformSaveData,
-    renderItem,
     isSelected,
     getItemId,
   } = config;
 
   return function ContinueProviderComponent(props: ContinueProviderProps) {
     const { onSave, existingId, initialData, isSaving } = props;
+    const { integration } = useIntegration();
     const call = useCustomProviderFunction();
     const t = useT();
+    const group = useId();
     const [selection, setSelection] = useState<TSelection | null>(null);
 
-    const loadData = useCallback(async () => {
-      // Skip fetch if initial data was provided
-      if (initialData) {
-        return initialData;
-      }
-      try {
-        return await call.get(endpoint);
-      } catch (e) {
-        // Handle error silently
-      }
-    }, [initialData]);
-
-    const { data, isLoading } = useSWR(
-      initialData ? null : swrKey,
-      loadData,
-      SWR_OPTIONS
+    const { data, isLoading, isValidating, mutate, error } = useSWR(
+      initialData ? null : [swrKey, integration?.id],
+      async () => {
+        const items = await call.get(endpoint);
+        if (!Array.isArray(items)) throw new Error('Invalid channel list');
+        return items as TItem[];
+      },
+      { ...SWR_OPTIONS, shouldRetryOnError: false }
     );
 
     const resolvedData = initialData || data;
@@ -105,9 +113,20 @@ export function withContinueProvider<TItem, TSelection>(
       );
     }, [resolvedData, existingId]);
 
-    if (!isLoading && !resolvedData?.length) {
+    if (!filteredData.length && EmptyState) {
       return (
-        <div className="text-center flex flex-col justify-center items-center text-[18px] leading-[26px] h-[300px]">
+        <EmptyState
+          alreadyConnected={!!resolvedData?.length}
+          retry={initialData ? undefined : () => void mutate().catch(() => {})}
+          checking={isValidating}
+          failed={!!error}
+        />
+      );
+    }
+
+    if (!isLoading && !filteredData.length) {
+      return (
+        <div className="text-center text-base leading-6 text-textColor">
           {emptyStateMessages.map((msg, index) => (
             <span key={msg.key}>
               {t(msg.key, msg.text)}
@@ -124,27 +143,112 @@ export function withContinueProvider<TItem, TSelection>(
     }
 
     return (
-      <div className="flex flex-col gap-[20px]">
-        <div>{t(titleKey, titleDefault)}</div>
-        <div className="grid grid-cols-3 justify-items-center select-none cursor-pointer gap-[10px]">
-          {filteredData.map((item) => (
-            <div
-              key={getItemId(item)}
-              className={clsx(
-                'flex flex-col w-full text-center gap-[10px] border border-input p-[10px] hover:bg-seventh rounded-[8px]',
-                isSelected(item, selection) && 'bg-seventh border-primary'
-              )}
-              onClick={handleSelect(item)}
-            >
-              {renderItem(item, isSelected(item, selection))}
-            </div>
-          ))}
+      <div className="flex min-w-0 flex-col gap-5 text-textColor">
+        <h1
+          id={group}
+          className="text-[22px] font-bold leading-tight tracking-tight"
+        >
+          {t(titleKey, titleDefault)}
+        </h1>
+        <div
+          role="radiogroup"
+          aria-labelledby={group}
+          className="flex max-h-[52dvh] flex-col gap-2 overflow-y-auto p-1"
+        >
+          {filteredData.map((item) => {
+            const details = config.details?.(item);
+            const selected = isSelected(item, selection);
+            const picture =
+              typeof item.picture === 'string'
+                ? item.picture
+                : item.picture?.data?.url;
+            return (
+              <label
+                key={getItemId(item)}
+                className={clsx(
+                  'flex w-full shrink-0 cursor-pointer items-center gap-3 rounded-2xl border p-3 focus-within:ring-2 focus-within:ring-textColor focus-within:ring-offset-2',
+                  selected
+                    ? 'border-textColor bg-input'
+                    : 'border-newBorder bg-newBgColorInner hover:bg-input'
+                )}
+              >
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name={group}
+                  value={getItemId(item)}
+                  checked={selected}
+                  disabled={isSaving}
+                  onChange={handleSelect(item)}
+                />
+                {picture ? (
+                  <img
+                    className="h-11 w-11 shrink-0 rounded-full object-cover"
+                    src={picture}
+                    alt=""
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-newBorder font-semibold"
+                  >
+                    {item.name.slice(0, 1)}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 text-start [overflow-wrap:anywhere]">
+                  <span className="block text-base font-semibold">
+                    {item.name}
+                  </span>
+                  {item.username && (
+                    <span className="block text-sm text-[var(--post0-muted)]">
+                      {item.username}
+                    </span>
+                  )}
+                  {details && (
+                    <span className="block text-sm text-[var(--post0-muted)]">
+                      {details}
+                    </span>
+                  )}
+                  {item.subscriberCount && (
+                    <span className="block text-sm text-[var(--post0-muted)]">
+                      {Number(item.subscriberCount).toLocaleString()}{' '}
+                      {t('subscribers', 'subscribers')}
+                    </span>
+                  )}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={clsx(
+                    'grid h-5 w-5 shrink-0 place-items-center rounded-full border',
+                    selected
+                      ? 'border-textColor bg-textColor'
+                      : 'border-newBorder'
+                  )}
+                >
+                  {selected && (
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                      <path
+                        d="m3 8 3 3 7-7"
+                        stroke="white"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  )}
+                </span>
+              </label>
+            );
+          })}
         </div>
-        <div>
-          <Button disabled={!selection || isSaving} loading={isSaving} onClick={handleSave}>
-            {t('save', 'Save')}
-          </Button>
-        </div>
+        <Button
+          className="min-h-12 w-full focus-visible:ring-2 focus-visible:ring-textColor focus-visible:ring-offset-2"
+          disabled={!selection || isSaving}
+          loading={isSaving}
+          onClick={handleSave}
+        >
+          {t('save', 'Save')}
+        </Button>
       </div>
     );
   };

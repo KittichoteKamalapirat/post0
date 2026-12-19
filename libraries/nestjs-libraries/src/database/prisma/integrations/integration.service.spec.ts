@@ -90,3 +90,15 @@ describe('IntegrationService Post0 platform policy', () => {
     expect(repository.createOrUpdateIntegration).not.toHaveBeenCalled();
   });
 });
+
+describe('channel order workspace switching', () => {
+  it('rejects stale user and workspace IDs before saving', () => {
+    const repository = { channelOrder: jest.fn() };
+    const service = createService(repository);
+    for (const [userId, organizationId] of [['old', 'org'], ['me', 'other']]) {
+      expect(() => service.channelOrder('org', 'me', { userId, organizationId, ids: ['a'] }))
+        .toThrow('Workspace changed');
+    }
+    expect(repository.channelOrder).not.toHaveBeenCalled();
+  });
+});

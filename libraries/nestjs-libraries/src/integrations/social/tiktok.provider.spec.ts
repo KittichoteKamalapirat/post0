@@ -1,6 +1,7 @@
 import {
   BadBody,
   NotEnoughScopes,
+  RefreshToken,
 } from '@post0/nestjs-libraries/integrations/social.abstract';
 import { TiktokProvider } from './tiktok.provider';
 
@@ -103,7 +104,7 @@ describe('TiktokProvider creator info', () => {
     ).resolves.toEqual({ can_post: false, privacy_level_options: [] });
   });
 
-  it('rejects a non-ok TikTok response', async () => {
+  it('asks for a token refresh when TikTok says the token is invalid', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -111,6 +112,26 @@ describe('TiktokProvider creator info', () => {
           error: {
             code: 'access_token_invalid',
             message: 'The access token is invalid.',
+            log_id: 'log-id',
+          },
+        }),
+        { status: 200 }
+      )
+    );
+
+    await expect(
+      new TiktokProvider().creatorInfo('access-token')
+    ).rejects.toBeInstanceOf(RefreshToken);
+  });
+
+  it('rejects a non-ok TikTok response', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {},
+          error: {
+            code: 'scope_not_authorized',
+            message: 'The user did not authorize the scope.',
             log_id: 'log-id',
           },
         }),
@@ -250,6 +271,25 @@ describe('TiktokProvider publish-time creator check', () => {
       message:
         'TikTok says this account cannot publish another post right now. Please try again later.',
     });
+  });
+
+  it.each(['comment', 'duet', 'stitch'])('stops when %s permissions changed', async interaction => {
+    const fetch = mockCreatorInfo({
+      data: { privacy_level_options: ['SELF_ONLY'], [interaction + '_disabled']: true },
+      error: { code: 'ok' },
+    });
+    const post = directPost('SELF_ONLY');
+    post.settings[interaction] = true;
+    await expect(new TiktokProvider().postPending('id', 'token', [post], {} as any))
+      .rejects.toBeInstanceOf(BadBody);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not initiate an upload when fresh creator permissions are unavailable', async () => {
+    const fetch = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Offline'));
+    await expect(new TiktokProvider().postPending('id', 'token', [directPost('SELF_ONLY')], {} as any))
+      .rejects.toThrow('Offline');
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('stops a scheduled post whose audience is no longer offered', async () => {

@@ -1,5 +1,13 @@
 import {
+  containsVideo,
+  POST0_CAPTION_LIMITS,
+  requirePost0Platform,
+} from '@post0/nestjs-libraries/integrations/post0-platform.policy';
+import { calendarMedia } from '../post0/shared-draft';
+import {
   BadRequestException,
+  ConflictException,
+  ServiceUnavailableException,
   Injectable,
   NotFoundException,
   ValidationPipe,
@@ -14,6 +22,7 @@ import {
   Media,
   From,
   CreationMethod,
+  Prisma,
   State,
 } from '@prisma/client';
 import { GetPostsDto } from '@post0/nestjs-libraries/dtos/posts/get.posts.dto';
@@ -63,7 +72,10 @@ import { materializeThreadsClosingReply } from './threads-closing-reply';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
-import { postContentPlainText } from '@post0/helpers/utils/sanitize.post.content';
+import {
+  postContentPlainText,
+  sanitizePostContent,
+} from '@post0/helpers/utils/sanitize.post.content';
 import { CreatePublicCommentDto } from '@post0/nestjs-libraries/dtos/comments/add.comment.dto';
 import { countLength } from '@post0/helpers/utils/count.length';
 
@@ -605,23 +617,52 @@ export class PostsService {
     return this._postRepository.getPosts(orgId, query);
   }
 
-  async getPostsMinified(orgId: string, query: GetPostsDto) {
+  private async calendarRows<
+    T extends Pick<
+      Post,
+      'id' | 'state' | 'image' | 'publishDate' | 'intervalInDays'
+    >
+  >(orgId: string, userId: string, posts: T[]) {
+    const candidates = posts.filter(
+      (post) =>
+        post.state === 'QUEUE' &&
+        !post.intervalInDays &&
+        post.publishDate > new Date()
+    );
+    const editable = await this._postRepository.editableScheduleIds(
+      orgId,
+      userId,
+      candidates.map((post) => post.id)
+    );
+    return posts.map(({ image, ...post }) => ({
+      ...projectPostFailure(post),
+      image,
+      ...calendarMedia(image),
+      canEditSchedule: editable.has(post.id),
+    }));
+  }
+
+  async getPostsMinified(orgId: string, query: GetPostsDto, userId = '') {
+    const posts = await this._postRepository.getPosts(orgId, query, true, true);
     return minifyPosts({
-      posts: (
-        await this._postRepository.getPosts(orgId, query, true, true)
-      ).map(
-        projectPostFailure
-      ),
+      posts: await this.calendarRows(orgId, userId, posts),
     });
   }
 
-  async getPostsList(orgId: string, query: GetPostsListDto) {
-    return minifyPostsList(
-      await this._postRepository.getPostsList(orgId, query)
-    );
+  async getPostsList(orgId: string, query: GetPostsListDto, userId: string) {
+    const result = await this._postRepository.getPostsList(orgId, query);
+    return minifyPostsList({
+      ...result,
+      posts: await this.calendarRows(orgId, userId, result.posts),
+    });
   }
 
-  async updateMedia(id: string, imagesList: any[], convertToJPEG = false) {
+  async updateMedia(
+    id: string,
+    imagesList: any[],
+    convertToJPEG = false,
+    persist = true
+  ) {
     try {
       let imageUpdateNeeded = false;
       const getImageList = await Promise.all(
@@ -722,7 +763,7 @@ export class PostsService {
           })
       );
 
-      if (imageUpdateNeeded) {
+      if (persist && imageUpdateNeeded) {
         await this._postRepository.updateImages(
           id,
           JSON.stringify(getImageList)
@@ -731,9 +772,7 @@ export class PostsService {
 
       return getImageList;
     } catch (err: any) {
-      return (imagesList || []).filter((m) =>
-        this.isAllowedMediaPath(m?.path)
-      );
+      return (imagesList || []).filter((m) => this.isAllowedMediaPath(m?.path));
     }
   }
 
@@ -863,7 +902,8 @@ export class PostsService {
           image: await this.updateMedia(
             post.id,
             JSON.parse(post.image || '[]'),
-            convertToJPEG
+            convertToJPEG,
+            false
           ),
         }))
       ),
@@ -1011,6 +1051,144 @@ export class PostsService {
       });
   }
 
+  async getScheduledPost(orgId: string, userId: string, id: string) {
+    const post = await this._postRepository.getScheduledPost(orgId, userId, id);
+    if (!post) throw new NotFoundException('This post is no longer scheduled.');
+    return {
+      id,
+      integrationId: post.integrationId,
+      content: post.content,
+      publishTime: post.publishDate.getTime(),
+      version: post.updatedAt.toISOString(),
+    };
+  }
+
+  async stopScheduledWorkflow(id: string) {
+    // The workflow also re-reads the undeleted destination before dispatch.
+    try {
+      const handle = await this._temporalService.client.getWorkflowHandle(
+        `post_${id}`
+      );
+      await handle?.terminate();
+    } catch (error) {
+      Sentry.captureException(error);
+    }
+  }
+
+  async changeScheduledPost(
+    orgId: string,
+    userId: string,
+    id: string,
+    body: unknown
+  ) {
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      !('version' in body) ||
+      !('action' in body)
+    ) {
+      throw new BadRequestException(
+        'A schedule action and version are required.'
+      );
+    }
+    const post = await this._postRepository.getScheduledPost(orgId, userId, id);
+    if (!post || body.version !== post.updatedAt.toISOString()) {
+      throw new ConflictException('Reload the post before editing.');
+    }
+
+    if (body.action === 'cancel') {
+      const result = await this._postRepository.updateScheduledPost(
+        orgId,
+        userId,
+        id,
+        post.updatedAt,
+        { deletedAt: new Date() }
+      );
+      if (!result.count) throw new ConflictException('The post changed.');
+      await this.stopScheduledWorkflow(id);
+      return { id, action: 'cancel' };
+    }
+
+    if (
+      body.action !== 'save' ||
+      !('content' in body) ||
+      typeof body.content !== 'string' ||
+      !('publishTime' in body) ||
+      typeof body.publishTime !== 'number' ||
+      !Number.isSafeInteger(body.publishTime) ||
+      body.publishTime > 8.64e15
+    ) {
+      throw new BadRequestException(
+        'A caption and scheduled time are required.'
+      );
+    }
+    const provider = post.integration.providerIdentifier;
+    const maximum = POST0_CAPTION_LIMITS[requirePost0Platform(provider)];
+    const content =
+      body.content === post.content
+        ? post.content
+        : sanitizePostContent(body.content);
+    const caption = stripHtmlValidation('normal', content, true);
+    if (!caption.trim() || countLength(provider, caption) > maximum) {
+      throw new BadRequestException('Invalid caption length.');
+    }
+    if (body.publishTime <= Date.now() + 60_000) {
+      throw new BadRequestException(
+        'Choose a time more than one minute ahead.'
+      );
+    }
+    const publishDate = new Date(body.publishTime);
+    const dates =
+      containsVideo(post.image) &&
+      body.publishTime !== post.publishDate.getTime()
+        ? [publishDate]
+        : [];
+    const updatedAt = new Date(
+      Math.max(Date.now(), post.updatedAt.getTime() + 1)
+    );
+    const result = await this.saveWithQuota(
+      orgId,
+      dates,
+      this.ownBatchIds(post),
+      (tx) =>
+        this._postRepository.updateScheduledPost(
+          orgId,
+          userId,
+          id,
+          post.updatedAt,
+          { content, publishDate, updatedAt },
+          60_000,
+          tx
+        )
+    );
+    if (!result.count) throw new ConflictException('The post changed.');
+    if (body.publishTime !== post.publishDate.getTime()) {
+      try {
+        await this.replacePostWorkflow(
+          provider,
+          id,
+          orgId,
+          this.workflowFor(post.creationMethod)
+        );
+      } catch (error) {
+        await this._postRepository.updateScheduledPost(
+          orgId,
+          userId,
+          id,
+          updatedAt,
+          {
+            content: post.content,
+            publishDate: post.publishDate,
+          }
+        );
+        throw new ServiceUnavailableException(
+          'Reload the schedule and try again.'
+        );
+      }
+    }
+    return { id, action: 'save' };
+  }
+
   async deletePost(orgId: string, group: string) {
     const post = await this._postRepository.deletePost(orgId, group);
 
@@ -1052,12 +1230,22 @@ export class PostsService {
     return this._postRepository.getPostByForWebhookId(id, integrationId);
   }
 
+  // Use the existing guarded workflow for every Post0 publishing surface,
+  // including web/API retries and recovered schedules. Keep upstream behavior
+  // when Post0 is disabled and for automated posts outside the quota.
+  workflowFor(method: CreationMethod) {
+    return method === 'POST0' ||
+      (method !== 'AUTOPOST' && this._post0Access.enabled())
+      ? 'post0WorkflowV112'
+      : 'postWorkflowV112';
+  }
+
   async startWorkflow(
     taskQueue: string,
     postId: string,
     orgId: string,
     state: State,
-    workflowName = 'postWorkflowV112'
+    workflowName?: string
   ) {
     try {
       const workflows = this._temporalService.client
@@ -1086,31 +1274,43 @@ export class PostsService {
     }
 
     try {
-      await this._temporalService.client
-        .getRawClient()
-        ?.workflow.start(workflowName, {
-          workflowId: `post_${postId}`,
-          taskQueue: 'main',
-          workflowIdConflictPolicy: 'TERMINATE_EXISTING',
-          args: [
-            {
-              taskQueue: taskQueue,
-              postId: postId,
-              organizationId: orgId,
-            },
-          ],
-          typedSearchAttributes: new TypedSearchAttributes([
-            {
-              key: postIdSearchParam,
-              value: postId,
-            },
-            {
-              key: organizationId,
-              value: orgId,
-            },
-          ]),
-        });
+      await this.replacePostWorkflow(
+        taskQueue, postId, orgId, workflowName ?? this.workflowFor('UNKNOWN')
+      );
     } catch (err) {}
+  }
+
+  private async replacePostWorkflow(
+    taskQueue: string,
+    postId: string,
+    orgId: string,
+    workflowName: string
+  ) {
+    const client = this._temporalService.client.getRawClient();
+    if (!client)
+      throw new ServiceUnavailableException('Scheduling unavailable.');
+    await client.workflow.start(workflowName, {
+      workflowId: `post_${postId}`,
+      taskQueue: 'main',
+      workflowIdConflictPolicy: 'TERMINATE_EXISTING',
+      args: [
+        {
+          taskQueue: taskQueue,
+          postId: postId,
+          organizationId: orgId,
+        },
+      ],
+      typedSearchAttributes: new TypedSearchAttributes([
+        {
+          key: postIdSearchParam,
+          value: postId,
+        },
+        {
+          key: organizationId,
+          value: orgId,
+        },
+      ]),
+    });
   }
 
   /**
@@ -1282,28 +1482,30 @@ export class PostsService {
         );
       }
     }
-    if (
+    const now = new Date();
+    const dates =
       creationMethod !== 'AUTOPOST' &&
       creationMethod !== 'POST0' &&
       body.type !== 'draft' &&
       this._post0Access.enabled()
-    ) {
-      const now = new Date();
-      await this.requireVideoQuota(
-        orgId,
-        body.posts.map((post) =>
-          body.type === 'now' ? now : dayjs(post.date || body.date).toDate()
-        ),
-        await this._postRepository.getBatchIds(
+        ? body.posts
+            .filter((post) =>
+              post.value.some((item) => containsVideo(item.image))
+            )
+            .map((post) =>
+              body.type === 'now' ? now : dayjs(post.date || body.date).toDate()
+            )
+        : [];
+    const exclude = dates.length
+      ? await this._postRepository.getBatchIds(
           orgId,
           body.posts
-            .flatMap((post) => (post.value || []).map((p) => p.id))
+            .flatMap((post) => post.value.map((p) => p.id))
             .filter(Boolean),
           body.posts.map((post) => post.group).filter(Boolean)
-        ),
-        userId
-      );
-    }
+        )
+      : [];
+    const prepared: CreatePostDto['posts'] = [];
     const postList = [];
     const batchId = uuidv4();
     for (const incomingPost of body.posts) {
@@ -1338,20 +1540,39 @@ export class PostsService {
         content: removeLinks ? stripLinks(updateContent[i]) : updateContent[i],
       }));
 
-      const { posts } = await this._postRepository.createOrUpdatePost(
-        body.type,
-        orgId,
-        body.type === 'now'
-          ? dayjs().format('YYYY-MM-DDTHH:mm:00')
-          : post.date || body.date,
-        post,
-        body.tags,
-        creationMethod,
-        body.inter,
-        keepGroup,
-        batchId
-      );
+      prepared.push(post);
+    }
 
+    // Commit the entire edit before starting any workflows, including a version
+    // check per destination so a stale second row cannot overwrite a newer draft.
+    const saved = await this.saveWithQuota(
+      orgId,
+      dates,
+      exclude,
+      async (tx) => {
+        const result = [];
+        for (const post of prepared) {
+          const { posts } = await this._postRepository.createOrUpdatePost(
+            body.type,
+            orgId,
+            body.type === 'now'
+              ? dayjs(now).format('YYYY-MM-DDTHH:mm:00')
+              : post.date || body.date,
+            post,
+            body.tags,
+            creationMethod,
+            body.inter,
+            keepGroup,
+            batchId,
+            tx
+          );
+          result.push({ posts, post });
+        }
+        return result;
+      }
+    );
+
+    for (const { post, posts } of saved) {
       if (!posts?.length) {
         return [] as any[];
       }
@@ -1366,7 +1587,8 @@ export class PostsService {
           post.settings.__type,
           posts[0].id,
           orgId,
-          posts[0].state
+          posts[0].state,
+          body.type === 'draft' ? undefined : this.workflowFor(creationMethod)
         ).catch((err) => {});
       }
 
@@ -1545,17 +1767,20 @@ export class PostsService {
     if (!getPostById) {
       throw new BadRequestException('Post not found');
     }
-    if (status === 'schedule' && getPostById.creationMethod !== 'AUTOPOST') {
-      await this.requireVideoQuota(
-        orgId,
-        [getPostById.publishDate],
-        this.ownBatchIds(getPostById),
-        userId
-      );
-    }
-
+    const dates =
+      status === 'schedule' &&
+      getPostById.creationMethod !== 'AUTOPOST' &&
+      containsVideo(getPostById.image)
+        ? [getPostById.publishDate]
+        : [];
     const state: State = status === 'draft' ? 'DRAFT' : 'QUEUE';
-    await this._postRepository.changeState(id, state);
+    await this.saveWithQuota(
+      orgId,
+      dates,
+      this.ownBatchIds(getPostById),
+      (tx) =>
+        this._postRepository.changeState(id, state, undefined, undefined, tx)
+    );
 
     try {
       await this.startWorkflow(
@@ -1563,9 +1788,7 @@ export class PostsService {
         getPostById.id,
         orgId,
         state,
-        getPostById.creationMethod === 'POST0'
-          ? 'post0WorkflowV112'
-          : 'postWorkflowV112'
+        this.workflowFor(getPostById.creationMethod)
       );
     } catch (err) {}
 
@@ -1582,17 +1805,12 @@ export class PostsService {
   ) {
     const getPostById = await this._postRepository.getPostById(id, orgId);
     if (!getPostById) throw new BadRequestException('Post not found');
-    if (
+    const dates =
       getPostById.state !== 'DRAFT' &&
+      containsVideo(getPostById.image) &&
       getPostById.creationMethod !== 'AUTOPOST'
-    ) {
-      await this.requireVideoQuota(
-        orgId,
-        [dayjs(date).toDate()],
-        this.ownBatchIds(getPostById),
-        userId
-      );
-    }
+        ? [dayjs(date).toDate()]
+        : [];
 
     if (action === 'schedule' && !republish) {
       this.guardAgainstRepublish(getPostById, 'changeDate');
@@ -1600,12 +1818,19 @@ export class PostsService {
 
     // schedule: Set status to QUEUE and change date (reschedule the post)
     // update: Just change the date without changing the status
-    const newDate = await this._postRepository.changeDate(
+    const newDate = await this.saveWithQuota(
       orgId,
-      id,
-      date,
-      getPostById.state === 'DRAFT',
-      action
+      dates,
+      this.ownBatchIds(getPostById),
+      (tx) =>
+        this._postRepository.changeDate(
+          orgId,
+          id,
+          date,
+          getPostById.state === 'DRAFT',
+          action,
+          tx
+        )
     );
 
     if (action === 'schedule') {
@@ -1615,9 +1840,7 @@ export class PostsService {
           getPostById.id,
           orgId,
           getPostById.state === 'DRAFT' ? 'DRAFT' : 'QUEUE',
-          getPostById.creationMethod === 'POST0'
-            ? 'post0WorkflowV112'
-            : 'postWorkflowV112'
+          this.workflowFor(getPostById.creationMethod)
         );
       } catch (err) {}
     }
@@ -1625,24 +1848,37 @@ export class PostsService {
     return newDate;
   }
 
-  // Past the free quota, the Post0 payer (or the acting user) needs Pro.
-  private async requireVideoQuota(
+  private async saveWithQuota<T>(
     orgId: string,
     dates: Date[],
     excludeBatchIds: string[],
-    userId?: string
+    write: (tx: Prisma.TransactionClient) => Promise<T>
   ) {
+    const months = uniqBy(dates, (date) => dayjs.utc(date).format('YYYY-MM'));
+    if (!months.length || !this._post0Access.enabled()) {
+      return this._postRepository.saveTogether(write);
+    }
+    // Keep network calls outside the serializable transaction.
     if (
-      !this._post0Access.enabled() ||
-      (await this._post0Access.withinFreeQuota(orgId, dates, excludeBatchIds))
+      !(await this._post0Access.withinFreeQuota(orgId, months, excludeBatchIds))
     ) {
-      return;
+      if (!(await this._post0Access.hasActivePro(orgId))) {
+        throw new HttpException('Post0 Pro is required.', 402);
+      }
+      return this._postRepository.saveTogether(write);
     }
-    const payer =
-      (await this._post0Batches.getAccount(orgId))?.payerUserId || userId;
-    if (!payer || !(await this._post0Access.hasActivePro(payer))) {
-      throw new HttpException('Post0 Pro is required.', 402);
-    }
+    return this._postRepository.saveTogether(async (tx) => {
+      const saved = await write(tx);
+      for (const month of months) {
+        const used = await this._post0Batches.countVideos(orgId, month, [], tx);
+        if (used > this._post0Access.freeVideosPerMonth()) {
+          throw new ConflictException(
+            'Monthly video usage changed. Refresh and try again.'
+          );
+        }
+      }
+      return saved;
+    });
   }
 
   private ownBatchIds(post: {

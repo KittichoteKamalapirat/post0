@@ -9,76 +9,79 @@ import {
 } from '@post0/frontend/components/launches/calendar.context';
 import { NewPost } from '@post0/frontend/components/launches/new.post';
 import { BulkVideos } from '@post0/frontend/components/launches/bulk.videos';
-import { useAddProvider } from '@post0/frontend/components/launches/add.provider.component';
-import {
-  ListRow,
-  SectionLabel,
-} from '@post0/frontend/components/design/primitives';
-import { newDayjs } from '@post0/frontend/components/layout/set.timezone';
+import { SectionLabel } from '@post0/frontend/components/design/primitives';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { GeneratorComponent } from '@post0/frontend/components/launches/generator/generator';
 
-const Glyph: FC<{ d: string }> = ({ d }) => (
-  <svg viewBox="0 0 16 16" fill="none">
-    <path
-      d={d}
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
+const FilterButton: FC<{
+  label: string;
+  count?: number;
+  active: boolean;
+  onClick: () => void;
+}> = ({ label, count, active, onClick }) => (
+  <button
+    type="button"
+    aria-pressed={active}
+    onClick={onClick}
+    className="flex shrink-0 items-center gap-[6px] h-[38px] border-b-2 border-transparent text-[14px] text-post0-muted hover:text-post0-ink aria-pressed:border-post0-ink aria-pressed:text-post0-ink aria-pressed:font-[600] focus-visible:ring-2 focus-visible:ring-post0-ink"
+  >
+    {label}
+    {count !== undefined && (
+      <span className="text-[12px] tabular-nums">{count}</span>
+    )}
+  </button>
 );
 
-const glyphs = {
-  week: 'M2.5 6h11M5 1.5v2.5M11 1.5v2.5M3.5 3h9a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z',
-  scheduled: 'M8 4.5V8l2.5 1.5M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0Z',
-  draft:
-    'M9.5 1.5H4.5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-9l-3-3Zm0 0v3h3',
-  published: 'M3 8.5l3 3 7-7',
-  add: 'M8 3v10M3 8h10',
-};
-
 const SmartList: FC<{
-  state: Exclude<ListStateFilter, 'all'>;
+  state: Exclude<ListStateFilter, 'all' | 'this-week'>;
   label: string;
 }> = ({ state, label }) => {
   const calendar = useCalendar();
   const { data } = usePostsListHead(state, calendar.customer);
   return (
-    <ListRow
-      icon={<Glyph d={glyphs[state]} />}
+    <FilterButton
       label={label}
       count={data?.total}
-      active={calendar.display === 'list' && calendar.listState === state}
-      onClick={() => {
-        calendar.setFilters({
-          startDate: calendar.startDate,
-          endDate: calendar.endDate,
-          display: 'list',
-          customer: calendar.customer,
-        });
-        calendar.setListState(state);
-      }}
+      active={calendar.listState === state}
+      onClick={() => calendar.setListState(state)}
     />
   );
 };
 
-// The calendar's part of the sidebar: new post, the lists and the channels
+export const CalendarLists: FC = () => {
+  const calendar = useCalendar();
+  const t = useT();
+  return (
+    <div className="flex gap-[24px] overflow-x-auto border-b border-post0-hair mobile:hidden">
+      <FilterButton
+        label={t('all_posts', 'All posts')}
+        active={calendar.listState === 'all'}
+        onClick={() => calendar.setListState('all')}
+      />
+      <FilterButton
+        label={t('this_week', 'This week')}
+        active={calendar.listState === 'this-week'}
+        onClick={() => calendar.setListState('this-week')}
+      />
+      <SmartList state="scheduled" label={t('upcoming', 'Upcoming')} />
+      <SmartList state="draft" label={t('drafts', 'Drafts')} />
+      <SmartList state="published" label={t('published', 'Published')} />
+    </div>
+  );
+};
 export const CalendarNav: FC<{
-  update: () => void;
   children: ReactNode;
-}> = ({ update, children }) => {
+}> = ({ children }) => {
   const t = useT();
   const user = useUser();
   const { billingEnabled } = useVariables();
   const calendar = useCalendar();
-  const addChannel = useAddProvider(update);
-  const invite = useAddProvider(update, true);
   const [target, setTarget] = useState<HTMLElement | null>(null);
+  const [compose, setCompose] = useState<HTMLElement | null>(null);
   useEffect(() => {
+    setCompose(document.getElementById('app-shell-compose'));
     setTarget(document.getElementById('app-shell-nav'));
   }, []);
 
@@ -86,73 +89,36 @@ export const CalendarNav: FC<{
     return null;
   }
 
-  const weekStart = newDayjs().startOf('isoWeek');
-  const thisWeek =
-    calendar.display === 'week' &&
-    calendar.startDate === weekStart.format('YYYY-MM-DD');
-  // what the week holds before the search and channel filters
-  const weekCount = Object.values(calendar.channelCounts).reduce(
-    (sum, count) => sum + count,
-    0
-  );
-
-  return createPortal(
+  return (
     <>
-      {!!calendar.integrations.length && (
-        <div className="pb-[14px] flex gap-[8px] shrink-0">
-          <NewPost />
-          <BulkVideos />
-          {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
-        </div>
+      {compose &&
+        createPortal(
+          calendar.integrations.length > 0 && (
+            <div className="pb-[14px] flex gap-[8px]">
+              <NewPost />
+              <BulkVideos />
+              {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
+            </div>
+          ),
+          compose
+        )}
+      {calendar.integrations.length > 0 && createPortal(
+        <>
+          <div className="flex items-center justify-between px-[10px] pt-[18px] pb-[6px] shrink-0">
+            <SectionLabel>{t('filter_by_channel', 'Filter by channel')}</SectionLabel>
+            {calendar.selectedChannels && (
+              <button type="button" className="text-[13px] hover:underline"
+                onClick={() => calendar.setSelectedChannels(null)}>
+                {t('clear', 'Clear')}
+              </button>
+            )}
+          </div>
+          <div className="min-h-0 overflow-y-auto pb-[10px] [scrollbar-width:thin]">
+            {children}
+          </div>
+        </>,
+        target
       )}
-      <ListRow
-        icon={<Glyph d={glyphs.week} />}
-        label={t('this_week', 'This week')}
-        count={thisWeek && !calendar.loading ? weekCount : undefined}
-        active={thisWeek}
-        onClick={() =>
-          calendar.setFilters({
-            startDate: weekStart.format('YYYY-MM-DD'),
-            endDate: weekStart.endOf('isoWeek').format('YYYY-MM-DD'),
-            display: 'week',
-            customer: calendar.customer,
-          })
-        }
-      />
-      <SmartList state="scheduled" label={t('upcoming', 'Upcoming')} />
-      <SmartList state="draft" label={t('drafts', 'Drafts')} />
-      <SmartList state="published" label={t('published', 'Published')} />
-      <div className="flex items-center gap-[4px] ps-[10px] pe-[4px] pt-[18px] pb-[6px] shrink-0">
-        <SectionLabel className="flex-1">
-          {t('channels', 'Channels')}
-        </SectionLabel>
-        <button
-          type="button"
-          onClick={invite}
-          data-tooltip-id="tooltip"
-          data-tooltip-content={t(
-            'invite_link',
-            'Send Invite Link to a customer to add channel'
-          )}
-          aria-label={t(
-            'invite_link',
-            'Send Invite Link to a customer to add channel'
-          )}
-          className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-post0-muted hover:text-post0-ink hover:bg-post0-hover [&_svg]:w-[13px] [&_svg]:h-[13px]"
-        >
-          <Glyph d="M6.7 9.3a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8M9.3 6.7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8" />
-        </button>
-      </div>
-      {/* only the channels scroll: the lists above and Workspace below stay in place */}
-      <div className="flex flex-col gap-[2px] flex-1 min-h-[132px] overflow-y-auto [scrollbar-width:thin]">
-        {children}
-      </div>
-      <ListRow
-        icon={<Glyph d={glyphs.add} />}
-        label={t('add_channel', 'Add Channel')}
-        onClick={addChannel}
-      />
-    </>,
-    target
+    </>
   );
 };

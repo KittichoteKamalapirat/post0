@@ -17,19 +17,19 @@ export const POST0_SITE = {
   email: CUSTOMER_CONTACT_EMAIL,
   operator: CUSTOMER_LEGAL_NAME,
   operatorLocation: CUSTOMER_LEGAL_LOCATION,
-  tagline: 'Post one video to TikTok, Reels and Shorts, now or later.',
+  tagline: 'Publish across your social channels, now or later.',
   description:
-    'Post0 helps solo creators publish one short video to TikTok, Instagram Reels and YouTube Shorts from one place. Post now or schedule, and see every result.',
+    'Post0 helps creators upload videos and photos, choose social accounts, and publish now or schedule for later. Check the result for each channel in one place.',
   // Set to the public App Store URL once the iPhone app is live. While null,
   // pages show no App Store badge and never claim the app can be downloaded.
-  appStoreUrl: null as string | null,
+  appStoreUrl: 'https://apps.apple.com/us/app/post0/id6827444886' as string | null,
   // The founder note on the home page.
   founder: {
     name: 'Shane',
     photo: '/post0/shane.webp',
   },
   // Update when any fact on the pricing or FAQ page changes.
-  factsCheckedOn: '2026-12-10',
+  factsCheckedOn: '2026-12-14',
 } as const;
 
 export const POST0_CORE_PLATFORMS = [
@@ -43,7 +43,13 @@ export const POST0_EXTRA_PLATFORMS = [
   'Threads',
   'LinkedIn',
   'X',
+  'Pinterest',
 ] as const;
+
+export const POST0_PLATFORM_SUMMARY = [
+  ...POST0_CORE_PLATFORMS,
+  ...POST0_EXTRA_PLATFORMS,
+].join(', ');
 
 export const POST0_LIMITS = {
   destinationsPerBatch: 10,
@@ -68,18 +74,18 @@ export const POST0_PRO_PLANS: Post0Plan[] = [
   {
     id: 'monthly',
     label: 'Monthly',
-    price: '$19.99',
-    priceValue: 19.99,
+    price: '$14.99',
+    priceValue: 14.99,
     period: 'month',
     note: 'For creators who post every week.',
   },
   {
     id: 'yearly',
     label: 'Yearly',
-    price: '$149.99',
-    priceValue: 149.99,
+    price: '$99.99',
+    priceValue: 99.99,
     period: 'year',
-    note: 'About $12.50 a month, 37% less than paying monthly.',
+    note: 'About $8.33 a month, 44% less than paying monthly.',
   },
 ];
 
@@ -89,13 +95,12 @@ export type Post0Faq = { question: string; answer: string };
 export const joinWithAnd = (items: readonly string[]) =>
   items.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-const core = joinWithAnd(POST0_CORE_PLATFORMS);
-const extra = joinWithAnd(POST0_EXTRA_PLATFORMS);
+const sharedPlatforms = joinWithAnd([...POST0_CORE_PLATFORMS, ...POST0_EXTRA_PLATFORMS]);
 
 export const POST0_FAQ: Post0Faq[] = [
   {
     question: 'What is Post0?',
-    answer: `Post0 is a publishing app for solo creators. You pick one short video, review the settings each platform needs, and Post0 posts it to ${core} at once, now or at a time you choose.`,
+    answer: `Post0 helps you publish photos and videos to your social accounts. Choose the accounts, review each post and publish now or pick a time.`,
   },
   {
     question: 'Can I post one video to TikTok, Instagram and YouTube at the same time?',
@@ -103,7 +108,17 @@ export const POST0_FAQ: Post0Faq[] = [
   },
   {
     question: 'Which platforms does Post0 support?',
-    answer: `Post0 focuses on ${core}. You can also publish the same video to ${extra}.`,
+    answer: `On the web and iPhone, you can publish to ${sharedPlatforms}. Choose a board when publishing image or video Pins.`,
+  },
+  {
+    question: 'How does Post0 use Google and YouTube APIs?',
+    answer:
+      'When you connect YouTube, Post0 uses Google APIs to identify your channel, upload videos and thumbnails you select, and show your video statistics and channel analytics. You choose what to publish and when. Signing in with Google alone does not give Post0 access to your YouTube channel.',
+  },
+  {
+    question: 'Does Post0 generate AI videos?',
+    answer:
+      'No. You can ask an AI assistant to schedule or publish media you provide. Post0 does not use Google APIs to create or distribute AI-generated non-consensual intimate imagery (NCII).',
   },
   {
     question: 'Can I connect several accounts on the same platform?',
@@ -151,6 +166,7 @@ export const POST0_PUBLIC_PAGES = [
   { path: '/guides', label: 'Guides' },
   { path: '/compare', label: 'Comparisons' },
   { path: '/cross-post', label: 'Cross-posting guides' },
+  { path: '/schedule', label: 'Schedulers by platform' },
   { path: '/blog', label: 'Blog' },
   { path: '/tools', label: 'Free tools' },
   { path: '/privacy', label: 'Privacy' },

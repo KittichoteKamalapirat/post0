@@ -1,3 +1,4 @@
+import { SharedDraftService } from '@post0/nestjs-libraries/database/prisma/post0/shared-draft.service';
 import {
   Body,
   Controller,
@@ -43,8 +44,28 @@ export class PostsController {
   constructor(
     private _postsService: PostsService,
     private _agentGraphService: AgentGraphService,
-    private _shortLinkService: ShortLinkService
+    private _shortLinkService: ShortLinkService,
+    private readonly drafts: SharedDraftService
   ) {}
+
+  @Get('/drafts')
+  listDrafts(@GetOrgFromRequest() org: Organization) {
+    return this.drafts.list(org.id);
+  }
+
+  @Put('/drafts')
+  saveDraft(@GetOrgFromRequest() org: Organization, @Body() body: unknown) {
+    return this.drafts.save(org.id, body);
+  }
+
+  @Delete('/drafts/:id')
+  deleteDraft(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Query('version') version: string
+  ) {
+    return this.drafts.delete(org.id, id, version);
+  }
 
   @Get('/:id/statistics')
   async getStatistics(
@@ -60,6 +81,25 @@ export class PostsController {
     @Param('id') id: string
   ) {
     return this._postsService.getPostPublication(org.id, id);
+  }
+
+  @Get('/:id/scheduled')
+  getScheduledPost(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string
+  ) {
+    return this._postsService.getScheduledPost(org.id, user.id, id);
+  }
+
+  @Put('/:id/scheduled')
+  changeScheduledPost(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string,
+    @Body() body: unknown
+  ) {
+    return this._postsService.changeScheduledPost(org.id, user.id, id, body);
   }
 
   @Get('/:id/missing')
@@ -144,9 +184,10 @@ export class PostsController {
   @Get('/')
   async getPosts(
     @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
     @Query() query: GetPostsDto
   ) {
-    return this._postsService.getPostsMinified(org.id, query);
+    return this._postsService.getPostsMinified(org.id, query, user.id);
   }
 
   @Get('/find-slot')
@@ -165,9 +206,10 @@ export class PostsController {
   @Get('/list')
   async getPostsList(
     @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
     @Query() query: GetPostsListDto
   ) {
-    return this._postsService.getPostsList(org.id, query);
+    return this._postsService.getPostsList(org.id, query, user.id);
   }
 
   @Get('/old')

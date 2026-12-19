@@ -1,6 +1,7 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  LinkInformation,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -17,6 +18,7 @@ import {
   ValidityMedia,
   rangeReadFailure,
 } from '@post0/nestjs-libraries/integrations/social.abstract';
+import { tiktokDirectPostError } from './tiktok-direct-post';
 import { TikTokDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
 import { timer } from '@post0/helpers/utils/timer';
 import { setHeartbeatDetails } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
@@ -27,6 +29,63 @@ import { Integration } from '@prisma/client';
 import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
 import type { PublicPostFailureCode } from '@post0/nestjs-libraries/integrations/public.post.failure';
 import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
+import {
+  asText,
+  coverOn,
+  followRedirects,
+  isPlainWebUrl,
+  linkLookupSignal,
+  readPublicJson,
+} from '@post0/nestjs-libraries/integrations/social/public-link';
+
+const TIKTOK_HOSTS = ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com'];
+const TIKTOK_SHORT_HOSTS = ['vm.tiktok.com', 'vt.tiktok.com'];
+const TIKTOK_IMAGE_HOSTS = [
+  'tiktokcdn.com',
+  'tiktokcdn-us.com',
+  'tiktokcdn-eu.com',
+];
+
+// What a TikTok link points to: a video or photo post, or a short link that
+// has to be followed to find out
+const tiktokLink = (
+  url: URL
+): { url: string; short: boolean; author?: string } | undefined => {
+  if (!isPlainWebUrl(url)) {
+    return undefined;
+  }
+
+  const path = url.pathname.split('/').filter(Boolean);
+  const shortCode = /^[A-Za-z0-9]{4,30}$/;
+  if (TIKTOK_SHORT_HOSTS.includes(url.hostname)) {
+    return path.length === 1 && shortCode.test(path[0])
+      ? { url: `https://${url.hostname}/${path[0]}/`, short: true }
+      : undefined;
+  }
+  if (!TIKTOK_HOSTS.includes(url.hostname)) {
+    return undefined;
+  }
+
+  if (path.length === 2 && path[0] === 't' && shortCode.test(path[1])) {
+    return { url: `https://www.tiktok.com/t/${path[1]}/`, short: true };
+  }
+
+  const [handle, kind, id] = path;
+  if (
+    path.length === 3 &&
+    /^@[A-Za-z0-9._]{1,64}$/.test(handle) &&
+    (kind === 'video' || kind === 'photo') &&
+    /^\d{6,25}$/.test(id)
+  ) {
+    return {
+      url: `https://www.tiktok.com/${handle}/${kind}/${id}`,
+      short: false,
+      author: handle,
+    };
+  }
+
+  return undefined;
+};
 
 // creator_info error codes that mean "the creator can't post right now".
 const TIKTOK_CANNOT_POST_NOW_CODES = [
@@ -70,28 +129,8 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     // Post0: TikTok's Direct Post rules (the composer also checks these, the
     // server repeats them so the API and MCP cannot skip them)
     if (settings?.content_posting_method === 'DIRECT_POST') {
-      if (settings.creator_info_loaded === false) {
-        return 'Wait for the latest TikTok account permissions to load.';
-      }
-      if (settings.creator_can_post === false) {
-        return 'TikTok says this account cannot publish another post right now. Please try again later.';
-      }
-      if (!settings.privacy_level) {
-        return 'Choose who can see this TikTok post.';
-      }
-      if (
-        settings.disclose &&
-        !settings.brand_organic_toggle &&
-        !settings.brand_content_toggle
-      ) {
-        return 'You need to indicate if your content promotes yourself, a third party, or both.';
-      }
-      if (
-        settings.brand_content_toggle &&
-        settings.privacy_level === 'SELF_ONLY'
-      ) {
-        return 'Branded content visibility cannot be set to private.';
-      }
+      const error = tiktokDirectPostError(settings);
+      if (error) return error;
     }
 
     const [firstItems] = items ?? [];
@@ -389,6 +428,43 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     return { name, picture: avatarUrl || '', username };
   }
 
+  async linkInformation(url: URL): Promise<LinkInformation | undefined> {
+    const link = tiktokLink(url);
+    if (!link) {
+      return undefined;
+    }
+
+    const signal = linkLookupSignal();
+    let post = link;
+    if (link.short) {
+      const target = await followRedirects(
+        new URL(link.url),
+        (next) => !!tiktokLink(next),
+        signal
+      );
+      const resolved = target && tiktokLink(target);
+      // a short link that does not lead to a post on TikTok is kept as it is
+      if (!resolved || resolved.short) {
+        return { url: link.url };
+      }
+      post = resolved;
+    }
+
+    // oEmbed is public and needs no API key. It may answer without a title or
+    // a cover, the author then comes from the @handle in the link.
+    const oembed = await readPublicJson(
+      `https://www.tiktok.com/oembed?${new URLSearchParams({ url: post.url })}`,
+      signal
+    );
+
+    return {
+      url: post.url,
+      title: asText(oembed?.title),
+      author: asText(oembed?.author_name) ?? post.author,
+      cover: coverOn(oembed?.thumbnail_url, TIKTOK_IMAGE_HOSTS, true),
+    };
+  }
+
   async generateAuthUrl() {
     const state = makeSecureId(16);
 
@@ -536,6 +612,16 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       )
     ).json();
 
+    // An expired or revoked token: let the caller refresh it and try again
+    // instead of reporting a failed lookup.
+    if (response?.error?.code === 'access_token_invalid') {
+      throw new RefreshToken(
+        'tiktok-creator-info',
+        JSON.stringify(response),
+        '{}'
+      );
+    }
+
     // TikTok answers "this creator can't post right now" with an error code,
     // not a field, so report it as can_post=false instead of a failed lookup.
     if (TIKTOK_CANNOT_POST_NOW_CODES.includes(response?.error?.code)) {
@@ -567,19 +653,17 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
 
   // A scheduled post can go out long after it was composed, so ask TikTok
   // again right before publishing: the creator may have hit the posting cap or
-  // changed account privacy since. A failed lookup does not block the post;
-  // TikTok's own init call still validates it.
+  // changed account privacy since. Never publish on stale creator permissions.
   private async assertCreatorCanStillPost(
     accessToken: string,
-    settings: TikTokDto
+    settings: TikTokDto,
+    isPhoto: boolean
   ) {
-    let creator: Awaited<ReturnType<TiktokProvider['creatorInfo']>>;
-    try {
-      creator = await this.creatorInfo(accessToken);
-    } catch {
-      return;
+    const error = tiktokDirectPostError(settings);
+    if (error) {
+      throw new BadBody('tiktok-invalid-settings', '{}', Buffer.from('{}'), error);
     }
-
+    const creator = await this.creatorInfo(accessToken);
     if (!creator.can_post) {
       throw new BadBody(
         'tiktok-cannot-post',
@@ -590,7 +674,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     }
 
     if (
-      creator.privacy_level_options.length &&
+      !Array.isArray(creator.privacy_level_options) ||
       !creator.privacy_level_options.includes(settings.privacy_level)
     ) {
       throw new BadBody(
@@ -598,6 +682,18 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
         JSON.stringify(creator),
         Buffer.from(JSON.stringify(creator)),
         'The audience chosen for this post is no longer available on this TikTok account. Edit the post and choose who can see it again.'
+      );
+    }
+    if (
+      (creator.comment_disabled && this.assetBoolean(settings.comment)) ||
+      (!isPhoto && creator.duet_disabled && this.assetBoolean(settings.duet)) ||
+      (!isPhoto && creator.stitch_disabled && this.assetBoolean(settings.stitch))
+    ) {
+      throw new BadBody(
+        'tiktok-interaction-permissions-changed',
+        '{}',
+        Buffer.from('{}'),
+        'This TikTok account no longer allows the selected interactions. Edit the post and check its permissions.'
       );
     }
   }
@@ -1084,7 +1180,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     const videoPath = firstPost?.media?.[0]?.path!;
 
     if (this.contentPostingMethod(firstPost) === 'DIRECT_POST') {
-      await this.assertCreatorCanStillPost(accessToken, firstPost.settings);
+      await this.assertCreatorCanStillPost(accessToken, firstPost.settings, isPhoto);
     }
 
     // For videos we only need the total size up front (HEAD / statSync) so we

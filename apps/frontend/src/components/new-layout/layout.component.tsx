@@ -33,6 +33,7 @@ import { PreConditionComponent } from '@post0/frontend/components/layout/pre-con
 import { AttachToFeedbackIcon } from '@post0/frontend/components/new-layout/sentry.feedback.component';
 import { FirstBillingComponent } from '@post0/frontend/components/billing/first.billing.component';
 import { TrialTracker } from '@post0/frontend/components/layout/gtm.component';
+import { PostHogIdentify } from '@post0/frontend/components/layout/posthog.component';
 import { setSentryUser } from '@post0/react/sentry/initialize.sentry.client';
 import { setUserTimezone } from '@post0/frontend/components/layout/set.timezone';
 
@@ -82,6 +83,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
           <ToolTip />
           <Toaster />
           <TrialTracker />
+          <PostHogIdentify />
           <CheckPayment check={searchParams.get('check') || ''} mutate={mutate}>
             <ShowMediaBoxModal />
             <ShowLinkedinCompany />

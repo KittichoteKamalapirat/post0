@@ -63,7 +63,7 @@ export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
 }) => {
   const fetch = useFetch();
   const modal = useModals();
-  const { integrations, reloadCalendarView, sets } = useCalendar();
+  const { integrations, reloadCalendarView, sets, selectedChannels } = useCalendar();
   const t = useT();
 
   const createAPost = useCallback(async () => {
@@ -105,13 +105,13 @@ export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
       removeLayout: true,
       closeOnEscape: false,
       withCloseButton: false,
-      askClose: true,
       fullScreen: true,
       classNames: {
         modal: 'w-[100%] max-w-[1400px] text-textColor',
       },
       children: (
         <AddEditModal
+          selectedChannels={!set && selectedChannels?.length ? selectedChannels : undefined}
           allIntegrations={integrations.map((p) => ({
             ...p,
           }))}
@@ -125,7 +125,7 @@ export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
       size: '80%',
       title: ``,
     });
-  }, [integrations, sets]);
+  }, [integrations, sets, selectedChannels]);
   return (
     <button
       type="button"

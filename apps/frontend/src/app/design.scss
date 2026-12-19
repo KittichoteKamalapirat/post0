@@ -87,6 +87,11 @@ body {
     display: none;
   }
 
+  // sit above the composer's action bar instead of on its buttons
+  .copilotKitButton {
+    margin-bottom: 68px;
+  }
+
   // the footer is CopilotKit's own sign, it sets display with !important
   .poweredBy {
     display: none !important;

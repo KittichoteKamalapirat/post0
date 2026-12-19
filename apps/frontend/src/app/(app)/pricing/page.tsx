@@ -7,12 +7,10 @@ import {
   post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
-  POST0_CORE_PLATFORMS,
   POST0_FAQ,
   POST0_FREE,
   POST0_PRO_PLANS,
   POST0_SITE,
-  joinWithAnd,
 } from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   post0Graph,
@@ -27,7 +25,7 @@ import {
 
 export const metadata: Metadata = post0PageMetadata({
   title: `Post0 Pricing: ${POST0_FREE.videosPerMonth} Free Videos a Month, Pro ${POST0_PRO_PLANS[0].price}/month`,
-  description: `Post ${POST0_FREE.videosPerMonth} videos a month to TikTok, Reels and Shorts for free, on as many channels as you like. Post0 Pro removes the limit for ${POST0_PRO_PLANS[0].price} a month or ${POST0_PRO_PLANS[1].price} a year.`,
+  description: `Post ${POST0_FREE.videosPerMonth} videos a month for free, on as many channels as you like. Post0 Pro removes the limit for ${POST0_PRO_PLANS[0].price} a month or ${POST0_PRO_PLANS[1].price} a year.`,
   path: '/pricing',
 });
 
@@ -51,13 +49,12 @@ export default function Post0PricingPage() {
       <Post0SiteHeader />
 
       <section className="px-6 pb-16 pt-10 md:px-12">
-        <div className="mx-auto max-w-6xl">
-          <h1 className="max-w-3xl text-4xl font-bold leading-tight md:text-6xl">
+        <div className="mx-auto max-w-6xl text-center">
+          <h1 className="mx-auto max-w-3xl text-4xl font-bold leading-tight md:text-6xl">
             Post0 pricing
           </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-[#625f58]">
-            Post {POST0_FREE.videosPerMonth} videos a month to{' '}
-            {joinWithAnd(POST0_CORE_PLATFORMS)} for free, on as many channels as
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[#625f58]">
+            Post {POST0_FREE.videosPerMonth} videos a month for free, on as many channels as
             you like. Post0 Pro is {POST0_PRO_PLANS[0].price} a month or{' '}
             {POST0_PRO_PLANS[1].price} a year and removes the limit.
             {appLive
@@ -65,7 +62,7 @@ export default function Post0PricingPage() {
               : ' Pro launches with the Post0 iPhone app, which is coming soon to the App Store.'}
           </p>
 
-          <div className="mt-12 max-w-4xl">
+          <div className="mx-auto mt-12 max-w-4xl text-left">
             <Post0PricingCards
               prices={{
                 monthly: {

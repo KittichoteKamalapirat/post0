@@ -153,7 +153,6 @@ const ChannelResults: FC<{ postId: string; dateRange: number }> = ({
                       <PlatformIcon
                         identifier={row.identifier}
                         size={29}
-                        tileClassName="rounded-[6px]"
                       />
                     )}
                     <span className="truncate">{row.name}</span>

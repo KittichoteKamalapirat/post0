@@ -1,3 +1,4 @@
+import { WorkspaceService } from '@post0/nestjs-libraries/database/prisma/organizations/workspace.service';
 import { MiddlewareConsumer, Module, NestModule, Type } from '@nestjs/common';
 import { AuthController } from '@post0/backend/api/routes/auth.controller';
 import { AuthService } from '@post0/backend/services/auth/auth.service';
@@ -35,6 +36,7 @@ import { TrackService } from '@post0/nestjs-libraries/track/track.service';
 import { ShortLinkService } from '@post0/nestjs-libraries/short-linking/short.link.service';
 import { WebhookController } from '@post0/backend/api/routes/webhooks.controller';
 import { SignatureController } from '@post0/backend/api/routes/signature.controller';
+import { InspirationsController } from '@post0/backend/api/routes/inspirations.controller';
 import { AutopostController } from '@post0/backend/api/routes/autopost.controller';
 import { SetsController } from '@post0/backend/api/routes/sets.controller';
 import { ThirdPartyController } from '@post0/backend/api/routes/third-party.controller';
@@ -74,6 +76,7 @@ const authenticatedController = [
   CopilotController,
   WebhookController,
   SignatureController,
+  InspirationsController,
   AutopostController,
   SetsController,
   ThirdPartyController,
@@ -92,7 +95,7 @@ const guestController: Type[] = [
   PostsController,
   Post0BatchesController,
   MediaController,
-  BillingController,
+  InspirationsController,
   NotificationsController,
   AnalyticsController,
   AnnouncementsController,
@@ -124,6 +127,7 @@ const restrictedController = authenticatedController.filter(
         ...authenticatedController,
       ],
   providers: [
+    WorkspaceService,
     AuthService,
     NativeAuthVerifierService,
     StripeService,

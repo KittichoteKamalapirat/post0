@@ -1,3 +1,4 @@
+import { WorkspaceRepository } from './organizations/workspace.repository';
 import { Global, Module } from '@nestjs/common';
 import {
   PrismaRepository,
@@ -40,6 +41,8 @@ import { WebhooksRepository } from '@post0/nestjs-libraries/database/prisma/webh
 import { WebhooksService } from '@post0/nestjs-libraries/database/prisma/webhooks/webhooks.service';
 import { SignatureRepository } from '@post0/nestjs-libraries/database/prisma/signatures/signature.repository';
 import { SignatureService } from '@post0/nestjs-libraries/database/prisma/signatures/signature.service';
+import { InspirationRepository } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.repository';
+import { InspirationService } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.service';
 import { AutopostRepository } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.repository';
 import { AutopostService } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.service';
 import { SetsService } from '@post0/nestjs-libraries/database/prisma/sets/sets.service';
@@ -59,6 +62,8 @@ import { AuthIdentityRepository } from '@post0/nestjs-libraries/database/prisma/
 import { AuthIdentityService } from '@post0/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { Post0BatchRepository } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.repository';
+import { SharedDraftService } from './post0/shared-draft.service';
+import { SharedDraftRepository } from './post0/shared-draft.repository';
 import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
 import { AdminStatsRepository } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
 import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
@@ -74,6 +79,7 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     UsersService,
     UsersRepository,
     OrganizationService,
+    WorkspaceRepository,
     OrganizationRepository,
     SubscriptionService,
     SubscriptionRepository,
@@ -96,6 +102,8 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     AutopostRepository,
     AutopostService,
     SignatureService,
+    InspirationRepository,
+    InspirationService,
     MediaService,
     MediaRepository,
     AgenciesService,
@@ -127,6 +135,8 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     Post0AccessService,
     Post0BatchRepository,
     Post0BatchService,
+    SharedDraftService,
+    SharedDraftRepository,
     AdminStatsRepository,
     AdminStatsService,
   ],

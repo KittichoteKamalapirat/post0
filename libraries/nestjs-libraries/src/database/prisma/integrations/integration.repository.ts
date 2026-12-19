@@ -1,5 +1,7 @@
+import { ChannelGroupsDto } from '@post0/nestjs-libraries/dtos/integrations/channel.groups.dto';
 import { PrismaRepository, PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { POST0_PLATFORM_IDENTIFIERS } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import { createHash } from 'crypto';
 import dayjs from 'dayjs';
 import { Integration, Prisma } from '@prisma/client';
@@ -12,7 +14,7 @@ import { PlugDto } from '@post0/nestjs-libraries/dtos/plugs/plug.dto';
 // its post history) and settings. Tokens and channel details are erased.
 // Required by the YouTube API Services data rules (III.E.4): don't keep tokens,
 // names or avatars of disconnected channels. See channelInformationWorkflow.
-const erasedChannelData: Prisma.IntegrationUpdateInput = {
+export const erasedChannelData: Prisma.IntegrationUpdateManyMutationInput = {
   name: 'Disconnected channel',
   customName: null,
   picture: null,
@@ -35,6 +37,144 @@ export class IntegrationRepository {
     private _mentions: PrismaRepository<'mentions'>,
     private _prisma: PrismaService
   ) {}
+
+  async channelGroups(
+    organizationId: string,
+    userId: string,
+    body?: ChannelGroupsDto
+  ) {
+    const member = await this._prisma.userOrganization.findFirst({
+      where: { organizationId, userId, disabled: false },
+      select: {
+        organization: {
+          select: {
+            channelGroups: true,
+            channelGroupsRevision: true,
+            Integration: {
+              where: {
+                deletedAt: null,
+                providerIdentifier: { in: [...POST0_PLATFORM_IDENTIFIERS] },
+              },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              select: {
+                id: true,
+                customer: {
+                  select: {
+                    id: true,
+                    orgId: true,
+                    name: true,
+                    deletedAt: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!member) throw new ForbiddenException('Workspace membership required.');
+    const org = member.organization;
+    const active = new Set(org.Integration.map((row) => row.id));
+    const revision = org.channelGroupsRevision;
+    if (!body) {
+      // Import the old one-customer-per-channel assignments until the first group edit.
+      if (revision === 0) {
+        const legacy = new Map<
+          string,
+          { id: string; name: string; ids: string[] }
+        >();
+        for (const { id, customer } of org.Integration) {
+          if (
+            !customer ||
+            customer.orgId !== organizationId ||
+            customer.deletedAt
+          )
+            continue;
+          const group = legacy.get(customer.id) ?? {
+            id: customer.id,
+            name: customer.name.trim().slice(0, 60) || 'Channels',
+            ids: [],
+          };
+          group.ids.push(id);
+          legacy.set(customer.id, group);
+        }
+        return { organizationId, revision, groups: [...legacy.values()] };
+      }
+      const groups = (
+        org.channelGroups as { id: string; name: string; ids: string[] }[]
+      )
+        .map((group) => ({
+          ...group,
+          ids: group.ids.filter((id) => active.has(id)),
+        }))
+        .filter((group) => group.ids.length);
+      return { organizationId, revision, groups };
+    }
+    const groups = body.groups.map(({ id, name, ids }) => ({
+      id,
+      name: name.trim(),
+      ids,
+    }));
+    if (
+      new Set(groups.map((g) => g.id)).size !== groups.length ||
+      groups.some(
+        (g) => !g.name || !g.id.trim() || g.ids.some((id) => !active.has(id))
+      )
+    ) {
+      throw new BadRequestException('Invalid group or unavailable channel.');
+    }
+    const saved = await this._prisma.organization.updateMany({
+      where: { id: organizationId, channelGroupsRevision: body.revision },
+      data: { channelGroups: groups, channelGroupsRevision: { increment: 1 } },
+    });
+    if (!saved.count)
+      throw new ConflictException(
+        'Channel groups changed. Refresh and try again.'
+      );
+    return { organizationId, revision: body.revision + 1, groups };
+  }
+
+  async channelOrder(organizationId: string, userId: string, ids?: string[]) {
+    const membership = await this._prisma.userOrganization.findFirst({
+      where: { organizationId, userId, disabled: false },
+      select: {
+        id: true,
+        channelOrder: true,
+        organization: {
+          select: {
+            Integration: {
+              where: { deletedAt: null, providerIdentifier: { in: [...POST0_PLATFORM_IDENTIFIERS] } },
+              select: { id: true },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            },
+          },
+        },
+      },
+    });
+    if (!membership) throw new ForbiddenException('Workspace membership required.');
+    const active = new Set(membership.organization.Integration.map(channel => channel.id));
+    const saved = membership.channelOrder.filter(id => active.has(id));
+    if (!ids) return { organizationId, userId, ids: saved };
+
+    const moved = new Set(ids);
+    if (!ids.length || moved.size !== ids.length || ids.some(id => !active.has(id))) {
+      throw new BadRequestException('Channel list changed. Refresh and try again.');
+    }
+
+    // A web group or the iOS grid can omit channels. Only reorder the submitted slots.
+    const all = [...new Set([...saved, ...active])];
+    let index = 0;
+    const channelOrder = all.map(id => moved.has(id) ? ids[index++] : id);
+    const update = await this._prisma.userOrganization.updateMany({
+      where: {
+        id: membership.id, organizationId, userId, disabled: false,
+        channelOrder: { equals: membership.channelOrder },
+      },
+      data: { channelOrder },
+    });
+    if (!update.count) throw new ConflictException('Channel order changed. Refresh and try again.');
+    return { organizationId, userId, ids: channelOrder };
+  }
 
   getMentions(platform: string, q: string) {
     return this._mentions.model.mentions.findMany({
@@ -367,25 +507,6 @@ export class IntegrationRepository {
         }
       : {};
     return this._prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${org} FOR UPDATE`;
-      const organization = await transaction.organization.findUnique({
-        where: { id: org },
-        select: { post0Guest: true },
-      });
-      const existing = await transaction.integration.findUnique({
-        where: { organizationId_internalId: { organizationId: org, internalId } },
-        select: { id: true, deletedAt: true },
-      });
-      if (organization?.post0Guest) {
-        if (!existing || existing.deletedAt) {
-          const connected = await transaction.integration.count({
-            where: { organizationId: org, deletedAt: null },
-          });
-          if (connected >= 3) {
-            throw new ForbiddenException('Guest workspaces can connect three channels.');
-          }
-        }
-      }
       const upsert = await transaction.integration.upsert({
         where: {
           organizationId_internalId: {
@@ -963,15 +1084,54 @@ export class IntegrationRepository {
     const hash = (value: string) =>
       createHash('md5').update(value).digest('hex');
 
-    await this._posts.model.post.updateMany({
-      where: {
-        organizationId: org,
-        deletedAt: null,
-      },
-      data: {
-        deletedAt: new Date(),
-      },
-    });
+    const where = { organizationId: org };
+    if (this.storage.removeOrganizationFiles) {
+      await this.storage.removeOrganizationFiles(org);
+    } else {
+      // Local storage uses dated server-generated paths and has no org prefix.
+      const files = await this._prisma.media.findMany({ where, select: { path: true } });
+      const covers = await this._prisma.inspiration.findMany({
+        where: { organizationId: org, cover: { not: null } },
+        select: { cover: true },
+      });
+      for (const path of [
+        ...files.map((file) => file.path),
+        ...covers.flatMap(({ cover }) => (cover ? [cover] : [])),
+      ]) {
+        if (!path.startsWith(process.env.FRONTEND_URL + '/uploads/')) continue;
+        try {
+          await this.storage.removeFile(path);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }
+    }
+
+    // Tombstones are referenced by other tables. Erase the content of drafts,
+    // scheduled posts and previously soft-deleted rows, including error copies.
+    const deletedAt = new Date();
+    await this._prisma.$transaction([
+      this._prisma.post.updateMany({
+        where,
+        data: {
+          deletedAt, content: '', title: null, description: null, settings: null,
+          image: null, releaseId: null, releaseURL: null, error: null,
+        },
+      }),
+      this._prisma.media.updateMany({
+        where,
+        data: {
+          deletedAt, path: '', name: '', originalName: null, thumbnail: null,
+          alt: null, processingError: null,
+        },
+      }),
+      // nothing else refers to a saved link, its channel rows go with it
+      this._prisma.inspiration.deleteMany({ where }),
+      this._prisma.errors.deleteMany({ where }),
+      this._prisma.comments.deleteMany({ where }),
+      this._prisma.notifications.deleteMany({ where }),
+      this._prisma.oAuthAuthorization.deleteMany({ where }),
+    ]);
 
     const integrations = await this._integration.model.integration.findMany({
       where: {
@@ -988,20 +1148,11 @@ export class IntegrationRepository {
           id: integration.id,
         },
         data: {
-          name: hash(integration.name),
+          ...erasedChannelData,
           internalId: hash(integration.internalId),
           rootInternalId: integration.rootInternalId
             ? hash(integration.rootInternalId)
             : null,
-          token: hash(integration.token),
-          refreshToken: integration.refreshToken
-            ? hash(integration.refreshToken)
-            : null,
-          profile: integration.profile ? hash(integration.profile) : null,
-          customInstanceDetails: integration.customInstanceDetails
-            ? hash(integration.customInstanceDetails)
-            : null,
-          picture: null,
           deletedAt: integration.deletedAt || new Date(),
         },
       });

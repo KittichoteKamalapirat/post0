@@ -14,8 +14,8 @@ import React, { useCallback, useState } from 'react';
 import {
   SettingsRow,
   SettingsSection,
-  SettingsSelect,
 } from '@post0/frontend/components/design/primitives';
+import { SettingsPicker } from '../design/settings-picker';
 import countries from 'i18n-iso-countries';
 
 // Register required locales
@@ -164,7 +164,14 @@ export const LanguageComponent = () => {
   );
 };
 
-// The language picker on the Settings page
+const englishLanguageName = (code: string) => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code.replace('_', '-'));
+  } catch {
+    return code;
+  }
+};
+
 export const LanguageSettings = () => {
   const t = useT();
   const changeLanguage = useChangeLanguage();
@@ -175,20 +182,19 @@ export const LanguageSettings = () => {
   return (
     <SettingsSection title={t('language', 'Language')}>
       <SettingsRow label={t('app_language', 'App language')} stack>
-        <SettingsSelect
+        <SettingsPicker
           label={t('language', 'Language')}
           value={language}
-          onChange={(event) => {
-            setLanguage(event.target.value);
-            changeLanguage(event.target.value);
+          options={languages.map(code => ({
+            value: code,
+            label: getLanguageName(code) || code,
+            keywords: englishLanguageName(code),
+          }))}
+          onChange={code => {
+            setLanguage(code);
+            changeLanguage(code);
           }}
-        >
-          {languages.map((code) => (
-            <option key={code} value={code}>
-              {getLanguageName(code)}
-            </option>
-          ))}
-        </SettingsSelect>
+        />
       </SettingsRow>
     </SettingsSection>
   );

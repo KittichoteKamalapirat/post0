@@ -1,6 +1,7 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  LinkInformation,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -27,6 +28,47 @@ import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssr
 import { setHeartbeatDetails } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
 import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
 import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
+import {
+  asText,
+  coverOn,
+  isPlainWebUrl,
+  linkLookupSignal,
+  readPublicJson,
+} from '@post0/nestjs-libraries/integrations/social/public-link';
+
+const YOUTUBE_HOSTS = [
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+];
+const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+// The video a youtube.com or youtu.be link points to, as its canonical link.
+// A short is the same video under two addresses, so it has one here.
+const youtubeVideo = (url: URL) => {
+  if (!isPlainWebUrl(url)) {
+    return undefined;
+  }
+
+  const path = url.pathname.split('/').filter(Boolean);
+  let id: string | undefined;
+  if (url.hostname === 'youtu.be') {
+    id = path.length === 1 ? path[0] : undefined;
+  } else if (YOUTUBE_HOSTS.includes(url.hostname)) {
+    if (path.length === 1 && path[0] === 'watch') {
+      id = url.searchParams.get('v') ?? undefined;
+    } else if (path.length === 2 && ['shorts', 'live'].includes(path[0])) {
+      id = path[1];
+    }
+  }
+
+  if (!id || !YOUTUBE_VIDEO_ID.test(id)) {
+    return undefined;
+  }
+
+  return `https://www.youtube.com/watch?v=${id}`;
+};
 
 const clientAndYoutube = () => {
   const client = new google.auth.OAuth2({
@@ -308,7 +350,7 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     return {
       url: client.generateAuthUrl({
         access_type: 'offline',
-        prompt: 'consent',
+        prompt: 'consent select_account',
         state,
         redirect_uri: `${process.env.FRONTEND_URL}/integrations/social/youtube`,
         scope: this.scopes.slice(0),
@@ -419,6 +461,29 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
       name: information.name,
       picture: information.picture,
       username: information.username,
+    };
+  }
+
+  async linkInformation(url: URL): Promise<LinkInformation | undefined> {
+    const video = youtubeVideo(url);
+    if (!video) {
+      return undefined;
+    }
+
+    // oEmbed is public and needs no API key, it is not the YouTube Data API
+    const oembed = await readPublicJson(
+      `https://www.youtube.com/oembed?${new URLSearchParams({
+        url: video,
+        format: 'json',
+      })}`,
+      linkLookupSignal()
+    );
+
+    return {
+      url: video,
+      title: asText(oembed?.title),
+      author: asText(oembed?.author_name),
+      cover: coverOn(oembed?.thumbnail_url, ['i.ytimg.com'], false),
     };
   }
 
@@ -1096,6 +1161,27 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
         });
       }
 
+      const retention = await this.videoRetention(
+        client,
+        postId,
+        dayjs(video.snippet?.publishedAt || undefined).format('YYYY-MM-DD'),
+        today
+      );
+      const retentionLabels: Record<string, string> = {
+        engagedViews: 'Engaged Views',
+        averageViewDuration: 'Avg View Duration (s)',
+        averageViewPercentage: 'Avg Percentage Viewed (%)',
+      };
+      for (const [metric, label] of Object.entries(retentionLabels)) {
+        if (retention?.[metric] !== undefined) {
+          result.push({
+            label,
+            percentageChange: 0,
+            data: [{ total: String(retention[metric]), date: today }],
+          });
+        }
+      }
+
       return result;
     } catch (err: any) {
       // Expired or revoked token, checkPostAnalytics refreshes it and retries once
@@ -1112,5 +1198,45 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
       );
       return [];
     }
+  }
+
+  // Lifetime watch metrics of one video from the YouTube Analytics API, read
+  // live and never written to the database. engagedViews is newer than the other metrics, so a
+  // report that refuses it is asked again without it. Returns undefined when
+  // the channel has no analytics for the video yet.
+  private async videoRetention(
+    client: OAuth2Client,
+    videoId: string,
+    startDate: string,
+    endDate: string
+  ): Promise<Record<string, number> | undefined> {
+    const { youtubeAnalytics } = clientAndYoutube();
+    const report = async (metrics: string) => {
+      try {
+        const { data } = await youtubeAnalytics(client).reports.query({
+          ids: 'channel==MINE',
+          startDate,
+          endDate,
+          metrics,
+          filters: `video==${videoId}`,
+        });
+        const row = data?.rows?.[0];
+        if (!row) return undefined;
+        return (data.columnHeaders || []).reduce((acc, header, index) => {
+          acc[header.name!] = Number(row[index]);
+          return acc;
+        }, {} as Record<string, number>);
+      } catch {
+        return null;
+      }
+    };
+
+    const all = await report(
+      'engagedViews,averageViewDuration,averageViewPercentage'
+    );
+    if (all !== null) return all;
+    return (
+      (await report('averageViewDuration,averageViewPercentage')) || undefined
+    );
   }
 }

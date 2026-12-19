@@ -1,9 +1,12 @@
 'use client';
 
 import React, { FC, useCallback, useState } from 'react';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import clsx from 'clsx';
-import dayjs from 'dayjs';
+import { usePost0Usage } from './use-post0-usage';
+import { BillingSkeleton } from './billing-skeleton';
+import { PlanSummary, subscriptionDetails } from './plan-summary';
+import { canPurchase } from './purchase-access';
 import type {
   Package,
   Period,
@@ -20,7 +23,6 @@ import {
   pillOutlineClassName,
   SettingsEmpty,
   SettingsHeader,
-  Skeleton,
 } from '@post0/frontend/components/design/primitives';
 import {
   Post0BillingPeriod,
@@ -32,9 +34,30 @@ import {
 export const POST0_PRO_REQUIRED = 'Post0 Pro is required.';
 const PRO_ENTITLEMENT = 'pro';
 
-// RevenueCat's app user id is the Post0 user id, the same id the backend
-// checks Pro against. The SDK loads on first use, so pages that never show
-// the paywall don't download it.
+const customerID = (orgId: string) => 'workspace:' + orgId;
+type WorkspacePlan = 'stripe' | 'apple' | 'free';
+
+const useVerifiedPlan = () => {
+  const user = useUser();
+  const fetch = useFetch();
+  return useCallback(async (): Promise<WorkspacePlan> => {
+    const response = await fetch('/user/self', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Workspace verification failed.');
+    const identity = await response.json();
+    if (
+      !user?.orgId ||
+      identity.id !== user.id ||
+      identity.orgId !== user.orgId ||
+      identity.role !== 'SUPERADMIN' ||
+      identity.post0Guest !== false ||
+      !['stripe', 'apple', 'free'].includes(identity.workspacePlan)
+    ) {
+      throw new Error('Workspace verification failed.');
+    }
+    return identity.workspacePlan;
+  }, [fetch, user?.orgId, user?.id]);
+};
+
 const post0Purchases = async (
   apiKey: string,
   appUserId: string
@@ -52,46 +75,39 @@ const post0Purchases = async (
 
 type Post0Plan = {
   pro: boolean;
-  renewsAt: Date | null;
-  willRenew: boolean;
-  managementURL: string | null;
+  details?: ReturnType<typeof subscriptionDetails>;
   packages: Package[];
 };
 
 const usePost0Plan = () => {
   const { post0RevenueCatKey } = useVariables();
   const user = useUser();
+  const verify = useVerifiedPlan();
   const load = useCallback(async (): Promise<Post0Plan> => {
-    const purchases = await post0Purchases(post0RevenueCatKey!, user!.id);
-    const [offerings, customerInfo] = await Promise.all([
-      purchases.getOfferings(),
-      purchases.getCustomerInfo(),
+    const source = await verify();
+    const id = customerID(user!.orgId);
+    const purchases = await post0Purchases(post0RevenueCatKey!, id);
+    const [offerings, info] = await Promise.all([
+      purchases.getOfferings().catch(() => null),
+      source === 'free'
+        ? undefined
+        : purchases.getCustomerInfo().catch(() => undefined),
     ]);
-    const entitlement = customerInfo.entitlements.active[PRO_ENTITLEMENT];
+    if (purchases.getAppUserId() !== id) throw new Error('Workspace changed.');
     return {
-      pro: !!entitlement,
-      renewsAt: entitlement?.expirationDate || null,
-      willRenew: !!entitlement?.willRenew,
-      managementURL: customerInfo.managementURL,
-      packages: offerings.current?.availablePackages || [],
+      pro: source !== 'free',
+      details:
+        source === 'free' ? undefined : subscriptionDetails(source, info),
+      packages: offerings?.current?.availablePackages || [],
     };
-  }, [post0RevenueCatKey, user?.id]);
+  }, [post0RevenueCatKey, user?.orgId, user?.role, verify]);
   return useSWR(
-    post0RevenueCatKey && user?.id ? ['post0-plan', user.id] : null,
+    post0RevenueCatKey && user?.orgId && !user.post0Guest
+      ? ['post0-plan', user.orgId, user.id, user.role]
+      : null,
     load,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true }
   );
-};
-
-const usePost0Usage = () => {
-  const fetch = useFetch();
-  const load = useCallback(async () => {
-    return (await fetch('/post0/video-batches/usage')).json() as Promise<{
-      used: number;
-      limit: number;
-    }>;
-  }, []);
-  return useSWR('post0-usage', load);
 };
 
 const trialDays = (period: Period | undefined) =>
@@ -100,7 +116,7 @@ const trialDays = (period: Period | undefined) =>
     : period.number *
       ({ day: 1, week: 7, month: 30, year: 365 } as const)[period.unit];
 
-// "$12.50", in the price's own currency.
+// "$8.33", in the price's own currency.
 const formatMicros = (price: Price, micros: number) => {
   try {
     return new Intl.NumberFormat(undefined, {
@@ -121,7 +137,11 @@ const packageFor = (packages: Package[], period: Post0BillingPeriod) =>
   );
 
 // How far into the free videos of the month the user is.
-const UsageMeter: FC<{ used: number; limit: number }> = ({ used, limit }) => {
+const UsageMeter: FC<{ used: number; limit: number; resetsAt: string }> = ({
+  used,
+  limit,
+  resetsAt,
+}) => {
   const t = useT();
   const full = used >= limit;
   return (
@@ -148,11 +168,22 @@ const UsageMeter: FC<{ used: number; limit: number }> = ({ used, limit }) => {
           }}
         />
       </div>
+      <p className="text-[13px] text-post0-muted">
+        {t('post0_usage_reset', 'Resets {{date}}', {
+          date: new Date(resetsAt).toLocaleString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZoneName: 'short',
+          }),
+        })}
+      </p>
       {full && (
         <p className="text-[13px] text-post0-muted">
           {t(
             'post0_free_limit_reached',
-            'You have used every free video this month. Upgrade to keep posting.'
+            'You’ve used this month’s video allowance. Upgrade or schedule for another month.'
           )}
         </p>
       )}
@@ -161,25 +192,99 @@ const UsageMeter: FC<{ used: number; limit: number }> = ({ used, limit }) => {
 };
 
 export const Post0Paywall: FC = () => {
+  const user = useUser();
+  const t = useT();
+  if (!user?.id || user.post0Guest !== false) {
+    return (
+      <SettingsEmpty>
+        <a href="/auth/login" className={post0ProButtonClassName}>
+          {t('post0_sign_in_to_upgrade', 'Sign in to upgrade')}
+        </a>
+      </SettingsEmpty>
+    );
+  }
+  if (user.role !== 'SUPERADMIN') {
+    const hasPro =
+      user.workspacePlan === 'stripe' || user.workspacePlan === 'apple';
+    return (
+      <SettingsEmpty>
+        {hasPro
+          ? t('post0_workspace_pro', 'This workspace has Post0 Pro.')
+          : t(
+              'post0_owner_upgrade',
+              'Ask your workspace owner to upgrade to Post0 Pro.'
+            )}
+      </SettingsEmpty>
+    );
+  }
+  return <SignedInPaywall key={user.id + user.orgId} />;
+};
+
+const SignedInPaywall: FC = () => {
+  const fetch = useFetch();
   const t = useT();
   const toaster = useToaster();
   const user = useUser();
   const { post0RevenueCatKey } = useVariables();
   const { data: plan, error, mutate } = usePost0Plan();
   const { data: usage } = usePost0Usage();
+  const verify = useVerifiedPlan();
+  const { mutate: refresh } = useSWRConfig();
   const [buying, setBuying] = useState('');
 
   const buy = useCallback(
     async (rcPackage: Package) => {
+      if (buying || !canPurchase(user) || plan?.pro) return;
       setBuying(rcPackage.identifier);
       const { ErrorCode, PurchasesError } = await import(
         '@revenuecat/purchases-js'
       );
+      let submitted = false;
       try {
-        await (
-          await post0Purchases(post0RevenueCatKey!, user!.id)
-        ).purchase({ rcPackage, customerEmail: user?.email || undefined });
-        await mutate();
+        // A sign-out or account switch in another tab can leave a stale paywall.
+        const response = await fetch('/user/self', { cache: 'no-store' });
+        const current = response.ok ? await response.json() : null;
+        if (
+          !current ||
+          current.post0Guest !== false ||
+          current.id !== user.id
+        ) {
+          window.location.assign('/auth/login');
+          return;
+        }
+        if (current.role !== 'SUPERADMIN') {
+          window.location.reload();
+          return;
+        }
+        if (current.orgId !== user.orgId || current.workspacePlan !== 'free') {
+          await mutate();
+          return;
+        }
+        const id = customerID(user.orgId);
+        const purchases = await post0Purchases(post0RevenueCatKey!, id);
+        const info = await purchases.getCustomerInfo();
+        if (info.entitlements.active[PRO_ENTITLEMENT]) {
+          await mutate();
+          return;
+        }
+        if (purchases.getAppUserId() !== id) throw new Error('Account changed');
+        await purchases.purchase({
+          rcPackage,
+          customerEmail: user.email || undefined,
+        });
+        submitted = true;
+        const updated = await mutate();
+        await refresh('/user/self');
+        if (!updated?.pro || (await verify()) === 'free') {
+          toaster.show(
+            t(
+              'post0_purchase_pending',
+              'We’re confirming your purchase. Check your plan again shortly.'
+            ),
+            'warning'
+          );
+          return;
+        }
         toaster.show(
           t('post0_pro_active', 'Post0 Pro is active. Save your post again.'),
           'success'
@@ -190,7 +295,12 @@ export const Post0Paywall: FC = () => {
           e.errorCode !== ErrorCode.UserCancelledError
         ) {
           toaster.show(
-            t('post0_purchase_failed', 'The purchase did not go through.'),
+            submitted
+              ? t(
+                  'post0_purchase_pending',
+                  'We’re confirming your purchase. Check your plan again shortly.'
+                )
+              : t('post0_purchase_failed', 'The purchase did not go through.'),
             'warning'
           );
         }
@@ -198,7 +308,18 @@ export const Post0Paywall: FC = () => {
         setBuying('');
       }
     },
-    [post0RevenueCatKey, user, mutate, toaster, t]
+    [
+      post0RevenueCatKey,
+      user,
+      mutate,
+      toaster,
+      t,
+      buying,
+      fetch,
+      plan?.pro,
+      verify,
+      refresh,
+    ]
   );
 
   if (error) {
@@ -215,6 +336,25 @@ export const Post0Paywall: FC = () => {
   const monthly = plan && packageFor(plan.packages, 'monthly');
   const yearly = plan && packageFor(plan.packages, 'yearly');
 
+  if (plan?.details) {
+    const openPortal = async () => {
+      if ((await verify()) !== 'stripe') throw new Error('Workspace changed.');
+      const response = await fetch('/billing/portal', { cache: 'no-store' });
+      const portal = response.ok && (await response.json()).portal;
+      if (typeof portal !== 'string' || !portal.startsWith('https://')) {
+        throw new Error('Portal unavailable.');
+      }
+      window.location.assign(portal);
+    };
+    return (
+      <PlanSummary
+        details={plan.details}
+        monthly={monthly}
+        yearly={yearly}
+        openPortal={openPortal}
+      />
+    );
+  }
   if (!plan || !monthly || !yearly) {
     return plan ? (
       <SettingsEmpty>
@@ -224,10 +364,7 @@ export const Post0Paywall: FC = () => {
         )}
       </SettingsEmpty>
     ) : (
-      <div className="grid gap-[16px] sm:grid-cols-2">
-        <Skeleton className="h-[380px] rounded-[16px]" />
-        <Skeleton className="h-[380px] rounded-[16px]" />
-      </div>
+      <BillingSkeleton free={user.workspacePlan === 'free'} />
     );
   }
 
@@ -244,40 +381,13 @@ export const Post0Paywall: FC = () => {
   return (
     <div className="flex flex-col gap-[20px]">
       <SettingsHeader
-        title={t('plan', 'Plan')}
-        description={
-          plan.pro
-            ? plan.renewsAt
-              ? t(
-                  plan.willRenew ? 'post0_pro_renews' : 'post0_pro_ends',
-                  plan.willRenew
-                    ? 'You are on Post0 Pro. It renews on {{date}}.'
-                    : 'You are on Post0 Pro until {{date}}.',
-                  { date: dayjs(plan.renewsAt).format('MMMM D, YYYY'), ...raw }
-                )
-              : t('post0_on_pro', 'You are on Post0 Pro.')
-            : t(
-                'post0_on_free',
-                'You are on the free plan. Upgrade for unlimited videos.'
-              )
-        }
-        action={
-          plan.pro && !!plan.managementURL ? (
-            <a
-              href={plan.managementURL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={clsx(
-                pillOutlineClassName,
-                'inline-flex h-[36px] px-[16px] text-[14px]'
-              )}
-            >
-              {t('manage_subscription', 'Manage subscription')}
-            </a>
-          ) : undefined
-        }
+        title={t('billing_and_plans', 'Billing & plans')}
+        description={t(
+          'post0_on_free',
+          'You are on the free plan. Upgrade for unlimited videos.'
+        )}
       />
-      {!plan.pro && !!usage && <UsageMeter {...usage} />}
+      {!!usage && <UsageMeter {...usage} />}
       <Post0PricingCards
         prices={{
           monthly: {
@@ -301,67 +411,52 @@ export const Post0Paywall: FC = () => {
             ? t('post0_trial_badge', '{{days}}-day free trial', { days })
             : undefined
         }
-        current={plan.pro ? 'pro' : 'free'}
+        current="free"
         freeAction={
-          !plan.pro && (
-            <button
-              type="button"
-              disabled={true}
-              className={clsx(
-                pillOutlineClassName,
-                'flex w-full h-[44px] px-[18px] text-[14px]'
-              )}
-            >
-              {t('your_plan', 'Your plan')}
-            </button>
-          )
+          <button
+            type="button"
+            disabled={true}
+            className={clsx(
+              pillOutlineClassName,
+              'flex w-full h-[44px] px-[18px] text-[14px]'
+            )}
+          >
+            {t('your_plan', 'Your plan')}
+          </button>
         }
-        proAction={
-          plan.pro
-            ? undefined
-            : (period) => (
-                <button
-                  type="button"
-                  disabled={!!buying}
-                  onClick={() => buy(packages[period])}
-                  className={clsx(
-                    post0ProButtonClassName,
-                    'flex w-full h-[44px] px-[18px] text-[14px]'
-                  )}
-                >
-                  {days
-                    ? t(
-                        'post0_start_trial_button',
-                        'Start {{days}}-day free trial',
-                        {
-                          days,
-                        }
-                      )
-                    : t('post0_upgrade_button', 'Upgrade to Pro')}
-                </button>
+        proAction={(period) => (
+          <button
+            type="button"
+            disabled={!!buying}
+            onClick={() => buy(packages[period])}
+            className={clsx(
+              post0ProButtonClassName,
+              'flex w-full h-[44px] px-[18px] text-[14px]'
+            )}
+          >
+            {days
+              ? t('post0_start_trial_button', 'Start {{days}}-day free trial', {
+                  days,
+                })
+              : t('post0_upgrade_button', 'Upgrade to Pro')}
+          </button>
+        )}
+        footnote={(period) => {
+          const price = packages[period].webBillingProduct.price.formattedPrice;
+          const per =
+            period === 'yearly' ? t('year', 'year') : t('month', 'month');
+          return days
+            ? t(
+                'post0_trial_terms',
+                'Free for {{days}} days, then {{price}}/{{per}}. Cancel anytime before the trial ends and you pay nothing.',
+                { days, price, per, ...raw }
               )
-        }
-        footnote={
-          plan.pro
-            ? undefined
-            : (period) => {
-                const price =
-                  packages[period].webBillingProduct.price.formattedPrice;
-                const per =
-                  period === 'yearly' ? t('year', 'year') : t('month', 'month');
-                return days
-                  ? t(
-                      'post0_trial_terms',
-                      'Free for {{days}} days, then {{price}}/{{per}}. Cancel anytime before the trial ends and you pay nothing.',
-                      { days, price, per, ...raw }
-                    )
-                  : t('post0_terms', '{{price}}/{{per}}. Cancel anytime.', {
-                      price,
-                      per,
-                      ...raw,
-                    });
-              }
-        }
+            : t('post0_terms', '{{price}}/{{per}}. Cancel anytime.', {
+                price,
+                per,
+                ...raw,
+              });
+        }}
       />
     </div>
   );

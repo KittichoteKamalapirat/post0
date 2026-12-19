@@ -10,6 +10,10 @@ import {
 import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
+import {
+  post0AgentLinkHeader,
+  post0MarkdownPath,
+} from '@post0/frontend/components/post0-site/post0-agent-urls';
 acceptLanguage.languages(languages);
 
 // Only the production site may be indexed. Other deployments of the same
@@ -18,6 +22,17 @@ acceptLanguage.languages(languages);
 const isIndexableHost = () =>
   !!process.env.FRONTEND_URL &&
   new URL(process.env.FRONTEND_URL).host === new URL(POST0_SITE.url).host;
+
+// Deployments other than production (dev.post0.ai, local) show the logo with
+// a red DEV pill, so it is obvious which environment is open. Same image, so
+// this is decided per request instead of at build time.
+const devLogos: Record<string, string> = {
+  '/logo.svg': '/dev/logo.svg',
+  '/post0/logo.svg': '/dev/logo.svg',
+  '/logo-white.svg': '/dev/logo-white.svg',
+  '/favicon.png': '/dev/favicon.png',
+  '/favicon.ico': '/dev/favicon.ico',
+};
 
 export async function proxy(request: NextRequest) {
   const nextUrl = request.nextUrl;
@@ -30,6 +45,11 @@ export async function proxy(request: NextRequest) {
       `https://${host.slice(4)}${nextUrl.pathname}${nextUrl.search}`,
       308
     );
+  }
+  if (devLogos[nextUrl.pathname]) {
+    return process.env.FRONTEND_URL && !isIndexableHost()
+      ? NextResponse.rewrite(new URL(devLogos[nextUrl.pathname], nextUrl.href))
+      : NextResponse.next();
   }
   const authCookie =
     request.cookies.get('auth') ||
@@ -61,6 +81,22 @@ export async function proxy(request: NextRequest) {
     topResponse.headers.set('X-Robots-Tag', 'noindex');
   }
 
+  // Agents asking for Markdown get the homepage and blog as Markdown
+  // (src/app/.well-known/agent-markdown); everyone else gets HTML.
+  const markdownPath = post0MarkdownPath(nextUrl.pathname);
+  if (markdownPath) {
+    topResponse.headers.append('Vary', 'Accept');
+    if (/\btext\/markdown\b/i.test(request.headers.get('accept') || '')) {
+      const markdown = NextResponse.rewrite(new URL(markdownPath, nextUrl.href));
+      markdown.headers.append('Vary', 'Accept');
+      return markdown;
+    }
+  }
+  // Link headers to the agent discovery documents.
+  if (nextUrl.pathname === '/') {
+    topResponse.headers.set('Link', post0AgentLinkHeader());
+  }
+
   if (nextUrl.pathname.startsWith('/modal/') && !authCookie) {
     return NextResponse.redirect(new URL(`/auth/login-required`, nextUrl.href));
   }
@@ -74,6 +110,11 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname.startsWith('/.well-known/oauth-authorization-server/') ||
     nextUrl.pathname.startsWith('/.well-known/oauth-protected-resource/') ||
     nextUrl.pathname === '/.well-known/openai-apps-challenge' ||
+    // Agent discovery documents (src/components/post0-site/post0-agents.ts).
+    nextUrl.pathname === '/.well-known/api-catalog' ||
+    nextUrl.pathname === '/.well-known/ai-catalog.json' ||
+    nextUrl.pathname.startsWith('/.well-known/agent-skills/') ||
+    nextUrl.pathname === '/.well-known/search' ||
     // the consent screen of MCP / OAuth clients handles signed-out visitors
     // itself (sign in and come back, or connect a self-hosted instance)
     nextUrl.pathname.startsWith('/oauth/authorize') ||
@@ -85,11 +126,17 @@ export async function proxy(request: NextRequest) {
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||
     nextUrl.pathname === '/mcp' ||
+    nextUrl.pathname.startsWith('/mcp/') ||
+    nextUrl.pathname === '/schedule' ||
+    nextUrl.pathname.startsWith('/schedule/') ||
+    nextUrl.pathname.startsWith('/mcp/') ||
     nextUrl.pathname === '/guides' ||
     nextUrl.pathname.startsWith('/guides/') ||
     nextUrl.pathname === '/compare' ||
     nextUrl.pathname.startsWith('/compare/') ||
     nextUrl.pathname === '/tools' ||
+    nextUrl.pathname === '/schedule' ||
+    nextUrl.pathname.startsWith('/schedule/') ||
     nextUrl.pathname === '/cross-post' ||
     nextUrl.pathname.startsWith('/cross-post/') ||
     nextUrl.pathname.startsWith('/tools/') ||
@@ -102,10 +149,8 @@ export async function proxy(request: NextRequest) {
     return topResponse;
   }
 
-  // Root marketing page: keep it public for signed-out visitors (and app
-  // reviewers scraping the homepage). Signed-in users fall through so they get
-  // redirected into the app (/launches or /analytics) further down.
-  if (nextUrl.pathname === '/' && !authCookie) {
+  // Invitation links still need to reach the organization join flow.
+  if (nextUrl.pathname === '/' && (!authCookie || !nextUrl.searchParams.get('org'))) {
     return topResponse;
   }
 
@@ -174,9 +219,17 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  // If the url is /auth and the cookie exists, redirect to /
+  const dashboard = process.env.IS_GENERAL ? '/launches' : '/analytics';
+  // Login reloads the auth page after setting its cookie.
   if (nextUrl.pathname.startsWith('/auth') && authCookie) {
-    return NextResponse.redirect(new URL(`/${url}`, nextUrl.href));
+    // Guest sessions need their cookie intact so sign-in can claim their channels.
+    if (request.cookies.has('auth')) {
+      const self = await internalFetch('/user/self', { cache: 'no-store' })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null);
+      if (self?.post0Guest === true) return topResponse;
+    }
+    return NextResponse.redirect(new URL(dashboard + url, nextUrl.href));
   }
   if (nextUrl.pathname.startsWith('/auth') && !authCookie) {
     if (org) {
@@ -207,7 +260,7 @@ export async function proxy(request: NextRequest) {
         })
       ).json();
       const redirect = NextResponse.redirect(
-        new URL(`/?added=true`, nextUrl.href)
+        new URL(dashboard + '?added=true', nextUrl.href)
       );
       if (id) {
         redirect.cookies.set('showorg', id, {
@@ -224,15 +277,6 @@ export async function proxy(request: NextRequest) {
       }
       return redirect;
     }
-    // Signed-in user landed on the root marketing page — send them into the app.
-    if (nextUrl.pathname === '/') {
-      return NextResponse.redirect(
-        new URL(
-          !!process.env.IS_GENERAL ? '/launches' : `/analytics`,
-          nextUrl.href
-        )
-      );
-    }
     return topResponse;
   } catch (err) {
     console.log('err', err);
@@ -242,5 +286,12 @@ export async function proxy(request: NextRequest) {
 
 // See "Matching Paths" below to learn more
 export const config = {
-  matcher: '/((?!api/|_next/|_static/|_vercel|[\\w-]+\\.\\w+).*)',
+  matcher: [
+    '/((?!api/|_next/|_static/|_vercel|[\\w-]+\\.\\w+).*)',
+    '/logo.svg',
+    '/post0/logo.svg',
+    '/logo-white.svg',
+    '/favicon.png',
+    '/favicon.ico',
+  ],
 };

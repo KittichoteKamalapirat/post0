@@ -100,6 +100,10 @@ export class UsersService {
     );
   }
 
+  getAppleIdentity(userId: string) {
+    return this._usersRepository.getAppleIdentity(userId);
+  }
+
   async getDeleteAccountInfo(userId: string) {
     const ownedOrgs = await this.getOrgsToDeleteForAccount(userId);
     const teams = await Promise.all(

@@ -1,0 +1,110 @@
+import { NextRequest } from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { proxy } from './proxy';
+import { internalFetch } from '@post0/helpers/utils/internal.fetch';
+
+vi.mock('@post0/helpers/utils/internal.fetch', () => ({
+  internalFetch: vi.fn(),
+}));
+
+function request(path: string, signedIn = true) {
+  const req = new NextRequest('https://dev.post0.ai' + path);
+  if (signedIn) req.cookies.set('auth', 'dummy');
+  return proxy(req);
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetAllMocks();
+});
+
+describe('Marketing and login routing', () => {
+  it.each([true, false])(
+    'serves the landing page when signedIn=%s',
+    async (signedIn) => {
+      const response = await request('/?utm_source=test', signedIn);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+    }
+  );
+
+  it('lands in the calendar after login', async () => {
+    vi.stubEnv('IS_GENERAL', 'true');
+    vi.mocked(internalFetch).mockResolvedValue(Response.json({ id: 'user' }));
+    const response = await request('/auth/login');
+    expect(response.headers.get('location')).toBe(
+      'https://dev.post0.ai/launches'
+    );
+  });
+
+  it('still lets guests sign in', async () => {
+    vi.mocked(internalFetch).mockResolvedValue(
+      Response.json({ post0Guest: true })
+    );
+    const response = await request('/auth/login');
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('still processes workspace invitations', async () => {
+    vi.stubEnv('IS_GENERAL', 'true');
+    vi.mocked(internalFetch).mockResolvedValue(
+      Response.json({ id: 'workspace' })
+    );
+    const response = await request('/?org=invite');
+    expect(response.cookies.get('showorg')?.value).toBe('workspace');
+    expect(response.headers.get('location')).toBe(
+      'https://dev.post0.ai/launches?added=true'
+    );
+  });
+});
+
+describe('Agent discovery', () => {
+  it('links agents to the discovery documents from the homepage', async () => {
+    const response = await request('/', false);
+    expect(response.headers.get('link')).toContain('rel="api-catalog"');
+    expect(response.headers.get('link')).toContain('rel="ai-catalog"');
+    expect(response.headers.get('vary')).toContain('Accept');
+  });
+
+  it('serves the homepage as Markdown when asked for it', async () => {
+    const req = new NextRequest('https://dev.post0.ai/', {
+      headers: { accept: 'text/markdown' },
+    });
+    const response = await proxy(req);
+    expect(response.headers.get('x-middleware-rewrite')).toBe(
+      'https://dev.post0.ai/.well-known/agent-markdown'
+    );
+  });
+
+  it.each([
+    ['/blog', 'https://dev.post0.ai/.well-known/agent-markdown/blog'],
+    [
+      '/blog/some-post',
+      'https://dev.post0.ai/.well-known/agent-markdown/blog/some-post',
+    ],
+  ])('serves %s as Markdown when asked for it', async (path, target) => {
+    const req = new NextRequest('https://dev.post0.ai' + path, {
+      headers: { accept: 'text/markdown' },
+    });
+    const response = await proxy(req);
+    expect(response.headers.get('x-middleware-rewrite')).toBe(target);
+  });
+
+  it('serves the blog as HTML by default', async () => {
+    const response = await request('/blog', false);
+    expect(response.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it.each([
+    '/.well-known/api-catalog',
+    '/.well-known/ai-catalog.json',
+    '/.well-known/agent-skills/index.json',
+    '/.well-known/search',
+    '/mcp/server-card',
+    '/mcp/claude',
+    '/schedule/tiktok',
+  ])('keeps %s public', async (path) => {
+    const response = await request(path, false);
+    expect(response.headers.get('location')).toBeNull();
+  });
+});

@@ -1,6 +1,7 @@
 'use client';
 
-import { FC, useEffect, useMemo, useState } from 'react';
+import { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import {
   PostComment,
   withProvider,
@@ -22,6 +23,7 @@ import {
   getTikTokPublishingBlock,
   TIKTOK_DISCLOSURE_REQUIRED_MESSAGE,
 } from '@post0/frontend/components/new-launch/providers/tiktok/tiktok-publishing-block';
+import { verticalFeedFit } from '@post0/frontend/components/new-launch/providers/vertical-fit';
 import { readVideoDuration } from '@post0/frontend/components/new-launch/video-duration';
 
 type TikTokPrivacyLevel =
@@ -53,6 +55,9 @@ const TikTokSettings: FC<{
   const t = useT();
   const [creatorInfo, setCreatorInfo] = useState<TikTokCreatorInfo>();
   const [creatorInfoError, setCreatorInfoError] = useState('');
+  const [creatorInfoAttempt, setCreatorInfoAttempt] = useState(0);
+  const [reconnecting, setReconnecting] = useState(false);
+  const fetch = useFetch();
   const setIntegrationRuntime = useLaunchStore(
     (state) => state.setIntegrationRuntime
   );
@@ -153,7 +158,7 @@ const TikTokSettings: FC<{
       .catch(() => {
         if (!active) return;
         setCreatorInfoError(
-          'Unable to load the latest TikTok account permissions. Reconnect the account or try again.'
+          'Unable to load the latest TikTok account permissions. Reconnect the account to continue.'
         );
         setIntegrationRuntime(integration.id, {
           videoDuration: { status: 'error' },
@@ -163,7 +168,43 @@ const TikTokSettings: FC<{
     return () => {
       active = false;
     };
-  }, [get, integration?.id, setIntegrationRuntime, setValue]);
+  }, [get, integration?.id, setIntegrationRuntime, setValue, creatorInfoAttempt]);
+
+  // Reconnecting opens TikTok in a new tab so the post being written here is
+  // kept. Once the user comes back to this tab, load the permissions again.
+  useEffect(() => {
+    if (!reconnecting) return;
+    const onFocus = () => {
+      setReconnecting(false);
+      setCreatorInfoAttempt((attempt) => attempt + 1);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [reconnecting]);
+
+  const reconnect = useCallback(async () => {
+    if (!integration) return;
+    const tab = window.open('', '_blank');
+    try {
+      const internalId = (integration as { internalId?: string }).internalId;
+      const { url } = await (
+        await fetch(
+          `/integrations/social/${integration.identifier}${
+            internalId ? `?refresh=${encodeURIComponent(internalId)}` : ''
+          }`,
+          { method: 'GET' }
+        )
+      ).json();
+      if (tab) {
+        tab.location.href = url;
+      } else {
+        window.open(url, '_blank');
+      }
+      setReconnecting(true);
+    } catch {
+      tab?.close();
+    }
+  }, [fetch, integration]);
 
   useEffect(() => {
     if (
@@ -253,7 +294,26 @@ const TikTokSettings: FC<{
           <div>Loading the latest TikTok account permissions…</div>
         )}
         {creatorInfoError && (
-          <div className="text-red-600">{creatorInfoError}</div>
+          <div className="flex flex-col gap-[10px]">
+            <div className="text-red-600">{creatorInfoError}</div>
+            <div className="flex flex-wrap items-center gap-[8px]">
+              <button
+                type="button"
+                onClick={reconnect}
+                className="rounded-[8px] bg-textColor px-[12px] py-[6px] text-[13px] font-[600] text-newBgColorInner"
+              >
+                {t('reconnect_tiktok', 'Reconnect TikTok')}
+              </button>
+              {reconnecting && (
+                <span className="text-textColor/70">
+                  {t(
+                    'tiktok_reconnect_waiting',
+                    'Finish in the new tab, then come back here.'
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
         )}
         {creatorInfo && (
           <>
@@ -527,42 +587,6 @@ const TikTokSettings: FC<{
           </div>
         )}
       </div>
-      {!isUploadMode && (
-        <div className="my-[10px] rounded-[8px] border border-tableBorder p-[12px] text-[14px] text-balance">
-          <div>
-            {t(
-              'by_posting_you_agree_to_tiktoks',
-              "By posting, you agree to TikTok's"
-            )}{' '}
-            {brand_content_toggle && (
-              <>
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-[500] text-post0-ink underline underline-offset-2"
-                  href="https://www.tiktok.com/legal/page/global/bc-policy/en"
-                >
-                  {t('branded_content_policy', 'Branded Content Policy')}
-                </a>{' '}
-                {t('and', 'and')}{' '}
-              </>
-            )}
-            <a
-              target="_blank"
-              rel="noreferrer"
-              className="font-[500] text-post0-ink underline underline-offset-2"
-              href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en"
-            >
-              {t('music_usage_confirmation', 'Music Usage Confirmation')}
-            </a>
-            .
-          </div>
-          <div className="mt-[8px] text-textColor/70">
-            After publishing, TikTok may take a few minutes to process and
-            display your post.
-          </div>
-        </div>
-      )}
     </div>
   );
 };
@@ -660,14 +684,5 @@ export default withProvider({
     return true;
   },
   maximumCharacters: 2000,
-  mediaFit: (media) =>
-    Math.abs(media.width / media.height - 9 / 16) < 0.02
-      ? { status: 'fits', message: 'Fills the screen.' }
-      : {
-          status: 'bars',
-          frame: 9 / 16,
-          message: media.video
-            ? 'Not vertical, so TikTok adds black bars around the video.'
-            : 'Not 9:16, so TikTok shows the photo with empty space around it.',
-        },
+  mediaFit: (media) => verticalFeedFit(media, 'TikTok'),
 });

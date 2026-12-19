@@ -6,6 +6,7 @@ import {
   Post0SiteHeader,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
+  POST0_FREE,
   POST0_SITE,
   type Post0Faq,
 } from '@post0/frontend/components/post0-site/post0-site.config';
@@ -29,6 +30,9 @@ export type Post0ArticleProps = {
   image?: string;
   faq?: Post0Faq[];
   sources?: { label: string; url: string }[];
+  // Closing call to action. Defaults to the cross-posting pitch; platform
+  // pages that are not about short video pass their own.
+  cta?: { title: string; body: string };
   children: ReactNode;
 };
 
@@ -44,6 +48,10 @@ export const Post0Article = ({
   image,
   faq = [],
   sources = [],
+  cta = {
+    title: 'Post your next video everywhere at once',
+    body: `${POST0_SITE.name} sends one video to TikTok, Instagram Reels and YouTube Shorts with each platform’s settings checked. Your first ${POST0_FREE.videosPerMonth} videos each month are free.`,
+  },
   children,
 }: Post0ArticleProps) => {
   const url = `${POST0_SITE.url}${path}`;
@@ -147,14 +155,8 @@ export const Post0Article = ({
           )}
 
           <section className="mt-14 rounded-[8px] bg-[#151515] p-8 text-white">
-            <h2 className="text-2xl font-bold">
-              Post your next video everywhere at once
-            </h2>
-            <p className="mt-3 leading-7 text-[#d6d3d1]">
-              {POST0_SITE.name} sends one video to TikTok, Instagram Reels and
-              YouTube Shorts with each platform’s settings checked. Your first
-              batch is free.
-            </p>
+            <h2 className="text-2xl font-bold">{cta.title}</h2>
+            <p className="mt-3 leading-7 text-[#d6d3d1]">{cta.body}</p>
             <Link
               href="/auth/login"
               className="mt-6 inline-flex rounded-[6px] bg-white px-6 py-3 text-sm font-semibold text-[#151515] hover:opacity-90"

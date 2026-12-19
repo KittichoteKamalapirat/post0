@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  tikTokDeclaration,
   getTikTokDisclosureLabel,
   getTikTokPublishingBlock,
 } from './tiktok-publishing-block';
@@ -101,5 +102,23 @@ describe('getTikTokDisclosureLabel', () => {
         brand_content_toggle: true,
       })
     ).toBeNull();
+  });
+});
+
+describe('tikTokDeclaration', () => {
+  it('omits the direct-post declaration for inbox-only posts', () => {
+    expect(tikTokDeclaration([])).toBeNull();
+    expect(tikTokDeclaration([{ content_posting_method: 'UPLOAD' }])).toBeNull();
+  });
+
+  it('includes the branded policy only for direct branded content', () => {
+    expect(tikTokDeclaration([
+      { content_posting_method: 'DIRECT_POST', brand_organic_toggle: true },
+      { content_posting_method: 'UPLOAD', brand_content_toggle: true },
+    ])).toBe('standard');
+    expect(tikTokDeclaration([
+      { content_posting_method: 'DIRECT_POST' },
+      { content_posting_method: 'DIRECT_POST', brand_content_toggle: true },
+    ])).toBe('branded');
   });
 });

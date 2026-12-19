@@ -8,6 +8,12 @@
 @tailwind components;
 @tailwind utilities;
 
+// Include platform tiles used as image fallbacks. Keep profile photos and
+// the official YouTube SVG in their native shapes.
+img[src^="/icons/platforms/"][src$=".png"] {
+  border-radius: 22%;
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }

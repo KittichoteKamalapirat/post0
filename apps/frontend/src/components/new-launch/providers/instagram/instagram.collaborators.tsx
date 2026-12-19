@@ -1,5 +1,6 @@
 'use client';
 
+import { verticalFeedFit } from '@post0/frontend/components/new-launch/providers/vertical-fit';
 import {
   PostComment,
   withProvider,
@@ -144,14 +145,7 @@ export default withProvider<InstagramDto>({
   mediaFit: (media, total, settings) => {
     const ratio = media.width / media.height;
     if (media.video || settings?.post_type === 'story') {
-      return Math.abs(ratio - 9 / 16) < 0.02
-        ? { status: 'fits', message: 'Fills the screen.' }
-        : {
-            status: 'bars',
-            frame: 9 / 16,
-            message:
-              'Not 9:16, so Instagram shows it with blank space around it.',
-          };
+      return verticalFeedFit(media, 'Instagram');
     }
     if (ratio < 0.8 || ratio > 1.91) {
       return {

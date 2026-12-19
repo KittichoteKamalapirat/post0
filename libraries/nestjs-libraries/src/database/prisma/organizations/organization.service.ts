@@ -90,8 +90,12 @@ export class OrganizationService {
     return this._organizationRepository.getUserOrg(id);
   }
 
-  getOrgsByUserId(userId: string) {
-    return this._organizationRepository.getOrgsByUserId(userId);
+  getOrgsByUserId(userId: string, countChannels = false) {
+    return this._organizationRepository.getOrgsByUserId(userId, countChannels);
+  }
+
+  renameWorkspace(orgId: string, userId: string, name: string) {
+    return this._organizationRepository.renameWorkspace(orgId, userId, name);
   }
 
   updateApiKey(orgId: string) {

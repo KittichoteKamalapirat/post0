@@ -196,7 +196,7 @@ export const AgentList: FC<{ onChange: (arr: any[]) => void }> = ({
                   identifier={integration.identifier}
                   size={20}
                   className="absolute z-[201] -bottom-[4px] -end-[8px]"
-                  tileClassName="rounded-[8px] border border-fifth"
+                  tileClassName="border border-fifth"
                 />
               </div>
               <div

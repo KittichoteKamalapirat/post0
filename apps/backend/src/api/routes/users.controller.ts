@@ -1,3 +1,6 @@
+import type { DeletionImpact } from '@post0/nestjs-libraries/database/prisma/organizations/workspace.repository';
+import { WorkspaceService } from '@post0/nestjs-libraries/database/prisma/organizations/workspace.service';
+import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
   Body,
   Controller,
@@ -11,10 +14,12 @@ import {
 import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
 import { sign } from 'jsonwebtoken';
 import { Organization, User } from '@prisma/client';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { PaymentService } from '@post0/nestjs-libraries/services/payment/payment.service';
 import { Response, Request } from 'express';
+import { AppleProvider } from '@post0/backend/services/auth/providers/apple.provider';
 import { AuthService } from '@post0/backend/services/auth/auth.service';
 import { AuthService as AuthChecker } from '@post0/helpers/auth/auth.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
@@ -41,11 +46,13 @@ import {
 @Controller('/user')
 export class UsersController {
   constructor(
+    private readonly post0Access: Post0AccessService,
     private _subscriptionService: SubscriptionService,
     private _paymentService: PaymentService,
     private _authService: AuthService,
     private _orgService: OrganizationService,
     private _userService: UsersService,
+    private readonly workspaces: WorkspaceService,
     private _trackService: TrackService
   ) {}
 
@@ -90,11 +97,17 @@ export class UsersController {
       throw new HttpForbiddenException();
     }
 
+    const workspacePlan = this.post0Access.enabled() && !user.post0Guest && !organization.post0Guest
+      ? await this.post0Access.displayPlan(organization.id)
+      : undefined;
     const impersonate = req.cookies.impersonate || req.headers.impersonate;
     // @ts-ignore
     return {
       ...user,
       orgId: organization.id,
+      workspacePlan,
+      post0Guest: user.post0Guest || organization.post0Guest === true,
+      unlimitedChannels: hasUnlimitedChannels(organization.post0Guest),
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
         : // @ts-ignore
@@ -102,7 +115,9 @@ export class UsersController {
       tier:
         // @ts-ignore
         organization?.subscription?.subscriptionTier ||
-        (!process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
+        (workspacePlan === 'stripe' || workspacePlan === 'apple'
+          ? 'PRO'
+          : !process.env.STRIPE_PUBLISHABLE_KEY ? 'ULTIMATE' : 'FREE'),
       // @ts-ignore
       role: organization?.users[0]?.role,
       // @ts-ignore
@@ -289,21 +304,103 @@ export class UsersController {
 
   @Get('/organizations')
   async getOrgs(@GetUserFromRequest() user: User) {
-    return (await this._orgService.getOrgsByUserId(user.id))
+    return (await this._orgService.getOrgsByUserId(user.id, true))
       .filter((f) => !f.users[0].disabled)
       .map((p) => ({
         id: p.id,
         name: p.name,
         users: p.users,
         subscription: p.subscription,
+        channelCount: p._count.Integration,
       }));
   }
 
+  @Post('/workspace-name')
+  async renameWorkspace(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() organization: Organization,
+    @Body('orgId') orgId: string,
+    @Body('name') value: unknown
+  ) {
+    if (!organization?.id || orgId !== organization.id || !user?.id || user.post0Guest) {
+      throw new HttpException('Workspace is no longer available.', 409);
+    }
+    const name = typeof value === 'string' ? value.trim() : '';
+    if (!name || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name)) {
+      throw new HttpException('Enter a workspace name of 1 to 80 characters.', 400);
+    }
+    const result = await this._orgService.renameWorkspace(organization.id, user.id, name);
+    if (result.count !== 1) {
+      throw new HttpException('Only the workspace owner can rename it.', 403);
+    }
+    return { id: organization.id, name };
+  }
+
+  @Get('/workspace-merges')
+  async workspaceMerges(@GetUserFromRequest() user: User, @GetOrgFromRequest() org: Organization) {
+    if (!user?.id || user.post0Guest || !org?.id || org.post0Guest) {
+      throw new HttpException('Sign in to manage workspaces.', 409);
+    }
+    return this.workspaces.merges(user.id, org.id);
+  }
+
+  @Get('/workspace-actions')
+  async workspaceActions(@GetUserFromRequest() user: User, @GetOrgFromRequest() org: Organization) {
+    if (!user?.id || user.post0Guest || !org?.id || org.post0Guest) {
+      throw new HttpException('Sign in to manage workspaces.', 409);
+    }
+    return this.workspaces.actions(user.id, org.id);
+  }
+
+  @Post('/delete-workspace')
+  async deleteWorkspace(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() org: Organization,
+    @Body('orgId') orgId: string,
+    @Body('impact') impact: DeletionImpact | undefined,
+    @Res({ passthrough: true }) response: Response
+  ) {
+    this.requireCurrentWorkspace(user, org, orgId);
+    const next = await this.workspaces.remove(user.id, orgId, impact);
+    this.selectWorkspace(response, next);
+    return { orgId: next };
+  }
+
+  @Post('/merge-workspace')
+  async mergeWorkspace(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() org: Organization,
+    @Body('orgId') orgId: string,
+    @Body('sourceId') sourceId: string
+  ) {
+    this.requireCurrentWorkspace(user, org, orgId);
+    if (typeof sourceId !== 'string' || !sourceId || sourceId === orgId) {
+      throw new HttpException('Choose a different guest workspace.', 400);
+    }
+    return this.workspaces.merge(user.id, orgId, sourceId);
+  }
+
+  private requireCurrentWorkspace(user: User, org: Organization, id: string) {
+    if (!user?.id || user.post0Guest || !org?.id || org.post0Guest || org.id !== id) {
+      throw new HttpException('Workspace is no longer available.', 409);
+    }
+  }
+
   @Post('/change-org')
-  changeOrg(
+  async changeOrg(
+    @GetUserFromRequest() user: User,
     @Body('id') id: string,
     @Res({ passthrough: true }) response: Response
   ) {
+    const memberships = await this._orgService.getOrgsByUserId(user.id);
+    if (!memberships.some((org) => org.id === id && org.users[0]?.disabled === false)) {
+      throw new HttpException('Workspace is no longer available.', 409);
+    }
+    this.selectWorkspace(response, id);
+    response.status(200).send();
+  }
+
+  private selectWorkspace(response: Response, id: string) {
     response.cookie('showorg', id, {
       ...(!process.env.NOT_SECURED
         ? {
@@ -318,13 +415,16 @@ export class UsersController {
     if (process.env.NOT_SECURED) {
       response.header('showorg', id);
     }
-
-    response.status(200).send();
   }
 
   @Get('/delete-account-info')
-  getDeleteAccountInfo(@GetUserFromRequest() user: User) {
-    return this._userService.getDeleteAccountInfo(user.id);
+  async getDeleteAccountInfo(@GetUserFromRequest() user: User) {
+    const apple = await this._userService.getAppleIdentity(user.id);
+    return {
+      ...(await this._userService.getDeleteAccountInfo(user.id)),
+      requiresAppleReauthentication: !!apple && AppleProvider.canRevokeNative(),
+      requiresAppleManualRevocation: !!apple && !AppleProvider.canRevokeNative(),
+    };
   }
 
   @Post('/delete-account')
@@ -340,6 +440,19 @@ export class UsersController {
         400
       );
     }
+
+    const code = req.body?.appleAuthorizationCode;
+    if (typeof code === 'string' && code) {
+      const apple = await this._userService.getAppleIdentity(user.id);
+      if (!apple) throw new HttpException('No linked Apple account', 422);
+      try {
+        await AppleProvider.revokeNative(code, apple.subject);
+      } catch {
+        throw new HttpException('Could not revoke Apple access. Retry or revoke manually.', 422);
+      }
+    }
+    // Apple TN3194: if no token/code is available, still honor deletion.
+    // Clients show manual revocation instructions based on delete-account-info.
 
     // Cancel billing before scrubbing the account — once the account is
     // deleted there is no way to retry a failed cancellation

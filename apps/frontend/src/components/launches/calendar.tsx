@@ -47,6 +47,7 @@ import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { groupBy, sortBy } from 'lodash';
 import { extend } from 'dayjs';
 import { isUSCitizen } from './helpers/isuscitizen.utils';
+import { changeSchedule, loadSchedule, MobileSchedule } from './mobile-schedule';
 import { StatisticsModal } from '@post0/frontend/components/launches/statistics';
 import { MissingReleaseModal } from '@post0/frontend/components/launches/missing-release.modal';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -64,6 +65,7 @@ import {
 import { Button } from '@post0/react/form/button';
 import type { PublicationStatus } from '@post0/frontend/components/launches/publication-status';
 import {
+  canModifyCalendarPost,
   getPublicationStatus,
   publicationToneDot,
 } from '@post0/frontend/components/launches/publication-status';
@@ -152,12 +154,48 @@ const usePostActions = (onMutate?: () => void) => {
         publishDate: loadPost.actualDate || loadPost.publishDate,
       };
 
-      const data = await (await fetch(`/posts/group/${post.group}`)).json();
+      // A mobile batch shares a group across destinations. Edit the tapped row by ID.
+      if (!isDuplicate && !canModifyCalendarPost(post)) {
+        window.open('/p/' + post.id + '?share=true', '_blank');
+        return;
+      }
+      if (!isDuplicate && post.creationMethod === 'POST0') {
+        const scheduled = await loadSchedule(fetch, post.id);
+        if (!scheduled) {
+          toaster.show(t('schedule_not_editable', 'This post is no longer available to edit.'), 'warning');
+          mutate();
+          return;
+        }
+        modal.openModal({
+          id: 'mobile-schedule',
+          title: t('edit_scheduled_post', 'Edit scheduled post'),
+          closeOnClickOutside: false, closeOnEscape: false, withCloseButton: false,
+          classNames: { modal: 'w-full max-w-[520px]' },
+          children: (
+            <MobileSchedule post={scheduled} account={post.integration?.name}
+              refresh={mutate} />
+          ),
+        });
+        return;
+      }
+      const response = await fetch(`/posts/group/${post.group}`).catch(() => null);
+      const data = response?.ok ? await response.json().catch((): null => null) : null;
+      if (isDuplicate && post.creationMethod === 'POST0' && data?.posts) {
+        data.posts = data.posts.filter((row: Post) => row.id === post.id);
+      }
       if (!data?.posts?.length) {
         toaster.show(t('post_not_found', 'Post not found'), 'warning');
         mutate();
         return;
       }
+      // A failed batch can have successful siblings. Never preselect those
+      // or the destinations the user happened to post to most recently.
+      const retryChannels =
+        isDuplicate && post.creationMethod === 'POST0' && post.state === 'ERROR'
+          ? integrations
+              .filter((i) => i.id === post.integration.id && !i.disabled && !i.inBetweenSteps)
+              .map((i) => i.id)
+          : undefined;
       const date = !isDuplicate
         ? null
         : (await (await fetch('/posts/find-slot')).json()).date;
@@ -171,7 +209,6 @@ const usePostActions = (onMutate?: () => void) => {
         removeLayout: true,
         closeOnEscape: false,
         withCloseButton: false,
-        askClose: true,
         fullScreen: true,
         classNames: {
           modal: 'w-[100%] max-w-[1400px] text-textColor',
@@ -179,6 +216,7 @@ const usePostActions = (onMutate?: () => void) => {
         children: (
           <ExistingData value={data}>
             <AddEditModal
+              selectedChannels={retryChannels}
               {...(isDuplicate
                 ? {
                     onlyValues: data.posts.map(
@@ -233,6 +271,14 @@ const usePostActions = (onMutate?: () => void) => {
 
   const deletePost = useCallback(
     (post: any) => async () => {
+      const mobile = post.creationMethod === 'POST0';
+      const scheduled = mobile && canModifyCalendarPost(post)
+        ? await loadSchedule(fetch, post.id) : null;
+      if (mobile && !scheduled) {
+        toaster.show(t('schedule_not_cancellable', 'This post cannot be canceled from the calendar.'), 'warning');
+        mutate();
+        return;
+      }
       if (
         !(await deleteDialog(
           t(
@@ -248,9 +294,14 @@ const usePostActions = (onMutate?: () => void) => {
         return;
       }
 
-      await fetch(`/posts/${post.group}`, {
-        method: 'DELETE',
-      });
+      const response = scheduled
+        ? await changeSchedule(fetch, scheduled, { action: 'cancel' })
+        : await fetch(`/posts/${post.group}`, { method: 'DELETE' }).catch(() => null);
+      if (!response?.ok) {
+        toaster.show(t('post_delete_failed', 'Could not delete the post. Check the calendar and try again.'), 'warning');
+        mutate();
+        return;
+      }
 
       toaster.show(
         t('post_deleted_successfully', 'Post deleted successfully'),
@@ -481,7 +532,7 @@ export const DayView = () => {
   );
 };
 export const WeekView = () => {
-  const { startDate, currentHour } = useCalendar();
+  const { startDate, currentHour, openDay } = useCalendar();
 
   const days = useMemo(() => {
     dayjs.locale(i18next.resolvedLanguage || 'en');
@@ -498,9 +549,12 @@ export const WeekView = () => {
             const today = day.isSame(currentHour, 'day');
             return (
               <div key={day.format('YYYY-MM-DD')} className="min-w-0 flex flex-col">
-                <div
+                <button
+                  type="button"
+                  aria-label={day.format('dddd, MMMM D, YYYY')}
+                  onClick={() => openDay(day)}
                   className={clsx(
-                    'h-[30px] mb-[12px] flex items-center gap-[6px] border-b border-post0-hair text-[12px] font-[600] uppercase tracking-[0.04em]',
+                    'hover:bg-post0-fill focus-visible:ring-2 focus-visible:ring-post0-ink h-[30px] mb-[12px] flex items-center gap-[6px] border-b border-post0-hair text-[12px] font-[600] uppercase tracking-[0.04em]',
                     today ? 'text-post0-ink' : 'text-post0-muted'
                   )}
                 >
@@ -515,7 +569,7 @@ export const WeekView = () => {
                   >
                     {day.date()}
                   </span>
-                </div>
+                </button>
                 <CalendarColumn getDate={day} />
               </div>
             );
@@ -803,9 +857,11 @@ export const CalendarColumn: FC<{
   const user = useUser();
   const {
     integrations,
+    selectedChannels,
     posts,
     postDates,
     changeDate,
+    openDay,
     display,
     reloadCalendarView,
     sets,
@@ -876,6 +932,18 @@ export const CalendarColumn: FC<{
           t('date_passed', 'This time has already passed'),
           'warning'
         );
+        return;
+      }
+      if (post?.creationMethod === 'POST0') {
+        const scheduled = canModifyCalendarPost(post)
+          ? await loadSchedule(fetch, post.id) : null;
+        const result = scheduled && await changeSchedule(fetch, scheduled, {
+          action: 'save', content: scheduled.content, publishTime: date.valueOf(),
+        });
+        reloadCalendarView();
+        if (!result?.ok && result?.status !== 402) {
+          toaster.show(t('post_move_failed', 'Could not move the post. Check the calendar and try again.'), 'warning');
+        }
         return;
       }
       let action: 'schedule' | 'update' = 'schedule';
@@ -950,7 +1018,7 @@ export const CalendarColumn: FC<{
       if (!item.interval) {
         changeDate(item.id, date);
       }
-      const { status } = await fetch(`/posts/${item.id}/date`, {
+      const response = await fetch(`/posts/${item.id}/date`, {
         method: 'PUT',
         body: JSON.stringify({
           date: date.utc().format('YYYY-MM-DDTHH:mm:ss'),
@@ -959,14 +1027,16 @@ export const CalendarColumn: FC<{
           // for QUEUE posts the flag is a no-op on the server
           ...(action === 'schedule' ? { republish: true } : {}),
         }),
-      });
-      if (status !== 500) {
-        if (item.interval || action === 'schedule') {
-          reloadCalendarView();
-          return;
+      }).catch(() => null);
+      if (!response?.ok) {
+        reloadCalendarView();
+        if (response?.status !== 402) {
+          toaster.show(t('post_move_failed', 'Could not move the post. Check the calendar and try again.'), 'warning');
         }
         return;
       }
+      toaster.show(t('post_moved_to', 'Post moved to {{date}}', { date: date.format('MMM D, HH:mm') }), 'success');
+      if (item.interval || action === 'schedule') reloadCalendarView();
     },
     collect: (monitor) => ({
       canDrop: isBeforeNow ? false : !!monitor.canDrop() && !!monitor.isOver(),
@@ -1008,13 +1078,13 @@ export const CalendarColumn: FC<{
       removeLayout: true,
       closeOnEscape: false,
       withCloseButton: false,
-      askClose: true,
       fullScreen: true,
       classNames: {
         modal: 'w-[100%] max-w-[1400px] text-textColor',
       },
       children: (
         <AddEditModal
+          selectedChannels={!set && selectedChannels?.length ? selectedChannels : undefined}
           allIntegrations={integrations.map((p) => ({
             ...p,
           }))}
@@ -1049,7 +1119,7 @@ export const CalendarColumn: FC<{
       ),
       size: '80%',
     });
-  }, [integrations, getDate, sets, signature, display]);
+  }, [integrations, getDate, sets, signature, display, selectedChannels]);
 
   const addProvider = useAddProvider(reloadCalendarView);
   const add = integrations.length ? addModal : addProvider;
@@ -1136,9 +1206,12 @@ export const CalendarColumn: FC<{
         )}
       >
         <div className="flex items-center justify-between mobile:justify-center">
-          <span
+          <button
+            type="button"
+            aria-label={getDate.format('dddd, MMMM D, YYYY')}
+            onClick={() => openDay(getDate)}
             className={clsx(
-              'h-[24px] min-w-[24px] px-[6px] rounded-full flex items-center justify-center text-[12.5px] tabular-nums',
+              'hover:ring-1 hover:ring-post0-ink focus-visible:ring-2 focus-visible:ring-post0-ink h-[24px] min-w-[24px] px-[6px] rounded-full flex items-center justify-center text-[12.5px] tabular-nums',
               today
                 ? 'bg-post0-ink text-white font-[600]'
                 : muted
@@ -1147,7 +1220,7 @@ export const CalendarColumn: FC<{
             )}
           >
             {getDate.date()}
-          </span>
+          </button>
           {!isBeforeNow && (
             <button
               type="button"
@@ -1289,6 +1362,7 @@ const CalendarItem: FC<{
   const [{ opacity }, dragRef] = useDrag(
     () => ({
       type: 'post',
+      canDrag: canModifyCalendarPost(post),
       item: {
         id: post.id,
         interval: !!post.intervalInDays,
@@ -1298,7 +1372,7 @@ const CalendarItem: FC<{
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    []
+    [post, date]
   );
   const tags = post.tags || [];
 
@@ -1354,12 +1428,14 @@ const CalendarItem: FC<{
       onClick: duplicatePost,
       icon: <Duplicate />,
     },
-    {
-      label: t('delete_post', 'Delete Post'),
-      onClick: deletePost,
-      icon: <DeletePost />,
-      destructive: true,
-    },
+    ...(canModifyCalendarPost(post)
+      ? [{
+          label: t('delete_post', 'Delete Post'),
+          onClick: deletePost,
+          icon: <DeletePost />,
+          destructive: true,
+        }]
+      : []),
   ];
 
   return (
@@ -1415,7 +1491,7 @@ const CalendarItem: FC<{
             identifier={post.integration?.providerIdentifier}
             size={20}
             className="absolute z-10 -bottom-[4px] -end-[8px]"
-            tileClassName="rounded-[6px] border border-fifth"
+            tileClassName="border border-fifth"
           />
         </div>
         <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
@@ -1568,7 +1644,7 @@ const PostStatusMark: FC<{ state: State }> = ({ state }) => {
     <span
       className={clsx(
         'absolute top-[8px] end-[8px] w-[18px] h-[18px] rounded-full bg-white flex items-center justify-center text-[11px] font-[700] shadow-[0_1px_2px_rgba(0,0,0,0.15)]',
-        state === 'PUBLISHED' ? 'text-post0-green' : 'text-post0-accent'
+        state === 'PUBLISHED' ? 'text-post0-green-ink' : 'text-post0-accent'
       )}
     >
       {state === 'PUBLISHED' ? (
@@ -1613,6 +1689,7 @@ const MonthChip: FC<{
   const [{ opacity }, dragRef] = useDrag(
     () => ({
       type: 'post',
+      canDrag: canModifyCalendarPost(post),
       item: {
         id: post.id,
         interval: !!post.intervalInDays,
@@ -1622,7 +1699,7 @@ const MonthChip: FC<{
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    []
+    [post, date]
   );
 
   return (
@@ -1641,7 +1718,6 @@ const MonthChip: FC<{
         identifier={post.integration.providerIdentifier}
         size={20}
         className="shrink-0"
-        tileClassName="rounded-[6px]"
       />
       <span className="flex-1 min-w-0 truncate mobile:hidden">{text}</span>
       <span
@@ -1671,6 +1747,7 @@ const PosterItem: FC<{
   const [{ opacity }, dragRef] = useDrag(
     () => ({
       type: 'post',
+      canDrag: canModifyCalendarPost(post),
       item: {
         id: post.id,
         interval: !!post.intervalInDays,
@@ -1680,7 +1757,7 @@ const PosterItem: FC<{
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    []
+    [post, date]
   );
   // phones have no room for the inspector, a tap opens the post
   const choose = useCallback(() => {
@@ -1718,7 +1795,7 @@ const PosterItem: FC<{
           identifier={post.integration.providerIdentifier}
           size={20}
           className="absolute top-[8px] start-[8px]"
-          tileClassName="rounded-[6px] shadow-[0_0_0_1.5px_white]"
+          tileClassName="shadow-[0_0_0_1.5px_white]"
         />
         <PostStatusMark state={post.state} />
         {duration !== undefined && (
@@ -1801,6 +1878,7 @@ export const CalendarInspector: FC = () => {
   const status = getPublicationStatus(post, publicationNow);
   const media = postMedia(post);
   const caption = postText(post);
+  const canModify = canModifyCalendarPost(post);
 
   return (
     <aside className="w-[280px] shrink-0 sticky top-0 self-start flex flex-col gap-[14px] mobile:hidden">
@@ -1835,11 +1913,17 @@ export const CalendarInspector: FC = () => {
             {t('post_failed_title', "This post didn't go out")}
           </div>
           <div className="mt-[2px] text-post0-ink">
-            {t(
-              'post_failed_body',
-              'Publishing to {{channel}} failed. Open the post to check it, then try again.',
-              { channel: post.integration.name }
-            )}
+            {canModify
+              ? t(
+                  'post_failed_body',
+                  'Publishing to {{channel}} failed. Open the post to check it, then try again.',
+                  { channel: post.integration.name }
+                )
+              : t(
+                  'mobile_post_failed_body',
+                  'Duplicate this post and review {{channel}} before trying again.',
+                  { channel: post.integration.name }
+                )}
           </div>
         </div>
       )}
@@ -1848,7 +1932,6 @@ export const CalendarInspector: FC = () => {
           <PlatformIcon
             identifier={post.integration.providerIdentifier}
             size={20}
-            tileClassName="rounded-[4px]"
           />
           <span className="truncate">{post.integration.name}</span>
         </Fact>
@@ -1878,15 +1961,17 @@ export const CalendarInspector: FC = () => {
         >
           {t('duplicate', 'Duplicate')}
         </button>
-        <button
-          type="button"
-          onClick={editPost(post, false)}
-          className="flex-1 h-[38px] rounded-full bg-post0-ink text-white text-[13.5px] font-[600] hover:opacity-90"
-        >
-          {status.phase === 'failed'
-            ? t('edit_and_retry', 'Edit and retry')
-            : t('edit', 'Edit')}
-        </button>
+        {canModify && (
+          <button
+            type="button"
+            onClick={editPost(post, false)}
+            className="flex-1 h-[38px] rounded-full bg-post0-ink text-white text-[13.5px] font-[600] hover:opacity-90"
+          >
+            {status.phase === 'failed'
+              ? t('edit_and_retry', 'Edit and retry')
+              : t('edit', 'Edit')}
+          </button>
+        )}
       </div>
       <div className="flex justify-center gap-[16px] text-[12.5px] text-post0-muted">
         <button
@@ -1905,13 +1990,15 @@ export const CalendarInspector: FC = () => {
             {t('statistics', 'Statistics')}
           </button>
         )}
-        <button
-          type="button"
-          className="hover:text-post0-accent"
-          onClick={deletePost(post)}
-        >
-          {t('delete', 'Delete')}
-        </button>
+        {canModify && (
+          <button
+            type="button"
+            className="hover:text-post0-accent"
+            onClick={deletePost(post)}
+          >
+            {t('delete', 'Delete')}
+          </button>
+        )}
       </div>
     </aside>
   );

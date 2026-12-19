@@ -1,92 +1,96 @@
 'use client';
 
-import React, { FC, useCallback, useEffect, useState } from 'react';
-import { useModals } from '@post0/frontend/components/layout/new-modal';
-import { Integration } from '@prisma/client';
-import useSWR from 'swr';
-import { useFetch } from '@post0/helpers/utils/custom.fetch';
-import { Button } from '@post0/react/form/button';
-import { useT } from '@post0/react/translation/get.transation.service.client';
-export const CustomerModal: FC<{
-  integration: Integration & {
-    customer?: {
-      id: string;
-      name: string;
-    };
-  };
-  onClose: () => void;
-}> = (props) => {
-  const t = useT();
+import { useState } from 'react';
+import { useModals } from '../layout/new-modal';
+import { useChannelGroups } from './channel-groups';
 
-  const fetch = useFetch();
-  const { onClose, integration } = props;
-  const [customer, setCustomer] = useState(
-    integration.customer?.name || undefined
-  );
+export function CustomerModal({
+  integration,
+  onClose,
+}: {
+  integration: { id: string };
+  onClose: () => void;
+}) {
+  const { data, save, error, reload } = useChannelGroups();
   const modal = useModals();
-  const loadCustomers = useCallback(async () => {
-    return (await fetch('/integrations/customers')).json();
-  }, []);
-  const removeFromCustomer = useCallback(async () => {
-    saveCustomer(true);
-  }, []);
-  const saveCustomer = useCallback(
-    async (removeCustomer?: boolean) => {
-      if (!customer) {
-        return;
-      }
-      await fetch(`/integrations/${integration.id}/customer-name`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          name: removeCustomer ? '' : customer,
-        }),
-      });
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!data)
+    return error ? (
+      <button onClick={() => reload()}>Retry loading groups</button>
+    ) : (
+      <span>Loading groups…</span>
+    );
+  const toggle = async (id?: string) => {
+    if (busy) return;
+    const target = data.groups.find((g) => g.id === id);
+    if (
+      target?.ids.length === 1 &&
+      target.ids.includes(integration.id) &&
+      !confirm('Remove the last channel and delete this group?')
+    )
+      return;
+    const next = target
+      ? data.groups
+          .map((g) =>
+            g.id !== id
+              ? g
+              : {
+                  ...g,
+                  ids: g.ids.includes(integration.id)
+                    ? g.ids.filter((x) => x !== integration.id)
+                    : [...g.ids, integration.id],
+                }
+          )
+          .filter((g) => g.ids.length)
+      : [
+          ...data.groups,
+          { id: crypto.randomUUID(), name: name.trim(), ids: [integration.id] },
+        ];
+    setBusy(true);
+    try {
+      await save(data, next);
       modal.closeAll();
       onClose();
-    },
-    [customer]
-  );
-  const { data } = useSWR('/customers', loadCustomers);
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
   return (
-    <div className="relative w-full">
-      <div className="flex flex-col gap-[6px]">
-        <label
-          htmlFor="customer-name"
-          className="text-[14px] font-[500] text-post0-ink"
+    <div className="flex flex-col gap-3">
+      {data.groups.map((g) => (
+        <button
+          key={g.id}
+          disabled={busy}
+          className="flex justify-between py-2"
+          onClick={() => toggle(g.id)}
         >
-          {t('select_customer_label', 'Group')}
-        </label>
-        <input
-          id="customer-name"
-          list="customer-name-options"
-          value={customer ?? ''}
-          onChange={(e) => setCustomer(e.target.value)}
-          placeholder={t(
-            'group_input_placeholder',
-            'Pick a group or type a new name'
-          )}
-          autoComplete="off"
-          className="bg-newBgColorInner h-[42px] border-newTableBorder border rounded-[8px] text-post0-ink placeholder:text-post0-placeholder px-[16px] text-[14px] outline-none focus-visible:border-post0-ink"
-        />
-        <datalist id="customer-name-options">
-          {(data?.map((p: any) => p.name) || []).map((name: string) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-      </div>
-
-      <div className="mt-[24px] flex items-center gap-[10px]">
-        <Button onClick={() => saveCustomer()}>{t('save', 'Save')}</Button>
-        {!!integration?.customer?.name && (
-          <Button
-            secondary
-            className="!text-post0-accent"
-            onClick={removeFromCustomer}
-          >
-            {t('remove_from_customer', 'Remove from group')}
-          </Button>
-        )}
-      </div>
+          <span className="truncate">{g.name}</span>
+          <span>{g.ids.includes(integration.id) ? 'Remove' : 'Add'}</span>
+        </button>
+      ))}
+      <input
+        value={name}
+        aria-label="New group name"
+        onChange={(e) => setName(e.target.value)}
+        maxLength={60}
+        placeholder="New group name"
+        className="rounded-xl border border-post0-line p-3"
+      />
+      <button
+        disabled={busy || !name.trim()}
+        className="bg-post0-ink text-white py-3 rounded-full disabled:opacity-50"
+        onClick={() => toggle()}
+      >
+        Create group
+      </button>
+      {failed && (
+        <p role="alert">
+          Could not save. Check the latest groups and try again.
+        </p>
+      )}
     </div>
   );
-};
+}

@@ -1,0 +1,67 @@
+name: Database migrations
+
+on:
+  pull_request:
+    paths:
+      - 'libraries/nestjs-libraries/src/database/prisma/schema.prisma'
+      - 'libraries/nestjs-libraries/src/database/prisma/migrations/**'
+      - '.github/workflows/migrations.yml'
+  push:
+    branches: [develop, main]
+    paths:
+      - 'libraries/nestjs-libraries/src/database/prisma/schema.prisma'
+      - 'libraries/nestjs-libraries/src/database/prisma/migrations/**'
+      - '.github/workflows/migrations.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrations-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrations:
+    # Boot runs `prisma migrate deploy`, so a schema.prisma change without a
+    # matching migration would never reach the database. Fail the build instead.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Check migrations match schema.prisma
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          pnpm dlx prisma@6.5.0 migrate diff \
+            --from-migrations ./libraries/nestjs-libraries/src/database/prisma/migrations \
+            --to-schema-datamodel ./libraries/nestjs-libraries/src/database/prisma/schema.prisma \
+            --shadow-database-url postgresql://postgres:postgres@localhost:5432/postgres \
+            --exit-code \
+            || status=$?
+          if [ "${status:-0}" = 2 ]; then
+            echo "::error::schema.prisma has changes without a migration. Run: pnpm run prisma-migrate-create --name <change>"
+          fi
+          exit "${status:-0}"

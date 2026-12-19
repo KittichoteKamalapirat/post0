@@ -92,6 +92,14 @@ struct ProviderWebRouter {
         }
     }
 
+    /// The web sign-in has no native callback: once the trusted frontend leaves its
+    /// `/auth` pages, the user has signed in (the caller also checks for the auth cookie).
+    func leftSignInPages(_ url: URL, flow: ProviderWebFlow) -> Bool {
+        guard flow == .signIn, configuration.trustsFrontend(url) else { return false }
+        let path = url.path
+        return path != "/auth" && !path.hasPrefix("/auth/")
+    }
+
     func trustsBridgeOrigin(scheme: String, host: String, port: Int, isMainFrame: Bool) -> Bool {
         guard isMainFrame else { return false }
         var components = URLComponents()

@@ -1,3 +1,4 @@
+import { Post0BatchRepository } from './post0-batch.repository';
 import { BadRequestException, HttpException, ServiceUnavailableException } from '@nestjs/common';
 import {
   Post0BatchService,
@@ -152,9 +153,31 @@ describe('Post0BatchService.create', () => {
     expect(access.withinFreeQuota.mock.calls[1]).toEqual(['org-1', [new Date(date)]]);
     expect(access.hasActivePro).not.toHaveBeenCalled();
     expect(repository.create.mock.calls.map((call) => call.slice(5))).toEqual([
-      [false, 5],
-      [false, 5],
+      [false, 5, undefined],
+      [false, 5, undefined],
     ]);
+  });
+
+  it('keeps the cover exclusive to Pinterest in either channel order', async () => {
+    const { service } = setup();
+    const pin = destination('pin-a', 'pinterest');
+    const other = destination('tt-a', 'tiktok');
+    await expect(service.create('org', 'user', 'no-cover', batch([pin]) as any)).rejects.toThrow(/cover/);
+    pin.value[0].image.push({ id: 'cover', path: '/cover.jpg' });
+    for (const posts of [[pin, other], [other, pin]]) {
+      await expect(service.create('org', 'user', 'video-pin', batch(posts) as any)).resolves.toHaveLength(2);
+    }
+    other.value[0].image.push({ id: 'cover', path: '/cover.jpg' });
+    await expect(service.create('org', 'user', 'bad-cover', batch([other, pin]) as any)).rejects.toThrow();
+  });
+
+  it('allows a photo Pin after the monthly video allowance is exhausted', async () => {
+    const { service, access } = setup({ withinFreeQuota: false });
+    const pin = destination('pin-a', 'pinterest');
+    pin.value[0].image = [{ id: 'photo', path: '/photo.jpg' }];
+    await expect(service.create('org-1', 'user-1', 'photo-pin', batch([pin]) as any)).resolves.toHaveLength(1);
+    expect(access.withinFreeQuota).not.toHaveBeenCalled();
+    expect(access.hasActivePro).not.toHaveBeenCalled();
   });
 
   it('requires Pro once the monthly quota is used', async () => {
@@ -169,7 +192,7 @@ describe('Post0BatchService.create', () => {
   });
 
   it('lets Pro post past the monthly quota', async () => {
-    const { service, repository } = setup({
+    const { service, repository, access } = setup({
       withinFreeQuota: false,
       hasActivePro: Promise.resolve(true),
     });
@@ -177,7 +200,8 @@ describe('Post0BatchService.create', () => {
       service.create('org-1', 'user-1', 'idempotency-key-9',
         batch([destination('tiktok-a', 'tiktok')]) as any)
     ).resolves.toHaveLength(1);
-    expect(repository.create.mock.calls[0].slice(5)).toEqual([true, 5]);
+    expect(access.hasActivePro).toHaveBeenCalledWith('org-1');
+    expect(repository.create.mock.calls[0].slice(5)).toEqual([true, 5, undefined]);
   });
 
   it('fails when the quota is used and the subscription cannot be verified', async () => {
@@ -200,16 +224,23 @@ describe('Post0BatchService.dispatchDecision', () => {
 
   const decide = (
     post0Batch: { usedFreeQuota: boolean; state: string },
-    hasActivePro: () => Promise<boolean>
+    hasActivePro: (organizationId: string) => Promise<boolean>,
+    method = 'POST0',
+    freeSlot = post0Batch.usedFreeQuota
   ) => {
     process.env.POST0_ENABLED = 'true';
     const repository = {
+      hasFreeSlot: jest.fn().mockResolvedValue(freeSlot),
       getPostContext: jest.fn().mockResolvedValue({
-        creationMethod: 'POST0',
-        post0Batch: { userId: 'user-1', ...post0Batch },
+        organizationId: 'org-1',
+        creationMethod: method,
+        post0BatchId: method === 'POST0' ? 'native' : null,
+        batchId: method === 'POST0' ? null : 'web',
+        publishDate: new Date('2027-01-01T00:00:00Z'),
+        post0Batch: method === 'POST0' ? { userId: 'user-1', ...post0Batch } : null,
       }),
     };
-    const access = { enabled: () => true, hasActivePro: jest.fn(hasActivePro) };
+    const access = { enabled: () => true, hasActivePro: jest.fn(hasActivePro), freeVideosPerMonth: () => 5 };
     const service = new Post0BatchService(repository as any, access as any, {} as any);
     return service.dispatchDecision('post-1');
   };
@@ -229,11 +260,47 @@ describe('Post0BatchService.dispatchDecision', () => {
       decide({ usedFreeQuota: false, state: 'PENDING' }, async () => false)
     ).resolves.toBe('inactive');
     await expect(
-      decide({ usedFreeQuota: false, state: 'PENDING' }, async () => true)
+      decide({ usedFreeQuota: false, state: 'PENDING' }, async id => id === 'org-1')
     ).resolves.toBe('allowed');
     await expect(
       decide({ usedFreeQuota: false, state: 'PENDING' }, () =>
         Promise.reject(new ServiceUnavailableException()))
     ).resolves.toBe('unavailable');
+  });
+
+  it.each(['WEB', 'MCP', 'POST0'])('checks current month reservations for %s after a move or expiry', async method => {
+    const expired = jest.fn().mockResolvedValue(false);
+    await expect(decide({ usedFreeQuota: false, state: 'PENDING' }, expired, method, true))
+      .resolves.toBe('allowed');
+    expect(expired).not.toHaveBeenCalled();
+    await expect(decide({ usedFreeQuota: true, state: 'PENDING' }, expired, method, false))
+      .resolves.toBe('inactive');
+    expect(expired).toHaveBeenCalledWith('org-1');
+  });
+
+  it('counts partial and ambiguous failures, refunds safe failures and keeps published slots first', async () => {
+    const video = (batchId: string, state = 'QUEUE', error?: string) => ({
+      batchId, image: '[{"path":"clip.mp4"}]', state, error,
+    });
+    const safe = 'POST0_SAFE_FAILURE:rejected';
+    const findMany = jest.fn().mockResolvedValue([
+      video('failed', 'ERROR', safe),
+      video('failed', 'ERROR', safe),
+      video('partial', 'ERROR', safe),
+      video('partial'),
+      video('uncertain', 'ERROR', 'timeout'),
+      { ...video('published', 'ERROR', safe), releaseId: 'posted-before-reply-failed' },
+      { ...video('ios'), batchId: null, post0BatchId: 'native' },
+    ]);
+    const repo = new Post0BatchRepository({ post: { findMany } } as any);
+    const date = new Date('2027-01-01T00:00:00Z');
+    expect(await repo.countVideos('org-1', date)).toBe(4);
+    expect(await repo.hasFreeSlot('org-1', date, 'published', 1)).toBe(true);
+    expect(await repo.hasFreeSlot('org-1', date, 'partial', 1)).toBe(false);
+    expect(await repo.hasFreeSlot('org-1', date, 'native', 4)).toBe(true);
+    expect(await repo.hasFreeSlot('org-1', date, 'text', 0)).toBe(true);
+    expect(findMany.mock.calls[0][0].where.publishDate).toEqual({
+      gte: date, lt: new Date('2027-02-01T00:00:00Z'),
+    });
   });
 });

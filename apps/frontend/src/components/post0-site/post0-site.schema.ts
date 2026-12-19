@@ -38,6 +38,7 @@ export const post0SoftwareSchema = {
   featureList: [
     `Post one video to ${POST0_CORE_PLATFORMS.join(', ')}`,
     `Also publish to ${POST0_EXTRA_PLATFORMS.join(', ')}`,
+    'Publish image and video Pins on the web or through MCP where Pinterest is enabled',
     'Publish now or schedule for later',
     'Per-platform settings and per-platform results',
     'Official OAuth sign-in, no social passwords',

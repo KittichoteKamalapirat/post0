@@ -1,5 +1,6 @@
 'use client';
 
+import { GroupPicks } from '../launches/channel-groups';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import React, {
   FC,
@@ -28,10 +29,8 @@ import {
   getProviderSettingsMeta,
   MediaInfo,
 } from '@post0/frontend/components/new-launch/providers/high.order.provider';
-import {
-  PlatformBadge,
-  useAvailableIntegrations,
-} from '@post0/frontend/components/new-launch/picks.socials.component';
+import { useAvailableIntegrations } from '@post0/frontend/components/new-launch/picks.socials.component';
+import { ChannelAvatar } from '@post0/frontend/components/ui/channel.avatar.component';
 import { EditorWrapper } from '@post0/frontend/components/new-launch/editor';
 import type { FollowUpPolicy } from '@post0/frontend/components/new-launch/providers/follow-up-policy';
 import {
@@ -48,7 +47,6 @@ import { useModals } from '@post0/frontend/components/layout/new-modal';
 import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
 import { hasExtension } from '@post0/helpers/utils/has.extension';
 import { VideoFrame } from '@post0/react/helpers/video.frame';
-import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { MediaComponentInner } from '@post0/frontend/components/launches/helpers/media.settings.component';
 import { DatePickerPanel } from '@post0/frontend/components/launches/helpers/date.picker';
 import {
@@ -637,27 +635,7 @@ const Avatar: FC<{
       !disabled && 'cursor-pointer'
     )}
   >
-    <div
-      className={clsx(
-        'relative w-[52px] h-[52px] rounded-full flex items-center justify-center bg-post0-fill transition-all',
-        on && 'shadow-[0_0_0_2px_var(--post0-ink)]'
-      )}
-    >
-      {/* an unpicked channel greys its avatar only: the platform badge keeps
-          its brand colours */}
-      <ImageWithFallback
-        fallbackSrc="/no-picture.jpg"
-        src={integration.picture || '/no-picture.jpg'}
-        className={clsx(
-          'rounded-full w-[44px] h-[44px] object-cover transition-all',
-          !on && 'grayscale opacity-[0.55]'
-        )}
-        alt={integration.name}
-        width={44}
-        height={44}
-      />
-      <PlatformBadge integration={integration} />
-    </div>
+    <ChannelAvatar integration={integration} on={on} />
     <span className="line-clamp-2 break-words max-w-full">
       {integration.name}
     </span>
@@ -696,6 +674,10 @@ export const PostToStep: FC<{ n: number; customer?: ReactNode }> = ({
       }`}
       aside={customer}
     >
+      {!existing.integration && (
+        <GroupPicks available={available} selected={selected} locked={!!locked}
+          toggle={item => addOrRemoveSelectedIntegration(item, {})} />
+      )}
       <div
         className={clsx(
           'flex flex-wrap gap-y-[14px] p-[2px]',
@@ -811,7 +793,6 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
         <PlatformIcon
           identifier={integration.identifier}
           size={20}
-          tileClassName="rounded-[6px]"
         />
         <div className="min-w-0">
           <b className="block font-[600] text-[13.5px] truncate">
@@ -835,7 +816,7 @@ const ChannelRow: FC<{ id: string; globalFollowUpPolicy: FollowUpPolicy }> = ({
         <span
           className={clsx(
             'text-[12px] font-[600] whitespace-nowrap truncate mobile:max-w-[140px]',
-            missing.length ? 'text-post0-accent' : 'text-post0-green'
+            missing.length ? 'text-post0-accent' : 'text-post0-green-ink'
           )}
         >
           {missing.length
