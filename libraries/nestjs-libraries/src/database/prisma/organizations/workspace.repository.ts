@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
-import { unusedWorkspace } from './workspace-content';
+import { carriedInspirations, unusedWorkspace } from './workspace-content';
 import { relocateWorkspaceFiles } from '@post0/nestjs-libraries/upload/workspace-files';
 import { erasedChannelData } from '../integrations/integration.repository';
 
@@ -122,10 +122,12 @@ export class WorkspaceRepository {
         },
         media: { none: { status: 'processing' } },
         notifications: undefined,
+        inspirations: undefined,
         OR: [
           { Integration: { some: { deletedAt: null } } },
           { media: { some: { deletedAt: null } } },
           { post: { some: { deletedAt: null } } },
+          { inspirations: { some: { deletedAt: null } } },
         ],
       },
       select: { id: true, name: true },
@@ -256,6 +258,18 @@ export class WorkspaceRepository {
         await tx.integration.updateMany({ where, data });
         await tx.post.updateMany({ where, data });
         await tx.media.updateMany({ where, data });
+        const carried = await carriedInspirations(tx, sourceId, orgId);
+        // a workspace holds a link once, the account's removed ones make room
+        await tx.inspiration.deleteMany({
+          where: {
+            organizationId: orgId,
+            url: { in: carried.map(({ url }) => url) },
+          },
+        });
+        await tx.inspiration.updateMany({
+          where: { id: { in: carried.map(({ id }) => id) } },
+          data,
+        });
         await tx.organization.updateMany({
           where: {
             mergedIntoId: sourceId,

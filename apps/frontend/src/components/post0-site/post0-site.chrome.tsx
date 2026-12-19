@@ -1,10 +1,13 @@
 import { getSiteAccount } from './site-account';
+import { Post0WebMcp } from './post0-webmcp';
 import Image from 'next/image';
 import Link from 'next/link';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
@@ -34,6 +37,7 @@ export const Post0SiteHeader = async () => {
   const account = await getSiteAccount();
   return (
     <header className="relative px-6 py-5 md:px-12">
+      <Post0WebMcp />
       <nav className="mx-auto flex max-w-6xl items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <Image
@@ -167,48 +171,75 @@ export const Post0LinkCard = ({
 
 // Footer columns, Post Bridge style: every public section of the site, so
 // visitors and crawlers reach the tools, comparisons and guides from any page.
+// Labels stay short so each fits on one line; a column may hold two groups.
 const footerColumns = [
-  {
-    title: 'Product',
-    links: [
-      { href: '/pricing', label: 'Pricing' },
-      { href: '/faq', label: 'FAQ' },
-      { href: '/mcp', label: 'MCP for AI assistants' },
-      { href: '/auth/login', label: 'Sign in' },
-    ],
-  },
-  {
-    title: 'Free tools',
-    links: POST0_TOOLS.map((tool) => ({
-      href: `/tools/${tool.slug}`,
-      label: tool.title,
-    })),
-  },
-  {
-    title: 'Compare',
-    links: POST0_COMPARISONS.map((item) => ({
-      href: `/compare/${item.slug}`,
-      label: `Post0 vs ${item.name}`,
-    })),
-  },
-  {
-    title: 'Guides',
-    links: [
-      ...POST0_GUIDES.map((guide) => ({
-        href: `/guides/${guide.slug}`,
-        label: guide.title,
+  [
+    {
+      title: 'Product',
+      links: [
+        { href: '/pricing', label: 'Pricing' },
+        { href: '/faq', label: 'FAQ' },
+        { href: '/blog', label: 'Blog' },
+        { href: '/auth/login', label: 'Sign in' },
+      ],
+    },
+    {
+      title: 'Guides',
+      links: [
+        ...POST0_GUIDES.map((guide) => ({
+          href: `/guides/${guide.slug}`,
+          label: guide.label,
+        })),
+        { href: '/cross-post', label: 'Cross-posting guides' },
+      ],
+    },
+  ],
+  [
+    {
+      title: 'AI assistants',
+      links: [
+        { href: '/mcp', label: 'MCP server' },
+        ...POST0_ASSISTANTS.map((item) => ({
+          href: `/mcp/${item.slug}`,
+          label: `Post from ${item.name}`,
+        })),
+      ],
+    },
+  ],
+  [
+    {
+      title: 'Platforms',
+      links: POST0_PLATFORM_PAGES.map((item) => ({
+        href: `/schedule/${item.slug}`,
+        label: `${item.name} scheduler`,
       })),
-      { href: '/cross-post', label: 'Cross-post guides' },
-      { href: '/blog', label: 'Blog' },
-    ],
-  },
-  {
-    title: 'Company',
-    links: [
-      { href: '/privacy', label: 'Privacy' },
-      { href: '/terms', label: 'Terms' },
-    ],
-  },
+    },
+  ],
+  [
+    {
+      title: 'Free tools',
+      links: POST0_TOOLS.map((tool) => ({
+        href: `/tools/${tool.slug}`,
+        label: tool.label,
+      })),
+    },
+  ],
+  [
+    {
+      title: 'Compare',
+      links: POST0_COMPARISONS.map((item) => ({
+        href: `/compare/${item.slug}`,
+        label: `${item.name} alternative`,
+      })),
+    },
+    {
+      title: 'Legal',
+      links: [
+        { href: '/privacy', label: 'Privacy' },
+        { href: '/terms', label: 'Terms' },
+      ],
+    },
+  ],
 ];
 
 // Phones get 44px rows; long titles wrap inside their row.
@@ -219,7 +250,7 @@ export const Post0SiteFooter = async () => {
   const account = await getSiteAccount();
   return (
     <footer className="border-t border-[#e5dfd5] bg-white px-6 pb-10 pt-14 md:px-12">
-      <div className="mx-auto grid max-w-6xl gap-10 text-sm text-[#625f58] lg:grid-cols-[1.1fr_3fr]">
+      <div className="mx-auto grid max-w-7xl gap-10 text-sm text-[#625f58] lg:grid-cols-[1fr_4fr]">
         <div className="max-w-xs">
           <Link href="/" className="flex items-center gap-2 text-[#151515]">
             <Image
@@ -234,36 +265,40 @@ export const Post0SiteFooter = async () => {
           <p className="mt-4 leading-6">{POST0_SITE.tagline}</p>
           <Post0EmailLink className="mt-3 inline-flex min-h-11 items-center font-medium text-[#151515] underline underline-offset-4 md:min-h-0" />
         </div>
-        {/* Two columns on phones, all five side by side from md up */}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-5">
-          {footerColumns.map((column) => (
-            <div key={column.title} className="min-w-0">
-              <p className="text-xs font-semibold uppercase text-[#78716c]">
-                {column.title}
-              </p>
-              <ul className="mt-3 md:space-y-3">
-                {column.links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={
-                        account && link.href === '/auth/login'
-                          ? account.dashboard
-                          : link.href
-                      }
-                      className={footerLinkClassName}
-                    >
-                      {account && link.href === '/auth/login'
-                        ? 'Dashboard'
-                        : link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+        {/* Two columns on phones, three on tablets, all five side by side on wide screens */}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 xl:grid-cols-5">
+          {footerColumns.map((groups) => (
+            <div key={groups[0].title} className="min-w-0 space-y-8">
+              {groups.map((column) => (
+                <div key={column.title}>
+                  <p className="text-xs font-semibold uppercase text-[#78716c]">
+                    {column.title}
+                  </p>
+                  <ul className="mt-3 md:space-y-3">
+                    {column.links.map((link) => (
+                      <li key={link.href}>
+                        <Link
+                          href={
+                            account && link.href === '/auth/login'
+                              ? account.dashboard
+                              : link.href
+                          }
+                          className={footerLinkClassName}
+                        >
+                          {account && link.href === '/auth/login'
+                            ? 'Dashboard'
+                            : link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           ))}
         </div>
       </div>
-      <p className="mx-auto mt-12 max-w-6xl border-t border-[#e5dfd5] pt-6 text-xs leading-5 text-[#78716c]">
+      <p className="mx-auto mt-12 max-w-7xl border-t border-[#e5dfd5] pt-6 text-xs leading-5 text-[#78716c]">
         Post0 is operated by {POST0_SITE.operator},{' '}
         {POST0_SITE.operatorLocation}.
       </p>

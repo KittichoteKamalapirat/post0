@@ -4,6 +4,7 @@ import React, { FC, useCallback, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import clsx from 'clsx';
 import { usePost0Usage } from './use-post0-usage';
+import { BillingSkeleton } from './billing-skeleton';
 import { PlanSummary, subscriptionDetails } from './plan-summary';
 import { canPurchase } from './purchase-access';
 import type {
@@ -22,7 +23,6 @@ import {
   pillOutlineClassName,
   SettingsEmpty,
   SettingsHeader,
-  Skeleton,
 } from '@post0/frontend/components/design/primitives';
 import {
   Post0BillingPeriod,
@@ -364,10 +364,7 @@ const SignedInPaywall: FC = () => {
         )}
       </SettingsEmpty>
     ) : (
-      <div className="grid gap-[16px] sm:grid-cols-2">
-        <Skeleton className="h-[380px] rounded-[16px]" />
-        <Skeleton className="h-[380px] rounded-[16px]" />
-      </div>
+      <BillingSkeleton free={user.workspacePlan === 'free'} />
     );
   }
 

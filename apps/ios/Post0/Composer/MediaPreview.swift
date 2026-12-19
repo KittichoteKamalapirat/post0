@@ -4,6 +4,7 @@ import SwiftUI
 
 struct MediaPreview: View {
     let media: LocalMedia
+    var coverMilliseconds: Int?
     @State private var page = 0
     @State private var availableWidth: CGFloat = 360
     @State private var photoRatios: [URL: CGFloat] = [:]
@@ -39,7 +40,7 @@ struct MediaPreview: View {
                 }
                 .onChange(of: media.fileURLs) { page = 0 }
             } else {
-                LocalVideoPreview(video: media)
+                LocalVideoPreview(video: media, coverMilliseconds: coverMilliseconds)
                     .id(media.fileURL)
             }
         }
@@ -103,6 +104,7 @@ struct LocalPhotoPreview: View {
 
 private struct LocalVideoPreview: View {
     let video: LocalMedia
+    let coverMilliseconds: Int?
     @State private var poster: UIImage?
     @State private var player: AVPlayer?
     @State private var loading = true
@@ -155,18 +157,129 @@ private struct LocalVideoPreview: View {
                 }
             }
         }
-        .task(id: video.fileURL) {
-            defer { loading = false }
-            if video.id.rawValue == "fixture-video" {
-                poster = UIImage(named: "FixtureVideoCover")
-                return
+        .task(id: coverMilliseconds) {
+            loading = true
+            player?.pause()
+            player = nil
+            poster = nil
+            let frame = await video.coverImage(at: coverMilliseconds ?? 0, size: 1280)
+            guard !Task.isCancelled else { return }
+            poster = frame
+            loading = false
+        }
+    }
+}
+
+extension LocalMedia {
+    func coverImage(at milliseconds: Int, size: CGFloat) async -> UIImage? {
+        if id.rawValue == "fixture-video" { return UIImage(named: "FixtureVideoCover") }
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: fileURL))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: size, height: size)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let time = CMTime(value: Int64(milliseconds), timescale: 1000)
+        guard let frame = try? await generator.image(at: time), !Task.isCancelled else { return nil }
+        return UIImage(cgImage: frame.image)
+    }
+}
+
+struct CoverEditor: View {
+    let video: LocalMedia
+    let initial: Int?
+    let apply: (Int?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var time: Double
+    @State private var thumbnails: [Int: UIImage] = [:]
+    @State private var image: UIImage?
+    @State private var renderedTime: Int?
+    @State private var failed = false
+
+    init(video: LocalMedia, initial: Int?, apply: @escaping (Int?) -> Void) {
+        self.video = video
+        self.initial = initial
+        self.apply = apply
+        _time = State(initialValue: Double(initial ?? 0))
+    }
+
+    private var end: Double { max(1, ceil(video.durationSeconds * 1000) - 1) }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                ZStack {
+                    if let image {
+                        Image(uiImage: image).resizable().scaledToFit()
+                    } else if !failed {
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if failed { Text("Can’t load this frame. Try another position.").font(.footnote) }
+                Text("\(time / 1000, specifier: "%.2f") s").monospacedDigit()
+                VStack(spacing: 6) {
+                    HStack(spacing: 1) {
+                        ForEach(0..<9, id: \.self) { index in
+                            Color(uiColor: .secondarySystemFill)
+                                .overlay {
+                                    if let thumbnail = thumbnails[index] {
+                                        Image(uiImage: thumbnail).resizable().scaledToFill()
+                                    }
+                                }.clipped()
+                        }
+                    }
+                    .frame(height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay {
+                        GeometryReader { geometry in
+                            RoundedRectangle(cornerRadius: 6).strokeBorder(.white, lineWidth: 3)
+                                .shadow(radius: 2).frame(width: 20)
+                                .offset(x: (geometry.size.width - 20) * time / end)
+                            Color.clear.contentShape(Rectangle())
+                                .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                                    time = (min(1, max(0, value.location.x / max(1, geometry.size.width))) * end).rounded()
+                                })
+                        }
+                    }
+                    .accessibilityHidden(true)
+                    Slider(value: $time, in: 0...end, step: 1)
+                        .accessibilityLabel("Cover time")
+                        .accessibilityValue("\(time / 1000, specifier: "%.2f") seconds")
+                }
+                Text("Applies to TikTok Direct Post and Instagram Reels. Drafts with a custom cover stay on this iPhone.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if initial != nil {
+                    Button("Remove custom cover") { apply(nil); dismiss() }
+                }
             }
-            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video.fileURL))
-            generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 1280, height: 1280)
-            if let frame = try? await generator.image(at: .zero), !Task.isCancelled {
-                poster = UIImage(cgImage: frame.image)
+            .padding(20)
+            .navigationTitle("Edit cover")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { apply(Int(time)); dismiss() }
+                        .disabled(renderedTime != Int(time))
+                        .accessibilityIdentifier("saveCover")
+                }
+            }
+            .task {
+                for index in 0..<9 {
+                    guard !Task.isCancelled else { return }
+                    thumbnails[index] = await video.coverImage(at: Int(end * Double(index) / 8), size: 196)
+                }
+            }
+            .task(id: Int(time)) {
+                let stamp = Int(time)
+                failed = false
+                do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
+                let frame = await video.coverImage(at: stamp, size: 1280)
+                guard !Task.isCancelled else { return }
+                failed = frame == nil
+                image = frame
+                renderedTime = failed ? nil : stamp
             }
         }
+        .tint(Post0Design.ink)
     }
 }

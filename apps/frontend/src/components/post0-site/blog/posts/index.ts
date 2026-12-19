@@ -94,6 +94,13 @@ import { podcastContentRepurposingMap } from '@post0/frontend/components/post0-s
 import { founderContentReviewRoutine } from '@post0/frontend/components/post0-site/blog/posts/founder-content-review-routine';
 import { freelancerContentMonthlyReview } from '@post0/frontend/components/post0-site/blog/posts/freelancer-content-monthly-review';
 import { smallBusinessVideoRoiReview } from '@post0/frontend/components/post0-site/blog/posts/small-business-video-roi-review';
+import { howToScheduleLinkedinPosts } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-linkedin-posts';
+import { howToSchedulePostsOnX } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-posts-on-x';
+import { howToScheduleThreadsPosts } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-threads-posts';
+import { howToScheduleFacebookPosts } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-facebook-posts';
+import { howToSchedulePinterestPins } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-pinterest-pins';
+import { postToMultipleTiktokAccounts } from '@post0/frontend/components/post0-site/blog/posts/post-to-multiple-tiktok-accounts';
+import { postToMultipleInstagramAccounts } from '@post0/frontend/components/post0-site/blog/posts/post-to-multiple-instagram-accounts';
 
 export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   howLongCanYoutubeShortsBe,
@@ -107,7 +114,6 @@ export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   howToUploadYoutubeShorts,
   howToScheduleTiktokPosts,
   howToScheduleInstagramReels,
-  postBridgeAlternatives,
   howToScheduleYoutubeShorts,
   youtubeShortsMonetization,
   howManyHashtagsOnInstagram,
@@ -117,18 +123,26 @@ export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   youtubeShortsVsTiktok,
   bestTimeToPostYoutubeShorts,
   bestTimeToPostReels,
+  postBridgeAlternatives,
   howOftenToPostOnTiktok,
   howToPostAReelOnInstagram,
   howToMakeYoutubeShorts,
   shortVideoIdeas,
+  howToScheduleLinkedinPosts,
   howToGetMoreViewsOnTiktok,
+  howToScheduleFacebookPosts,
   howToGetMoreViewsOnYoutubeShorts,
+  howToScheduleThreadsPosts,
   tiktokCaptionTips,
+  howToSchedulePostsOnX,
   youtubeShortsAlgorithm,
+  howToSchedulePinterestPins,
   repurposeTiktokToReelsAndShorts,
   batchFilmShortVideos,
+  postToMultipleTiktokAccounts,
   soloCreatorContentCalendar,
   socialMediaForCoaches,
+  postToMultipleInstagramAccounts,
   podcastClipsForSocialMedia,
   founderLedVideoMarketing,
   socialMediaForFreelancers,

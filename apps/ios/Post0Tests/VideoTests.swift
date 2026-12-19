@@ -59,6 +59,8 @@ final class VideoTests: XCTestCase {
 
         let video = try await store.importFile(at: fixture.video)
 
+        let cover = await video.coverImage(at: 33, size: 128)
+        XCTAssertNotNil(cover)
         XCTAssertNotEqual(video.fileURL, fixture.video)
         XCTAssertEqual(video.fileURL.deletingLastPathComponent(), fixture.drafts)
         XCTAssertTrue(FileManager.default.fileExists(atPath: video.fileURL.path))

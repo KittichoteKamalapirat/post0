@@ -33,6 +33,7 @@ struct PinterestBoard: Decodable, Identifiable, Sendable {
 }
 
 struct UploadedMedia: Equatable, Sendable {
+    var coverMilliseconds: Int?
     var pinCover: UploadedFile? = nil
     let local: LocalMedia
     let files: [UploadedFile]
@@ -227,6 +228,7 @@ final class PublishingClient {
         do {
             guard media.local == draft.video, media.files.count == draft.video.files.count else { throw PublishingError.invalidMedia }
             var media = media
+            media.coverMilliseconds = draft.coverMilliseconds
             if !draft.video.isPhoto, let video = media.files.first,
                draft.destinations.contains(where: { $0.account.provider == .pinterest }) {
                 if pinCovers[video.id] == nil {
@@ -341,16 +343,12 @@ enum PublishingWire {
             value.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) }
     }
 
-    static func provider(_ identifier: String) -> Provider? {
-        identifier == "instagram-standalone" ? .instagram : Provider(rawValue: identifier)
-    }
-
     static func accounts(_ data: Data, configuration: SessionConfiguration) throws -> [ConnectedAccount] {
         let envelope = try JSONDecoder().decode(AccountsDTO.self, from: data)
         var seen = Set<String>()
         return try envelope.integrations.compactMap { value in
             guard validIdentifier(value.id), seen.insert(value.id).inserted else { throw PublishingError.invalidResponse }
-            guard let provider = provider(value.identifier) else { return nil }
+            guard let provider = Provider(integrationIdentifier: value.identifier) else { return nil }
             guard !value.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PublishingError.invalidResponse }
             let availability: AccountAvailability = value.inBetweenSteps
                 ? .unavailable(reason: "Finish connecting this account in Post0.")
@@ -402,6 +400,7 @@ enum PublishingWire {
 
     static func post(text: PostText, destination: Destination, media: UploadedMedia, date: Date) throws -> Data {
         var files = media.files
+        var useVideoCover = false
         let settings: [String: Any]
         switch destination.configuration {
         case .pinterest(let board, let title, let link):
@@ -415,6 +414,7 @@ enum PublishingWire {
             pin["link"] = link
             settings = pin
         case .instagram, .facebook:
+            useVideoCover = destination.account.provider == .instagram
             settings = ["post_type": "post"]
         case .threads:
             settings = [:]
@@ -432,6 +432,7 @@ enum PublishingWire {
                             "disclose": false, "video_made_with_ai": false, "autoAddMusic": "no"]
                 break
             }
+            useVideoCover = true
             guard !value.brandedContent || value.privacy != .selfOnly,
                   value.discloseCommercialContent == (value.brandedContent || value.yourBrand) else {
                 throw PublishingError.invalidResponse
@@ -443,10 +444,16 @@ enum PublishingWire {
                         "disclose": value.discloseCommercialContent, "video_made_with_ai": value.aiGenerated,
                         "autoAddMusic": media.local.isPhoto && value.autoAddMusic ? "yes" : "no"]
         }
+        var images: [[String: Any]] = files.map { ["id": $0.id, "path": $0.path] }
+        if useVideoCover, let timestamp = media.coverMilliseconds {
+            guard images.count == 1, !media.local.isPhoto, timestamp >= 0,
+                  Double(timestamp) < media.local.durationSeconds * 1000 else { throw PublishingError.invalidMedia }
+            images[0]["thumbnailTimestamp"] = timestamp
+        }
         return try JSONSerialization.data(withJSONObject: [
             "type": "now", "shortLink": false, "date": ISO8601DateFormatter().string(from: date), "tags": [],
             "posts": [["integration": ["id": destination.account.id.rawValue],
-                       "value": [["content": text.value, "image": files.map { ["id": $0.id, "path": $0.path] }]],
+                       "value": [["content": text.value, "image": images]],
                        "settings": settings]]
         ], options: [.sortedKeys])
     }
@@ -499,7 +506,7 @@ enum PublishingWire {
         for row in payload.p {
             guard validIdentifier(row.i), validIdentifier(row.n.i) else { throw PublishingError.invalidResponse }
             guard let account = accountsByPost[row.i] else { continue }
-            guard row.n.i == account.rawValue, provider(row.n.pi) == providers[account], results[account] == nil else {
+            guard row.n.i == account.rawValue, Provider(integrationIdentifier: row.n.pi) == providers[account], results[account] == nil else {
                 throw PublishingError.invalidResponse
             }
             let id = try PostID(row.i)
@@ -540,7 +547,7 @@ enum PublishingWire {
             let accountID = try AccountID(row.n.i)
             let channelName = safePlainText(row.n.n, limit: 80)
             let platform: PublicationPlatform
-            if let provider = provider(row.n.pi) {
+            if let provider = Provider(integrationIdentifier: row.n.pi) {
                 platform = .supported(provider)
             } else {
                 let label = safePlainText(row.n.pi, limit: 40)

@@ -205,6 +205,9 @@ export class IntegrationManager {
       .filter((p) => !!p.channelInformation)
       .map((p) => p.identifier);
   }
+  getLinkInformationProviders() {
+    return socialIntegrationList.filter((p) => !!p.linkInformation);
+  }
   getSocialIntegration(integration: string): SocialProvider {
     return socialIntegrationList.find((i) => i.identifier === integration)!;
   }

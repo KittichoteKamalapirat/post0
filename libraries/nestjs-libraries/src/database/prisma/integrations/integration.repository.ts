@@ -1090,7 +1090,14 @@ export class IntegrationRepository {
     } else {
       // Local storage uses dated server-generated paths and has no org prefix.
       const files = await this._prisma.media.findMany({ where, select: { path: true } });
-      for (const { path } of files) {
+      const covers = await this._prisma.inspiration.findMany({
+        where: { organizationId: org, cover: { not: null } },
+        select: { cover: true },
+      });
+      for (const path of [
+        ...files.map((file) => file.path),
+        ...covers.flatMap(({ cover }) => (cover ? [cover] : [])),
+      ]) {
         if (!path.startsWith(process.env.FRONTEND_URL + '/uploads/')) continue;
         try {
           await this.storage.removeFile(path);
@@ -1118,6 +1125,8 @@ export class IntegrationRepository {
           alt: null, processingError: null,
         },
       }),
+      // nothing else refers to a saved link, its channel rows go with it
+      this._prisma.inspiration.deleteMany({ where }),
       this._prisma.errors.deleteMany({ where }),
       this._prisma.comments.deleteMany({ where }),
       this._prisma.notifications.deleteMany({ where }),

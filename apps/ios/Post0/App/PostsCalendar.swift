@@ -1,4 +1,5 @@
 import Foundation
+import Post0Today
 
 enum PostsFilter: String, CaseIterable {
     case all = "All"
@@ -39,12 +40,9 @@ struct PostsMonth {
         weekdays = (0..<7).map { labels[($0 + first - 1) % 7] }
     }
 
+    /// Shared with the Home Screen widgets, so a post is on the same day and at the same time in both.
     static func displayCalendar(from device: Calendar) -> Calendar {
-        var result = Calendar(identifier: .gregorian)
-        result.locale = device.locale ?? .current
-        result.timeZone = device.timeZone
-        result.firstWeekday = device.firstWeekday
-        return result
+        TodayCalendar.display(from: device)
     }
 
     func title(today: Date = .now) -> String {

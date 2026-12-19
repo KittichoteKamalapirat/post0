@@ -26,7 +26,7 @@ const LegalEmail = () => (
 );
 
 export default function PrivacyPage() {
-  const lastUpdated = 'December 16, 2026';
+  const lastUpdated = 'December 19, 2026';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />
@@ -96,6 +96,14 @@ export default function PrivacyPage() {
           <strong>Technical information.</strong> Our servers automatically log
           standard request data (IP address, user agent, timestamps) for
           security, debugging, and abuse-prevention purposes.
+        </p>
+        <p className="mb-6">
+          <strong>Product analytics.</strong> We use PostHog to count visits
+          and to learn how people find Post0. It stores a cookie in your
+          browser and records the pages you view, the site or campaign that
+          referred you, and, once you sign in, your Post0 account ID. We do not
+          send PostHog your email address, your content or your connected
+          accounts.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
@@ -380,7 +388,8 @@ export default function PrivacyPage() {
           <li>
             <strong>With our infrastructure providers</strong> (for example, our
             hosting provider Railway, our object storage provider Cloudflare,
-            and our email-sending provider), strictly to operate the Service.
+            our email-sending provider and our product analytics provider
+            PostHog), strictly to operate the Service.
             These providers are contractually bound to use the data only on our
             behalf.
           </li>

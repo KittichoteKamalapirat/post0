@@ -20,6 +20,21 @@ function setup(path = source + 'a.jpg', status = 'ready') {
       status,
     }),
     integration: table({ id: 'i', picture: source + 'channel.png' }),
+    inspiration: {
+      // the guest saved three links, the account already saved one of them
+      findMany: jest.fn(({ where }) =>
+        Promise.resolve(
+          where.organizationId === 'new'
+            ? [{ url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' }]
+            : [
+                { id: 'n1', url: 'https://www.instagram.com/reel/bbbbbbbbbbb/', cover: source + 'cover.jpg' },
+                { id: 'n2', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', cover: source + 'dup.jpg' },
+                { id: 'n3', url: 'https://www.youtube.com/watch?v=ccccccccccc', cover: 'https://i.ytimg.com/vi/ccccccccccc/hqdefault.jpg' },
+              ]
+        )
+      ),
+      update: jest.fn(),
+    },
     post: table({
       id: 'p',
       image: JSON.stringify([{ path }]),
@@ -46,7 +61,7 @@ describe('guest workspace file relocation', () => {
     const { tx, storage, run } = setup();
     await run();
     expect(storage.copyFile.mock.calls).toEqual(
-      ['a.jpg', 'thumb.jpg', 'channel.png'].map((name) => [
+      ['a.jpg', 'thumb.jpg', 'channel.png', 'cover.jpg'].map((name) => [
         'orgs/old/' + name,
         'orgs/new/merged/old/' + name,
       ])
@@ -66,6 +81,13 @@ describe('guest workspace file relocation', () => {
       external: 'https://another.example/orgs/old/avatar.png',
     });
     expect(storage.removeOrganizationFiles).not.toHaveBeenCalled();
+  });
+  it('moves the covers of the links the account has not saved, and leaves the others where they are', async () => {
+    const { tx, run } = setup();
+    await run();
+    expect(tx.inspiration.update.mock.calls).toEqual([
+      [{ where: { id: 'n1' }, data: { cover: target + 'cover.jpg' }, select: { id: true } }],
+    ]);
   });
   it('aborts the transaction on copy failure without erasing originals', async () => {
     const { storage, run } = setup();

@@ -57,7 +57,8 @@ test('Pinterest MCP image tool creates a draft with the selected board', async (
           path: 'https://media.example.com/pin.png',
           name: 'pin.png',
         }),
-      } as any
+      } as any,
+      null!
     );
     const tool = service.tools().createPost0PinterestPin as any;
     const context = {
@@ -83,6 +84,7 @@ test('Pinterest MCP tool requires a numeric board and does not accept video tool
         disabled: false,
       }),
     } as any,
+    null!,
     null!,
     null!,
     null!
@@ -146,7 +148,8 @@ test('Pinterest MCP video Pin includes the required cover image', async () => {
           path: 'https://media.example.com/cover.png',
           name: 'cover.png',
         }),
-      } as any
+      } as any,
+      null!
     );
     const tool = service.tools().createPost0PinterestPin as any;
     const context = {
@@ -184,7 +187,8 @@ test('channel inspection returns board names and exact IDs only for enabled Pint
     const service = new Post0McpToolsService(
       { getIntegrationById: async () => channel } as any,
       { getAllRulesDescription: () => ({}), getAllTools: () => ({}) } as any,
-      null!, null!
+      null!, null!,
+      null!
     );
     const tool = service.tools().inspectPost0Channel as any;
     const context = { mcp: { extra: { authInfo: { id: 'org-1' } } }, requestContext: new Map() };

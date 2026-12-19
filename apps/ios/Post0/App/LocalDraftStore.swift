@@ -8,6 +8,7 @@ struct LocalDraft: Identifiable, Equatable, Sendable {
     let photoCount: Int
     let hasVideo: Bool
     let selectedAccountIDs: Set<AccountID>
+    var hasLocalCover = false
     var previewURL: URL?
     var syncStatus: DraftSyncStatus = .device
     var base: DraftReference?
@@ -61,6 +62,7 @@ actor LocalDraftStore {
             let file = attachment == .video ? "video.mp4" : "0.jpg"
             return LocalDraft(id: id, text: form.text, updatedAt: updatedAt, photoCount: count,
                               hasVideo: attachment == .video, selectedAccountIDs: form.selectedAccountIDs,
+                              hasLocalCover: form.coverMilliseconds != nil,
                               previewURL: attachment == nil ? nil : directory.appending(path: file),
                               syncStatus: status ?? .device, base: base)
         }

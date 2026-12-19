@@ -333,7 +333,9 @@ final class ComposerTests: XCTestCase {
         form.youtubeVisibility = .unlisted
         form.youtubeMadeForKids = true
 
+        form.coverMilliseconds = 250
         let draft = try form.makeDraft(video: video(), accounts: [instagram, tiktok, youtube])
+        XCTAssertEqual(draft.coverMilliseconds, 250)
 
         XCTAssertEqual(draft.text.value, "Launch video\nDescription")
         XCTAssertEqual(draft.destinations.map(\.account.id), [instagram.id, tiktok.id, youtube.id])
@@ -527,7 +529,11 @@ final class ComposerTests: XCTestCase {
         let photo = try album(["cover"])
 
         XCTAssertEqual(model.form.validationIssue(video: photo, accounts: model.accounts), .photoOnYouTube)
+        model.form.coverMilliseconds = 250
+        await model.importMedia { throw CancellationError() }
+        XCTAssertEqual(model.form.coverMilliseconds, 250)
         await model.importMedia { photo }
+        XCTAssertNil(model.form.coverMilliseconds)
         model.select(youtube, selected: true)
 
         XCTAssertEqual(model.form.selectedAccountIDs, [tiktok.id])

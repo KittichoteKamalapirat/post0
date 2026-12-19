@@ -873,8 +873,13 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
         if (!addEditSets) {
           mutate();
+          const onlyDrafts = posts.length > 0 && posts.every(
+            (p: any) => saveTypeOf(p.integration.id) === 'draft'
+          );
           toaster.show(
-            !existingData.integration
+            onlyDrafts
+              ? t('post0_draft_saved', 'Draft saved')
+              : !existingData.integration
               ? type === 'now'
                 ? t('submitted_for_publishing', 'Submitted for publishing')
                 : t('added_successfully', 'Added successfully')

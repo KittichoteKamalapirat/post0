@@ -139,33 +139,7 @@ struct VideoID: Hashable, Sendable {
     }
 }
 
-enum Provider: String, CaseIterable, Hashable, Sendable {
-    case instagram
-    case tiktok
-    case youtube
-    case facebook
-    case threads
-    case linkedin
-    case x
-    case pinterest
-
-    var integrationIdentifier: String {
-        self == .instagram ? "instagram-standalone" : rawValue
-    }
-
-    var displayName: String {
-        switch self {
-        case .instagram: "Instagram"
-        case .tiktok: "TikTok"
-        case .youtube: "YouTube"
-        case .facebook: "Facebook"
-        case .threads: "Threads"
-        case .linkedin: "LinkedIn"
-        case .pinterest: "Pinterest"
-        case .x: "X"
-        }
-    }
-
+extension Provider {
     var maximumPostTextLength: Int {
         switch self {
         case .instagram: 2_200
@@ -259,6 +233,10 @@ struct ConnectedAccount: Identifiable, Equatable, Sendable {
         self.handle = handle
         self.profileImageURL = profileImageURL
         self.availability = availability
+    }
+
+    var summary: ChannelSummary {
+        ChannelSummary(id: id.rawValue, name: displayName, provider: provider, pictureURL: profileImageURL)
     }
 }
 
@@ -454,8 +432,11 @@ struct DraftPost: Equatable, Sendable {
     let text: PostText
     let destinations: [Destination]
     let scheduledFor: Date?
+    let coverMilliseconds: Int?
 
-    init(video: LocalVideo, text: PostText, destinations: [Destination], scheduledFor: Date? = nil) throws {
+    init(video: LocalVideo, text: PostText, destinations: [Destination], scheduledFor: Date? = nil,
+         coverMilliseconds: Int? = nil) throws {
+        self.coverMilliseconds = coverMilliseconds
         guard !destinations.isEmpty else { throw DomainError.noDestinations }
         guard Set(destinations.map(\.account.id)).count == destinations.count,
               destinations.count <= 10 else {

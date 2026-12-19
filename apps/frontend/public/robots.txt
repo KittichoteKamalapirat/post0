@@ -1,6 +1,9 @@
 # Third-party app reviewers must be able to validate the public app pages.
 # Keep the website, privacy policy, and terms accessible to their crawlers.
 User-agent: *
+# AI crawlers and assistants may search, quote and learn from public pages.
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
 
 Sitemap: https://post0.ai/sitemap.xml
+Agentmap: https://post0.ai/.well-known/ai-catalog.json

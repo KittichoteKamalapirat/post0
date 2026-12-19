@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { ConflictException } from '@nestjs/common';
+import { carriedInspirations } from '@post0/nestjs-libraries/database/prisma/organizations/workspace-content';
 import { orgPrefix } from './media.key';
 import { UploadFactory } from './upload.factory';
 
@@ -116,6 +117,16 @@ export async function relocateWorkspaceFiles(
       await tx.post.update({
         where: { id: draft.id },
         data,
+        select: { id: true },
+      });
+    }
+  }
+  for (const inspiration of await carriedInspirations(tx, sourceId, targetId)) {
+    const cover = relocate(inspiration.cover);
+    if (cover !== inspiration.cover) {
+      await tx.inspiration.update({
+        where: { id: inspiration.id },
+        data: { cover },
         select: { id: true },
       });
     }

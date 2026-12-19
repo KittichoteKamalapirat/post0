@@ -8,17 +8,6 @@ import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { Check } from '@post0/frontend/components/launches/tags.component';
 import { Integrations } from '@post0/frontend/components/launches/calendar.context';
 
-export const PlatformBadge: FC<{ integration: Integrations }> = ({ integration }) => {
-  return (
-    <PlatformIcon
-      identifier={integration.identifier}
-      size={20}
-      className="absolute z-10 -bottom-[4px] -end-[8px]"
-      tileClassName="border border-fifth"
-    />
-  );
-};
-
 // a channel row with a checkbox, for the phone sheets
 export const IntegrationListRow: FC<{
   integration: Integrations;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { CustomerInfo, Package } from '@revenuecat/purchases-js';
+import { AppleIcon } from '../design/apple-icon';
 import dayjs from 'dayjs';
 import { SettingsHeader, pillPrimaryClassName } from '../design/primitives';
 import { post0ProFeatures } from './post0.pricing';
@@ -156,9 +157,10 @@ export function PlanSummary({
                 rel="noopener noreferrer"
                 className={
                   pillPrimaryClassName +
-                  ' inline-flex min-h-[44px] px-5 text-sm'
+                  ' inline-flex min-h-[44px] gap-1.5 px-5 text-sm'
                 }
               >
+                {apple && <AppleIcon />}
                 {url ? 'Manage subscription' : 'Contact support'}
               </a>
             ))}

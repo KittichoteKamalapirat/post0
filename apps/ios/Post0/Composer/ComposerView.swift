@@ -16,6 +16,12 @@ struct ComposerView: View {
     var groups: [ChannelGroup] = []
     var onRetry: ((AccountID) -> Void)? = nil
 
+    @State private var editingCover = false
+    private enum Replacement { case video, photos }
+    @State private var replacement: Replacement?
+    @State private var replacing = false
+    @State private var pickVideo = false
+    @State private var pickPhotos = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var reviewingChannels = false
@@ -148,12 +154,9 @@ struct ComposerView: View {
     }
 
     private var mediaSection: some View {
-        let empty = model.video == nil
-        let videoLabel = pickerLabel(empty ? "Video" : "New video", symbol: "video", prominent: empty)
-        let photosLabel = pickerLabel(empty ? "Photos" : "New photos", symbol: "photo.on.rectangle", prominent: empty)
         return VStack(alignment: .leading, spacing: 10) {
             if let media = model.video {
-                MediaPreview(media: media)
+                MediaPreview(media: media, coverMilliseconds: model.form.coverMilliseconds)
                 if media.isPhoto && model.canEditMedia {
                     Text("\(media.fileURLs.count) of \(LocalMedia.maxPhotos) photos")
                         .font(.subheadline.weight(.medium))
@@ -191,23 +194,86 @@ struct ComposerView: View {
                 ProgressView("Preparing media on this iPhone…")
                     .accessibilityIdentifier("videoImportProgress")
             } else if model.canEditMedia {
-                HStack(spacing: 12) {
-                    PhotosPicker(selection: $pickerItem, matching: .videos) {
-                        videoLabel
-                    }
-                    .accessibilityIdentifier("chooseVideoButton")
-                    PhotosPicker(selection: $photoItems, maxSelectionCount: LocalMedia.maxPhotos,
-                                 selectionBehavior: .ordered, matching: .images) {
-                        photosLabel
-                    }
-                    .accessibilityIdentifier("choosePhotosButton")
-                }
-                .buttonStyle(.plain)
+                mediaControls
                 if let message = model.mediaError {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
                         .foregroundStyle(Post0Design.failure)
                         .accessibilityIdentifier("mediaImportError")
+                }
+            }
+        }
+    }
+
+    private var mediaControls: some View {
+        let empty = model.video == nil
+        return VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                if empty {
+                    Button { pickVideo = true } label: { pickerLabel("Video", symbol: "video", prominent: true) }
+                        .accessibilityIdentifier("chooseVideoButton")
+                    Button { pickPhotos = true } label: { pickerLabel("Photos", symbol: "photo.on.rectangle", prominent: true) }
+                        .accessibilityIdentifier("choosePhotosButton")
+                } else {
+                    if model.video?.isPhoto == false {
+                        Button { writingCaption = false; editingCover = true } label: {
+                            pickerLabel("Edit cover", symbol: "rectangle.stack", prominent: false)
+                        }
+                        .accessibilityIdentifier("editCover")
+                    }
+                    Button { writingCaption = false; replacing = true } label: {
+                        pickerLabel("Replace media", symbol: "arrow.triangle.2.circlepath", prominent: false)
+                    }
+                    .accessibilityIdentifier("replaceMedia")
+                }
+            }
+            .buttonStyle(.plain)
+            if let time = model.form.coverMilliseconds {
+                Text("Cover at \(Double(time) / 1000, specifier: "%.2f") s · TikTok Direct Post and Instagram Reels. Drafts with a cover stay on this iPhone.")
+                    .font(.footnote).foregroundStyle(Post0Design.muted)
+            }
+        }
+        .photosPicker(isPresented: $pickVideo, selection: $pickerItem, matching: .videos)
+        .photosPicker(isPresented: $pickPhotos, selection: $photoItems, maxSelectionCount: LocalMedia.maxPhotos,
+                      selectionBehavior: .ordered, matching: .images)
+        .sheet(isPresented: $replacing, onDismiss: {
+            switch replacement {
+            case .video: pickVideo = true
+            case .photos: pickPhotos = true
+            case nil: break
+            }
+            replacement = nil
+        }) {
+            NavigationStack {
+                List {
+                    Section {
+                        Button { replacement = .video; replacing = false } label: {
+                            Label("Choose video", systemImage: "video").frame(minHeight: 44)
+                        }
+                        Button { replacement = .photos; replacing = false } label: {
+                            Label("Choose photos", systemImage: "photo.on.rectangle").frame(minHeight: 44)
+                        }
+                    } footer: {
+                        Text(model.form.hasSelectedAccount(for: .youtube, accounts: model.accounts)
+                             ? "Your selection replaces the current media. Choosing photos also removes YouTube from this post."
+                             : "Your selection replaces the current media. Your caption stays.")
+                    }
+                }
+                .navigationTitle("Replace media")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { replacing = false }.accessibilityIdentifier("cancelReplacement")
+                    }
+                }
+            }
+            .tint(Post0Design.ink)
+            .presentationDetents([.height(330), .large])
+        }
+        .sheet(isPresented: $editingCover) {
+            if let video = model.video, !video.isPhoto {
+                CoverEditor(video: video, initial: model.form.coverMilliseconds) { value in
+                    if model.video == video, model.canEditMedia { model.form.coverMilliseconds = value }
                 }
             }
         }
@@ -401,7 +467,7 @@ struct ComposerView: View {
                 if !selected.isEmpty {
                     Button { reviewingChannels = true } label: {
                         HStack {
-                            Text("\(selected.count) selected · " + selected.map(\.channelLabel).joined(separator: ", "))
+                            Text("\(selected.count) selected · " + selected.map(\.summary.label).joined(separator: ", "))
                                 .font(.subheadline.weight(.semibold)).lineLimit(1)
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
@@ -418,7 +484,7 @@ struct ComposerView: View {
             NavigationStack {
                 List(model.displayAccounts.filter { model.form.isSelected($0) }) { account in
                     HStack(spacing: 12) {
-                        ChannelAvatar(account: account, selected: false)
+                        ChannelAvatar(channel: account.summary, selected: false)
                         VStack(alignment: .leading) {
                             Text(account.displayName).font(.headline)
                             Text(account.provider.displayName).font(.subheadline).foregroundStyle(.secondary)
@@ -530,6 +596,10 @@ struct ComposerView: View {
                 }
                 .labelsHidden()
                 .accessibilityIdentifier("tiktokPrivacyPicker")
+            }
+            if !model.audiences.isEmpty && !model.audiences.contains(.publicToEveryone) {
+                Text("TikTok hasn’t made Everyone available for this selection. Check the privacy settings of your selected TikTok accounts.")
+                    .font(.footnote).foregroundStyle(Post0Design.muted)
             }
             Toggle("Allow comments", isOn: formBinding(\.tiktokAllowComments))
                 .disabled(!model.commentsAvailable)
@@ -818,16 +888,6 @@ struct ComposerView: View {
     }
 }
 
-extension Provider {
-    var badgeAssetName: String {
-        switch self {
-        case .instagram: "PlatformInstagram"
-        case .tiktok: "PlatformTikTok"
-        case .youtube, .facebook, .threads, .linkedin, .x, .pinterest: "Source\(displayName)"
-        }
-    }
-}
-
 private extension View {
     func editorCard() -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -878,42 +938,6 @@ struct ChannelRows<Row: View>: View {
                 else if target == account.id { target = nil }
             }
         }
-    }
-}
-
-private extension ConnectedAccount {
-    var channelLabel: String {
-        displayName.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? provider.displayName
-    }
-}
-
-private struct ChannelAvatar: View {
-    let account: ConnectedAccount
-    let selected: Bool
-
-    var body: some View {
-        AsyncImage(url: account.profileImageURL) { phase in
-            if case .success(let image) = phase {
-                image.resizable().scaledToFill()
-            } else {
-                ZStack {
-                    Circle().fill(Post0Design.quietFill)
-                    Text(String(account.channelLabel.prefix(1))).font(.headline)
-                }
-            }
-        }
-        .frame(width: 50, height: 50)
-        .clipShape(Circle())
-        .overlay {
-            if selected { Circle().stroke(Post0Design.ink, lineWidth: 2).padding(-3) }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            ChannelIcon(asset: account.provider.badgeAssetName, size: 19)
-                .padding(1.5)
-                .background(.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .offset(x: 2, y: 2)
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -975,7 +999,7 @@ private struct PublishChannelGrid: View {
     var body: some View {
         let accounts = model.displayAccounts
         let rects = accounts.map { frames[$0.id] ?? .zero }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: max(60, cellWidth)), spacing: 4)], spacing: 16) {
+        LazyVGrid(columns: ChannelTile.columns(cellWidth: cellWidth), spacing: ChannelTile.gridSpacing) {
             ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
                 tile(account, index: index, count: accounts.count)
                     .onGeometryChange(for: CGRect.self) { proxy in
@@ -1026,17 +1050,7 @@ private struct PublishChannelGrid: View {
         let blocked = account.availability != .ready || mediaIssue != nil
         let binding = Binding(get: { model.form.isSelected(account) }, set: { model.select(account, selected: $0) })
         return Button { binding.wrappedValue.toggle() } label: {
-            VStack(spacing: 8) {
-                ChannelAvatar(account: account, selected: selected)
-                    .opacity(selected ? 1 : 0.48)
-                Text(account.channelLabel)
-                    .font(.caption.weight(selected ? .bold : .medium))
-                    .foregroundStyle(selected ? Post0Design.ink : Post0Design.muted)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            ChannelTile(channel: account.summary, selected: selected)
         }
         .buttonStyle(.plain)
         .accessibilityRepresentation {

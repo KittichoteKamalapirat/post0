@@ -98,6 +98,7 @@ final class LocalDraftStoreTests: XCTestCase {
         let videos = VideoStore(directoryURL: fixture.drafts)
         let video = try await videos.importFile(at: fixture.video)
         var form = ComposerFormState(text: "Tuesday drills")
+        form.coverMilliseconds = 25
         form.selectedAccountIDs = [try AccountID("tiktok"), try AccountID("youtube")]
         form.tiktokPrivacy = .mutualFollowFriends
         form.tiktokAllowComments = false
@@ -107,6 +108,7 @@ final class LocalDraftStoreTests: XCTestCase {
         let store = LocalDraftStore(root: root)
         let saved = try await store.save(ownerScope: owner, form: form, video: video)
         XCTAssertTrue(saved.hasVideo)
+        XCTAssertTrue(saved.hasLocalCover)
         _ = try await videos.cleanupAbandoned(keeping: [])
         do {
             try await store.save(ownerScope: owner, id: saved.id, form: .init(text: "Broken"), video: video)

@@ -141,7 +141,7 @@ struct SharedDraft: Decodable, Sendable {
         var form = ComposerFormState(text: text)
         var platforms: [Provider: Settings] = [:]
         for destination in destinations {
-            guard let provider = PublishingWire.provider(destination.provider),
+            guard let provider = Provider(integrationIdentifier: destination.provider),
                   provider == .pinterest || platforms[provider] == nil || platforms[provider] == destination.settings else { throw DraftSyncError.unsupported }
             if provider == .pinterest, let prior = platforms[provider],
                prior.title != destination.settings.title || prior.link != destination.settings.link {
@@ -225,7 +225,7 @@ extension SharedDraft.Channel {
         }
         settings = options
         let raw = try fields.nestedContainer(keyedBy: DraftField.self, forKey: .settings)
-        let allowed: Set<String> = switch PublishingWire.provider(provider) {
+        let allowed: Set<String> = switch Provider(integrationIdentifier: provider) {
         case .instagram, .facebook: ["post_type"]
         case .x: ["who_can_reply_post"]
         case .pinterest: ["board", "title", "link"]

@@ -1,6 +1,27 @@
 import AVFoundation
 import ImageIO
+import Post0Today
 import SwiftUI
+
+enum PostsTab: CaseIterable {
+    case calendar, list, inspiration
+
+    var title: String {
+        switch self {
+        case .calendar: "Calendar"
+        case .list: "List"
+        case .inspiration: "Inspiration"
+        }
+    }
+
+    var identifier: String {
+        switch self {
+        case .calendar: "postsCalendarButton"
+        case .list: "postsListButton"
+        case .inspiration: "postsInspirationButton"
+        }
+    }
+}
 
 struct PostsWorkspaceView: View {
     @ObservedObject var model: AppModel
@@ -13,6 +34,8 @@ struct PostsWorkspaceView: View {
     let onRefresh: () async -> Void
     let onRefreshDrafts: () async -> Void
     let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
+    /// A day to open in the calendar, set by a Home Screen widget tap and cleared once shown.
+    @Binding var requestedDay: Date?
     let onManage: (PublicationRow) -> Void
     let onOpenDraft: (LocalDraft) -> Void
     let onDeleteDraft: (LocalDraft) -> Void
@@ -20,32 +43,51 @@ struct PostsWorkspaceView: View {
     var draftRefreshError: String?
 
     @State private var filter = PostsFilter.all
-    @State private var showsCalendar = PostsWorkspaceView.initialCalendar
+    @State private var tab = PostsWorkspaceView.initialTab
+    @State private var showsSaveLink = false
 
     private static let preference = "posts.showCalendar"
     private static var fixture: Bool {
         ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-post0Fixture") }
     }
-    private static var initialCalendar: Bool {
-        if fixture { return ProcessInfo.processInfo.arguments.contains("-post0CalendarFirst") }
-        return UserDefaults.standard.object(forKey: preference) as? Bool ?? true
+    private static var initialTab: PostsTab {
+        let calendar = fixture
+            ? ProcessInfo.processInfo.arguments.contains("-post0CalendarFirst")
+            : UserDefaults.standard.object(forKey: preference) as? Bool ?? true
+        return calendar ? .calendar : .list
     }
+    private var showsCalendar: Bool { tab == .calendar }
     @State private var selectedDay = Date.now
+    @State private var showingDay = false
     @State private var draftToDelete: LocalDraft?
 
+    private let createButtonSpace: CGFloat = 76
+
     var body: some View {
-        VStack(spacing: 0) {
-            content
-            createButton
-        }
+        content
+        .padding(.bottom, showsCalendar ? createButtonSpace : 0)
+        .overlay(alignment: .bottomTrailing) { createButton }
         .background(Post0Design.canvas.ignoresSafeArea())
         .foregroundStyle(Post0Design.ink)
-        .onChange(of: !showsCalendar && filter == .drafts) { _, visible in
+        .task(id: requestedDay) {
+            guard let day = requestedDay else { return }
+            tab = .calendar
+            selectedDay = day
+            showingDay = true
+            requestedDay = nil
+        }
+        .onChange(of: tab == .list && filter == .drafts) { _, visible in
             if visible { Task { await onRefreshDrafts() } }
+        }
+        .onChange(of: model.opensInspiration, initial: true) { _, requested in
+            guard requested else { return }
+            tab = .inspiration
+            model.opensInspiration = false
         }
         .onChange(of: drafts) {
             if let draftToDelete, !drafts.contains(draftToDelete) { self.draftToDelete = nil }
         }
+        .sheet(isPresented: $showsSaveLink) { SaveLinkSheet(library: model.inspiration) }
         .alert(draftToDelete?.syncStatus == .synced ? "Delete draft?" : "Discard unsynced changes?", isPresented: Binding(
             get: { draftToDelete != nil },
             set: { if !$0 { draftToDelete = nil } }
@@ -64,13 +106,11 @@ struct PostsWorkspaceView: View {
     private var content: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                viewButton(calendarMode: true)
-                viewButton(calendarMode: false)
+                ForEach(PostsTab.allCases, id: \.self, content: viewButton)
             }
-            .frame(maxWidth: 230)
             .padding(.horizontal, Post0Design.touchTarget)
             .frame(maxWidth: .infinity)
-            .overlay(alignment: .trailing) {
+            .overlay(alignment: .leading) {
                 Button(action: onSettings) {
                     Image(systemName: "gearshape")
                         .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
@@ -84,19 +124,42 @@ struct PostsWorkspaceView: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.horizontal, 12)
             .overlay(alignment: .bottom) { Divider() }
-            if !model.accounts.isEmpty && (showsCalendar || filter != .drafts) {
-                Button { showGroups = true } label: {
-                    HStack {
-                        Image(systemName: "line.3.horizontal.decrease.circle")
-                        Text(model.channelFilter?.name ?? "All channels").lineLimit(1)
-                        Image(systemName: "chevron.down").font(.caption)
-                    }.frame(minHeight: 44)
+            .overlay(alignment: .trailing) {
+                if tab == .inspiration {
+                    if !model.accounts.isEmpty {
+                        InspirationChannelMenu(library: model.inspiration, channels: inspirationChannels)
+                            .padding(.trailing, 12)
+                    }
+                } else if canFilter {
+                    Button { showGroups = true } label: {
+                        Image(systemName: model.channelFilter == nil
+                              ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                            .frame(width: 44, height: 44)
+                    }
+                    .padding(.trailing, 12)
+                    .accessibilityLabel("Filter channels")
+                    .accessibilityValue(model.channelFilter?.name ?? "All channels")
+                    .accessibilityIdentifier("filterChannels")
                 }
-                .sheet(isPresented: $showGroups) { ChannelGroupSheet(model: model) }
+            }
+            .sheet(isPresented: $showGroups) { ChannelGroupSheet(model: model) }
+            if canFilter, let selected = model.channelFilter {
+                HStack(spacing: 0) {
+                    Button(selected.name) { showGroups = true }
+                        .lineLimit(1).padding(.leading, 16).frame(minHeight: 44)
+                    Button { model.channelFilter = nil } label: {
+                        Image(systemName: "xmark").font(.caption.bold()).frame(width: 44, height: 44)
+                    }.accessibilityLabel("Clear channel filter")
+                }
+                .font(.subheadline.weight(.medium))
+                .background(Post0Design.quietFill, in: Capsule())
+                .padding(.horizontal, 16).padding(.top, 6)
             }
             if showsCalendar {
-                CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, state: state, loadMonth: loadMonth,
-                               onRefresh: onRefresh, onManage: onManage)
+                CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, showingDay: $showingDay, state: state,
+                               loadMonth: loadMonth, onRefresh: onRefresh, onManage: onManage)
+            } else if tab == .inspiration {
+                InspirationView(library: model.inspiration, channels: inspirationChannels, bottomInset: createButtonSpace)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -112,12 +175,14 @@ struct PostsWorkspaceView: View {
                                     PublicationCards(rows: rows, onManage: onManage)
                                 }
                                 VStack(spacing: 2) {
-                                    Text("\(snapshot.window.start.formatted(date: .abbreviated, time: .omitted)) – \(snapshot.window.end.formatted(date: .abbreviated, time: .omitted))")
+                                    let style = Date.FormatStyle(date: .abbreviated, time: .omitted,
+                                                                 calendar: PostsMonth.displayCalendar(from: .current))
+                                    Text("\(snapshot.window.start.formatted(style)) – \(snapshot.window.end.formatted(style))")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                     Button("Browse other dates in Calendar") {
                                         selectedDay = snapshot.window.start
-                                        showsCalendar = true
+                                        tab = .calendar
                                     }
                                     .font(.subheadline.weight(.medium))
                                     .frame(minHeight: 44)
@@ -129,6 +194,7 @@ struct PostsWorkspaceView: View {
                     }
                     .padding(.horizontal, Post0Design.pagePadding)
                     .padding(.vertical, 16)
+                    .padding(.bottom, createButtonSpace)
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
                 }
@@ -137,49 +203,60 @@ struct PostsWorkspaceView: View {
             }
         }
         .onChange(of: savedDraftRevision) {
-            showsCalendar = false
+            tab = .list
             filter = .drafts
         }
     }
 
-    private var createButton: some View {
-        Button(action: onCompose) {
-            Label("Create a post", systemImage: "plus")
-                .font(.headline)
-                .foregroundStyle(Post0Design.actionText)
-                .frame(maxWidth: 500, minHeight: Post0Design.actionHeight)
-                .background(Post0Design.actionFill, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(!canCompose)
-        .opacity(canCompose ? 1 : 0.45)
-        .accessibilityIdentifier("newPostButton")
-        .padding(.horizontal, Post0Design.pagePadding)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(Post0Design.card.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Divider() }
+    private var canFilter: Bool {
+        tab != .inspiration && !model.accounts.isEmpty && (showsCalendar || filter != .drafts)
     }
 
-    private func viewButton(calendarMode: Bool) -> some View {
-        let selected = showsCalendar == calendarMode
+    private var inspirationChannels: [ChannelSummary] { model.accounts.map(\.summary) }
+
+    private var createButton: some View {
+        let saving = tab == .inspiration
+        let enabled = saving || canCompose
+        return Button(action: saving ? { showsSaveLink = true } : onCompose) {
+            Image(systemName: "plus")
+                .font(.title2.weight(.medium))
+                .frame(width: 56, height: 56)
+                .background(Post0Design.card, in: Circle())
+                .overlay(Circle().strokeBorder(Post0Design.border))
+                .shadow(color: .black.opacity(0.12), radius: 7, y: 3)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+        .accessibilityLabel(saving ? "Save a link" : "Create a post")
+        .accessibilityIdentifier(saving ? "saveLinkButton" : "newPostButton")
+        .padding(.horizontal, Post0Design.pagePadding)
+        .padding(.vertical, 10)
+    }
+
+    private func viewButton(_ option: PostsTab) -> some View {
+        let selected = tab == option
         return Button {
-            showsCalendar = calendarMode
-            if !Self.fixture { UserDefaults.standard.set(calendarMode, forKey: Self.preference) }
+            tab = option
+            // Inspiration is a place to visit, so the saved choice stays Calendar or List.
+            if option != .inspiration && !Self.fixture {
+                UserDefaults.standard.set(option == .calendar, forKey: Self.preference)
+            }
         } label: {
-            Text(calendarMode ? "Calendar" : "List")
+            Text(option.title)
                 .font(.headline)
                 .foregroundStyle(selected ? Post0Design.ink : .secondary)
-                .frame(maxWidth: .infinity, minHeight: 48)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
                 .overlay(alignment: .bottom) {
                     if selected { Capsule().frame(height: 3).padding(.horizontal, 10) }
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(calendarMode ? "Calendar" : "List")
+        .accessibilityLabel(option.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(calendarMode ? "postsCalendarButton" : "postsListButton")
+        .accessibilityIdentifier(option.identifier)
     }
 
     private var filters: some View {
@@ -196,13 +273,7 @@ struct PostsWorkspaceView: View {
                                 Text("\(drafts.count)").font(.caption.bold())
                             }
                         }
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 40)
-                        .foregroundStyle(selected ? .white : Post0Design.ink)
-                        .background(selected ? Post0Design.ink : .white, in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.border))
-                        .frame(minHeight: 44)
+                        .filterChip(selected: selected)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -325,7 +396,7 @@ struct PostsWorkspaceView: View {
     }
 }
 
-private struct PostsPlaceholder: View {
+struct PostsPlaceholder: View {
     let title: String
     let detail: String
     var pose: SeagullMascot.Pose = .cheering
@@ -342,6 +413,23 @@ private struct PostsPlaceholder: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 28)
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct TryAgainButton: View {
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Try again", systemImage: "arrow.clockwise")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, Post0Design.pagePadding)
+                .frame(minHeight: 44)
+                .overlay(Capsule().strokeBorder(Post0Design.ink))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -392,17 +480,7 @@ private struct PublicationContent<Content: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Button {
-                Task { await refresh() }
-            } label: {
-                Label("Try again", systemImage: "arrow.clockwise")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, Post0Design.pagePadding)
-                    .frame(minHeight: 44)
-                    .overlay(Capsule().strokeBorder(Post0Design.ink))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("publicationHistoryRetry")
+            TryAgainButton(identifier: "publicationHistoryRetry") { Task { await refresh() } }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -510,7 +588,7 @@ private struct PostStatusLabel: View {
     }
 }
 
-private struct PostDetails: View {
+struct PostDetails: View {
     let row: PublicationRow
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
@@ -679,7 +757,7 @@ struct PostThumbnail: View {
             }
     }
 
-    nonisolated private static func load(_ url: URL, maxSize: Int) async -> UIImage? {
+    nonisolated static func load(_ url: URL, maxSize: Int) async -> UIImage? {
         guard url.isFileURL || url.scheme == "https" else { return nil }
         if ["mp4", "mov", "m4v"].contains(url.pathExtension.lowercased()) {
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
@@ -759,6 +837,18 @@ private extension PublicationStatus {
     }
 }
 
+extension View {
+    func filterChip(selected: Bool) -> some View {
+        font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 40)
+            .foregroundStyle(selected ? .white : Post0Design.ink)
+            .background(selected ? Post0Design.ink : .white, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.border))
+            .frame(minHeight: 44)
+    }
+}
+
 private extension View {
     func postCard() -> some View {
         background(.white, in: RoundedRectangle(cornerRadius: 20))
@@ -770,6 +860,7 @@ private extension View {
 private struct CalendarAgenda: View {
     let channelIDs: [String]?
     @Binding var selection: Date
+    @Binding var showingDay: Bool
     let state: PublicationHistoryState
     let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
     let onRefresh: () async -> Void
@@ -782,7 +873,6 @@ private struct CalendarAgenda: View {
     @State private var remote: PublicationHistoryState = .idle
     @State private var request: MonthRequest?
     @State private var retryID = 0
-    @State private var showingDay = false
 
     private struct MonthRequest: Equatable {
         let window: PublicationWindow
@@ -986,10 +1076,7 @@ private struct CalendarAgenda: View {
                 ForEach(posts.prefix(visible)) { post in
                     HStack(spacing: 2) {
                         PostThumbnail(row: post, compact: true)
-                        Text(post.publishTime, format: .verbatim(
-                            "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
-                            timeZone: calendar.timeZone, calendar: calendar
-                        ))
+                        Text(post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
                             .font(.system(size: 10, weight: .semibold).monospacedDigit())
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -1270,6 +1357,7 @@ private struct ChannelGroupSheet: View {
                         .accessibilityLabel(account.provider.displayName)
                 }.contentShape(Rectangle())
             }
+            .accessibilityIdentifier("filterChannel." + account.id.rawValue)
             .draggable("\(dragScope)|\(model.groupSnapshot?.revision ?? -1)|\(source ?? "")|\(index)")
             Menu {
                 Button("Refresh channel info", systemImage: "arrow.clockwise") { refresh(account) }
