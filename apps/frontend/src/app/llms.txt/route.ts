@@ -13,6 +13,7 @@ import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
+import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
 
 // /llms.txt (https://llmstxt.org): a plain summary of Post0 for AI assistants
@@ -83,6 +84,12 @@ ${POST0_TOOLS.map(
 
 ${POST0_COMPARISONS.map(
   (item) => `- [Post0 vs ${item.name}](${POST0_SITE.url}/compare/${item.slug}): ${item.answer}`
+).join('\n')}
+
+## Scheduling by platform
+
+${POST0_PLATFORM_PAGES.map(
+  (item) => `- [${item.title}](${POST0_SITE.url}/schedule/${item.slug}): ${item.answer}`
 ).join('\n')}
 
 ## Cross-posting guides

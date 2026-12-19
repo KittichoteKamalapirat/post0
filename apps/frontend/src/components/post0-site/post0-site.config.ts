@@ -22,7 +22,7 @@ export const POST0_SITE = {
     'Post0 helps creators upload videos and photos, choose social accounts, and publish now or schedule for later. Check the result for each channel in one place.',
   // Set to the public App Store URL once the iPhone app is live. While null,
   // pages show no App Store badge and never claim the app can be downloaded.
-  appStoreUrl: null as string | null,
+  appStoreUrl: 'https://apps.apple.com/us/app/post0/id6827444886' as string | null,
   // The founder note on the home page.
   founder: {
     name: 'Shane',
@@ -166,6 +166,7 @@ export const POST0_PUBLIC_PAGES = [
   { path: '/guides', label: 'Guides' },
   { path: '/compare', label: 'Comparisons' },
   { path: '/cross-post', label: 'Cross-posting guides' },
+  { path: '/schedule', label: 'Schedulers by platform' },
   { path: '/blog', label: 'Blog' },
   { path: '/tools', label: 'Free tools' },
   { path: '/privacy', label: 'Privacy' },
