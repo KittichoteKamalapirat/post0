@@ -41,6 +41,8 @@ import { WebhooksRepository } from '@post0/nestjs-libraries/database/prisma/webh
 import { WebhooksService } from '@post0/nestjs-libraries/database/prisma/webhooks/webhooks.service';
 import { SignatureRepository } from '@post0/nestjs-libraries/database/prisma/signatures/signature.repository';
 import { SignatureService } from '@post0/nestjs-libraries/database/prisma/signatures/signature.service';
+import { InspirationRepository } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.repository';
+import { InspirationService } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.service';
 import { AutopostRepository } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.repository';
 import { AutopostService } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.service';
 import { SetsService } from '@post0/nestjs-libraries/database/prisma/sets/sets.service';
@@ -100,6 +102,8 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     AutopostRepository,
     AutopostService,
     SignatureService,
+    InspirationRepository,
+    InspirationService,
     MediaService,
     MediaRepository,
     AgenciesService,

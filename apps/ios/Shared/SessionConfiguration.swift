@@ -119,6 +119,19 @@ enum CookiePolicy {
         return host == domain
     }
 
+    /// The request with only these cookies attached. Caller-supplied authentication cannot bypass the cookie owner.
+    static func authenticating(_ request: URLRequest, with cookies: [HTTPCookie]) -> URLRequest {
+        var request = request
+        request.httpShouldHandleCookies = false
+        for header in ["Cookie", "auth", "showorg", "impersonate", "Authorization"] {
+            request.setValue(nil, forHTTPHeaderField: header)
+        }
+        for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        return request
+    }
+
     static func applies(_ cookie: HTTPCookie, to url: URL, now: Date) -> Bool {
         guard let host = url.host, domainMatches(cookie.domain, host: host),
               !cookie.isSecure || url.scheme == "https",

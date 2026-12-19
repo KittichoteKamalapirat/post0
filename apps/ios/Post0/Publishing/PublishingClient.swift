@@ -343,16 +343,12 @@ enum PublishingWire {
             value.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) }
     }
 
-    static func provider(_ identifier: String) -> Provider? {
-        identifier == "instagram-standalone" ? .instagram : Provider(rawValue: identifier)
-    }
-
     static func accounts(_ data: Data, configuration: SessionConfiguration) throws -> [ConnectedAccount] {
         let envelope = try JSONDecoder().decode(AccountsDTO.self, from: data)
         var seen = Set<String>()
         return try envelope.integrations.compactMap { value in
             guard validIdentifier(value.id), seen.insert(value.id).inserted else { throw PublishingError.invalidResponse }
-            guard let provider = provider(value.identifier) else { return nil }
+            guard let provider = Provider(integrationIdentifier: value.identifier) else { return nil }
             guard !value.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PublishingError.invalidResponse }
             let availability: AccountAvailability = value.inBetweenSteps
                 ? .unavailable(reason: "Finish connecting this account in Post0.")
@@ -510,7 +506,7 @@ enum PublishingWire {
         for row in payload.p {
             guard validIdentifier(row.i), validIdentifier(row.n.i) else { throw PublishingError.invalidResponse }
             guard let account = accountsByPost[row.i] else { continue }
-            guard row.n.i == account.rawValue, provider(row.n.pi) == providers[account], results[account] == nil else {
+            guard row.n.i == account.rawValue, Provider(integrationIdentifier: row.n.pi) == providers[account], results[account] == nil else {
                 throw PublishingError.invalidResponse
             }
             let id = try PostID(row.i)
@@ -551,7 +547,7 @@ enum PublishingWire {
             let accountID = try AccountID(row.n.i)
             let channelName = safePlainText(row.n.n, limit: 80)
             let platform: PublicationPlatform
-            if let provider = provider(row.n.pi) {
+            if let provider = Provider(integrationIdentifier: row.n.pi) {
                 platform = .supported(provider)
             } else {
                 let label = safePlainText(row.n.pi, limit: 40)

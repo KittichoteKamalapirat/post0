@@ -1,15 +1,19 @@
 import { IntegrationRepository } from './integration.repository';
 
 const mockRemove = jest.fn();
+const mockRemoveFile = jest.fn();
+let mockStorage: Record<string, unknown>;
 jest.mock('@post0/nestjs-libraries/upload/upload.factory', () => ({
-  UploadFactory: { createStorage: () => ({ removeOrganizationFiles: mockRemove }) },
+  UploadFactory: { createStorage: () => mockStorage },
 }));
 
-function setup() {
+function setup(storage: Record<string, unknown> = { removeOrganizationFiles: mockRemove }) {
+  mockStorage = storage;
   const prisma = {
     $transaction: jest.fn(),
     post: { updateMany: jest.fn() },
-    media: { updateMany: jest.fn() },
+    media: { updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+    inspiration: { deleteMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     errors: { deleteMany: jest.fn() },
     comments: { deleteMany: jest.fn() },
     notifications: { deleteMany: jest.fn() },
@@ -36,6 +40,31 @@ describe('account removal', () => {
       where, data: expect.objectContaining({ path: '', thumbnail: null }),
     });
     expect(prisma.oAuthAuthorization.deleteMany).toHaveBeenCalledWith({ where });
+    expect(prisma.inspiration.deleteMany).toHaveBeenCalledWith({ where });
+  });
+
+  it('removes the stored covers of saved links when the storage has no workspace prefix', async () => {
+    process.env.FRONTEND_URL = 'https://app.example';
+    const { repository, prisma } = setup({ removeFile: mockRemoveFile });
+    prisma.media.findMany.mockResolvedValue([{ path: 'https://app.example/uploads/2026/12/18/a.png' }]);
+    prisma.inspiration.findMany.mockResolvedValue([
+      { cover: 'https://app.example/uploads/2026/12/18/cover.jpg' },
+      { cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' },
+    ]);
+
+    await repository.deleteIntegrationsForAccount('guest-org');
+
+    expect(prisma.inspiration.findMany).toHaveBeenCalledWith({
+      where: { organizationId: 'guest-org', cover: { not: null } },
+      select: { cover: true },
+    });
+    expect(mockRemoveFile.mock.calls).toEqual([
+      ['https://app.example/uploads/2026/12/18/a.png'],
+      ['https://app.example/uploads/2026/12/18/cover.jpg'],
+    ]);
+    expect(prisma.inspiration.deleteMany).toHaveBeenCalledWith({
+      where: { organizationId: 'guest-org' },
+    });
   });
 
   it('keeps the account retryable if the storage provider fails', async () => {
