@@ -62,8 +62,8 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       free: '14-day trial',
       paidFrom: '$99 per user/month ($69 billed yearly)',
       paidFromUsd: 69,
-      badge: 'Most team features',
-      bestFor: 'Brand and agency teams',
+      badge: 'Built for teams',
+      bestFor: 'Running social media for a brand or agency team',
     },
     title: 'Hootsuite Alternative for Creators (2026): Post0 vs Hootsuite',
     description: `Post0 vs Hootsuite. Hootsuite starts at $99 per user a month ($69 billed yearly) for 5 accounts; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month, then ${proMonth}.`,
@@ -137,7 +137,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       free: '3 channels, 10 scheduled posts each',
       paidFrom: '$5 per channel/month, billed yearly',
       paidFromUsd: 5,
-      badge: 'Free plan',
+      badge: 'Simple calendar',
       bestFor: 'All post types on a calendar, with team approvals',
     },
     title: 'Post0 vs Buffer (2026): Video Cross-Posting Compared',
@@ -276,7 +276,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       free: '3 accounts, 10 scheduled posts each',
       paidFrom: '$5/month for one account',
       paidFromUsd: 5,
-      badge: 'Free plan',
+      badge: 'Low price per account',
       bestFor: 'Low-cost scheduling of text, image and video',
     },
     title: 'Post0 vs Publer (2026): Free Plans and Video Posting',
@@ -627,7 +627,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       free: '5 uploads a month',
       paidFrom: '$19.99/month',
       paidFromUsd: 19.99,
-      badge: 'Most platforms',
+      badge: 'Social inbox',
       bestFor: '22 platforms, auto-reposting and an inbox',
     },
     title: 'Post0 vs ShortSync (2026): Short Video Cross-Posting',
@@ -703,11 +703,10 @@ export const POST0_OVERVIEW = {
 // Where other tools beat Post0, said plainly on /compare. Each line matches a
 // "they are better for" point on the comparison pages.
 export const POST0_WEAK_SPOTS = [
-  'No team approvals, roles or client reports.',
+  'No approval workflow or client reports for agencies.',
   'No shared inbox for comments and DMs.',
   'No automatic reposting from one account to the others.',
   'Fewer networks: no Bluesky, Google Business, Snapchat, Reddit or Mastodon.',
-  'No public REST API for your own automations; AI assistants connect through MCP.',
   'You can’t host it on your own server.',
 ];
 
