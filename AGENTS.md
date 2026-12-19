@@ -42,6 +42,10 @@ TikTok does not allow branded content with `SELF_ONLY`. When `SELF_ONLY` is sele
 
 For every authorized release to `main` or `develop`, follow [.agents/skills/post0-deploy/SKILL.md](.agents/skills/post0-deploy/SKILL.md) through live verification. If GitHub Actions cannot deliver the release due to billing, quota or infrastructure, deploy the verified commit directly to the matching Railway environment without waiting for another user request. Fix code or migration failures before deploying.
 
+## Live client versions
+
+Read `docs/operations/client-releases.md` before answering which iPhone build or ChatGPT plugin version is live, or which account to sign in with in the OpenAI portal. Update it after every App Store or plugin release.
+
 ## Production container deployment
 
 The production Post0 service on Railway pulls the private image `ghcr.io/kittichotekamalapirat/post0:latest`. Railway needs a GitHub Container Registry credential with `read:packages`. Store the credential only in Railway or another secret store. Follow `docs/operations/railway-ghcr.md` when configuring or rotating it.
