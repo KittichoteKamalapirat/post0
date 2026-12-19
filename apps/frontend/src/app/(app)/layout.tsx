@@ -13,6 +13,7 @@ import UtmSaver from '@post0/helpers/utils/utm.saver';
 import { DubAnalytics } from '@post0/frontend/components/layout/dubAnalytics';
 import { FacebookComponent } from '@post0/frontend/components/layout/facebook.component';
 import { GoogleTagManagerComponent } from '@post0/frontend/components/layout/gtm.component';
+import { PostHogComponent } from '@post0/frontend/components/layout/posthog.component';
 import { cookies } from 'next/headers';
 import {
   cookieName,
@@ -102,6 +103,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <DubAnalytics />
             <FacebookComponent />
             <GoogleTagManagerComponent gtmId={process.env.NEXT_PUBLIC_GTM_ID} />
+            <PostHogComponent
+              apiKey={process.env.POSTHOG_KEY}
+              host={process.env.POSTHOG_HOST}
+            />
             <Plausible
               domain={CUSTOMER_BRAND_DOMAIN}
             >

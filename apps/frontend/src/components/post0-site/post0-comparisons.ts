@@ -326,6 +326,91 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       },
     ],
   },
+  {
+    slug: 'hootsuite',
+    name: 'Hootsuite',
+    checkedOn: '2026-12-19',
+    pricingUrl: 'https://www.hootsuite.com/plans',
+    title: 'Hootsuite Alternative for Creators (2026): Post0 vs Hootsuite',
+    description: `Post0 vs Hootsuite. Hootsuite starts at $99 per user a month ($69 billed yearly) for 5 accounts; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month, then ${proMonth}.`,
+    answer:
+      'Pick Hootsuite if you are a brand or agency team that needs a social inbox, listening, approvals and reports across many accounts. Pick Post0 if you are a creator or small business posting short video to your own TikTok, Instagram and YouTube and do not want to pay $69 to $99 a month per user.',
+    rows: [
+      { label: 'Price', post0: post0Price, them: 'Essentials $99 per user/month, or $69/month billed yearly; Standard $149 ($99 yearly); Professional $299 ($199 yearly); Advanced $499 ($399 yearly)' },
+      { label: 'Free option', post0: post0Free, them: '14-day free trial, no free plan' },
+      { label: 'Accounts', post0: post0Accounts, them: '5 accounts on Essentials, 10 on Standard, unlimited from Professional' },
+      { label: 'Platforms', post0: POST0_PLATFORM_SUMMARY, them: 'Instagram, Facebook, TikTok, LinkedIn, X, YouTube, Pinterest, Threads, Google Business Profile, WhatsApp' },
+      { label: 'Built around', post0: 'One short video to several platforms, checked per platform', them: 'A full social media suite: publishing, inbox, listening, analytics and team workflows' },
+      { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients on both plans', them: 'OwlyWriter AI for captions inside Hootsuite' },
+    ],
+    theyAreBetterFor: [
+      'Teams that need approvals, roles and shared inboxes for comments and messages.',
+      'Social listening and detailed analytics reports for clients or managers.',
+      'Brands running many accounts across Google Business, WhatsApp and more.',
+    ],
+    post0IsBetterFor: [
+      `A solo creator who pays ${proMonth} instead of $69 to $99 a month per user.`,
+      'Posting the same short video to TikTok, Reels and Shorts in one step, with each platform’s settings checked.',
+      `Starting for free: ${freeVideos} with as many channels as you like.`,
+    ],
+    faq: [
+      {
+        question: 'Is there a free Hootsuite alternative?',
+        answer:
+          `Yes. Post0 is free for ${freeVideos} on as many channels as you like, with no card needed. Hootsuite has a 14-day trial and no free plan.`,
+      },
+      {
+        question: 'Why is Hootsuite so expensive?',
+        answer:
+          'Hootsuite is priced for teams and agencies: its plans include a social inbox, listening, approvals and reports, and the price is per user. If you only need to publish, a publishing tool like Post0 costs much less.',
+      },
+      {
+        question: 'Can I move from Hootsuite to Post0?',
+        answer:
+          'Yes. Connect your TikTok, Instagram, YouTube and other accounts to Post0 with each platform’s own sign-in, then schedule new posts there. Posts already scheduled in Hootsuite stay in Hootsuite, so let them go out or cancel them first.',
+      },
+    ],
+  },
+  {
+    slug: 'postiz',
+    name: 'Postiz',
+    checkedOn: '2026-12-19',
+    pricingUrl: 'https://postiz.com/pricing',
+    title: 'Postiz Alternative (2026): Post0 vs Postiz Compared',
+    description: `Post0 vs Postiz. Postiz is open source with hosted plans from $29 a month for 5 channels; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month on unlimited channels.`,
+    answer:
+      'Pick Postiz if you want open-source software you can host yourself, or a hosted scheduler with many networks, a public API and team features. Pick Post0 if you mainly post short video to TikTok, Instagram and YouTube, want an iPhone app, and want a free plan or a lower flat price.',
+    rows: [
+      { label: 'Price', post0: post0Price, them: 'Standard $29/month ($23 billed yearly, 5 channels); Team $39 ($31, 10 channels); Pro $49 ($39, 30 channels); Ultimate $99 ($79, 100 channels)' },
+      { label: 'Free option', post0: post0Free, them: '7-day free trial on hosted plans; free if you host it yourself' },
+      { label: 'Pricing model', post0: 'Flat price, unlimited channels', them: 'Tiers by number of channels, unlimited posts' },
+      { label: 'Self-hosting', post0: 'No, hosted only', them: 'Yes, open source (AGPL)' },
+      { label: 'Built around', post0: 'One short video to several platforms, from the web, an iPhone or an AI assistant', them: 'A web calendar for all post types across 30+ networks' },
+      { label: 'AI assistants', post0: 'Post from ChatGPT, Claude and other MCP clients, video upload included', them: 'MCP server, CLI, public API and webhooks on all plans' },
+    ],
+    theyAreBetterFor: [
+      'Hosting the scheduler on your own server.',
+      'Many networks beyond the big ones, such as Reddit, Discord, Mastodon and Bluesky.',
+      'Building automations on a public API and webhooks.',
+    ],
+    post0IsBetterFor: [
+      'An iPhone app for posting the video you just filmed.',
+      `A free plan (${freeVideos}) and one flat price for unlimited channels.`,
+      'Checking TikTok privacy and disclosure, the YouTube title and Instagram settings before each video goes out.',
+    ],
+    faq: [
+      {
+        question: 'Is Postiz free?',
+        answer:
+          'Postiz is free if you host it yourself. The hosted plans start at $29 a month ($23 billed yearly) for 5 channels after a 7-day trial.',
+      },
+      {
+        question: 'Which is better for TikTok, Reels and Shorts?',
+        answer:
+          `Both can post video to TikTok, Instagram and YouTube. Post0 is built for that one job: pick the video once, check each platform’s settings, and post from the web, an iPhone or ChatGPT. It is free for ${freeVideos}, then ${proPrices} for unlimited channels.`,
+      },
+    ],
+  },
 ];
 
 export const findPost0Comparison = (slug: string) =>

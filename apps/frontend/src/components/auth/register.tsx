@@ -17,6 +17,7 @@ import { OauthProvider } from '@post0/frontend/components/auth/providers/oauth.p
 import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { useTrack } from '@post0/react/helpers/use.track';
+import { capturePostHogEvent } from '@post0/frontend/components/layout/posthog.component';
 import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import { FarcasterProvider } from '@post0/frontend/components/auth/providers/farcaster.provider';
 import dynamic from 'next/dynamic';
@@ -149,6 +150,7 @@ export function RegisterAfter({
         setLoading(false);
         if (response.status === 200) {
           fireEvents('register');
+          capturePostHogEvent('signed_up', { method: 'email' });
           return track(TrackEnum.CompleteRegistration).then(() => {
             if (response.headers.get('activate') === 'true') {
               router.push('/auth/activate');

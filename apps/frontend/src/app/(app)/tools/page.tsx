@@ -8,9 +8,9 @@ import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
-  title: 'Free Tools for TikTok, Instagram Reels and YouTube Shorts',
+  title: 'Free Social Media Tools for TikTok, Instagram, YouTube and LinkedIn',
   description:
-    'Free tools for short video creators: check video specs, safe zones, captions and hashtags, and the best time to post. No signup, runs in your browser.',
+    'Free tools for creators: video specs, safe zones, captions, best time to post, Instagram grids and carousels, LinkedIn formatting and YouTube titles. No signup.',
   path: '/tools',
 });
 
@@ -24,9 +24,8 @@ export default function Post0ToolsIndex() {
             Free tools
           </h1>
           <p className="mt-6 text-lg leading-8 text-[#625f58]">
-            Small tools for getting one short video ready for TikTok, Instagram
-            Reels and YouTube Shorts. No signup, and your files never leave your
-            browser.
+            Small tools for getting posts ready for TikTok, Instagram, YouTube
+            and LinkedIn. No signup, and your files never leave your browser.
           </p>
           <div className="mt-10 grid gap-4">
             {POST0_TOOLS.map((tool) => (
