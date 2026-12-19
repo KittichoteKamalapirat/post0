@@ -10,5 +10,10 @@
 	<array>
 		<string>group.com.kittishane.post0</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(CFBundleIdentifier)</string>
+		<string>$(AppIdentifierPrefix)com.kittishane.post0.shared</string>
+	</array>
 </dict>
 </plist>

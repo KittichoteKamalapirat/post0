@@ -36,6 +36,7 @@ import { TrackService } from '@post0/nestjs-libraries/track/track.service';
 import { ShortLinkService } from '@post0/nestjs-libraries/short-linking/short.link.service';
 import { WebhookController } from '@post0/backend/api/routes/webhooks.controller';
 import { SignatureController } from '@post0/backend/api/routes/signature.controller';
+import { InspirationsController } from '@post0/backend/api/routes/inspirations.controller';
 import { AutopostController } from '@post0/backend/api/routes/autopost.controller';
 import { SetsController } from '@post0/backend/api/routes/sets.controller';
 import { ThirdPartyController } from '@post0/backend/api/routes/third-party.controller';
@@ -75,6 +76,7 @@ const authenticatedController = [
   CopilotController,
   WebhookController,
   SignatureController,
+  InspirationsController,
   AutopostController,
   SetsController,
   ThirdPartyController,
@@ -93,6 +95,7 @@ const guestController: Type[] = [
   PostsController,
   Post0BatchesController,
   MediaController,
+  InspirationsController,
   NotificationsController,
   AnalyticsController,
   AnnouncementsController,

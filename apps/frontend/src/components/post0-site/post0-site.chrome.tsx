@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
+import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
@@ -178,6 +180,13 @@ const footerColumns = [
     ],
   },
   {
+    title: 'Platforms',
+    links: POST0_PLATFORM_PAGES.map((item) => ({
+      href: `/schedule/${item.slug}`,
+      label: `${item.name} scheduler`,
+    })),
+  },
+  {
     title: 'Free tools',
     links: POST0_TOOLS.map((tool) => ({
       href: `/tools/${tool.slug}`,
@@ -197,6 +206,10 @@ const footerColumns = [
       ...POST0_GUIDES.map((guide) => ({
         href: `/guides/${guide.slug}`,
         label: guide.title,
+      })),
+      ...POST0_ASSISTANTS.map((item) => ({
+        href: `/mcp/${item.slug}`,
+        label: `Post from ${item.name}`,
       })),
       { href: '/cross-post', label: 'Cross-post guides' },
       { href: '/blog', label: 'Blog' },
@@ -235,7 +248,7 @@ export const Post0SiteFooter = async () => {
           <Post0EmailLink className="mt-3 inline-flex min-h-11 items-center font-medium text-[#151515] underline underline-offset-4 md:min-h-0" />
         </div>
         {/* Two columns on phones, all five side by side from md up */}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 xl:grid-cols-6">
           {footerColumns.map((column) => (
             <div key={column.title} className="min-w-0">
               <p className="text-xs font-semibold uppercase text-[#78716c]">

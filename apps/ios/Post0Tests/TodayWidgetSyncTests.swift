@@ -26,7 +26,7 @@ final class TodayWidgetSyncTests: XCTestCase {
     }
 
     private func sync() -> TodayWidgetSync {
-        TodayWidgetSync(store: store, reload: { [unowned self] in reloads += 1 })
+        TodayWidgetSync(store: store, now: { [now] in now }, reload: { [unowned self] in reloads += 1 })
     }
 
     private func row(

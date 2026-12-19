@@ -16,11 +16,14 @@ final class TodayWidgetSync {
     private static let thumbnailPixels = 480
 
     private let store: TodayStore?
+    private let now: () -> Date
     private let reload: () -> Void
     private var task: Task<Void, Never>?
 
-    init(store: TodayStore? = .appGroup(), reload: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }) {
+    init(store: TodayStore? = .appGroup(), now: @escaping () -> Date = Date.init,
+         reload: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }) {
         self.store = store
+        self.now = now
         self.reload = reload
     }
 
@@ -49,8 +52,7 @@ final class TodayWidgetSync {
     private func update(_ history: PublicationSnapshot, alwaysReload: Bool) {
         guard let store else { return }
         task?.cancel()
-        let now = Date()
-        let rows = Self.rows(in: history, now: now, calendar: TodayCalendar.display(from: .autoupdatingCurrent))
+        let rows = Self.rows(in: history, now: now(), calendar: TodayCalendar.display(from: .autoupdatingCurrent))
         let coveredUntil = history.window.end
         // The posts go out before any picture is fetched: iOS can suspend the app during a download.
         if Self.write(rows, coveredUntil: coveredUntil, store: store) || alwaysReload { reload() }

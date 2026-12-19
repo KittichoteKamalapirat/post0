@@ -47,6 +47,8 @@
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select photos or a video to share on your connected social accounts.</string>
+	<key>Post0KeychainAccessGroup</key>
+	<string>$(AppIdentifierPrefix)com.kittishane.post0.shared</string>
 	<key>Post0RevenueCatAPIKey</key>
 	<string>appl_uElKQaRaLkvjfVtpOBVKrVVivwg</string>
 	<key>Post0APIURL</key>

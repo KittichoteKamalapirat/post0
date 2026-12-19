@@ -1,6 +1,6 @@
 # Post0 iOS design
 
-Follow the [shared design guide](../../DESIGN.md). [Post0Design.swift](Post0/App/Post0Design.swift) defines SwiftUI roles and the primary button style. Reuse a role when it expresses the same purpose. Add a named role there when a new purpose needs a distinct treatment.
+Follow the [shared design guide](../../DESIGN.md). [Post0Design.swift](Shared/Post0Design.swift) defines SwiftUI roles and the primary button style. Reuse a role when it expresses the same purpose. Add a named role there when a new purpose needs a distinct treatment.
 
 ## Tokens at a glance
 
@@ -25,6 +25,7 @@ Use neutral ink for plus signs, photo and video pickers, progress steps, plan be
 ## Screen behavior
 
 - **Workspace.** Start with Calendar and remember explicit Calendar/List choices. Center the view switch in one row with Settings at the trailing edge. Leave the leading edge clear. Saving a draft may open List temporarily. Keep the user's preference.
+- **Inspiration.** The third tab beside Calendar and List holds videos saved from Instagram, TikTok and YouTube. Opening it never changes the remembered Calendar or List choice. Show a two-column grid of 4:5 covers with the platform mark, title, creator and a Used label. A video with no cover, title or creator still shows its platform mark and a name such as "Instagram video". Filter chips cover platform and Not used yet, and the filter button at the trailing edge picks one channel. The plus button opens Save a link on this tab. Removing a video offers Undo, and a note the person typed stays until the server has it.
 - **Month.** Use seven equal columns and six weeks from the locale's first weekday. Show adjacent dates in a quieter style. Include their posts in the data request. Each row shows a compact thumbnail and local time. For overflow, show the remaining count. Tap a date for the full agenda.
 - **Composer and review.** Use `MediaPreview` for the current item. Fit a portrait video in roughly half the available width, with a height cap. Respect each photo's dimensions as the carousel moves. Keep caption and channel controls reachable. Collapse advanced settings by provider.
 - **Welcome.** Unfold starts with three 9:16 creator covers and their badges. The covers fold into one post, then seven channels confirm delivery in sequence. Change the photos as the cards reopen every six seconds. With Reduce Motion, hold the completed view. The CTA stays available throughout.

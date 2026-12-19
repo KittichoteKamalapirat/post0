@@ -3,6 +3,26 @@ import ImageIO
 import Post0Today
 import SwiftUI
 
+enum PostsTab: CaseIterable {
+    case calendar, list, inspiration
+
+    var title: String {
+        switch self {
+        case .calendar: "Calendar"
+        case .list: "List"
+        case .inspiration: "Inspiration"
+        }
+    }
+
+    var identifier: String {
+        switch self {
+        case .calendar: "postsCalendarButton"
+        case .list: "postsListButton"
+        case .inspiration: "postsInspirationButton"
+        }
+    }
+}
+
 struct PostsWorkspaceView: View {
     @ObservedObject var model: AppModel
     @State private var showGroups = false
@@ -23,16 +43,20 @@ struct PostsWorkspaceView: View {
     var draftRefreshError: String?
 
     @State private var filter = PostsFilter.all
-    @State private var showsCalendar = PostsWorkspaceView.initialCalendar
+    @State private var tab = PostsWorkspaceView.initialTab
+    @State private var showsSaveLink = false
 
     private static let preference = "posts.showCalendar"
     private static var fixture: Bool {
         ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-post0Fixture") }
     }
-    private static var initialCalendar: Bool {
-        if fixture { return ProcessInfo.processInfo.arguments.contains("-post0CalendarFirst") }
-        return UserDefaults.standard.object(forKey: preference) as? Bool ?? true
+    private static var initialTab: PostsTab {
+        let calendar = fixture
+            ? ProcessInfo.processInfo.arguments.contains("-post0CalendarFirst")
+            : UserDefaults.standard.object(forKey: preference) as? Bool ?? true
+        return calendar ? .calendar : .list
     }
+    private var showsCalendar: Bool { tab == .calendar }
     @State private var selectedDay = Date.now
     @State private var showingDay = false
     @State private var draftToDelete: LocalDraft?
@@ -47,17 +71,23 @@ struct PostsWorkspaceView: View {
         .foregroundStyle(Post0Design.ink)
         .task(id: requestedDay) {
             guard let day = requestedDay else { return }
-            showsCalendar = true
+            tab = .calendar
             selectedDay = day
             showingDay = true
             requestedDay = nil
         }
-        .onChange(of: !showsCalendar && filter == .drafts) { _, visible in
+        .onChange(of: tab == .list && filter == .drafts) { _, visible in
             if visible { Task { await onRefreshDrafts() } }
+        }
+        .onChange(of: model.opensInspiration, initial: true) { _, requested in
+            guard requested else { return }
+            tab = .inspiration
+            model.opensInspiration = false
         }
         .onChange(of: drafts) {
             if let draftToDelete, !drafts.contains(draftToDelete) { self.draftToDelete = nil }
         }
+        .sheet(isPresented: $showsSaveLink) { SaveLinkSheet(library: model.inspiration) }
         .alert(draftToDelete?.syncStatus == .synced ? "Delete draft?" : "Discard unsynced changes?", isPresented: Binding(
             get: { draftToDelete != nil },
             set: { if !$0 { draftToDelete = nil } }
@@ -76,10 +106,8 @@ struct PostsWorkspaceView: View {
     private var content: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                viewButton(calendarMode: true)
-                viewButton(calendarMode: false)
+                ForEach(PostsTab.allCases, id: \.self, content: viewButton)
             }
-            .frame(maxWidth: 230)
             .padding(.horizontal, Post0Design.touchTarget)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .leading) {
@@ -97,7 +125,12 @@ struct PostsWorkspaceView: View {
             .padding(.horizontal, 12)
             .overlay(alignment: .bottom) { Divider() }
             .overlay(alignment: .trailing) {
-                if canFilter {
+                if tab == .inspiration {
+                    if !model.accounts.isEmpty {
+                        InspirationChannelMenu(library: model.inspiration, channels: inspirationChannels)
+                            .padding(.trailing, 12)
+                    }
+                } else if canFilter {
                     Button { showGroups = true } label: {
                         Image(systemName: model.channelFilter == nil
                               ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
@@ -125,6 +158,8 @@ struct PostsWorkspaceView: View {
             if showsCalendar {
                 CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, showingDay: $showingDay, state: state,
                                loadMonth: loadMonth, onRefresh: onRefresh, onManage: onManage)
+            } else if tab == .inspiration {
+                InspirationView(library: model.inspiration, channels: inspirationChannels, bottomInset: createButtonSpace)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -147,7 +182,7 @@ struct PostsWorkspaceView: View {
                                         .foregroundStyle(.secondary)
                                     Button("Browse other dates in Calendar") {
                                         selectedDay = snapshot.window.start
-                                        showsCalendar = true
+                                        tab = .calendar
                                     }
                                     .font(.subheadline.weight(.medium))
                                     .frame(minHeight: 44)
@@ -168,17 +203,21 @@ struct PostsWorkspaceView: View {
             }
         }
         .onChange(of: savedDraftRevision) {
-            showsCalendar = false
+            tab = .list
             filter = .drafts
         }
     }
 
     private var canFilter: Bool {
-        !model.accounts.isEmpty && (showsCalendar || filter != .drafts)
+        tab != .inspiration && !model.accounts.isEmpty && (showsCalendar || filter != .drafts)
     }
 
+    private var inspirationChannels: [ChannelSummary] { model.accounts.map(\.summary) }
+
     private var createButton: some View {
-        Button(action: onCompose) {
+        let saving = tab == .inspiration
+        let enabled = saving || canCompose
+        return Button(action: saving ? { showsSaveLink = true } : onCompose) {
             Image(systemName: "plus")
                 .font(.title2.weight(.medium))
                 .frame(width: 56, height: 56)
@@ -187,33 +226,37 @@ struct PostsWorkspaceView: View {
                 .shadow(color: .black.opacity(0.12), radius: 7, y: 3)
         }
         .buttonStyle(.plain)
-        .disabled(!canCompose)
-        .opacity(canCompose ? 1 : 0.45)
-        .accessibilityLabel("Create a post")
-        .accessibilityIdentifier("newPostButton")
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+        .accessibilityLabel(saving ? "Save a link" : "Create a post")
+        .accessibilityIdentifier(saving ? "saveLinkButton" : "newPostButton")
         .padding(.horizontal, Post0Design.pagePadding)
         .padding(.vertical, 10)
     }
 
-    private func viewButton(calendarMode: Bool) -> some View {
-        let selected = showsCalendar == calendarMode
+    private func viewButton(_ option: PostsTab) -> some View {
+        let selected = tab == option
         return Button {
-            showsCalendar = calendarMode
-            if !Self.fixture { UserDefaults.standard.set(calendarMode, forKey: Self.preference) }
+            tab = option
+            // Inspiration is a place to visit, so the saved choice stays Calendar or List.
+            if option != .inspiration && !Self.fixture {
+                UserDefaults.standard.set(option == .calendar, forKey: Self.preference)
+            }
         } label: {
-            Text(calendarMode ? "Calendar" : "List")
+            Text(option.title)
                 .font(.headline)
                 .foregroundStyle(selected ? Post0Design.ink : .secondary)
-                .frame(maxWidth: .infinity, minHeight: 48)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
                 .overlay(alignment: .bottom) {
                     if selected { Capsule().frame(height: 3).padding(.horizontal, 10) }
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(calendarMode ? "Calendar" : "List")
+        .accessibilityLabel(option.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(calendarMode ? "postsCalendarButton" : "postsListButton")
+        .accessibilityIdentifier(option.identifier)
     }
 
     private var filters: some View {
@@ -230,13 +273,7 @@ struct PostsWorkspaceView: View {
                                 Text("\(drafts.count)").font(.caption.bold())
                             }
                         }
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 40)
-                        .foregroundStyle(selected ? .white : Post0Design.ink)
-                        .background(selected ? Post0Design.ink : .white, in: Capsule())
-                        .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.border))
-                        .frame(minHeight: 44)
+                        .filterChip(selected: selected)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -359,7 +396,7 @@ struct PostsWorkspaceView: View {
     }
 }
 
-private struct PostsPlaceholder: View {
+struct PostsPlaceholder: View {
     let title: String
     let detail: String
     var pose: SeagullMascot.Pose = .cheering
@@ -376,6 +413,23 @@ private struct PostsPlaceholder: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 28)
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct TryAgainButton: View {
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label("Try again", systemImage: "arrow.clockwise")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, Post0Design.pagePadding)
+                .frame(minHeight: 44)
+                .overlay(Capsule().strokeBorder(Post0Design.ink))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -426,17 +480,7 @@ private struct PublicationContent<Content: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Button {
-                Task { await refresh() }
-            } label: {
-                Label("Try again", systemImage: "arrow.clockwise")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, Post0Design.pagePadding)
-                    .frame(minHeight: 44)
-                    .overlay(Capsule().strokeBorder(Post0Design.ink))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("publicationHistoryRetry")
+            TryAgainButton(identifier: "publicationHistoryRetry") { Task { await refresh() } }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -790,6 +834,18 @@ private extension PublicationStatus {
         case .failed: Post0Design.failure
         case .unknown: .secondary
         }
+    }
+}
+
+extension View {
+    func filterChip(selected: Bool) -> some View {
+        font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 40)
+            .foregroundStyle(selected ? .white : Post0Design.ink)
+            .background(selected ? Post0Design.ink : .white, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.border))
+            .frame(minHeight: 44)
     }
 }
 

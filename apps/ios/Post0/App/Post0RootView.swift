@@ -146,6 +146,7 @@ struct Post0RootView: View {
             if phase == .background { model.appDidEnterBackground() }
             guard phase == .active, !fixtureMode, !fixtureAuthenticated else { return }
             Task { await model.refreshPublicationStatuses() }
+            Task { await model.syncInspirationWithShareExtension() }
             Task { await subscriptionStore.refreshIfIdle(model.billingIdentity) }
         }
         .onChange(of: model.session.state) { _, state in

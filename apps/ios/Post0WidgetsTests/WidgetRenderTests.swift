@@ -155,15 +155,16 @@ final class WidgetRenderTests: XCTestCase {
     func testThePlatformMarksMatchTheAppsOriginals() throws {
         let ios = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let widgetCatalog = ios.appendingPathComponent("Post0Widgets/Resources/Assets.xcassets")
-        let appCatalog = ios.appendingPathComponent("Post0/Resources/Assets.xcassets")
+        let appCatalogs = ["Post0/Resources/Assets.xcassets", "Shared/SharedAssets.xcassets"].map(ios.appendingPathComponent)
         let files = try XCTUnwrap(FileManager.default.enumerator(at: widgetCatalog, includingPropertiesForKeys: [.isRegularFileKey]))
         var compared = 0
         for case let copy as URL in files where copy.pathExtension != "json" {
             guard try copy.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
             let imageset = copy.deletingLastPathComponent().lastPathComponent
-            let original = appCatalog.appendingPathComponent(imageset).appendingPathComponent(copy.lastPathComponent)
+            let original = appCatalogs.map { $0.appendingPathComponent(imageset).appendingPathComponent(copy.lastPathComponent) }
+                .first { FileManager.default.fileExists(atPath: $0.path) }
             // The hat is drawn from the app icon, so the app has no imageset of that name.
-            guard FileManager.default.fileExists(atPath: original.path) else {
+            guard let original else {
                 XCTAssertEqual(imageset, "Post0Hat.imageset", "\(imageset) has no original in the app")
                 continue
             }

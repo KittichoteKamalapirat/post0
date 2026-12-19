@@ -63,9 +63,19 @@ A widget row is one post with all its channels, while the app's Posts list and c
 
 A post whose time passed is not proof it was published. The widget shows the check only for a post the server reported as published, and shows a neutral state until the app next loads history.
 
-The widget does not refresh on its own. The session cookie lives in the app's `WKWebsiteDataStore`. Sharing it with the extension would put the credential in a second process and in the app group. No narrow read-only endpoint exists. The trade is that confirmation arrives when the app next opens or goes to the background. A future read-only widget token would change this.
+The widget does not refresh on its own. The session cookie lives in the app's `WKWebsiteDataStore`. The share extension reads a copy from the Keychain because it has to save. The widgets only show posts, so they do not join that Keychain group, and no narrow read-only endpoint exists for them. The trade is that confirmation arrives when the app next opens or goes to the background. A future read-only widget token would change this.
 
-`Post0.xcodeproj` is generated. Run `ruby apps/ios/scripts/generate-xcodeproj.rb` after adding or removing a source file. Provisioning the extension needs the App Group `group.com.kittishane.post0` and the App IDs `com.kittishane.post0` and `com.kittishane.post0.widgets` with that capability in the Apple Developer account.
+`Post0.xcodeproj` is generated. Run `ruby apps/ios/scripts/generate-xcodeproj.rb` after adding or removing a source file. Provisioning the extensions needs the App Group `group.com.kittishane.post0` and the App IDs `com.kittishane.post0`, `com.kittishane.post0.widgets` and `com.kittishane.post0.share` with that capability in the Apple Developer account.
+
+## Inspiration and the share extension
+
+`Shared/` is compiled into both the app and `Post0Share`: the API client, the link rules, `ShareModel` (everything the share sheet decides) and the files both sides use. The widgets take only `Post0Design.swift` from it. The backend side is in `docs/architecture/inspiration.md`.
+
+The app is the only owner of the session. It copies the cookies to a Keychain access group (`com.kittishane.post0.shared`) that the extension can read, and removes them on sign-out, on expiry and on the first start of a new install, because the Keychain outlives a deleted app. While the workspace is changing the copy names no workspace, so the extension offers no channels of the old one.
+
+The app group `group.com.kittishane.post0` holds nothing secret: the workspace's channels, and an outbox with the saves made without a connection. The app sends the outbox once it has loaded the channels of the same member and workspace. A save the server refuses leaves the outbox and the person is told why; any other failure is tried again. A note or channel chosen without seeing that the video was already saved is added to the first save, it never replaces it.
+
+Edits to one video are sent one after another, and only the last answer is shown.
 
 ## Session and OAuth
 

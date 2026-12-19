@@ -5,8 +5,13 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.config';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
+import {
+  ASSISTANTS_CHECKED_ON,
+  POST0_ASSISTANTS,
+} from '@post0/frontend/components/post0-site/post0-assistants';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
+import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import {
   post0BlogUpdatedOn,
   post0LiveBlogPosts,
@@ -49,6 +54,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: item.updatedOn,
       changeFrequency: 'monthly' as const,
       priority: 0.8,
+    })),
+    ...POST0_ASSISTANTS.map((item) => ({
+      url: url(`/mcp/${item.slug}`),
+      lastModified: ASSISTANTS_CHECKED_ON,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+    ...POST0_PLATFORM_PAGES.map((item) => ({
+      url: url(`/schedule/${item.slug}`),
+      lastModified: item.updatedOn,
+      changeFrequency: 'monthly' as const,
+      priority: 0.9,
     })),
     ...post0LiveBlogPosts().map((post) => ({
       url: url(`/blog/${post.slug}`),
