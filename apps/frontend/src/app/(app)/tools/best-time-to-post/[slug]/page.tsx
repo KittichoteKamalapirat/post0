@@ -86,7 +86,7 @@ export default async function Post0BestTimePlatformPage({ params }: Params) {
         on{' '}
         {others.map((other, index) => (
           <span key={other.slug}>
-            {index > 0 && ' and '}
+            {index > 0 && (index === others.length - 1 ? ' and ' : ', ')}
             <A href={`/tools/best-time-to-post/${other.slug}`}>{other.name}</A>
           </span>
         ))}
