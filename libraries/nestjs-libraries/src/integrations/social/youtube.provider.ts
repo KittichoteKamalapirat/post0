@@ -1,6 +1,7 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  LinkInformation,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -27,6 +28,47 @@ import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssr
 import { setHeartbeatDetails } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
 import { Rules } from '@post0/nestjs-libraries/chat/rules.description.decorator';
 import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
+import {
+  asText,
+  coverOn,
+  isPlainWebUrl,
+  linkLookupSignal,
+  readPublicJson,
+} from '@post0/nestjs-libraries/integrations/social/public-link';
+
+const YOUTUBE_HOSTS = [
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+];
+const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+// The video a youtube.com or youtu.be link points to, as its canonical link.
+// A short is the same video under two addresses, so it has one here.
+const youtubeVideo = (url: URL) => {
+  if (!isPlainWebUrl(url)) {
+    return undefined;
+  }
+
+  const path = url.pathname.split('/').filter(Boolean);
+  let id: string | undefined;
+  if (url.hostname === 'youtu.be') {
+    id = path.length === 1 ? path[0] : undefined;
+  } else if (YOUTUBE_HOSTS.includes(url.hostname)) {
+    if (path.length === 1 && path[0] === 'watch') {
+      id = url.searchParams.get('v') ?? undefined;
+    } else if (path.length === 2 && ['shorts', 'live'].includes(path[0])) {
+      id = path[1];
+    }
+  }
+
+  if (!id || !YOUTUBE_VIDEO_ID.test(id)) {
+    return undefined;
+  }
+
+  return `https://www.youtube.com/watch?v=${id}`;
+};
 
 const clientAndYoutube = () => {
   const client = new google.auth.OAuth2({
@@ -419,6 +461,29 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
       name: information.name,
       picture: information.picture,
       username: information.username,
+    };
+  }
+
+  async linkInformation(url: URL): Promise<LinkInformation | undefined> {
+    const video = youtubeVideo(url);
+    if (!video) {
+      return undefined;
+    }
+
+    // oEmbed is public and needs no API key, it is not the YouTube Data API
+    const oembed = await readPublicJson(
+      `https://www.youtube.com/oembed?${new URLSearchParams({
+        url: video,
+        format: 'json',
+      })}`,
+      linkLookupSignal()
+    );
+
+    return {
+      url: video,
+      title: asText(oembed?.title),
+      author: asText(oembed?.author_name),
+      cover: coverOn(oembed?.thumbnail_url, ['i.ytimg.com'], false),
     };
   }
 

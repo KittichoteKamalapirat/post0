@@ -27,6 +27,10 @@ enum FixtureScenario: String {
     case onboardingResult
     case onboardingResultSuccess
     case onboardingResultFailed
+    case inspirationLoaded
+    case inspirationEmpty
+    case inspirationLoading
+    case inspirationFailure
 
     init?(arguments: [String]) {
         guard let flag = arguments.firstIndex(of: "-post0FixtureScenario"),
@@ -38,6 +42,14 @@ enum FixtureScenario: String {
     }
 
     var isAuthenticated: Bool { self != .signedOut }
+    var inspirationBehavior: FixtureInspirationTransport.Behavior {
+        switch self {
+        case .inspirationEmpty: .empty
+        case .inspirationLoading: .loading
+        case .inspirationFailure: .failing
+        default: .library
+        }
+    }
     var isPostResult: Bool {
         self == .postResultSuccess || self == .postResultFailed || self == .postResultPartial
     }
@@ -56,6 +68,7 @@ enum FixtureScenario: String {
 final class AppModel: ObservableObject {
     private let logger = Logger(subsystem: "com.kittishane.post0", category: "authentication")
     let session: Post0Session
+    let inspiration: InspirationLibrary
     let providerController = ProviderWebController()
     private(set) lazy var nativeAuthenticator = NativeAuthenticator(session: session)
 
@@ -135,6 +148,11 @@ final class AppModel: ObservableObject {
     private let pendingPublications = PendingPublicationStore()
     private var sessionGeneration = 0
     private var sessionScope: String?
+    /// The workspace `accounts` was last loaded for, and nil while the workspace is changing. The share extension is only
+    /// told about channels, and its waiting saves only sent, while this is the workspace on screen.
+    private var channelsScope: String?
+    /// Set when the share extension sends the person here to see what they saved.
+    @Published var opensInspiration = false
     @Published private(set) var billingIdentity: BillingIdentity?
     var onboardingOwnerScope: String? { sessionScope }
     private var historyRefreshTask: Task<Void, Never>?
@@ -142,15 +160,24 @@ final class AppModel: ObservableObject {
     private var historyRefreshGeneration: Int?
     private var historyRefreshOwner: String?
 
-    init(configuration: SessionConfiguration) {
-        session = Post0Session(configuration: configuration)
+    init(configuration: SessionConfiguration, sharedSession: (any SharedSessionStoring)? = nil,
+         inspirationTransport: (any InspirationTransport)? = nil,
+         inspirationOutbox: InspirationOutbox? = nil, channelSnapshots: ChannelSnapshotStore? = nil) {
+        let session = Post0Session(configuration: configuration, sharedSession: sharedSession)
+        self.session = session
         publishing = PublishingClient(session: session)
         videos = VideoStore()
+        inspiration = InspirationLibrary(
+            client: InspirationClient(configuration: configuration, transport: inspirationTransport ?? session),
+            outbox: inspirationOutbox, snapshots: channelSnapshots
+        )
     }
 
     static func live() -> AppModel {
         do {
-            return AppModel(configuration: try AppConfiguration.bundled().session)
+            return AppModel(configuration: try AppConfiguration.bundled().session,
+                            sharedSession: KeychainSharedSessionStore.bundled(),
+                            inspirationOutbox: .shared(), channelSnapshots: .shared())
         } catch {
             preconditionFailure("Invalid bundled Post0 configuration: \(error)")
         }
@@ -164,7 +191,8 @@ final class AppModel: ObservableObject {
                 apiBaseURL: base.appendingPathComponent("api"),
                 environment: .localhostDevelopment
             )
-            let model = AppModel(configuration: configuration)
+            let model = AppModel(configuration: configuration,
+                                 inspirationTransport: FixtureInspirationTransport(scenario.inspirationBehavior))
             var accounts = [
                 ConnectedAccount(id: try AccountID("fixture-instagram"), provider: .instagram,
                                  displayName: "Kodoku Tennis", availability: .ready),
@@ -356,7 +384,8 @@ final class AppModel: ObservableObject {
         async let cleanup = try? videos.cleanupAbandoned(keeping: [])
         let hasSession = await session.hasSavedSession()
         _ = await cleanup
-        guard hasSession, session.state == .signedOut else { return }
+        guard session.state == .signedOut else { return }
+        guard hasSession else { return await session.discardSharedSession() }
         do {
             try await session.restore()
             try await refreshAccounts()
@@ -410,6 +439,10 @@ final class AppModel: ObservableObject {
     }
 
     func handleOpenURL(_ url: URL) async {
+        if InspirationWire.isOpenURL(url) {
+            opensInspiration = true
+            return
+        }
         if nativeAuthenticator.handleGoogleCallback(url) { return }
         do {
             try await receiveCallback(url)
@@ -532,7 +565,9 @@ final class AppModel: ObservableObject {
         channelFilter = nil
         groupLoadFailed = false
         sessionScope = nil
+        channelsScope = nil
         resetDraftSession()
+        inspiration.reset()
         accounts = []
         history = .idle
         composer = nil
@@ -717,7 +752,19 @@ final class AppModel: ObservableObject {
         draftRefresh?.cancel()
         await draftRefresh?.value
         try ensureCurrentSession(generation, ownerScope: scope)
-        let active = try await session.changeWorkspace(change, scope: scope)
+        let knownChannels = channelsScope
+        channelsScope = nil
+        await session.identify(scope: nil)
+        let active: String
+        do {
+            active = try await session.changeWorkspace(change, scope: scope)
+        } catch {
+            if generation == sessionGeneration {
+                channelsScope = knownChannels
+                await session.identify(scope: scope)
+            }
+            throw error
+        }
         try ensureCurrentSession(generation, ownerScope: scope)
         let expected = "\(member.memberID)|\(active)"
         do {
@@ -735,7 +782,7 @@ final class AppModel: ObservableObject {
             try ensureCurrentSession(generation, ownerScope: scope)
             try await refreshAccounts(expectedScope: expected)
         } catch {
-            if generation == sessionGeneration, active != member.workspaceID { session.expireWorkspaceSession() }
+            if generation == sessionGeneration, active != member.workspaceID { await session.expireWorkspaceSession() }
             throw error
         }
     }
@@ -749,6 +796,9 @@ final class AppModel: ObservableObject {
         defer { isLoading = false }
         let expected = "\(user)|\(id)"
         guard let previous = scope.split(separator: "|").last else { throw SessionError.staleSession }
+        let knownChannels = channelsScope
+        channelsScope = nil
+        await session.identify(scope: nil)
         do {
             try await session.selectWorkspace(id)
             try await refreshAccounts(expectedScope: expected)
@@ -758,8 +808,10 @@ final class AppModel: ObservableObject {
                 do {
                     try await session.selectWorkspace(String(previous))
                     guard try await publishing.identityScope() == scope else { throw SessionError.staleSession }
+                    channelsScope = knownChannels
+                    await session.identify(scope: scope)
                 } catch {
-                    if generation == sessionGeneration { session.expireWorkspaceSession() }
+                    if generation == sessionGeneration { await session.expireWorkspaceSession() }
                 }
             }
             throw error
@@ -895,11 +947,14 @@ final class AppModel: ObservableObject {
             pendingPublications.retain(ownerScope: refreshedScope)
             history = .idle
             resetDraftSession()
+            inspiration.reset()
             publishing.clearSessionData(accounts: staged ?? [])
             accounts = []
+            channelsScope = nil
             composer = nil
         }
         sessionScope = refreshedScope
+        await session.identify(scope: refreshedScope)
         // A guest can become a member without changing the user or workspace ID.
         billingIdentity = session.state.billingIdentity(for: refreshedScope)
         let generation = sessionGeneration
@@ -909,6 +964,8 @@ final class AppModel: ObservableObject {
         else { refreshed = try await publishing.accounts() }
         guard isCurrentSession(generation, ownerScope: refreshedScope) else { throw CancellationError() }
         accounts = refreshed
+        channelsScope = refreshedScope
+        Task { await self.syncInspirationWithShareExtension() }
         if let filter = channelFilter, filter.id.hasPrefix("account:") {
             channelFilter = filter.members(in: refreshed).first.map {
                 ChannelGroup(id: filter.id, name: $0.displayName, ids: filter.ids)
@@ -928,6 +985,13 @@ final class AppModel: ObservableObject {
             composer?.channelOrderScope = sessionScope
         }
         await reconcileSavedPublications()
+    }
+
+    func syncInspirationWithShareExtension() async {
+        guard !isFixture, let scope = sessionScope, channelsScope == scope else { return }
+        await inspiration.syncWithShareExtension(scope: scope, channels: accounts.map(\.summary)) {
+            channelsScope == scope
+        }
     }
 
     // A merge can finish on the web, on another phone, or while this app is closing.

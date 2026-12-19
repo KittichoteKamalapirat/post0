@@ -62,7 +62,7 @@ export function WorkspaceActions({ current, disabled }: { current: Workspace; di
     try {
       const approved = source
         ? await deleteDialog(
-            t('workspace_merge_description', 'Move channels, drafts and uploads from “{{source}}” into “{{target}}”. This removes the guest workspace and can’t be undone.', { source: guestLabel(source), target: current.name }),
+            t('workspace_merge_description', 'Move channels, drafts, uploads and saved links from “{{source}}” into “{{target}}”. This removes the guest workspace and can’t be undone.', { source: guestLabel(source), target: current.name }),
             merge, t('workspace_merge_title', 'Merge guest workspace?'),
             t('workspace_keep_separate', 'Keep separate')
           )

@@ -306,4 +306,18 @@ export const POST0_MCP_TOOLS: { name: string; description: string }[] = [
     description:
       'Gives the assistant a temporary upload link for a file on your computer, so tools like Codex and Claude Code can post local images and videos. The link expires after 3 hours.',
   },
+  {
+    name: 'listPost0Inspiration',
+    description:
+      'Reads the Instagram, TikTok and YouTube links you saved in Inspiration, with your notes, so the assistant can suggest video ideas from them.',
+  },
+  {
+    name: 'savePost0Inspiration',
+    description: 'Saves a video link to Inspiration, with a note and channels.',
+  },
+  {
+    name: 'updatePost0Inspiration',
+    description:
+      'Changes the note or channels of a saved link, or marks it as used.',
+  },
 ];

@@ -23,6 +23,10 @@ Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest.
 Use `listPost0Channels` to see which channels the account has connected and
 check the disabled flag before posting.
 
+Clients on the public MCP URL also get `listPost0Inspiration`,
+`savePost0Inspiration` and `updatePost0Inspiration` for saved video links. The
+ChatGPT app keeps its reviewed tool set, so it does not have them.
+
 Releasing a new version (accounts, Rescan, upload, review, publish):
 see `docs/operations/chatgpt-plugin-release.md`.
 

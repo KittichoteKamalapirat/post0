@@ -726,6 +726,122 @@ final class Post0UITests: XCTestCase {
         XCTAssertEqual(caption.value as? String, text)
     }
 
+    func testInspirationTabFiltersSavedVideos() {
+        let app = openInspiration("inspirationLoaded")
+        XCTAssertFalse(app.buttons["newPostButton"].exists)
+        XCTAssertTrue(app.buttons["saveLinkButton"].exists)
+        XCTAssertTrue(app.buttons["inspirationCard.fixture-1"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["inspirationCard.fixture-1"].label,
+                       "Three slow serves for a calmer toss, Coach Maya, Instagram")
+        XCTAssertEqual(app.buttons["inspirationCard.fixture-2"].label,
+                       "Before and after: one week of serve practice, @maker, TikTok, Used")
+        // A video with no title, creator or cover still reads as a saved video.
+        XCTAssertEqual(app.buttons["inspirationCard.fixture-3"].label, "YouTube video, YouTube")
+        attachScreenshot(named: "inspiration-grid")
+
+        app.buttons["inspirationFilter.tiktok"].tap()
+        XCTAssertTrue(app.buttons["inspirationCard.fixture-2"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["inspirationCard.fixture-1"].exists)
+        app.buttons["inspirationFilter.all"].tap()
+        XCTAssertTrue(app.buttons["inspirationCard.fixture-1"].waitForExistence(timeout: 5))
+
+        app.buttons["inspirationFilter.unused"].tap()
+        XCTAssertTrue(app.buttons["inspirationCard.fixture-1"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["inspirationCard.fixture-2"].exists)
+        app.buttons["inspirationFilter.tiktok"].tap()
+        XCTAssertTrue(app.buttons["inspirationCard.fixture-4"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["inspirationCard.fixture-2"].exists)
+        attachScreenshot(named: "inspiration-filtered")
+
+        app.buttons["filterInspirationChannels"].tap()
+        app.buttons["Kodoku Tennis · Instagram"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["inspirationEmpty"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No matches"].exists)
+        attachScreenshot(named: "inspiration-no-matches")
+
+        app.buttons["postsListButton"].tap()
+        XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["inspirationCard.fixture-1"].exists)
+    }
+
+    func testInspirationDetailKeepsNoteChannelsAndUndoesRemoval() {
+        let app = openInspiration("inspirationLoaded")
+        app.buttons["inspirationCard.fixture-1"].tap()
+        let note = app.textViews["inspirationNote"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, "Borrow the slow-motion opener")
+        note.tap()
+        note.typeText("Open on the serve. ")
+        attachScreenshot(named: "inspiration-detail")
+
+        let used = app.buttons["inspirationToggleUsed"]
+        XCTAssertEqual(used.label, "Mark as used")
+        used.tap()
+        XCTAssertTrue(app.buttons["Mark as not used"].waitForExistence(timeout: 5))
+        let tiktok = app.switches["channelTile.fixture-tiktok"]
+        XCTAssertEqual(tiktok.value as? String, "0")
+        tiktok.tap()
+        XCTAssertEqual(app.switches["channelTile.fixture-tiktok"].value as? String, "1")
+
+        app.buttons["inspirationDone"].tap()
+        XCTAssertTrue(app.buttons["inspirationCard.fixture-1"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["inspirationCard.fixture-1"].label,
+                       "Three slow serves for a calmer toss, Coach Maya, Instagram, Used")
+        app.buttons["inspirationCard.fixture-1"].tap()
+        XCTAssertEqual(app.textViews["inspirationNote"].value as? String, "Open on the serve. Borrow the slow-motion opener")
+
+        app.buttons["inspirationRemove"].tap()
+        XCTAssertTrue(app.buttons["inspirationUndoRemove"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["inspirationCard.fixture-1"].exists)
+        attachScreenshot(named: "inspiration-removed")
+        app.buttons["inspirationUndoRemove"].tap()
+        XCTAssertTrue(app.buttons["inspirationCard.fixture-1"].waitForExistence(timeout: 5))
+    }
+
+    func testSaveALinkExplainsWhatWorksAndKeepsTheText() {
+        let app = openInspiration("inspirationLoaded")
+        app.buttons["saveLinkButton"].tap()
+        let field = app.textFields["saveLinkField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["saveLinkSubmit"].isEnabled)
+        field.typeText("https://example.com/video")
+        app.buttons["saveLinkSubmit"].tap()
+        XCTAssertEqual(app.staticTexts["saveLinkMessage"].label, "Post0 can save Instagram, TikTok and YouTube links.")
+        XCTAssertEqual(field.value as? String, "https://example.com/video")
+        attachScreenshot(named: "save-link-unsupported")
+
+        field.press(forDuration: 1.2)
+        app.menuItems["Select All"].tap()
+        field.typeText("Check this out https://www.tiktok.com/@maker/video/7399 so good")
+        app.buttons["saveLinkSubmit"].tap()
+        XCTAssertTrue(app.buttons["inspirationCard.fixture-101"].waitForExistence(timeout: 8))
+        XCTAssertFalse(field.exists)
+    }
+
+    func testInspirationEmptyLoadingAndFailureStates() {
+        for (scenario, elementID, screenshot) in [
+            ("inspirationEmpty", "inspirationEmpty", "inspiration-empty"),
+            ("inspirationLoading", "inspirationLoading", "inspiration-loading"),
+            ("inspirationFailure", "inspirationFailure", "inspiration-failure")
+        ] {
+            let app = openInspiration(scenario)
+            XCTAssertTrue(app.descendants(matching: .any)[elementID].waitForExistence(timeout: 5))
+            attachScreenshot(named: screenshot)
+            if scenario == "inspirationEmpty" {
+                XCTAssertTrue(app.staticTexts["Nothing saved yet"].exists)
+            }
+            app.terminate()
+        }
+    }
+
+    private func openInspiration(_ scenario: String) -> XCUIApplication {
+        let app = launchScenario(scenario)
+        let tab = app.buttons["postsInspirationButton"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        return app
+    }
+
     private func launchScenario(_ scenario: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureScenario", scenario]

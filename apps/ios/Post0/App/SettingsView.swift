@@ -334,7 +334,7 @@ struct SettingsView: View {
             case .delete(let impact):
                 Text("Delete “\(current.activeName)” and its drafts and media, including drafts on this device? \(impact?.summary ?? "")Your social accounts, published posts and other workspaces will stay intact. This can’t be undone.")
             case .merge(let source):
-                Text("Move channels, uploads and drafts from “\(current.displayName(source))” into “\(current.activeName)”? The guest workspace will be removed. This can’t be undone.")
+                Text("Move channels, drafts, uploads and saved links from “\(current.displayName(source))” into “\(current.activeName)”? The guest workspace will be removed. This can’t be undone.")
             }
         }
     }
