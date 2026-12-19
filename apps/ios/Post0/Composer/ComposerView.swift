@@ -564,21 +564,6 @@ struct ComposerView: View {
 
     private var tiktokSection: some View {
         VStack(spacing: 14) {
-            Toggle("Send to TikTok Inbox", isOn: Binding(
-                get: { model.form.tiktokInbox == true },
-                set: { model.form.tiktokInbox = $0 ? true : nil }
-            ))
-            if model.form.tiktokInbox == true {
-                Text("Open the notification in your TikTok inbox to edit and publish. Add your caption in TikTok.")
-                    .font(.footnote)
-            } else {
-                directTikTokSettings
-            }
-        }
-    }
-
-    private var directTikTokSettings: some View {
-        VStack(spacing: 14) {
             LabeledContent(model.tikTokAccounts.count == 1 ? "Posting as" : "Posting to") {
                 Text(model.tikTokAccounts.map { model.creators[$0.id]?.nickname ?? $0.displayName }.joined(separator: ", "))
                     .lineLimit(2)
@@ -588,23 +573,71 @@ struct ComposerView: View {
             if model.creatorLoadFailed {
                 Button("Retry TikTok permissions") { Task { await model.refreshCreators() } }
             }
-            LabeledContent("Who can view") {
-                Picker("Who can view", selection: tiktokPrivacyBinding) {
-                    Text("Choose audience").tag("")
-                    ForEach(model.audiences, id: \.rawValue) { privacy in
-                        Text(privacy.composerLabel).tag(privacy.rawValue)
-                            .disabled(model.form.tiktokBrandedContent && privacy == .selfOnly)
+            if model.form.tiktokInbox == true {
+                tiktokInboxToggle
+                Text("Open the notification in your TikTok inbox to edit and publish. Add your caption in TikTok.")
+                    .font(.footnote)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                directTikTokSettings
+            }
+        }
+    }
+
+    private var tiktokInboxToggle: some View {
+        Toggle("Send to TikTok Inbox instead", isOn: Binding(
+            get: { model.form.tiktokInbox == true },
+            set: { model.form.tiktokInbox = $0 ? true : nil }
+        ))
+        .accessibilityIdentifier("tiktokInboxToggle")
+    }
+
+    // TikTok requires the creator to pick the audience themselves, with nothing preselected.
+    private var tiktokAudiencePicker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Who can view")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(model.audiences, id: \.rawValue) { privacy in
+                    let selected = model.form.tiktokPrivacy == privacy
+                    Button {
+                        var form = model.form
+                        form.tiktokPrivacy = privacy
+                        model.form = form
+                    } label: {
+                        Text(privacy.composerLabel)
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(selected ? Post0Design.actionText : Post0Design.ink)
+                            .background(selected ? Post0Design.actionFill : Post0Design.card, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Post0Design.actionFill : Post0Design.border))
+                            .contentShape(RoundedRectangle(cornerRadius: 12))
                     }
+                    .buttonStyle(.plain)
+                    .disabled(model.form.tiktokBrandedContent && privacy == .selfOnly)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("tiktokPrivacy_\(privacy.rawValue)")
                 }
-                .labelsHidden()
-                .lineLimit(1)
-                .fixedSize()
-                .accessibilityIdentifier("tiktokPrivacyPicker")
+            }
+            if model.audiences.isEmpty && !model.creatorLoadFailed {
+                Text("Loading TikTok audiences…").font(.footnote).foregroundStyle(Post0Design.muted)
+            } else if model.form.tiktokPrivacy == nil && !model.audiences.isEmpty {
+                Text("Choose who can view this post.").font(.footnote).foregroundStyle(Post0Design.attention)
             }
             if !model.audiences.isEmpty && !model.audiences.contains(.publicToEveryone) {
                 Text("TikTok hasn’t made Everyone available for this selection. Check the privacy settings of your selected TikTok accounts.")
                     .font(.footnote).foregroundStyle(Post0Design.muted)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tiktokPrivacyPicker")
+    }
+
+    private var directTikTokSettings: some View {
+        VStack(spacing: 14) {
+            tiktokAudiencePicker
+            Divider()
             Toggle("Allow comments", isOn: formBinding(\.tiktokAllowComments))
                 .disabled(!model.commentsAvailable)
                 .accessibilityIdentifier("tiktokAllowCommentsToggle")
@@ -616,6 +649,8 @@ struct ComposerView: View {
                     .disabled(!model.stitchAvailable)
                     .accessibilityIdentifier("tiktokAllowStitchToggle")
             }
+            Divider()
+            tiktokInboxToggle
             Toggle("Disclose commercial content", isOn: commercialDisclosureBinding)
                 .accessibilityIdentifier("tiktokCommercialDisclosureToggle")
             if model.form.tiktokDiscloseCommercialContent {
@@ -806,18 +841,6 @@ struct ComposerView: View {
             set: { value in
                 var form = model.form
                 form[keyPath: keyPath] = value
-                model.form = form
-            }
-        )
-    }
-
-    private var tiktokPrivacyBinding: Binding<String> {
-        Binding(
-            get: { model.form.tiktokPrivacy?.rawValue ?? "" },
-            set: { value in
-                let privacy = TikTokPrivacy(rawValue: value)
-                var form = model.form
-                form.tiktokPrivacy = privacy
                 model.form = form
             }
         )
