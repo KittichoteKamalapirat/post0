@@ -72,7 +72,7 @@ describe('Agent discovery', () => {
     });
     const response = await proxy(req);
     expect(response.headers.get('x-middleware-rewrite')).toBe(
-      'https://dev.post0.ai/index.md'
+      'https://dev.post0.ai/.well-known/agent-markdown'
     );
   });
 
