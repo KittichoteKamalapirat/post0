@@ -29,14 +29,13 @@ export async function refreshInfo(
   }
 }
 
-export function RefreshChannels({ rows }: { rows: Channel[] }) {
+export function useRefreshChannels(rows: Channel[]) {
   const [busy, setBusy] = useState(false);
   const fetch = useFetch();
   const toast = useToaster();
   const { mutate } = useSWRConfig();
   const supported = rows.filter((row) => row.refreshInformation);
   const ready = supported.filter(canRefresh);
-  if (!supported.length) return null;
   async function refreshAll() {
     if (busy) return;
     setBusy(true);
@@ -65,11 +64,22 @@ export function RefreshChannels({ rows }: { rows: Channel[] }) {
       setBusy(false);
     }
   }
+  return {
+    busy,
+    supported: !!supported.length,
+    disabled: busy || !ready.length,
+    refreshAll,
+  };
+}
+
+export function RefreshChannels({ rows }: { rows: Channel[] }) {
+  const { supported, busy, disabled, refreshAll } = useRefreshChannels(rows);
+  if (!supported) return null;
   return (
     <button
       type="button"
       onClick={refreshAll}
-      disabled={busy || !ready.length}
+      disabled={disabled}
       className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-post0-line bg-white px-3 py-2 mb-2 text-[13px] font-semibold hover:bg-post0-hover disabled:opacity-60 mobile:min-h-[44px]"
     >
       <RefreshCw size={15} aria-hidden className={busy ? 'animate-spin' : ''} />

@@ -41,12 +41,27 @@ vi.mock('react-dnd', () => ({ useDrop: () => [{}, vi.fn()] }));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
 });
-function setup(groups: ChannelGroup[]) {
+function setup(groups: ChannelGroup[], addChannel?: () => void) {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
   const rows = ['ig', 'yt', 'pin'].map((id, i) => ({
     id,
     name: id,
+    refreshInformation: i === 0,
     identifier: ['instagram-standalone', 'youtube', 'pinterest'][i],
   })) as Integrations[];
   request.mockImplementation(async (_url, options) => ({
@@ -60,6 +75,7 @@ function setup(groups: ChannelGroup[]) {
     <SWRConfig value={{ provider: () => new Map() }}>
       <GroupedChannels
         rows={rows}
+        sidebar={addChannel ? { addChannel, label: 'Add channel' } : undefined}
         renderRows={(_, members) =>
           members.map((r) => <span key={r.id}>Row {r.name}</span>)
         }
@@ -139,4 +155,49 @@ it('adds only missing, available destinations and lets a second click remove the
   fireEvent.click(screen.getByText(/Coach/));
   expect(toggle).not.toHaveBeenCalled();
   expect(screen.getByRole('status').textContent).toContain('10');
+});
+
+it('keeps Add channel outside the desktop list and opens the group editor from the menu', async () => {
+  const add = vi.fn();
+  setup([], add);
+  const button = screen.getByRole('button', { name: 'Add channel' });
+  expect(screen.getByText('Row ig').closest('.overflow-y-auto')).toBeTruthy();
+  expect(button.closest('.overflow-y-auto')).toBeNull();
+  fireEvent.click(button);
+  expect(add).toHaveBeenCalledOnce();
+  expect(screen.queryByText('Create group')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Channel actions' }));
+  fireEvent.click(await screen.findByText('Create group'));
+  expect(screen.getByLabelText('Group name')).toBe(document.activeElement);
+  fireEvent.click(screen.getByText('Cancel'));
+  expect(screen.getByText('Add channel')).toBeTruthy();
+});
+
+it('keeps refresh busy when the desktop menu reopens', async () => {
+  setup([], vi.fn());
+  const menu = screen.getByRole('button', { name: 'Channel actions' });
+  fireEvent.click(menu);
+  const refresh = await screen.findByText('Refresh all channels');
+  let finish!: (response: Response) => void;
+  request.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+  );
+  fireEvent.click(refresh);
+  expect(request).toHaveBeenCalledWith('/integrations/ig/refresh-information', {
+    method: 'POST',
+  });
+  fireEvent.click(menu);
+  const pending = await screen.findByText('Refreshing…');
+  expect(pending.closest('button')?.disabled).toBe(true);
+  fireEvent.click(screen.getByText('Create group'));
+  fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByRole('button', { name: 'Channel actions' }));
+  expect(
+    (await screen.findByText('Refreshing…')).closest('button')?.disabled
+  ).toBe(true);
+  finish(Response.json({ refreshed: true }));
+  await screen.findByText('Refresh all channels');
 });

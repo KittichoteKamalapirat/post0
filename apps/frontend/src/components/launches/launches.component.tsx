@@ -3,6 +3,7 @@
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import {
   AddProviderButton,
+  useAddProvider,
 } from '@post0/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { GroupedChannels } from './channel-groups';
@@ -18,7 +19,6 @@ import clsx from 'clsx';
 import { useUser } from '../layout/user.context';
 
 import { ChannelActions } from './channel-actions';
-import { RefreshChannels } from './channel-refresh';
 import { useSearchParams } from 'next/navigation';
 import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -287,6 +287,7 @@ export const LaunchesComponent = () => {
       setReload(false);
     }
   }, []);
+  const addChannel = useAddProvider(() => update(true));
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;
@@ -350,10 +351,18 @@ export const LaunchesComponent = () => {
       <HubspotInstalled />
       <CalendarWeekProvider integrations={sortedIntegrations}>
         <CalendarNav>
-          <RefreshChannels rows={sortedIntegrations} />
-          <GroupedChannels key={user?.orgId} rows={sortedIntegrations} renderRows={(id,values)=>(
-            <MenuGroupComponent key={JSON.stringify([user?.id,user?.orgId,id])} channelOrder={channelOrder} group={{id,values}} />
-          )}/>
+          <GroupedChannels
+            key={user?.orgId}
+            rows={sortedIntegrations}
+            sidebar={{ addChannel, label: t('add_channel', 'Add channel') }}
+            renderRows={(id, values) => (
+              <MenuGroupComponent
+                key={JSON.stringify([user?.id, user?.orgId, id])}
+                channelOrder={channelOrder}
+                group={{ id, values }}
+              />
+            )}
+          />
         </CalendarNav>
         <div className="flex-1 min-w-0 flex flex-col gap-[20px] pt-[4px] mobile:min-h-[600px]">
           {sortedIntegrations.length === 0 ? (
