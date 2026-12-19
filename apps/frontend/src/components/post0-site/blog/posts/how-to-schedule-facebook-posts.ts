@@ -6,7 +6,7 @@ export const howToScheduleFacebookPosts: Post0BlogPost = {
   description:
     'Schedule Facebook Page posts and Reels free in Meta Business Suite. Personal profiles are different. Here is how each works and when to use a scheduler.',
   keyword: 'how to schedule facebook posts',
-  publishAt: '2026-12-29T14:00:00Z',
+  publishAt: '2026-12-22T14:00:00Z',
   answer:
     'For a Facebook Page, open Meta Business Suite, click Create post, add your content, choose Schedule and pick a time. Apps can only publish to Pages, not personal profiles. Use a scheduler when the same video also goes to TikTok and YouTube.',
   shareLine: 'Scheduling Page posts and Reels, free and with an app.',

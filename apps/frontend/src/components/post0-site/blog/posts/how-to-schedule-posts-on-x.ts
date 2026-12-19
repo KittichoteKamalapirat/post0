@@ -2,11 +2,11 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const howToSchedulePostsOnX: Post0BlogPost = {
   slug: 'how-to-schedule-posts-on-x',
-  title: 'How to Schedule Posts on X (Twitter) from Web or Phone',
+  title: 'How to Schedule Tweets (Posts on X) from Web or Phone',
   description:
     'On x.com, the calendar icon in the composer schedules a post up to 18 months ahead. Here is how, what the app can do, and when to use a scheduler.',
   keyword: 'how to schedule tweets',
-  publishAt: '2026-12-22T14:00:00Z',
+  publishAt: '2026-12-29T14:00:00Z',
   answer:
     'On x.com, write your post, click the calendar icon in the composer, pick a date and time, then click Schedule. X allows up to 18 months ahead. Use a scheduler when you want the same post on Threads and LinkedIn too, or you cannot find scheduling in the X app.',
   shareLine: 'X’s built-in scheduler, and when to use an app.',

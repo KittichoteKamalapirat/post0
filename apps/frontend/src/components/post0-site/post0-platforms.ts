@@ -46,8 +46,9 @@ export const POST0_PLATFORM_PAGES: Post0PlatformPage[] = [
   {
     slug: 'linkedin',
     name: 'LinkedIn',
+    // OpenSEO 2026-12-19 (US): 1,600/mo, KD 14.
     keyword: 'linkedin post scheduler',
-    title: 'Schedule LinkedIn Posts for Your Profile',
+    title: 'LinkedIn Post Scheduler: Schedule LinkedIn Posts to Your Profile',
     description:
       'Write a LinkedIn post once, schedule it for the right morning, and send the same update to X, Threads and Facebook.',
     answer:
@@ -110,8 +111,9 @@ export const POST0_PLATFORM_PAGES: Post0PlatformPage[] = [
   {
     slug: 'x',
     name: 'X',
+    // OpenSEO 2026-12-19 (US): 1,000/mo, KD 16.
     keyword: 'schedule tweets',
-    title: 'Schedule Posts on X (Twitter)',
+    title: 'Schedule Tweets: Post Scheduler for X (Twitter)',
     description:
       'Schedule posts on X with photos or video and send the same post to Threads, LinkedIn and Facebook in one step.',
     answer:
@@ -222,8 +224,9 @@ export const POST0_PLATFORM_PAGES: Post0PlatformPage[] = [
   {
     slug: 'facebook',
     name: 'Facebook',
+    // OpenSEO 2026-12-19 (US): 2,900/mo, KD 39.
     keyword: 'schedule facebook posts',
-    title: 'Schedule Facebook Page Posts',
+    title: 'Facebook Post Scheduler: Schedule Facebook Page Posts',
     description:
       'Schedule posts, photos and videos to your Facebook Page and send the same video to Instagram, TikTok and YouTube.',
     answer:

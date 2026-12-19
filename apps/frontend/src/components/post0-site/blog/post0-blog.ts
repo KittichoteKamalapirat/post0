@@ -31,8 +31,8 @@ const POST0_BLOG_PLATFORMS = [
   { identifier: 'facebook', pattern: /facebook/i },
   { identifier: 'threads', pattern: /\bthreads\b/i },
   { identifier: 'linkedin', pattern: /linkedin/i },
-  // Case-sensitive: a lone capital X, or Twitter.
-  { identifier: 'x', pattern: /\bX\b|twitter/ },
+  // Case-sensitive so a lone capital X matches but the letter x in words does not.
+  { identifier: 'x', pattern: /\bX\b|[Tt]witter|[Tt]weets?\b/ },
   { identifier: 'pinterest', pattern: /pinterest|\bpins?\b/i },
 ];
 
