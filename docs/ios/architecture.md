@@ -45,14 +45,31 @@ apps/ios/Post0/
   Resources/      configuration and localizable strings
 apps/ios/Post0Tests/
 apps/ios/Post0UITests/
+apps/ios/Post0Widgets/        WidgetKit extension: timelines and views only
+apps/ios/Post0WidgetsTests/   renders every widget state to images and checks them
+apps/ios/Packages/Post0Today/ the one module that decides what the widgets show
 apps/ios/scripts/
 ```
 
-These folders remain in one app target. A package split is not justified until another target consumes a boundary.
+The app folders remain in one app target. `Post0Today` is a local package because two targets consume it, the app and the widget extension.
+
+## Home Screen widgets
+
+`Post0Today` takes a snapshot, a date and a calendar, and returns what to show plus the moments the answer changes. `TodayPlan` picks the day (today leads, tomorrow only after today is done or after 18:00 when today is empty, a failed note stays until midnight). `TodayLayout` fits rows to each widget family. `TodayLink` builds and parses the `post0://today/post/<id>` and `post0://today/day/YYYY-MM-DD` taps that `AppModel.handleOpenURL` routes. The widget views draw that answer and decide nothing.
+
+The app writes the snapshot to the app group `group.com.kittishane.post0`, in `Today/snapshot.json` with downscaled 480 px thumbnails under `Today/Thumbnails/`. `TodayWidgetSync` does this whenever history loads or changes and when the app goes to the background, then reloads the timelines. Signing out, an expired session, switching workspace and deleting the account clear the snapshot and thumbnails. The snapshot holds post titles, times, channel IDs, platforms, state and thumbnails for the whole loaded calendar, and the moment that calendar ends. After that moment the widgets ask to open Post0 instead of saying nothing is scheduled. It holds no cookie, token or credential.
+
+A widget row is one post with all its channels, while the app's Posts list and calendar show one card per channel. The server sends no group key, so a post is grouped by the same publish time to the second and the same title, and one channel never joins a group twice.
+
+A post whose time passed is not proof it was published. The widget shows the check only for a post the server reported as published, and shows a neutral state until the app next loads history.
+
+The widget does not refresh on its own. The session cookie lives in the app's `WKWebsiteDataStore`. The share extension reads a copy from the Keychain because it has to save. The widgets only show posts, so they do not join that Keychain group, and no narrow read-only endpoint exists for them. The trade is that confirmation arrives when the app next opens or goes to the background. A future read-only widget token would change this.
+
+`Post0.xcodeproj` is generated. Run `ruby apps/ios/scripts/generate-xcodeproj.rb` after adding or removing a source file. Provisioning the extensions needs the App Group `group.com.kittishane.post0` and the App IDs `com.kittishane.post0`, `com.kittishane.post0.widgets` and `com.kittishane.post0.share` with that capability in the Apple Developer account.
 
 ## Inspiration and the share extension
 
-`Shared/` is compiled into both the app and `Post0Share`: the API client, the link rules, `ShareModel` (everything the share sheet decides) and the files both sides use. The backend side is in `docs/architecture/inspiration.md`.
+`Shared/` is compiled into both the app and `Post0Share`: the API client, the link rules, `ShareModel` (everything the share sheet decides) and the files both sides use. The widgets take only `Post0Design.swift` from it. The backend side is in `docs/architecture/inspiration.md`.
 
 The app is the only owner of the session. It copies the cookies to a Keychain access group (`com.kittishane.post0.shared`) that the extension can read, and removes them on sign-out, on expiry and on the first start of a new install, because the Keychain outlives a deleted app. While the workspace is changing the copy names no workspace, so the extension offers no channels of the old one.
 

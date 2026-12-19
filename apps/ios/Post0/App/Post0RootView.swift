@@ -1,5 +1,6 @@
 import AuthenticationServices
 import CryptoKit
+import Post0Today
 import SwiftUI
 
 // The top-center bird extends past both tile edges. Exclude the neighboring
@@ -96,6 +97,7 @@ private enum PreAuthStage {
 
 struct Post0RootView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.calendar) private var deviceCalendar
     @Environment(\.colorScheme) private var colorScheme
     @ScaledMetric(relativeTo: .body) private var authButtonHeight = 50.0
     @ObservedObject var model: AppModel
@@ -109,6 +111,7 @@ struct Post0RootView: View {
     @State private var firstPostStage: FirstPostStage
     @State private var showsSettings: Bool
     @State private var managedPost: PublicationRow?
+    @State private var requestedDay: Date?
     @State private var showsPro = false
     @State private var offerAfterSignIn = false
     @State private var savedDraftRevision = 0
@@ -140,10 +143,14 @@ struct Post0RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { model.appDidEnterBackground() }
             guard phase == .active, !fixtureMode, !fixtureAuthenticated else { return }
             Task { await model.refreshPublicationStatuses() }
             Task { await model.syncInspirationWithShareExtension() }
             Task { await subscriptionStore.refreshIfIdle(model.billingIdentity) }
+        }
+        .onChange(of: model.session.state) { _, state in
+            if state == .expired { model.sessionDidExpire() }
         }
         .onChange(of: model.authenticatedOwnerRevision) { _, _ in
             authenticatedPath.removeAll()
@@ -181,6 +188,7 @@ struct Post0RootView: View {
         .onOpenURL { url in
             Task { await model.handleOpenURL(url) }
         }
+        .task(id: TodayLinkRequest(link: model.todayLink, readiness: historyReadiness)) { openTodayLink() }
         .sheet(isPresented: providerSheetBinding) {
             providerSheet
         }
@@ -195,8 +203,12 @@ struct Post0RootView: View {
             settingsSheet
         }
         .sheet(item: $managedPost) { row in
-            ScheduledPostSheet(row: row, session: model.session, fixture: fixtureMode || fixtureAuthenticated) { replacement in
-                await model.scheduleChanged(row, replacement: replacement)
+            if row.canManageSchedule {
+                ScheduledPostSheet(row: row, session: model.session, fixture: fixtureMode || fixtureAuthenticated) { replacement in
+                    await model.scheduleChanged(row, replacement: replacement)
+                }
+            } else {
+                PostDetails(row: row)
             }
         }
         .sheet(isPresented: $showsPro, onDismiss: { offerAfterSignIn = false }) {
@@ -627,6 +639,7 @@ struct Post0RootView: View {
                 },
                 onRefreshDrafts: model.reloadDrafts,
                 loadMonth: model.history(in:),
+                requestedDay: $requestedDay,
                 onManage: { managedPost = $0 },
                 onOpenDraft: { draft in
                     Task {
@@ -727,6 +740,39 @@ struct Post0RootView: View {
 
     private var isAuthenticated: Bool {
         fixtureAuthenticated || model.session.state == .authenticated
+    }
+
+    private struct TodayLinkRequest: Equatable {
+        let link: TodayLink?
+        let readiness: Int
+    }
+
+    /// 0 nothing yet, 1 loading the first time, 2 there are posts to look in, 3 the first load failed.
+    private var historyReadiness: Int {
+        switch model.history {
+        case .idle: 0
+        case let .loading(previous): previous == nil ? 1 : 2
+        case .loaded: 2
+        case let .failed(previous): previous == nil ? 3 : 2
+        }
+    }
+
+    /// A tap on a Home Screen widget lands on that post, or on that day of the calendar.
+    private func openTodayLink() {
+        guard let link = model.todayLink else { return }
+        switch link {
+        case .day:
+            requestedDay = link.startOfDay(in: PostsMonth.displayCalendar(from: deviceCalendar))
+            model.consumeTodayLink()
+        case let .post(id):
+            if let row = model.history.snapshot?.rows.first(where: { $0.id.rawValue == id }) {
+                managedPost = row
+                model.consumeTodayLink()
+            } else if historyReadiness >= 2 {
+                // The posts are here and this one is not: it was deleted or moved out of the window.
+                model.consumeTodayLink()
+            }
+        }
     }
 
     @ViewBuilder

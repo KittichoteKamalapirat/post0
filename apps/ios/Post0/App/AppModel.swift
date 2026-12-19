@@ -3,6 +3,7 @@ import Combine
 import Foundation
 import OSLog
 import PhotosUI
+import Post0Today
 import SwiftUI
 
 enum FixtureScenario: String {
@@ -112,7 +113,13 @@ final class AppModel: ObservableObject {
     }
 
     @Published private(set) var composer: ComposerViewModel?
-    @Published private(set) var history: PublicationHistoryState = .idle
+    @Published private(set) var history: PublicationHistoryState = .idle {
+        didSet { widgets?.historyDidChange(history) }
+    }
+    /// Set for the live app only. Fixtures and tests never write to the shared app group.
+    private var widgets: TodayWidgetSync?
+    /// Where a Home Screen widget tap should land, until the screen has opened it.
+    @Published private(set) var todayLink: TodayLink?
     @Published private(set) var authenticatedOwnerRevision = 0
     @Published private(set) var isLoading = false
     @Published private(set) var connectingProvider: Provider?
@@ -175,9 +182,11 @@ final class AppModel: ObservableObject {
 
     static func live() -> AppModel {
         do {
-            return AppModel(configuration: try AppConfiguration.bundled().session,
-                            sharedSession: KeychainSharedSessionStore.bundled(),
-                            inspirationOutbox: .shared(), channelSnapshots: .shared())
+            let model = AppModel(configuration: try AppConfiguration.bundled().session,
+                                 sharedSession: KeychainSharedSessionStore.bundled(),
+                                 inspirationOutbox: .shared(), channelSnapshots: .shared())
+            model.widgets = TodayWidgetSync()
+            return model
         } catch {
             preconditionFailure("Invalid bundled Post0 configuration: \(error)")
         }
@@ -384,6 +393,7 @@ final class AppModel: ObservableObject {
         async let cleanup = try? videos.cleanupAbandoned(keeping: [])
         let hasSession = await session.hasSavedSession()
         _ = await cleanup
+        if !hasSession { widgets?.clear() }
         guard session.state == .signedOut else { return }
         guard hasSession else { return await session.discardSharedSession() }
         do {
@@ -439,6 +449,10 @@ final class AppModel: ObservableObject {
     }
 
     func handleOpenURL(_ url: URL) async {
+        if let link = TodayLink(url: url) {
+            todayLink = link
+            return
+        }
         if InspirationWire.isOpenURL(url) {
             opensInspiration = true
             return
@@ -449,6 +463,20 @@ final class AppModel: ObservableObject {
         } catch {
             errorMessage = "The callback was not accepted. Try connecting again."
         }
+    }
+
+    func consumeTodayLink() {
+        todayLink = nil
+    }
+
+    /// The session ended without a sign-out here: revoked, or the account was deleted somewhere else.
+    func sessionDidExpire() {
+        widgets?.clear()
+    }
+
+    func appDidEnterBackground() {
+        guard session.state != .expired else { return }
+        widgets?.appDidEnterBackground(history)
     }
 
     func beginAccountConnection() {
@@ -570,6 +598,8 @@ final class AppModel: ObservableObject {
         inspiration.reset()
         accounts = []
         history = .idle
+        widgets?.clear()
+        todayLink = nil
         composer = nil
     }
 
@@ -935,6 +965,8 @@ final class AppModel: ObservableObject {
             guard requestedGeneration == sessionGeneration else { throw CancellationError() }
         }
         if sessionScope != refreshedScope {
+            // The first load after launch keeps what the widgets have until the new posts replace it.
+            if sessionScope != nil { widgets?.clear() }
             groupSnapshot = nil
             channelFilter = nil
             groupLoadFailed = false
