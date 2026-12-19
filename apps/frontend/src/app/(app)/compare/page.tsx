@@ -43,7 +43,7 @@ export default function Post0CompareIndex() {
                   alt=""
                   width={40}
                   height={40}
-                  className="h-10 w-10 shrink-0 rounded-[8px] border border-[#e5dfd5] object-contain"
+                  className="h-10 w-10 shrink-0 rounded-[8px] object-contain"
                 />
                 <div>
                   <h2 className="text-xl font-semibold">
