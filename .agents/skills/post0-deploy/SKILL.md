@@ -11,7 +11,7 @@ Finish an authorized release in the same task. When GitHub cannot deliver it, de
 
 1. Identify the pushed branch and full commit SHA. Map `main` to production (`https://post0.ai`) and `develop` to develop (`https://dev.post0.ai`). Never deploy a PR head or local changes. Skip changes limited to iOS, docs, agent instructions, or other paths intentionally excluded by `.github/workflows/build-containers.yml`.
 2. Check the exact push with `gh run list -R KittichoteKamalapirat/post0 --commit "$REV" --event push --json databaseId,workflowName,status,conclusion`. Inspect failing jobs and check-run annotations. Wait for in-progress runs. A cancelled superseded run or a delayed status alone is not a failure. Check Railway for a matching build or live release before retrying.
-3. If the correct image was published, verify its digest or revision and the target tag before retrying a failed Railway trigger. A plain redeploy can pull stale GHCR content. If GitHub did not publish the image because of billing, quota, runner availability, registry outage, or other confirmed infrastructure failure, **automatically use the direct upload below**. If GitHub is unavailable, use the verified pushed ref and Railway state. Never blindly retry a deployment with an uncertain upload result.
+3. If the correct image was published, verify its digest or revision and the target tag before retrying a failed Railway trigger. The workflow deploys the service source (the GHCR tag) with `serviceInstanceDeployV2`. Never use `railway redeploy` for a release: it reruns the latest deployment, which after a direct upload is that old snapshot. If GitHub did not publish the image because of billing, quota, runner availability, registry outage, or other confirmed infrastructure failure, **automatically use the direct upload below**. If GitHub is unavailable, use the verified pushed ref and Railway state. Never blindly retry a deployment with an uncertain upload result.
 4. Investigate actual test, compilation, migration or application failures and fix them before release. Run applicable skipped checks locally from the release tree (pnpm lint, pnpm test --runInBand, relevant migration validation on disposable PostgreSQL). Report any gaps. Respect required checks and release holds. Never reset production data.
 5. Verify project `post0 (postiz)`, service `Postiz`, environment, and live deployment ID using Railway. Record the prior healthy deployment for recovery. Check for competing deploys or unrelated staged changes. Keep the existing image source, variables, domains and registry credentials intact.
 
@@ -41,7 +41,9 @@ git archive "$REV" -- . ':!apps/ios' ':!docs' ':!.github' ':!.claude' ':!.agents
   sed -e "s/^ARG NEXT_PUBLIC_VERSION$/ARG NEXT_PUBLIC_VERSION=$BRANCH/" \
       -e "s|^ARG IMAGE_SOURCE$|ARG IMAGE_SOURCE=$repo|" \
       -e "s/^ARG IMAGE_REVISION$/ARG IMAGE_REVISION=$REV/" Dockerfile.dev > Dockerfile
-  printf '[build]\nbuilder = "DOCKERFILE"\ndockerfilePath = "Dockerfile"\n' > railway.toml
+  # Railway's Config as Code (railway.toml/json) stops working on
+  # 2027-01-01; a root Dockerfile is picked up without it.
+  rm -f railway.toml railway.json
   test -s .npmrc && test -s pnpm-lock.yaml && test -s Dockerfile || exit 1
 )
 echo "Post0 $BRANCH $REV -> $environment"
