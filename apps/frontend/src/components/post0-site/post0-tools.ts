@@ -39,6 +39,12 @@ export const YOUTUBE_TITLE_VIEWS = [
 // YouTube Studio counts the same way.
 export const YOUTUBE_TAGS_LIMIT = 500;
 
+// TikTok usernames: 2 to 24 characters, only letters, numbers, underscores
+// and periods, not ending in a period, changeable once every 30 days
+// (TikTok Help, checked 2026-12-21).
+export const TIKTOK_USERNAME_CHECKED_ON = '2026-12-21';
+export const TIKTOK_USERNAME_LENGTH = { min: 2, max: 24 };
+
 // Instagram stops the bio at 150 characters, line breaks and emoji included.
 export const INSTAGRAM_BIO_LIMIT = 150;
 
@@ -142,6 +148,14 @@ export const POST0_TOOLS: Post0Tool[] = [
     summary:
       'Resize any picture to a 1280×720, 4K or Shorts YouTube thumbnail, cropped or with a blurred background, in your browser.',
     updatedOn: SOCIAL_TOOLS_CHECKED_ON,
+  },
+  {
+    slug: 'tiktok-username-generator',
+    title: 'TikTok username generator',
+    label: 'TikTok username generator',
+    summary:
+      'Turn your name and topic into TikTok username ideas that follow TikTok’s rules, and check any username before you try it.',
+    updatedOn: TIKTOK_USERNAME_CHECKED_ON,
   },
 ];
 

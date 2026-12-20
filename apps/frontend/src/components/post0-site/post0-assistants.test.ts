@@ -11,6 +11,10 @@ import {
   buildYouTubeTags,
   youTubeTagsLength,
 } from '@post0/frontend/components/post0-site/youtube-tag-generator';
+import {
+  buildTikTokUsernames,
+  tiktokUsernameProblems,
+} from '@post0/frontend/components/post0-site/tiktok-username-generator';
 import { buildInstagramBios } from '@post0/frontend/components/post0-site/instagram-bio-generator';
 import {
   toPlain,
@@ -97,5 +101,21 @@ describe('Instagram bio generator', () => {
     expect(bios.length).toBeGreaterThan(2);
     expect(new Set(bios).size).toBe(bios.length);
     expect(bios.every((bio) => !/\n\n|^\s|\s$/.test(bio))).toBe(true);
+  });
+});
+
+describe('TikTok username generator', () => {
+  it('only suggests usernames that follow TikTok’s rules', () => {
+    const ideas = buildTikTokUsernames('Mia Chén', 'baking & cakes');
+    expect(ideas).toContain('miachen');
+    expect(ideas.every((idea) => !tiktokUsernameProblems(idea).length)).toBe(
+      true
+    );
+  });
+  it('explains what breaks the rules', () => {
+    expect(tiktokUsernameProblems('mia.')).toHaveLength(1);
+    expect(tiktokUsernameProblems('m')).toHaveLength(1);
+    expect(tiktokUsernameProblems('mia chen!')).toHaveLength(1);
+    expect(tiktokUsernameProblems('mia.chen_1')).toHaveLength(0);
   });
 });
