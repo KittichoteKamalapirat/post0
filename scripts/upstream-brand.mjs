@@ -12,14 +12,26 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const UPSTREAM = /postiz|gitroom/i;
 
 // The license text and the AGPL modification notice must keep naming the
-// original work, and @postiz/wallets is a third-party npm package.
+// original work, and @postiz/wallets is a third-party npm package. The
+// Postiz comparison page names Postiz as a competitor, the deploy skill
+// quotes the Railway project and service names, and the site credits Postiz
+// where it offers the AGPL source.
 const ALLOWED_FILES = new Set([
   'LICENSE',
   'NOTICE',
   'pnpm-lock.yaml',
   'scripts/upstream-brand.mjs',
+  '.agents/skills/post0-deploy/SKILL.md',
+  'apps/frontend/public/post0/compare/postiz.png',
+  'apps/frontend/src/app/(app)/compare/page.tsx',
+  'apps/frontend/src/components/post0-site/post0-comparisons.ts',
 ]);
-const ALLOWED_SNIPPETS = ['@postiz/wallets'];
+const ALLOWED_SNIPPETS = [
+  '@postiz/wallets',
+  'modified version of Postiz',
+  'based on Postiz',
+  'a modified Postiz',
+];
 
 const LITERALS = [
   ['ghcr.io/gitroomhq/postiz-app', 'ghcr.io/kittichotekamalapirat/post0'],
