@@ -81,3 +81,35 @@ describe('Instagram aspect ratio check', () => {
     ).resolves.toContain('Image 1 is 721x142');
   });
 });
+
+describe('Instagram post analytics', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('logs the Graph API error instead of dropping it', async () => {
+    const graphError = {
+      message: 'Unsupported get request.',
+      type: 'GraphMethodException',
+      code: 100,
+    };
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      json: async () => ({ error: graphError }),
+    } as any);
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(
+      new InstagramStandaloneProvider().postAnalytics(
+        'integration-1',
+        'token',
+        'media-1',
+        0
+      )
+    ).resolves.toEqual([]);
+
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('media media-1 (integration integration-1)'),
+      JSON.stringify(graphError)
+    );
+  });
+});
