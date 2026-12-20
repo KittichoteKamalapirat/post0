@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FC, ReactNode, useState } from 'react';
+import React, { FC, ReactNode, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import Link from 'next/link';
 import {
@@ -10,7 +10,9 @@ import {
 import {
   POST0_FREE,
   POST0_LIMITS,
+  POST0_SITE,
 } from '@post0/frontend/components/post0-site/post0-site.config';
+import { useUtmUrl } from '@post0/helpers/utils/utm.saver';
 
 // The Free and Pro cards of the pricing page, the home page and Settings >
 // Plan. Prices and buttons come from the caller: the site reads the US list
@@ -60,16 +62,47 @@ export const Post0PricingLink: FC<{
     pro ? post0ProButtonClassName : pillOutlineClassName,
     'inline-flex h-[46px] w-full px-6 text-sm'
   );
+  const storeHref = useAppStoreCampaignHref(href);
   // Pages of the site go through Link; mail and App Store links don't.
   return href.startsWith('/') ? (
     <Link href={href} className={className}>
       {children}
     </Link>
   ) : (
-    <a href={href} className={className}>
+    <a href={storeHref} className={className}>
       {children}
     </a>
   );
+};
+
+// The App Store link with a campaign naming where the visitor came from:
+// the ref or utm_source UtmSaver kept, else the host of the first referrer
+// ("web_fazier", "web_alternativeto_net", "web_direct"). Other links pass
+// through unchanged.
+const useAppStoreCampaignHref = (href: string) => {
+  const utm = useUtmUrl();
+  const [referrer, setReferrer] = useState('');
+  useEffect(() => {
+    setReferrer(localStorage.getItem('referrer') || '');
+  }, []);
+  const appId = href.match(/apps\.apple\.com\/.*\/id(\d+)/)?.[1];
+  if (!appId) return href;
+  let source = utm;
+  if (!source && referrer) {
+    try {
+      const host = new URL(referrer).hostname.replace(/^www\./, '');
+      if (host !== new URL(POST0_SITE.url).hostname.replace(/^www\./, '')) {
+        source = host;
+      }
+    } catch {
+      source = '';
+    }
+  }
+  const campaign = `web_${
+    source.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') ||
+    'direct'
+  }`.slice(0, 40);
+  return `https://apps.apple.com/app/apple-store/id${appId}?pt=${POST0_SITE.appStoreProviderToken}&ct=${campaign}&mt=8`;
 };
 
 const CheckGlyph: FC = () => (
