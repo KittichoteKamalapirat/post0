@@ -27,6 +27,10 @@ export const POST0_SITE = {
   // developer account. App Store buttons add it with a campaign (ct) so App
   // Analytics > Sources > Campaigns counts downloads per site that sent them.
   appStoreProviderToken: '125566149',
+  // Post0 is a modified Postiz, so the AGPL-3.0 requires offering every user
+  // the source of the version that runs post0.ai. The footer, the sign-in
+  // pages and the Terms link here.
+  sourceUrl: 'https://github.com/KittichoteKamalapirat/post0',
   // The founder note on the home page.
   founder: {
     name: 'Shane',
