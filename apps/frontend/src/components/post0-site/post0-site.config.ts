@@ -23,6 +23,10 @@ export const POST0_SITE = {
   // Set to the public App Store URL once the iPhone app is live. While null,
   // pages show no App Store badge and never claim the app can be downloaded.
   appStoreUrl: 'https://apps.apple.com/us/app/post0/id6827444886' as string | null,
+  // Post0 is a modified Postiz, so the AGPL-3.0 requires offering every user
+  // the source of the version that runs post0.ai. The footer, the sign-in
+  // pages and the Terms link here.
+  sourceUrl: 'https://github.com/KittichoteKamalapirat/post0',
   // The founder note on the home page.
   founder: {
     name: 'Shane',
