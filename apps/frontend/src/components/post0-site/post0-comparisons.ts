@@ -421,7 +421,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
     title: 'Postiz Alternative (2026): Post0 vs Postiz Compared',
     description: `Post0 vs Postiz. Postiz is open source with hosted plans from $29 a month for 5 channels; Post0 is free for ${POST0_FREE.videosPerMonth} videos a month on unlimited channels.`,
     answer:
-      'Pick Postiz if you want open-source software you can host yourself, or a hosted scheduler with many networks, a public API and team features. Pick Post0 if you mainly post short video to TikTok, Instagram and YouTube, want an iPhone app, and want a free plan or a lower flat price.',
+      'Both are open source under the AGPL and can be hosted yourself. Pick Postiz if you want many networks, a public API and team features. Pick Post0 if you mainly post short video to TikTok, Instagram and YouTube, want an iPhone app, and want a free plan or a lower flat price.',
     rows: [
       {
         label: 'Price',
@@ -440,7 +440,7 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       },
       {
         label: 'Self-hosting',
-        post0: 'No, hosted only',
+        post0: 'Yes, open source (AGPL), or use the hosted app',
         them: 'Yes, open source (AGPL)',
       },
       {
@@ -457,7 +457,6 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       },
     ],
     theyAreBetterFor: [
-      'Hosting the scheduler on your own server.',
       'Many networks beyond the big ones, such as Reddit, Discord, Mastodon and Bluesky.',
       'Building automations on a public API and webhooks.',
     ],
