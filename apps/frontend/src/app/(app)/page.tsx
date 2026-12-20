@@ -11,6 +11,7 @@ import {
   post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
+import { Post0AssistantLogos } from '@post0/frontend/components/post0-site/post0-mcp-setup';
 import {
   POST0_FAQ,
   POST0_FREE,
@@ -317,7 +318,8 @@ export default async function Post0PublicHome() {
       </section>
 
       <section id="ai-assistants" className="px-6 pt-20 md:px-12 md:pt-28">
-        <div className="mx-auto grid max-w-6xl items-center gap-8 rounded-[22px] border border-[#e5dfd5] bg-white p-7 sm:p-10 md:grid-cols-[1.2fr_0.8fr] md:gap-14">
+        <div className="mx-auto grid max-w-6xl justify-items-center gap-8 rounded-[22px] border border-[#e5dfd5] bg-white p-7 text-center sm:p-10 md:grid-cols-[auto_1fr_auto] md:items-center md:justify-items-start md:gap-12 md:text-left">
+          <Post0AssistantLogos />
           <div>
             <p className="text-sm font-semibold text-[#9a5b2c]">
               Works in ChatGPT and Claude
@@ -326,23 +328,14 @@ export default async function Post0PublicHome() {
               Post a video by asking in chat
             </h2>
             <p className="mt-4 max-w-xl leading-7 text-[#625f58] md:text-lg md:leading-8">
-              Connect Post0 to ChatGPT, Claude or any MCP client with one URL.
-              Then drop in a video and say where it goes. Post0 uploads it,
-              fills in each platform&apos;s settings and posts it now or at the
-              time you ask for.
+              Connect Post0 to ChatGPT, Claude, Codex, Cursor or any MCP client
+              with one URL. Then drop in a video and say where it goes. Post0
+              posts it now or at the time you ask for.
             </p>
-            <Link
-              href="/mcp"
-              className="mt-6 inline-block text-sm font-semibold underline decoration-[#d9d4ca] underline-offset-4 hover:decoration-[#151515]"
-            >
-              See how to connect it
-            </Link>
           </div>
-          <blockquote className="rounded-[14px] bg-[#f4f1ea] p-6 text-lg leading-8 text-[#3f3b35]">
-            &ldquo;Post this clip to my TikTok and Instagram tonight at 7, and
-            to YouTube Shorts with the title &lsquo;Three-minute
-            pasta&rsquo;.&rdquo;
-          </blockquote>
+          <Link href="/mcp" className={post0PrimaryButton}>
+            Connect Post0
+          </Link>
         </div>
       </section>
 
