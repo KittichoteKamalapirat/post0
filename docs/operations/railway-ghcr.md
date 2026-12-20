@@ -101,13 +101,13 @@ Then verify public-site health independently of the dashboard:
 ```bash
 curl -fL -sS -H 'Cache-Control: no-cache' \
   "https://post0.ai/?deployment-check=$(date +%s)" | \
-  rg 'Post0 is operated by กิตติโชติ กมลาภิรัตน์ \(Kittichote Kamalapirat\), Thailand\.'
+  rg 'Post0 is operated by Kittichote Kamalapirat, Thailand\.'
 ```
 
 The expected text is:
 
 ```text
-Post0 is operated by กิตติโชติ กมลาภิรัตน์ (Kittichote Kamalapirat), Thailand.
+Post0 is operated by Kittichote Kamalapirat, Thailand.
 ```
 
 ## Troubleshooting

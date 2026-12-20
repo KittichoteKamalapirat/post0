@@ -4,6 +4,7 @@ import {
   CUSTOMER_LEGAL_NAME,
 } from '@post0/helpers/configuration/brand.config';
 import type { Metadata } from 'next';
+import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   Post0EmailLink,
   Post0SiteFooter,
@@ -26,7 +27,7 @@ const LegalEmail = () => (
 );
 
 export default function TermsPage() {
-  const lastUpdated = 'December 1, 2026';
+  const lastUpdated = 'December 20, 2026';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />
@@ -146,18 +147,37 @@ export default function TermsPage() {
             infrastructure, or other users&apos; accounts;
           </li>
           <li>
-            reverse engineer, decompile, or otherwise attempt to extract source
-            code from the Service, except to the extent permitted by applicable
-            law;
-          </li>
-          <li>
-            resell, sublicense, or commercially exploit the Service except as
-            expressly permitted in a separate written agreement with us.
+            resell access to your {CUSTOMER_BRAND_NAME} account or to the
+            hosted Service except as expressly permitted in a separate written
+            agreement with us.
           </li>
         </ul>
+        <p className="mb-6">
+          These rules cover your use of the hosted Service. They do not limit
+          what you may do with the {CUSTOMER_BRAND_NAME} source code under its
+          license, described in section 5.
+        </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
-          5. Your Content
+          5. Open Source Software
+        </h2>
+        <p className="mb-6">
+          The software that runs the Service, including the{' '}
+          {CUSTOMER_BRAND_NAME} web app and iPhone app, is open source. It is a
+          modified version of Postiz and is licensed under the GNU Affero
+          General Public License v3.0 (AGPL-3.0). You can get the complete
+          source code of the version we run, free of charge, at{' '}
+          <a href={POST0_SITE.sourceUrl} className="underline hover:text-post0-accent">
+            {POST0_SITE.sourceUrl.replace('https://', '')}
+          </a>
+          . Your rights to copy, change and share that code come from the
+          AGPL-3.0, and nothing in these Terms limits them. The AGPL-3.0 does
+          not grant rights to the {CUSTOMER_BRAND_NAME} name or logo, so a copy
+          you run yourself must use a different name.
+        </p>
+
+        <h2 className="text-xl font-semibold mt-8 mb-3">
+          6. Your Content
         </h2>
         <p className="mb-6">
           You retain ownership of the content (text, images, video, etc.) you
@@ -169,7 +189,7 @@ export default function TermsPage() {
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
-          6. Service Availability
+          7. Service Availability
         </h2>
         <p className="mb-6">
           We provide the Service on an &quot;as-is&quot; and &quot;as-available&quot;
@@ -179,7 +199,7 @@ export default function TermsPage() {
           posts for reasons outside our control.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">7. Termination</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">8. Termination</h2>
         <p className="mb-6">
           You may stop using the Service at any time and delete your account by
           emailing <LegalEmail />. We may suspend or terminate your
@@ -189,7 +209,7 @@ export default function TermsPage() {
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
-          8. Disclaimer and Limitation of Liability
+          9. Disclaimer and Limitation of Liability
         </h2>
         <p className="mb-6">
           To the maximum extent permitted by law, {CUSTOMER_LEGAL_NAME}{' '}
@@ -200,7 +220,7 @@ export default function TermsPage() {
           the Service.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">9. Changes</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">10. Changes</h2>
         <p className="mb-6">
           We may update these Terms from time to time. If we make a material
           change, we will notify you via email or via the Service. Continued
@@ -209,7 +229,7 @@ export default function TermsPage() {
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
-          10. Governing Law
+          11. Governing Law
         </h2>
         <p className="mb-6">
           These Terms are governed by the laws of {CUSTOMER_LEGAL_LOCATION},
@@ -218,12 +238,10 @@ export default function TermsPage() {
           {CUSTOMER_LEGAL_LOCATION}.
         </p>
 
-        <h2 className="text-xl font-semibold mt-8 mb-3">11. Contact</h2>
+        <h2 className="text-xl font-semibold mt-8 mb-3">12. Contact</h2>
         <p className="mb-12">
-          Questions about these Terms? Email <LegalEmail />. To
-          request a copy of the Service&apos;s source code, which is licensed
-          under the GNU Affero General Public License v3.0, email the same
-          address.
+          Questions about these Terms or the source code? Email{' '}
+          <LegalEmail />.
           <br />
           {CUSTOMER_LEGAL_NAME}, {CUSTOMER_LEGAL_LOCATION}.
         </p>
