@@ -328,6 +328,14 @@ export const Post0SiteFooter = async () => {
         </a>
         .
       </p>
+      {POST0_SITE.appStoreUrl && (
+        // Apple's credit line, required wherever its App Store badge appears.
+        <p className="mx-auto mt-3 max-w-7xl text-xs leading-5 text-[#78716c]">
+          Apple and the Apple logo are trademarks of Apple Inc., registered in
+          the U.S. and other countries and regions. App Store is a service mark
+          of Apple Inc., registered in the U.S. and other countries and regions.
+        </p>
+      )}
     </footer>
   );
 };

@@ -2,6 +2,8 @@ import { getSiteAccount } from '@post0/frontend/components/post0-site/site-accou
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { Post0AppStoreBadge } from '@post0/frontend/components/post0-site/post0-app-store';
 import {
   Post0EmailLink,
   Post0JsonLd,
@@ -31,13 +33,19 @@ import {
   Post0PricingLink,
 } from '@post0/frontend/components/billing/post0.pricing';
 
-export const metadata: Metadata = post0PageMetadata({
-  // TikTok review requires the homepage <title> to match the app name exactly.
-  // Once review no longer needs it, switch to a keyword-led title.
-  title: 'Post0',
-  description: POST0_SITE.description,
-  path: '/',
-});
+const appStoreId = POST0_SITE.appStoreUrl?.match(/\/id(\d+)/)?.[1];
+
+export const metadata: Metadata = {
+  ...post0PageMetadata({
+    // TikTok review requires the homepage <title> to match the app name
+    // exactly. Once review no longer needs it, switch to a keyword-led title.
+    title: 'Post0',
+    description: POST0_SITE.description,
+    path: '/',
+  }),
+  // Safari on iPhone shows its own App Store banner for the app.
+  ...(appStoreId ? { itunes: { appId: appStoreId } } : {}),
+};
 
 // The one call to action, repeated down the page.
 
@@ -155,6 +163,59 @@ const steps = [
   },
 ];
 
+// Real screens of Post0 for iPhone, cut from the App Store screenshots with
+// the device frame Apple provides. Apple's guidelines: show them whole, never
+// tilted, cropped or with an added shadow.
+const iPhoneScreens = {
+  compose: {
+    src: '/post0/iphone/compose.webp',
+    alt: 'Writing a new post with a video in Post0 for iPhone',
+  },
+  calendar: {
+    src: '/post0/iphone/calendar.webp',
+    alt: 'The Post0 calendar on iPhone with scheduled posts',
+  },
+  results: {
+    src: '/post0/iphone/results.webp',
+    alt: 'Post0 for iPhone showing the post went live on Instagram, TikTok and YouTube',
+  },
+};
+
+const IPhoneScreen = ({
+  screen,
+  className,
+  priority,
+}: {
+  screen: { src: string; alt: string };
+  className?: string;
+  priority?: boolean;
+}) => (
+  <Image
+    src={screen.src}
+    alt={screen.alt}
+    width={612}
+    height={1291}
+    sizes="240px"
+    priority={priority}
+    className={`block h-auto ${className ?? ''}`}
+  />
+);
+
+const iPhonePoints = [
+  {
+    title: 'Your calendar in your pocket.',
+    detail: 'See every scheduled and published post by day.',
+  },
+  {
+    title: 'Post now or pick a time.',
+    detail: 'Times follow your own time zone.',
+  },
+  {
+    title: 'Know what went live.',
+    detail: 'Each channel reports back on its own.',
+  },
+];
+
 const [monthlyPlan, yearlyPlan] = POST0_PRO_PLANS;
 
 const homeQuestions = [
@@ -239,6 +300,11 @@ export default async function Post0PublicHome() {
   const account = await getSiteAccount();
   const ctaHref = account?.dashboard ?? '/auth/login';
   const ctaLabel = account ? 'Open dashboard' : 'Try Post0 free';
+  // iPhone visitors get the App Store first; Android visitors get no badge.
+  const userAgent = (await headers()).get('user-agent') ?? '';
+  const appLive = !!POST0_SITE.appStoreUrl;
+  const onIPhone = appLive && /iPhone|iPad|iPod/.test(userAgent);
+  const showBadge = appLive && !/Android/.test(userAgent);
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0JsonLd
@@ -270,34 +336,71 @@ export default async function Post0PublicHome() {
               Post0 helps you publish photos and videos to your social accounts.
               Choose your channels and post now or schedule for later.
             </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link
-                href={ctaHref}
-                className={`${post0PrimaryButton} w-full sm:w-auto`}
-              >
-                {ctaLabel}
-              </Link>
+            {onIPhone ? (
+              <div className="mt-8 flex flex-col items-center gap-3">
+                <Post0AppStoreBadge placement="home_hero_iphone" height={54} />
+                <Link
+                  href={ctaHref}
+                  className={`${post0SecondaryButton} w-full`}
+                >
+                  {account ? ctaLabel : 'Or try Post0 free on the web'}
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
+                <Link
+                  href={ctaHref}
+                  className={`${post0PrimaryButton} w-full sm:w-auto`}
+                >
+                  {ctaLabel}
+                </Link>
+                {showBadge && (
+                  <Post0AppStoreBadge
+                    placement="home_hero"
+                    height={46}
+                    className="px-3"
+                  />
+                )}
+              </div>
+            )}
+            <p className="mt-4 text-sm leading-6 text-[#625f58]">
+              {!account && `${signupTerms} `}
+              {appLive && 'Same account on the web and on iPhone. '}
               <Link
                 href="/pricing"
-                className="text-sm font-semibold underline decoration-[#d9d4ca] underline-offset-4 hover:decoration-[#151515]"
+                className="font-semibold text-[#151515] underline decoration-[#d9d4ca] underline-offset-4 hover:decoration-[#151515]"
               >
                 See pricing
               </Link>
-            </div>
-            {!account && (
-              <p className="mt-4 text-sm text-[#625f58]">{signupTerms}</p>
-            )}
+            </p>
             <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#625f58]">
               <FounderAvatar size={28} />
               Built and supported by {POST0_SITE.founder.name}
             </p>
           </div>
 
-          <ScreenFrame
-            shot={heroShot}
-            sizes="(min-width: 1100px) 1000px, 100vw"
-            className="mx-auto mt-10 max-w-5xl md:mt-14"
-          />
+          {onIPhone ? (
+            <div className="mx-auto mt-10 flex max-w-md justify-center rounded-[22px] bg-[#f1e9dd] py-6">
+              <IPhoneScreen
+                screen={iPhoneScreens.calendar}
+                className="w-[62%] max-w-[240px]"
+                priority
+              />
+            </div>
+          ) : (
+            <div className="relative mx-auto mt-10 max-w-5xl md:mt-14">
+              <ScreenFrame
+                shot={heroShot}
+                sizes="(min-width: 1100px) 1000px, 100vw"
+              />
+              {appLive && (
+                <IPhoneScreen
+                  screen={iPhoneScreens.calendar}
+                  className="absolute -bottom-10 -right-6 hidden w-[19%] max-w-[228px] lg:block xl:-right-16"
+                />
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -327,6 +430,87 @@ export default async function Post0PublicHome() {
           ))}
         </div>
       </section>
+
+      {appLive && (
+        <section id="iphone" className="px-6 pt-20 md:px-12 md:pt-28">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] md:gap-14">
+            <div>
+              <p className="text-sm font-semibold text-[#625f58]">
+                Post0 for iPhone
+              </p>
+              <h2 className="mt-3 text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+                Post from your phone, right where the video is
+              </h2>
+              <p className="mt-4 max-w-md leading-7 text-[#625f58] md:text-lg md:leading-8">
+                Pick a clip from Photos, write the caption and choose your
+                channels. The app uses the same account as the web, so
+                everything you schedule shows up in both.
+              </p>
+              <ul className="mt-6 space-y-3 leading-6">
+                {iPhonePoints.map((point) => (
+                  <li key={point.title} className="flex gap-3">
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      aria-hidden="true"
+                      className="mt-[2px] shrink-0"
+                    >
+                      <path
+                        d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <span>
+                      <span className="font-semibold">{point.title}</span>{' '}
+                      <span className="text-[#625f58]">{point.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-8 flex flex-wrap items-center gap-6">
+                {showBadge && (
+                  <Post0AppStoreBadge placement="home_iphone" height={52} />
+                )}
+                {/* A scan skips the site, so the code has its own campaign. */}
+                <div className="hidden items-center gap-3 rounded-[16px] border border-[#e5dfd5] bg-white py-2 pl-2 pr-4 md:flex">
+                  <Image
+                    src="/post0/iphone/app-store-qr.svg"
+                    alt="QR code that opens Post0 on the App Store"
+                    width={72}
+                    height={72}
+                    className="h-[72px] w-[72px]"
+                  />
+                  <span className="text-sm leading-5 text-[#625f58]">
+                    Scan with your
+                    <br />
+                    iPhone camera
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-center gap-3 rounded-[22px] bg-[#f1e9dd] px-4 py-12 sm:gap-4 md:py-16">
+              {[
+                iPhoneScreens.compose,
+                iPhoneScreens.calendar,
+                iPhoneScreens.results,
+              ].map((screen, index) => (
+                <IPhoneScreen
+                  key={screen.src}
+                  screen={screen}
+                  className={`w-[30%] max-w-[200px] ${
+                    index === 1 ? '-mt-10 md:-mt-16' : 'mt-10 md:mt-16'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section id="ai-assistants" className="px-6 pt-20 md:px-12 md:pt-28">
         <div className="mx-auto grid max-w-6xl justify-items-center gap-8 rounded-[22px] border border-[#e5dfd5] bg-white p-7 text-center sm:p-10 md:grid-cols-[auto_1fr_auto] md:items-center md:justify-items-start md:gap-12 md:text-left">

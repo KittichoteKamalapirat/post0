@@ -13,6 +13,7 @@ import {
   POST0_SITE,
 } from '@post0/frontend/components/post0-site/post0-site.config';
 import { useUtmUrl } from '@post0/helpers/utils/utm.saver';
+import { capturePostHogEvent } from '@post0/frontend/components/layout/posthog.component';
 
 // The Free and Pro cards of the pricing page, the home page and Settings >
 // Plan. Prices and buttons come from the caller: the site reads the US list
@@ -69,7 +70,15 @@ export const Post0PricingLink: FC<{
       {children}
     </Link>
   ) : (
-    <a href={storeHref} className={className}>
+    <a
+      href={storeHref}
+      className={className}
+      onClick={
+        storeHref === href
+          ? undefined
+          : () => trackAppStoreClick('pricing_pro', storeHref)
+      }
+    >
       {children}
     </a>
   );
@@ -79,7 +88,7 @@ export const Post0PricingLink: FC<{
 // the ref or utm_source UtmSaver kept, else the host of the first referrer
 // ("web_fazier", "web_alternativeto_net", "web_direct"). Other links pass
 // through unchanged.
-const useAppStoreCampaignHref = (href: string) => {
+export const useAppStoreCampaignHref = (href: string) => {
   const utm = useUtmUrl();
   const [referrer, setReferrer] = useState('');
   useEffect(() => {
@@ -99,11 +108,21 @@ const useAppStoreCampaignHref = (href: string) => {
     }
   }
   const campaign = `web_${
-    source.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') ||
-    'direct'
+    source
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '') || 'direct'
   }`.slice(0, 40);
   return `https://apps.apple.com/app/apple-store/id${appId}?pt=${POST0_SITE.appStoreProviderToken}&ct=${campaign}&mt=8`;
 };
+
+// One PostHog event per App Store button, so clicks per button can be set
+// against the downloads App Store Connect counts per campaign (ct).
+export const trackAppStoreClick = (placement: string, storeHref: string) =>
+  capturePostHogEvent('app_store_clicked', {
+    placement,
+    campaign: new URL(storeHref).searchParams.get('ct'),
+  });
 
 const CheckGlyph: FC = () => (
   <svg
