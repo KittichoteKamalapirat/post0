@@ -8,6 +8,7 @@ import loadDynamic from 'next/dynamic';
 import { WeekGlimpse } from '@post0/frontend/components/auth/week.glimpse';
 import { AttributionComponent } from '@post0/frontend/components/auth/attribution.component';
 import { Brand } from '@post0/frontend/components/design/primitives';
+import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import { MantineWrapper } from '@post0/react/helpers/mantine.wrapper';
 import { Toaster } from '@post0/react/toaster/toaster';
 import {
@@ -62,6 +63,9 @@ export default async function AuthLayout({
             <Link href="/privacy" className="hover:text-post0-ink">
               {t('privacy_policy', 'Privacy Policy')}
             </Link>
+            <a href={POST0_SITE.sourceUrl} className="hover:text-post0-ink">
+              {t('source_code', 'Source code')}
+            </a>
           </footer>
         </section>
         <section className="w-[520px] shrink-0 bg-white border-s border-post0-hair flex items-center justify-center px-[40px] py-[48px] mobile:w-full mobile:flex-1 mobile:items-start mobile:border-s-0 mobile:border-t mobile:px-[20px] mobile:py-[28px]">
