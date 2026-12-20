@@ -24,6 +24,7 @@ import {
 import { RefreshIntegrationService } from '@post0/nestjs-libraries/integrations/refresh.integration.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
 import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { CustomerIoService } from '@post0/nestjs-libraries/customer-io/customer-io.service';
 
 @ApiTags('Integrations')
 @Controller('/integrations')
@@ -275,6 +276,19 @@ export class NoAuthIntegrationsController {
       .catch((err) => {
         console.log(err);
       });
+
+    if (!refresh) {
+      this._organizationService
+        .getTeam(org.id)
+        .then((team) =>
+          (team?.users || []).forEach(({ user }) =>
+            CustomerIoService.track(user, 'channel_connected', {
+              platform: integration,
+            })
+          )
+        )
+        .catch((err) => {});
+    }
 
     // Fetch pages if this is a two-step provider and not a refresh
     let pages: any[] = [];

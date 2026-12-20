@@ -10,6 +10,7 @@ import dayjs from 'dayjs';
 import { ForgotReturnPasswordDto } from '@post0/nestjs-libraries/dtos/auth/forgot-return.password.dto';
 import { EmailService } from '@post0/nestjs-libraries/services/email.service';
 import { NewsletterService } from '@post0/nestjs-libraries/newsletter/newsletter.service';
+import { CustomerIoService } from '@post0/nestjs-libraries/customer-io/customer-io.service';
 import { NativeAuthVerifierService } from '@post0/backend/services/auth/native-auth-verifier.service';
 import { NativeAuthDto } from '@post0/nestjs-libraries/dtos/auth/native-auth.dto';
 import { AuthIdentityService } from '@post0/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
@@ -187,6 +188,18 @@ export class AuthService {
         });
 
     if (resolved.created && identity.email) {
+      CustomerIoService.track(
+        {
+          ...resolved.user,
+          email: identity.email.address,
+          // a claimed guest keeps the guest's createdAt; the account starts now
+          createdAt: new Date(),
+          post0Guest: false,
+        },
+        'signed_up',
+        { source: 'ios', method: identity.provider },
+        { signup_source: 'ios' }
+      );
       await NewsletterService.register(identity.email.address);
     }
 
@@ -292,6 +305,12 @@ export class AuthService {
         .lead(resolved.user, body.attribution)
         .catch((err) => {});
       if (email) {
+        CustomerIoService.track(
+          { ...resolved.user, email, createdAt: new Date(), post0Guest: false },
+          'signed_up',
+          { source: 'web', method: identity.provider },
+          { signup_source: 'web' }
+        );
         await NewsletterService.register(email);
       }
 
@@ -423,6 +442,12 @@ export class AuthService {
       await this._userService.activateUser(user.id);
       user.activated = true;
       this._track('register', user.email, tracking).catch((err) => {});
+      CustomerIoService.track(
+        { id: user.id, email: user.email, createdAt: getUserAgain.createdAt },
+        'signed_up',
+        { source: 'web', method: 'email' },
+        { signup_source: 'web' }
+      );
       await NewsletterService.register(user.email);
       return this.jwt(user as any);
     }

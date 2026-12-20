@@ -1,4 +1,5 @@
 import { NewsletterService } from '@post0/nestjs-libraries/newsletter/newsletter.service';
+import { CustomerIoService } from '@post0/nestjs-libraries/customer-io/customer-io.service';
 import { Provider } from '@prisma/client';
 import { AuthService as TokenService } from '@post0/helpers/auth/auth.service';
 import { AuthService } from './auth.service';
@@ -53,6 +54,7 @@ describe('AuthService web provider authentication', () => {
     const { service, resolver, provider, attribution } = makeService({ outcome: 'registrationRequired' });
     jest.spyOn(service, 'canRegister').mockResolvedValue(true);
     jest.spyOn(NewsletterService, 'register').mockResolvedValue(undefined);
+    jest.spyOn(CustomerIoService, 'track').mockResolvedValue(undefined);
     const user = { id: 'guest', email: 'person@gmail.com' };
     resolver.claimGuest.mockResolvedValue({ created: true, organizationId: 'guest-org', user });
     const result = await service.routeAuth(Provider.GOOGLE, signup, 'ip', 'agent', false, 'guest');
@@ -65,6 +67,12 @@ describe('AuthService web provider authentication', () => {
     expect(attribution.lead).toHaveBeenCalledWith(user, signup.attribution);
     expect(provider.postRegistration).toHaveBeenCalledWith('provider-token', 'guest-org');
     expect(NewsletterService.register).toHaveBeenCalledWith(user.email);
+    expect(CustomerIoService.track).toHaveBeenCalledWith(
+      { ...user, createdAt: expect.any(Date), post0Guest: false },
+      'signed_up',
+      { source: 'web', method: Provider.GOOGLE },
+      { signup_source: 'web' }
+    );
   });
 
   it.each([

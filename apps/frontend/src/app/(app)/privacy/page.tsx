@@ -26,7 +26,7 @@ const LegalEmail = () => (
 );
 
 export default function PrivacyPage() {
-  const lastUpdated = 'December 19, 2026';
+  const lastUpdated = 'December 20, 2026';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />
@@ -91,6 +91,15 @@ export default function PrivacyPage() {
           referred you, and, once you sign in, your Post0 account ID. We do not
           send PostHog your email address, your content or your connected
           accounts.
+        </p>
+        <p className="mb-6">
+          <strong>Account emails.</strong> We use Customer.io to decide which
+          getting-started and product emails to send you and when. It receives
+          your email address, your Post0 account ID, when you signed up, and
+          whether you have connected a channel or scheduled a post (with the
+          platform name and number of channels). It does not receive your
+          content, your media or your connected accounts&apos; credentials.
+          Every such email has an unsubscribe link.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
@@ -372,8 +381,9 @@ export default function PrivacyPage() {
           <li>
             <strong>With our infrastructure providers</strong> (for example, our
             hosting provider Railway, our object storage provider Cloudflare,
-            our email-sending provider and our product analytics provider
-            PostHog), strictly to operate the Service.
+            our email-sending provider, our lifecycle email provider
+            Customer.io and our product analytics provider PostHog), strictly
+            to operate the Service.
             These providers are contractually bound to use the data only on our
             behalf.
           </li>
