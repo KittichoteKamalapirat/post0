@@ -298,7 +298,7 @@ export default async function Post0PublicHome() {
               className="grid items-center gap-8 md:grid-cols-2 md:gap-14"
             >
               <div className={index % 2 ? 'md:order-2' : undefined}>
-                <p className="text-sm font-semibold text-[#9a5b2c]">
+                <p className="text-sm font-semibold text-[#625f58]">
                   {feature.label}
                 </p>
                 <h2 className="mt-3 text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
@@ -321,7 +321,7 @@ export default async function Post0PublicHome() {
         <div className="mx-auto grid max-w-6xl justify-items-center gap-8 rounded-[22px] border border-[#e5dfd5] bg-white p-7 text-center sm:p-10 md:grid-cols-[auto_1fr_auto] md:items-center md:justify-items-start md:gap-12 md:text-left">
           <Post0AssistantLogos />
           <div>
-            <p className="text-sm font-semibold text-[#9a5b2c]">
+            <p className="text-sm font-semibold text-[#625f58]">
               Works in ChatGPT and Claude
             </p>
             <h2 className="mt-3 text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
