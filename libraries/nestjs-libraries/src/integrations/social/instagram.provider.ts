@@ -1401,11 +1401,19 @@ export class InstagramProvider
 
     try {
       // Fetch media insights from Instagram Graph API
-      const { data } = await (
+      const { data, error } = await (
         await fetch(
           `https://${type}/${META_GRAPH_API_VERSION}/${postId}/insights?metric=views,reach,saved,likes,comments,shares&access_token=${accessToken}`
         )
       ).json();
+
+      if (error) {
+        console.error(
+          `Instagram insights error for media ${postId} (integration ${integrationId}):`,
+          JSON.stringify(error)
+        );
+        return [];
+      }
 
       if (!data || data.length === 0) {
         return [];
