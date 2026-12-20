@@ -12,6 +12,7 @@ import {
   type Post0Assistant,
 } from '@post0/frontend/components/post0-site/post0-assistants';
 import {
+  Post0AssistantLogos,
   Post0McpUrlBox,
   Post0SetupSteps,
   withInlineCode,
@@ -61,6 +62,7 @@ export default function Post0McpPage() {
 
       <section className="px-6 pb-20 pt-10 md:px-12">
         <div className="mx-auto max-w-3xl">
+          <Post0AssistantLogos className="mb-8" />
           <h1 className="text-4xl font-bold leading-tight md:text-6xl">
             Use Post0 from your AI assistant
           </h1>
