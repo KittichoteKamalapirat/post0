@@ -149,7 +149,9 @@ actor VideoStore {
         importsInProgress.insert(destination)
         defer { importsInProgress.remove(destination) }
         do {
-            if sourceURL.pathExtension.lowercased() == "mp4" {
+            // iPhone exports are often QuickTime-brand files named .mp4; those
+            // are rewritten (passthrough, no re-encode) like a .mov
+            if sourceURL.pathExtension.lowercased() == "mp4", !hasQuickTimeBrand(at: sourceURL) {
                 do {
                     try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
                     try FileManager.default.copyItem(at: sourceURL, to: destination)
@@ -439,6 +441,13 @@ actor VideoStore {
         let count = Int64(size)
         try policy.validate(byteCount: count)
         return count
+    }
+
+    private func hasQuickTimeBrand(at url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let header = try? handle.read(upToCount: 12), header.count == 12 else { return false }
+        return header[4..<8].elementsEqual("ftyp".utf8) && header[8..<12].elementsEqual("qt  ".utf8)
     }
 
     private func validateMP4Container(at url: URL) throws {

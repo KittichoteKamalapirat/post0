@@ -89,6 +89,24 @@ final class VideoTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: mov.path))
     }
 
+    func testRewritesQuickTimeFileNamedMP4() async throws {
+        let fixture = try await VideoFixture()
+        defer { fixture.remove() }
+        let store = VideoStore(directoryURL: fixture.drafts)
+        let misnamed = fixture.root.appendingPathComponent("00248E28.mp4")
+        try await VideoFixture.writeVideo(to: misnamed, fileType: .mov)
+        let sourceHeader = try XCTUnwrap(FileHandle(forReadingFrom: misnamed).read(upToCount: 12))
+        XCTAssertEqual(String(decoding: sourceHeader[8..<12], as: UTF8.self), "qt  ")
+
+        let video = try await store.importFile(at: misnamed)
+
+        let header = try XCTUnwrap(FileHandle(forReadingFrom: video.fileURL).read(upToCount: 12))
+        XCTAssertEqual(String(decoding: header[4..<8], as: UTF8.self), "ftyp")
+        XCTAssertNotEqual(String(decoding: header[8..<12], as: UTF8.self), "qt  ")
+        XCTAssertEqual(video.pixelWidth, 120)
+        XCTAssertEqual(video.pixelHeight, 160)
+    }
+
     func testRejectsNonVideoFiles() async throws {
         let fixture = try await VideoFixture()
         defer { fixture.remove() }
