@@ -260,7 +260,7 @@ export class Post0McpToolsService {
     private readonly postsService: PostsService,
     private readonly fileIngestion: OpenAiFileIngestionService,
     private readonly inspirationService: InspirationService,
-    private readonly organizationService?: OrganizationService
+    private readonly organizationService: OrganizationService
   ) {}
 
   tools(variant: Post0ToolsVariant = 'chatgpt') {
@@ -292,7 +292,7 @@ export class Post0McpToolsService {
     event: string,
     properties: Record<string, unknown>
   ) {
-    if (!org || !PostHogService.enabled() || !this.organizationService) {
+    if (!org || !PostHogService.enabled()) {
       return;
     }
     this.organizationService

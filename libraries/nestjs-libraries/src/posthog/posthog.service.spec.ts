@@ -29,7 +29,11 @@ describe('PostHogService', () => {
       api_key: 'phc_test',
       event: 'post_published',
       distinct_id: 'user-1',
-      properties: { provider: 'tiktok', $lib: 'post0-server' },
+      properties: {
+        provider: 'tiktok',
+        $lib: 'post0-server',
+        $geoip_disable: true,
+      },
     });
     expect(typeof body.timestamp).toBe('string');
   });

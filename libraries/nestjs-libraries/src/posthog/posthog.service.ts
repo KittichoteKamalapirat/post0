@@ -7,8 +7,6 @@
 // Like CustomerIoService it never throws and never rejects: an analytics
 // outage must not break a sign-up, a post or a publish, so callers fire it
 // without awaiting.
-export type PostHogClient = 'web' | 'ios' | 'mcp' | 'api' | 'autopost' | 'cli';
-
 export class PostHogService {
   // Lets a caller skip the lookup of who to count an event on
   static enabled() {
@@ -38,7 +36,13 @@ export class PostHogService {
           event,
           distinct_id: distinctId,
           timestamp: new Date().toISOString(),
-          properties: { ...properties, $lib: 'post0-server' },
+          // the server's own address would place every person in its
+          // data centre
+          properties: {
+            ...properties,
+            $lib: 'post0-server',
+            $geoip_disable: true,
+          },
         }),
         signal: AbortSignal.timeout(10000),
       });
