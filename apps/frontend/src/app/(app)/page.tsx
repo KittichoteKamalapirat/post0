@@ -570,6 +570,49 @@ export default async function Post0PublicHome() {
         </div>
       </section>
 
+      <section id="about" className="px-6 pb-20 md:px-12 md:pb-28">
+        <div className="mx-auto max-w-3xl">
+          <h2 className="text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+            What Post0 does, and what it doesn&apos;t
+          </h2>
+          <div className="mt-6 space-y-4 text-lg leading-8 text-[#3f3b35]">
+            <p>
+              Post0 is a social media publishing and scheduling app. It uploads
+              the photos and videos you choose to the social accounts you
+              connect, right away or at the time you pick, and shows whether
+              each post went out.
+            </p>
+            <p>
+              When you connect a YouTube channel, Post0 uses Google APIs only to
+              identify that channel, upload the videos and thumbnails you
+              select, and show your video statistics and channel analytics.
+            </p>
+            <p>
+              Post0 does not generate or edit images or videos with AI. It does
+              not use Google APIs to create, alter or distribute AI-generated
+              content, including AI-generated non-consensual intimate imagery
+              (NCII). Our{' '}
+              <Link
+                href="/terms"
+                className="font-semibold text-[#151515] underline underline-offset-4"
+              >
+                Terms
+              </Link>{' '}
+              forbid posting intimate or sexual imagery of anyone without their
+              consent, and we close accounts that do. Read how we handle your
+              data in our{' '}
+              <Link
+                href="/privacy"
+                className="font-semibold text-[#151515] underline underline-offset-4"
+              >
+                Privacy Policy
+              </Link>
+              .
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className="px-6 pb-20 md:px-12 md:pb-28">
         <div className="mx-auto max-w-2xl rounded-[22px] border border-[#e5dfd5] bg-white p-7 sm:p-10">
           <div className="flex items-center gap-4">
