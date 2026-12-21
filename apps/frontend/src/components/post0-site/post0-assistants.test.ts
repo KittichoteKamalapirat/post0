@@ -6,15 +6,19 @@ import {
   POST0_COMPARISONS,
   post0ComparisonLogo,
 } from '@post0/frontend/components/post0-site/post0-comparisons';
-import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import {
+  POST0_HANDLE_RULES,
+  POST0_TOOLS,
+} from '@post0/frontend/components/post0-site/post0-tools';
 import {
   buildYouTubeTags,
   youTubeTagsLength,
 } from '@post0/frontend/components/post0-site/youtube-tag-generator';
 import {
-  buildTikTokUsernames,
-  tiktokUsernameProblems,
-} from '@post0/frontend/components/post0-site/tiktok-username-generator';
+  buildPost0ChannelNames,
+  buildPost0Handles,
+  post0HandleProblems,
+} from '@post0/frontend/components/post0-site/post0-handle-generator';
 import { buildInstagramBios } from '@post0/frontend/components/post0-site/instagram-bio-generator';
 import {
   toPlain,
@@ -104,18 +108,31 @@ describe('Instagram bio generator', () => {
   });
 });
 
-describe('TikTok username generator', () => {
-  it('only suggests usernames that follow TikTok’s rules', () => {
-    const ideas = buildTikTokUsernames('Mia Chén', 'baking & cakes');
-    expect(ideas).toContain('miachen');
-    expect(ideas.every((idea) => !tiktokUsernameProblems(idea).length)).toBe(
-      true
-    );
+describe('handle generators', () => {
+  const { tiktok, youtube } = POST0_HANDLE_RULES;
+  it('only suggests handles that follow each platform’s rules', () => {
+    for (const rules of [tiktok, youtube]) {
+      const ideas = buildPost0Handles('Mia Chén', 'baking & cakes', rules);
+      expect(ideas).toContain('miachen');
+      expect(
+        ideas.every((idea) => !post0HandleProblems(idea, rules).length)
+      ).toBe(true);
+    }
+    expect(buildPost0Handles('Mia Chen', '', youtube)).toContain('mia-chen');
+    expect(buildPost0Handles('Mia Chen', '', tiktok)).not.toContain('mia-chen');
   });
   it('explains what breaks the rules', () => {
-    expect(tiktokUsernameProblems('mia.')).toHaveLength(1);
-    expect(tiktokUsernameProblems('m')).toHaveLength(1);
-    expect(tiktokUsernameProblems('mia chen!')).toHaveLength(1);
-    expect(tiktokUsernameProblems('mia.chen_1')).toHaveLength(0);
+    expect(post0HandleProblems('mia.', tiktok)).toHaveLength(1);
+    expect(post0HandleProblems('m', tiktok)).toHaveLength(1);
+    expect(post0HandleProblems('mia chen!', tiktok)).toHaveLength(1);
+    expect(post0HandleProblems('mia.chen_1', tiktok)).toHaveLength(0);
+    expect(post0HandleProblems('_mia', youtube)).toHaveLength(1);
+    expect(post0HandleProblems('mi', youtube)).toHaveLength(1);
+    expect(post0HandleProblems('mia-chen.1', youtube)).toHaveLength(0);
+  });
+  it('builds readable channel names', () => {
+    expect(buildPost0ChannelNames('mia chen', 'home baking')).toContain(
+      'Home Baking with Mia'
+    );
   });
 });
