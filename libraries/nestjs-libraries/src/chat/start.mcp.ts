@@ -9,6 +9,7 @@ import { runWithContext } from './async.storage';
 import { createOAuthMiddleware } from './oauth-middleware';
 import { UPLOAD_WIDGET_URI, uploadWidgetHtml } from '@post0/nestjs-libraries/chat/ui/upload.widget';
 import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@post0/nestjs-libraries/chat/ui/clipping.widget';
+import { HOME_WIDGET_URI, homeWidgetHtml } from '@post0/nestjs-libraries/chat/ui/home.widget';
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { Post0McpToolsService } from './post0-mcp-tools.service';
 import {
@@ -129,6 +130,17 @@ export const startMcp = async (app: INestApplication) => {
       : {}),
   };
 
+  // The Post0 home of openPost0Home: ChatGPT also opens it from its sidebar.
+  // It only talks to the host, so its csp allows no domain
+  const homeResource = {
+    [HOME_WIDGET_URI]: {
+      name: 'Post0',
+      description: 'Connected channels and the posts coming up and of the last 7 days',
+      html: homeWidgetHtml(),
+      meta: { prefersBorder: false },
+    },
+  };
+
   const serverConfig = {
     name: 'Post0 MCP',
     version: '1.0.0',
@@ -152,6 +164,7 @@ export const startMcp = async (app: INestApplication) => {
     version: '1.0.0',
     protocolVersion: '2026-07-28',
     tools: mcpTools.tools('chatgpt'),
+    appResources: homeResource,
   });
   // The public URL also gets the upload widget, so a client that shows MCP
   // Apps can take images and videos from the user's device; the paths it
@@ -170,6 +183,7 @@ export const startMcp = async (app: INestApplication) => {
     },
     appResources: {
       [UPLOAD_WIDGET_URI]: appResources[UPLOAD_WIDGET_URI],
+      ...homeResource,
     },
   });
 
