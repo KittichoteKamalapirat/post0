@@ -19,6 +19,9 @@ import {
 } from '@post0/nestjs-libraries/integrations/integration.manager';
 import { getValidationSchemas } from '@post0/nestjs-libraries/chat/validation.schemas.helper';
 import { checkAuth } from '@post0/nestjs-libraries/chat/auth.context';
+import { getAuth, getContext } from '@post0/nestjs-libraries/chat/async.storage';
+import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 import { isPost0Platform } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
 import {
   MCP_UPLOAD_MIME_TYPES,
@@ -256,10 +259,54 @@ export class Post0McpToolsService {
     private readonly integrationManager: IntegrationManager,
     private readonly postsService: PostsService,
     private readonly fileIngestion: OpenAiFileIngestionService,
-    private readonly inspirationService: InspirationService
+    private readonly inspirationService: InspirationService,
+    private readonly organizationService?: OrganizationService
   ) {}
 
   tools(variant: Post0ToolsVariant = 'chatgpt') {
+    return this.withAnalytics(variant, this.toolList(variant));
+  }
+
+  // Counts every call as mcp_tool_called on the workspace owner: the tool's
+  // name and which assistant called it, never the input
+  private withAnalytics<T extends Record<string, any>>(
+    variant: Post0ToolsVariant,
+    tools: T
+  ): T {
+    for (const [name, tool] of Object.entries(tools)) {
+      const execute = tool.execute;
+      if (!execute) continue;
+      tool.execute = (input: unknown, context: unknown) => {
+        this.track(getAuth<{ id?: string }>()?.id, 'mcp_tool_called', {
+          tool: name,
+          client: variant === 'chatgpt' ? 'chatgpt' : getContext()?.client,
+        });
+        return execute(input, context);
+      };
+    }
+    return tools;
+  }
+
+  private track(
+    org: string | undefined,
+    event: string,
+    properties: Record<string, unknown>
+  ) {
+    if (!org || !PostHogService.enabled() || !this.organizationService) {
+      return;
+    }
+    this.organizationService
+      .getOwnerId(org)
+      .then((owner) =>
+        PostHogService.capture(owner, event, {
+          ...properties,
+          organization_id: org,
+        })
+      )
+      .catch((err) => {});
+  }
+
+  private toolList(variant: Post0ToolsVariant) {
     const fileSchema =
       variant === 'chatgpt'
         ? openAiFileParameterSchema
@@ -561,6 +608,11 @@ export class Post0McpToolsService {
             },
             'MCP'
           );
+          this.track(org, 'post_scheduled', {
+            provider_count: posts.length,
+            type: input.type,
+            source: 'mcp',
+          });
           return {
             posts,
             media: { id: media.id, path: media.path, name: media.name },
@@ -702,6 +754,11 @@ export class Post0McpToolsService {
             },
             'MCP'
           );
+          this.track(org, 'post_scheduled', {
+            provider_count: posts.length,
+            type: input.type,
+            source: 'mcp',
+          });
           return {
             posts,
             media: { id: media.id, path: media.path, name: media.name },
@@ -871,6 +928,11 @@ export class Post0McpToolsService {
             },
             'MCP'
           );
+          this.track(org, 'post_scheduled', {
+            provider_count: posts.length,
+            type: input.type,
+            source: 'mcp',
+          });
           return {
             posts,
             media: media.map(({ id, path, name }) => ({ id, path, name })),
