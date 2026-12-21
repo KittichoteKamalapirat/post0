@@ -186,6 +186,7 @@ final class AppModel: ObservableObject {
                                  sharedSession: KeychainSharedSessionStore.bundled(),
                                  inspirationOutbox: .shared(), channelSnapshots: .shared())
             model.widgets = TodayWidgetSync()
+            Post0Analytics.configure(frontend: model.session.configuration.frontendBaseURL)
             return model
         } catch {
             preconditionFailure("Invalid bundled Post0 configuration: \(error)")
@@ -585,6 +586,7 @@ final class AppModel: ObservableObject {
             _ = try? await videos.discard(video)
         }
         await session.signOut()
+        Post0Analytics.reset()
         publishing.clearSessionData()
         pendingPublications.clear()
         billingIdentity = nil
@@ -987,6 +989,7 @@ final class AppModel: ObservableObject {
         }
         sessionScope = refreshedScope
         await session.identify(scope: refreshedScope)
+        Post0Analytics.identify(scope: refreshedScope)
         // A guest can become a member without changing the user or workspace ID.
         billingIdentity = session.state.billingIdentity(for: refreshedScope)
         let generation = sessionGeneration

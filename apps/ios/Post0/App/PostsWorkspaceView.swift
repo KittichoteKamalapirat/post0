@@ -76,6 +76,8 @@ struct PostsWorkspaceView: View {
             showingDay = true
             requestedDay = nil
         }
+        .onAppear { Post0Analytics.screen("Posts " + tab.title.lowercased()) }
+        .onChange(of: tab) { _, tab in Post0Analytics.screen("Posts " + tab.title.lowercased()) }
         .onChange(of: tab == .list && filter == .drafts) { _, visible in
             if visible { Task { await onRefreshDrafts() } }
         }

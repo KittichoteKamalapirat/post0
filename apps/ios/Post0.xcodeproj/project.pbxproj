@@ -45,6 +45,7 @@
 		5ADF824A54ACE67A459B3E9FE3AE0AAE /* TodayWidgetSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B613972C970D66864AF947A9B4C63582 /* TodayWidgetSyncTests.swift */; };
 		5B44E1234FFBAAB00A482D3D41EA730A /* InspirationLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8346B676EE0957EE4BDC55FDD942194E /* InspirationLibrary.swift */; };
 		638BDA1F86622E67242BEA419C061335 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 7D5F57D78AEF262D53A9A9F63ED666BA /* RevenueCat */; };
+		CD39527AFF840635ABF58434 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 905A63267079E145DDBB8759 /* PostHog */; };
 		66E00085B605BE1F30D5D2F2C274062A /* ShareModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A797B20C8FF1C5ABBCE11F71AD395CBE /* ShareModel.swift */; };
 		692718D0E300AB0068DC77A3801EE734 /* SharedSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A1AE6B470547DB673B0F772A869B17 /* SharedSession.swift */; };
 		6F41CDA04A0AEC5BCAD23208D567EDD2 /* Post0Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD10C84A1066A4C4FD0805B87BF4A09E /* Post0Design.swift */; };
@@ -72,6 +73,7 @@
 		9D25C8BAD9DB9BE774602C372D768BE1 /* ComposerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB36FFE9CC03A0FA923849EEDC65EA5 /* ComposerViewModel.swift */; };
 		9D3731273658DAD15BA278AE20B7FED9 /* InspirationSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92FBBD294C52ACB9309B8F0EF83BE222 /* InspirationSheets.swift */; };
 		A043B0EEE10A47E76B223E4283994863 /* Post0SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC777E8261B337F722FF7B4EB27C4BEB /* Post0SubscriptionStore.swift */; };
+		939CE8A5FD466CC6DA5CDB47 /* Post0Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3CF0F0EDE787614E04037CB /* Post0Analytics.swift */; };
 		A1C683E8A36CBDC8E07695D92C0D00B9 /* PostsCalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31265F1B3651D8B745E414EE3EF41939 /* PostsCalendarTests.swift */; };
 		A1E2016CC51F76552D6CB314EDA62C71 /* TodayProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11AAB0AB0526BFD9A480E9F544287946 /* TodayProvider.swift */; };
 		A766DC081B69870AE01F4FC7637FDE6C /* SessionHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D2CB8BF412232BD8A3158549E8F67CA /* SessionHTTP.swift */; };
@@ -266,6 +268,7 @@
 		F5796B9E56078FEEEDA1CF4C6804A7AF /* AppConfiguration.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppConfiguration.swift; sourceTree = "<group>"; };
 		FA56BA3ED7AE8D83D090E11B735059D0 /* Post0App.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Post0App.swift; sourceTree = "<group>"; };
 		FC777E8261B337F722FF7B4EB27C4BEB /* Post0SubscriptionStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Post0SubscriptionStore.swift; sourceTree = "<group>"; };
+		A3CF0F0EDE787614E04037CB /* Post0Analytics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Post0Analytics.swift; sourceTree = "<group>"; };
 		FFBA7320B391AB4D629D3677D06FCE2C /* ProviderWebView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProviderWebView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -313,6 +316,7 @@
 				B318261FC0BB60BB62752AC7B37EC7E9 /* GoogleSignIn in Frameworks */,
 				06510A0B9A943040FD95108B70DEE582 /* GoogleSignInSwift in Frameworks */,
 				638BDA1F86622E67242BEA419C061335 /* RevenueCat in Frameworks */,
+				CD39527AFF840635ABF58434 /* PostHog in Frameworks */,
 				309D06086DDF9C7C57DE796971973110 /* Post0Today in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -425,6 +429,7 @@
 				4AD49B6118C4B305C58DBA0450824F9D /* Post0PaywallView.swift */,
 				DB0DD27B23A11A81877A90C7AFDB88C4 /* Post0RootView.swift */,
 				FC777E8261B337F722FF7B4EB27C4BEB /* Post0SubscriptionStore.swift */,
+				A3CF0F0EDE787614E04037CB /* Post0Analytics.swift */,
 				1272B1E5453BC72602FCD8C6B5D7245A /* PostsCalendar.swift */,
 				F0467CA45A94A4C23D01D8DE037E980A /* PostsWorkspaceView.swift */,
 				78A49D0702F365B2AA72A52DBCE82145 /* RetrySelection.swift */,
@@ -720,6 +725,7 @@
 				140EEFE530E1BE486AF65A830117E6EA /* GoogleSignIn */,
 				056C2702326217D6CF7D86B72E4FDB91 /* GoogleSignInSwift */,
 				7D5F57D78AEF262D53A9A9F63ED666BA /* RevenueCat */,
+				905A63267079E145DDBB8759 /* PostHog */,
 				F05DA788089B1EE913D3FF353E6EC4F9 /* Post0Today */,
 			);
 			productName = Post0;
@@ -748,6 +754,7 @@
 			packageReferences = (
 				43C152D8B6F3BE0E4537204BACDC37C2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 				84F645E56B06245F2C2BD2BAC30B35B1 /* XCRemoteSwiftPackageReference "purchases-ios" */,
+				0FFE7EABCDA1BFB041FE64ED /* XCRemoteSwiftPackageReference "posthog-ios" */,
 				C89D033A2550E4CEEE26C509946F5BD7 /* XCLocalSwiftPackageReference "Post0Today" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -920,6 +927,7 @@
 				FE6EB45FE667C5A5E2711287A4D38067 /* Post0PaywallView.swift in Sources */,
 				30CB3B02C2112EE409E32B79D794BE70 /* Post0RootView.swift in Sources */,
 				A043B0EEE10A47E76B223E4283994863 /* Post0SubscriptionStore.swift in Sources */,
+				939CE8A5FD466CC6DA5CDB47 /* Post0Analytics.swift in Sources */,
 				7614B20D8A060A74D0763DCE4DA39721 /* PostsCalendar.swift in Sources */,
 				AC866443F10B871AA56B7B173290EB99 /* PostsWorkspaceView.swift in Sources */,
 				EF3558186A4B529B6EE48B767A28BEFE /* RetrySelection.swift in Sources */,
@@ -1426,6 +1434,14 @@
 				minimumVersion = 5.99.0;
 			};
 		};
+		0FFE7EABCDA1BFB041FE64ED /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/PostHog/posthog-ios.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.6.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1463,6 +1479,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C89D033A2550E4CEEE26C509946F5BD7 /* XCLocalSwiftPackageReference "Post0Today" */;
 			productName = Post0Today;
+		};
+		905A63267079E145DDBB8759 /* PostHog */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0FFE7EABCDA1BFB041FE64ED /* XCRemoteSwiftPackageReference "posthog-ios" */;
+			productName = PostHog;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
