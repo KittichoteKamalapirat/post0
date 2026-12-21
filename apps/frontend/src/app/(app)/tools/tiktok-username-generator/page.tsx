@@ -7,10 +7,10 @@ import {
   UL,
 } from '@post0/frontend/components/post0-site/post0-article';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
-import { TikTokUsernameGenerator } from '@post0/frontend/components/post0-site/tiktok-username-generator';
+import { Post0HandleGenerator } from '@post0/frontend/components/post0-site/post0-handle-generator';
 import {
+  POST0_HANDLE_RULES,
   TIKTOK_USERNAME_CHECKED_ON,
-  TIKTOK_USERNAME_LENGTH,
 } from '@post0/frontend/components/post0-site/post0-tools';
 
 const path = '/tools/tiktok-username-generator';
@@ -24,7 +24,8 @@ export const metadata: Metadata = post0PageMetadata({
   path,
 });
 
-const { min, max } = TIKTOK_USERNAME_LENGTH;
+const rules = POST0_HANDLE_RULES.tiktok;
+const { min, max } = rules;
 
 const answerText = `A TikTok username can be ${min} to ${max} characters long and use only letters, numbers, underscores and periods, but it can’t end with a period. You can change it once every 30 days. Type your name and what you post below for ideas that follow these rules, then open each one on TikTok to see if it is free.`;
 
@@ -66,7 +67,10 @@ export default function TikTokUsernameGeneratorPage() {
         },
       ]}
     >
-      <TikTokUsernameGenerator />
+      <Post0HandleGenerator
+        rules={rules}
+        placeholder={{ name: 'Mia Chen', topic: 'baking', check: '@mia.bakes' }}
+      />
 
       <H2>Tips for a good TikTok username</H2>
       <UL

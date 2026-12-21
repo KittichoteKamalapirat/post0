@@ -39,11 +39,49 @@ export const YOUTUBE_TITLE_VIEWS = [
 // YouTube Studio counts the same way.
 export const YOUTUBE_TAGS_LIMIT = 500;
 
-// TikTok usernames: 2 to 24 characters, only letters, numbers, underscores
-// and periods, not ending in a period, changeable once every 30 days
-// (TikTok Help, checked 2026-12-21).
+// Username (handle) rules for the handle generators, from each platform's
+// help page. TikTok: 2 to 24 characters, letters, numbers, underscores and
+// periods, no period at the end, changeable once every 30 days. YouTube:
+// 3 to 30 characters, letters, numbers, underscores, hyphens and periods,
+// no separator at the start or end (Latin script; other scripts differ).
 export const TIKTOK_USERNAME_CHECKED_ON = '2026-12-21';
-export const TIKTOK_USERNAME_LENGTH = { min: 2, max: 24 };
+export const YOUTUBE_HANDLE_CHECKED_ON = '2026-12-21';
+
+export type Post0HandleRules = {
+  platform: string;
+  min: number;
+  max: number;
+  // Allowed besides letters and numbers.
+  separators: string;
+  separatorsText: string;
+  // Separators that may not start or end a handle.
+  noEdge: string;
+  profileUrl: string;
+};
+
+export const POST0_HANDLE_RULES: Record<
+  'tiktok' | 'youtube',
+  Post0HandleRules
+> = {
+  tiktok: {
+    platform: 'TikTok',
+    min: 2,
+    max: 24,
+    separators: '._',
+    separatorsText: 'underscores and periods',
+    noEdge: '.',
+    profileUrl: 'https://www.tiktok.com/@',
+  },
+  youtube: {
+    platform: 'YouTube',
+    min: 3,
+    max: 30,
+    separators: '._-',
+    separatorsText: 'underscores, hyphens and periods',
+    noEdge: '._-',
+    profileUrl: 'https://www.youtube.com/@',
+  },
+};
 
 // Instagram stops the bio at 150 characters, line breaks and emoji included.
 export const INSTAGRAM_BIO_LIMIT = 150;
@@ -156,6 +194,14 @@ export const POST0_TOOLS: Post0Tool[] = [
     summary:
       'Turn your name and topic into TikTok username ideas that follow TikTok’s rules, and check any username before you try it.',
     updatedOn: TIKTOK_USERNAME_CHECKED_ON,
+  },
+  {
+    slug: 'youtube-channel-name-generator',
+    title: 'YouTube channel name generator',
+    label: 'YouTube name generator',
+    summary:
+      'Turn your name and topic into YouTube channel names and @handles that follow YouTube’s handle rules, and check any handle.',
+    updatedOn: YOUTUBE_HANDLE_CHECKED_ON,
   },
 ];
 
