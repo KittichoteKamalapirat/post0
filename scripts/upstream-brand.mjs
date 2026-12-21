@@ -13,7 +13,7 @@ const UPSTREAM = /postiz|gitroom/i;
 
 // The license text and the AGPL modification notice must keep naming the
 // original work, and @postiz/wallets is a third-party npm package. The
-// Postiz comparison page names Postiz as a competitor, the deploy skill
+// Postiz comparison page (and its photo) names Postiz as a competitor, the deploy skill
 // quotes the Railway project and service names, and the site credits Postiz
 // where it offers the AGPL source.
 const ALLOWED_FILES = new Set([
@@ -23,8 +23,10 @@ const ALLOWED_FILES = new Set([
   'scripts/upstream-brand.mjs',
   '.agents/skills/post0-deploy/SKILL.md',
   'apps/frontend/public/post0/compare/postiz.png',
+  'apps/frontend/public/post0/art/compare/postiz.webp',
   'apps/frontend/src/app/(app)/compare/page.tsx',
   'apps/frontend/src/components/post0-site/post0-comparisons.ts',
+  'apps/frontend/src/components/post0-site/post0-art.ts',
 ]);
 const ALLOWED_SNIPPETS = [
   '@postiz/wallets',
