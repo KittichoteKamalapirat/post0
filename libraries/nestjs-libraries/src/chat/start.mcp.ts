@@ -40,6 +40,23 @@ const endListenStream = (req: Request, res: Response) => {
   res.on('close', () => clearTimeout(timer));
 };
 
+// Which assistant is calling, read from its user agent for analytics; the
+// header itself is never stored or sent
+const MCP_CLIENTS: [string, string][] = [
+  ['claude', 'claude'],
+  ['codex', 'codex'],
+  ['openai', 'chatgpt'],
+  ['chatgpt', 'chatgpt'],
+  ['cursor', 'cursor'],
+  ['vscode', 'vscode'],
+  ['windsurf', 'windsurf'],
+  ['gemini', 'gemini'],
+];
+const mcpClient = (req: Request) => {
+  const agent = (req.headers['user-agent'] || '').toLowerCase();
+  return MCP_CLIENTS.find(([needle]) => agent.includes(needle))?.[1] || 'other';
+};
+
 export const startMcp = async (app: INestApplication) => {
   const mastraService = app.get(MastraService, { strict: false });
   const organizationService = app.get(OrganizationService, { strict: false });
@@ -291,17 +308,20 @@ export const startMcp = async (app: INestApplication) => {
         return res.status(401).json({ error: 'invalid_token' });
       endListenStream(req, res);
       fixAcceptHeader(req);
-      await runWithContext({ requestId: token, auth }, async () => {
-        await mcpServer.startHTTP({
-          url: new URL(resource),
-          httpPath: resourcePath,
-          options: {
-            serverless: true,
-          },
-          req,
-          res,
-        });
-      });
+      await runWithContext(
+        { requestId: token, auth, client: mcpClient(req) },
+        async () => {
+          await mcpServer.startHTTP({
+            url: new URL(resource),
+            httpPath: resourcePath,
+            options: {
+              serverless: true,
+            },
+            req,
+            res,
+          });
+        }
+      );
     });
   };
 

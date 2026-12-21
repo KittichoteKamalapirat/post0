@@ -55,6 +55,7 @@ import { timer } from '@post0/helpers/utils/timer';
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 import { GetOrgActivityDto } from '@post0/nestjs-libraries/dtos/analytics/get.org.activity.dto';
 import { ResetCreditsDto } from '@post0/nestjs-libraries/dtos/billing/reset.credits.dto';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
@@ -227,7 +228,25 @@ export class PublicIntegrationsController {
       ? (rawBody.creationMethod as 'CLI' | 'API')
       : 'API';
 
-    return this._postsService.createPost(org.id, body, creationMethod);
+    const posts = await this._postsService.createPost(
+      org.id,
+      body,
+      creationMethod
+    );
+    if (posts.length && PostHogService.enabled()) {
+      this._organizationService
+        .getOwnerId(org.id)
+        .then((owner) =>
+          PostHogService.capture(owner, 'post_scheduled', {
+            provider_count: posts.length,
+            type: body.type,
+            source: creationMethod.toLowerCase(),
+            organization_id: org.id,
+          })
+        )
+        .catch((err) => {});
+    }
+    return posts;
   }
 
   @Delete('/posts/:id')
