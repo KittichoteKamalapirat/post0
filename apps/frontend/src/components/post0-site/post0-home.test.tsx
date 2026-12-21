@@ -50,6 +50,15 @@ describe('Public homepage', () => {
     expect(text).toContain('channel analytics');
     expect(text).toContain('non-consensual intimate imagery');
     expect(page.querySelector('a[href="/privacy"]')).toBeTruthy();
+    const about = page.querySelector('section#about');
+    expect(about?.textContent).toContain(
+      'social media publishing and scheduling app'
+    );
+    expect(about?.textContent).toContain(
+      'does not generate or edit images or videos with AI'
+    );
+    expect(about?.querySelector('a[href="/terms"]')).toBeTruthy();
+    expect(about?.querySelector('a[href="/privacy"]')).toBeTruthy();
   });
   it('shows the App Store badge with a campaign link and Apple credit', async () => {
     const page = document.createElement('div');
