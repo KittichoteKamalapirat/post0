@@ -17,6 +17,19 @@ export const UPLOAD_ALLOWED_MIME = new Set<string>([
   'video/mp4',
 ]);
 
+// iPhone exports and screen recordings are often QuickTime-brand files
+// (ftyp "qt  ") named .mp4, which file-type reports as video/quicktime. They
+// are the same ISO BMFF family with H.264/HEVC and AAC inside, the platforms
+// read them, and the normalizer rewrites them as a true mp4, so they are
+// taken in as mp4 (as the presigned-upload check in r2.uploader already does)
+export function asUploadType<T extends { mime: string; ext: string }>(
+  detected: T | undefined
+): { mime: string; ext: string } | undefined {
+  return detected?.mime === 'video/quicktime'
+    ? { mime: 'video/mp4', ext: 'mp4' }
+    : detected;
+}
+
 export function getMaxSize(mimeType: string): number {
   if (mimeType.startsWith('image/')) {
     return 10 * 1024 * 1024; // 10 MB
@@ -60,7 +73,7 @@ export async function uploadStreamToStorage(
   } catch (err) {
     throw new BadRequestException('Failed to read file', { cause: err });
   }
-  const detected = sniffed.fileType;
+  const detected = asUploadType(sniffed.fileType);
   if (!detected || !UPLOAD_ALLOWED_MIME.has(detected.mime)) {
     await sniffed.cancel();
     throw new BadRequestException('Unsupported file type.');
