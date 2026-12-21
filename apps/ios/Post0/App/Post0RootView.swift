@@ -925,7 +925,7 @@ private struct FirstPostConnectView: View {
                         ZStack {
                             SeagullMascot(pose: .flying, size: 165)
                             ForEach(Array([Provider.instagram, .tiktok, .youtube].enumerated()), id: \.element) { index, provider in
-                                ChannelIcon(asset: "Source" + provider.displayName, size: 32)
+                                ChannelIcon(asset: provider.badgeAssetName, size: 32)
                                     .padding(13).background(Post0Design.card, in: Circle())
                                     .shadow(color: .black.opacity(0.09), radius: 10, y: 4)
                                     .offset(x: CGFloat(index - 1) * 84, y: index == 1 ? 92 : 64)
@@ -1019,7 +1019,7 @@ private struct FirstPostConnectView: View {
 }
 
 private func providerIcon(_ provider: Provider) -> some View {
-    ChannelIcon(asset: "Source" + provider.displayName, size: 36)
+    ChannelIcon(asset: provider.badgeAssetName, size: 36)
         .accessibilityHidden(true)
 }
 
@@ -1266,7 +1266,7 @@ private struct FirstPostReviewView: View {
 
     private func channelHeader(_ account: ConnectedAccount) -> some View {
         HStack(spacing: 12) {
-            ChannelIcon(asset: "Source\(account.provider.displayName)", size: 32)
+            ChannelIcon(asset: account.provider.badgeAssetName, size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 Text(account.provider.displayName).font(.subheadline.weight(.semibold))
                 Text(composer.creators[account.id]?.nickname ?? account.displayName)
@@ -1477,7 +1477,7 @@ private struct PostResultView: View {
                 VStack(spacing: 0) {
                     ForEach(resultAccounts) { account in
                         HStack(spacing: 12) {
-                            ChannelIcon(asset: "Source\(account.provider.displayName)", size: 31)
+                            ChannelIcon(asset: account.provider.badgeAssetName, size: 31)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(account.provider.displayName).font(.body.weight(.semibold))
                                 Text(status(for: account)).font(.subheadline).foregroundStyle(Post0Design.muted)

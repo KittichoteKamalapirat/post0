@@ -20,7 +20,7 @@ Use San Francisco and semantic styles for body text, captions and controls. Use 
 
 Apply the primary style to a full-width label for the main standalone action. Place pinned actions in a safe-area inset or a separate layout row. Keep alternatives outlined or unfilled. Use native switch behavior with ink tint. A selected tab has an underline and the selected accessibility trait. Give icon-only buttons a spoken label and a 44 pt target.
 
-Use neutral ink for plus signs, photo and video pickers, progress steps, plan benefits, trial icons, prices and selection outlines. Use native destructive roles for destructive confirmations. Preserve provider colors and the rounded `SourceYouTube` mark with aspect fit. Avoid clipping it into a square. Keep the branded sign-in controls intact.
+Use neutral ink for plus signs, photo and video pickers, progress steps, plan benefits, trial icons, prices and selection outlines. Use native destructive roles for destructive confirmations. Preserve provider colors and the rounded `PlatformYouTube` mark with aspect fit. Avoid clipping it into a square. Keep the branded sign-in controls intact.
 
 ## Screen behavior
 
