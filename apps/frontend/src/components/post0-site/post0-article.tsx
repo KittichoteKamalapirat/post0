@@ -1,5 +1,10 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import {
+  post0PageArt,
+  type Post0Art,
+} from '@post0/frontend/components/post0-site/post0-art';
 import {
   Post0JsonLd,
   Post0SiteFooter,
@@ -130,6 +135,7 @@ export const Post0Article = ({
             )}
             <time dateTime={updatedOn}>{updatedOn}</time>
           </p>
+          <Post0Cover art={post0PageArt(path)} />
           <div className="mt-8 rounded-[8px] border border-[#e5dfd5] bg-white p-6 text-lg leading-8 shadow-sm">
             <p className="mb-2 text-sm font-semibold uppercase text-[#78716c]">
               Short answer
@@ -191,6 +197,30 @@ export const Post0Article = ({
     </main>
   );
 };
+
+// A page's photo, under its heading. Landscape photos are cropped to 16:9;
+// square ones (tool pages) stay square. Renders nothing for a page without one.
+export const Post0Cover = ({
+  art,
+  className = '',
+}: {
+  art?: Post0Art;
+  className?: string;
+}) =>
+  art ? (
+    <Image
+      src={art.src}
+      alt={art.alt}
+      width={art.width}
+      height={art.height}
+      sizes={art.square ? '384px' : '(min-width: 768px) 768px, 100vw'}
+      priority
+      className={`mt-8 w-full rounded-[14px] border border-[#e5dfd5] bg-[#f4f1ea] object-cover ${
+        art.square ? 'aspect-square max-w-sm' : 'aspect-[16/9]'
+      } ${className}`}
+      style={art.cropTop ? { objectPosition: 'top' } : undefined}
+    />
+  ) : null;
 
 // Small building blocks for article bodies, styled to match the site.
 export const H2 = ({ id, children }: { id?: string; children: ReactNode }) => (

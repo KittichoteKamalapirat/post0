@@ -15,6 +15,8 @@ import {
   post0OrganizationSchema,
   post0PageMetadata,
 } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Post0 FAQ: Social Platforms, Scheduling and Account Access',
@@ -37,6 +39,7 @@ export default function Post0FaqPage() {
           <p className="mt-6 text-lg leading-8 text-[#625f58]">
             {POST0_SITE.description}
           </p>
+          <Post0Cover art={post0PageArt('/faq')} />
 
           <div className="mt-10 divide-y divide-[#e5dfd5] border-y border-[#e5dfd5]">
             {POST0_FAQ.map((item) => (

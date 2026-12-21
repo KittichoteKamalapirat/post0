@@ -13,6 +13,8 @@ import {
   post0ComparisonLogo,
 } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Post0 Alternatives and Comparisons',
@@ -77,6 +79,7 @@ export default function Post0CompareIndex() {
             Side-by-side comparisons with real prices from each company’s own
             pricing page, including where the other tool is the better pick.
           </p>
+          <Post0Cover art={post0PageArt('/compare')} />
           <p className="mt-4 rounded-[8px] border border-[#e5dfd5] bg-white px-4 py-3 text-sm leading-6 text-[#625f58]">
             We make Post0, so read this with that in mind. We recommend it only
             for one thing: posting the same short video to your own TikTok,

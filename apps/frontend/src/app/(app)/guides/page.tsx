@@ -9,6 +9,8 @@ import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
+import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 // The blog list below changes as scheduled posts go live.
 export const dynamic = 'force-dynamic';
@@ -34,6 +36,7 @@ export default function Post0GuidesIndex() {
             How to get one short video onto TikTok, Instagram Reels and YouTube
             Shorts without redoing the work three times.
           </p>
+          <Post0Cover art={post0PageArt('/guides')} />
           <div className="mt-10 grid gap-4 md:grid-cols-2">
             {POST0_GUIDES.map((guide) => (
               <Post0LinkCard

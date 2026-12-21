@@ -6,6 +6,8 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Cross-Post Videos Between TikTok, Reels and Shorts',
@@ -27,6 +29,7 @@ export default function Post0CrossPostIndex() {
             How to get a video from one platform onto another without a
             watermark, and what changes on the way.
           </p>
+          <Post0Cover art={post0PageArt('/cross-post')} />
           <div className="mt-10 grid gap-4">
             {POST0_CROSS_POSTS.map((item) => (
               <Link

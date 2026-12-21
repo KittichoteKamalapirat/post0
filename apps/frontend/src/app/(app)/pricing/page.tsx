@@ -22,6 +22,8 @@ import {
   Post0PricingCards,
   Post0PricingLink,
 } from '@post0/frontend/components/billing/post0.pricing';
+import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
+import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 export const metadata: Metadata = post0PageMetadata({
   title: `Post0 Pricing: ${POST0_FREE.videosPerMonth} Free Videos a Month, Pro ${POST0_PRO_PLANS[0].price}/month`,
@@ -61,6 +63,7 @@ export default function Post0PricingPage() {
               ? ' Pro is billed through Apple in the Post0 iPhone app.'
               : ' Pro launches with the Post0 iPhone app, which is coming soon to the App Store.'}
           </p>
+          <Post0Cover art={post0PageArt('/pricing')} className="mx-auto max-w-3xl" />
 
           <div className="mx-auto mt-12 max-w-4xl text-left">
             <Post0PricingCards
