@@ -139,6 +139,12 @@ export default function TermsPage() {
             or otherwise harmful;
           </li>
           <li>
+            publish intimate or sexual images or videos of a person without
+            their consent, including AI-generated or altered imagery
+            (non-consensual intimate imagery, or NCII), or any sexual content
+            involving minors;
+          </li>
+          <li>
             send spam, automated promotional content, or any content that
             violates the terms of the connected third-party platforms;
           </li>
