@@ -8,12 +8,12 @@ extension TodaySnapshot.Platform {
         switch self {
         case .instagram: "PlatformInstagram"
         case .tiktok: "PlatformTikTok"
-        case .youtube: "SourceYouTube"
-        case .facebook: "SourceFacebook"
-        case .threads: "SourceThreads"
-        case .linkedin: "SourceLinkedIn"
-        case .x: "SourceX"
-        case .pinterest: "SourcePinterest"
+        case .youtube: "PlatformYouTube"
+        case .facebook: "PlatformFacebook"
+        case .threads: "PlatformThreads"
+        case .linkedin: "PlatformLinkedIn"
+        case .x: "PlatformX"
+        case .pinterest: "PlatformPinterest"
         case .other: nil
         }
     }

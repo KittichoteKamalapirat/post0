@@ -63,7 +63,6 @@ export const PlatformIcon: FC<{
       className={clsx(className, tileClassName)}
       style={{
         borderRadius: '22%',
-        backgroundColor: identifier === 'tiktok' ? '#000' : undefined,
       }}
       width={tile}
       height={tile}
