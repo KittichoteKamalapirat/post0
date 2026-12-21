@@ -59,7 +59,7 @@ private struct UnfoldArtwork: View {
         let diameter: CGFloat = 47
         return ZStack {
             route(from: origin, to: point, delay: delay, duration: 0.85)
-            ChannelIcon(asset: "Source" + provider.displayName, size: diameter * 0.54)
+            ChannelIcon(asset: provider.badgeAssetName, size: diameter * 0.54)
                 .frame(width: diameter, height: diameter)
                 .background(.white, in: Circle())
                 .overlay(Circle().strokeBorder(.black.opacity(0.055)))
@@ -125,7 +125,7 @@ private struct UnfoldArtwork: View {
             .shadow(color: .black.opacity(0.16), radius: 9, y: 6)
             .overlay(alignment: .bottom) {
                 if progress < 0.4 {
-                    Image(side == 0 ? "SourceTikTok" : side < 0 ? "SourceInstagram" : "SourceYouTube")
+                    Image(side == 0 ? "PlatformTikTok" : side < 0 ? "PlatformInstagram" : "PlatformYouTube")
                         .resizable().scaledToFit().frame(width: 23, height: 23)
                         .padding(8).background(.white, in: Circle())
                         .shadow(color: .black.opacity(0.1), radius: 5, y: 3)

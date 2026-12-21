@@ -38,10 +38,6 @@ enum Provider: String, CaseIterable, Hashable, Sendable, Codable {
     }
 
     var badgeAssetName: String {
-        switch self {
-        case .instagram: "PlatformInstagram"
-        case .tiktok: "PlatformTikTok"
-        case .youtube, .facebook, .threads, .linkedin, .x, .pinterest: "Source\(displayName)"
-        }
+        "Platform\(displayName)"
     }
 }

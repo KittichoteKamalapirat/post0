@@ -67,6 +67,6 @@ struct ChannelIcon: View {
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: asset == "SourceYouTube" ? 0 : size * 0.22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: asset == "PlatformYouTube" ? 0 : size * 0.22, style: .continuous))
     }
 }

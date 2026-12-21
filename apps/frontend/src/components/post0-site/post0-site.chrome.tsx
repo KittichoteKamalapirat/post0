@@ -42,7 +42,7 @@ export const Post0SiteHeader = async () => {
       <nav className="mx-auto flex max-w-6xl items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <Image
-            src="/post0/logo.svg"
+            src="/logo.svg"
             alt="Post0 logo"
             width={32}
             height={32}
@@ -272,7 +272,7 @@ export const Post0SiteFooter = async () => {
         <div className="max-w-xs">
           <Link href="/" className="flex items-center gap-2 text-[#151515]">
             <Image
-              src="/post0/logo.svg"
+              src="/logo.svg"
               alt="Post0 logo"
               width={28}
               height={28}

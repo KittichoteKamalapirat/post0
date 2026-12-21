@@ -807,9 +807,7 @@ private extension PublicationPlatform {
 
     var asset: String? {
         switch self {
-        case .supported(.instagram): "PlatformInstagram"
-        case .supported(.tiktok): "PlatformTikTok"
-        case .supported(let provider): "Source" + provider.displayName
+        case .supported(let provider): provider.badgeAssetName
         case .other: nil
         }
     }
