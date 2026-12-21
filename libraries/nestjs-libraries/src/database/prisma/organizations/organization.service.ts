@@ -102,6 +102,10 @@ export class OrganizationService {
     return this._organizationRepository.updateApiKey(orgId);
   }
 
+  getOwnerId(orgId: string) {
+    return this._organizationRepository.getOwnerId(orgId);
+  }
+
   getTeam(orgId: string) {
     return this._organizationRepository.getTeam(orgId);
   }

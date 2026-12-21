@@ -24,6 +24,7 @@ import {
 import { RefreshIntegrationService } from '@post0/nestjs-libraries/integrations/refresh.integration.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
 import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 
 @ApiTags('Integrations')
 @Controller('/integrations')
@@ -275,6 +276,18 @@ export class NoAuthIntegrationsController {
       .catch((err) => {
         console.log(err);
       });
+
+    if (!refresh && PostHogService.enabled()) {
+      this._organizationService
+        .getOwnerId(org.id)
+        .then((owner) =>
+          PostHogService.capture(owner, 'channel_connected', {
+            provider: integration,
+            organization_id: org.id,
+          })
+        )
+        .catch((err) => {});
+    }
 
     // Fetch pages if this is a two-step provider and not a refresh
     let pages: any[] = [];

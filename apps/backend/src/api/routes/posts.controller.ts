@@ -37,6 +37,7 @@ import {
   ResolveCommentDto,
 } from '@post0/nestjs-libraries/dtos/comments/add.comment.dto';
 import { RealIP } from 'nestjs-real-ip';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 
 @ApiTags('Posts')
 @Controller('/posts')
@@ -303,7 +304,22 @@ export class PostsController {
     }
 
     const body = await this._postsService.mapTypeToPost(rawBody, org.id);
-    return this._postsService.createPost(org.id, body, 'WEB', false, user.id);
+    const posts = await this._postsService.createPost(
+      org.id,
+      body,
+      'WEB',
+      false,
+      user.id
+    );
+    if (posts.length) {
+      PostHogService.capture(user.id, 'post_scheduled', {
+        provider_count: posts.length,
+        type: body.type,
+        source: 'web',
+        organization_id: org.id,
+      });
+    }
+    return posts;
   }
 
   @Post('/generator/draft')
