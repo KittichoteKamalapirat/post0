@@ -766,7 +766,7 @@ struct SettingsView: View {
                         if provider != providers.first { Divider().padding(.leading, 44) }
                         Button { managing = provider } label: {
                             HStack(spacing: 12) {
-                                ChannelIcon(asset: "Source\(provider.displayName)", size: 32)
+                                ChannelIcon(asset: provider.badgeAssetName, size: 32)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(provider.displayName).font(.body.weight(.medium))
