@@ -13,6 +13,14 @@ export class PostHogService {
     return !!process.env.POSTHOG_KEY;
   }
 
+  private static host() {
+    try {
+      return new URL(process.env.FRONTEND_URL || '').host;
+    } catch {
+      return undefined;
+    }
+  }
+
   static async capture(
     distinctId: string | undefined,
     event: string,
@@ -42,6 +50,9 @@ export class PostHogService {
             ...properties,
             $lib: 'post0-server',
             $geoip_disable: true,
+            // dev and production share one PostHog project, and the test
+            // account filter leaves dev.post0.ai out by its host
+            ...(PostHogService.host() ? { $host: PostHogService.host() } : {}),
           },
         }),
         signal: AbortSignal.timeout(10000),

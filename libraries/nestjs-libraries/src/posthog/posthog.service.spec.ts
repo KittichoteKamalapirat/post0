@@ -5,7 +5,11 @@ describe('PostHogService', () => {
   let fetchMock: jest.Mock;
 
   beforeEach(() => {
-    process.env = { ...env, POSTHOG_KEY: 'phc_test' };
+    process.env = {
+      ...env,
+      POSTHOG_KEY: 'phc_test',
+      FRONTEND_URL: 'https://dev.post0.ai',
+    };
     delete process.env.POSTHOG_HOST;
     fetchMock = jest.fn().mockResolvedValue({ ok: true });
     global.fetch = fetchMock;
@@ -33,6 +37,7 @@ describe('PostHogService', () => {
         provider: 'tiktok',
         $lib: 'post0-server',
         $geoip_disable: true,
+        $host: 'dev.post0.ai',
       },
     });
     expect(typeof body.timestamp).toBe('string');
