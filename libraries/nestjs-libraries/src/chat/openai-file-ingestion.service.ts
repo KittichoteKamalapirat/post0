@@ -10,6 +10,7 @@ import {
   mediaKeyFromUrl,
   newMediaKey,
 } from '@post0/nestjs-libraries/upload/media.key';
+import { asUploadType } from '@post0/nestjs-libraries/upload/custom.upload.validation';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { fileTypeFromBuffer } = require('file-type');
@@ -149,7 +150,9 @@ export class OpenAiFileIngestionService {
       prefixSize += chunk.length;
     }
 
-    const detected = await fileTypeFromBuffer(Buffer.concat(prefix));
+    const detected = asUploadType(
+      await fileTypeFromBuffer(Buffer.concat(prefix))
+    );
     if (
       !detected ||
       (kind === 'video'
