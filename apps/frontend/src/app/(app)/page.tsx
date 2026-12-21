@@ -12,7 +12,6 @@ import {
   post0PrimaryButton,
   post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
-import { post0Art } from '@post0/frontend/components/post0-site/post0-art';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { Post0AssistantLogos } from '@post0/frontend/components/post0-site/post0-mcp-setup';
 import {
@@ -152,18 +151,15 @@ const steps = [
   {
     title: 'Connect your accounts',
     detail: 'Choose a channel and sign in with its official login.',
-    art: post0Art('home/how-1-connect'),
   },
   {
     title: 'Pick your video',
     detail: 'Upload it once, write the caption and check each channel.',
-    art: post0Art('home/how-2-pick'),
   },
   {
     title: 'Post now or schedule',
     detail:
       'Publish right away or pick a time, then see the result per channel.',
-    art: post0Art('home/how-3-schedule'),
   },
 ];
 
@@ -563,16 +559,6 @@ export default async function Post0PublicHome() {
                 key={step.title}
                 className="rounded-[14px] border border-[#e5dfd5] bg-white p-6"
               >
-                {step.art && (
-                  <Image
-                    src={step.art.src}
-                    alt={step.art.alt}
-                    width={step.art.width}
-                    height={step.art.height}
-                    sizes="(min-width: 768px) 360px, 100vw"
-                    className="mb-6 aspect-[4/3] w-full rounded-[10px] bg-[#f4f1ea] object-cover"
-                  />
-                )}
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#151515] text-sm font-bold text-white">
                   {index + 1}
                 </span>

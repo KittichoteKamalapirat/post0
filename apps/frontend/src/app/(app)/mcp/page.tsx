@@ -22,8 +22,6 @@ import {
   post0OrganizationSchema,
   post0PageMetadata,
 } from '@post0/frontend/components/post0-site/post0-site.schema';
-import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
-import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Post0 MCP: Post from Claude, ChatGPT, Codex and Cursor',
@@ -74,7 +72,6 @@ export default function Post0McpPage() {
             channels. Add one URL, sign in with your Post0 account, and you are
             done. There is no API key or app to create.
           </p>
-          <Post0Cover art={post0PageArt('/mcp')} />
 
           <Post0McpUrlBox />
 

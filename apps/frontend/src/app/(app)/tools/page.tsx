@@ -6,8 +6,6 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
-import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
-import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Free Social Media Tools for TikTok, Instagram, YouTube and LinkedIn',
@@ -29,7 +27,6 @@ export default function Post0ToolsIndex() {
             Small tools for getting posts ready for TikTok, Instagram, YouTube
             and LinkedIn. No signup, and your files never leave your browser.
           </p>
-          <Post0Cover art={post0PageArt('/tools')} />
           <div className="mt-10 grid gap-4">
             {POST0_TOOLS.map((tool) => (
               <Link

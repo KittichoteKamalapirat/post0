@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import {
@@ -16,8 +15,6 @@ import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.compon
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
 import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
-import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
-import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,55 +57,39 @@ export default function Post0BlogIndex() {
             Reels and YouTube Shorts. New posts every Monday, Wednesday and
             Friday.
           </p>
-          <Post0Cover art={post0PageArt('/blog')} />
 
           {posts.length > 0 && (
             <div className="mt-10 grid gap-4">
-              {posts.map((post) => {
-                const art = post0PageArt(`/blog/${post.slug}`);
-                return (
-                  <Link
-                    key={post.slug}
-                    href={`/blog/${post.slug}`}
-                    className="flex flex-col gap-4 rounded-[8px] border border-[#e5dfd5] bg-white p-5 shadow-sm hover:border-[#151515] sm:flex-row sm:gap-5 sm:p-6"
-                  >
-                    {art && (
-                      <Image
-                        src={art.src}
-                        alt=""
-                        width={art.width}
-                        height={art.height}
-                        sizes="(min-width: 640px) 176px, 100vw"
-                        className="aspect-[16/9] w-full shrink-0 rounded-[6px] bg-[#f4f1ea] object-cover sm:aspect-[4/3] sm:w-44"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm text-[#78716c]">
-                          <time dateTime={post0BlogPublishedOn(post)}>
-                            {post0BlogPublishedLabel(post)}
-                          </time>
-                        </p>
-                        <div className="flex items-center gap-1.5">
-                          {post0BlogPlatforms(post).map((identifier) => (
-                            <PlatformIcon
-                              key={identifier}
-                              identifier={identifier}
-                              size={29}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                      <h2 className="mt-2 text-lg font-semibold leading-snug sm:text-xl">
-                        {post.title}
-                      </h2>
-                      <p className="mt-2 line-clamp-2 leading-7 text-[#625f58]">
-                        {post.answer}
-                      </p>
+              {posts.map((post) => (
+                <Link
+                  key={post.slug}
+                  href={`/blog/${post.slug}`}
+                  className="block rounded-[8px] border border-[#e5dfd5] bg-white p-5 shadow-sm hover:border-[#151515] sm:p-6"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm text-[#78716c]">
+                      <time dateTime={post0BlogPublishedOn(post)}>
+                        {post0BlogPublishedLabel(post)}
+                      </time>
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      {post0BlogPlatforms(post).map((identifier) => (
+                        <PlatformIcon
+                          key={identifier}
+                          identifier={identifier}
+                          size={29}
+                        />
+                      ))}
                     </div>
-                  </Link>
-                );
-              })}
+                  </div>
+                  <h2 className="mt-2 text-lg font-semibold leading-snug sm:text-xl">
+                    {post.title}
+                  </h2>
+                  <p className="mt-2 line-clamp-2 leading-7 text-[#625f58]">
+                    {post.answer}
+                  </p>
+                </Link>
+              ))}
             </div>
           )}
 

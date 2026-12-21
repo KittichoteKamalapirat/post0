@@ -408,3 +408,38 @@ export const post0PageArt = (path: string): Post0Art | undefined => {
   if (parts.length === 2) return post0Art(`${parts[0]}/${parts[1]}`);
   return undefined;
 };
+
+// Pages that show their photo on the page itself. Elsewhere a photo only
+// says "someone with a phone", so those pages keep it for share images.
+const POST0_COVER_PAGES = new Set([
+  '/pricing',
+  '/schedule/facebook',
+  '/schedule/pinterest',
+  ...[
+    'b-roll-shot-list-for-creators',
+    'batch-film-short-videos',
+    'customer-testimonial-video-checklist',
+    'founder-video-idea-capture',
+    'how-to-schedule-pinterest-pins',
+    'local-business-video-location-details',
+    'podcast-clips-for-social-media',
+    'podcast-guest-promotion-kit',
+    'product-demonstration-video-shot-list',
+    'product-size-comparison-video',
+    'seasonal-product-video-calendar',
+    'service-business-faq-videos',
+    'small-business-behind-the-scenes-video',
+    'social-media-for-coaches',
+    'social-media-for-consultants',
+    'social-media-for-designers',
+    'social-media-for-freelancers',
+    'social-media-for-handmade-business',
+    'social-media-for-owner-operated-business',
+    'social-media-for-photographers',
+    'social-media-for-tutors',
+    'ugc-portfolio-videos-without-clients',
+  ].map((slug) => `/blog/${slug}`),
+]);
+
+export const post0PageCover = (path: string) =>
+  POST0_COVER_PAGES.has(path) ? post0PageArt(path) : undefined;

@@ -6,8 +6,6 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
-import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
-import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Social Media Scheduler for Every Platform',
@@ -30,7 +28,6 @@ export default function Post0ScheduleIndex() {
             before you connect, and when the platform’s own scheduler is
             enough.
           </p>
-          <Post0Cover art={post0PageArt('/schedule')} />
           <div className="mt-10 grid gap-4">
             {POST0_PLATFORM_PAGES.map((item) => (
               <Link

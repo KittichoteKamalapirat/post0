@@ -23,7 +23,7 @@ import {
   Post0PricingLink,
 } from '@post0/frontend/components/billing/post0.pricing';
 import { Post0Cover } from '@post0/frontend/components/post0-site/post0-article';
-import { post0PageArt } from '@post0/frontend/components/post0-site/post0-art';
+import { post0PageCover } from '@post0/frontend/components/post0-site/post0-art';
 
 export const metadata: Metadata = post0PageMetadata({
   title: `Post0 Pricing: ${POST0_FREE.videosPerMonth} Free Videos a Month, Pro ${POST0_PRO_PLANS[0].price}/month`,
@@ -56,14 +56,17 @@ export default function Post0PricingPage() {
             Post0 pricing
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[#625f58]">
-            Post {POST0_FREE.videosPerMonth} videos a month for free, on as many channels as
-            you like. Post0 Pro is {POST0_PRO_PLANS[0].price} a month or{' '}
-            {POST0_PRO_PLANS[1].price} a year and removes the limit.
+            Post {POST0_FREE.videosPerMonth} videos a month for free, on as many
+            channels as you like. Post0 Pro is {POST0_PRO_PLANS[0].price} a
+            month or {POST0_PRO_PLANS[1].price} a year and removes the limit.
             {appLive
               ? ' Pro is billed through Apple in the Post0 iPhone app.'
               : ' Pro launches with the Post0 iPhone app, which is coming soon to the App Store.'}
           </p>
-          <Post0Cover art={post0PageArt('/pricing')} className="mx-auto max-w-3xl" />
+          <Post0Cover
+            art={post0PageCover('/pricing')}
+            className="mx-auto max-w-3xl"
+          />
 
           <div className="mx-auto mt-12 max-w-4xl text-left">
             <Post0PricingCards
