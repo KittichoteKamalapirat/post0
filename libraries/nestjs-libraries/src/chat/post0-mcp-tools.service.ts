@@ -32,6 +32,7 @@ import { AllProvidersSettings } from '@post0/nestjs-libraries/dtos/posts/provide
 import { PinterestProvider } from '@post0/nestjs-libraries/integrations/social/pinterest.provider';
 import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 import { GetPostsDto } from '@post0/nestjs-libraries/dtos/posts/get.posts.dto';
+import { HOME_WIDGET_URI } from '@post0/nestjs-libraries/chat/ui/home.widget';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 
@@ -85,6 +86,16 @@ const publicPinterestMediaParameterSchema = z
     file_name: z.string().optional(),
   })
   .strict();
+
+const homePostSchema = z.object({
+  id: z.string(),
+  channel: z.object({ id: z.string(), name: z.string(), platform: z.string() }),
+  publishDate: z.string(),
+  state: z.string(),
+  url: z.string().optional(),
+  isTrialReel: z.boolean(),
+  text: z.string(),
+});
 
 /**
  * chatgpt: the ChatGPT plugin surface. Its tools and schemas are what OpenAI
@@ -363,6 +374,71 @@ export class Post0McpToolsService {
           };
         },
       }),
+      openPost0Home: createTool({
+        id: 'openPost0Home',
+        description:
+          'Open the Post0 home: the connected channels, the posts coming up in the next 30 days and the posts of the last 7 days. ChatGPT also opens it from its sidebar. Use it when the user wants to see their Post0 calendar or what is scheduled.',
+        mcp: {
+          annotations: {
+            title: 'Post0',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: {
+            ui: { resourceUri: HOME_WIDGET_URI },
+            // the ChatGPT sidebar shortcut, opened fullscreen with {} as input
+            'openai/ui': { entrypoints: [{ type: 'global' }] },
+            securitySchemes: [{ type: 'oauth2', scopes: ['mcp:read'] }],
+          },
+        },
+        inputSchema: z.object({}),
+        outputSchema: z.object({
+          account: z.object({ name: z.string().optional() }),
+          appUrl: z.string().optional(),
+          // display name of each platform id, for the labels
+          platforms: z.record(z.string()),
+          channels: z.array(
+            z.object({
+              id: z.string(),
+              name: z.string(),
+              platform: z.string(),
+              disabled: z.boolean(),
+            })
+          ),
+          upcoming: z.array(homePostSchema),
+          recent: z.array(homePostSchema),
+        }),
+        execute: async (input, context) => {
+          const organization = authenticatedOrganization(input, context);
+          const now = dayjs.utc();
+          const [channels, upcoming, recent] = await Promise.all([
+            this.channels(organization.id),
+            this.postsBetween(organization.id, now, now.add(30, 'day')),
+            this.postsBetween(organization.id, now.subtract(7, 'day'), now),
+          ]);
+          return {
+            account: organization.name?.trim()
+              ? { name: organization.name.trim() }
+              : {},
+            ...(process.env.FRONTEND_URL
+              ? { appUrl: process.env.FRONTEND_URL }
+              : {}),
+            platforms: Object.fromEntries(
+              socialIntegrationList
+                .filter((provider) =>
+                  isMcpConnectablePlatform(provider.identifier)
+                )
+                .map((provider) => [provider.identifier, provider.name])
+            ),
+            channels,
+            // soonest first, the way a calendar reads
+            upcoming: upcoming.reverse(),
+            recent,
+          };
+        },
+      }),
       listPost0Channels: createTool({
         id: 'listPost0Channels',
         description:
@@ -390,24 +466,9 @@ export class Post0McpToolsService {
             })
           ),
         }),
-        execute: async (input, context) => {
-          const org = organizationId(input, context);
-          const channels = await this.integrationService.getIntegrationsList(
-            org
-          );
-          return {
-            channels: channels
-              .filter((channel) =>
-                isMcpConnectablePlatform(channel.providerIdentifier)
-              )
-              .map((channel) => ({
-                id: channel.id,
-                name: channel.name,
-                platform: channel.providerIdentifier,
-                disabled: channel.disabled,
-              })),
-          };
-        },
+        execute: async (input, context) => ({
+          channels: await this.channels(organizationId(input, context)),
+        }),
       }),
       inspectPost0Channel: createTool({
         id: 'inspectPost0Channel',
@@ -948,6 +1009,58 @@ export class Post0McpToolsService {
     };
   }
 
+  // Connected channels on platforms the MCP tools can reach
+  private async channels(org: string) {
+    const channels = await this.integrationService.getIntegrationsList(org);
+    return channels
+      .filter((channel) => isMcpConnectablePlatform(channel.providerIdentifier))
+      .map((channel) => ({
+        id: channel.id,
+        name: channel.name,
+        platform: channel.providerIdentifier,
+        disabled: channel.disabled,
+      }));
+  }
+
+  // The organization's posts dated in [startDate, endDate], newest first,
+  // on platforms the MCP tools can reach
+  private async postsBetween(
+    org: string,
+    startDate: dayjs.Dayjs,
+    endDate: dayjs.Dayjs,
+    channelId?: string
+  ) {
+    const posts = await this.postsService.getPosts(org, {
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+    } as GetPostsDto);
+    return (posts as any[])
+      .filter(
+        (post) =>
+          // repeating posts come back whatever their date
+          !dayjs.utc(post.publishDate).isBefore(startDate) &&
+          !dayjs.utc(post.publishDate).isAfter(endDate) &&
+          isMcpConnectablePlatform(post.integration.providerIdentifier) &&
+          (!channelId || post.integration.id === channelId)
+      )
+      .sort(
+        (a, b) => dayjs(b.publishDate).valueOf() - dayjs(a.publishDate).valueOf()
+      )
+      .map((post) => ({
+        id: post.id,
+        channel: {
+          id: post.integration.id,
+          name: post.integration.name,
+          platform: post.integration.providerIdentifier,
+        },
+        publishDate: dayjs(post.publishDate).toISOString(),
+        state: post.state as string,
+        ...(post.releaseURL ? { url: post.releaseURL as string } : {}),
+        isTrialReel: isTrialReel(post.settings),
+        text: plainText(post.content),
+      }));
+  }
+
   private publicOnlyTools() {
     return {
       listPost0Posts: createTool({
@@ -1013,40 +1126,13 @@ export class Post0McpToolsService {
             throw new BadRequestException(
               'The date range can be at most 92 days.'
             );
-          const posts = await this.postsService.getPosts(org, {
-            startDate: startDate.toISOString(),
-            endDate: endDate.toISOString(),
-          } as GetPostsDto);
           return {
-            posts: (posts as any[])
-              .filter(
-                (post) =>
-                  // repeating posts come back whatever their date
-                  !dayjs.utc(post.publishDate).isBefore(startDate) &&
-                  !dayjs.utc(post.publishDate).isAfter(endDate) &&
-                  isMcpConnectablePlatform(
-                    post.integration.providerIdentifier
-                  ) &&
-                  (!input.channelId || post.integration.id === input.channelId)
-              )
-              .sort(
-                (a, b) =>
-                  dayjs(b.publishDate).valueOf() -
-                  dayjs(a.publishDate).valueOf()
-              )
-              .map((post) => ({
-                id: post.id,
-                channel: {
-                  id: post.integration.id,
-                  name: post.integration.name,
-                  platform: post.integration.providerIdentifier,
-                },
-                publishDate: dayjs(post.publishDate).toISOString(),
-                state: post.state,
-                ...(post.releaseURL ? { url: post.releaseURL } : {}),
-                isTrialReel: isTrialReel(post.settings),
-                text: plainText(post.content),
-              })),
+            posts: await this.postsBetween(
+              org,
+              startDate,
+              endDate,
+              input.channelId
+            ),
           };
         },
       }),

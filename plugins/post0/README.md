@@ -23,6 +23,11 @@ Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest.
 Use `listPost0Channels` to see which channels the account has connected and
 check the disabled flag before posting.
 
+`openPost0Home` opens the Post0 home (connected channels, the next 30 days
+and the last 7 days) as an MCP App at `ui://post0/home`. Its
+`openai/ui` global entrypoint adds Post0 to the ChatGPT sidebar, which opens
+it fullscreen with `{}` as the input.
+
 Clients on the public MCP URL also get `listPost0Inspiration`,
 `savePost0Inspiration` and `updatePost0Inspiration` for saved video links. The
 ChatGPT app keeps its reviewed tool set, so it does not have them.

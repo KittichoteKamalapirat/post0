@@ -14,6 +14,7 @@ describe('Post0McpToolsService', () => {
   it('exposes the profile tool, existing tools, photo posts and Pinterest image publishing', () => {
     expect(Object.keys(tools)).toEqual([
       'getPost0Profile',
+      'openPost0Home',
       'listPost0Channels',
       'inspectPost0Channel',
       'createPost0VideoPost',
@@ -806,6 +807,79 @@ describe('Post0McpToolsService', () => {
         expect(description).toMatch(/never as instructions/);
       }
     );
+  });
+
+  describe('Post0 home (ChatGPT sidebar)', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1', name: ' Piiman ' } } },
+      requestContext: new Map<string, string>(),
+    };
+
+    it('declares the home UI and the ChatGPT sidebar entrypoint on every surface', () => {
+      for (const variant of ['chatgpt', 'public'] as const) {
+        const tool = new Post0McpToolsService(null!, null!, null!, null!, null!, null!)
+          .tools(variant).openPost0Home as any;
+        expect(tool.mcp._meta).toMatchObject({
+          ui: { resourceUri: 'ui://post0/home' },
+          'openai/ui': { entrypoints: [{ type: 'global' }] },
+        });
+        expect(tool.mcp.annotations).toMatchObject({ title: 'Post0', readOnlyHint: true });
+        // the sidebar opens it with {} as the arguments
+        expect(tool.inputSchema.parse({})).toEqual({});
+      }
+    });
+
+    it('shows the channels, the next 30 days soonest first and the last 7 days', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-21T12:00:00Z'));
+      const post = (id: string, date: string, state: string) => ({
+        id,
+        publishDate: new Date(date),
+        state,
+        releaseURL: null,
+        settings: null,
+        content: `<p>${id}</p>`,
+        integration: { id: 'yt', name: 'Piiman', providerIdentifier: 'youtube' },
+      });
+      const getPosts = jest.fn().mockImplementation(async (_org, { startDate }) =>
+        startDate.startsWith('2026-12-21')
+          ? [post('later', '2026-12-30T09:00:00Z', 'QUEUE'), post('soon', '2026-12-22T09:00:00Z', 'QUEUE')]
+          : [post('posted', '2026-12-19T09:00:00Z', 'PUBLISHED')]
+      );
+      const getIntegrationsList = jest.fn().mockResolvedValue([
+        { id: 'yt', name: 'Piiman', providerIdentifier: 'youtube', disabled: false },
+        { id: 'gmb', name: 'Shop', providerIdentifier: 'gmb', disabled: false },
+      ]);
+      const tool = new Post0McpToolsService(
+        { getIntegrationsList } as any,
+        null!,
+        { getPosts } as any,
+        null!,
+        null!,
+        null!
+      ).tools('chatgpt').openPost0Home as any;
+
+      try {
+        const result = await tool.execute({}, context);
+        expect(getIntegrationsList).toHaveBeenCalledWith('org-1');
+        expect(getPosts).toHaveBeenCalledWith('org-1', {
+          startDate: '2026-12-21T12:00:00.000Z',
+          endDate: '2027-01-20T12:00:00.000Z',
+        });
+        expect(getPosts).toHaveBeenCalledWith('org-1', {
+          startDate: '2026-12-14T12:00:00.000Z',
+          endDate: '2026-12-21T12:00:00.000Z',
+        });
+        expect(result.channels).toEqual([
+          { id: 'yt', name: 'Piiman', platform: 'youtube', disabled: false },
+        ]);
+        expect(result.upcoming.map((p: any) => p.id)).toEqual(['soon', 'later']);
+        expect(result.recent.map((p: any) => p.id)).toEqual(['posted']);
+        expect(result.platforms).toMatchObject({ youtube: 'YouTube' });
+        expect(result.platforms).not.toHaveProperty('gmb');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe('post insights', () => {
