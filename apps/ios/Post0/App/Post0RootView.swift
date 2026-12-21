@@ -185,6 +185,9 @@ struct Post0RootView: View {
                 offerAfterSignIn = false
             }
         }
+        .task(id: analyticsScreen) {
+            if let analyticsScreen { Post0Analytics.screen(analyticsScreen) }
+        }
         .onOpenURL { url in
             Task { await model.handleOpenURL(url) }
         }
@@ -246,6 +249,37 @@ struct Post0RootView: View {
             Button("OK", role: .cancel) { model.errorMessage = nil }
         } message: {
             Text(model.errorMessage ?? "Something went wrong.")
+        }
+    }
+
+    // The screen named in analytics: the sheet on top, else the flow underneath.
+    // The posts workspace names its own tabs.
+    private var analyticsScreen: String? {
+        if showsPro { return "Paywall" }
+        if showsSettings { return "Settings" }
+        if model.showsEmailSignIn { return "Email sign-in" }
+        switch model.session.state {
+        case .restoring: return nil
+        case .signedOut, .expired: return preAuthStage == .welcome ? "Welcome" : "Sign in"
+        case .guest where preAuthStage == .signIn: return "Sign in"
+        case .guest, .authenticated:
+            if model.session.state == .authenticated && !shouldShowFirstPost {
+                switch authenticatedPath.last {
+                case .composer: return "Composer"
+                case .schedule: return "Schedule"
+                case .review: return "Review"
+                case .result: return "Post result"
+                case nil: return nil
+                }
+            }
+            switch firstPostStage {
+            case .welcome: return "Onboarding welcome"
+            case .connect: return "Onboarding connect"
+            case .compose: return "Onboarding compose"
+            case .schedule: return "Onboarding schedule"
+            case .review: return "Onboarding review"
+            case .result: return "Onboarding result"
+            }
         }
     }
 
