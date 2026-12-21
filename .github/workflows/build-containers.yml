@@ -132,5 +132,43 @@ jobs:
             echo "::error::RAILWAY_TOKEN deploys Railway environment '${TOKEN_ENVIRONMENT:-unknown}', expected '$TARGET_ENVIRONMENT'. Set it in the '$TARGET_ENVIRONMENT' GitHub environment."
             exit 1
           fi
-          npm i -g @railway/cli
-          railway redeploy --service "$RAILWAY_SERVICE" --yes
+          # `railway redeploy` reruns the service's latest deployment. After a
+          # direct `railway up` upload that is the uploaded snapshot, not the
+          # image this job just pushed, so deploy from the service source (the
+          # GHCR tag) instead; Railway pulls the tag's newest digest.
+          gql() {
+            curl -sS https://backboard.railway.com/graphql/v2 \
+              -H "Project-Access-Token: $RAILWAY_TOKEN" -H 'Content-Type: application/json' \
+              -d "$1"
+          }
+          TOKEN_SCOPE=$(gql '{"query":"{ projectToken { projectId environmentId } }"}')
+          PROJECT_ID=$(jq -r '.data.projectToken.projectId // empty' <<< "$TOKEN_SCOPE")
+          ENVIRONMENT_ID=$(jq -r '.data.projectToken.environmentId // empty' <<< "$TOKEN_SCOPE")
+          SERVICE_ID=$(gql "$(jq -nc --arg id "$PROJECT_ID" \
+              '{query: "query($id: String!) { project(id: $id) { services { edges { node { id name } } } } }", variables: {id: $id}}')" \
+            | jq -r --arg name "$RAILWAY_SERVICE" '.data.project.services.edges[].node | select(.name == $name) | .id')
+          if [[ -z "$PROJECT_ID" || -z "$ENVIRONMENT_ID" || -z "$SERVICE_ID" ]]; then
+            echo "::error::Could not find Railway service '$RAILWAY_SERVICE' for this token."
+            exit 1
+          fi
+          DEPLOYMENT_ID=$(gql "$(jq -nc --arg s "$SERVICE_ID" --arg e "$ENVIRONMENT_ID" \
+              '{query: "mutation($s: String!, $e: String!) { serviceInstanceDeployV2(serviceId: $s, environmentId: $e) }", variables: {s: $s, e: $e}}')" \
+            | jq -r '.data.serviceInstanceDeployV2 // empty')
+          if [[ -z "$DEPLOYMENT_ID" ]]; then
+            echo "::error::Railway did not start a deployment of the service source."
+            exit 1
+          fi
+          echo "Railway deployment $DEPLOYMENT_ID started from ${{ env.IMAGE_NAME }}"
+          # Wait for the release so a failed boot fails this job.
+          for _ in $(seq 1 60); do
+            STATUS=$(gql "$(jq -nc --arg id "$DEPLOYMENT_ID" \
+                '{query: "query($id: String!) { deployment(id: $id) { status } }", variables: {id: $id}}')" \
+              | jq -r '.data.deployment.status // empty')
+            case "$STATUS" in
+              SUCCESS) echo "Railway deployment $DEPLOYMENT_ID is live."; exit 0 ;;
+              FAILED|CRASHED|REMOVED) echo "::error::Railway deployment $DEPLOYMENT_ID ended $STATUS."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Railway deployment $DEPLOYMENT_ID still ${STATUS:-unknown} after 15 minutes."
+          exit 1
