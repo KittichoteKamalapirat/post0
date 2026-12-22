@@ -40,11 +40,13 @@ test('OAuth scopes are limited to each publishing destination', () => {
     'pages_show_list',
     'pages_manage_posts',
     'pages_read_engagement',
+    'read_insights',
   ]);
   assert.deepEqual(new ThreadsProvider().scopes, [
     'threads_basic',
     'threads_content_publish',
     'threads_manage_replies',
+    'threads_manage_insights',
   ]);
   assert.deepEqual(new LinkedinProvider().scopes, [
     'openid',
@@ -115,6 +117,7 @@ test('authorization URLs use the production callbacks and current Graph version'
           'threads_basic',
           'threads_content_publish',
           'threads_manage_replies',
+          'threads_manage_insights',
         ]);
       }
       if (callback === 'linkedin' || callback === 'linkedin-page') {
