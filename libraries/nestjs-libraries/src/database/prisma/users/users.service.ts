@@ -7,6 +7,10 @@ import { TimezoneDto } from '@post0/nestjs-libraries/dtos/users/timezone.dto';
 import { OrganizationRepository } from '@post0/nestjs-libraries/database/prisma/organizations/organization.repository';
 import { IntegrationRepository } from '@post0/nestjs-libraries/database/prisma/integrations/integration.repository';
 import { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
+import {
+  emailParagraph,
+  escapeHtml,
+} from '@post0/nestjs-libraries/emails/email.templates';
 
 @Injectable()
 export class UsersService {
@@ -65,11 +69,15 @@ export class UsersService {
             .sendEmail(
               account.email,
               'Your Post0 login was changed',
-              `An administrator changed the login for your Post0 account. ` +
-                `You can now sign in using ${account.email}. ` +
-                `Your subscription and plan were not changed by this switch — ` +
-                `if you intended to cancel a subscription, please do that ` +
-                `separately from your billing settings.`
+              emailParagraph(
+                `An administrator changed the login for your Post0 account. ` +
+                  `You can now sign in using ${escapeHtml(account.email)}.`
+              ) +
+                emailParagraph(
+                  `Your subscription and plan were not changed by this switch. ` +
+                    `If you meant to cancel a subscription, do that ` +
+                    `separately from your billing settings.`
+                )
             )
             .catch((err) =>
               this._logger.error(`Failed to notify ${account.email}`, err)
