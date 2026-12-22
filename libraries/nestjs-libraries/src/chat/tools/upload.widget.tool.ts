@@ -18,7 +18,8 @@ export class UploadWidgetTool implements AgentToolInterface {
       description: `Show the user an upload box for images or videos from their own device; the files go to the media library.
 Call this whenever the user attaches an image or video in the chat or wants to post a file from their device: chat attachments cannot be passed to other tools, so ask the user to drop the same file into the upload box. When the media is already on a public HTTPS link, use that link instead.
 The box is only displayed by apps that support MCP Apps (interactive UI); in any other app nothing appears, and local files go through the public API (POST /public/v1/upload with an API key).
-Returns a sessionId: the files the user uploads are reported in the conversation with their path, and can also be read with uploadWidgetStatusTool.`,
+In the same reply, ask the user where and when to post, unless they already said: the box does not send a message when the upload ends, it only adds the uploaded files to your context, so the conversation continues with the user's next message.
+Returns a sessionId. On the user's next message, use the paths of the uploaded files from your context, or read them with uploadWidgetStatusTool if they are not there.`,
       mcp: {
         annotations: {
           title: 'Upload Media From Device',

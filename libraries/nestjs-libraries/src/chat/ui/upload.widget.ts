@@ -50,6 +50,8 @@ export const uploadWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
   .note { font-size: 11px; color: var(--bad); }
   .note:empty { display: none; }
   .tile.ok .note { color: var(--muted); }
+  #done { margin-top: 12px; font-weight: 600; }
+  #done:empty { display: none; }
   #error { color: var(--bad); margin-top: 12px; }
   #error:empty { display: none; }
 </style>
@@ -65,6 +67,7 @@ export const uploadWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
     <input id="file" type="file" accept="image/*,video/mp4" multiple />
   </label>
   <div id="files"></div>
+  <div id="done"></div>
   <div id="error"></div>
 <script>
 (function () {
@@ -90,6 +93,7 @@ export const uploadWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
   var drop = document.getElementById('drop');
   var list = document.getElementById('files');
   var error = document.getElementById('error');
+  var done = document.getElementById('done');
   function fail(message) { error.textContent = message; resize(); }
 
   function start(result) {
@@ -239,27 +243,21 @@ export const uploadWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
     };
   }
 
-  // Always the full list of this widget, not only the last batch: the model acts
-  // on the latest message, so a later upload must not drop the earlier ones
+  // Always the full list of this widget, not only the last batch: the model reads
+  // the latest context, so a later upload must not drop the earlier ones.
+  // Only silent context, never ui/message: Claude asks the user before an app
+  // sends a message in their name ("Post0 wants to send Claude a message"), and
+  // that message showed raw ids and links. The user's next message carries on
   function report() {
     var summary = uploaded.map(function (p) { return p.name + ' (id: ' + p.id + ', path: ' + p.path + ')'; }).join(', ');
-    // Silent context first, so the model has the ids even if the host defers the message.
-    // A host that never answers it must not hold the message back
-    return Promise.race([
-      request('ui/update-model-context', {
-        structuredContent: { sessionId: sessionId, media: uploaded },
-        content: [{ type: 'text', text: 'Media uploaded with the upload widget: ' + summary }],
-      }),
-      wait(5000),
-    ])
-      .catch(function () {})
-      .then(function () {
-        return request('ui/message', {
-          role: 'user',
-          content: [{ type: 'text', text: 'Schedule ' + summary + ' to:' }],
-        });
-      })
-      .catch(function () {});
+    done.textContent = uploaded.length === 1
+      ? 'Uploaded. Now say where and when to post it.'
+      : uploaded.length + ' files uploaded. Now say where and when to post them.';
+    resize();
+    return request('ui/update-model-context', {
+      structuredContent: { sessionId: sessionId, media: uploaded },
+      content: [{ type: 'text', text: 'Media uploaded with the upload widget: ' + summary }],
+    }).catch(function () {});
   }
 
   function handle(files) {
@@ -267,7 +265,7 @@ export const uploadWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
     busy = true;
     drop.className = 'disabled';
     fail('');
-    var done = [];
+    var added = 0;
     var adjust = document.getElementById('adjust').checked;
     getTicket()
       .then(function (ticket) {
@@ -284,7 +282,7 @@ export const uploadWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
                 // the upload only accepts formats the platforms take as-is, so a failed adjustment keeps a usable original
                 var item = { id: media.id, path: media.path, name: media.originalName || file.name };
                 uploaded.push(item);
-                done.push(item);
+                added++;
                 set('ok', 'Uploaded', media.path, media.status === 'failed' ? 'Adjustment failed, original kept' : '');
               })
               .catch(function (err) { set('bad', err.message || 'Upload failed'); });
@@ -295,7 +293,7 @@ export const uploadWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
       .then(function () {
         busy = false;
         drop.className = '';
-        if (done.length) report();
+        if (added) report();
       });
   }
 
