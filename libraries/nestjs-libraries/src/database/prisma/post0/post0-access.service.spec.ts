@@ -198,6 +198,16 @@ describe('Post0AccessService', () => {
       expect(await service.withinFreeQuota('org-1', [new Date('2026-12-10T12:00:00Z')])).toBe(true);
     });
 
+    it('falls back to the base quota when the bonus cannot be read', async () => {
+      const service = new Post0AccessService(
+        {} as any,
+        subscriptions as any,
+        { stats: jest.fn(async () => { throw new Error('db down'); }) } as any
+      );
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      expect(await service.freeVideosFor('org-1')).toBe(5);
+    });
+
     it('ignores malformed codes without touching the database', async () => {
       const referrals = { attach: jest.fn() };
       const service = new Post0AccessService({} as any, subscriptions as any, referrals as any);

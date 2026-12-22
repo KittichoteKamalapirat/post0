@@ -77,3 +77,18 @@ export const AttributionComponent: FC = () => {
 export const useAttribution = () => {
   return useCallback(() => getAttribution(), []);
 };
+
+// An invite counts for one sign-up only: forget it once the account exists,
+// so a later sign-up in this browser isn't credited to the same inviter.
+export const forgetReferral = () => {
+  const attribution = getAttribution();
+  if (!(REFERRAL_PARAM in attribution)) {
+    return;
+  }
+  delete attribution[REFERRAL_PARAM];
+  try {
+    localStorage.setItem('attribution', JSON.stringify(attribution));
+  } catch (err) {
+    // storage is blocked, nothing was kept
+  }
+};

@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 
-// A workspace counts as active once it has published a post, so an empty
+// An invited workspace qualifies once it has published a post, so an empty
 // sign-up earns nobody anything.
 const published: Prisma.OrganizationWhereInput = {
   post: { some: { state: 'PUBLISHED', deletedAt: null } },
@@ -50,16 +50,27 @@ export class Post0ReferralRepository {
     return count ? inviter.id : null;
   }
 
+  // Marks invited workspaces that have published a post as qualified, then
+  // counts them. Qualified stays set, so the bonus never shrinks afterwards.
   async stats(organizationId: string) {
+    await this.prisma.organization.updateMany({
+      where: {
+        referralQualifiedAt: null,
+        referredById: { not: null },
+        OR: [{ referredById: organizationId }, { id: organizationId }],
+        ...published,
+      },
+      data: { referralQualifiedAt: new Date() },
+    });
     const [joined, posted, self] = await Promise.all([
       this.prisma.organization.count({
         where: { referredById: organizationId, deletedAt: null },
       }),
       this.prisma.organization.count({
-        where: { referredById: organizationId, deletedAt: null, ...published },
+        where: { referredById: organizationId, referralQualifiedAt: { not: null } },
       }),
       this.prisma.organization.count({
-        where: { id: organizationId, referredById: { not: null }, ...published },
+        where: { id: organizationId, referralQualifiedAt: { not: null } },
       }),
     ]);
     return { joined, posted, invitedAndPosted: self > 0 };

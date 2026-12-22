@@ -61,6 +61,9 @@ model Organization {
   referralCode        String?              @unique
   // Workspace whose invite link this one signed up with
   referredById        String?
+  // When this invited workspace first had a published post. Set once, so
+  // deleting that post later doesn't take back either side's bonus.
+  referralQualifiedAt DateTime?
   referredBy          Organization?        @relation("referrals", fields: [referredById], references: [id])
   referrals           Organization[]       @relation("referrals")
 

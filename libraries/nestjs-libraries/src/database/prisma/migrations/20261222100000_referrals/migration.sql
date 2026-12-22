@@ -1,5 +1,6 @@
 -- AlterTable
 ALTER TABLE "Organization" ADD COLUMN     "referralCode" TEXT,
+ADD COLUMN     "referralQualifiedAt" TIMESTAMP(3),
 ADD COLUMN     "referredById" TEXT;
 
 -- CreateIndex

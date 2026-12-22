@@ -50,8 +50,15 @@ export class Post0AccessService {
   }
 
   // The monthly free videos of this workspace: the base plus invite bonus.
+  // A failed bonus lookup falls back to the base, so it can't block a save
+  // or a publish the base quota allows.
   async freeVideosFor(organizationId: string) {
-    return this.freeVideosPerMonth() + (await this.referral(organizationId)).bonus;
+    try {
+      return this.freeVideosPerMonth() + (await this.referral(organizationId)).bonus;
+    } catch (error) {
+      console.error(`Could not load the invite bonus of ${organizationId}:`, error);
+      return this.freeVideosPerMonth();
+    }
   }
 
   async referral(organizationId: string) {
