@@ -1,4 +1,6 @@
 import { Post0McpToolsService } from './post0-mcp-tools.service';
+import { runWithContext } from './async.storage';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 
 describe('Post0McpToolsService', () => {
   const tools = new Post0McpToolsService(
@@ -986,6 +988,78 @@ describe('Post0McpToolsService', () => {
       expect((await missing.execute({ postId: 'post-1' }, context)).note).toMatch(
         /no longer on the platform/
       );
+    });
+  });
+
+  describe('analytics', () => {
+    const env = process.env;
+    let capture: jest.SpyInstance;
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    const setup = (variant: 'chatgpt' | 'public') => {
+      const getOwnerId = jest.fn().mockResolvedValue('owner-1');
+      const tools = new Post0McpToolsService(
+        null!,
+        null!,
+        null!,
+        null!,
+        null!,
+        { getOwnerId } as any
+      ).tools(variant);
+      return { tools, getOwnerId };
+    };
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1', name: 'Workspace' } } },
+      requestContext: new Map<string, string>(),
+    };
+
+    beforeEach(() => {
+      process.env = { ...env, POSTHOG_KEY: 'phc_test' };
+      capture = jest
+        .spyOn(PostHogService, 'capture')
+        .mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      process.env = env;
+      capture.mockRestore();
+    });
+
+    it('counts a tool call on the workspace owner with the calling assistant', async () => {
+      const { tools, getOwnerId } = setup('public');
+
+      const result = await runWithContext(
+        { requestId: 't', auth: { id: 'org-1' }, client: 'claude' },
+        () => (tools.getPost0Profile as any).execute({}, context)
+      );
+      await settle();
+
+      expect(result).toMatchObject({ id: 'org-1' });
+      expect(getOwnerId).toHaveBeenCalledWith('org-1');
+      expect(capture).toHaveBeenCalledWith('owner-1', 'mcp_tool_called', {
+        tool: 'getPost0Profile',
+        client: 'claude',
+        organization_id: 'org-1',
+      });
+    });
+
+    it('labels every call on the ChatGPT app as chatgpt', async () => {
+      const { tools } = setup('chatgpt');
+      await runWithContext(
+        { requestId: 't', auth: { id: 'org-1' }, client: 'other' },
+        () => (tools.getPost0Profile as any).execute({}, context)
+      );
+      await settle();
+      expect(capture.mock.calls[0][2]).toMatchObject({ client: 'chatgpt' });
+    });
+
+    it('sends nothing while PostHog is off', async () => {
+      delete process.env.POSTHOG_KEY;
+      const { tools, getOwnerId } = setup('public');
+      await runWithContext({ requestId: 't', auth: { id: 'org-1' } }, () =>
+        (tools.getPost0Profile as any).execute({}, context)
+      );
+      await settle();
+      expect(getOwnerId).not.toHaveBeenCalled();
     });
   });
 });

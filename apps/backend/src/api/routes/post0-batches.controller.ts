@@ -4,6 +4,7 @@ import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request
 import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
 import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 // Native omits the provider discriminator. Validate after resolving the workspace integration.
 import type { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 
@@ -25,12 +26,24 @@ export class Post0BatchesController {
   }
 
   @Post('/')
-  create(
+  async create(
     @GetOrgFromRequest() organization: Organization,
     @GetUserFromRequest() user: User,
     @Headers('idempotency-key') idempotencyKey: string,
     @Body() body: CreatePostDto & { sourceDraft?: unknown }
   ) {
-    return this.batches.create(organization.id, user.id, idempotencyKey, body);
+    const posts = await this.batches.create(
+      organization.id,
+      user.id,
+      idempotencyKey,
+      body
+    );
+    PostHogService.capture(user.id, 'post_scheduled', {
+      provider_count: posts.length,
+      type: body.type,
+      source: 'ios',
+      organization_id: organization.id,
+    });
+    return posts;
   }
 }

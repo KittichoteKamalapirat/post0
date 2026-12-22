@@ -656,6 +656,17 @@ export class OrganizationRepository {
     return dates.length ? Math.min(Math.max(...dates), Date.now()) : null;
   }
 
+  // The person who made the workspace: org-level analytics events (a post
+  // going live, an MCP call) are counted on them
+  async getOwnerId(orgId: string) {
+    const owner = await this._userOrg.model.userOrganization.findFirst({
+      where: { organizationId: orgId, role: 'SUPERADMIN', disabled: false },
+      orderBy: { createdAt: 'asc' },
+      select: { userId: true },
+    });
+    return owner?.userId;
+  }
+
   async getTeam(orgId: string) {
     return this._organization.model.organization.findUnique({
       where: {

@@ -13,6 +13,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { PostsRepository } from '@post0/nestjs-libraries/database/prisma/posts/posts.repository';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 import dayjs from 'dayjs';
 import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
@@ -84,6 +85,29 @@ type PostWithConditionals = Post & {
   childrenPost: Post[];
 };
 
+// A short code for why a publish failed, never the platform's message: the
+// workflow's own reasons, or the type of the activity failure. A deleted or
+// already published post isn't a failed publish, so it gets no code.
+const PUBLISH_ERROR_KINDS: Record<string, string | undefined> = {
+  'No Post': undefined,
+  'Already posted': undefined,
+  'Refresh channel needed': 'refresh_needed',
+  'Channel disabled': 'channel_disabled',
+};
+const publishErrorKind = (err: any): string | undefined => {
+  if (typeof err === 'string') {
+    return err in PUBLISH_ERROR_KINDS ? PUBLISH_ERROR_KINDS[err] : 'rejected';
+  }
+  if (err?.cause?.timeoutType !== undefined) {
+    return 'timeout';
+  }
+  const type = String(err?.cause?.type || err?.type || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .slice(0, 40);
+  return type || 'unknown';
+};
+
 @Injectable()
 export class PostsService {
   private storage = UploadFactory.createStorage();
@@ -104,8 +128,48 @@ export class PostsService {
     return this._postRepository.searchForMissingThreeHoursPosts();
   }
 
-  updatePost(id: string, postId: string, releaseURL: string) {
-    return this._postRepository.updatePost(id, postId, releaseURL);
+  async updatePost(id: string, postId: string, releaseURL: string) {
+    const post = await this._postRepository.updatePost(id, postId, releaseURL);
+    this.capturePublishOutcome(id, 'post_published');
+    return post;
+  }
+
+  // post_published / post_failed, counted on the workspace owner. The
+  // comments of a thread are part of their post, so only the post counts.
+  private capturePublishOutcome(
+    id: string,
+    event: 'post_published' | 'post_failed',
+    properties: Record<string, unknown> = {}
+  ) {
+    if (!PostHogService.enabled()) {
+      return;
+    }
+    this._postRepository
+      .getPublishAnalytics(id)
+      .then((post) => {
+        if (!post || post.parentPostId) {
+          return;
+        }
+        return PostHogService.capture(
+          post.organization.users[0]?.userId,
+          event,
+          {
+            ...properties,
+            provider: post.integration.providerIdentifier,
+            media_type: containsVideo(post.image)
+              ? 'video'
+              : post.image && post.image !== '[]'
+              ? 'image'
+              : 'text',
+            source:
+              post.creationMethod === 'POST0'
+                ? 'ios'
+                : post.creationMethod.toLowerCase(),
+            organization_id: post.organizationId,
+          }
+        );
+      })
+      .catch((err) => {});
   }
 
   updateResolvedRelease(
@@ -1754,7 +1818,17 @@ export class PostsService {
   }
 
   async changeState(id: string, state: State, err?: any, body?: any) {
-    return this._postRepository.changeState(id, state, err, body);
+    const update = await this._postRepository.changeState(
+      id,
+      state,
+      err,
+      body
+    );
+    const errorKind = state === 'ERROR' ? publishErrorKind(err) : undefined;
+    if (errorKind) {
+      this.capturePublishOutcome(id, 'post_failed', { error_kind: errorKind });
+    }
+    return update;
   }
 
   async changePostStatus(
