@@ -261,6 +261,8 @@ final class Post0SubscriptionStore: ObservableObject {
         if Purchases.shared.appUserID != member.customerID {
             do {
                 _ = try await Purchases.shared.logIn(member.customerID)
+                // RevenueCat's PostHog events then land on the member, not on the workspace customer.
+                Purchases.shared.attribution.setPostHogUserID(member.memberID)
             } catch {
                 if identity == member { notice = "Could not connect to the App Store. Try again." }
             }
