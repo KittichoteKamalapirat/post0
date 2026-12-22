@@ -12,6 +12,11 @@ import {
   post0PrimaryButton,
   post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
+import {
+  POST0_SHOTS,
+  Post0ScreenFrame,
+  type Post0Shot,
+} from '@post0/frontend/components/post0-site/post0-screens';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { Post0AssistantLogos } from '@post0/frontend/components/post0-site/post0-mcp-setup';
 import {
@@ -61,89 +66,30 @@ const platformIdentifiers = [
   'pinterest',
 ];
 
-// Screenshots of the real app, captured from the demo workspace at 2x.
-// `width` and `height` are the file's own pixel size.
-type Screen = { src: string; alt: string; width: number; height: number };
-
-const heroScreen: Screen = {
-  src: '/post0/screens/calendar.webp',
-  alt: 'The Post0 calendar showing a week of scheduled and published videos',
-  width: 2400,
-  height: 1500,
-};
-const heroPhoneScreen: Screen = {
-  src: '/post0/screens/calendar-grid.webp',
-  alt: heroScreen.alt,
-  width: 1400,
-  height: 1283,
-};
-
-// Every screenshot has a tighter crop for phones, where the whole window would
-// be too small to read.
-type Shot = { screen: Screen; phoneScreen: Screen };
-
-const heroShot: Shot = {
-  screen: heroScreen,
-  phoneScreen: heroPhoneScreen,
-};
-
 const features: ({
   label: string;
   title: string;
   detail: string;
-} & Shot)[] = [
+} & Post0Shot)[] = [
   {
     label: 'One upload',
     title: 'Pick the video once and tick where it goes',
     detail: `Add your clip and caption, then choose accounts from the Post to list. One batch reaches up to ${POST0_LIMITS.destinationsPerBatch} destinations, and you can pick two accounts on the same platform.`,
-    screen: {
-      src: '/post0/screens/post-to.webp',
-      alt: 'The Post0 composer with a video, a caption and the Post to list of channels',
-      width: 1600,
-      height: 1215,
-    },
-    phoneScreen: {
-      src: '/post0/screens/post-to-phone.webp',
-      alt: 'The Post0 composer with a video and the Post to list of channels',
-      width: 1280,
-      height: 956,
-    },
+    ...POST0_SHOTS.postTo,
   },
   {
     label: 'Checked before posting',
     title: 'See what each platform still needs',
     detail:
       'YouTube wants a title. TikTok asks who can watch. Post0 marks the channel that is missing something, so you fix it before the video goes out.',
-    screen: {
-      src: '/post0/screens/checks.webp',
-      alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
-      width: 1600,
-      height: 798,
-    },
-    phoneScreen: {
-      src: '/post0/screens/checks-phone.webp',
-      alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
-      width: 1280,
-      height: 532,
-    },
+    ...POST0_SHOTS.checks,
   },
   {
     label: 'Results',
     title: 'Know which channel published and which one failed',
     detail:
       'Every channel reports back on its own. When one fails, you see the reason on that channel and retry it without posting to the others again.',
-    screen: {
-      src: '/post0/screens/results.webp',
-      alt: 'The Post0 calendar with one failed Facebook post and its retry panel',
-      width: 1600,
-      height: 1195,
-    },
-    phoneScreen: {
-      src: '/post0/screens/results-phone.webp',
-      alt: 'A failed Facebook post in Post0 with its Edit and retry button',
-      width: 656,
-      height: 1416,
-    },
+    ...POST0_SHOTS.results,
   },
 ];
 
@@ -234,45 +180,6 @@ const homeQuestions = [
     answer: `Buffer is a queue for every kind of post and charges per channel: three channels on Essentials cost $180 a year. Post0 checks each channel’s settings before publishing. Pro costs ${yearlyPlan.price} a year for your accounts.`,
   },
 ];
-
-// A screenshot in a hairline app frame on a warm panel. Phones show the
-// phone crop; the other image stays display:none, so lazy loading skips it.
-const ScreenFrame = ({
-  shot,
-  sizes,
-  className,
-}: {
-  shot: Shot;
-  sizes: string;
-  className?: string;
-}) => (
-  <div className={`rounded-[22px] bg-[#f1e9dd] p-3 sm:p-6 ${className ?? ''}`}>
-    {[shot.phoneScreen, shot.screen].map((screen, index) => (
-      <div
-        key={screen.src}
-        className={`relative overflow-hidden rounded-[14px] border border-[#e5dfd5] bg-white shadow-[0_24px_60px_-28px_rgba(60,48,32,0.35)] ${
-          index ? 'hidden sm:block' : 'sm:hidden'
-        }`}
-      >
-        <Image
-          src={screen.src}
-          alt={screen.alt}
-          width={screen.width}
-          height={screen.height}
-          sizes={index ? sizes : '100vw'}
-          className="block h-auto w-full"
-        />
-        {/* The original 2400×1500 calendar has its old logo at (30, 32). */}
-        {screen === heroScreen && (
-          <span
-            aria-hidden="true"
-            className="absolute left-[1.25%] top-[2.13333%] aspect-square w-[2%] bg-[#fbf9f5] bg-[url('/logo.svg')] bg-contain bg-no-repeat"
-          />
-        )}
-      </div>
-    ))}
-  </div>
-);
 
 // Shown next to the sign-up buttons. Pro is billed through the App Store or
 // RevenueCat Web Billing, and both let people cancel any time.
@@ -389,8 +296,8 @@ export default async function Post0PublicHome() {
             </div>
           ) : (
             <div className="relative mx-auto mt-10 max-w-5xl md:mt-14">
-              <ScreenFrame
-                shot={heroShot}
+              <Post0ScreenFrame
+                shot={POST0_SHOTS.calendar}
                 sizes="(min-width: 1100px) 1000px, 100vw"
               />
               {appLive && (
@@ -422,7 +329,7 @@ export default async function Post0PublicHome() {
                   {feature.detail}
                 </p>
               </div>
-              <ScreenFrame
+              <Post0ScreenFrame
                 shot={feature}
                 sizes="(min-width: 768px) 560px, 100vw"
               />
