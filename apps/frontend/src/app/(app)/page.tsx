@@ -185,13 +185,6 @@ const homeQuestions = [
 // RevenueCat Web Billing, and both let people cancel any time.
 const signupTerms = `Free for ${POST0_FREE.videosPerMonth} videos a month. No card needed. Cancel Pro anytime.`;
 
-// The ChatGPT demo recorded for the ChatGPT app review (unlisted on YouTube).
-const demoVideo = {
-  id: 'HS2fJ6sqOrQ',
-  title: 'Post0 demo: posting a video from ChatGPT',
-  caption: 'Watch Post0 post a video from ChatGPT (2:40).',
-};
-
 const FounderAvatar = ({ size }: { size: number }) => (
   <Image
     src={POST0_SITE.founder.photo}
@@ -438,20 +431,6 @@ export default async function Post0PublicHome() {
           <Link href="/mcp" className={post0PrimaryButton}>
             Connect Post0
           </Link>
-          <figure className="w-full text-left md:col-span-3">
-            <iframe
-              src={`https://www.youtube-nocookie.com/embed/${demoVideo.id}`}
-              title={demoVideo.title}
-              loading="lazy"
-              allowFullScreen
-              allow="encrypted-media; picture-in-picture; fullscreen"
-              referrerPolicy="strict-origin-when-cross-origin"
-              className="aspect-video w-full rounded-[14px] border border-[#e5dfd5] bg-[#151515]"
-            />
-            <figcaption className="mt-3 text-sm text-[#625f58]">
-              {demoVideo.caption}
-            </figcaption>
-          </figure>
         </div>
       </section>
 
