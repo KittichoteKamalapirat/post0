@@ -29,6 +29,7 @@ import { howToGetMoreViewsOnYoutubeShorts } from '@post0/frontend/components/pos
 import { tiktokCaptionTips } from '@post0/frontend/components/post0-site/blog/posts/tiktok-caption-tips';
 import { youtubeShortsAlgorithm } from '@post0/frontend/components/post0-site/blog/posts/youtube-shorts-algorithm';
 import { repurposeTiktokToReelsAndShorts } from '@post0/frontend/components/post0-site/blog/posts/repurpose-tiktok-to-reels-and-shorts';
+import { howManyYoutubeShortsADay } from '@post0/frontend/components/post0-site/blog/posts/how-many-youtube-shorts-a-day';
 import { batchFilmShortVideos } from '@post0/frontend/components/post0-site/blog/posts/batch-film-short-videos';
 
 // Every post, in publishing order. Add a post by creating its file in this
@@ -140,6 +141,7 @@ export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   youtubeShortsAlgorithm,
   howToSchedulePinterestPins,
   repurposeTiktokToReelsAndShorts,
+  howManyYoutubeShortsADay,
   batchFilmShortVideos,
   postToMultipleTiktokAccounts,
   soloCreatorContentCalendar,
