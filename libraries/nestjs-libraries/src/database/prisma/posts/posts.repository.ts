@@ -631,6 +631,40 @@ export class PostsRepository {
     });
   }
 
+  // What a publish or failure email shows about a post. The owner's time zone
+  // formats the publish time, the integration only gives its display fields.
+  getPostForNotification(id: string, orgId: string) {
+    return this._post.model.post.findFirst({
+      where: {
+        id,
+        organizationId: orgId,
+      },
+      select: {
+        id: true,
+        content: true,
+        image: true,
+        publishDate: true,
+        releaseURL: true,
+        integration: {
+          select: {
+            name: true,
+            providerIdentifier: true,
+          },
+        },
+        organization: {
+          select: {
+            users: {
+              where: { role: 'SUPERADMIN', disabled: false },
+              orderBy: { createdAt: 'asc' },
+              take: 1,
+              select: { user: { select: { timezoneName: true } } },
+            },
+          },
+        },
+      },
+    });
+  }
+
   updateResolvedRelease(
     id: string,
     orgId: string,

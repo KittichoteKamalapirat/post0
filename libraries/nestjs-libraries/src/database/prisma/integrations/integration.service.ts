@@ -36,6 +36,11 @@ import {
   isPost0Platform,
   requirePost0Platform,
 } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
+import {
+  emailButton,
+  emailParagraph,
+  escapeHtml,
+} from '@post0/nestjs-libraries/emails/email.templates';
 
 dayjs.extend(utc);
 
@@ -426,7 +431,16 @@ export class IntegrationService {
       `Could not refresh your ${integration.providerIdentifier} channel ${err}. Please go back to the system and connect it again ${process.env.FRONTEND_URL}/launches`,
       true,
       false,
-      'info'
+      'info',
+      emailParagraph(
+        `Post0 lost access to your ${escapeHtml(
+          integration.providerIdentifier
+        )} channel <strong>${escapeHtml(
+          integration.name
+        )}</strong>, so its scheduled posts can't go out. Reconnect it to keep posting.`
+      ) +
+        (err ? emailParagraph(escapeHtml(String(err))) : '') +
+        emailButton('Reconnect channel', `${process.env.FRONTEND_URL}/launches`)
     );
   }
 
