@@ -108,3 +108,27 @@ final class TrialReminderTests: XCTestCase {
         XCTAssertNotEqual(first, Post0TrialReminder.identifier(for: BillingIdentity(memberID: "one", workspaceID: "b")))
     }
 }
+
+final class AppReviewRequestPolicyTests: XCTestCase {
+    private func makeDefaults() -> UserDefaults {
+        let name = "AppReviewRequestPolicyTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    func testAsksAfterFirstAndThirdSuccessfulPost() {
+        let policy = AppReviewRequestPolicy(defaults: makeDefaults())
+        XCTAssertEqual((1...6).map { _ in policy.recordSuccessfulPost() }, [true, false, true, false, false, false])
+    }
+
+    func testAsksOncePerVersionAndWaitsNinetyDays() {
+        let policy = AppReviewRequestPolicy(defaults: makeDefaults())
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(policy.recordAttempt(now: start, appVersion: ""))
+        XCTAssertTrue(policy.recordAttempt(now: start, appVersion: "1.1"))
+        XCTAssertFalse(policy.recordAttempt(now: start.addingTimeInterval(200 * 86_400), appVersion: "1.1"))
+        XCTAssertFalse(policy.recordAttempt(now: start.addingTimeInterval(30 * 86_400), appVersion: "1.2"))
+        XCTAssertTrue(policy.recordAttempt(now: start.addingTimeInterval(91 * 86_400), appVersion: "1.2"))
+    }
+}

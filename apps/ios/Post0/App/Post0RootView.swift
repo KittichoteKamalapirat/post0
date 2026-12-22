@@ -1,6 +1,7 @@
 import AuthenticationServices
 import CryptoKit
 import Post0Today
+import StoreKit
 import SwiftUI
 
 // The top-center bird extends past both tile edges. Exclude the neighboring
@@ -1438,6 +1439,9 @@ private struct PostResultView: View {
     @ObservedObject var composer: ComposerViewModel
     let onDone: () -> Void
     let onRetry: (Set<AccountID>) -> Void
+    @Environment(\.requestReview) private var requestReview
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var countedSuccess = false
 
     private var retryable: Set<AccountID> {
         composer.publishState?.retryableAccounts ?? []
@@ -1549,6 +1553,22 @@ private struct PostResultView: View {
         }
         .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
+        .task(id: isClearSuccess) { await askForReviewAfterSuccess() }
+    }
+
+    /// Asks for a rating once the post reached every chosen channel, after the
+    /// success screen has had a moment on screen.
+    private func askForReviewAfterSuccess() async {
+        guard isClearSuccess, !countedSuccess else { return }
+        countedSuccess = true
+        guard AppReviewRequestPolicy().recordSuccessfulPost() else { return }
+        do {
+            try await Task.sleep(for: .milliseconds(UIAccessibility.isVoiceOverRunning ? 6_000 : 2_500))
+        } catch {
+            return
+        }
+        guard scenePhase == .active, isClearSuccess, await AppReviewRequest.shouldRequest() else { return }
+        requestReview()
     }
 
     private func status(for account: ConnectedAccount) -> String {
