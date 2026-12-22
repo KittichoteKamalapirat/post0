@@ -44,7 +44,7 @@ import { timer } from '@post0/helpers/utils/timer';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
-import { groupBy, sortBy } from 'lodash';
+import { groupBy, sortBy, uniqBy } from 'lodash';
 import { extend } from 'dayjs';
 import { isUSCitizen } from './helpers/isuscitizen.utils';
 import { changeSchedule, loadSchedule, MobileSchedule } from './mobile-schedule';
@@ -85,6 +85,11 @@ import {
 import { useMediaDirectory } from '@post0/react/helpers/use.media.directory';
 import { isVideo } from '@post0/frontend/components/new-launch/composer.steps';
 import { formatVideoDuration } from '@post0/frontend/components/new-launch/video-duration';
+import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
+import {
+  CalendarViewOptions,
+  useCalendarViewOptions,
+} from '@post0/frontend/components/launches/calendar.view.options';
 
 // Extend dayjs with necessary plugins
 extend(isSameOrAfter);
@@ -893,6 +898,19 @@ export const CalendarColumn: FC<{
       (post) => postDates.get(post).format(format) === cell
     );
   }, [posts, postDates, display, getDate]);
+  const options = useCalendarViewOptions();
+  // a post sent to several channels at the same time is one item
+  const entries = useMemo(() => {
+    if (display === 'day' || !options.group) {
+      return postList.map((post) => [post]);
+    }
+    const byGroup = new Map<string, typeof postList>();
+    for (const post of postList) {
+      const key = `${post.group}|${postDates.get(post).valueOf()}`;
+      byGroup.set(key, [...(byGroup.get(key) || []), post]);
+    }
+    return [...byGroup.values()];
+  }, [postList, postDates, display, options.group]);
   const [showAll, setShowAll] = useState(false);
   const showAllFunc = useCallback(() => {
     setShowAll(true);
@@ -902,10 +920,10 @@ export const CalendarColumn: FC<{
   }, []);
   const list = useMemo(() => {
     if (showAll) {
-      return postList;
+      return entries;
     }
-    return postList.slice(0, 3);
-  }, [postList, showAll]);
+    return entries.slice(0, 3);
+  }, [entries, showAll]);
 
   // currentHour comes from one shared clock, so passed hours get blocked
   // while the calendar stays open. A week column is a whole day.
@@ -920,8 +938,10 @@ export const CalendarColumn: FC<{
     drop: async (item: any) => {
       if (isBeforeNow) return;
 
+      // a grouped item moves every channel's post with it
+      const ids: string[] = item.ids || [item.id];
       // Find the post to check its state
-      const post = posts.find((p) => p.id === item.id);
+      const post = posts.find((p) => p.id === ids[0]);
       // a week column is a whole day, the post keeps its time of day
       const time = post && display === 'week' ? postDates.get(post) : undefined;
       const date = time
@@ -935,13 +955,18 @@ export const CalendarColumn: FC<{
         return;
       }
       if (post?.creationMethod === 'POST0') {
-        const scheduled = canModifyCalendarPost(post)
-          ? await loadSchedule(fetch, post.id) : null;
-        const result = scheduled && await changeSchedule(fetch, scheduled, {
-          action: 'save', content: scheduled.content, publishTime: date.valueOf(),
-        });
+        let failed = false;
+        for (const id of ids) {
+          const row = posts.find((p) => p.id === id);
+          const scheduled = row && canModifyCalendarPost(row)
+            ? await loadSchedule(fetch, id) : null;
+          const result = scheduled && await changeSchedule(fetch, scheduled, {
+            action: 'save', content: scheduled.content, publishTime: date.valueOf(),
+          });
+          failed = failed || (!result?.ok && result?.status !== 402);
+        }
         reloadCalendarView();
-        if (!result?.ok && result?.status !== 402) {
+        if (failed) {
           toaster.show(t('post_move_failed', 'Could not move the post. Check the calendar and try again.'), 'warning');
         }
         return;
@@ -1016,18 +1041,22 @@ export const CalendarColumn: FC<{
       }
 
       if (!item.interval) {
-        changeDate(item.id, date);
+        ids.forEach((id) => changeDate(id, date));
       }
-      const response = await fetch(`/posts/${item.id}/date`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          date: date.utc().format('YYYY-MM-DDTHH:mm:ss'),
-          action,
-          // published posts always confirm via the modal before reaching here;
-          // for QUEUE posts the flag is a no-op on the server
-          ...(action === 'schedule' ? { republish: true } : {}),
-        }),
-      }).catch(() => null);
+      let response: Response | null = null;
+      for (const id of ids) {
+        response = await fetch(`/posts/${id}/date`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            date: date.utc().format('YYYY-MM-DDTHH:mm:ss'),
+            action,
+            // published posts always confirm via the modal before reaching here;
+            // for QUEUE posts the flag is a no-op on the server
+            ...(action === 'schedule' ? { republish: true } : {}),
+          }),
+        }).catch(() => null);
+        if (!response?.ok) break;
+      }
       if (!response?.ok) {
         reloadCalendarView();
         if (response?.status !== 402) {
@@ -1124,7 +1153,14 @@ export const CalendarColumn: FC<{
   const addProvider = useAddProvider(reloadCalendarView);
   const add = integrations.length ? addModal : addProvider;
 
-  const moreButton = postList.length > 3 && (
+  // a grouped post opens its group in the editor. Posts made on the phone
+  // are edited one channel at a time, so their group opens the day instead.
+  const openEntry = (entry: typeof postList) =>
+    entry.length > 1 && entry[0].creationMethod === 'POST0'
+      ? () => openDay(getDate)
+      : editPost(entry[0], false);
+
+  const moreButton = entries.length > 3 && (
     <button
       type="button"
       onClick={showAll ? showLessFunc : showAllFunc}
@@ -1134,7 +1170,7 @@ export const CalendarColumn: FC<{
         t('show_less', '- Show less')
       ) : (
         <>
-          +{postList.length - 3}
+          +{entries.length - 3}
           <span className={clsx(display === 'month' && 'mobile:hidden')}>
             {' '}
             {t('more', 'more')}
@@ -1162,12 +1198,13 @@ export const CalendarColumn: FC<{
               className="w-full aspect-[3/4] rounded-[14px] mobile:aspect-auto mobile:h-[107px]"
             />
           ))}
-        {list.map((post) => (
+        {list.map((entry) => (
           <PosterItem
-            key={post.id}
-            post={post}
+            key={entry[0].id}
+            posts={entry}
+            options={options}
             date={getDate}
-            editPost={editPost(post, false)}
+            editPost={openEntry(entry)}
           />
         ))}
         {moreButton}
@@ -1235,12 +1272,13 @@ export const CalendarColumn: FC<{
         {loading && !postList.length && getDate.date() % 3 !== 0 && (
           <Skeleton className="h-[36px] rounded-[10px]" />
         )}
-        {list.map((post) => (
+        {list.map((entry) => (
           <MonthChip
-            key={post.id}
-            post={post}
+            key={entry[0].id}
+            posts={entry}
+            options={options}
             date={getDate}
-            editPost={editPost(post, false)}
+            editPost={openEntry(entry)}
           />
         ))}
         {moreButton}
@@ -1266,7 +1304,7 @@ export const CalendarColumn: FC<{
         loading && 'animate-pulse'
       )}
     >
-      {list.map((post) => (
+      {list.map(([post]) => (
         <CalendarItem
           key={post.id}
           isBeforeNow={isBeforeNow}
@@ -1595,11 +1633,13 @@ const postText = (post: CalendarPost) =>
 // the first media of a post filling its box, or its text on a white card
 const PostMedia: FC<{
   post: CalendarPost;
+  // shows the text even when the post has media
+  hideMedia?: boolean;
   onDuration?: (duration: number) => void;
   textClassName?: string;
-}> = ({ post, onDuration, textClassName }) => {
+}> = ({ post, hideMedia, onDuration, textClassName }) => {
   const mediaDirectory = useMediaDirectory();
-  const first = postMedia(post)[0];
+  const first = hideMedia ? undefined : postMedia(post)[0];
   if (!first) {
     return (
       <div
@@ -1675,32 +1715,111 @@ const postTimeShort = (post: CalendarPost) => {
   );
 };
 
-// A post in the month grid: its channel, what it says and its status as a dot
-const MonthChip: FC<{
-  post: CalendarPost;
-  date: dayjs.Dayjs;
-  editPost: () => void;
-}> = ({ post, date, editPost }) => {
-  const t = useT();
-  const { publicationNow } = useCalendar();
-  const status = getPublicationStatus(post, publicationNow);
-  const label = t(status.translationKey, status.label);
-  const text = postText(post) || t('no_content', 'no content');
-  const [{ opacity }, dragRef] = useDrag(
+// The posts of one calendar item share a status: a failure shows first
+const entryStatus = (posts: CalendarPost[], now: number) => {
+  const statuses = posts.map((post) => getPublicationStatus(post, now));
+  return statuses.find((status) => status.tone === 'danger') || statuses[0];
+};
+
+const entryChannels = (posts: CalendarPost[]) =>
+  uniqBy(posts, (post) => post.integration.name)
+    .map((post) => post.integration.name)
+    .join(', ');
+
+// Each channel's platform icon with its profile photo beside it. Platforms
+// don't allow anything on top of their icons (see CLAUDE.md), so the photo
+// never overlaps one. A photo shared by several channels shows once, after
+// the last of them. Past `max` channels the rest are a "+N".
+const ChannelIcons: FC<{
+  posts: CalendarPost[];
+  photo: boolean;
+  max: number;
+  onMedia?: boolean;
+  className?: string;
+}> = ({ posts, photo, max, onMedia, className }) => {
+  const shown =
+    posts.length > max ? posts.slice(0, Math.max(1, max - 1)) : posts;
+  const rest = posts.length - shown.length;
+  const ring = onMedia ? 'shadow-[0_0_0_1.5px_white]' : undefined;
+  return (
+    <span className={clsx('flex items-center gap-[3px] shrink-0', className)}>
+      {shown.map((post, index) => (
+        <span key={post.id} className="flex items-end gap-[2px] shrink-0">
+          <PlatformIcon
+            identifier={post.integration.providerIdentifier}
+            size={20}
+            tileClassName={ring}
+          />
+          {photo &&
+            !shown
+              .slice(index + 1)
+              .some((next) => next.integration.picture === post.integration.picture) && (
+              <ImageWithFallback
+                fallbackSrc="/no-picture.jpg"
+                src={post.integration.picture || '/no-picture.jpg'}
+                alt={post.integration.name}
+                width={16}
+                height={16}
+                className={clsx(
+                  'w-[16px] h-[16px] shrink-0 rounded-full object-cover',
+                  onMedia && 'shadow-[0_0_0_1.5px_white]'
+                )}
+              />
+            )}
+        </span>
+      ))}
+      {rest > 0 && (
+        <span className="h-[20px] min-w-[24px] px-[4px] rounded-[6px] bg-white text-[11px] font-[600] text-post0-muted flex items-center justify-center shadow-[0_0_0_1px_var(--post0-hair-strong)] tabular-nums">
+          +{rest}
+        </span>
+      )}
+    </span>
+  );
+};
+
+// How many channels a grouped post goes to, on its corner
+const ChannelCount: FC<{ count: number }> = ({ count }) =>
+  count > 1 ? (
+    <span className="absolute -top-[5px] -end-[5px] min-w-[16px] h-[16px] px-[4px] rounded-full bg-post0-ink text-white text-[10px] font-[700] tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_white]">
+      {count}
+    </span>
+  ) : null;
+
+const useEntryDrag = (posts: CalendarPost[], date: dayjs.Dayjs) =>
+  useDrag(
     () => ({
       type: 'post',
-      canDrag: canModifyCalendarPost(post),
+      canDrag: posts.every((post) => canModifyCalendarPost(post)),
       item: {
-        id: post.id,
-        interval: !!post.intervalInDays,
+        id: posts[0].id,
+        ids: posts.map((post) => post.id),
+        interval: !!posts[0].intervalInDays,
         date,
       },
       collect: (monitor) => ({
         opacity: monitor.isDragging() ? 0 : 1,
       }),
     }),
-    [post, date]
+    [posts, date]
   );
+
+// A post in the month grid: its media, its channels and time, its status as
+// a dot. Posts without media (or with media hidden) show their caption. On
+// phones it is the media alone, or the platform icon, with a channel count.
+const MonthChip: FC<{
+  posts: CalendarPost[];
+  options: CalendarViewOptions;
+  date: dayjs.Dayjs;
+  editPost: () => void;
+}> = ({ posts, options, date, editPost }) => {
+  const t = useT();
+  const { publicationNow } = useCalendar();
+  const post = posts[0];
+  const status = entryStatus(posts, publicationNow);
+  const label = t(status.translationKey, status.label);
+  const text = postText(post) || t('no_content', 'no content');
+  const media = options.media && postMedia(post).length > 0;
+  const [{ opacity }, dragRef] = useEntryDrag(posts, date);
 
   return (
     <button
@@ -1709,20 +1828,49 @@ const MonthChip: FC<{
       ref={dragRef}
       onClick={editPost}
       style={{ opacity }}
-      aria-label={`${post.integration.name}: ${text} (${label})`}
+      aria-label={`${entryChannels(posts)}: ${text} (${label})`}
       data-tooltip-id="tooltip"
-      data-tooltip-content={`${postTime(post)} · ${label}`}
-      className="w-full min-w-0 h-[36px] shrink-0 flex items-center gap-[6px] ps-[3px] pe-[8px] rounded-[10px] bg-post0-fill text-start text-[12px] text-post0-ink outline-none transition-colors hover:bg-post0-fill-strong focus-visible:ring-2 focus-visible:ring-post0-ink mobile:justify-center mobile:gap-[3px] mobile:px-[2px]"
+      data-tooltip-content={`${entryChannels(posts)} · ${postTime(post)} · ${label}`}
+      className={clsx(
+        'w-full min-w-0 h-[36px] shrink-0 flex items-center gap-[5px] ps-[3px] pe-[7px] rounded-[10px] text-start text-[12px] text-post0-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink mobile:justify-center mobile:px-[2px]',
+        media
+          ? 'bg-post0-fill hover:bg-post0-fill-strong mobile:bg-transparent mobile:h-[40px]'
+          : 'bg-post0-fill hover:bg-post0-fill-strong'
+      )}
     >
-      <PlatformIcon
-        identifier={post.integration.providerIdentifier}
-        size={20}
-        className="shrink-0"
+      {media && (
+        <span className="relative shrink-0">
+          <span className="relative block w-[26px] h-[26px] mobile:w-[34px] mobile:h-[34px] rounded-[6px] mobile:rounded-[8px] overflow-hidden bg-post0-fill-strong">
+            <PostMedia post={post} />
+          </span>
+          <ChannelCount count={posts.length} />
+        </span>
+      )}
+      {/* with media the count sits on it, the row keeps the first channel */}
+      <ChannelIcons
+        posts={media ? posts.slice(0, 1) : posts}
+        photo={options.photo}
+        max={1}
+        className="mobile:hidden"
       />
-      <span className="flex-1 min-w-0 truncate mobile:hidden">{text}</span>
+      {/* nothing may sit on a platform icon, so its count goes beside it */}
+      {!media && (
+        <span className="hidden mobile:flex items-center gap-[2px]">
+          <PlatformIcon identifier={post.integration.providerIdentifier} size={20} />
+          {posts.length > 1 && (
+            <span className="text-[10px] font-[700] text-post0-muted tabular-nums">
+              +{posts.length - 1}
+            </span>
+          )}
+        </span>
+      )}
+      <span className="flex-1 min-w-0 truncate mobile:hidden">
+        <span className="text-post0-muted tabular-nums">{postTimeShort(post)}</span>
+        {(options.caption || !media) && ` · ${text}`}
+      </span>
       <span
         className={clsx(
-          'w-[6px] h-[6px] shrink-0 rounded-full',
+          'w-[6px] h-[6px] shrink-0 rounded-full mobile:hidden',
           publicationToneDot[status.tone]
         )}
         aria-hidden="true"
@@ -1734,31 +1882,19 @@ const MonthChip: FC<{
 // A post in the week board: its media as a poster, the caption under it. On
 // phones the week is an agenda, so the poster sits beside the caption.
 const PosterItem: FC<{
-  post: CalendarPost;
+  posts: CalendarPost[];
+  options: CalendarViewOptions;
   date: dayjs.Dayjs;
   editPost: () => void;
-}> = ({ post, date, editPost }) => {
+}> = ({ posts, options, date, editPost }) => {
   const t = useT();
   const { selected, setSelected, publicationNow } = useCalendar();
   const [duration, setDuration] = useState<number>();
-  const status = getPublicationStatus(post, publicationNow);
+  const post = posts[0];
+  const status = entryStatus(posts, publicationNow);
   const statusLabel = t(status.translationKey, status.label);
   const tag = post.tags[0]?.tag;
-  const [{ opacity }, dragRef] = useDrag(
-    () => ({
-      type: 'post',
-      canDrag: canModifyCalendarPost(post),
-      item: {
-        id: post.id,
-        interval: !!post.intervalInDays,
-        date,
-      },
-      collect: (monitor) => ({
-        opacity: monitor.isDragging() ? 0 : 1,
-      }),
-    }),
-    [post, date]
-  );
+  const [{ opacity }, dragRef] = useEntryDrag(posts, date);
   // phones have no room for the inspector, a tap opens the post
   const choose = useCallback(() => {
     if (window.matchMedia('(max-width: 1025px)').matches) {
@@ -1767,6 +1903,7 @@ const PosterItem: FC<{
     }
     setSelected(post.id);
   }, [editPost, post.id]);
+  const chosen = posts.some((row) => row.id === selected);
 
   return (
     <button
@@ -1781,23 +1918,32 @@ const PosterItem: FC<{
       <div
         className={clsx(
           'relative w-full aspect-[3/4] rounded-[14px] overflow-hidden bg-post0-fill transition-shadow mobile:w-[80px] mobile:shrink-0',
-          selected === post.id
+          chosen
             ? 'ring-2 ring-post0-ink ring-offset-2 ring-offset-post0-canvas'
             : 'group-hover:shadow-[0_6px_18px_rgba(36,43,46,0.12)] group-focus-visible:ring-2 group-focus-visible:ring-post0-ink'
         )}
       >
         <PostMedia
           post={post}
+          hideMedia={!options.media}
           onDuration={setDuration}
-          textClassName="px-[10px] pt-[44px] text-[12px] leading-[1.45]"
+          textClassName="px-[10px] pt-[44px] text-[12px] leading-[1.45] mobile:px-[6px] mobile:pt-[38px] mobile:text-[9px]"
         />
-        <PlatformIcon
-          identifier={post.integration.providerIdentifier}
-          size={20}
-          className="absolute top-[8px] start-[8px]"
-          tileClassName="shadow-[0_0_0_1.5px_white]"
+        <ChannelIcons
+          posts={posts}
+          photo={options.photo}
+          max={2}
+          onMedia
+          className="absolute top-[8px] start-[8px] mobile:hidden"
         />
-        <PostStatusMark state={post.state} />
+        <ChannelIcons
+          posts={posts}
+          photo={options.photo}
+          max={1}
+          onMedia
+          className="absolute top-[6px] start-[6px] hidden mobile:flex"
+        />
+        <PostStatusMark state={status.tone === 'danger' ? 'ERROR' : post.state} />
         {duration !== undefined && (
           <span className="absolute bottom-[8px] end-[8px] px-[6px] h-[18px] rounded-full bg-[rgba(0,0,0,0.55)] text-white text-[10.5px] font-[600] tabular-nums flex items-center">
             {formatVideoDuration(duration)}
@@ -1805,9 +1951,16 @@ const PosterItem: FC<{
         )}
       </div>
       <div className="min-w-0 flex flex-col gap-[3px] mobile:flex-1">
-        <div className="text-[12.5px] font-[600] leading-[1.3] line-clamp-2 break-words">
-          {postText(post) || t('no_content', 'no content')}
-        </div>
+        {options.photo && (
+          <div className="text-[11.5px] leading-[16px] text-post0-ink truncate">
+            {entryChannels(posts)}
+          </div>
+        )}
+        {options.caption && (
+          <div className="text-[12.5px] font-[600] leading-[1.3] line-clamp-2 break-words">
+            {postText(post) || t('no_content', 'no content')}
+          </div>
+        )}
         {/* the status is its dot; its name follows when there is room and wraps
             out of sight when there is not, so it never shows cut off */}
         <div className="h-[16px] overflow-hidden flex flex-wrap items-center gap-x-[6px] text-[11.5px] leading-[16px] text-post0-muted">
