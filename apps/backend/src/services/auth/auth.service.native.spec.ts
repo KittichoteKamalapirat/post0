@@ -29,7 +29,8 @@ describe('AuthService native authentication', () => {
       {} as any,
       { verify: jest.fn().mockResolvedValue(identity) } as any,
       resolver as any,
-      {} as any
+      {} as any,
+      { attachReferral: jest.fn().mockResolvedValue(null) } as any
     );
     return { service, resolver };
   };
@@ -47,7 +48,8 @@ describe('AuthService native authentication', () => {
       {} as any, {} as any,
       { verify: async () => ({}) } as any,
       { claimGuest: async () => ({ user: existing, created: false, organizationId: claimed }) } as any,
-      {} as any
+      {} as any,
+      { attachReferral: jest.fn().mockResolvedValue(null) } as any
     );
     const result = await service.routeNativeAuth({} as any, '127.0.0.1', 'iPhone', 'temporary');
     expect(result.organizationId).toBe('company');

@@ -16,6 +16,9 @@ const getAttribution = (): Record<string, string> => {
   }
 };
 
+// A workspace's invite link (Settings > Billing) carries its code here
+const REFERRAL_PARAM = 'ref';
+
 // URL parameters of the attribution tools configured on the backend, only
 // asked for when the address has a query to look in
 const useAttributionParams = (hasQuery: boolean) => {
@@ -45,7 +48,9 @@ export const AttributionComponent: FC = () => {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const found = (params || []).filter((param) => url.searchParams.get(param));
+    const found = [...(params || []), REFERRAL_PARAM].filter((param) =>
+      url.searchParams.get(param)
+    );
     if (!found.length) {
       return;
     }

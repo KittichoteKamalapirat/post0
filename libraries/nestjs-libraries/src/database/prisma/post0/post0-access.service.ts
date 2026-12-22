@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { uniqBy } from 'lodash';
 import { Post0BatchRepository } from './post0-batch.repository';
+import { Post0ReferralRepository } from './post0-referral.repository';
 
 dayjs.extend(utc);
 
@@ -19,7 +20,8 @@ type Subscription = {
 export class Post0AccessService {
   constructor(
     private batches: Post0BatchRepository,
-    private subscriptions: SubscriptionRepository
+    private subscriptions: SubscriptionRepository,
+    private referrals: Post0ReferralRepository
   ) {}
 
   enabled() {
@@ -36,12 +38,61 @@ export class Post0AccessService {
     return Number(process.env.POST0_FREE_VIDEOS_PER_MONTH || 5);
   }
 
+  // Extra free videos a month for each invited workspace that publishes a
+  // post, and for that workspace too, up to the cap. 0 turns invites off.
+  referralBonus() {
+    const perFriend = Number(process.env.POST0_REFERRAL_BONUS_VIDEOS ?? 2);
+    const max = Number(process.env.POST0_REFERRAL_MAX_BONUS_VIDEOS ?? 6);
+    return {
+      perFriend: Number.isFinite(perFriend) && perFriend > 0 ? perFriend : 0,
+      max: Number.isFinite(max) && max > 0 ? max : 0,
+    };
+  }
+
+  // The monthly free videos of this workspace: the base plus invite bonus.
+  async freeVideosFor(organizationId: string) {
+    return this.freeVideosPerMonth() + (await this.referral(organizationId)).bonus;
+  }
+
+  async referral(organizationId: string) {
+    const { perFriend, max } = this.referralBonus();
+    if (!perFriend || !max) {
+      return { perFriend: 0, max: 0, joined: 0, posted: 0, bonus: 0 };
+    }
+    const { joined, posted, invitedAndPosted } = await this.referrals.stats(organizationId);
+    return {
+      perFriend,
+      max,
+      joined,
+      posted,
+      bonus: Math.min(max, perFriend * (posted + (invitedAndPosted ? 1 : 0))),
+    };
+  }
+
+  async referralCode(organizationId: string) {
+    return this.referrals.getOrCreateCode(organizationId);
+  }
+
+  // Called after a sign-up with the code its invite link carried. Never
+  // throws: a bad code must not break the sign-up.
+  async attachReferral(organizationId: string | undefined, code: unknown) {
+    if (!organizationId || typeof code !== 'string' || !/^[A-Za-z0-9]{1,32}$/.test(code)) {
+      return null;
+    }
+    try {
+      return await this.referrals.attach(organizationId, code);
+    } catch (error) {
+      console.error(`Could not attach referral to ${organizationId}:`, error);
+      return null;
+    }
+  }
+
   // Videos counted against the free quota in the current UTC month.
   async usage(organizationId: string, now = new Date()) {
     this.assertEnabled();
     return {
       used: await this.batches.countVideos(organizationId, now),
-      limit: this.freeVideosPerMonth(),
+      limit: await this.freeVideosFor(organizationId),
     };
   }
 
@@ -49,9 +100,10 @@ export class Post0AccessService {
   // excludeBatchIds are the saves or Post0 batches being edited, so an edit
   // is not a new video.
   async withinFreeQuota(organizationId: string, dates: Date[], excludeBatchIds: string[] = []) {
+    const limit = await this.freeVideosFor(organizationId);
     for (const date of uniqBy(dates, (item) => dayjs.utc(item).format('YYYY-MM'))) {
       if ((await this.batches.countVideos(organizationId, date, excludeBatchIds)) >=
-          this.freeVideosPerMonth()) return false;
+          limit) return false;
     }
     return true;
   }

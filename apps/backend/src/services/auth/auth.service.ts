@@ -22,6 +22,7 @@ import {
   normalizeEmail,
 } from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 import { AttributionService } from '@post0/nestjs-libraries/services/attribution/attribution.service';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import {
   emailButton,
   emailParagraph,
@@ -43,7 +44,8 @@ export class AuthService {
     private _providerManager: AuthProviderManager,
     private _nativeAuthVerifier: NativeAuthVerifierService,
     private _authIdentityService: AuthIdentityService,
-    private _attributionService: AttributionService
+    private _attributionService: AttributionService,
+    private _post0Access: Post0AccessService
   ) {}
   async canRegister(provider: string) {
     if (
@@ -54,6 +56,25 @@ export class AuthService {
     }
 
     return (await this._organizationService.getCount()) === 0;
+  }
+
+  // A sign-up from an invite link carries the inviting workspace's code as
+  // the `ref` URL parameter, kept with the attribution click ids.
+  private async referral(
+    userId: string,
+    organizationId: string | undefined,
+    attribution?: Record<string, string>
+  ) {
+    const inviter = await this._post0Access.attachReferral(
+      organizationId,
+      attribution?.ref
+    );
+    if (inviter) {
+      PostHogService.capture(userId, 'referral_signed_up', {
+        organization_id: organizationId,
+        inviter_organization_id: inviter,
+      });
+    }
   }
 
   async routeAuth(
@@ -96,6 +117,11 @@ export class AuthService {
         this._attributionService
           .lead(registeredUser, body.attribution)
           .catch((err) => {});
+        await this.referral(
+          registeredUser.id,
+          guestRegistration?.organizationId ?? create?.id,
+          body.attribution
+        );
         // a guest only exists in the iOS app; it registers in the web sheet
         PostHogService.capture(registeredUser.id, 'signed_up', {
           method: 'email',
@@ -331,6 +357,11 @@ export class AuthService {
       this._attributionService
         .lead(resolved.user, body.attribution)
         .catch((err) => {});
+      await this.referral(
+        resolved.user.id,
+        resolved.organizationId,
+        body.attribution
+      );
       if (email) {
         CustomerIoService.track(
           { ...resolved.user, email, createdAt: new Date(), post0Guest: false },

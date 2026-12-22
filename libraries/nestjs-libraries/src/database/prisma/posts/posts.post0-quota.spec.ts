@@ -41,7 +41,7 @@ describe('PostsService Post0 free quota', () => {
           ).size
       ),
     };
-    const access = new Post0AccessService(batches as any, {} as any);
+    const access = new Post0AccessService(batches as any, {} as any, { stats: async () => ({ joined: 0, posted: 0, invitedAndPosted: false }) } as any);
     const pro = jest
       .spyOn(access, 'hasActivePro')
       .mockImplementation(hasActivePro);

@@ -2086,11 +2086,12 @@ export class PostsService {
       }
       return this._postRepository.saveTogether(write);
     }
+    const limit = await this._post0Access.freeVideosFor(orgId);
     return this._postRepository.saveTogether(async (tx) => {
       const saved = await write(tx);
       for (const month of months) {
         const used = await this._post0Batches.countVideos(orgId, month, [], tx);
-        if (used > this._post0Access.freeVideosPerMonth()) {
+        if (used > limit) {
           throw new ConflictException(
             'Monthly video usage changed. Refresh and try again.'
           );
