@@ -6,6 +6,14 @@ import {
   type Post0Art,
 } from '@post0/frontend/components/post0-site/post0-art';
 import {
+  Post0VideoDiagramFigure,
+  post0PageDiagram,
+} from '@post0/frontend/components/post0-site/post0-video-diagrams';
+import {
+  Post0ScreenFrame,
+  post0PageShot,
+} from '@post0/frontend/components/post0-site/post0-screens';
+import {
   Post0JsonLd,
   Post0SiteFooter,
   Post0SiteHeader,
@@ -107,6 +115,8 @@ export const Post0Article = ({
         ]
       : [])
   );
+  const pageDiagram = post0PageDiagram(path);
+  const pageShot = pageDiagram ? undefined : post0PageShot(path);
 
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
@@ -147,6 +157,14 @@ export const Post0Article = ({
             </p>
             {answer}
           </div>
+          {pageDiagram && <Post0VideoDiagramFigure diagram={pageDiagram} />}
+          {pageShot && (
+            <Post0ScreenFrame
+              {...pageShot}
+              sizes="(min-width: 768px) 720px, 100vw"
+              className="mt-8"
+            />
+          )}
           <div className="post0-prose mt-10">{children}</div>
 
           {faq.length > 0 && (
