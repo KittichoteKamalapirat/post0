@@ -349,7 +349,7 @@ struct SettingsView: View {
     private var profileHeader: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(current.activeName).font(.title2.bold()).tracking(-0.4)
+                Text(current.activeName).font(.title2.bold()).tracking(-0.4).lineLimit(2)
                 if let email = current.email {
                     Text(verbatim: email).font(.subheadline).foregroundStyle(Post0Design.muted)
                         .privacySensitive()
@@ -401,7 +401,7 @@ struct SettingsView: View {
                     saveError = false
                     renaming = true
                 } label: {
-                    HStack(spacing: 12) {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Workspace name").font(.subheadline).foregroundStyle(Post0Design.muted)
                             Text(current.workspace)
@@ -411,7 +411,7 @@ struct SettingsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
-                        if current.isOwner { Text("Edit").font(.subheadline.weight(.medium)) }
+                        if current.isOwner { Text("Edit").font(.subheadline.weight(.semibold)).underline() }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -526,7 +526,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(current.workspace)
-                    .font(.subheadline).foregroundStyle(Post0Design.muted)
+                    .font(.subheadline).foregroundStyle(Post0Design.muted).lineLimit(2)
                 proSummary
                     .padding(18)
                     .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
@@ -756,12 +756,18 @@ struct SettingsView: View {
         let providers = Provider.allCases.filter { provider in accounts.contains { $0.provider == provider } }
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(isAuthenticated ? current.activeName : "Channels").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Channels").font(.headline).accessibilityAddTraits(.isHeader)
+                    if isAuthenticated {
+                        Text(current.activeName).font(.subheadline).foregroundStyle(Post0Design.muted).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 12)
                 Button { choosingChannel = true } label: {
                     Label("Add channel", systemImage: "plus")
                         .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                 }
+                .fixedSize()
                 .accessibilityIdentifier("settingsAddChannel")
             }
             if providers.isEmpty {

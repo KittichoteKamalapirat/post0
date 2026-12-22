@@ -146,6 +146,13 @@ final class AppModel: ObservableObject {
     private var draftRefresh: Task<Void, Never>?
     private var syncingID: UUID?
     private var draftClient: DraftClient { DraftClient(configuration: session.configuration, transport: session) }
+
+    /// One channel's numbers for the Analytics tab, read live from the server each time.
+    func analytics(channelID: String, days: Int) async throws -> [ChannelMetric] {
+        guard !isFixture else { return [] }
+        return try await AnalyticsClient(configuration: session.configuration, transport: session)
+            .metrics(channelID: channelID, days: days)
+    }
     private let fixtureDraftScope = "fixture-" + UUID().uuidString
     private var isFixture = false
     @Published private(set) var draftRefreshError: String?

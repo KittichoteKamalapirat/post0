@@ -15,6 +15,8 @@ struct ChannelSummary: Codable, Equatable, Hashable, Identifiable, Sendable {
 struct ChannelAvatar: View {
     let channel: ChannelSummary
     let selected: Bool
+    /// Fades the photo of a channel that isn't chosen. The platform badge never fades: YouTube's brand rules forbid it.
+    var dimmed = false
 
     var body: some View {
         AsyncImage(url: channel.pictureURL) { phase in
@@ -29,11 +31,12 @@ struct ChannelAvatar: View {
         }
         .frame(width: 50, height: 50)
         .clipShape(Circle())
+        .opacity(dimmed ? 0.48 : 1)
         .overlay {
             if selected { Circle().stroke(Post0Design.ink, lineWidth: 2).padding(-3) }
         }
         .overlay(alignment: .bottomTrailing) {
-            ChannelIcon(asset: channel.provider.badgeAssetName, size: 19)
+            ChannelIcon(asset: channel.provider.badgeAssetName, size: 20)
                 .padding(1.5)
                 .background(.white, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .offset(x: 2, y: 2)
@@ -49,8 +52,7 @@ struct ChannelTile: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            ChannelAvatar(channel: channel, selected: selected)
-                .opacity(selected ? 1 : 0.48)
+            ChannelAvatar(channel: channel, selected: selected, dimmed: !selected)
             Text(channel.label)
                 .font(.caption.weight(selected ? .bold : .medium))
                 .foregroundStyle(selected ? Post0Design.ink : Post0Design.muted)

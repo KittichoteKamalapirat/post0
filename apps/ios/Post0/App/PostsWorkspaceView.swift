@@ -4,13 +4,14 @@ import Post0Today
 import SwiftUI
 
 enum PostsTab: CaseIterable {
-    case calendar, list, inspiration
+    case calendar, list, inspiration, analytics
 
     var title: String {
         switch self {
         case .calendar: "Calendar"
         case .list: "List"
         case .inspiration: "Inspiration"
+        case .analytics: "Analytics"
         }
     }
 
@@ -19,6 +20,7 @@ enum PostsTab: CaseIterable {
         case .calendar: "postsCalendarButton"
         case .list: "postsListButton"
         case .inspiration: "postsInspirationButton"
+        case .analytics: "postsAnalyticsButton"
         }
     }
 }
@@ -44,6 +46,8 @@ struct PostsWorkspaceView: View {
 
     @State private var filter = PostsFilter.all
     @State private var tab = PostsWorkspaceView.initialTab
+    /// Calendar or List, whichever the Posts tab showed last.
+    @State private var postsView = PostsWorkspaceView.initialTab
     @State private var showsSaveLink = false
 
     private static let preference = "posts.showCalendar"
@@ -63,12 +67,43 @@ struct PostsWorkspaceView: View {
 
     private let createButtonSpace: CGFloat = 76
 
+    /// The bottom tabs. Calendar and List are two views of the same posts, so they share the Posts tab.
+    private enum Section: Hashable { case posts, inspiration, analytics }
+
+    private var section: Section {
+        switch tab {
+        case .calendar, .list: .posts
+        case .inspiration: .inspiration
+        case .analytics: .analytics
+        }
+    }
+
+    private var sectionSelection: Binding<Section> {
+        Binding(get: { section }, set: { chosen in
+            switch chosen {
+            case .posts: if section != .posts { tab = postsView }
+            case .inspiration: tab = .inspiration
+            case .analytics: tab = .analytics
+            }
+        })
+    }
+
     var body: some View {
-        content
-        .padding(.bottom, showsCalendar ? createButtonSpace : 0)
-        .overlay(alignment: .bottomTrailing) { createButton }
-        .background(Post0Design.canvas.ignoresSafeArea())
-        .foregroundStyle(Post0Design.ink)
+        TabView(selection: sectionSelection) {
+            page(.posts)
+                .tabItem { Label("Posts", systemImage: "calendar") }
+                .tag(Section.posts)
+            page(.inspiration)
+                .tabItem { Label("Inspiration", systemImage: "lightbulb") }
+                .tag(Section.inspiration)
+            page(.analytics)
+                .tabItem { Label("Analytics", systemImage: "chart.bar") }
+                .tag(Section.analytics)
+        }
+        .tint(Post0Design.ink)
+        .onChange(of: tab) { _, tab in
+            if tab == .calendar || tab == .list { postsView = tab }
+        }
         .task(id: requestedDay) {
             guard let day = requestedDay else { return }
             tab = .calendar
@@ -105,11 +140,30 @@ struct PostsWorkspaceView: View {
         }
     }
 
+    @ViewBuilder
+    private func page(_ shown: Section) -> some View {
+        if section == shown {
+            content
+                .padding(.bottom, showsCalendar ? createButtonSpace : 0)
+                .overlay(alignment: .bottomTrailing) { if shown != .analytics { createButton } }
+                .background(Post0Design.canvas.ignoresSafeArea())
+                .foregroundStyle(Post0Design.ink)
+        } else {
+            Post0Design.canvas.ignoresSafeArea()
+        }
+    }
+
     private var content: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(PostsTab.allCases, id: \.self, content: viewButton)
+            HStack(spacing: 8) {
+                if section == .posts {
+                    viewButton(.calendar)
+                    viewButton(.list)
+                } else {
+                    Text(tab.title).font(.headline).accessibilityAddTraits(.isHeader)
+                }
             }
+            .frame(minHeight: 56)
             .padding(.horizontal, Post0Design.touchTarget)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .leading) {
@@ -127,7 +181,9 @@ struct PostsWorkspaceView: View {
             .padding(.horizontal, 12)
             .overlay(alignment: .bottom) { Divider() }
             .overlay(alignment: .trailing) {
-                if tab == .inspiration {
+                if tab == .analytics {
+                    EmptyView()
+                } else if tab == .inspiration {
                     if !model.accounts.isEmpty {
                         InspirationChannelMenu(library: model.inspiration, channels: inspirationChannels)
                             .padding(.trailing, 12)
@@ -162,6 +218,10 @@ struct PostsWorkspaceView: View {
                                loadMonth: loadMonth, onRefresh: onRefresh, onManage: onManage)
             } else if tab == .inspiration {
                 InspirationView(library: model.inspiration, channels: inspirationChannels, bottomInset: createButtonSpace)
+            } else if tab == .analytics {
+                AnalyticsView(channels: model.accounts.filter(\.provider.sharesAnalytics).map(\.summary)) {
+                    try await model.analytics(channelID: $0, days: $1)
+                }
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -211,7 +271,7 @@ struct PostsWorkspaceView: View {
     }
 
     private var canFilter: Bool {
-        tab != .inspiration && !model.accounts.isEmpty && (showsCalendar || filter != .drafts)
+        section == .posts && !model.accounts.isEmpty && (showsCalendar || filter != .drafts)
     }
 
     private var inspirationChannels: [ChannelSummary] { model.accounts.map(\.summary) }
@@ -240,19 +300,12 @@ struct PostsWorkspaceView: View {
         let selected = tab == option
         return Button {
             tab = option
-            // Inspiration is a place to visit, so the saved choice stays Calendar or List.
-            if option != .inspiration && !Self.fixture {
+            if !Self.fixture {
                 UserDefaults.standard.set(option == .calendar, forKey: Self.preference)
             }
         } label: {
             Text(option.title)
-                .font(.headline)
-                .foregroundStyle(selected ? Post0Design.ink : .secondary)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 48)
-                .overlay(alignment: .bottom) {
-                    if selected { Capsule().frame(height: 3).padding(.horizontal, 10) }
-                }
+                .filterChip(selected: selected)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -564,7 +617,7 @@ struct ChannelLine: View {
     var body: some View {
         HStack(spacing: 6) {
             if let asset = channel.platform.asset {
-                ChannelIcon(asset: asset, size: 18)
+                ChannelIcon(asset: asset, size: 20)
                     .accessibilityLabel(channel.platform.title)
             } else {
                 Text(channel.platform.title)
@@ -847,9 +900,7 @@ extension View {
             .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.border))
             .frame(minHeight: 44)
     }
-}
 
-private extension View {
     func postCard() -> some View {
         background(.white, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Post0Design.border.opacity(0.48)))

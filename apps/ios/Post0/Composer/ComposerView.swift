@@ -519,7 +519,7 @@ struct ComposerView: View {
             if case .success(let image) = phase {
                 image.resizable().scaledToFill().clipShape(Circle())
                     .overlay(alignment: .bottomTrailing) {
-                        ChannelIcon(asset: asset, size: 16).background(.white, in: Circle())
+                        ChannelIcon(asset: asset, size: 20).background(.white, in: Circle())
                     }
             } else {
                 ChannelIcon(asset: asset, size: 36)
