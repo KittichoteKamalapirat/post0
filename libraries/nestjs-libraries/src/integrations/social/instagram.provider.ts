@@ -10,6 +10,7 @@ import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import { timer } from '@post0/helpers/utils/timer';
 import dayjs from 'dayjs';
 import {
+  AnalyticsUnavailable,
   BadBody,
   Disconnect,
   SocialAbstract,
@@ -1303,6 +1304,14 @@ export class InstagramProvider
         `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=likes,views,comments,shares,saves,replies&access_token=${accessToken}&period=day&since=${since}&until=${until}`
       )
     ).json();
+
+    // Code 10 means Meta has not granted this app the insights permission for this account.
+    if (all?.error?.code === 10 || all2?.error?.code === 10) {
+      throw new AnalyticsUnavailable(
+        'Instagram is not sharing analytics for this account with Post0 yet.'
+      );
+    }
+
     const analytics = [];
 
     analytics.push(
@@ -1317,7 +1326,7 @@ export class InstagramProvider
     );
 
     analytics.push(
-      ...data2.map((d: any) => ({
+      ...(data2 || []).map((d: any) => ({
         label: this.setTitle(d.name),
         percentageChange: 5,
         data: [
