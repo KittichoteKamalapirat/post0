@@ -87,6 +87,8 @@ const usePost0Plan = () => {
     const source = await verify();
     const id = customerID(user!.orgId);
     const purchases = await post0Purchases(post0RevenueCatKey!, id);
+    // RevenueCat's PostHog events then land on this user, not on the workspace customer.
+    purchases.setAttributes({ $posthogUserId: user!.id }).catch(() => {});
     const [offerings, info] = await Promise.all([
       purchases.getOfferings().catch(() => null),
       source === 'free'
@@ -100,7 +102,7 @@ const usePost0Plan = () => {
         source === 'free' ? undefined : subscriptionDetails(source, info),
       packages: offerings?.current?.availablePackages || [],
     };
-  }, [post0RevenueCatKey, user?.orgId, user?.role, verify]);
+  }, [post0RevenueCatKey, user?.orgId, user?.id, user?.role, verify]);
   return useSWR(
     post0RevenueCatKey && user?.orgId && !user.post0Guest
       ? ['post0-plan', user.orgId, user.id, user.role]

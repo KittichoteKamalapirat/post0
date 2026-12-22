@@ -13,6 +13,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { PostsRepository } from '@post0/nestjs-libraries/database/prisma/posts/posts.repository';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 import { CreatePostDto } from '@post0/nestjs-libraries/dtos/posts/create.post.dto';
 import dayjs from 'dayjs';
 import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
@@ -27,7 +28,7 @@ import {
 } from '@prisma/client';
 import { GetPostsDto } from '@post0/nestjs-libraries/dtos/posts/get.posts.dto';
 import { GetPostsListDto } from '@post0/nestjs-libraries/dtos/posts/get.posts.list.dto';
-import { groupBy, shuffle, uniqBy } from 'lodash';
+import { escapeRegExp, groupBy, shuffle, uniqBy } from 'lodash';
 import { v4 as uuidv4 } from 'uuid';
 import { CreateGeneratedPostsDto } from '@post0/nestjs-libraries/dtos/generator/create.generated.posts.dto';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
@@ -72,6 +73,12 @@ import { materializeThreadsClosingReply } from './threads-closing-reply';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
+import striptags from 'striptags';
+import {
+  EmailStatus,
+  emailParagraph,
+  emailPostCard,
+} from '@post0/nestjs-libraries/emails/email.templates';
 import {
   postContentPlainText,
   sanitizePostContent,
@@ -82,6 +89,29 @@ import { countLength } from '@post0/helpers/utils/count.length';
 type PostWithConditionals = Post & {
   integration?: Integration;
   childrenPost: Post[];
+};
+
+// A short code for why a publish failed, never the platform's message: the
+// workflow's own reasons, or the type of the activity failure. A deleted or
+// already published post isn't a failed publish, so it gets no code.
+const PUBLISH_ERROR_KINDS: Record<string, string | undefined> = {
+  'No Post': undefined,
+  'Already posted': undefined,
+  'Refresh channel needed': 'refresh_needed',
+  'Channel disabled': 'channel_disabled',
+};
+const publishErrorKind = (err: any): string | undefined => {
+  if (typeof err === 'string') {
+    return err in PUBLISH_ERROR_KINDS ? PUBLISH_ERROR_KINDS[err] : 'rejected';
+  }
+  if (err?.cause?.timeoutType !== undefined) {
+    return 'timeout';
+  }
+  const type = String(err?.cause?.type || err?.type || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .slice(0, 40);
+  return type || 'unknown';
 };
 
 @Injectable()
@@ -104,8 +134,48 @@ export class PostsService {
     return this._postRepository.searchForMissingThreeHoursPosts();
   }
 
-  updatePost(id: string, postId: string, releaseURL: string) {
-    return this._postRepository.updatePost(id, postId, releaseURL);
+  async updatePost(id: string, postId: string, releaseURL: string) {
+    const post = await this._postRepository.updatePost(id, postId, releaseURL);
+    this.capturePublishOutcome(id, 'post_published');
+    return post;
+  }
+
+  // post_published / post_failed, counted on the workspace owner. The
+  // comments of a thread are part of their post, so only the post counts.
+  private capturePublishOutcome(
+    id: string,
+    event: 'post_published' | 'post_failed',
+    properties: Record<string, unknown> = {}
+  ) {
+    if (!PostHogService.enabled()) {
+      return;
+    }
+    this._postRepository
+      .getPublishAnalytics(id)
+      .then((post) => {
+        if (!post || post.parentPostId) {
+          return;
+        }
+        return PostHogService.capture(
+          post.organization.users[0]?.userId,
+          event,
+          {
+            ...properties,
+            provider: post.integration.providerIdentifier,
+            media_type: containsVideo(post.image)
+              ? 'video'
+              : post.image && post.image !== '[]'
+              ? 'image'
+              : 'text',
+            source:
+              post.creationMethod === 'POST0'
+                ? 'ios'
+                : post.creationMethod.toLowerCase(),
+            organization_id: post.organizationId,
+          }
+        );
+      })
+      .catch((err) => {});
   }
 
   updateResolvedRelease(
@@ -262,6 +332,145 @@ export class PostsService {
       releaseURL: resolved.releaseURL,
       pending: false,
       unavailable: false,
+    };
+  }
+
+  // The email for a publish or failure notification: the post as a card, with
+  // a button to the live post when the platform has given its link
+  async notificationEmail(
+    orgId: string,
+    postId: string,
+    status: EmailStatus,
+    message: string
+  ) {
+    const post = await this._postRepository.getPostForNotification(
+      postId,
+      orgId
+    );
+    if (!post?.integration) {
+      return { html: emailParagraph(message) };
+    }
+
+    const site = (process.env.FRONTEND_URL || 'https://post0.ai').replace(
+      /\/$/,
+      ''
+    );
+    const provider = this._integrationManager.getSocialIntegration(
+      post.integration.providerIdentifier
+    );
+    const platformName =
+      provider?.name || post.integration.providerIdentifier;
+    // the workflow's texts name the platform by its id ("tiktok"), outside of
+    // links ("tiktok.com", "/tiktok")
+    const rename = (text: string) =>
+      text.replace(
+        new RegExp(
+          `(?<![./@\\w])${escapeRegExp(
+            post.integration!.providerIdentifier
+          )}(?![.\\w])`,
+          'gi'
+        ),
+        platformName
+      );
+
+    // platforms that publish before they give the post link (TikTok during
+    // moderation) store a placeholder: only link the post once it is resolved
+    // (one read-only check, never a token refresh from an email)
+    let postUrl = '';
+    if (status === 'success' && post.releaseURL) {
+      postUrl = post.releaseURL;
+      if (provider?.resolveReleaseId) {
+        try {
+          const full = await this._postRepository.getPostById(postId, orgId);
+          const release = await this.resolveRelease(orgId, full!);
+          postUrl =
+            release.pending || release.unavailable ? '' : release.releaseURL;
+        } catch (e) {
+          postUrl = '';
+        }
+      }
+      // multi-target posts join their links with commas
+      postUrl = (postUrl || '').split(',')[0];
+    }
+
+    const media: Array<{ path?: string; thumbnail?: string }> = (() => {
+      try {
+        return JSON.parse(post.image || '[]');
+      } catch (e) {
+        return [];
+      }
+    })();
+    const first = media[0];
+    const thumbnail =
+      first?.thumbnail ||
+      (first?.path && /\.(png|jpe?g|gif|webp)(\?|$)/i.test(first.path)
+        ? first.path
+        : undefined);
+
+    const caption = striptags(
+      (post.content || '').replace(/<\/(p|div|li)>|<br\s*\/?>/gi, ' ')
+    )
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const timeZone =
+      post.organization?.users?.[0]?.user?.timezoneName || 'UTC';
+    const formatTime = (zone: string) =>
+      new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: zone,
+        timeZoneName: 'short',
+      }).format(post.publishDate);
+    let time: string;
+    try {
+      time = formatTime(timeZone);
+    } catch (e) {
+      time = formatTime('UTC');
+    }
+
+    const card = emailPostCard({
+      status,
+      statusLabel:
+        status === 'success'
+          ? 'Published'
+          : status === 'fail'
+          ? 'Failed'
+          : 'Needs attention',
+      platformName,
+      platformIcon: `${site}/icons/platforms/${post.integration.providerIdentifier}.png`,
+      channelName: post.integration.name,
+      time,
+      caption,
+      thumbnail,
+      note:
+        status === 'success'
+          ? postUrl
+            ? undefined
+            : `${platformName} hasn't shared the link to this post yet. Open it from your Post0 calendar in a few minutes.`
+          : rename(message),
+      buttonLabel: postUrl
+        ? `View on ${platformName}`
+        : status === 'success'
+        ? 'Open in Post0'
+        : 'Fix in Post0',
+      buttonUrl: postUrl || `${site}/launches`,
+      ...(postUrl
+        ? { secondaryLabel: 'Open in Post0', secondaryUrl: `${site}/launches` }
+        : {}),
+    });
+
+    return {
+      html: card,
+      platform: { rename },
     };
   }
 
@@ -1236,7 +1445,7 @@ export class PostsService {
   workflowFor(method: CreationMethod) {
     return method === 'POST0' ||
       (method !== 'AUTOPOST' && this._post0Access.enabled())
-      ? 'post0WorkflowV112'
+      ? 'post0WorkflowV113'
       : 'postWorkflowV112';
   }
 
@@ -1754,7 +1963,17 @@ export class PostsService {
   }
 
   async changeState(id: string, state: State, err?: any, body?: any) {
-    return this._postRepository.changeState(id, state, err, body);
+    const update = await this._postRepository.changeState(
+      id,
+      state,
+      err,
+      body
+    );
+    const errorKind = state === 'ERROR' ? publishErrorKind(err) : undefined;
+    if (errorKind) {
+      this.capturePublishOutcome(id, 'post_failed', { error_kind: errorKind });
+    }
+    return update;
   }
 
   async changePostStatus(

@@ -11,6 +11,7 @@ import { ForgotReturnPasswordDto } from '@post0/nestjs-libraries/dtos/auth/forgo
 import { EmailService } from '@post0/nestjs-libraries/services/email.service';
 import { NewsletterService } from '@post0/nestjs-libraries/newsletter/newsletter.service';
 import { CustomerIoService } from '@post0/nestjs-libraries/customer-io/customer-io.service';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 import { NativeAuthVerifierService } from '@post0/backend/services/auth/native-auth-verifier.service';
 import { NativeAuthDto } from '@post0/nestjs-libraries/dtos/auth/native-auth.dto';
 import { AuthIdentityService } from '@post0/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
@@ -21,6 +22,17 @@ import {
   normalizeEmail,
 } from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 import { AttributionService } from '@post0/nestjs-libraries/services/attribution/attribution.service';
+import {
+  emailButton,
+  emailParagraph,
+} from '@post0/nestjs-libraries/emails/email.templates';
+
+const activationEmail = (jwt: string) =>
+  emailParagraph(
+    'Welcome to Post0! Confirm your email address to finish creating your account.'
+  ) +
+  emailButton('Confirm email', `${process.env.FRONTEND_URL}/auth/activate/${jwt}`) +
+  emailParagraph("If you didn't sign up for Post0, you can ignore this email.");
 
 @Injectable()
 export class AuthService {
@@ -84,6 +96,11 @@ export class AuthService {
         this._attributionService
           .lead(registeredUser, body.attribution)
           .catch((err) => {});
+        // a guest only exists in the iOS app; it registers in the web sheet
+        PostHogService.capture(registeredUser.id, 'signed_up', {
+          method: 'email',
+          client: guestUserId ? 'ios' : 'web',
+        });
 
         const addedOrg =
           addToOrg && typeof addToOrg !== 'boolean'
@@ -103,8 +120,8 @@ export class AuthService {
         };
         await this._emailService.sendEmailSync(
           body.email,
-          'Activate your account',
-          `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${obj.jwt}">here</a> to activate your account`
+          'Confirm your email for Post0',
+          activationEmail(obj.jwt)
         );
         return obj;
       }
@@ -187,6 +204,12 @@ export class AuthService {
           userAgent,
         });
 
+    if (resolved.created) {
+      PostHogService.capture(resolved.user.id, 'signed_up', {
+        method: String(identity.provider).toLowerCase(),
+        client: 'ios',
+      });
+    }
     if (resolved.created && identity.email) {
       CustomerIoService.track(
         {
@@ -298,6 +321,10 @@ export class AuthService {
 
     if (resolved.created) {
       const email = identity.email?.address || '';
+      PostHogService.capture(resolved.user.id, 'signed_up', {
+        method: String(identity.provider).toLowerCase(),
+        client: guestUserId ? 'ios' : 'web',
+      });
       this._track('register', email, body.datafast_visitor_id).catch(
         (err) => {}
       );
@@ -410,8 +437,15 @@ export class AuthService {
 
     await this._emailService.sendEmailSync(
       user.email,
-      'Reset your password',
-      `You have requested to reset your password. <br />Click <a href="${process.env.FRONTEND_URL}/auth/forgot/${resetValues}">here</a> to reset your password<br />The link will expire in 20 minutes`
+      'Reset your Post0 password',
+      emailParagraph('Someone asked to reset the password of your Post0 account.') +
+        emailButton(
+          'Reset password',
+          `${process.env.FRONTEND_URL}/auth/forgot/${resetValues}`
+        ) +
+        emailParagraph(
+          "The link expires in 20 minutes. If you didn't ask for this, you can ignore this email and your password stays the same."
+        )
     );
   }
 
@@ -470,8 +504,8 @@ export class AuthService {
 
     await this._emailService.sendEmailSync(
       user.email,
-      'Activate your account',
-      `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${jwt}">here</a> to activate your account`
+      'Confirm your email for Post0',
+      activationEmail(jwt)
     );
 
     return true;

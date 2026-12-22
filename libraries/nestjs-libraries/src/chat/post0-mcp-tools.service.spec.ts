@@ -1,4 +1,6 @@
 import { Post0McpToolsService } from './post0-mcp-tools.service';
+import { runWithContext } from './async.storage';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 
 describe('Post0McpToolsService', () => {
   const tools = new Post0McpToolsService(
@@ -12,6 +14,7 @@ describe('Post0McpToolsService', () => {
   it('exposes the profile tool, existing tools, photo posts and Pinterest image publishing', () => {
     expect(Object.keys(tools)).toEqual([
       'getPost0Profile',
+      'openPost0Home',
       'listPost0Channels',
       'inspectPost0Channel',
       'createPost0VideoPost',
@@ -806,6 +809,79 @@ describe('Post0McpToolsService', () => {
     );
   });
 
+  describe('Post0 home (ChatGPT sidebar)', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1', name: ' Piiman ' } } },
+      requestContext: new Map<string, string>(),
+    };
+
+    it('declares the home UI and the ChatGPT sidebar entrypoint on every surface', () => {
+      for (const variant of ['chatgpt', 'public'] as const) {
+        const tool = new Post0McpToolsService(null!, null!, null!, null!, null!, null!)
+          .tools(variant).openPost0Home as any;
+        expect(tool.mcp._meta).toMatchObject({
+          ui: { resourceUri: 'ui://post0/home' },
+          'openai/ui': { entrypoints: [{ type: 'global' }] },
+        });
+        expect(tool.mcp.annotations).toMatchObject({ title: 'Post0', readOnlyHint: true });
+        // the sidebar opens it with {} as the arguments
+        expect(tool.inputSchema.parse({})).toEqual({});
+      }
+    });
+
+    it('shows the channels, the next 30 days soonest first and the last 7 days', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-21T12:00:00Z'));
+      const post = (id: string, date: string, state: string) => ({
+        id,
+        publishDate: new Date(date),
+        state,
+        releaseURL: null,
+        settings: null,
+        content: `<p>${id}</p>`,
+        integration: { id: 'yt', name: 'Piiman', providerIdentifier: 'youtube' },
+      });
+      const getPosts = jest.fn().mockImplementation(async (_org, { startDate }) =>
+        startDate.startsWith('2026-12-21')
+          ? [post('later', '2026-12-30T09:00:00Z', 'QUEUE'), post('soon', '2026-12-22T09:00:00Z', 'QUEUE')]
+          : [post('posted', '2026-12-19T09:00:00Z', 'PUBLISHED')]
+      );
+      const getIntegrationsList = jest.fn().mockResolvedValue([
+        { id: 'yt', name: 'Piiman', providerIdentifier: 'youtube', disabled: false },
+        { id: 'gmb', name: 'Shop', providerIdentifier: 'gmb', disabled: false },
+      ]);
+      const tool = new Post0McpToolsService(
+        { getIntegrationsList } as any,
+        null!,
+        { getPosts } as any,
+        null!,
+        null!,
+        null!
+      ).tools('chatgpt').openPost0Home as any;
+
+      try {
+        const result = await tool.execute({}, context);
+        expect(getIntegrationsList).toHaveBeenCalledWith('org-1');
+        expect(getPosts).toHaveBeenCalledWith('org-1', {
+          startDate: '2026-12-21T12:00:00.000Z',
+          endDate: '2027-01-20T12:00:00.000Z',
+        });
+        expect(getPosts).toHaveBeenCalledWith('org-1', {
+          startDate: '2026-12-14T12:00:00.000Z',
+          endDate: '2026-12-21T12:00:00.000Z',
+        });
+        expect(result.channels).toEqual([
+          { id: 'yt', name: 'Piiman', platform: 'youtube', disabled: false },
+        ]);
+        expect(result.upcoming.map((p: any) => p.id)).toEqual(['soon', 'later']);
+        expect(result.recent.map((p: any) => p.id)).toEqual(['posted']);
+        expect(result.platforms).toMatchObject({ youtube: 'YouTube' });
+        expect(result.platforms).not.toHaveProperty('gmb');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
   describe('post insights', () => {
     const context = {
       mcp: { extra: { authInfo: { id: 'org-1' } } },
@@ -986,6 +1062,78 @@ describe('Post0McpToolsService', () => {
       expect((await missing.execute({ postId: 'post-1' }, context)).note).toMatch(
         /no longer on the platform/
       );
+    });
+  });
+
+  describe('analytics', () => {
+    const env = process.env;
+    let capture: jest.SpyInstance;
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    const setup = (variant: 'chatgpt' | 'public') => {
+      const getOwnerId = jest.fn().mockResolvedValue('owner-1');
+      const tools = new Post0McpToolsService(
+        null!,
+        null!,
+        null!,
+        null!,
+        null!,
+        { getOwnerId } as any
+      ).tools(variant);
+      return { tools, getOwnerId };
+    };
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1', name: 'Workspace' } } },
+      requestContext: new Map<string, string>(),
+    };
+
+    beforeEach(() => {
+      process.env = { ...env, POSTHOG_KEY: 'phc_test' };
+      capture = jest
+        .spyOn(PostHogService, 'capture')
+        .mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      process.env = env;
+      capture.mockRestore();
+    });
+
+    it('counts a tool call on the workspace owner with the calling assistant', async () => {
+      const { tools, getOwnerId } = setup('public');
+
+      const result = await runWithContext(
+        { requestId: 't', auth: { id: 'org-1' }, client: 'claude' },
+        () => (tools.getPost0Profile as any).execute({}, context)
+      );
+      await settle();
+
+      expect(result).toMatchObject({ id: 'org-1' });
+      expect(getOwnerId).toHaveBeenCalledWith('org-1');
+      expect(capture).toHaveBeenCalledWith('owner-1', 'mcp_tool_called', {
+        tool: 'getPost0Profile',
+        client: 'claude',
+        organization_id: 'org-1',
+      });
+    });
+
+    it('labels every call on the ChatGPT app as chatgpt', async () => {
+      const { tools } = setup('chatgpt');
+      await runWithContext(
+        { requestId: 't', auth: { id: 'org-1' }, client: 'other' },
+        () => (tools.getPost0Profile as any).execute({}, context)
+      );
+      await settle();
+      expect(capture.mock.calls[0][2]).toMatchObject({ client: 'chatgpt' });
+    });
+
+    it('sends nothing while PostHog is off', async () => {
+      delete process.env.POSTHOG_KEY;
+      const { tools, getOwnerId } = setup('public');
+      await runWithContext({ requestId: 't', auth: { id: 'org-1' } }, () =>
+        (tools.getPost0Profile as any).execute({}, context)
+      );
+      await settle();
+      expect(getOwnerId).not.toHaveBeenCalled();
     });
   });
 });

@@ -38,6 +38,7 @@ import {
 } from '@post0/nestjs-libraries/dtos/comments/add.comment.dto';
 import { RealIP } from 'nestjs-real-ip';
 import { CustomerIoService } from '@post0/nestjs-libraries/customer-io/customer-io.service';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 
 @ApiTags('Posts')
 @Controller('/posts')
@@ -316,6 +317,14 @@ export class PostsController {
         source: 'web',
         type: body.type,
         channels: posts.length,
+      });
+    }
+    if (posts.length) {
+      PostHogService.capture(user.id, 'post_scheduled', {
+        provider_count: posts.length,
+        type: body.type,
+        source: 'web',
+        organization_id: org.id,
       });
     }
     return posts;

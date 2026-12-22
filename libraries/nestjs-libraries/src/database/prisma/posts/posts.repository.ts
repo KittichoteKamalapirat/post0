@@ -574,6 +574,31 @@ export class PostsRepository {
     });
   }
 
+  // What post_published / post_failed report to PostHog, and the workspace
+  // owner they are counted on
+  getPublishAnalytics(id: string) {
+    return this._post.model.post.findUnique({
+      where: { id },
+      select: {
+        parentPostId: true,
+        organizationId: true,
+        creationMethod: true,
+        image: true,
+        integration: { select: { providerIdentifier: true } },
+        organization: {
+          select: {
+            users: {
+              where: { role: 'SUPERADMIN', disabled: false },
+              orderBy: { createdAt: 'asc' },
+              take: 1,
+              select: { userId: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
   updatePost(id: string, postId: string, releaseURL: string) {
     return this._post.model.post.update({
       where: {
@@ -602,6 +627,40 @@ export class PostsRepository {
       data: {
         releaseId: String(releaseId),
         ...(releaseURL ? { releaseURL } : {}),
+      },
+    });
+  }
+
+  // What a publish or failure email shows about a post. The owner's time zone
+  // formats the publish time, the integration only gives its display fields.
+  getPostForNotification(id: string, orgId: string) {
+    return this._post.model.post.findFirst({
+      where: {
+        id,
+        organizationId: orgId,
+      },
+      select: {
+        id: true,
+        content: true,
+        image: true,
+        publishDate: true,
+        releaseURL: true,
+        integration: {
+          select: {
+            name: true,
+            providerIdentifier: true,
+          },
+        },
+        organization: {
+          select: {
+            users: {
+              where: { role: 'SUPERADMIN', disabled: false },
+              orderBy: { createdAt: 'asc' },
+              take: 1,
+              select: { user: { select: { timezoneName: true } } },
+            },
+          },
+        },
       },
     });
   }
