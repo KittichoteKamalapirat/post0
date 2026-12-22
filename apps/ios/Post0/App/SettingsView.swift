@@ -401,17 +401,24 @@ struct SettingsView: View {
                     saveError = false
                     renaming = true
                 } label: {
-                    HStack {
-                        Text("Workspace name")
-                        Spacer()
-                        Text(current.workspace).foregroundStyle(Post0Design.muted).lineLimit(2)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Workspace name").font(.subheadline).foregroundStyle(Post0Design.muted)
+                            Text(current.workspace)
+                                .font(.body.weight(.medium))
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
                         if current.isOwner { Text("Edit").font(.subheadline.weight(.medium)) }
                     }
-                    .frame(minHeight: 60).contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .disabled(!current.isOwner)
                 .accessibilityIdentifier("renameWorkspace")
-                .padding(.horizontal, 16)
+                .padding(18)
                 .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
                 VStack(spacing: 14) {
                     LabeledContent("Your role", value: current.roleTitle)
