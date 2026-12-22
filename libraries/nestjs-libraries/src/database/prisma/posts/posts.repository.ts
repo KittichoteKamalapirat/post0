@@ -218,6 +218,9 @@ export class PostsRepository {
         creationMethod: true,
         settings: true,
         image: includeMedia,
+        // the calendar shows a post saved for several channels as one item;
+        // the public API and agent tools keep their response as it was
+        batchId: includeMedia,
         tags: {
           where: {
             tag: {

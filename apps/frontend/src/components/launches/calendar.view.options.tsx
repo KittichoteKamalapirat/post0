@@ -147,8 +147,12 @@ export const CalendarViewOptionsMenu: FC = () => {
       ? t('week_view_options', 'Week view')
       : t('month_view_options', 'Month view');
 
+  const isPhone = () => window.matchMedia('(max-width: 1025px)').matches;
+
+  // the desktop menu closes on a click outside it; the phone sheet has its
+  // own backdrop and close button
   useEffect(() => {
-    if (!open) return;
+    if (!open || isPhone()) return;
     const closeOnOutside = (event: PointerEvent) => {
       const target = event.target as Node;
       if (
@@ -171,8 +175,6 @@ export const CalendarViewOptionsMenu: FC = () => {
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [open]);
-
-  const isPhone = () => window.matchMedia('(max-width: 1025px)').matches;
 
   return (
     <div className="relative">
@@ -207,9 +209,7 @@ export const CalendarViewOptionsMenu: FC = () => {
           onClose={() => setOpen(false)}
           button={{ label: t('done', 'Done'), onClick: () => setOpen(false) }}
         >
-          <div ref={menuRef} className="px-[16px]">
-            <OptionRows view={view} />
-          </div>
+          <OptionRows view={view} />
         </BottomSheet>
       )}
     </div>

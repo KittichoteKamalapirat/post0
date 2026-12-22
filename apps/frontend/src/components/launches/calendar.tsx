@@ -906,7 +906,9 @@ export const CalendarColumn: FC<{
     }
     const byGroup = new Map<string, typeof postList>();
     for (const post of postList) {
-      const key = `${post.group}|${postDates.get(post).valueOf()}`;
+      // posts saved together for several channels share a batch (web) or
+      // a group (phone and agents)
+      const key = `${post.batchId || post.group}|${postDates.get(post).valueOf()}`;
       byGroup.set(key, [...(byGroup.get(key) || []), post]);
     }
     return [...byGroup.values()];
@@ -940,8 +942,10 @@ export const CalendarColumn: FC<{
 
       // a grouped item moves every channel's post with it
       const ids: string[] = item.ids || [item.id];
-      // Find the post to check its state
-      const post = posts.find((p) => p.id === ids[0]);
+      // Find the post to check its state: a group asks before moving when
+      // any of its posts was already published
+      const rows = posts.filter((p) => ids.includes(p.id));
+      const post = rows.find((p) => p.state === 'PUBLISHED') || rows[0];
       // a week column is a whole day, the post keeps its time of day
       const time = post && display === 'week' ? postDates.get(post) : undefined;
       const date = time
@@ -1932,16 +1936,9 @@ const PosterItem: FC<{
         <ChannelIcons
           posts={posts}
           photo={options.photo}
-          max={2}
-          onMedia
-          className="absolute top-[8px] start-[8px] mobile:hidden"
-        />
-        <ChannelIcons
-          posts={posts}
-          photo={options.photo}
           max={1}
           onMedia
-          className="absolute top-[6px] start-[6px] hidden mobile:flex"
+          className="absolute top-[8px] start-[8px] mobile:top-[6px] mobile:start-[6px]"
         />
         <PostStatusMark state={status.tone === 'danger' ? 'ERROR' : post.state} />
         {duration !== undefined && (
