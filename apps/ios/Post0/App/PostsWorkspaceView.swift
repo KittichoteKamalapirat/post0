@@ -221,11 +221,11 @@ struct PostsWorkspaceView: View {
         let enabled = saving || canCompose
         return Button(action: saving ? { showsSaveLink = true } : onCompose) {
             Image(systemName: "plus")
-                .font(.title2.weight(.medium))
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Post0Design.actionText)
                 .frame(width: 56, height: 56)
-                .background(Post0Design.card, in: Circle())
-                .overlay(Circle().strokeBorder(Post0Design.border))
-                .shadow(color: .black.opacity(0.12), radius: 7, y: 3)
+                .background(Post0Design.actionFill, in: Circle())
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
