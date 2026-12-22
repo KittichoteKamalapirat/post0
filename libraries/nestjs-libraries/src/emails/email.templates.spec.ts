@@ -27,6 +27,23 @@ describe('email templates', () => {
     expect(html).not.toContain('word '.repeat(40));
   });
 
+  it('adds the Open in Post0 link under the platform button when given', () => {
+    const html = emailPostCard({
+      status: 'success',
+      statusLabel: 'Published',
+      platformName: 'TikTok',
+      channelName: 'chef',
+      time: 'now',
+      caption: '',
+      buttonLabel: 'View on TikTok',
+      buttonUrl: 'https://www.tiktok.com',
+      secondaryLabel: 'Open in Post0',
+      secondaryUrl: 'https://post0.ai/launches',
+    });
+    expect(html).toContain('href="https://post0.ai/launches"');
+    expect(card('x')).not.toContain('Open in Post0');
+  });
+
   it('puts the logo and the email preferences link around the body', () => {
     process.env.FRONTEND_URL = 'https://post0.ai';
     const html = emailLayout({ title: 'Hello', body: '<p>Body</p>' });

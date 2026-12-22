@@ -457,8 +457,15 @@ export class PostsService {
             ? undefined
             : `${platformName} hasn't shared the link to this post yet. Open it from your Post0 calendar in a few minutes.`
           : rename(message),
-      buttonLabel: postUrl ? `View on ${platformName}` : 'Open in Post0',
+      buttonLabel: postUrl
+        ? `View on ${platformName}`
+        : status === 'success'
+        ? 'Open in Post0'
+        : 'Fix in Post0',
       buttonUrl: postUrl || `${site}/launches`,
+      ...(postUrl
+        ? { secondaryLabel: 'Open in Post0', secondaryUrl: `${site}/launches` }
+        : {}),
     });
 
     return {
