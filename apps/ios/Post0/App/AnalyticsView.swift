@@ -23,11 +23,13 @@ struct ChannelMetric: Decodable, Identifiable, Equatable, Sendable {
 
     let label: String
     let data: [Point]
-    let percentageChange: Double?
     /// Set for rates such as engagement, which the web averages over the days instead of adding them up.
     let average: Bool?
 
     var id: String { label }
+
+    /// Providers send labels in their own casing, such as "IMPRESSION" from X; show them in sentence case.
+    var title: String { label.prefix(1).uppercased() + label.dropFirst().lowercased() }
 
     var summary: String {
         let sum = data.reduce(0) { $0 + $1.total }
@@ -206,7 +208,7 @@ private struct MetricCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(metric.label)
+            Text(metric.title)
                 .font(.subheadline)
                 .foregroundStyle(Post0Design.muted)
                 .lineLimit(2)
@@ -214,12 +216,6 @@ private struct MetricCard: View {
                 .font(.title2.bold())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            if let change = metric.percentageChange, change != 0 {
-                Label(abs(change).formatted(.number.precision(.fractionLength(0...1))) + "%",
-                      systemImage: change > 0 ? "arrow.up.right" : "arrow.down.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(change > 0 ? Post0Design.success : Post0Design.failure)
-            }
             if Set(metric.data.map(\.total)).count > 1 {
                 Chart(Array(metric.data.enumerated()), id: \.offset) { item in
                     LineMark(x: .value("Day", item.offset), y: .value(metric.label, item.element.total))

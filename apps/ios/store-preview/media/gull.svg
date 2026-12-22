@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Flying seagull mail carrier app icon">
+  <title>Mailbird — simple shapes for Rive</title>
+
+  <g id="bird">
+    <g id="tail" data-pivot="356 691">
+      <path id="tail-white" d="M386 652C312 672 202 689 119 687C107 687 103 699 109 712C135 773 210 806 297 796C353 789 410 767 452 728Z" fill="#FFFFFF"/>
+      <path id="tail-navy-tip" d="M112 688C104 689 102 699 109 712C131 763 187 796 255 799C284 783 309 764 328 744C241 741 172 718 112 688Z" fill="#26354D"/>
+    </g>
+
+    <g id="wing" data-pivot="444 648">
+      <path id="wing-white" d="M474 690C404 623 345 556 299 474C238 368 193 270 135 153C124 130 110 128 99 144C82 168 92 231 105 286C144 452 256 633 430 750Z" fill="#FFFFFF"/>
+      <path id="wing-navy-tip" d="M99 144C82 168 92 231 105 286C114 325 128 363 144 399C173 356 201 318 237 278C197 219 157 170 135 153C124 130 110 128 99 144Z" fill="#26354D"/>
+    </g>
+
+    <g id="body" data-pivot="520 656">
+      <ellipse id="body-white" cx="514" cy="655" rx="267" ry="151" transform="rotate(-16 514 655)" fill="#FFFFFF"/>
+      <ellipse id="head-white" cx="624" cy="533" rx="137" ry="143" transform="rotate(-8 624 533)" fill="#FFFFFF"/>
+    </g>
+
+    <g id="strap" data-pivot="449 607">
+      <path id="satchel-strap" d="M444 544C482 573 510 620 522 675C534 725 532 772 510 818L474 808C491 768 491 727 479 684C467 640 445 607 417 585Z" fill="#DD1835"/>
+    </g>
+
+    <g id="satchel" data-pivot="401 747">
+      <rect id="satchel-red" x="305" y="674" width="205" height="158" rx="43" transform="rotate(-15 407 753)" fill="#D91432"/>
+      <circle id="satchel-button" cx="394" cy="741" r="18" fill="#FFD332"/>
+    </g>
+
+    <g id="cap" data-pivot="620 466">
+      <path id="cap-white" d="M486 437C525 391 584 365 647 368C684 369 709 386 720 415C725 432 721 446 712 457C638 444 558 471 511 494C488 489 477 466 486 437Z" fill="#FFFFFF"/>
+      <path id="cap-navy-band" d="M509 488C562 446 648 432 716 447C732 450 741 462 735 472C731 479 722 482 710 484C643 474 571 493 526 522Z" fill="#26354D"/>
+      <ellipse id="cap-visor" cx="730" cy="478" rx="39" ry="19" transform="rotate(-12 730 478)" fill="#26354D"/>
+      <circle id="cap-badge" cx="647" cy="430" r="19" fill="#FFD332"/>
+    </g>
+
+    <g id="eye" data-pivot="570 530">
+      <circle id="eye-black" cx="570" cy="530" r="19" fill="#202735"/>
+    </g>
+
+    <g id="beak" data-pivot="676 548">
+      <g id="lower-beak" data-pivot="655 552">
+        <path id="lower-beak-yellow" d="M654 544C704 532 802 516 930 510C947 512 955 521 947 531C926 546 892 544 866 549L697 591C666 598 641 580 641 555C641 551 647 546 654 544Z" fill="#FFD232"/>
+      </g>
+      <path id="beak-mouth" d="M662 553C730 550 813 531 891 527C846 536 749 569 680 574C665 575 658 566 662 553Z" fill="#A52433"/>
+      <g id="upper-beak" data-pivot="655 552">
+        <path id="upper-beak-yellow" d="M655 524C702 485 787 457 899 446C932 443 955 453 964 476C971 494 960 516 941 524C908 527 872 528 842 535C766 550 705 559 662 557C644 553 641 537 655 524Z" fill="#FFD232"/>
+        <ellipse id="beak-navy-tip" cx="924" cy="485" rx="47" ry="51" transform="rotate(-12 924 485)" fill="#26354D"/>
+      </g>
+    </g>
+  </g>
+</svg>
