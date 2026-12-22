@@ -69,6 +69,7 @@ function setup({
     _post0Access: {
       enabled: () => true,
       freeVideosPerMonth: () => 5,
+      freeVideosFor: async () => 5,
       withinFreeQuota: async (org: string, dates: Date[], exclude: string[]) =>
         withinQuota &&
         org === 'org' &&

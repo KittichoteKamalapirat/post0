@@ -23,7 +23,10 @@ import dynamic from 'next/dynamic';
 import { WalletUiProvider } from '@post0/frontend/components/auth/providers/placeholder/wallet.ui.provider';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
-import { useAttribution } from '@post0/frontend/components/auth/attribution.component';
+import {
+  forgetReferral,
+  useAttribution,
+} from '@post0/frontend/components/auth/attribution.component';
 const WalletProvider = dynamic(
   () => import('@post0/frontend/components/auth/providers/wallet.provider'),
   {
@@ -148,6 +151,7 @@ export function RegisterAfter({
       .then(async (response) => {
         setLoading(false);
         if (response.status === 200) {
+          forgetReferral();
           fireEvents('register');
           return track(TrackEnum.CompleteRegistration).then(() => {
             if (response.headers.get('activate') === 'true') {

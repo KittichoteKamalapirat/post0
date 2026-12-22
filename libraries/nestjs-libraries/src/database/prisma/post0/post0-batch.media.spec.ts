@@ -61,7 +61,7 @@ function setup() {
   };
   const service = new Post0BatchService(
     new Post0BatchRepository(db as unknown as PrismaService),
-    { withinFreeQuota: async () => true, freeVideosPerMonth: () => 5, assertEnabled: jest.fn(), hasActivePro: async (workspace: string) => workspace === 'org' } as unknown as Post0AccessService,
+    { withinFreeQuota: async () => true, freeVideosPerMonth: () => 5, freeVideosFor: async () => 5, assertEnabled: jest.fn(), hasActivePro: async (workspace: string) => workspace === 'org' } as unknown as Post0AccessService,
     {
       mapTypeToPost: async (body: CreatePostDto) => body,
       startWorkflow: jest.fn(),

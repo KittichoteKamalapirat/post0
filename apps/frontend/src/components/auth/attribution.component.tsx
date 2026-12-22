@@ -16,6 +16,9 @@ const getAttribution = (): Record<string, string> => {
   }
 };
 
+// A workspace's invite link (Settings > Billing) carries its code here
+const REFERRAL_PARAM = 'ref';
+
 // URL parameters of the attribution tools configured on the backend, only
 // asked for when the address has a query to look in
 const useAttributionParams = (hasQuery: boolean) => {
@@ -45,7 +48,9 @@ export const AttributionComponent: FC = () => {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const found = (params || []).filter((param) => url.searchParams.get(param));
+    const found = [...(params || []), REFERRAL_PARAM].filter((param) =>
+      url.searchParams.get(param)
+    );
     if (!found.length) {
       return;
     }
@@ -71,4 +76,19 @@ export const AttributionComponent: FC = () => {
 // Click ids to send with the sign-up
 export const useAttribution = () => {
   return useCallback(() => getAttribution(), []);
+};
+
+// An invite counts for one sign-up only: forget it once the account exists,
+// so a later sign-up in this browser isn't credited to the same inviter.
+export const forgetReferral = () => {
+  const attribution = getAttribution();
+  if (!(REFERRAL_PARAM in attribution)) {
+    return;
+  }
+  delete attribution[REFERRAL_PARAM];
+  try {
+    localStorage.setItem('attribution', JSON.stringify(attribution));
+  } catch (err) {
+    // storage is blocked, nothing was kept
+  }
 };

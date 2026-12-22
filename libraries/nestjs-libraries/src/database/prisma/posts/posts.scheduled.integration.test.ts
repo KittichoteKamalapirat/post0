@@ -27,6 +27,7 @@ test(
       batches,
       enabled: () => true,
       freeVideosPerMonth: () => 1,
+      freeVideosFor: async () => 1,
       hasActivePro: async () => false,
     });
     const service = Object.assign(Object.create(PostsService.prototype), {
