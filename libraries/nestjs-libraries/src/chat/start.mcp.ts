@@ -174,7 +174,7 @@ export const startMcp = async (app: INestApplication) => {
     version: '1.0.0',
     protocolVersion: '2026-07-28',
     instructions:
-      'Post0 schedules social media posts. Images or videos the user attaches in the chat cannot be passed to Post0 tools: call uploadWidgetTool, ask the user to drop the same files into the upload box, then use the returned paths as download_url. Create posts as drafts unless the user asks to schedule or publish.',
+      'Post0 schedules social media posts. Images or videos the user attaches in the chat cannot be passed to Post0 tools: call uploadWidgetTool, ask the user to drop the same files into the upload box and to say where and when to post, then on their next message use the uploaded paths (from context or uploadWidgetStatusTool) as download_url. Create posts as drafts unless the user asks to schedule or publish.',
     tools: {
       ...mcpTools.tools('public'),
       uploadWidgetTool: tools.uploadWidgetTool,
