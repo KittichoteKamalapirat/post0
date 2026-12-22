@@ -36,6 +36,22 @@ final class PostsCalendarTests: XCTestCase {
         )
     }
 
+    func testItemsGroupPostsSavedTogetherAtTheSameTime() throws {
+        func post(_ id: String, _ iso: String, batch: String?) throws -> PublicationRow {
+            var value = try row(iso)
+            value = PublicationRow(id: try PostID(id), channel: value.channel, preview: value.preview, publishTime: value.publishTime,
+                                   status: value.status, isRecurring: false, batch: batch)
+            return value
+        }
+        let a = try post("a", "2026-12-23T05:00:00Z", batch: "x")
+        let b = try post("b", "2026-12-23T05:00:00Z", batch: "x")
+        let later = try post("c", "2026-12-23T09:00:00Z", batch: "x")
+        let alone = try post("d", "2026-12-23T05:00:00Z", batch: nil)
+        let posts = [a, alone, b, later]
+        XCTAssertEqual(PostsMonth.items(in: posts, grouped: true).map { $0.map(\.id.rawValue) }, [["a", "b"], ["d"], ["c"]])
+        XCTAssertEqual(PostsMonth.items(in: posts, grouped: false).count, 4)
+    }
+
     func testBangkokMonthHasMondayFirstAndExcludesMidnightOfTheNextMonth() throws {
         let month = PostsMonth(containing: date("2024-02-16T12:00:00Z"), calendar: calendar("Asia/Bangkok"))
         XCTAssertEqual(month.weekdays, ["M", "T", "W", "T", "F", "S", "S"])
