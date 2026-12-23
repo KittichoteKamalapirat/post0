@@ -56,4 +56,30 @@ describe('Public homepage', () => {
     expect(about?.querySelector('a[href="/terms"]')).toBeTruthy();
     expect(about?.querySelector('a[href="/privacy"]')).toBeTruthy();
   });
+  it('answers in the page text what its structured data says', async () => {
+    const page = document.createElement('div');
+    page.innerHTML = await renderHome();
+    const graph = JSON.parse(
+      page.querySelector('script[type="application/ld+json"]')?.textContent ??
+        '{}'
+    )['@graph'];
+    page.querySelectorAll('script').forEach((element) => element.remove());
+    const faq = graph.find(
+      (node: { '@type': string }) => node['@type'] === 'FAQPage'
+    );
+    expect(faq.mainEntity.length).toBe(6);
+    for (const item of faq.mainEntity) {
+      expect(page.textContent).toContain(item.name);
+      expect(page.textContent).toContain(item.acceptedAnswer.text);
+    }
+  });
+  it('links every compared price to the pricing page it came from', async () => {
+    const page = document.createElement('div');
+    page.innerHTML = await renderHome();
+    const rows = page.querySelectorAll('#compare tbody tr');
+    expect(rows.length).toBe(6);
+    expect(
+      page.querySelectorAll('#compare tbody a[href^="https://"]').length
+    ).toBe(5);
+  });
 });
