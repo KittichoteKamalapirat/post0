@@ -183,7 +183,7 @@ export class Post0 implements INodeType {
         type: 'json',
         default: '{}',
         description:
-          'Settings sent with every channel, for example {"title": "My video"} for YouTube',
+          'Settings sent with every channel, for example {"post_type": "post"} for Instagram (required there) or {"title": "My video"} for YouTube. If a channel needs a setting you left out, the error names it.',
         displayOptions: { show: { resource: ['post'], operation: ['create'] } },
       },
 
