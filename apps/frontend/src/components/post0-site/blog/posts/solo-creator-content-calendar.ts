@@ -6,7 +6,7 @@ export const soloCreatorContentCalendar: Post0BlogPost = {
   description:
     'Build a three-post weekly content calendar with a copyable planning table, realistic production limits, and a review routine for solo video creators.',
   keyword: 'social media content calendar for creators',
-  publishAt: '2026-12-23T05:02:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'Start from the hours you can really spend each week, not from an empty month. With 2 hours, plan videos you can record in one setup. With 6 hours, add demos or location footage. Then build each week in four passes: choose 3 questions, record them together, edit and review, and publish and check. Keep one spare evergreen video for a week when a shoot falls through.',
   shareLine: 'Plan from your hours, not an empty month.',

@@ -6,7 +6,7 @@ export const podcastClipsForSocialMedia: Post0BlogPost = {
   description:
     'Select podcast clips with a complete idea, enough context, and a clear payoff, using a scoring worksheet and an example of a stronger excerpt.',
   keyword: 'podcast clips',
-  publishAt: '2026-12-23T04:51:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'Pick a moment that answers one question from start to finish, so someone who never heard the episode understands it. Keep it under 3 minutes so it fits TikTok, Reels and Shorts. Add one line of on-screen context, burn in captions, and end right after the payoff.',
   shareLine: 'One complete answer, under 3 minutes, captioned.',

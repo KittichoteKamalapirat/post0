@@ -6,7 +6,7 @@ export const repurposeTiktokToReelsAndShorts: Post0BlogPost = {
   description:
     'Turn TikToks into Reels and Shorts the right way: use the original file, check length and shape, rewrite the caption, and post to all three at once.',
   keyword: 'repurpose tiktok content',
-  publishAt: '2026-12-23T05:08:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'Use the original video file, not a TikTok download, so there is no watermark. Keep it vertical and under 3 minutes so it fits Reels and Shorts, rewrite the caption for each platform (a title for YouTube, up to five hashtags for Instagram), and post it natively to each, by hand or with a cross-posting app.',
   shareLine: 'Original file, under 3 minutes, a caption per platform.',
