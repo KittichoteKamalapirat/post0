@@ -714,3 +714,119 @@ export const post0ComparisonLogo = (slug: string) =>
 
 export const findPost0Comparison = (slug: string) =>
   POST0_COMPARISONS.find((item) => item.slug === slug);
+
+// The "which tool should I pick?" quiz on /compare and
+// /tools/social-media-scheduler-quiz. Questions are asked in order from
+// `start`; each option either goes to the next question or picks a tool. The
+// same data draws the "how we decide" chart, so the chart is always the real
+// logic. Every pick matches a "they are better for" point on that tool's
+// comparison page. `pick` is a comparison slug, or 'post0' / 'post0-pro'.
+export type Post0PickerOption = {
+  label: string;
+  next?: string;
+  pick?: string;
+  why: string;
+};
+export type Post0PickerQuestion = {
+  id: string;
+  question: string;
+  options: Post0PickerOption[];
+};
+
+export const POST0_PICKER_START = 'need';
+export const POST0_PICKER: Post0PickerQuestion[] = [
+  {
+    id: 'need',
+    question: 'What do you need most?',
+    options: [
+      {
+        label: 'Post the same short video to my own TikTok, Instagram and YouTube',
+        next: 'accounts',
+        why: 'Post0 is built for one short video sent to several channels.',
+      },
+      {
+        label: 'Approvals and reports for a team or clients',
+        pick: 'hootsuite',
+        why: 'Hootsuite has approvals, client reports and per-user seats. Post0 has none of these.',
+      },
+      {
+        label: 'Answer comments and DMs in one inbox',
+        pick: 'shortsync',
+        why: 'ShortSync has a social inbox and DM automation. Post0 has no inbox.',
+      },
+      {
+        label: 'Repost automatically from one account to the others',
+        pick: 'repurpose-io',
+        why: 'Repurpose.io watches a source account and reposts on its own. Post0 posts only what you send it.',
+      },
+      {
+        label: 'Plan how my Instagram grid looks',
+        pick: 'later',
+        why: 'Later has a visual Instagram planner.',
+      },
+      {
+        label: 'Host the scheduler on my own server',
+        pick: 'postiz',
+        why: 'Postiz documents self-hosting with Docker.',
+      },
+      {
+        label: 'Post to Bluesky, Mastodon or Reddit',
+        pick: 'postiz',
+        why: 'Postiz supports many more networks, including Bluesky, Mastodon and Reddit. Post0 covers 8.',
+      },
+    ],
+  },
+  {
+    id: 'accounts',
+    question: 'How many accounts do you post to?',
+    options: [
+      {
+        label: 'Fewer than 15',
+        next: 'content',
+        why: 'Post0 has one flat price for unlimited channels.',
+      },
+      {
+        label: '15 or more, for several brands',
+        pick: 'post-bridge',
+        why: 'Post Bridge plans are built around many accounts, starting at 15.',
+      },
+    ],
+  },
+  {
+    id: 'content',
+    question: 'What do you post?',
+    options: [
+      {
+        label: 'Mostly short videos, sometimes photos',
+        next: 'volume',
+        why: 'Post0 checks each platform’s video settings before it posts.',
+      },
+      {
+        label: 'Lots of text and link posts too',
+        pick: 'buffer',
+        why: 'Buffer puts every post type on one calendar, from $5 a channel.',
+      },
+      {
+        label: 'The same posts on repeat, or big bulk uploads',
+        pick: 'oneup',
+        why: 'OneUp has recurring posts and bulk uploads.',
+      },
+    ],
+  },
+  {
+    id: 'volume',
+    question: 'How many videos do you post a month?',
+    options: [
+      {
+        label: `${POST0_FREE.videosPerMonth} or fewer`,
+        pick: 'post0',
+        why: `Post0 Free covers ${freeVideos} on unlimited channels, with no card.`,
+      },
+      {
+        label: `More than ${POST0_FREE.videosPerMonth}`,
+        pick: 'post0-pro',
+        why: `Post0 Pro removes the monthly limit for ${proMonth}.`,
+      },
+    ],
+  },
+];

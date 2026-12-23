@@ -17,6 +17,9 @@ export type Post0Tool = {
   updatedOn: string;
 };
 
+// Update when the scheduler quiz in post0-comparisons.ts changes.
+export const SCHEDULER_QUIZ_CHECKED_ON = '2026-12-23';
+
 // Update when the image, LinkedIn or YouTube numbers in these tools change.
 export const SOCIAL_TOOLS_CHECKED_ON = '2026-12-19';
 
@@ -202,6 +205,14 @@ export const POST0_TOOLS: Post0Tool[] = [
     summary:
       'Turn your name and topic into YouTube channel names and @handles that follow YouTube’s handle rules, and check any handle.',
     updatedOn: YOUTUBE_HANDLE_CHECKED_ON,
+  },
+  {
+    slug: 'social-media-scheduler-quiz',
+    title: 'Which social media scheduler should I use?',
+    label: 'Scheduler quiz',
+    summary:
+      'Answer a few questions about what you post and how many accounts you run, and get the scheduler that fits, with the reasons.',
+    updatedOn: SCHEDULER_QUIZ_CHECKED_ON,
   },
 ];
 
