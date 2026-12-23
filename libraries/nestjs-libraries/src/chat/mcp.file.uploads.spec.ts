@@ -30,6 +30,10 @@ const callContext = (
 const asOrg = <T>(id: string, fn: () => Promise<T>) =>
   runWithContext({ requestId: 't', auth: { id } }, fn);
 
+// a sealed value starts with a random character, which can already be an x
+const changed = (sealed: string) =>
+  `${sealed[0] === 'x' ? 'y' : 'x'}${sealed.slice(1)}`;
+
 describe('McpFileUploadService', () => {
   // a real 1x1 PNG, so the type check sees PNG bytes
   const png = Buffer.from(
@@ -116,7 +120,7 @@ describe('McpFileUploadService', () => {
 
     await expect(
       service.relayUpload(
-        `x${token.slice(1)}`,
+        changed(token),
         png.length,
         Readable.from([png])
       )
@@ -191,7 +195,7 @@ describe('McpFileUploadService', () => {
       asOrg('org1', () =>
         service.handle(
           params,
-          callContext({ upload: {} }, `x${requestState.slice(1)}`)
+          callContext({ upload: {} }, changed(requestState))
         )
       )
     ).rejects.toMatchObject({ code: -32602 });

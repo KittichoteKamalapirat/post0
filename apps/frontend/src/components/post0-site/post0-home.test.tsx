@@ -36,6 +36,20 @@ describe('Public homepage', () => {
       vi.mocked(getSiteAccount).mockResolvedValue(null);
     }
   });
+  it('links each directory once in the server HTML, without nofollow', async () => {
+    const page = document.createElement('div');
+    page.innerHTML = await renderHome();
+    for (const href of [
+      'https://fazier.com',
+      'https://twelve.tools',
+      'https://startupfa.me',
+      'https://launchtory.com',
+    ]) {
+      const links = page.querySelectorAll(`footer a[href="${href}"]`);
+      expect(links).toHaveLength(1);
+      expect(links[0].getAttribute('rel')).toBe('noopener');
+    }
+  });
   it('explains channel availability and Google API use before sign-in', async () => {
     const page = document.createElement('div');
     page.innerHTML = await renderHome();
