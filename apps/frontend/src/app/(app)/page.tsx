@@ -291,9 +291,9 @@ export default async function Post0PublicHome() {
               <span className="md:block">Publish across your channels.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-7 text-[#625f58] md:text-xl md:leading-8">
-              Post0 publishes your photos and videos to TikTok, Instagram,
-              YouTube and {platformIdentifiers.length - 3} more platforms, now
-              or at the time you pick.
+              Post0 publishes your videos to TikTok, Instagram, YouTube and{' '}
+              {platformIdentifiers.length - 3} more platforms, now or at the
+              time you pick. Photos too, except on YouTube.
             </p>
             {onIPhone ? (
               <div className="mt-8 flex flex-col items-center gap-3">
