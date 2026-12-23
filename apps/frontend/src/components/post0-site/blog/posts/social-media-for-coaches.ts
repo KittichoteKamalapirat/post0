@@ -8,56 +8,74 @@ export const socialMediaForCoaches: Post0BlogPost = {
   keyword: 'social media for coaches',
   publishAt: '2027-01-11T14:00:00Z',
   answer:
-    'For a solo coach, useful social content explains a real client question, demonstrates your approach, and helps viewers judge whether your service fits. Start with a few recurring teaching subjects and one clear next step rather than trying to publish motivational content every day.',
-  shareLine: 'Make your approach easier to understand.',
+    "Post short videos that each answer one real client question, show how you work, or say where your advice stops. Three a week is enough to start. Wyzowl's 2027 survey found 59% of people would most like to learn about a product or service by watching a short video, so a 60-second answer does more than a daily quote card. End each video with one specific next step.",
+  shareLine: 'One real client question per video, three a week.',
   body: `
-## Define the person and the problem
+## Pick one person and one problem
 
-"People who want a better life" is too broad to guide a video. "New managers preparing for difficult team conversations" gives you situations you can explain. Write down the person's current problem, what they have already tried, and what your work can reasonably help them do.
+"Anyone who wants to grow" is too broad to write for. Name the person and the moment: "a new manager who has to give hard feedback for the first time." Every video then answers something that person would search for or ask in a first call.
 
-Keep your qualifications and scope clear. General educational content should not imply a personalized medical, financial, or legal recommendation. If your subject is regulated, use the professional rules that apply to your practice.
+## Four kinds of video
 
-## Use four kinds of teaching content
-
-| Type | Example for a management coach | What it helps viewers judge |
+| Type | Example for a management coach | What the viewer learns about you |
 |---|---|---|
-| Question | How do I open a difficult conversation? | Whether you understand the situation |
-| Demonstration | Rewrite a vague feedback sentence | How your approach works |
-| Boundary | When does this need HR involvement? | Where the advice stops |
-| Process | What happens in a first coaching session? | Whether the service fits |
+| Question | How do I open a difficult conversation? | You understand the situation |
+| Demonstration | Rewrite one vague feedback sentence on screen | How your method works |
+| Boundary | When does this need HR, not a coach? | Where your advice stops |
+| Process | What happens in a first session, minute by minute | Whether the service fits |
 
-The boundary video matters. Explaining when a technique does not apply can be more useful than presenting every problem as something coaching will solve.
+The boundary video matters more than it looks. It shows judgment, and it keeps the wrong clients from booking.
 
-## Write one complete lesson
+## Write one complete lesson in 60 seconds
 
-A sample opening is: "If your feedback starts with 'you always,' rewrite it around one observable event." Show a fictional before-and-after sentence, explain the difference, and invite the viewer to practice with a neutral example.
+1. **The question** (5 seconds): "How do you start a feedback conversation without it turning defensive?"
+2. **The answer** (15 seconds): "Open with the specific behavior and its effect, not your opinion of the person."
+3. **The example** (25 seconds): show a weak sentence ("You're not a team player") next to a better one ("In Tuesday's meeting you cut Sam off twice, and he stopped contributing").
+4. **The limit** (10 seconds): "If there's a conduct or legal issue, involve HR first."
+5. **The next step** (5 seconds): "The free worksheet in my bio has 5 more sentence pairs."
 
-Label fictional scenarios as examples. Do not turn private client conversations into content by merely changing a first name; details can still identify someone. Ask permission before using a real story and consider whether a fictional scenario would teach the same point.
+Give the full answer. Holding back the useful part to force a call reads as a tease, and viewers notice.
 
-## Choose a realistic weekly plan
+## A plan you can keep with a full client load
 
-Try an answer, a demonstration, and a process explanation over one week. Repeat the structure with new questions rather than repeating the same claim. Keep filming simple: an understandable explanation and readable example are enough.
+| Day | Video | Time |
+|---|---|---|
+| Monday | Question | 20 min |
+| Wednesday | Demonstration | 30 min |
+| Friday | Boundary or process | 20 min |
 
-Use the [batch-filming workflow](/blog/batch-film-short-videos) to record compatible lessons together. Reserve time for reviewing claims and responding to relevant questions, not just filling slots.
+Record all three in one sitting with the [batch filming guide](/blog/batch-film-short-videos). That's about 70 minutes plus editing, in one block a week.
 
 ## Make the next step specific
 
-If you offer a resource, explain what it contains. If you invite inquiries, say who the service serves and what the first conversation covers. Avoid a promise of guaranteed transformation or an invented deadline.
-
-Measure suitable inquiries and recurring audience questions alongside views. A widely shared motivational clip may reach many people who do not need your service. A modest teaching video can still clarify your offer for the right person.
-
-When the videos are ready, the [publishing guides](/guides) cover the distribution step. A scheduler helps move finished work; it does not replace your professional review.
+"DM me" is vague. Pick one action that matches what the video taught: a worksheet, a 15-minute fit call, or a page that says who the program is for and what it costs. Then use [Post0's guides](/guides) to post the same video to TikTok, Reels and Shorts at once.
 `,
   faq: [
     {
-      question: 'Do coaches need to post every day?',
+      question: 'How often should a coach post?',
       answer:
-        'No universal daily schedule is required. Begin with a cadence you can sustain while serving clients and use audience response to decide what deserves more effort.',
+        "Three short videos a week is a sustainable start alongside client work. Buffer's study of 2.1 million Instagram posts found 3 to 5 posts a week gave about 12% more reach per post than 1 to 2.",
     },
     {
-      question: 'Should I give away my entire coaching method?',
+      question: "Won't teaching for free stop people from hiring me?",
       answer:
-        'Teach a useful, bounded action. Explain where individual context and professional support become important, without withholding the basic answer promised by the video.',
+        "Usually the opposite. A complete answer to one narrow question shows how you think. Clients pay for applying it to their situation, which a 60-second video can't do.",
+    },
+    {
+      question: 'Should I share client stories?',
+      answer:
+        'Only with written permission and identifying details removed. A made-up example labelled as one teaches the same point with no privacy risk.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Wyzowl: video marketing statistics 2027',
+      url: 'https://wyzowl.com/video-marketing-statistics/',
+    },
+    {
+      label:
+        'Buffer: how often to post on Instagram, data from 2 million posts',
+      url: 'https://buffer.com/resources/how-often-to-post-on-instagram/',
     },
   ],
 };

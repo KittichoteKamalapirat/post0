@@ -8,53 +8,68 @@ export const founderLedVideoMarketing: Post0BlogPost = {
   keyword: 'founder led marketing',
   publishAt: '2027-01-15T14:00:00Z',
   answer:
-    'Founder-led video marketing works best when the founder explains customer problems and shows how the product addresses them. Choose a small recurring format, use real product evidence, and protect building time instead of turning every working day into a content production day.',
-  shareLine: 'Explain the customer problem, then show the product.',
+    "Explain the customer's problem, then show the real product handling it. Stick to 3 repeatable formats (problem, demo and decision story) and cap filming at one 90-minute block a week, so building time stays protected. Wyzowl's 2027 survey found 89% of people say a video has convinced them to buy, and 51% of businesses now make product demos.",
+  shareLine: "Show the customer's problem, then the real product.",
   body: `
-## Lead with the buyer's work
+## Lead with the buyer's work, not your roadmap
 
-Your implementation details may be interesting to other builders without helping a buyer decide. Start with the task the buyer wants to complete: sending an invoice, preparing a lesson, or checking a publishing result.
+"We shipped v2.3" means little to someone who hasn't bought yet. "Here's why exporting a client report took 14 clicks, and how it takes 3 now" shows them a problem they recognize and the product fixing it.
 
-A technical detail belongs when it explains a meaningful tradeoff. "We changed our queue" is an internal update. "A failed destination now has a separate result so you can identify what needs attention" explains a user consequence, if that is what your product actually does.
+## Three formats on repeat
 
-## Use three recurring formats
+| Format | Prompt | What to show | Example |
+|---|---|---|---|
+| Problem | What makes this task frustrating? | The real workflow, warts and all | Copying the same caption into 3 apps |
+| Demo | How does the product handle it today? | The actual working screen, no mockups | One upload going to 3 accounts |
+| Decision | Why did we choose this limit? | The tradeoff and who it serves | Why the free plan stops at 5 videos a month |
 
-| Format | Prompt | Evidence to show |
+Three formats are enough. You never start from a blank page, and viewers learn what to expect.
+
+## Why demos carry the most weight
+
+In Wyzowl's 2027 survey, 98% of people had watched an explainer video to learn about a product, and 89% said a video had convinced them to buy. Among businesses, 51% made product demos, up from 39% the year before. A founder showing the real screen is the most direct version of that.
+
+## A weekly routine that protects building time
+
+| When | What | Time |
 |---|---|---|
-| Problem explanation | What makes this task frustrating? | A realistic workflow or original example |
-| Product demonstration | How does the current product handle it? | The actual working interface |
-| Decision story | Why did we choose this limit or behavior? | The tradeoff and who it serves |
+| Monday | Write 3 one-line prompts from the week's support emails and calls | 15 min |
+| Tuesday | Record all 3 in one session | 60 to 90 min |
+| Wednesday | Edit, caption, schedule for Wed, Fri and Mon | 45 min |
 
-Do not present planned features as available. Label prototypes and future work explicitly, and avoid recording a polished mockup as though it were a live product.
+That's under 3 hours a week. If a launch week eats it, post one demo and skip the rest. A missed week costs less than a rushed, inaccurate one.
 
-## Use a narrow weekly routine
+## Keep the demo honest
 
-Keep a note of customer questions during normal work, without copying private data into a content folder. Once a week, choose one question and one product change that are ready to explain. Record the demonstration using a clean test account.
+- Record the product as it ships today. If a feature is in beta, say so on screen.
+- Show the slow step if there is one. Viewers who later find a hidden delay stop trusting the next video.
+- Don't show customer data. Use a demo workspace with made-up names.
 
-A sample week could contain one problem video and one demo. Add a decision story only when there is a real decision worth sharing. The schedule should be supported by the product work, not compete with it for every hour.
+## Check it against the business, monthly
 
-## Make the demonstration honest
-
-Show a typical path and the important limits. If the workflow needs a particular account type or a paid plan, say so when it matters. Do not cut out a necessary manual step to make the product look more automatic.
-
-Hide customer details, credentials, browser notifications, and private dashboards before recording. Review the final export for accidental exposure rather than assuming the crop removed everything.
-
-## Review business relevance
-
-Track relevant questions, suitable signups or inquiries where measurable, and the time spent producing videos. A post celebrated by other founders may be useful community participation, but it is not proof that the buyer message works.
-
-Keep product facts in a maintained source and link to current details instead of embedding volatile pricing in every video. Post0's own [FAQ](/faq) illustrates the kind of reference a viewer can check before choosing a publishing workflow.
+Views alone don't tell you much. Once a month, compare the videos against signups, demo requests or replies that mention a video. Keep the format that brings people who match your customer, even if another one gets more views. See the [FAQ](/faq) for what Post0 can post for you.
 `,
   faq: [
     {
-      question: 'Do founders need to share personal details to build trust?',
+      question: 'Do I have to show my face or personal life?',
       answer:
-        'No. Clear explanations, accurate demonstrations, and honest tradeoffs can show how you think without exposing your private life.',
+        'No. A clear explanation over a screen recording, with your voice, shows how you think. Your private life can stay private.',
     },
     {
-      question: 'Should I share every feature I ship?',
+      question: 'Should every product update become a video?',
       answer:
-        'Share changes that help the intended customer understand a problem or make a decision. Internal updates do not all need to become marketing content.',
+        'No. Only the changes that help a future customer understand a problem or make a decision. Internal updates can stay in the changelog.',
+    },
+    {
+      question: 'How long should a founder demo be?',
+      answer:
+        'Long enough for one task from start to finish, often 30 to 90 seconds. Keep it under 3 minutes so the same file fits TikTok, Reels and YouTube Shorts.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Wyzowl: video marketing statistics 2027',
+      url: 'https://wyzowl.com/video-marketing-statistics/',
     },
   ],
 };

@@ -8,56 +8,72 @@ export const productDemonstrationVideoShotList: Post0BlogPost = {
   keyword: 'product demonstration video',
   publishAt: '2027-02-03T14:00:00Z',
   answer:
-    'A useful product demonstration shows what the item does under realistic conditions, including size, operation, and important limits. Plan a wide view, a close detail, the main action, and the result so a buyer can judge fit instead of relying on a feature list.',
-  shareLine: 'Show the product doing the actual job.',
+    "Shoot 6 shots for one use case: the whole product next to a size reference, the setup, the main action, a close detail, the result and one honest limitation. Each shot answers a question a buyer would otherwise email you about. In Wyzowl's 2027 survey, 89% of people said a video had convinced them to buy, and 59% would rather learn about a product from a short video than any other way.",
+  shareLine: 'Six shots, six buyer questions answered.',
   body: `
-## Choose one use case
+## One video, one use case
 
-A video demonstrating every feature can become hard to follow. Start with one customer task: packing a lunch, storing a cable, opening a notebook flat, or setting up a small display.
-
-Write the claim in observable terms. "This compartment fits these items" is easier to demonstrate than "the perfect organizer for everyone." Do not imply safety, health, durability, or performance properties you have not substantiated.
+A bag that works as a laptop bag and a gym bag needs two videos. Pick the most common use case first, which is the one customers ask about most. Write it down: "Carrying a 14-inch laptop and a charger to work."
 
 ## Copy this shot list
 
-| Shot | What it shows | Buyer question |
-|---|---|---|
-| Overall view | The whole product beside a clear size reference | How large is it? |
-| Setup | What the customer needs before using it | Is anything else required? |
-| Main action | The product doing the task | How does it work? |
-| Close detail | Closure, surface, control, or connection | What should I inspect? |
-| Result | The completed use case | What does success look like? |
-| Limitation | A relevant boundary | When is it not suitable? |
+| Shot | What it shows | Buyer question | Example (a laptop bag) | Seconds |
+|---|---|---|---|---|
+| 1. Overall | The whole product beside something everyone knows the size of | How big is it? | The bag next to an A4 sheet and a 14-inch laptop | 3 |
+| 2. Setup | What's needed before use | Do I need anything else? | Adjusting the strap length | 4 |
+| 3. Main action | The product doing the job | Does it work? | Laptop, charger and bottle going in, zip closing | 6 |
+| 4. Close detail | The part buyers inspect | Is it well made? | Stitching on the strap anchor, the zip pull | 4 |
+| 5. Result | The job done | What does success look like? | Worn on the shoulder, fully packed | 3 |
+| 6. Limitation | Where it stops working | When is it not for me? | "A 16-inch laptop doesn't fit" | 4 |
 
-Use an accurate size reference and provide real dimensions in a maintained listing when size affects the purchase. Perspective alone can mislead.
+About 25 seconds before voice-over. Film in 9:16 at 1080 × 1920, so one file fits TikTok, Reels and Shorts.
 
-## Keep the demonstration fair
+## Why include the limitation
 
-Use normal conditions and show necessary steps. Do not hide an accessory, preparation task, or limitation that changes the result. If a sequence is sped up, label it when otherwise it would imply unrealistic speed.
+It feels risky, but it heads off returns and one-star reviews from people it was never right for. It also makes shots 1 to 5 more believable. Viewers trust a seller who says what the product can't do.
 
-For products involving heat, electricity, tools, food handling, or other safety considerations, follow the applicable instructions and keep filming from interfering with safe use.
+## Keep it fair
 
-## Explain what viewers are seeing
+- Show the product at normal speed for the main action. Speed it up only for long, dull steps, and say so on screen.
+- Use the colour and size you actually sell. If the one in the video is a prototype, label it.
+- Don't use a filter that changes the product's colour. Film by a window, or under one light with a known colour temperature.
 
-Pair each action with a short explanation. "The divider separates these two items" is more useful than repeating the product name. Keep essential details visible and captions away from the action.
+## Explain what the viewer sees
 
-Use original audio or appropriately licensed music. A product video is commercial content, so check the rights for the actual use and destinations rather than assuming a song available in one app is cleared everywhere.
+Add on-screen text for anything a muted viewer would miss: sizes in cm and inches, the weight, "fits up to 14-inch". In a 2019 Verizon Media and Publicis survey, 69% of US adults said they watch video with the sound off in public.
 
-## Review as a buyer
+## Review it as a buyer
 
-Watch the export and ask what remains uncertain: size, included parts, compatibility, care, or delivery. Use those questions for a follow-up instead of cramming everything into the first clip.
+Watch the final cut on a phone with the sound off, and ask: could I answer the 6 questions from this video alone? If one shot leaves you guessing, reshoot that shot only.
 
-Add the finished video to your [small-business plan](/blog/social-media-for-owner-operated-business). Point to the current product page for details that may change, such as stock and price.
+More ideas for small shops: [social media for an owner-operated business](/blog/social-media-for-owner-operated-business).
 `,
   faq: [
     {
-      question: 'Do I need a studio for product videos?',
+      question: 'How long should a product demo video be?',
       answer:
-        'No. A stable, well-lit setup can be sufficient when the product and action are clear. Accuracy and readability matter more than elaborate decoration.',
+        'Long enough to show one use case from start to finish, usually 20 to 60 seconds for social media. Keep it under 3 minutes so it fits YouTube Shorts as well as TikTok and Reels.',
     },
     {
-      question: 'Should I show limitations in a product demo?',
+      question: 'Should I use music or a voice-over?',
       answer:
-        'Yes, when they affect fit or safe use. A useful demonstration helps someone decide, including when the product is not appropriate.',
+        'Either works, but put the key facts on screen as text, because many viewers watch muted. Only use music you have the rights to.',
+    },
+    {
+      question: 'Do I really need to show a limitation?',
+      answer:
+        "It's the shot most sellers skip and the one buyers trust most. It also cuts down on returns from people the product was never right for.",
+    },
+  ],
+  sources: [
+    {
+      label: 'Wyzowl: video marketing statistics 2027',
+      url: 'https://wyzowl.com/video-marketing-statistics/',
+    },
+    {
+      label:
+        '3Play Media: Verizon Media and Publicis find viewers want captions (2019)',
+      url: 'https://www.3playmedia.com/blog/verizon-media-and-publicis-media-find-viewers-want-captions/',
     },
   ],
 };
