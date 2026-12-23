@@ -8,55 +8,71 @@ export const evergreenVideoBacklog: Post0BlogPost = {
   keyword: 'evergreen content ideas',
   publishAt: '2027-03-29T14:00:00Z',
   answer:
-    'An evergreen video backlog is a reserve of finished or nearly finished clips that remain useful beyond a specific event. Build it from recurring audience questions, label anything that can expire, and use it to protect busy weeks without publishing outdated advice.',
-  shareLine: 'Keep a useful reserve, not a forgotten folder.',
+    'Keep a reserve of 5 finished videos that will still be true in 6 months, like how-tos, answers to common questions and your process. Store each with its caption, cover and a "check before posting" note. Use one only when a planned post falls through, and refill it within 2 weeks. If you\'re using the reserve more than twice a month, the plan is too big, not the reserve too small.',
+  shareLine: 'Five finished videos for the week a plan falls through.',
   body: `
-## Define what can stay useful
+## Decide what can stay useful
 
-Evergreen does not mean permanently correct. A video about framing a demonstration may last longer than a tutorial showing an app's current menu, but both still need review. Prices, dates, availability, laws, and platform interfaces are obvious expiration risks.
+A video is evergreen if it's still true and useful in 6 months.
 
-Choose questions people ask repeatedly. "How do I keep a phone steady for a tabletop shot?" is a stronger reserve topic than "What I think about today's announcement." Keep timely commentary in a separate list so it does not accidentally become emergency filler.
+| Evergreen | Not evergreen |
+|---|---|
+| "How to clean a cast-iron pan" | "Our holiday hours" |
+| "Why we use this paper" | "20% off this weekend" |
+| "3 mistakes beginners make" | A reaction to this week's news |
+| Answers to your top 5 customer questions | Anything showing a price that will change |
 
 ## Build a five-video reserve
 
-| Type | Example | Check before reuse |
+| Slot | Type | Example (a home coffee roaster) |
 |---|---|---|
-| Beginner answer | What is B-roll? | Are examples still relevant? |
-| Demonstration | How I position a desk lamp | Does the result match the explanation? |
-| Decision aid | Tripod or stable shelf? | Are safety conditions clear? |
-| Common mistake | Why the product is out of focus | Is the camera advice still accurate? |
-| Process story | What I check before exporting | Has the workflow changed? |
+| 1 | How-to | "Dial in a pour-over in 3 tries" |
+| 2 | Common question | "Light or dark roast for espresso?" |
+| 3 | Process | Roasting one batch, start to finish |
+| 4 | Mistake | "Why your coffee tastes sour" |
+| 5 | Story | Why you started |
 
-These are starting prompts. Replace them with subjects from your [content pillars](/blog/content-pillars-for-solo-creators). A reserve should serve the audience you want now, not preserve every topic you have ever covered.
+Pull them from your [content pillars](/blog/content-pillars-for-solo-creators) so the reserve matches what you normally post. Filming 5 extra on a normal batch day takes about an hour.
 
 ## Store the context with the file
 
-Give each video a short record: working title, viewer question, file location, captions, rights notes, last reviewed date, and reason it might expire. Label it "ready" only when the file and required publishing details are available.
+Each reserve video needs:
 
-Keep finished exports separate from rough cuts. A file called "final-final-2" is difficult to trust when you are rushing. A title such as "tabletop-focus-demo-approved" and a dated record is easier to check.
+| Item | Example |
+|---|---|
+| File name | reserve_03_roast-process_2027-03.mp4 |
+| Caption | Written and ready |
+| Cover | Chosen frame or image |
+| Check before posting | "Still selling this bean? Price on screen?" |
+| Filmed on | March 2027 |
 
-## Use a reserve slot deliberately
+## Use a reserve slot on purpose
 
-When a planned shoot fails, pick a reserve clip that fits the week's subject. Review it with fresh eyes. Check dates and claims, watch the exported file, and adapt the caption to the current context. Do not describe old footage as something that happened today.
+Use a reserve video when a planned post can't go out: you're sick, a shoot failed, or a busy week. Run the check line first. Then mark it as used, and film a replacement within 2 weeks. Keep the regular plan in the [solo creator content calendar](/blog/solo-creator-content-calendar).
 
-Publish the reserve clip, then create a replacement when you have capacity. You do not need a giant library. Enough for one or two disrupted weeks may solve the problem without adding a second production job.
+## Notice what the backlog tells you
 
-## Notice when the backlog is telling you something
-
-If you never use a clip, it may be hard to publish for a reason: weak topic, unclear opening, or outdated information. Fix or archive it. If you constantly exhaust the reserve, your normal calendar may exceed your capacity.
-
-Review the backlog alongside your [weekly calendar](/blog/solo-creator-content-calendar). The useful measure is how often it helps you publish something worthwhile, not how many unused files it contains.
+| What happens | What it means |
+|---|---|
+| Reserve used 0 times in 2 months | Fine. Refresh any video older than 6 months. |
+| Used 1 to 2 times a month | Normal. Keep refilling. |
+| Used 3 or more times a month | The plan is too big. Post less often, on purpose. |
 `,
   faq: [
     {
-      question: 'Is an evergreen backlog the same as reposting old videos?',
+      question: 'How many evergreen videos should I keep in reserve?',
       answer:
-        'No. It can include unpublished finished videos as well as older material you deliberately update. Always check whether the content and context still hold.',
+        'Five is enough for most solo creators: about 2 weeks of posts at 2 or 3 a week.',
     },
     {
-      question: 'How large should my reserve be?',
+      question: 'When should I check an evergreen video before posting?',
       answer:
-        'Start with enough for one disrupted week. Expand only if you can keep the clips reviewed and easy to find.',
+        'Every time. Check the price, the product and any date on screen, using the note stored with the file.',
+    },
+    {
+      question: 'Do evergreen videos perform worse?',
+      answer:
+        "There is no fixed rule. A how-to or an answer people search for can keep being found long after posting, which a reaction to news can't.",
     },
   ],
 };
