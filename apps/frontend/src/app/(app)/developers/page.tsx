@@ -10,10 +10,7 @@ import {
   Post0CodeBlock,
   withInlineCode,
 } from '@post0/frontend/components/post0-site/post0-mcp-setup';
-import {
-  findPost0Assistant,
-  POST0_CODEX_CLI_STEPS,
-} from '@post0/frontend/components/post0-site/post0-assistants';
+import { findPost0Assistant } from '@post0/frontend/components/post0-site/post0-assistants';
 import {
   post0Graph,
   post0OrganizationSchema,
@@ -156,11 +153,35 @@ const N8N_STEPS = [
   'Channel and Media operations list channels and upload files or links for later steps.',
 ];
 
-// Codex CLI setup comes from the /mcp/codex guide so the two never drift.
-const codex = findPost0Assistant('codex')!;
+// Install guides for coding agents in the terminal. Install code and
+// troubleshooting come from the /mcp/<slug> guides so the two never drift.
+// videoId is a YouTube id; the video shows only once it is set.
+const CLI_CLIENTS = [
+  {
+    id: 'codex',
+    slug: 'codex',
+    title: 'Codex CLI',
+    install: 'Add the Post0 MCP server to `~/.codex/config.toml`:',
+    signIn:
+      'Run `codex mcp login post0`, sign in to Post0 in the browser and select Authorize.',
+    apiKey:
+      'For unattended runs, put a workspace API key in `POST0_API_KEY` and add `bearer_token_env_var = "POST0_API_KEY"` under `[mcp_servers.post0]`.',
+    videoId: undefined as string | undefined,
+  },
+  {
+    id: 'claude-code',
+    slug: 'claude-code',
+    title: 'Claude Code',
+    install: 'Add the Post0 MCP server from your terminal:',
+    signIn:
+      'Start Claude Code, run `/mcp`, pick post0, sign in to Post0 in the browser and select Authorize.',
+    apiKey:
+      'For scheduled jobs, add the server with your workspace API key as an `Authorization: Bearer` header instead of signing in.',
+    videoId: undefined as string | undefined,
+  },
+].map((client) => ({ ...client, guide: findPost0Assistant(client.slug)! }));
 
-// YouTube id of the Codex CLI walkthrough. The video shows only once it is set.
-const CODEX_CLI_VIDEO_ID: string | undefined = undefined;
+const FIRST_PROMPT = 'List my Post0 channels.';
 
 const sectionTitle = 'mt-14 scroll-mt-24 text-3xl font-bold';
 const linkClass =
@@ -193,7 +214,8 @@ export default function Post0DevelopersPage() {
               { href: '#api', label: 'REST API', detail: 'API keys, endpoints' },
               { href: '#cli', label: 'CLI', detail: 'Post from the terminal' },
               { href: '#n8n', label: 'n8n', detail: 'Post from a workflow' },
-              { href: '#codex', label: 'Codex CLI', detail: 'Post from Codex in the terminal' },
+              { href: '#codex', label: 'Codex CLI', detail: 'Install guide' },
+              { href: '#claude-code', label: 'Claude Code', detail: 'Install guide' },
               { href: '/mcp', label: 'MCP', detail: 'Post from Claude or ChatGPT' },
             ].map((item) => (
               <Link
@@ -291,43 +313,74 @@ export default function Post0DevelopersPage() {
             ))}
           </ol>
 
-          <h2 id="codex" className={sectionTitle}>
-            Codex CLI
-          </h2>
-          <p className="mt-4 leading-7 text-[#625f58]">
-            {withInlineCode(
-              'Codex in the terminal can post for you through the Post0 MCP server: ask it to schedule `./video.mp4` and it uploads the file and creates the post.'
-            )}
-          </p>
-          {CODEX_CLI_VIDEO_ID && (
-            <div className="mt-6 aspect-video overflow-hidden rounded-[16px] border border-[#e5dfd5] bg-black">
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${CODEX_CLI_VIDEO_ID}`}
-                title="Set up Post0 in the Codex CLI"
-                allow="encrypted-media; picture-in-picture"
-                allowFullScreen
-                loading="lazy"
-                className="h-full w-full"
-              />
+          {CLI_CLIENTS.map((client) => (
+            <div key={client.id}>
+              <h2 id={client.id} className={sectionTitle}>
+                {client.title}
+              </h2>
+              <p className="mt-4 leading-7 text-[#625f58]">
+                {withInlineCode(
+                  `${client.title} can post for you through the Post0 MCP server: ask it to schedule \`./video.mp4\` and it uploads the file and creates the post.`
+                )}
+              </p>
+              {client.videoId && (
+                <div className="mt-6 aspect-video overflow-hidden rounded-[16px] border border-[#e5dfd5] bg-black">
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${client.videoId}`}
+                    title={`Set up Post0 in ${client.title}`}
+                    allow="encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    loading="lazy"
+                    className="h-full w-full"
+                  />
+                </div>
+              )}
+              <h3 className="mt-8 text-xl font-semibold">1. Install</h3>
+              <p className="mt-2 leading-7 text-[#625f58]">
+                {withInlineCode(client.install)}
+              </p>
+              {client.guide.code && (
+                <Post0CodeBlock
+                  label={client.guide.codeLabel ?? 'Terminal'}
+                  code={client.guide.code}
+                />
+              )}
+              <h3 className="mt-8 text-xl font-semibold">2. Sign in</h3>
+              <p className="mt-2 leading-7 text-[#625f58]">
+                {withInlineCode(client.signIn)}{' '}
+                {withInlineCode(client.apiKey)}
+              </p>
+              <h3 className="mt-8 text-xl font-semibold">3. Test it</h3>
+              <p className="mt-2 leading-7 text-[#625f58]">
+                Ask it:
+              </p>
+              <Post0CodeBlock label="Prompt" code={FIRST_PROMPT} />
+              <p className="mt-4 leading-7 text-[#625f58]">
+                It should list your connected channels. Then try:
+              </p>
+              <ul className="mt-2 list-disc space-y-2 ps-6 leading-7 text-[#625f58]">
+                {client.guide.prompts.slice(0, 2).map((prompt) => (
+                  <li key={prompt}>{withInlineCode(prompt)}</li>
+                ))}
+              </ul>
+              <h3 className="mt-8 text-xl font-semibold">Troubleshooting</h3>
+              <dl className="mt-2 space-y-4 leading-7">
+                {client.guide.troubleshooting.map((item) => (
+                  <div key={item.problem}>
+                    <dt className="font-semibold">{item.problem}</dt>
+                    <dd className="text-[#625f58]">
+                      {withInlineCode(item.fix)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-6 leading-7 text-[#625f58]">
+                <Link href={`/mcp/${client.slug}`} className={linkClass}>
+                  Full {client.guide.name} guide
+                </Link>
+              </p>
             </div>
-          )}
-          <ol className="mt-4 list-decimal space-y-2 ps-6 leading-7 text-[#625f58]">
-            {POST0_CODEX_CLI_STEPS.map((step) => (
-              <li key={step}>{withInlineCode(step)}</li>
-            ))}
-          </ol>
-          {codex.code && (
-            <Post0CodeBlock label={codex.codeLabel ?? 'Config'} code={codex.code} />
-          )}
-          <p className="mt-4 leading-7 text-[#625f58]">
-            {withInlineCode(
-              'For unattended runs, put a workspace API key in `POST0_API_KEY` and add `bearer_token_env_var = "POST0_API_KEY"` under `[mcp_servers.post0]`.'
-            )}{' '}
-            <Link href="/mcp/codex" className={linkClass}>
-              Full Codex guide
-            </Link>
-            .
-          </p>
+          ))}
 
           <h2 className={sectionTitle}>AI assistants</h2>
           <p className="mt-4 leading-7 text-[#625f58]">
