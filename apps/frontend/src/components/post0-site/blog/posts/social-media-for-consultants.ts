@@ -9,57 +9,65 @@ export const socialMediaForConsultants: Post0BlogPost = {
   keyword: 'social media for consultants',
   publishAt: '2027-02-26T14:00:00Z',
   answer:
-    "A consultant's short videos should help a potential client make a specific decision or recognize a problem worth investigating. Use original scenarios and clear tradeoffs to demonstrate reasoning without publishing confidential client details or implying a universal recommendation.",
-  shareLine: 'Make the decision easier to understand.',
+    "Pick one decision your buyer faces, and make a 60-second video that lays out two options, what each costs, and when you'd pick each. Use a made-up company, not a client. Finish with one next step that matches the decision. Edelman and LinkedIn's 2024 report, a survey of nearly 3,500 managers, notes that at any moment 95% of business clients aren't actively looking to buy. Useful decision videos keep you in mind until they are.",
+  shareLine: 'One buyer decision, two options, the numbers behind each.',
   body: `
 ## Pick a decision your buyer faces
 
-A broad topic such as "business strategy" is hard to make useful in a short clip. "When should a small team document a repeated handoff?" gives you a concrete decision and conditions to discuss.
+Consultants are hired to help someone decide. A good topic is a choice your buyer is stuck on this quarter, said in their words:
 
-Write who is deciding, what options exist, and what would change the answer. This protects the video from becoming a generic list of tips.
+- "Should we hire a full-time marketer or use an agency?"
+- "Do we raise prices for existing customers, or only new ones?"
+- "Is it time to move off spreadsheets?"
 
 ## Use a decision-guide structure
 
-| Section | Example for an operations consultant |
-|---|---|
-| Situation | A small team repeats the same handoff each week |
-| Options | Keep an informal conversation or document the process |
-| Criteria | Frequency, error cost, and number of people involved |
-| Example | A fictional weekly order-preparation handoff |
-| Limit | Sensitive or regulated work may need a more formal process |
+| Part | Seconds | Example (hire vs agency) |
+|---|---|---|
+| The decision | 5 | "Hire a marketer, or use an agency?" |
+| Option A, with its cost | 15 | "One hire: example salary $70,000 a year, slow to start, learns your business." |
+| Option B, with its cost | 15 | "Agency: example retainer $4,000 a month, starts fast, shares attention." |
+| When to pick each | 15 | "Agency first if you need results in 90 days. Hire once there's a full role." |
+| Next step | 5 | "I run a 30-minute call on this. Link below." |
 
-Label the scenario as fictional. Do not imply the example is a client result or that the criteria replace a full assessment.
+The numbers are examples, so label them "example" on screen. Swap in real ranges from your market if you have them.
 
-## Explain a tradeoff visibly
+## Show the tradeoff on screen
 
-Show a small table or diagram while you speak. A viewer should see why one option may fit under certain conditions. Avoid filling the screen with a dense slide copied from a workshop.
+Draw it, don't just say it. A two-column table with costs, time to start and risk is easy to read muted. Keep it to 3 rows, so it reads on a phone.
 
-Use language the buyer understands. Define necessary technical terms and remove jargon that does not change the decision. Expertise is easier to assess when the reasoning is clear.
+## Keep client details out
 
-## Protect confidential context
-
-Generalize recurring questions in your own words. Do not publish private metrics, screenshots, organization charts, or distinctive situations without the necessary permission and review.
-
-A story can remain identifiable after names are removed. If an original scenario teaches the same idea, use it instead. Keep claims within your competence and the professional rules relevant to your subject.
+- Use a made-up company: "a 20-person software company".
+- Round numbers so no real client can be recognized from them.
+- Never show a client's slides, dashboards or emails, even blurred.
+- If a story is based on a real project, change the industry as well as the name.
 
 ## Invite the right next conversation
 
-Explain what an initial inquiry should include and who the service is for. A specific request such as "describe the repeated handoff and where it breaks" is more useful than "DM me to transform your business."
-
-Track relevant conversations and recurring points of confusion. If the content attracts people outside your scope, clarify the situation in the opening rather than adding more generalized advice.
-
-The [freelancer content plan](/blog/social-media-for-freelancers) can help you maintain a manageable mix of explanations, process previews, and buying-question answers.
+Match the call to action to the decision: "If you're deciding this quarter, I do a 30-minute call." A specific offer filters for people who need it now. Post twice a week, and use [the freelancer weekly plan](/blog/social-media-for-freelancers) to fit filming around client work.
 `,
   faq: [
     {
-      question: 'Can consultants share case studies?',
+      question: 'Which platform should a consultant use?',
       answer:
-        'Yes, when the information is accurate and appropriately permitted. Distinguish the work performed, the observed result, and any uncertainty about what caused the result.',
+        'LinkedIn is where most business buyers are. Short vertical video there can also go to YouTube Shorts. Add other apps if your buyers are there.',
     },
     {
-      question: 'How do I demonstrate expertise without naming clients?',
+      question: 'How do I avoid sharing client secrets?',
       answer:
-        'Use original scenarios, decision criteria, process walkthroughs, and clearly labeled sample work. The reasoning can be useful without a recognizable client story.',
+        'Use made-up companies, rounded numbers and a changed industry. If a client could recognize their own case, change more.',
+    },
+    {
+      question: 'How often should a consultant post?',
+      answer:
+        'Twice a week is a sustainable start. One decision video and one short answer to a question a buyer asked you.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Edelman and LinkedIn: 2024 B2B thought leadership impact report',
+      url: 'https://www.edelman.com/expertise/Business-Marketing/2024-b2b-thought-leadership-report',
     },
   ],
 };
