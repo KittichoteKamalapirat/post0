@@ -14,7 +14,7 @@ Create a **Post0 API** credential with the API key from Post0 **Settings > Agent
 
 | Resource | Operation | Notes |
 | --- | --- | --- |
-| Post | Create | Pick channels, write the text, choose draft, schedule or publish now. Media URLs are copied into Post0 first. Platform settings (JSON) go to every channel, for example `{"title": "My video"}` for YouTube. |
+| Post | Create | Pick channels, write the text, choose draft, schedule or publish now. Media URLs are copied into Post0 first. Platform settings (JSON) go to every channel, for example `{"post_type": "post"}` for Instagram (required there) or `{"title": "My video"}` for YouTube. |
 | Post | Get Many | Posts between two dates |
 | Post | Delete | Deletes the post and the rest of its group |
 | Channel | Get Many | Connected channels with their ids |
