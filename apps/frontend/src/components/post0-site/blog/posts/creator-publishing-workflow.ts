@@ -6,7 +6,7 @@ export const creatorPublishingWorkflow: Post0BlogPost = {
   description:
     'Use a final-file checklist, per-platform settings review, and live-link log to publish short videos without confusing scheduled, failed, and published posts.',
   keyword: 'social media publishing workflow',
-  publishAt: '2027-05-05T14:00:00Z',
+  publishAt: '2026-12-23T05:03:00Z',
   answer:
     'Treat publishing as a sequence of separate checks: approve the final file, review each destination, send or schedule it, and verify the result. Keep a live link for every successful destination so you can fix a failed post without duplicating the others.',
   shareLine: 'Scheduled is a state. Published needs a check.',

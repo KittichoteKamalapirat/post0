@@ -6,7 +6,7 @@ export const howManyYoutubeShortsADay: Post0BlogPost = {
   description:
     'YouTube says posting more Shorts does not unlock extra reach. Here is a realistic Shorts schedule for solo creators, and how to keep it up.',
   keyword: 'how many youtube shorts should i post a day',
-  publishAt: '2027-01-05T14:00:00Z',
+  publishAt: '2026-12-23T05:07:00Z',
   answer:
     'There is no magic number. YouTube’s Shorts team has said the system does not reward upload count, and there is no daily threshold that unlocks more reach. Post as many good Shorts as you can keep making: for most solo creators that is 3–7 a week, or one a day once you have a repeatable format.',
   shareLine:

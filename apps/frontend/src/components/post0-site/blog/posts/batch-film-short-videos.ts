@@ -6,7 +6,7 @@ export const batchFilmShortVideos: Post0BlogPost = {
   description:
     'A simple batch-filming workflow for solo creators: plan five ideas, film them in one session, edit together, and schedule them to TikTok, Reels and Shorts.',
   keyword: 'batch filming content',
-  publishAt: '2027-01-06T14:00:00Z',
+  publishAt: '2026-12-23T05:06:00Z',
   answer:
     'Plan five ideas in advance, set up once, film all five in one session with a quick change of shirt or angle between them, edit them together, then schedule a week of posts to TikTok, Reels and Shorts. It turns daily effort into one afternoon.',
   shareLine: 'Plan five, film five, schedule five.',
