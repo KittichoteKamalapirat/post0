@@ -8,58 +8,57 @@ export const podcastClipContextChecklist: Post0BlogPost = {
   keyword: 'podcast clip editing',
   publishAt: '2027-03-08T14:00:00Z',
   answer:
-    "Before publishing a podcast excerpt, compare it with the surrounding conversation and verify that the title, edit, and caption preserve the speaker's meaning. Restore the question or qualification when removing it would change what a reasonable viewer understands.",
-  shareLine: 'A shorter edit should keep the same meaning.',
+    "Before you post a podcast clip, listen to 2 minutes before and after it, then run five checks: is the question included, does the answer finish, is a caveat cut off, would the speaker agree with the title, and are names and numbers right. It takes about 5 minutes a clip. Log each clip's timestamps and checks, so you can show your working if a guest asks.",
+  shareLine: 'Listen two minutes either side, then five checks.',
   body: `
-## Listen beyond the selected timestamps
+## Listen beyond the timestamps
 
-Review what comes before and after the excerpt. The speaker may be answering a hypothetical question, quoting someone else, describing an old view, or adding an important exception a few seconds later.
+A 45-second clip can say the opposite of what the speaker meant if the next sentence was "but that only works if...". Before cutting, listen from 2 minutes before the start to 2 minutes after the end. That's about 5 minutes per clip.
 
-A transcript helps locate the passage, but listen to the recording too. Tone, laughter, pauses, and the other speaker's response can change how the words should be understood.
+## Run five checks
 
-## Use five checks
+| Check | Question | Example of a fail |
+|---|---|---|
+| 1. The question | Does the clip include what was asked, or make it clear? | An answer of "absolutely not" with no question |
+| 2. A complete answer | Does the speaker finish the point? | Cut at "the first thing is..." |
+| 3. The caveat | Was there an "unless" or "for us" just after? | "Quit your job" without "once you have 6 months saved" |
+| 4. The title | Would the speaker agree with the title and the on-screen text? | Title says "never", speaker said "rarely" |
+| 5. Facts | Are names, numbers and products spelled and stated right? | Caption reads "$5M" when the speaker said "$500K" |
 
-| Check | What to look for |
-|---|---|
-| Question | Is it clear what the speaker is answering? |
-| Qualification | Was a condition or exception removed? |
-| Reference | Do words such as "that" or "they" still make sense? |
-| Attribution | Is a quote or example mistaken for the speaker's own view? |
-| Presentation | Does the title promise a stronger claim than the excerpt supports? |
+If a clip fails check 3, add the caveat as on-screen text, or extend the clip.
 
-If the clip fails a check, add context, choose a wider excerpt, record an accurate introduction, or reject it. Not every moment can be repaired with a line of text.
+## Treat the title like the edit
 
-## Watch the title as carefully as the edit
+Most viewers read the title and on-screen text before they hear a word. Use the speaker's own scope. If they said "in my experience with small teams", the title can't say "every company".
 
-A balanced answer can become misleading under a headline such as "Guest says all launches fail." If the speaker discussed one specific launch, the title should reflect that scope.
+## Keep necessary uncertainty
 
-Write the title after reviewing the final excerpt. Ask whether someone who sees only the clip would describe the guest's position fairly. Strong wording is useful only when it is accurate.
+"I think", "probably" and "for us" often get trimmed to make a clip punchier. Leave them in when they change the meaning. A guest who's quoted as more certain than they were is less likely to share the clip, and less likely to come back.
 
-## Preserve necessary uncertainty
+## Keep a review log
 
-If the guest says "in my experience" or "we do not know yet," consider why. Those words may carry an important limit, especially for technical, scientific, health, or business claims. Removing them can create confidence the speaker did not express.
+| Clip | Episode time | Checks passed | Reviewer | Posted |
+|---|---|---|---|---|
+| Guest on pricing | 23:10 to 24:05 | 5 of 5 | Host | Mar 9 |
+| Guest on hiring | 41:30 to 42:20 | 4 of 5, caveat added as text | Host | Mar 11 |
 
-Similarly, do not attach unrelated reaction footage to manufacture agreement or disagreement. A listener's expression from another moment is not evidence of how they responded to this statement.
-
-## Keep a review record
-
-Save the source timestamps, final title, approved export, and guest feedback where applicable. If the guest flags a concern, revisit the source before defending the shorter edit.
-
-The [guest promotion kit](/blog/podcast-guest-promotion-kit) should contain only the final reviewed versions. If you correct one, update the kit and the published destinations that used it.
-
-A clip's purpose is to help the right people discover the conversation. Misrepresenting the conversation can undermine that goal even if the edit earns attention.
+Share the clip with the guest before it goes out, using the [guest promotion kit](/blog/podcast-guest-promotion-kit). A 24-hour look catches most mistakes.
 `,
   faq: [
     {
-      question: 'Can I remove pauses and repeated words?',
+      question: "Do I need the guest's approval for every clip?",
       answer:
-        'Yes, when doing so preserves meaning and tone. Be more careful when a pause signals uncertainty or when removing words changes the strength of the claim.',
+        'Not always, but sending clips 24 hours before posting catches mistakes and makes guests more likely to share them.',
     },
     {
-      question:
-        'Is adding a disclaimer in the caption enough to fix a misleading clip?',
+      question: 'How long should the context check take?',
       answer:
-        'Usually the edit and headline should be corrected directly. Many viewers will not read a caption that contradicts what the clip appears to say.',
+        'About 5 minutes per clip: 2 minutes either side of it, plus the five checks.',
+    },
+    {
+      question: 'What if the best part depends on a caveat?',
+      answer:
+        'Keep the caveat. Extend the clip, or put it on screen as text. A misleading clip costs more trust than it earns in views.',
     },
   ],
 };
