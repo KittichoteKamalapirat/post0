@@ -133,12 +133,9 @@ const POST0_SHOT_CAPTIONS: Record<keyof typeof POST0_SHOTS, string> = {
 };
 
 const POST0_PAGE_SHOT: Record<string, keyof typeof POST0_SHOTS> = {
-  '/blog/creator-publishing-workflow': 'calendar',
-  '/blog/solo-creator-content-calendar': 'calendar',
   '/blog/post-to-multiple-instagram-accounts': 'postTo',
   '/blog/post-to-multiple-tiktok-accounts': 'postTo',
   '/blog/post-tiktok-without-watermark': 'postTo',
-  '/blog/repurpose-tiktok-to-reels-and-shorts': 'postTo',
   '/blog/how-to-upload-youtube-shorts': 'checks',
 };
 
