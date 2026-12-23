@@ -91,13 +91,13 @@ struct PostsWorkspaceView: View {
     var body: some View {
         TabView(selection: sectionSelection) {
             page(.posts)
-                .tabItem { Label("Posts", systemImage: "calendar") }
+                .tabItem { Label("Posts", systemImage: "calendar").environment(\.symbolVariants, .none) }
                 .tag(Section.posts)
             page(.inspiration)
-                .tabItem { Label("Inspiration", systemImage: "lightbulb") }
+                .tabItem { Label("Inspiration", systemImage: "bookmark").environment(\.symbolVariants, .none) }
                 .tag(Section.inspiration)
             page(.analytics)
-                .tabItem { Label("Analytics", systemImage: "chart.bar") }
+                .tabItem { Label("Analytics", systemImage: "chart.bar").environment(\.symbolVariants, .none) }
                 .tag(Section.analytics)
         }
         .tint(Post0Design.ink)
