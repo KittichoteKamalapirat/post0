@@ -93,30 +93,6 @@ const features: ({
   },
 ];
 
-// Who Post0 is for. Each line is a real feature of the composer.
-const audiences = [
-  {
-    title: 'Home cooks',
-    detail:
-      'One recipe clip to TikTok, Reels and Shorts, with the recipe in the first comment.',
-  },
-  {
-    title: 'Fitness and sport',
-    detail:
-      'Schedule tomorrow’s form check tonight. It goes out at the time you pick, in your time zone.',
-  },
-  {
-    title: 'Small shops',
-    detail:
-      'Product videos on every channel, plus a Pinterest Pin, straight from your phone.',
-  },
-  {
-    title: 'Indie founders',
-    detail:
-      'Build-in-public clips to X, LinkedIn and Threads without five tabs open.',
-  },
-];
-
 // The developer band near the end of the page links into /developers.
 const developerLinks = [
   { href: '/developers#api', label: 'API docs' },
@@ -260,17 +236,12 @@ export default async function Post0PublicHome() {
                 />
               ))}
             </div>
-            <p className="mt-3 text-sm text-[#78716c]">
-              Posts through each platform&apos;s official API. We never ask for
-              your passwords.
-            </p>
             <h1 className="mt-6 text-[2.5rem] font-bold leading-[1.05] tracking-[-0.02em] md:text-6xl lg:text-[4rem]">
               Upload once.{' '}
               <span className="md:block">Publish across your channels.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-7 text-[#625f58] md:text-xl md:leading-8">
-              Post0 helps you publish photos and videos to your social accounts.
-              Choose your channels and post now or schedule for later.
+              Post photos and videos now, or schedule them for later.
             </p>
             {onIPhone ? (
               <div className="mt-8 flex flex-col items-center gap-3">
@@ -308,10 +279,6 @@ export default async function Post0PublicHome() {
               >
                 See pricing
               </Link>
-            </p>
-            <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#625f58]">
-              <FounderAvatar size={28} />
-              Built and supported by {POST0_SITE.founder.name}
             </p>
           </div>
 
@@ -364,28 +331,6 @@ export default async function Post0PublicHome() {
               />
             </article>
           ))}
-        </div>
-      </section>
-
-      <section id="who-its-for" className="px-6 pt-20 md:px-12 md:pt-28">
-        <div className="mx-auto max-w-6xl">
-          <p className="text-sm font-semibold text-[#625f58]">Who it&apos;s for</p>
-          <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
-            Made for people who post their own videos
-          </h2>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {audiences.map((audience) => (
-              <div
-                key={audience.title}
-                className="rounded-[20px] border border-[#e5dfd5] bg-white p-6"
-              >
-                <h3 className="text-lg font-semibold">{audience.title}</h3>
-                <p className="mt-2 leading-7 text-[#625f58]">
-                  {audience.detail}
-                </p>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -652,10 +597,27 @@ export default async function Post0PublicHome() {
           </div>
           <div className="divide-y divide-[#e5dfd5] border-y border-[#e5dfd5]">
             {homeQuestions.map((item) => (
-              <div key={item.question} className="py-5">
-                <h3 className="font-semibold">{item.question}</h3>
-                <p className="mt-2 leading-7 text-[#625f58]">{item.answer}</p>
-              </div>
+              <details key={item.question} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+                  <h3>{item.question}</h3>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                    className="shrink-0 transition-transform group-open:rotate-45"
+                  >
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </summary>
+                <p className="mt-2 pr-8 leading-7 text-[#625f58]">
+                  {item.answer}
+                </p>
+              </details>
             ))}
           </div>
         </div>
@@ -685,7 +647,7 @@ export default async function Post0PublicHome() {
       </section>
 
       <section className="px-4 pb-16 md:px-12 md:pb-24">
-        <div className="mx-auto flex max-w-6xl flex-col items-center rounded-[28px] bg-post0-ink px-6 py-16 text-center text-post0-canvas md:py-20">
+        <div className="mx-auto flex max-w-6xl flex-col items-center rounded-[28px] bg-[#f1e9dd] px-6 py-16 text-center md:py-20">
           <Image
             src="/post0/logo.svg"
             alt=""
@@ -696,18 +658,18 @@ export default async function Post0PublicHome() {
           <h2 className="mt-6 max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-5xl">
             Post your next video everywhere at once
           </h2>
-          <p className="mt-4 max-w-md text-lg leading-7 text-post0-chevron">
+          <p className="mt-4 max-w-md text-lg leading-7 text-[#625f58]">
             Connect your channels and post your next {POST0_FREE.videosPerMonth}{' '}
             videos for free.
           </p>
           <Link
             href={ctaHref}
-            className={`${post0SecondaryButton} mt-8 border-transparent`}
+            className={`${post0PrimaryButton} mt-8`}
           >
             {ctaLabel}
           </Link>
           {!account && (
-            <p className="mt-4 text-sm text-post0-chevron">{signupTerms}</p>
+            <p className="mt-4 text-sm text-[#625f58]">{signupTerms}</p>
           )}
         </div>
       </section>
