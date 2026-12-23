@@ -805,6 +805,12 @@ html[dir='rtl'] [dir='ltr'] {
   }
 }
 
+@keyframes marquee-left {
+  100% {
+    transform: translateX(-25%);
+  }
+}
+
 .blackGradBottomBg {
   background: linear-gradient(180deg, var(--new-bgColor) 0%, transparent 100%);
   rotate: 180deg;
