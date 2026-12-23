@@ -9,55 +9,70 @@ export const podcastContentRepurposingMap: Post0BlogPost = {
   keyword: 'content repurposing workflow',
   publishAt: '2026-12-23T05:05:00Z',
   answer:
-    'Repurpose an episode by mapping its strongest questions to formats that answer them well. A short clip can show one explanation, a written answer can clarify a decision, and a resource can organize a process; each should add a useful entry point rather than duplicate the same teaser.',
-  shareLine: 'Choose the question before the format.',
+    'List the questions the episode answers, then match each one to the format that suits it. A complete explanation becomes a short clip, a decision with tradeoffs becomes a Q&A post, and a repeatable sequence becomes a checklist. A personal story becomes a story excerpt, and a confusing distinction becomes a fresh explanation. Link every piece back to the original recording.',
+  shareLine: 'Match each moment to the format that suits it.',
   body: `
-## Inventory the episode's useful ideas
+## Start with a list of questions
 
-List the concrete questions the conversation answers. For each, note the source timestamp and whether the answer depends on a visual, a story, a comparison, or a sequence.
+While you listen back, write down every concrete question the conversation answers, with its timestamp. A 45-minute interview might give you 5 to 10. For each one, note what kind of moment it is.
 
-Do not start with a quota such as "ten assets from every episode." Some conversations support several strong pieces; others are valuable mainly as a full-length exchange.
+Don't start from a quota like "10 assets per episode." Some episodes have 6 strong pieces, and some are best left as one full conversation.
 
-## Map questions to formats
+## Match the moment to the format
 
-| Episode material | Suitable output | Editorial work needed |
-|---|---|---|
-| One complete explanation | Standalone short clip | Restore the question and check context |
-| A decision with tradeoffs | Written question-and-answer post | State conditions and avoid overgeneralizing |
-| A repeatable sequence | Checklist or worksheet | Verify the order and fill missing steps |
-| A personal story | Story excerpt | Preserve beginning, choice, and consequence |
-| A confusing distinction | Fresh host explanation | Use an original example and attribute the idea |
+| What the moment is | Format | What to do in the edit | Example from a 50-minute episode on starting a podcast |
+|---|---|---|---|
+| 1. One complete explanation | Short clip, under 3 minutes | Put the question on screen | 12:30, why the guest records video even for an audio show |
+| 2. A decision with tradeoffs | Q&A post | Spell out when each option wins | 24:10, a USB mic or an XLR setup for a first show |
+| 3. A repeatable sequence | Checklist | Check the order and fill any missing steps | 31:00, the 7 steps the guest runs before each recording |
+| 4. A personal story | Story excerpt | Keep the start, the choice and the result | 38:45, the episode the guest lost because a recorder failed |
+| 5. A confusing distinction | Fresh explanation | Re-explain it in your own words with a new example, and credit the guest | 44:20, the difference between a download and a listen |
 
-These are format choices, not promises that Post0 generates them. Production and editing happen in the tools you choose before publishing the finished video.
+Post0 publishes the finished videos. The cutting, writing and design happen in your own tools first.
 
-## Preserve source and attribution
+## Why the clip is usually worth making
 
-Keep the original recording linked to every derived piece. When a guest supplied an idea, credit them appropriately. If you paraphrase, do not put the paraphrase in quotation marks or imply it is an exact transcript.
+In Edison Research's Infinite Dial 2025, YouTube was the service US weekly podcast listeners used most often (33%), and 51% of Americans aged 12 and over had watched a podcast. A short vertical clip puts the episode in the feeds where those viewers already are.
 
-Review any rights for promotional excerpts, written adaptations, images, and music. A format change can introduce new material and new permission questions.
+## Credit and keep the source
 
-## Make each output useful alone
+Link the original recording from every piece, with its timestamp. Credit ideas to the guest who gave them. When you paraphrase, don't put it in quotation marks or present it as a transcript. A new format can bring new rights questions too, such as an image, a music bed or a quote card with the guest's photo. Clear those before you post.
 
-A short clip should answer its opening question. A written post should not require someone to watch the episode to understand the basic point. A worksheet should contain enough instruction to be usable rather than simply repeat the episode's title.
+## Make each piece work on its own
 
-Connect the outputs when it helps. "The episode explores the tradeoffs behind this checklist" gives a specific reason to continue. Avoid making every piece a hollow bridge to another piece.
+The clip should answer its opening question. The Q&A post should make sense to someone who never watches the episode. The checklist should be usable as it stands. A line like "the full episode covers the tradeoffs behind this checklist" gives a reason to listen without holding back the useful part.
 
-## Maintain an update trail
+## Keep a map for corrections
 
-If a guest corrects a fact, find all outputs using that passage. Update the clip, written explanation, and resource where needed. A source map is valuable because repurposing multiplies both useful ideas and mistakes.
+Keep one row per piece: the source timestamp, the format, where it was published and the link. If a guest corrects a fact at 24:10, you can find and fix every piece that used it in a few minutes. After 3 or 4 episodes, drop the formats that take the longest to make and get the least response.
 
-Use the [clip editing workflow](/blog/podcast-batch-editing-workflow) for production and the [publishing checklist](/blog/creator-publishing-workflow) for distribution. Review the entire map after a few episodes and keep formats that serve listeners at a sustainable production cost.
+For production, use the [batch editing workflow](/blog/podcast-batch-editing-workflow). For publishing, use the [publishing checklist](/blog/creator-publishing-workflow).
 `,
   faq: [
     {
       question: 'Is repurposing the same as reposting?',
       answer:
-        'No. Reposting distributes the same asset again. Repurposing adapts an idea into a format with a distinct job, while preserving accuracy and attribution.',
+        'No. Reposting shares the same asset again. Repurposing turns one idea into a new format with its own job, while keeping it accurate and credited.',
     },
     {
-      question: 'Should I create every possible format from an episode?',
+      question: 'Should I make every format from every episode?',
       answer:
-        'No. Choose formats that help the intended audience and that you can produce well. More outputs are not automatically more useful.',
+        "No. Make the formats that suit the episode's moments and that you can do well. Five strong pieces from one episode beat ten thin ones.",
+    },
+    {
+      question: 'Which format should I start with?',
+      answer:
+        'The short clip. It is the quickest to make from the recording, and it fits TikTok, Reels and Shorts as one file when you keep it under 3 minutes.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Podnews: Edison Research, The Infinite Dial 2025',
+      url: 'https://podnews.net/press-release/edison-research-infinite-dial-2025',
+    },
+    {
+      label: 'YouTube Help: Shorts up to 3 minutes',
+      url: 'https://support.google.com/youtube/answer/15424877',
     },
   ],
 };

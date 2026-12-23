@@ -9,59 +9,69 @@ export const contentPillarsForSoloCreators: Post0BlogPost = {
   keyword: 'content pillars for social media',
   publishAt: '2026-12-23T05:01:00Z',
   answer:
-    'Content pillars are recurring subjects your audience can expect from you, not just formats such as tips or behind-the-scenes videos. Choose a few connected problems you can explain repeatedly, then test whether viewers return for those subjects.',
-  shareLine: 'Give viewers a reason to come back.',
+    'A content pillar is a recurring subject named for what the video helps someone do, not for its format. Start with 3. Keep a pillar only if it serves the same viewer as your other videos, if you can teach it from real experience, and if you can list 5 or more distinct questions for it. 3 pillars with 5 questions each give you 15 videos, which is 5 weeks at 3 a week.',
+  shareLine: 'A pillar is what the video helps someone do.',
   body: `
-## Separate the subject from the format
+## Subject, not format
 
-"Tutorial," "story," and "trend" describe how you present an idea. A pillar describes what the idea helps someone do. A beginner cooking creator might choose affordable weeknight meals, basic kitchen skills, and using leftovers. Each subject can produce tutorials, stories, and demonstrations.
+"Tutorial", "story" and "trend" are formats: they describe how you present an idea. A pillar is a subject that names what the idea helps someone do. A beginner cooking creator might pick weeknight meals under 30 minutes, basic knife skills, and using up leftovers. Each of those can be filmed as a tutorial, a story or a demo.
 
-This distinction matters when you run out of ideas. Changing from a talking-head video to a montage will not fix a subject nobody needs. A clear recurring problem gives you more useful angles.
+This matters when you run out of ideas. Switching from talking to camera to a montage won't fix a subject nobody needs. A clear, recurring problem gives you more angles.
 
-## Use a three-question filter
+## Find them in 30 minutes
 
-Write ten questions your intended viewer actually asks. Use comments, conversations, support requests, or your own recent beginner experience. Group the questions by the job they help someone complete.
+1. Write down 10 questions your viewer actually asks. Take them from comments, DMs, customer emails, or what you struggled with as a beginner.
+2. Group the questions by the job they help with. You'll usually see 2 to 4 groups.
+3. Name each group for the result, such as "Fit fixes" rather than "Sewing tips".
+4. Run every group through the three checks below.
 
-Keep a proposed pillar only when you can answer yes to three questions:
+## The three checks
 
-- Does this matter to the same person who watches my other videos?
-- Can I show or explain something useful from real experience?
-- Can I list at least five distinct questions without repeating myself?
+| Check | Pass | Fail |
+|---|---|---|
+| Same viewer? | The person who watches your fit-fix videos also wants this | Your morning routine, unless it shows part of the sewing process |
+| Real experience? | You can show it, or explain it from things you've done | A topic you'd have to research from scratch every time |
+| 5+ distinct questions? | You can list 5 questions without repeating yourself | You run out after 2 |
 
-Three pillars are a manageable starting point, not a rule. One strong subject is better than five unrelated ones chosen to fill a template.
+Three pillars is a good start, not a rule. One strong pillar beats five thin ones picked to fill a template.
 
 ## A worked example: a beginner sewing creator
 
-| Pillar | Viewer problem | First video | Follow-up |
+| Pillar | Viewer problem | First video | Next 4 questions |
 |---|---|---|---|
-| Fit fixes | Clothes do not sit correctly | Show a sleeve adjustment | Explain when the fix will not work |
-| Machine confidence | The machine feels intimidating | Thread it slowly | Diagnose one common jam |
-| Small projects | Big patterns feel overwhelming | Sew a simple pouch | Compare two closure options |
+| 1. Fit fixes | Clothes don't sit right | A sleeve adjustment | Taking in a waist, hemming jeans, fixing gaping buttons, when a fix won't work |
+| 2. Machine confidence | The machine feels scary | Thread it slowly | Clearing a jam, changing a needle, picking a stitch length, cleaning the bobbin case |
+| 3. Small projects | Big patterns overwhelm | A simple pouch | A tote bag, a zip choice, a scrunchie, sewing a lining |
 
-Notice that "my morning routine" does not automatically belong. It earns a slot only if it reveals a useful part of the sewing process. You can still share personality; connect it to the reason people followed you.
+That's 15 video ideas. At 3 a week, it's 5 weeks of posts, one from each pillar per week.
 
-## Turn each pillar into a short series
+## Plan, film, then check after 4 weeks
 
-Choose one question, one visual example, and one next action. Answer the question fully in the clip. Avoid dividing a basic explanation into fragments merely to force viewers into a series.
+Put the ideas in your [solo creator calendar](/blog/solo-creator-content-calendar), one pillar per slot. Keep the effort similar across pillars, so you aren't comparing a carefully edited demo with a rushed talk.
 
-Put the resulting ideas in your [solo creator calendar](/blog/solo-creator-content-calendar). Over four weeks, give each pillar several attempts in different formats. Keep your production effort similar so you are not comparing a carefully edited demonstration against a rushed monologue.
+After 4 weeks (12 videos, 4 per pillar), compare the pillars on signals that repeat: saves, relevant questions, and viewers mentioning an earlier video. One popular video doesn't prove a pillar.
 
-## Decide what to keep
+- **The wrong people show up:** narrow the promise. "Sewing tricks" draws a broad crowd, while "fit fixes for beginner garment makers" sets a clear expectation.
+- **Two pillars answer the same questions:** merge them.
+- **One pillar never gets a real question:** replace it with the next group from your list.
 
-Look for repeated signals: relevant questions, saves, viewers mentioning earlier episodes, or visits to a resource connected to that subject. One popular video does not prove a pillar will work every week.
-
-If a pillar gets attention from people you cannot help, narrow the promise. "Sewing tricks" may attract a broad crowd; "fit fixes for beginner garment makers" sets a clearer expectation. If two pillars repeatedly answer the same questions, combine them rather than maintaining artificial categories.
+Open each video with the answer, not the topic. See [hook examples](/blog/short-video-hook-examples).
 `,
   faq: [
     {
       question: 'Are content pillars the same as a niche?',
       answer:
-        'A niche identifies the audience and area you serve. Pillars divide that area into recurring subjects so planning is easier and viewers know what to expect.',
+        'No. A niche is the audience and area you serve. Pillars split that area into recurring subjects, so planning is easier and viewers know what to expect.',
+    },
+    {
+      question: 'How many content pillars should I have?',
+      answer:
+        "Start with 3. With 5 questions each, that gives you 15 videos, or 5 weeks at 3 a week. That's enough to see which pillar gets real questions before you add more.",
     },
     {
       question: 'Can I change my content pillars later?',
       answer:
-        'Yes. Treat them as a working hypothesis. Keep what produces relevant audience interest and replace subjects that you cannot sustain or no longer want to cover.',
+        "Yes. Treat them as a working guess. After 4 weeks, keep the pillars that bring relevant questions, and replace the ones you can't keep up with or no longer want to cover.",
     },
   ],
 };
