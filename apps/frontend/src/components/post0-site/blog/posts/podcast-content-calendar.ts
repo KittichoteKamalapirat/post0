@@ -8,56 +8,65 @@ export const podcastContentCalendar: Post0BlogPost = {
   keyword: 'podcast content calendar',
   publishAt: '2026-12-23T04:52:00Z',
   answer:
-    "Build each episode's promotion around different listener decisions: what the episode is about, one useful idea, and why the full conversation is worth hearing. Prepare the clips and guest materials together, then leave room to respond to audience questions after release.",
-  shareLine: 'One episode, several distinct reasons to listen.',
+    'Plan 3 to 4 posts around each episode, and give each one a different job. One sets up the question before release, one shows the best moment on release day, one offers a second way in later that week, and one follows up on what listeners asked. Make them all in one session, and make sure the plan still works if the guest never shares anything.',
+  shareLine: 'One episode, four posts, four different jobs.',
   body: `
-## Assign a job to each post
+## Give every post its own job
 
-An announcement, a teaching clip, and a follow-up should not all repeat "new episode out now." Each can answer a different question: Is this topic relevant? Is the conversation useful? What else will I learn?
+Three posts that all say "new episode out now" do the same job three times. Each post should answer a different question a listener might have.
 
-Choose the audience before making clips. A show for first-time founders needs different context from a show for experienced operators, even when the guest is the same.
+| When | Post | Its job | Example (episode on pricing a freelance service) |
+|---|---|---|---|
+| 1 to 2 days before | 20 to 30 second setup clip or text post | Is this topic for me? | "Tomorrow's guest stopped charging by the hour in 2021. Here's what she does now." |
+| Release day | Best complete clip, 45 to 90 seconds | Is this conversation useful? | The guest explains how she sets a project price |
+| 2 to 3 days after | A second clip with a different angle | Another way in | The mistake she made with her first fixed-price client |
+| 5 to 7 days after | Host answers a real listener question | Keep the topic going | "Three of you asked what to do when a client wants hourly. Here's what she told me." |
 
-## Copy this release-week plan
+If you're a solo host, start with the release-day clip and one follow-up. Two strong posts beat four rushed ones.
 
-| Slot | Content | Purpose |
-|---|---|---|
-| Before release | Short introduction to the episode's main question | Set a clear expectation |
-| Release day | A complete excerpt with a specific insight | Demonstrate the conversation's value |
-| Later in the week | A contrasting example or practical explanation | Reach viewers with another relevant entry point |
-| Follow-up | Host response to a genuine audience question | Continue the topic rather than repeat the announcement |
+## Why video clips matter for podcasts now
 
-This is an adaptable schedule, not a requirement to publish four times. A solo host may start with two strong clips and a clear episode page.
+In Edison Research's Infinite Dial 2025, 51% of Americans aged 12 and over had watched a podcast, and YouTube was the service weekly podcast listeners used most often (33%). So a clip on YouTube Shorts or TikTok reaches people where many of them already listen.
 
-## Prepare the episode record
+## Make it all in one session
 
-Keep the episode title, description, release date, guest name and spelling, source recording, clip timestamps, approved exports, and destination links in one place. Note any embargo or guest-review arrangement explicitly.
+Record the episode, then block out 2 hours in the same week to:
 
-Choose clips using the [podcast selection worksheet](/blog/podcast-clips-for-social-media). Label the role of each clip so you do not accidentally edit three versions of the same point.
+1. Pick 2 to 3 complete moments with the [clip selection worksheet](/blog/podcast-clips-for-social-media), and label each one with its job from the table.
+2. Edit and caption them in one pass. See the [batch editing workflow](/blog/podcast-batch-editing-workflow).
+3. Write the caption for each app, and schedule every post at once.
 
-## Coordinate without depending on a guest's posting
+Keep these in one place: the episode title, release date, guest name (spelled right), the source timestamps, the final exports and the episode link.
 
-Send the guest a concise package: approved clip, suggested caption, episode link, and timing. Make sharing optional unless your agreement says otherwise. The show's release plan should still work if the guest does not post.
+## Send the guest a kit, but don't depend on it
 
-Do not tag a guest repeatedly to compensate for an unclear promotion plan. Give them enough context to decide whether a particular clip suits their own audience.
+Send the guest the approved clips, a suggested caption, the episode link and the release date, at least 2 days early. Make sharing optional. Your schedule should work even if they never post. Tagging them again and again doesn't fix an unclear plan.
 
-## Review after the release window
+## Review after the release week
 
-Record which clips produced relevant questions, episode-page visits, or listener feedback. Treat attribution cautiously: someone may see a clip and listen later through a different app.
-
-Compare results across several episodes before changing the whole schedule. A well-known guest or unusually timely subject can create a spike that does not generalize.
-
-Keep the production calendar separate from the public release dates when you record in batches. A finished episode can still need fact checking, permission review, or an updated introduction before it is ready to publish.
+For each post, note the views, the episode-link clicks and any listener questions. Keep these apart from downloads. Someone may see a clip on Tuesday and listen on Saturday in another app. Compare across 3 or more episodes before you change the plan, because one well-known guest can cause a spike that won't repeat. [Podcast clip metrics](/blog/podcast-clip-metrics) explains what each number does and doesn't prove.
 `,
   faq: [
     {
-      question: 'Should all clips publish on release day?',
+      question: 'Should all the clips go out on release day?',
       answer:
-        'Not necessarily. Spacing distinct clips can give each one a clear purpose and leaves room for follow-up questions. The right schedule depends on your capacity and audience.',
+        'No. Spacing them over a week gives each clip its own job and its own audience, and leaves room for a follow-up on real listener questions.',
     },
     {
       question: 'How many clips should I make per episode?',
       answer:
-        'Start with the strongest two or three complete moments. Do not force a fixed quota when the recording offers fewer suitable excerpts.',
+        "Start with 2 or 3 complete moments. Some episodes have more good moments than that, and some have fewer. Don't force a quota.",
+    },
+    {
+      question: "What if the guest doesn't share?",
+      answer:
+        'The plan should not depend on them. Send the kit as an offer, and make sure your own posts carry the release.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Podnews: Edison Research, The Infinite Dial 2025',
+      url: 'https://podnews.net/press-release/edison-research-infinite-dial-2025',
     },
   ],
 };

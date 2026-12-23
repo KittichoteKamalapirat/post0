@@ -8,56 +8,92 @@ export const podcastClipsForSocialMedia: Post0BlogPost = {
   keyword: 'podcast clips',
   publishAt: '2026-12-23T04:51:00Z',
   answer:
-    "Choose a podcast clip that answers one question or tells one complete story without requiring the rest of the episode. Preserve the speaker's meaning, add missing context briefly, and stop after the payoff rather than at an arbitrary timestamp.",
-  shareLine: 'Choose a complete idea, not a loud moment.',
+    'Pick a moment that answers one question from start to finish, so someone who never heard the episode understands it. Keep it under 3 minutes so it fits TikTok, Reels and Shorts. Add one line of on-screen context, burn in captions, and end right after the payoff.',
+  shareLine: 'One complete answer, under 3 minutes, captioned.',
   body: `
-## Look for a useful unit of meaning
+## What makes a moment clip-worthy
 
-A surprising sentence can catch attention and still make a poor clip. It may depend on a qualification that comes later, a question viewers never hear, or a story that has no ending in the excerpt.
+A loud or surprising line catches attention, but it often makes a weak clip. It may depend on a question the viewer never hears, or on a caveat that comes 5 minutes later. A good clip holds four things, even if some are just one sentence each:
 
-While reviewing the recording, mark moments with a question, explanation, example, and conclusion. They do not need all four elements in separate sentences, but a new viewer should understand what the speaker is answering and why it matters.
+1. **The question:** what the speaker is answering.
+2. **The answer:** the point itself.
+3. **An example:** a number, a story or a specific detail.
+4. **The ending:** the conclusion, or the caveat that keeps it accurate.
 
-## Use this selection worksheet
+## Score each candidate
 
-| Check | Question |
-|---|---|
-| Context | Can someone identify the subject without the episode title? |
-| Completeness | Does the clip reach an answer or meaningful ending? |
-| Specificity | Is there an example, distinction, or concrete detail? |
-| Accuracy | Does the excerpt preserve qualifications and meaning? |
-| Relevance | Is this useful to the audience the show wants? |
-| Permissions | Is this material appropriate and cleared for publication? |
+| Check | Pass if | Example fail |
+|---|---|---|
+| Context | A stranger can name the topic from the clip alone | "So that's why we stopped doing it" with no "it" |
+| Complete | It reaches an answer | It cuts off before the advice |
+| Specific | It includes a number, a name or a concrete step | "You just have to be consistent" |
+| Accurate | Every caveat the speaker gave is still in | A "sometimes" removed to make it punchier |
+| Cleared | The guest agreed to clips, and any music or images are yours to use | A song playing in the background |
 
-Reject a candidate with a serious accuracy or permission problem rather than averaging it into a high score. Those are prerequisites, not optional bonuses.
+A clip that fails Accurate or Cleared is out, even if everything else is great.
 
-## A stronger excerpt in practice
+## Fit the platforms
 
-Imagine an interview about running a small bakery. "I stopped doing everything" is dramatic but vague. A better clip might include the specific task the owner stopped doing, why it consumed time, what they changed, and one limitation of the new process.
+| | TikTok | Instagram Reels | YouTube Shorts |
+|---|---|---|---|
+| Longest clip that fits everywhere | 3 minutes | 3 minutes | 3 minutes |
+| Frame | 1080 × 1920 (9:16) | 1080 × 1920 | 1080 × 1920 |
+| Text with the clip | Caption up to 2,200 characters | Caption, up to 5 hashtags | Title up to 100 characters |
 
-Introduce the subject with a short accurate line: "A bakery owner explains how she reduced custom-order admin." Keep any qualification that makes the account truthful. This is a hypothetical example, not a customer story or an earnings claim.
+TikTok and Reels allow longer videos, but Shorts stop at 3 minutes. Keeping each clip under 3 minutes lets you post the same file everywhere. See [video lengths for each app](/blog/how-long-can-youtube-shorts-be).
 
-## Edit for understanding
+**Captions are not optional.** In a 2019 survey of 5,616 US adults by Verizon Media and Publicis, 69% said they watch video with the sound off in public. And 80% said they are more likely to finish a video that has captions. Check every name and technical term in auto-captions by hand.
 
-Remove dead space when it does not change meaning. Avoid stitching separate answers together to create a position the guest did not express. Correct captions, especially names and technical terms. If the speaker refers to a chart or object, show it clearly or choose a different excerpt.
+## A worked example
 
-For vertical distribution, check whether both speakers need to remain visible. A close-up that removes the listener's reaction can change how a joke or disagreement is understood.
+From a 48-minute interview with a bakery owner:
 
-## Save the editorial decision
+- **Weak:** "I stopped doing everything myself." (0:12) It's dramatic, but nobody knows what she stopped doing.
+- **Strong:** 31:40 to 33:05 (85 seconds). She says custom-cake emails took her about 6 hours a week. She moved them to an order form with fixed sizes and prices, and that cut the work to about 1 hour. She adds that it doesn't work for wedding cakes.
+- **On-screen line:** "How a bakery owner cut custom-order admin from 6 hours to 1."
 
-Record the source timestamp, working title, intended audience, and any guest review requirement beside the export. This makes it easier to resolve a question later and prevents the same moment being edited repeatedly.
+This is a made-up example to show the shape. It is not a customer story.
 
-Use [Post0's guides](/guides) for publishing the finished video. Clip selection, editing, and permissions happen before distribution; a publishing app does not decide whether an excerpt fairly represents the conversation.
+## Keep a record
+
+Next to each export, save the source timestamp (31:40 to 33:05), the working title, and whether the guest needs to review it. That saves you from re-cutting the same moment, and from losing track of what was approved.
+
+When the clips are ready, [schedule them across TikTok, Reels and Shorts](/guides/post-one-video-to-tiktok-instagram-youtube). Track how they do with [podcast clip metrics](/blog/podcast-clip-metrics).
 `,
   faq: [
     {
       question: 'How long should a podcast clip be?',
       answer:
-        "Long enough to deliver one complete idea within the destination's current limits. Do not cut away the answer merely to hit a preferred duration.",
+        'Long enough for one complete answer, and under 3 minutes so the same file fits YouTube Shorts as well as TikTok and Reels. Many strong clips land between 30 and 90 seconds, but cutting the payoff to hit a number defeats the point.',
     },
     {
-      question: 'Should I always choose the most controversial moment?',
+      question: 'Should I pick the most controversial moment?',
       answer:
-        'No. Choose a moment that is useful and representative. Controversy without context can attract the wrong audience or misrepresent the guest.',
+        'Only if it is also representative and complete. A provocative line without its context can misrepresent the guest and attract viewers who will never listen to the show.',
+    },
+    {
+      question: "Do I need the guest's permission to post clips?",
+      answer:
+        'Agree on it before recording, ideally in your guest release. Many shows also send clips to the guest before posting, which helps them share it too.',
+    },
+  ],
+  sources: [
+    {
+      label:
+        '3Play Media: Verizon Media and Publicis find viewers want captions (2019)',
+      url: 'https://www.3playmedia.com/blog/verizon-media-and-publicis-media-find-viewers-want-captions/',
+    },
+    {
+      label: 'YouTube Help: Shorts up to 3 minutes',
+      url: 'https://support.google.com/youtube/answer/15424877',
+    },
+    {
+      label: 'TikTok Content Posting API: direct post reference',
+      url: 'https://developers.tiktok.com/doc/content-posting-api-reference-direct-post',
+    },
+    {
+      label: 'Meta: Instagram Platform content publishing',
+      url: 'https://developers.facebook.com/docs/instagram-platform/content-publishing',
     },
   ],
 };
