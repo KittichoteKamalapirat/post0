@@ -9,6 +9,8 @@ import {
 } from '@post0/frontend/components/launches/calendar.context';
 import { NewPost } from '@post0/frontend/components/launches/new.post';
 import { BulkVideos } from '@post0/frontend/components/launches/bulk.videos';
+import { useAddProvider } from '@post0/frontend/components/launches/add.provider.component';
+import { PlusIcon } from '@post0/frontend/components/ui/icons';
 import { SectionLabel } from '@post0/frontend/components/design/primitives';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useUser } from '@post0/frontend/components/layout/user.context';
@@ -72,9 +74,11 @@ export const CalendarLists: FC = () => {
   );
 };
 export const CalendarNav: FC<{
+  update: () => void;
   children: ReactNode;
-}> = ({ children }) => {
+}> = ({ update, children }) => {
   const t = useT();
+  const addChannel = useAddProvider(update);
   const user = useUser();
   const { billingEnabled } = useVariables();
   const calendar = useCalendar();
@@ -115,6 +119,16 @@ export const CalendarNav: FC<{
           </div>
           <div className="min-h-0 overflow-y-auto pb-[10px] [scrollbar-width:thin]">
             {children}
+            <button
+              type="button"
+              onClick={addChannel}
+              className="flex w-full min-h-[60px] items-center gap-[10px] ps-[8px] pe-[6px] py-[5px] rounded-[8px] text-[14px] font-[600] hover:bg-post0-hover outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
+            >
+              <span className="grid place-items-center w-[40px] h-[40px] border border-dashed border-post0-chevron rounded-full text-post0-muted">
+                <PlusIcon size={18} />
+              </span>
+              {t('add_channel', 'Add channel')}
+            </button>
           </div>
         </>,
         target
