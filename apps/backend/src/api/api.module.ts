@@ -20,6 +20,7 @@ import { PostsController } from '@post0/backend/api/routes/posts.controller';
 import { MediaController } from '@post0/backend/api/routes/media.controller';
 import { ClippingController } from '@post0/backend/api/routes/clipping.controller';
 import { MediaWidgetController } from '@post0/backend/api/routes/media.widget.controller';
+import { McpFilesController } from '@post0/backend/api/routes/mcp.files.controller';
 import { UploadWidgetAuthMiddleware } from '@post0/backend/services/auth/upload.widget.auth.middleware';
 import { ClippingWidgetController } from '@post0/backend/api/routes/clipping.widget.controller';
 import { ClippingWidgetAuthMiddleware } from '@post0/backend/services/auth/clipping.widget.auth.middleware';
@@ -110,6 +111,7 @@ const restrictedController = authenticatedController.filter(
         RootController,
         OAuthController,
         MediaWidgetController,
+        McpFilesController,
         ClippingWidgetController,
       ]
     : [
@@ -123,6 +125,7 @@ const restrictedController = authenticatedController.filter(
         NoAuthIntegrationsController,
         OAuthController,
         MediaWidgetController,
+        McpFilesController,
         ClippingWidgetController,
         ...authenticatedController,
       ],

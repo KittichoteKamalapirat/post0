@@ -1,4 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Readable } from 'stream';
 import {
   createCipheriv,
   createDecipheriv,
@@ -23,13 +28,14 @@ const { fileTypeFromBuffer } = require('file-type');
  * 2026-07-28, https://claude.com/docs/connectors/building/files).
  *
  * Claude calls uploadPost0Files twice: first with each file's name, type and
- * size, which we answer with an `input_required` result holding a presigned
- * storage PUT per file; Anthropic's servers then send the bytes there, and the
+ * size, which we answer with an `input_required` result holding an upload
+ * link on our backend per file; Anthropic's servers then send the bytes there
+ * (relayed into storage by McpFilesController), and the
  * second call (same arguments plus our sealed requestState) checks that every
  * file arrived and returns the links the post tools take as download_url.
  *
  * Claude only does this for the connector added from its directory listing,
- * with storage hosts Anthropic approved. Every other client (Codex, Cursor,
+ * to hosts Anthropic approved (post0.ai). Every other client (Codex, Cursor,
  * the dev URL) keeps the upload widget and createPost0UploadUrl.
  */
 export const FILES_EXTENSION = 'io.modelcontextprotocol/files';
@@ -146,6 +152,13 @@ type SealedState = {
   exp: number;
 };
 
+type UploadLink = {
+  url: string;
+  mimeType: string;
+  size: number;
+  exp: number;
+};
+
 type ToolResult = {
   resultType?: 'complete';
   isError?: boolean;
@@ -228,19 +241,20 @@ export class McpFileUploadService {
     return createHash('sha256').update(`post0-mcp-files:${secret}`).digest();
   }
 
-  // AES-256-GCM: the state round-trips through the client, so it is sealed,
-  // not only signed - it names storage keys
-  private seal(state: SealedState) {
+  // AES-256-GCM: the state and the upload links round-trip through the
+  // client, so they are sealed, not only signed - they name storage keys and
+  // hold a presigned storage url
+  private seal(value: object) {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.key(), iv);
     const body = Buffer.concat([
-      cipher.update(JSON.stringify(state), 'utf8'),
+      cipher.update(JSON.stringify(value), 'utf8'),
       cipher.final(),
     ]);
     return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
   }
 
-  private open(value: unknown): SealedState {
+  private open<T>(value: unknown): T {
     if (typeof value !== 'string' || value.length > 32000) throw invalidState();
     try {
       const raw = Buffer.from(value, 'base64url');
@@ -258,6 +272,58 @@ export class McpFileUploadService {
       );
     } catch {
       throw invalidState();
+    }
+  }
+
+  /**
+   * The upload target Claude sends the bytes to. Claude only sends files to
+   * hosts Anthropic approved, and it refuses shared storage hosts such as
+   * *.r2.cloudflarestorage.com, so the target is our own backend: the link
+   * seals the presigned storage PUT, and relayUpload streams the body there.
+   */
+  private uploadTarget(uploadUrl: string, mimeType: string, size: number) {
+    const backend = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(
+      /\/$/,
+      ''
+    );
+    const token = this.seal({
+      url: uploadUrl,
+      mimeType,
+      size,
+      exp: Date.now() + STATE_LIFETIME_MS,
+    } satisfies UploadLink);
+    return `${backend}/mcp-files/upload/${token}`;
+  }
+
+  /** Streams a file Claude sent to an upload target into storage. */
+  async relayUpload(token: string, contentLength: number, body: Readable) {
+    let link: UploadLink;
+    try {
+      link = this.open<UploadLink>(token);
+    } catch {
+      throw new UnauthorizedException('This upload link is not valid.');
+    }
+    if (link.exp < Date.now()) {
+      throw new UnauthorizedException('This upload link has expired.');
+    }
+    if (contentLength !== link.size) {
+      throw new BadRequestException(
+        'The file does not have the declared size.'
+      );
+    }
+    // the presigned url pins the type and the exact size
+    const response = await fetch(link.url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': link.mimeType,
+        'Content-Length': String(link.size),
+      },
+      body: body as any,
+      // @ts-ignore -- undici needs it for a streamed request body
+      duplex: 'half',
+    }).catch(() => null);
+    if (!response?.ok) {
+      throw new BadRequestException('The file could not be stored.');
     }
   }
 
@@ -359,11 +425,12 @@ export class McpFileUploadService {
         size,
         fileUrl: target.fileUrl,
       });
-      // Content-Length is signed too; Claude sets it to the file's size itself
+      // Claude sets Content-Length to the file's size itself; octet-stream
+      // keeps our body parsers off the upload
       uploads.push({
         fileId: String(file.id),
-        url: target.uploadUrl,
-        headers: { 'Content-Type': mimeType },
+        url: this.uploadTarget(target.uploadUrl, mimeType, size),
+        headers: { 'Content-Type': 'application/octet-stream' },
         credentials: 'omit',
       });
     }
@@ -387,7 +454,7 @@ export class McpFileUploadService {
     files: FileArgument[],
     requestState: unknown
   ) {
-    const state = this.open(requestState);
+    const state = this.open<SealedState>(requestState);
     if (
       state.tool !== FILE_UPLOAD_TOOL ||
       state.org !== organizationId ||
