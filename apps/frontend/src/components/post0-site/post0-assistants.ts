@@ -11,12 +11,6 @@ import {
 export const POST0_MCP_URL = `${POST0_SITE.url}/api/mcp-oauth-dynamic`;
 export const ASSISTANTS_CHECKED_ON = '2026-12-23';
 
-// The Codex CLI steps, shared by /mcp/codex and the /developers page.
-export const POST0_CODEX_CLI_STEPS = [
-  'Add the lines below to `~/.codex/config.toml`.',
-  'Run `codex mcp login post0` and sign in to Post0 in the browser.',
-];
-
 export type Post0Assistant = {
   slug: string;
   name: string;
@@ -200,8 +194,8 @@ export const POST0_ASSISTANTS: Post0Assistant[] = [
       'In the Codex app, open Settings, then MCP servers, and select Add server.',
       'Name it Post0, choose Streamable HTTP, paste the MCP server URL above and save.',
       'Select Restart, then Authenticate next to Post0, and select Authorize on the Post0 page.',
-      `Using the Codex CLI instead? ${POST0_CODEX_CLI_STEPS[0]}`,
-      ...POST0_CODEX_CLI_STEPS.slice(1),
+      'Using the Codex CLI instead? Add the lines below to `~/.codex/config.toml`.',
+      'Run `codex mcp login post0` and sign in to Post0 in the browser.',
     ],
     codeLabel: 'config.toml',
     code: `[mcp_servers.post0]\nurl = "${POST0_MCP_URL}"`,
