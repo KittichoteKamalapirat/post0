@@ -93,6 +93,38 @@ const features: ({
   },
 ];
 
+// Who Post0 is for. Each line is a real feature of the composer.
+const audiences = [
+  {
+    title: 'Home cooks',
+    detail:
+      'One recipe clip to TikTok, Reels and Shorts, with the recipe in the first comment.',
+  },
+  {
+    title: 'Fitness and sport',
+    detail:
+      'Schedule tomorrow’s form check tonight. It goes out at the time you pick, in your time zone.',
+  },
+  {
+    title: 'Small shops',
+    detail:
+      'Product videos on every channel, plus a Pinterest Pin, straight from your phone.',
+  },
+  {
+    title: 'Indie founders',
+    detail:
+      'Build-in-public clips to X, LinkedIn and Threads without five tabs open.',
+  },
+];
+
+// The developer band near the end of the page links into /developers.
+const developerLinks = [
+  { href: '/developers#api', label: 'API docs' },
+  { href: '/developers#cli', label: 'CLI' },
+  { href: '/developers#n8n', label: 'n8n node' },
+  { href: '/mcp', label: 'MCP server' },
+];
+
 const steps = [
   {
     title: 'Connect your accounts',
@@ -228,6 +260,10 @@ export default async function Post0PublicHome() {
                 />
               ))}
             </div>
+            <p className="mt-3 text-sm text-[#78716c]">
+              Posts through each platform&apos;s official API. We never ask for
+              your passwords.
+            </p>
             <h1 className="mt-6 text-[2.5rem] font-bold leading-[1.05] tracking-[-0.02em] md:text-6xl lg:text-[4rem]">
               Upload once.{' '}
               <span className="md:block">Publish across your channels.</span>
@@ -328,6 +364,28 @@ export default async function Post0PublicHome() {
               />
             </article>
           ))}
+        </div>
+      </section>
+
+      <section id="who-its-for" className="px-6 pt-20 md:px-12 md:pt-28">
+        <div className="mx-auto max-w-6xl">
+          <p className="text-sm font-semibold text-[#625f58]">Who it&apos;s for</p>
+          <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+            Made for people who post their own videos
+          </h2>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {audiences.map((audience) => (
+              <div
+                key={audience.title}
+                className="rounded-[20px] border border-[#e5dfd5] bg-white p-6"
+              >
+                <h3 className="text-lg font-semibold">{audience.title}</h3>
+                <p className="mt-2 leading-7 text-[#625f58]">
+                  {audience.detail}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -598,6 +656,29 @@ export default async function Post0PublicHome() {
                 <h3 className="font-semibold">{item.question}</h3>
                 <p className="mt-2 leading-7 text-[#625f58]">{item.answer}</p>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="developers" className="px-6 pb-16 md:px-12 md:pb-20">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 rounded-[20px] border border-dashed border-[#cfc8bb] p-6 md:flex-row md:items-center md:justify-between md:p-8">
+          <div>
+            <h2 className="text-xl font-bold">Building something? Post0 has an API.</h2>
+            <p className="mt-2 max-w-xl leading-7 text-[#625f58]">
+              Schedule and publish from your own code with a REST API, a command
+              line tool or an n8n workflow. The code is open source.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-3">
+            {developerLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="font-semibold text-[#151515] underline underline-offset-4"
+              >
+                {link.label}
+              </Link>
             ))}
           </div>
         </div>
