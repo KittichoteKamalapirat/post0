@@ -126,10 +126,11 @@ function organizationId(input: unknown, context: unknown): string {
   return authenticatedOrganization(input, context).id;
 }
 
-// Chat attachments never reach an MCP server, so on the public surface the
-// post tools send the model to the upload widget for files the user attached
+// Chat attachments don't reach these tools directly, so on the public surface
+// the post tools send the model to uploadPost0Files (apps with the files
+// extension) or the upload widget for files the user attached
 const ATTACHMENT_HINT =
-  ' If the user attached an image or video in the chat, or wants to use a file from their device, it cannot be passed here directly: call uploadWidgetTool first, ask the user to drop the same file into the upload box, then use the path it returns as download_url.';
+  ' If the user attached an image or video in the chat, it cannot be passed here directly: if this app can send attached files to tools, call uploadPost0Files with it and use the download_url it returns; otherwise call uploadWidgetTool, ask the user to drop the same file into the upload box, then use the path it returns as download_url.';
 
 function contentHtml(title: string, description: string) {
   const escape = (value: string) =>
