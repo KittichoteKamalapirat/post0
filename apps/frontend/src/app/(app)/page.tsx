@@ -10,6 +10,11 @@ import {
   post0PrimaryButton,
   post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
+import { Table } from '@post0/frontend/components/post0-site/post0-article';
+import {
+  POST0_COMPARISONS,
+  POST0_OVERVIEW,
+} from '@post0/frontend/components/post0-site/post0-comparisons';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import {
   POST0_FAQ,
@@ -19,6 +24,7 @@ import {
   POST0_SITE,
 } from '@post0/frontend/components/post0-site/post0-site.config';
 import {
+  post0FaqPageSchema,
   post0Graph,
   post0OrganizationSchema,
   post0PageMetadata,
@@ -85,8 +91,8 @@ const features: ({
 } & Shot)[] = [
   {
     label: 'One upload',
-    title: 'Pick the video once and tick where it goes',
-    detail: `Add your clip and caption, then choose accounts from the Post to list. One batch reaches up to ${POST0_LIMITS.destinationsPerBatch} destinations, and you can pick two accounts on the same platform.`,
+    title: `Post one video to up to ${POST0_LIMITS.destinationsPerBatch} accounts at once`,
+    detail: `Post0 sends one video to up to ${POST0_LIMITS.destinationsPerBatch} accounts in a single batch. Add your clip and caption, then tick accounts in the Post to list. You can pick two accounts on the same platform.`,
     screen: {
       src: '/post0/screens/post-to.webp',
       alt: 'The Post0 composer with a video, a caption and the Post to list of channels',
@@ -102,9 +108,9 @@ const features: ({
   },
   {
     label: 'Checked before posting',
-    title: 'See what each platform still needs',
+    title: 'See what each platform needs before you post',
     detail:
-      'YouTube wants a title. TikTok asks who can watch. Post0 marks the channel that is missing something, so you fix it before the video goes out.',
+      'Post0 checks each platform’s settings before you post and marks the channel that is missing something. YouTube wants a title. TikTok asks who can watch. You fix it before the video goes out.',
     screen: {
       src: '/post0/screens/checks.webp',
       alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
@@ -122,7 +128,7 @@ const features: ({
     label: 'Results',
     title: 'Know which channel published and which one failed',
     detail:
-      'Every channel reports back on its own. When one fails, you see the reason on that channel and retry it without posting to the others again.',
+      'Post0 shows for every channel whether the post published or failed. When one fails, you see the reason on that channel and retry it without posting to the others again.',
     screen: {
       src: '/post0/screens/results.webp',
       alt: 'The Post0 calendar with one failed Facebook post and its retry panel',
@@ -172,6 +178,49 @@ const homeQuestions = [
     question: 'Why use Post0 instead of Buffer?',
     answer: `Buffer is a queue for every kind of post and charges per channel: three channels on Essentials cost $180 a year. Post0 checks each channel’s settings before publishing. Pro costs ${yearlyPlan.price} a year for your accounts.`,
   },
+];
+
+// The price table: a few well-known tools; /compare has all of them.
+const checkedOn = (date: string) =>
+  new Date(date).toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+const priceRows = [
+  [
+    'Post0',
+    POST0_OVERVIEW.free,
+    POST0_OVERVIEW.paidFrom,
+    <Link key="post0" href="/pricing" className="underline underline-offset-4">
+      {checkedOn(POST0_SITE.factsCheckedOn)}
+    </Link>,
+  ],
+  ...POST0_COMPARISONS.filter((item) =>
+    ['hootsuite', 'buffer', 'later', 'repurpose-io', 'post-bridge'].includes(
+      item.slug
+    )
+  ).map((item) => [
+    <Link
+      key={item.slug}
+      href={`/compare/${item.slug}`}
+      className="underline-offset-4 hover:underline"
+    >
+      {item.name}
+    </Link>,
+    item.overview.free,
+    item.overview.paidFrom,
+    <a
+      key={`${item.slug}-source`}
+      href={item.pricingUrl}
+      aria-label={`${item.name} pricing page, checked ${checkedOn(item.checkedOn)}`}
+      className="underline underline-offset-4"
+    >
+      {checkedOn(item.checkedOn)}
+    </a>,
+  ]),
 ];
 
 // A screenshot in a hairline app frame on a warm panel. Phones show the
@@ -234,7 +283,8 @@ export default async function Post0PublicHome() {
         data={post0Graph(
           post0OrganizationSchema,
           post0WebsiteSchema,
-          post0SoftwareSchema
+          post0SoftwareSchema,
+          post0FaqPageSchema(homeQuestions)
         )}
       />
       <Post0SiteHeader />
@@ -258,8 +308,9 @@ export default async function Post0PublicHome() {
               </span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-7 text-[#625f58] md:text-xl md:leading-8">
-              Post0 helps you publish photos and videos to your social accounts.
-              Choose your channels and post now or schedule for later.
+              Post0 publishes your videos to TikTok, Instagram, YouTube and{' '}
+              {platformIdentifiers.length - 3} more platforms, now or at the
+              time you pick. Photos too, except on YouTube.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Link
@@ -323,13 +374,12 @@ export default async function Post0PublicHome() {
               Works in ChatGPT and Claude
             </p>
             <h2 className="mt-3 text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
-              Post a video by asking in chat
+              Post a video from ChatGPT or Claude
             </h2>
             <p className="mt-4 max-w-xl leading-7 text-[#625f58] md:text-lg md:leading-8">
-              Connect Post0 to ChatGPT, Claude or any MCP client with one URL.
-              Then drop in a video and say where it goes. Post0 uploads it,
-              fills in each platform&apos;s settings and posts it now or at the
-              time you ask for.
+              Post0 connects to ChatGPT, Claude, Codex, Cursor or any MCP
+              client with one URL. Then drop in a video and say where it goes.
+              Post0 posts it now or at the time you ask for.
             </p>
             <Link
               href="/mcp"
@@ -349,8 +399,12 @@ export default async function Post0PublicHome() {
       <section id="how-it-works" className="px-6 py-20 md:px-12 md:py-28">
         <div className="mx-auto max-w-6xl">
           <h2 className="max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
-            Three steps for every new video
+            How to post one video to every channel
           </h2>
+          <p className="mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
+            Posting a video with Post0 takes three steps: connect your accounts,
+            pick the video, then post it now or schedule it.
+          </p>
           <ol className="mt-10 grid gap-4 md:grid-cols-3">
             {steps.map((step, index) => (
               <li
@@ -444,11 +498,13 @@ export default async function Post0PublicHome() {
       >
         <div className="mx-auto max-w-6xl text-center">
           <h2 className="text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
-            {POST0_FREE.videosPerMonth} videos a month, free
+            Post0 is free for {POST0_FREE.videosPerMonth} videos a month
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
-            Post now or schedule, to as many channels as you like. Pro removes
-            the monthly limit.
+            The free plan covers {POST0_FREE.videosPerMonth} videos a month on
+            as many channels as you like, posted now or scheduled. Pro removes
+            the monthly limit for {monthlyPlan.price} a month or{' '}
+            {yearlyPlan.price} a year.
             {!POST0_SITE.appStoreUrl &&
               ' It launches with the Post0 iPhone app, coming soon to the App Store.'}
           </p>
@@ -488,6 +544,30 @@ export default async function Post0PublicHome() {
               }
             />
           </div>
+        </div>
+      </section>
+
+      <section id="compare" className="px-6 pt-20 md:px-12 md:pt-28">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-[2.5rem]">
+            How Post0&apos;s price compares
+          </h2>
+          <p className="mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
+            Post0 Pro has one flat price for all your channels, while some other
+            schedulers charge per channel or per user. The prices below come
+            from each company&apos;s own pricing page.
+          </p>
+          <Table
+            caption="Lowest advertised prices in USD. Each date links to the page it was checked on."
+            head={['Tool', 'Free option', 'Paid plans from', 'Price checked']}
+            rows={priceRows}
+          />
+          <Link
+            href="/compare"
+            className="mt-5 inline-block text-sm font-semibold underline underline-offset-4"
+          >
+            See all comparisons, and when another tool fits better
+          </Link>
         </div>
       </section>
 

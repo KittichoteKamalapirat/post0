@@ -6,6 +6,7 @@ import {
   POST0_FREE,
   POST0_PRO_PLANS,
   POST0_SITE,
+  type Post0Faq,
 } from '@post0/frontend/components/post0-site/post0-site.config';
 
 const organizationId = `${POST0_SITE.url}/#organization`;
@@ -17,6 +18,11 @@ export const post0OrganizationSchema = {
   url: POST0_SITE.url,
   logo: `${POST0_SITE.url}/post0/logo.svg`,
   email: POST0_SITE.email,
+  founder: { '@type': 'Person', name: POST0_SITE.founder.name },
+  sameAs: [
+    ...(POST0_SITE.appStoreUrl ? [POST0_SITE.appStoreUrl] : []),
+    POST0_SITE.sourceUrl,
+  ],
 };
 
 export const post0WebsiteSchema = {
@@ -71,14 +77,17 @@ export const post0SoftwareSchema = {
   ],
 };
 
-export const post0FaqSchema = {
+// Only for questions whose answers are visible on the same page.
+export const post0FaqPageSchema = (items: Post0Faq[]) => ({
   '@type': 'FAQPage',
-  mainEntity: POST0_FAQ.map((item) => ({
+  mainEntity: items.map((item) => ({
     '@type': 'Question',
     name: item.question,
     acceptedAnswer: { '@type': 'Answer', text: item.answer },
   })),
-};
+});
+
+export const post0FaqSchema = post0FaqPageSchema(POST0_FAQ);
 
 export const post0Graph = (...nodes: object[]) => ({
   '@context': 'https://schema.org',
