@@ -6,7 +6,7 @@ export const podcastContentCalendar: Post0BlogPost = {
   description:
     'Plan distinct podcast promotion videos with an episode-week calendar, clip roles, guest coordination, and a review routine that avoids repeating one teaser.',
   keyword: 'podcast content calendar',
-  publishAt: '2027-01-27T14:00:00Z',
+  publishAt: '2026-12-23T04:52:00Z',
   answer:
     "Build each episode's promotion around different listener decisions: what the episode is about, one useful idea, and why the full conversation is worth hearing. Prepare the clips and guest materials together, then leave room to respond to audience questions after release.",
   shareLine: 'One episode, several distinct reasons to listen.',

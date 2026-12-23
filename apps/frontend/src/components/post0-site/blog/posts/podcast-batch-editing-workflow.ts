@@ -6,7 +6,7 @@ export const podcastBatchEditingWorkflow: Post0BlogPost = {
   description:
     'Batch podcast clip editing with a timestamp log, editorial pass, caption review, export naming system, and final destination checks for a solo host.',
   keyword: 'podcast editing workflow',
-  publishAt: '2027-05-12T14:00:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'Edit podcast clips in passes: select complete ideas, build accurate cuts, adapt the visuals, correct captions, and review the exports. Keep source timestamps and final versions organized so you do not repeat editorial decisions or publish an old draft.',
   shareLine: 'Batch the tasks, keep the editorial judgment.',

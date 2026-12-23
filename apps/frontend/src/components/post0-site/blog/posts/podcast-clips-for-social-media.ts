@@ -6,7 +6,7 @@ export const podcastClipsForSocialMedia: Post0BlogPost = {
   description:
     'Select podcast clips with a complete idea, enough context, and a clear payoff, using a scoring worksheet and an example of a stronger excerpt.',
   keyword: 'podcast clips',
-  publishAt: '2027-01-13T14:00:00Z',
+  publishAt: '2026-12-23T04:51:00Z',
   answer:
     "Choose a podcast clip that answers one question or tells one complete story without requiring the rest of the episode. Preserve the speaker's meaning, add missing context briefly, and stop after the payoff rather than at an arbitrary timestamp.",
   shareLine: 'Choose a complete idea, not a loud moment.',

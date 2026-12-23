@@ -6,7 +6,7 @@ export const tiktokCaptionTips: Post0BlogPost = {
   description:
     'How to write TikTok captions: lead with the hook, use the words people search for, add 3–5 hashtags, ask one question. With caption templates you can copy.',
   keyword: 'tiktok caption ideas',
-  publishAt: '2026-12-28T14:00:00Z',
+  publishAt: '2026-12-23T04:53:00Z',
   answer:
     'A good TikTok caption backs up the video’s hook in one short line, uses the words people would search for, and ends with 3–5 relevant hashtags or one question. TikTok allows up to 2,200 characters, but the first line is what most people read.',
   shareLine: 'One strong line, searchable words, a few tags.',
