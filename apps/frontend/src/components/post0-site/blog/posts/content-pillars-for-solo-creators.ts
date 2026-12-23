@@ -7,7 +7,7 @@ export const contentPillarsForSoloCreators: Post0BlogPost = {
   description:
     "Choose three useful content pillars with a worked example, a topic filter, and a four-week test that keeps a solo creator's videos focused.",
   keyword: 'content pillars for social media',
-  publishAt: '2027-01-22T14:00:00Z',
+  publishAt: '2026-12-23T05:01:00Z',
   answer:
     'Content pillars are recurring subjects your audience can expect from you, not just formats such as tips or behind-the-scenes videos. Choose a few connected problems you can explain repeatedly, then test whether viewers return for those subjects.',
   shareLine: 'Give viewers a reason to come back.',

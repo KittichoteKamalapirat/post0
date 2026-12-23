@@ -6,7 +6,7 @@ export const shortVideoHookExamples: Post0BlogPost = {
   description:
     'Write stronger video openings with twelve adaptable hook examples, matching first shots, and a simple method for avoiding empty clickbait.',
   keyword: 'short video hook examples',
-  publishAt: '2027-02-05T14:00:00Z',
+  publishAt: '2026-12-23T05:00:00Z',
   answer:
     "A useful short-video hook tells the right viewer what they will learn or see, then starts delivering immediately. Write the opening after you know the video's answer, and pair it with a first shot that makes the promise credible.",
   shareLine: 'Make the promise. Show the proof.',

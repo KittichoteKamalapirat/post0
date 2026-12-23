@@ -6,7 +6,7 @@ export const podcastClipMetrics: Post0BlogPost = {
   description:
     'Measure podcast clips with a practical scorecard for relevant reach, listener questions, episode visits, production cost, and incomplete attribution.',
   keyword: 'podcast social media metrics',
-  publishAt: '2027-04-26T14:00:00Z',
+  publishAt: '2026-12-23T05:04:00Z',
   answer:
     'Track whether podcast clips reach the right audience and create interest in the full conversation, alongside views. Keep platform engagement, episode visits, and podcast listening metrics separate so you do not mistake attention for confirmed new listeners.',
   shareLine: 'Separate clip attention from podcast listening.',
