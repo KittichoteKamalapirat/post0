@@ -117,8 +117,8 @@ const steps = [
   },
 ];
 
-// Real screens of Post0 for iPhone, cut from the App Store screenshots with
-// the device frame Apple provides. Apple's guidelines: show them whole, never
+// Real screens of Post0 for iPhone (simulator captures with the staub.stats
+// demo account), in the device frame Apple provides. Apple's guidelines: show them whole, never
 // tilted, cropped or with an added shadow.
 const iPhoneScreens = {
   compose: {
