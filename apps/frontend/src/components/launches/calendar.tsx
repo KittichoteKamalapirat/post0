@@ -7,6 +7,7 @@ import React, {
   memo,
   ReactNode,
   useCallback,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -1634,6 +1635,151 @@ const postMedia = (post: CalendarPost): { id: string; path: string }[] => {
 const postText = (post: CalendarPost) =>
   stripHtmlValidation('none', post.content, false, true, false);
 
+// Calendar cards show a still of each video. Loading the video itself makes
+// the browser buffer a few seconds of a full-resolution file per card, so
+// stills come from Cloudflare's frame extraction on the bucket's domain and
+// the duration from the MP4 header alone.
+
+// A still (about 30 KB) of the frame at 0.1s, served by Cloudflare Media
+// Transformations on the bucket's own domain. Undefined when the file is not
+// on that bucket, such as local storage.
+const videoFrameUrl = (
+  path: string,
+  bucketUrl: string,
+  width = 480
+): string | undefined => {
+  if (!bucketUrl) {
+    return undefined;
+  }
+  let bucket: URL;
+  let file: URL;
+  try {
+    bucket = new URL(bucketUrl);
+    file = new URL(path);
+  } catch {
+    return undefined;
+  }
+  if (file.origin !== bucket.origin) {
+    return undefined;
+  }
+  return `${bucket.origin}/cdn-cgi/media/mode=frame,time=0.1s,width=${width}/${file.href}`;
+};
+
+// Enough for the moov box of a faststart MP4, which our uploads are.
+const HEADER_BYTES = 128 * 1024;
+
+const box = (view: DataView, offset: number) => ({
+  size: view.getUint32(offset),
+  type: String.fromCharCode(
+    view.getUint8(offset + 4),
+    view.getUint8(offset + 5),
+    view.getUint8(offset + 6),
+    view.getUint8(offset + 7)
+  ),
+});
+
+// The duration in seconds from an MP4's mvhd box, or undefined when the
+// header is not within the first bytes (moov at the end of the file).
+const mp4Duration = (buffer: ArrayBuffer): number | undefined => {
+  const view = new DataView(buffer);
+  const find = (type: string, start: number, end: number) => {
+    let offset = start;
+    while (offset + 8 <= end) {
+      const current = box(view, offset);
+      if (current.size < 8) {
+        return undefined;
+      }
+      if (current.type === type) {
+        return { start: offset + 8, end: offset + current.size };
+      }
+      offset += current.size;
+    }
+    return undefined;
+  };
+  const moov = find('moov', 0, view.byteLength);
+  if (!moov || moov.end > view.byteLength) {
+    return undefined;
+  }
+  const mvhd = find('mvhd', moov.start, moov.end);
+  if (!mvhd) {
+    return undefined;
+  }
+  const version = view.getUint8(mvhd.start);
+  const timescale =
+    version === 1
+      ? view.getUint32(mvhd.start + 20)
+      : view.getUint32(mvhd.start + 12);
+  const duration =
+    version === 1
+      ? Number(view.getBigUint64(mvhd.start + 24))
+      : view.getUint32(mvhd.start + 16);
+  return timescale ? duration / timescale : undefined;
+};
+
+// One request per file however many cards show it.
+const durations = new Map<string, Promise<number | undefined>>();
+
+const videoDuration = (url: string) => {
+  if (!durations.has(url)) {
+    durations.set(
+      url,
+      fetch(url, { headers: { Range: `bytes=0-${HEADER_BYTES - 1}` } })
+        .then((res) => (res.ok ? res.arrayBuffer() : undefined))
+        .then((buffer) => (buffer ? mp4Duration(buffer) : undefined))
+        .catch(() => undefined)
+    );
+  }
+  return durations.get(url)!;
+};
+
+// a still of the video, falling back to the video itself where the bucket
+// can't serve one (local storage, frame extraction off, files over its limit)
+const PostVideo: FC<{
+  path: string;
+  onDuration?: (duration: number) => void;
+}> = ({ path, onDuration }) => {
+  const { cloudflareUrl } = useVariables();
+  const frame = videoFrameUrl(path, cloudflareUrl);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!frame || failed || !onDuration) {
+      return;
+    }
+    let active = true;
+    videoDuration(path).then(
+      (duration) => active && duration && onDuration(duration)
+    );
+    return () => {
+      active = false;
+    };
+  }, [path, frame, failed, onDuration]);
+  if (frame && !failed) {
+    return (
+      <img
+        src={frame}
+        className="absolute inset-0 w-full h-full object-cover"
+        loading="lazy"
+        decoding="async"
+        alt=""
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <video
+      src={path + '#t=0.1'}
+      className="absolute inset-0 w-full h-full object-cover"
+      preload="metadata"
+      muted
+      playsInline
+      onLoadedMetadata={(e) =>
+        Number.isFinite(e.currentTarget.duration) &&
+        onDuration?.(e.currentTarget.duration)
+      }
+    />
+  );
+};
+
 // the first media of a post filling its box, or its text on a white card
 const PostMedia: FC<{
   post: CalendarPost;
@@ -1658,16 +1804,9 @@ const PostMedia: FC<{
   }
   if (isVideo(first.path)) {
     return (
-      <video
-        src={mediaDirectory.set(first.path) + '#t=0.1'}
-        className="absolute inset-0 w-full h-full object-cover"
-        preload="metadata"
-        muted
-        playsInline
-        onLoadedMetadata={(e) =>
-          Number.isFinite(e.currentTarget.duration) &&
-          onDuration?.(e.currentTarget.duration)
-        }
+      <PostVideo
+        path={mediaDirectory.set(first.path)}
+        onDuration={onDuration}
       />
     );
   }
