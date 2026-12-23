@@ -1,3 +1,5 @@
+'use client';
+
 import { FC } from 'react';
 import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
