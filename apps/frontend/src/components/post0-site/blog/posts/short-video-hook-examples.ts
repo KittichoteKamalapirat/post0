@@ -6,7 +6,7 @@ export const shortVideoHookExamples: Post0BlogPost = {
   description:
     'Write stronger video openings with twelve adaptable hook examples, matching first shots, and a simple method for avoiding empty clickbait.',
   keyword: 'short video hook examples',
-  publishAt: '2026-12-23T05:00:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'Write the answer before the hook. Once you know the exact result ("moving the lamp to the side makes the object easier to see"), the hook names the problem and the first shot shows it. TikTok\'s ad research found that over 63% of its highest click-through videos showed their key message in the first 3 seconds. Lines like "Nobody tells you this secret" build suspense without a subject, and give viewers no reason to trust you.',
   shareLine:

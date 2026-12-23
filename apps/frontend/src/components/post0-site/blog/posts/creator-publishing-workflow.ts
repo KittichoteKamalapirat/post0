@@ -6,7 +6,7 @@ export const creatorPublishingWorkflow: Post0BlogPost = {
   description:
     'Use a final-file checklist, per-platform settings review, and live-link log to publish short videos without confusing scheduled, failed, and published posts.',
   keyword: 'social media publishing workflow',
-  publishAt: '2026-12-23T05:03:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'Treat publishing as its own lane after the edit. Watch the final export once, check five things for every destination (account, caption, privacy, time and crop), then publish or schedule. Open each post afterwards to confirm it went live. If one destination fails, retry only that one. Give every video a status of ready for review, scheduled, published or needs attention, never just "done".',
   shareLine: 'A finished edit is not a finished post.',

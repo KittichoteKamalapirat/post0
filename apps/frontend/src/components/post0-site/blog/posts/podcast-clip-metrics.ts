@@ -6,7 +6,7 @@ export const podcastClipMetrics: Post0BlogPost = {
   description:
     'Measure podcast clips with a practical scorecard for relevant reach, listener questions, episode visits, production cost, and incomplete attribution.',
   keyword: 'podcast social media metrics',
-  publishAt: '2026-12-23T05:04:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'Track podcast clips in three separate layers: clip attention (views, watch time, replies), episode interest (clicks to the episode) and listening (downloads or plays from your host). Each app counts these differently. A YouTube Shorts view counts the moment it starts playing, while a podcast download only counts after a full minute of audio is delivered. So never add the layers up into one number.',
   shareLine:

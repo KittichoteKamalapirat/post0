@@ -7,7 +7,7 @@ export const contentPillarsForSoloCreators: Post0BlogPost = {
   description:
     "Choose three useful content pillars with a worked example, a topic filter, and a four-week test that keeps a solo creator's videos focused.",
   keyword: 'content pillars for social media',
-  publishAt: '2026-12-23T05:01:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'A content pillar is a recurring subject named for what the video helps someone do, not for its format. Start with 3. Keep a pillar only if it serves the same viewer as your other videos, if you can teach it from real experience, and if you can list 5 or more distinct questions for it. 3 pillars with 5 questions each give you 15 videos, which is 5 weeks at 3 a week.',
   shareLine: 'A pillar is what the video helps someone do.',

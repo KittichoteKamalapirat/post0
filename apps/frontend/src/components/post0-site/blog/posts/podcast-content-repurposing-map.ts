@@ -7,7 +7,7 @@ export const podcastContentRepurposingMap: Post0BlogPost = {
   description:
     'Turn one podcast episode into distinct short lessons, a question-and-answer post, and a resource outline without repeating the same summary everywhere.',
   keyword: 'content repurposing workflow',
-  publishAt: '2026-12-23T05:05:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'List the questions the episode answers, then match each one to the format that suits it. A complete explanation becomes a short clip, a decision with tradeoffs becomes a Q&A post, and a repeatable sequence becomes a checklist. A personal story becomes a story excerpt, and a confusing distinction becomes a fresh explanation. Link every piece back to the original recording.',
   shareLine: 'Match each moment to the format that suits it.',
