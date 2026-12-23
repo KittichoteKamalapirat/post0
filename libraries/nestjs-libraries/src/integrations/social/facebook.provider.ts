@@ -42,6 +42,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     'pages_show_list',
     'pages_manage_posts',
     'pages_read_engagement',
+    'read_insights',
   ];
   override maxConcurrentJob = 500; // Facebook has reasonable rate limits
   editor = 'normal' as const;
@@ -367,7 +368,12 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     const permissions = data
       .filter((d: any) => d.status === 'granted')
       .map((p: any) => p.permission);
-    this.checkScopes(this.scopes, permissions);
+    // read_insights only powers analytics, so a Page still connects without it
+    // (before Meta approves it, or when the user unticks it).
+    this.checkScopes(
+      this.scopes.filter((scope) => scope !== 'read_insights'),
+      permissions
+    );
 
     const { id, name, picture } = await (
       await fetch(

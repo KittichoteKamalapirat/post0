@@ -82,6 +82,19 @@ struct PostsMonth {
         return Dictionary(grouping: posts) { calendar.startOfDay(for: $0.publishTime) }
     }
 
+    /// A day's calendar items: posts saved together for several channels at the same time are one item.
+    static func items(in posts: [PublicationRow], grouped: Bool) -> [[PublicationRow]] {
+        guard grouped else { return posts.map { [$0] } }
+        var items: [[PublicationRow]] = []
+        var index: [String: Int] = [:]
+        for post in posts {
+            guard let batch = post.batch else { items.append([post]); continue }
+            let key = "\(batch)|\(post.publishTime.timeIntervalSince1970)"
+            if let at = index[key] { items[at].append(post) } else { index[key] = items.count; items.append([post]) }
+        }
+        return items
+    }
+
     static func platforms(in posts: [PublicationRow]) -> [PublicationPlatform] {
         posts.reduce(into: []) { platforms, post in
             let platform = post.channel.platform

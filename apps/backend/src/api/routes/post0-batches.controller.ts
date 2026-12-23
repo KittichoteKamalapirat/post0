@@ -28,6 +28,20 @@ export class Post0BatchesController {
     };
   }
 
+  // The workspace's invite link code and what its invites have earned.
+  @Get('/referral')
+  async referral(@GetOrgFromRequest() organization: Organization) {
+    this.access.assertEnabled();
+    const referral = await this.access.referral(organization.id);
+    return {
+      ...referral,
+      orgId: organization.id,
+      code: referral.perFriend
+        ? await this.access.referralCode(organization.id)
+        : null,
+    };
+  }
+
   @Post('/')
   async create(
     @GetOrgFromRequest() organization: Organization,

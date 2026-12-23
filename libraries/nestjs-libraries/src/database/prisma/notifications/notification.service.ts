@@ -44,7 +44,9 @@ export class NotificationService {
     message: string,
     sendEmail = false,
     digest = false,
-    type: NotificationType = 'success'
+    type: NotificationType = 'success',
+    // the email can carry richer HTML (a post card) than the in-app text
+    emailHtml?: string
   ) {
     await this._notificationRepository.createNotification(orgId, message);
     if (!sendEmail) {
@@ -62,7 +64,7 @@ export class NotificationService {
               [
                 {
                   title: subject,
-                  message,
+                  message: emailHtml || message,
                   type,
                 },
               ],
@@ -82,7 +84,7 @@ export class NotificationService {
       return;
     }
 
-    await this.sendEmailsToOrg(orgId, subject, message, type);
+    await this.sendEmailsToOrg(orgId, subject, emailHtml || message, type);
   }
 
   async sendEmailsToOrg(

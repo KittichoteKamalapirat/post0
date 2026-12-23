@@ -79,6 +79,9 @@ struct PublicationRow: Identifiable, Equatable, Sendable {
     var previewURL: URL?
     var mediaCount: Int = 0
     var hasVideo: Bool = false
+    /// Shared by the posts saved together for several channels (the web's batch, or the group of a phone
+    /// or agent batch), so the calendar can show them as one item.
+    var batch: String?
 }
 
 struct PublicationChannel: Equatable, Sendable {

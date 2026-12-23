@@ -8,15 +8,15 @@ import dayjs from 'dayjs';
 const week: Array<Array<{ platform: string; cover: string }> | null> = [
   [
     { platform: 'tiktok', cover: 'latte' },
-    { platform: 'instagram-standalone', cover: 'skincare' },
+    { platform: 'instagram-standalone', cover: 'gym-squat' },
   ],
-  [{ platform: 'youtube', cover: 'dunes' }],
+  [{ platform: 'youtube', cover: 'travel-beach' }],
   null,
   [
-    { platform: 'tiktok', cover: 'cooking' },
-    { platform: 'instagram-standalone', cover: 'coats' },
+    { platform: 'tiktok', cover: 'cook-overhead' },
+    { platform: 'instagram-standalone', cover: 'pets-dog' },
   ],
-  [{ platform: 'youtube', cover: 'desk' }],
+  [{ platform: 'youtube', cover: 'vlog-kid-dad' }],
   [{ platform: 'tiktok', cover: 'trail' }],
   null,
 ];

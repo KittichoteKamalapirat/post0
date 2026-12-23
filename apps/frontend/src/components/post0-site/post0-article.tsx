@@ -1,5 +1,18 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import {
+  post0PageCover,
+  type Post0Art,
+} from '@post0/frontend/components/post0-site/post0-art';
+import {
+  Post0VideoDiagramFigure,
+  post0PageDiagram,
+} from '@post0/frontend/components/post0-site/post0-video-diagrams';
+import {
+  Post0ScreenFrame,
+  post0PageShot,
+} from '@post0/frontend/components/post0-site/post0-screens';
 import {
   Post0JsonLd,
   Post0SiteFooter,
@@ -74,7 +87,12 @@ export const Post0Article = ({
     {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: POST0_SITE.url },
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: POST0_SITE.url,
+        },
         {
           '@type': 'ListItem',
           position: 2,
@@ -97,6 +115,8 @@ export const Post0Article = ({
         ]
       : [])
   );
+  const pageDiagram = post0PageDiagram(path);
+  const pageShot = pageDiagram ? undefined : post0PageShot(path);
 
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
@@ -130,12 +150,21 @@ export const Post0Article = ({
             )}
             <time dateTime={updatedOn}>{updatedOn}</time>
           </p>
+          <Post0Cover art={post0PageCover(path)} />
           <div className="mt-8 rounded-[8px] border border-[#e5dfd5] bg-white p-6 text-lg leading-8 shadow-sm">
             <p className="mb-2 text-sm font-semibold uppercase text-[#78716c]">
               Short answer
             </p>
             {answer}
           </div>
+          {pageDiagram && <Post0VideoDiagramFigure diagram={pageDiagram} />}
+          {pageShot && (
+            <Post0ScreenFrame
+              {...pageShot}
+              sizes="(min-width: 768px) 720px, 100vw"
+              className="mt-8"
+            />
+          )}
           <div className="post0-prose mt-10">{children}</div>
 
           {faq.length > 0 && (
@@ -192,6 +221,30 @@ export const Post0Article = ({
   );
 };
 
+// A page's photo, under its heading. Landscape photos are cropped to 16:9;
+// square ones (tool pages) stay square. Renders nothing for a page without one.
+export const Post0Cover = ({
+  art,
+  className = '',
+}: {
+  art?: Post0Art;
+  className?: string;
+}) =>
+  art ? (
+    <Image
+      src={art.src}
+      alt={art.alt}
+      width={art.width}
+      height={art.height}
+      sizes={art.square ? '384px' : '(min-width: 768px) 768px, 100vw'}
+      priority
+      className={`mt-8 w-full rounded-[14px] border border-[#e5dfd5] bg-[#f4f1ea] object-cover ${
+        art.square ? 'aspect-square max-w-sm' : 'aspect-[16/9]'
+      } ${className}`}
+      style={art.cropTop ? { objectPosition: 'top' } : undefined}
+    />
+  ) : null;
+
 // Small building blocks for article bodies, styled to match the site.
 export const H2 = ({ id, children }: { id?: string; children: ReactNode }) => (
   <h2 id={id} className="mt-12 text-2xl font-bold leading-snug md:text-3xl">
@@ -233,66 +286,74 @@ export const Table = ({
   caption?: string;
 }) => (
   <>
-  {/* Phones get one card per row (label, then each column as a pair), so
+    {/* Phones get one card per row (label, then each column as a pair), so
       nothing is clipped or hidden behind a sideways scroll. */}
-  <div className="mt-6 flex flex-col gap-3 sm:hidden">
-    {caption && <p className="text-xs text-[#78716c]">{caption}</p>}
-    {rows.map((row, rowIndex) => (
-      <div
-        key={rowIndex}
-        className="rounded-[12px] border border-[#e5dfd5] bg-white px-4 py-3 text-sm"
-      >
-        <div className="font-semibold">{row[0]}</div>
-        <dl className="mt-2 flex flex-col gap-2">
-          {row.slice(1).map((cell, cellIndex) => (
-            <div key={cellIndex}>
-              <dt className="text-xs text-[#78716c]">{head[cellIndex + 1]}</dt>
-              <dd className="text-[#3f3b35]">{cell}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    ))}
-  </div>
-  <div className="mt-6 hidden overflow-x-auto rounded-[8px] border border-[#e5dfd5] bg-white sm:block">
-    <table className="w-full border-collapse text-left text-sm">
-      {caption && (
-        <caption className="px-4 pt-3 text-left text-xs text-[#78716c]">
-          {caption}
-        </caption>
-      )}
-      <thead>
-        <tr className="border-b border-[#e5dfd5] bg-[#f4f1ea]">
-          {head.map((cell, index) => (
-            <th key={index} scope="col" className="px-4 py-3 font-semibold">
-              {cell}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, rowIndex) => (
-          <tr key={rowIndex} className="border-b border-[#efeae2] last:border-0">
-            {row.map((cell, cellIndex) =>
-              cellIndex === 0 ? (
-                <th
-                  key={cellIndex}
-                  scope="row"
-                  className="px-4 py-3 align-top font-semibold"
-                >
-                  {cell}
-                </th>
-              ) : (
-                <td key={cellIndex} className="px-4 py-3 align-top text-[#3f3b35]">
-                  {cell}
-                </td>
-              )
-            )}
+    <div className="mt-6 flex flex-col gap-3 sm:hidden">
+      {caption && <p className="text-xs text-[#78716c]">{caption}</p>}
+      {rows.map((row, rowIndex) => (
+        <div
+          key={rowIndex}
+          className="rounded-[12px] border border-[#e5dfd5] bg-white px-4 py-3 text-sm"
+        >
+          <div className="font-semibold">{row[0]}</div>
+          <dl className="mt-2 flex flex-col gap-2">
+            {row.slice(1).map((cell, cellIndex) => (
+              <div key={cellIndex}>
+                <dt className="text-xs text-[#78716c]">
+                  {head[cellIndex + 1]}
+                </dt>
+                <dd className="text-[#3f3b35]">{cell}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </div>
+    <div className="mt-6 hidden overflow-x-auto rounded-[8px] border border-[#e5dfd5] bg-white sm:block">
+      <table className="w-full border-collapse text-left text-sm">
+        {caption && (
+          <caption className="px-4 pt-3 text-left text-xs text-[#78716c]">
+            {caption}
+          </caption>
+        )}
+        <thead>
+          <tr className="border-b border-[#e5dfd5] bg-[#f4f1ea]">
+            {head.map((cell, index) => (
+              <th key={index} scope="col" className="px-4 py-3 font-semibold">
+                {cell}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
+        </thead>
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr
+              key={rowIndex}
+              className="border-b border-[#efeae2] last:border-0"
+            >
+              {row.map((cell, cellIndex) =>
+                cellIndex === 0 ? (
+                  <th
+                    key={cellIndex}
+                    scope="row"
+                    className="px-4 py-3 align-top font-semibold"
+                  >
+                    {cell}
+                  </th>
+                ) : (
+                  <td
+                    key={cellIndex}
+                    className="px-4 py-3 align-top text-[#3f3b35]"
+                  >
+                    {cell}
+                  </td>
+                )
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   </>
 );
 

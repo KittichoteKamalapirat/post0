@@ -26,6 +26,7 @@ import {
 import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
 import { isUSCitizen } from '@post0/frontend/components/launches/helpers/isuscitizen.utils';
 import { BottomSheet } from '@post0/frontend/components/ui/bottom.sheet.component';
+import { CalendarViewOptionsMenu } from '@post0/frontend/components/launches/calendar.view.options';
 import { SelectChevron } from '@post0/react/form/select.chevron';
 import { FilterIcon, SearchIcon } from '@post0/frontend/components/ui/icons';
 
@@ -188,14 +189,17 @@ export const Filters = () => {
                 : t('back_to_week', 'Back to Week')}
             </button>
           ) : (
-            <Segmented
-              value={calendar.display}
-              options={[
-                { value: 'week', label: t('week', 'Week') },
-                { value: 'month', label: t('month', 'Month') },
-              ]}
-              onChange={changeRange}
-            />
+            <div className="flex items-center gap-[8px] mobile:w-full">
+              <Segmented
+                value={calendar.display}
+                options={[
+                  { value: 'week', label: t('week', 'Week') },
+                  { value: 'month', label: t('month', 'Month') },
+                ]}
+                onChange={changeRange}
+              />
+              <CalendarViewOptionsMenu />
+            </div>
           ))}
       </div>
       {filtersOpen && (

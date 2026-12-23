@@ -12,6 +12,7 @@ import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@post0/nestjs-libraries
 import { HOME_WIDGET_URI, homeWidgetHtml } from '@post0/nestjs-libraries/chat/ui/home.widget';
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { Post0McpToolsService } from './post0-mcp-tools.service';
+import { McpFileUploadService, enableFileUploads } from './mcp.file.uploads';
 import {
   CHATGPT_MCP_PATH,
   DYNAMIC_MCP_PATH,
@@ -64,6 +65,7 @@ export const startMcp = async (app: INestApplication) => {
   const oauthService = app.get(OAuthService, { strict: false });
   const loadToolsService = app.get(LoadToolsService, { strict: false });
   const mcpTools = app.get(Post0McpToolsService, { strict: false });
+  const fileUploads = app.get(McpFileUploadService, { strict: false });
 
   const resolveAuth = async (token: string) => {
     if (token.startsWith('pos_')) {
@@ -168,13 +170,15 @@ export const startMcp = async (app: INestApplication) => {
   });
   // The public URL also gets the upload widget, so a client that shows MCP
   // Apps can take images and videos from the user's device; the paths it
-  // returns go into the post tools as download_url
-  const publicServer = new MCPServer({
+  // returns go into the post tools as download_url. It also takes the files a
+  // user attaches in Claude (uploadPost0Files), for clients that declare the
+  // files extension
+  const publicServer = enableFileUploads(new MCPServer({
     name: 'Post0',
     version: '1.0.0',
     protocolVersion: '2026-07-28',
     instructions:
-      'Post0 schedules social media posts. Images or videos the user attaches in the chat cannot be passed to Post0 tools: call uploadWidgetTool, ask the user to drop the same files into the upload box, then use the returned paths as download_url. Create posts as drafts unless the user asks to schedule or publish.',
+      'Post0 schedules social media posts. For images or videos the user attaches in the chat, call uploadPost0Files with the files if this app can send attached files to tools. Otherwise call uploadWidgetTool, ask the user to drop the same files into the upload box and to say where and when to post, then on their next message use the uploaded paths (from context or uploadWidgetStatusTool) as download_url. Create posts as drafts unless the user asks to schedule or publish.',
     tools: {
       ...mcpTools.tools('public'),
       uploadWidgetTool: tools.uploadWidgetTool,
@@ -185,7 +189,7 @@ export const startMcp = async (app: INestApplication) => {
       [UPLOAD_WIDGET_URI]: appResources[UPLOAD_WIDGET_URI],
       ...homeResource,
     },
-  });
+  }), fileUploads);
 
   /**
    * Mounts one OAuth 2.1 protected MCP resource:

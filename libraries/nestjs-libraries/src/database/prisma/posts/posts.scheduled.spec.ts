@@ -69,6 +69,7 @@ function setup({
     _post0Access: {
       enabled: () => true,
       freeVideosPerMonth: () => 5,
+      freeVideosFor: async () => 5,
       withinFreeQuota: async (org: string, dates: Date[], exclude: string[]) =>
         withinQuota &&
         org === 'org' &&
@@ -130,7 +131,7 @@ test('rescheduling a destination keeps the batch and other providers intact', as
   assert.ok(where.publishDate.gt instanceof Date);
   assert.equal(data.content, 'New');
   assert.equal(data.publishDate.getTime(), change.publishTime);
-  assert.equal(replacements[0].name, 'post0WorkflowV112');
+  assert.equal(replacements[0].name, 'post0WorkflowV113');
   assert.equal(replacements[0].options.workflowId, 'post_post-id');
   assert.equal(
     replacements[0].options.workflowIdConflictPolicy,
@@ -231,7 +232,7 @@ test('moving one web destination keeps web ownership and checks quota on dispatc
     active: false,
   });
   await apply(change);
-  assert.equal(replacements[0].name, 'post0WorkflowV112');
+  assert.equal(replacements[0].name, 'post0WorkflowV113');
   const { where } = updates[0];
   assert.deepEqual(where.OR[1], { creationMethod: 'WEB', post0BatchId: null });
   assert.equal(where.submittedForOrderId, null);

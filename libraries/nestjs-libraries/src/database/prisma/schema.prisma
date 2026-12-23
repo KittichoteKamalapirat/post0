@@ -57,7 +57,17 @@ model Organization {
   oauthAuthorizations OAuthAuthorization[]
   post0Account        Post0Account?
   post0Batches        Post0Batch[]
+  // Invite link code, made the first time the workspace asks for it
+  referralCode        String?              @unique
+  // Workspace whose invite link this one signed up with
+  referredById        String?
+  // When this invited workspace first had a published post. Set once, so
+  // deleting that post later doesn't take back either side's bonus.
+  referralQualifiedAt DateTime?
+  referredBy          Organization?        @relation("referrals", fields: [referredById], references: [id])
+  referrals           Organization[]       @relation("referrals")
 
+  @@index([referredById])
   @@index([apiKey])
   @@index([streakSince])
   @@index([paymentId])
