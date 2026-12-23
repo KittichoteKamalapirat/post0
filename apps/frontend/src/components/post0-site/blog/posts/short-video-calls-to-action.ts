@@ -8,56 +8,58 @@ export const shortVideoCallsToAction: Post0BlogPost = {
   keyword: 'social media call to action examples',
   publishAt: '2027-04-07T14:00:00Z',
   answer:
-    "A useful call to action asks for one next step that follows naturally from the video. Match it to the viewer's immediate need, make the destination clear, and avoid asking for several unrelated actions at the end of every clip.",
-  shareLine: 'One video. One sensible next step.',
+    'End a short video with the one next step a viewer needs after what you just taught: a part 2, a template, a longer video, or a booking page. Say it in one sentence in the last 3 to 5 seconds, and show it as text. Skip "like and follow" when it\'s the only ask. Judge a call to action by clicks or saves per 1,000 views, not by views.',
+  shareLine: 'One next step that fits what you just taught.',
   body: `
 ## Start with the viewer's next problem
 
-After a demonstration, the viewer may need a checklist. After a thoughtful question, they may want to describe their own situation. After a product explanation, they may need to compare options. Those needs give you a more useful closing line than "like, follow, comment, and share."
+After a video on "3 ways to light a desk setup", the viewer's next question is "which lamp?" or "what about a small room?". The call to action answers that question.
 
-A video can also end without an explicit request. If the answer is complete and there is no useful next action, a clean ending may serve the viewer better than an engagement prompt.
+## Pick from these examples
 
-## Choose from these examples
-
-| What the video provides | Relevant next step | Example closing line |
+| Video taught | Viewer's next problem | Call to action |
 |---|---|---|
-| A repeatable process | Save the sequence | Save this for the next time you film at your desk |
-| A diagnosis | Share a specific detail | Which step changes the result in your setup? |
-| A printable resource | Visit the resource page | The full shot list is on the resource page linked in my profile |
-| A series explanation | Watch a related lesson | The previous lesson shows how I set focus |
-| A purchase decision | Check fit | Compare the dimensions with the space you have before ordering |
-| A worked example | Try it | Record the same object from these two angles and compare |
-
-Use destination language that is accurate on that platform. Do not say "click below" if there is no working link below the video. Check profile links and landing pages yourself.
+| A recipe step | "What do I serve it with?" | "Part 2: the sauce. It's next on my profile." |
+| A spreadsheet formula | "Can I get this sheet?" | "The template is free. Link in bio." |
+| One mistake beginners make | "What are the others?" | "The full list is in my 8-minute video." |
+| How you work with clients | "Can I hire you?" | "Two spots open in May. Booking link in bio." |
+| A quick product demo | "Will it work for me?" | "Free for 5 videos a month. Try it with one." |
 
 ## Put the next step where it makes sense
 
-If the resource is essential to the explanation, mention it when it becomes relevant rather than hiding it at the end. Still make the video useful on its own. A clip that promises an answer but provides only a request to leave the platform can disappoint viewers.
+| Where | When to use it |
+|---|---|
+| Spoken, last 3 to 5 seconds | Always, in one sentence |
+| On-screen text, same moment | Always, for muted viewers |
+| Pinned comment | When the link can't go in the caption |
+| Caption, first line | When the step matters more than the topic |
 
-For a download, explain what it contains and whether an email address is required. For a service inquiry, say who the service fits. Clarity reduces mismatched requests and helps people decide without guessing.
+Keep spoken calls under 5 seconds. A long sign-off is where many viewers swipe away.
 
-## Avoid false urgency and empty engagement
+## Avoid false urgency and empty asks
 
-Do not invent scarcity to make a routine resource sound urgent. Ask questions you actually want to read answers to. "Comment YES" tells you less than "Which part of the setup takes you longest?" and may give viewers less reason to participate.
+- "Only 3 left!" only if it's true, and still true for anyone watching later.
+- "Comment YES for the link" adds a step for the viewer. Use it only if you'll actually reply to every one.
+- "Like and follow" isn't a next step for the viewer. Add it only after a real one.
 
-If you offer to send something manually, make sure you can fulfill that promise. Do not imply that an automated reply system exists unless you have configured and tested it.
+## Measure actions, not views
 
-## Review actions, not just views
-
-Track the action the video asked for: relevant comments, resource visits, email signups, or qualified inquiries. A video with fewer views can still do its job. Avoid claiming that every visit came from the clip unless your measurement supports that conclusion.
-
-Add the intended action to your [creator calendar](/blog/solo-creator-content-calendar) before filming. It will help you write both the opening and the ending around the same purpose.
+Compare calls to action by clicks, saves or replies per 1,000 views. A video with 2,000 views and 30 clicks (15 per 1,000) did better than one with 20,000 views and 40 clicks (2 per 1,000). Both are example numbers. Track one month, then keep what works on your [content calendar](/blog/solo-creator-content-calendar).
 `,
   faq: [
     {
-      question: 'Should I ask people to follow in every video?',
+      question: 'Where should the call to action go in a short video?',
       answer:
-        'Only when the next videos offer a clear continuation of the same value. Repeating a follow request without explaining the benefit can become noise.',
+        "In the last 3 to 5 seconds, spoken and shown as text. Earlier works only when the video is mostly a demo of the thing you're linking to.",
     },
     {
-      question: 'How many calls to action should a short video have?',
+      question: 'How many calls to action should one video have?',
+      answer: 'One. Two asks at the end usually means neither gets done.',
+    },
+    {
+      question: 'Is "follow for more" a good call to action?',
       answer:
-        'One primary next step is a practical starting point. Additional requests can compete with each other and make results harder to interpret.',
+        "It's fine as an extra, but give viewers a real next step first, like a part 2 or a template.",
     },
   ],
 };
