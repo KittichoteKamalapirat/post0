@@ -8,56 +8,74 @@ export const educationalVideoSeriesPlan: Post0BlogPost = {
   keyword: 'educational video series',
   publishAt: '2027-04-23T14:00:00Z',
   answer:
-    'Plan a series as a sequence of different learner actions, not six versions of the same tip. Give every episode a complete answer, state any prerequisite briefly, and connect it to the next useful lesson without making viewers hunt for missing context.',
-  shareLine: 'A sequence of skills, not a sequence of teasers.',
+    "Plan an educational series as a path: list what a beginner can't do yet, put the steps in order, and give each episode one skill. Six episodes of 60 to 90 seconds each is a manageable first series. Each episode should make sense on its own, with a 5-second recap at the start. Film them in one or two sessions, in whatever order is easiest to set up.",
+  shareLine: 'One skill per episode, each one watchable alone.',
   body: `
 ## Map the learner's path
 
-Choose the final task first. For a beginner video-lighting series, the task might be setting up a clear talking-head shot in a small room. Work backward to the decisions someone needs to make: light direction, position, background, exposure, testing, and troubleshooting.
+Write down where the learner starts and where they should end. Then list the skills in between, in the order they need them.
 
-A series becomes repetitive when each episode offers a generic reminder such as "good lighting matters." Each one needs a distinct action the viewer can complete.
+Example: from "never made bread" to "baked a sandwich loaf".
 
 ## Use this six-episode example
 
-| Episode | Learner action | Demonstration |
-|---|---|---|
-| 1 | Identify the main light source | Compare a face toward and away from a window |
-| 2 | Choose a position | Move the chair through two locations |
-| 3 | Reduce a distracting background | Reframe the same room |
-| 4 | Check the camera exposure | Show a controlled screen example |
-| 5 | Record a test | Compare the preview with the export |
-| 6 | Diagnose one failure | Fix a backlit example step by step |
+| Episode | One skill | Length | Ends with |
+|---|---|---|---|
+| 1 | Measuring flour by weight | 60 s | "Why a cup isn't a cup" |
+| 2 | Mixing and the windowpane test | 75 s | Dough that stretches thin |
+| 3 | First rise: how to tell it's done | 60 s | The poke test |
+| 4 | Shaping a loaf | 90 s | A tight log in the tin |
+| 5 | Baking: temperature and time | 60 s | 200°C, about 35 minutes (example) |
+| 6 | Common mistakes and fixes | 90 s | Dense, flat or pale loaves |
 
-This is an illustrative sequence. Adapt the order and accuracy to your own subject expertise rather than treating the table as a universal curriculum.
+Episodes stay short. In Guo, Kim and Rubin's study of 6.9 million edX video sessions, median engagement time topped out at about 6 minutes, so a short series of single-skill lessons fits how people watch.
 
-## Make every episode understandable alone
+## Make each episode work alone
 
-Open with the current problem. If a prior lesson matters, summarize the necessary point in a sentence: "We are keeping the main light in front of the subject." Then proceed to the new task.
+Most viewers will find episode 4 first. Help them:
 
-Use consistent names and labels. If the same concept gets a new term in every episode, the series creates unnecessary work. A short recap can reinforce a concept without repeating the entire previous lesson.
+| Seconds | Part |
+|---|---|
+| 0 to 3 | "Part 4 of 6: shaping a loaf." |
+| 3 to 8 | Recap in one line: "Your dough has doubled from part 3." |
+| 8 to end | The skill, using the [educational video script template](/blog/educational-video-script-template) |
+| Last 3 s | "Part 5: baking." |
 
-## Record in production order
+## Film in production order
 
-The best filming order may differ from the teaching order. Record all window examples together, then all screen recordings. Keep a shot list keyed to episode numbers so material does not end up in the wrong lesson.
+You don't have to film in episode order. Group by setup:
 
-Use the [script template](/blog/educational-video-script-template) for each episode. Check that each one includes an actual explanation or demonstration, not only an invitation to watch another part.
+- Session 1, at the counter: episodes 1, 2 and 4.
+- Session 2, at the oven, with a loaf made earlier: episodes 3, 5 and 6.
 
-## Review the sequence as a whole
+Two sessions of about 90 minutes each covers it.
 
-Watch all episodes in order for gaps, then watch one random episode for missing context. Ask whether a new viewer could understand the current lesson without seeing your profile first.
+## Review the whole series
 
-After publication, note where questions cluster. A missing prerequisite may deserve a new lesson; a confusing explanation may need a rewrite. Do not add more episodes merely to extend a series that has already delivered its useful outcome.
+Before posting, watch all six in a row. Check for skipped steps, repeated explanations, and terms used before they're explained. Post one or two a week, and pin a playlist or a "start here" video.
 `,
   faq: [
     {
-      question: 'Should I number my educational videos?',
+      question: 'How many episodes should an educational series have?',
       answer:
-        'Numbering can help viewers follow a sequence, but titles should still describe the specific lesson. A number alone gives a new viewer little context.',
+        'Five to eight is manageable for a first series. Six is a good start.',
     },
     {
-      question: 'Does every episode need a cliffhanger?',
+      question: 'How long should each episode be?',
       answer:
-        'No. A complete answer builds trust. Connect the next lesson when it helps the learner take another meaningful step.',
+        '60 to 90 seconds for one skill on short-video apps. Split anything longer.',
+    },
+    {
+      question: 'Do viewers watch in order?',
+      answer:
+        "Many don't. Start each episode with its part number and a one-line recap, so it works alone.",
+    },
+  ],
+  sources: [
+    {
+      label:
+        'Guo, Kim and Rubin: How video production affects student engagement (2014)',
+      url: 'https://up.csail.mit.edu/other-pubs/las2014-pguo-engagement.pdf',
     },
   ],
 };
