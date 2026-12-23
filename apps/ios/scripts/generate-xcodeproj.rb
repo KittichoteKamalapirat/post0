@@ -10,7 +10,7 @@ project.build_configurations.each do |configuration|
   configuration.build_settings['SWIFT_VERSION'] = '5.0'
   # The app and its extensions must ship the same version, so it lives here and every Info.plist reads it.
   configuration.build_settings['MARKETING_VERSION'] = '1.1'
-  configuration.build_settings['CURRENT_PROJECT_VERSION'] = '5'
+  configuration.build_settings['CURRENT_PROJECT_VERSION'] = '6'
 end
 
 def add_sources(project, targets, root, folder)
