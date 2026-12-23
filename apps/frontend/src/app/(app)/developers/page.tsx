@@ -166,7 +166,7 @@ const CLI_CLIENTS = [
       'Run `codex mcp login post0`, sign in to Post0 in the browser and select Authorize.',
     apiKey:
       'For unattended runs, put a workspace API key in `POST0_API_KEY` and add `bearer_token_env_var = "POST0_API_KEY"` under `[mcp_servers.post0]`.',
-    videoId: undefined as string | undefined,
+    videoId: 'Acr7IRfKfIg' as string | undefined,
   },
   {
     id: 'claude-code',
@@ -177,7 +177,7 @@ const CLI_CLIENTS = [
       'Start Claude Code, run `/mcp`, pick post0, sign in to Post0 in the browser and select Authorize.',
     apiKey:
       'For scheduled jobs, add the server with your workspace API key as an `Authorization: Bearer` header instead of signing in.',
-    videoId: undefined as string | undefined,
+    videoId: 'bcAVmwSbo0o' as string | undefined,
   },
 ].map((client) => ({ ...client, guide: findPost0Assistant(client.slug)! }));
 
