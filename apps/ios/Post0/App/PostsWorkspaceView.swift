@@ -159,6 +159,7 @@ struct PostsWorkspaceView: View {
             }
             if showsCalendar {
                 CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, showingDay: $showingDay, state: state,
+                               sharesPlatform: model.accounts.count != Set(model.accounts.map(\.provider)).count,
                                loadMonth: loadMonth, onRefresh: onRefresh, onManage: onManage)
             } else if tab == .inspiration {
                 InspirationView(library: model.inspiration, channels: inspirationChannels, bottomInset: createButtonSpace)
@@ -683,6 +684,8 @@ struct PostThumbnail: View {
     let fallback: String?
     var expanded = false
     var compact = false
+    /// Fills the width of a month-grid item.
+    var tile = false
     @State private var preview: UIImage?
 
     init(url: URL?, hasVideo: Bool, count: Int, fallback: String?) {
@@ -692,8 +695,9 @@ struct PostThumbnail: View {
         self.fallback = fallback
     }
 
-    init(row: PublicationRow, expanded: Bool = false, compact: Bool = false) {
+    init(row: PublicationRow, expanded: Bool = false, compact: Bool = false, tile: Bool = false) {
         self.compact = compact
+        self.tile = tile
         url = row.previewURL
         count = row.mediaCount
         hasVideo = row.hasVideo || row.id.rawValue == "fixture-scheduled"
@@ -724,7 +728,8 @@ struct PostThumbnail: View {
 
     var body: some View {
         Post0Design.border.opacity(0.35)
-            .frame(width: expanded ? nil : compact ? 16 : 96, height: expanded ? 300 : compact ? 16 : 104)
+            .frame(width: expanded || tile ? nil : compact ? 16 : 96, height: expanded ? 300 : tile ? 32 : compact ? 16 : 104)
+            .frame(maxWidth: tile ? .infinity : nil)
             .overlay {
                 if let preview {
                     Image(uiImage: preview).resizable().aspectRatio(contentMode: expanded ? .fit : .fill)
@@ -735,9 +740,9 @@ struct PostThumbnail: View {
                         .font(compact ? .caption2 : .title2).foregroundStyle(.secondary)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: compact ? 3 : 15, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: compact ? 3 : tile ? 6 : 15, style: .continuous))
             .overlay(alignment: .bottomLeading) {
-                if !compact && (hasVideo || count > 1) {
+                if !compact && !tile && (hasVideo || count > 1) {
                     HStack(spacing: 4) {
                         Image(systemName: hasVideo ? "play.fill" : "square.stack.fill")
                         if count > 1 { Text("\(count)") }
@@ -754,7 +759,7 @@ struct PostThumbnail: View {
             .task(id: url) {
                 preview = nil
                 guard let url else { return }
-                let image = await Self.load(url, maxSize: expanded ? 1280 : compact ? 64 : 360)
+                let image = await Self.load(url, maxSize: expanded ? 1280 : compact ? 64 : tile ? 160 : 360)
                 if !Task.isCancelled { preview = image }
             }
     }
@@ -862,6 +867,8 @@ private struct CalendarAgenda: View {
     @Binding var selection: Date
     @Binding var showingDay: Bool
     let state: PublicationHistoryState
+    /// Two accounts on one platform look the same without their photos, so photos start on.
+    let sharesPlatform: Bool
     let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
     let onRefresh: () async -> Void
     let onManage: (PublicationRow) -> Void
@@ -873,6 +880,10 @@ private struct CalendarAgenda: View {
     @State private var remote: PublicationHistoryState = .idle
     @State private var request: MonthRequest?
     @State private var retryID = 0
+    @AppStorage("calendar.month.photo") private var photoChoice = "auto"
+    @AppStorage("calendar.month.media") private var showsMedia = true
+    @AppStorage("calendar.month.group") private var groupsCrossPosts = true
+    private var showsPhoto: Bool { photoChoice == "auto" ? sharesPlatform : photoChoice == "on" }
 
     private struct MonthRequest: Equatable {
         let window: PublicationWindow
@@ -992,6 +1003,15 @@ private struct CalendarAgenda: View {
             .accessibilityHint(showsMonths ? "Hide month picker" : "Show month picker")
             .accessibilityIdentifier("calendarMonth")
             Spacer()
+            Menu {
+                Toggle("Profile photo", isOn: Binding(get: { showsPhoto }, set: { photoChoice = $0 ? "on" : "off" }))
+                Toggle("Media", isOn: $showsMedia)
+                Toggle("Group cross-posts", isOn: $groupsCrossPosts)
+            } label: {
+                Image(systemName: "slider.horizontal.3").frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+            }
+            .accessibilityLabel("View options")
+            .accessibilityIdentifier("calendarViewOptions")
             Button("Today") {
                 selection = .now
                 todayTap += 1
@@ -1061,8 +1081,9 @@ private struct CalendarAgenda: View {
         let today = calendar.isDateInToday(date)
         let number = calendar.component(.day, from: date)
         let platforms = PostsMonth.platforms(in: posts)
-        let capacity = max(2, Int((height - 32) / 21))
-        let visible = posts.count > capacity ? capacity - 1 : capacity
+        let items = PostsMonth.items(in: posts, grouped: groupsCrossPosts)
+        let capacity = max(1, Int((height - 30) / 34))
+        let visible = items.count > capacity ? max(1, capacity - 1) : capacity
         return Button {
             selection = date
             showingDay = true
@@ -1073,25 +1094,16 @@ private struct CalendarAgenda: View {
                     .foregroundStyle(today ? .white : inMonth ? Post0Design.ink : Post0Design.muted)
                     .frame(width: 25, height: 25)
                     .background(today ? Post0Design.ink : Color.clear, in: Circle())
-                ForEach(posts.prefix(visible)) { post in
-                    HStack(spacing: 2) {
-                        PostThumbnail(row: post, compact: true)
-                        Text(post.publishTime, format: TodayCalendar.timeFormat(in: calendar))
-                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                    }
-                    .padding(.horizontal, 1)
-                    .frame(maxWidth: .infinity, minHeight: 19)
-                    .background(post.channel.platform.dotColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+                ForEach(items.prefix(visible), id: \.first?.id) { item in
+                    CalendarItem(posts: item, photo: showsPhoto, media: showsMedia)
                 }
-                if posts.count > visible {
-                    Text("+\(posts.count - visible)")
+                if items.count > visible {
+                    Text("+\(items.count - visible)")
                         .font(.caption2.bold())
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 1)
+            .padding(.horizontal, 3)
             .padding(.top, 3)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
             .background(inMonth ? Post0Design.card : Post0Design.canvas)
@@ -1102,6 +1114,81 @@ private struct CalendarAgenda: View {
         .accessibilityValue(([posts.count == 1 ? "1 post" : "\(posts.count) posts"] + platforms.map(\.title)).joined(separator: ", "))
         .accessibilityHint("View posts for this day")
         .accessibilityIdentifier(inMonth ? "calendarDay.\(number)" : "calendarAdjacent.\(number)")
+    }
+}
+
+/// One item in the month grid: a post, or a post saved for several channels at once. The media leads,
+/// with small platform logos and the account's face on it; a post without media shows the face with
+/// its logos on the corner. A count marks how many channels it goes to.
+private struct CalendarItem: View {
+    let posts: [PublicationRow]
+    let photo: Bool
+    let media: Bool
+
+    var body: some View {
+        let lead = posts[0]
+        let thumbnail = PostThumbnail(row: lead, tile: true)
+        let platforms = PostsMonth.platforms(in: posts)
+        Group {
+            if media && (thumbnail.url != nil || thumbnail.fallback != nil || thumbnail.count > 0) {
+                thumbnail
+                    .overlay(alignment: .bottomLeading) { logos(platforms).padding(2) }
+                    .overlay(alignment: .bottomTrailing) {
+                        if photo { face(lead.channel, size: 14).overlay(Circle().stroke(.white, lineWidth: 1)).padding(2) }
+                    }
+            } else {
+                Group {
+                    if photo {
+                        face(lead.channel, size: 22)
+                            .overlay(alignment: .bottomTrailing) { logos(platforms).offset(x: 5, y: 3) }
+                    } else {
+                        logos(platforms, size: 18)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
+                .background(lead.channel.platform.dotColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if posts.count > 1 {
+                Text("\(posts.count)")
+                    .font(.system(size: 9, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 3)
+                    .frame(minWidth: 14, minHeight: 14)
+                    .background(Post0Design.ink, in: Capsule())
+                    .overlay(Capsule().stroke(.white, lineWidth: 1))
+                    .offset(x: 3, y: -3)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func logos(_ platforms: [PublicationPlatform], size: CGFloat = 13) -> some View {
+        HStack(spacing: -4) {
+            ForEach(Array(platforms.prefix(2).enumerated()), id: \.offset) { _, platform in
+                if let asset = platform.asset {
+                    ChannelIcon(asset: asset, size: size)
+                        .padding(1)
+                        .background(.white, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+                }
+            }
+        }
+    }
+
+    private func face(_ channel: PublicationChannel, size: CGFloat) -> some View {
+        AsyncImage(url: channel.picture) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFill()
+            } else {
+                ZStack {
+                    Circle().fill(Post0Design.quietFill)
+                    Text(String(channel.name.prefix(1))).font(.system(size: size * 0.5, weight: .semibold))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
     }
 }
 
