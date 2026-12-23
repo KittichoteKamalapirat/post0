@@ -36,6 +36,16 @@ const devLogos: Record<string, string> = {
 
 export async function proxy(request: NextRequest) {
   const nextUrl = request.nextUrl;
+
+  // A www. host serves the same pages as the bare domain. Send visitors and
+  // crawlers to one address so search engines see a single site.
+  const host = request.headers.get('host');
+  if (host?.startsWith('www.')) {
+    return NextResponse.redirect(
+      `https://${host.slice(4)}${nextUrl.pathname}${nextUrl.search}`,
+      308
+    );
+  }
   if (devLogos[nextUrl.pathname]) {
     return process.env.FRONTEND_URL && !isIndexableHost()
       ? NextResponse.rewrite(new URL(devLogos[nextUrl.pathname], nextUrl.href))

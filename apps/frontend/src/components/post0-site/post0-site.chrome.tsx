@@ -318,7 +318,14 @@ export const Post0SiteFooter = async () => {
       </div>
       <p className="mx-auto mt-12 max-w-7xl border-t border-[#e5dfd5] pt-6 text-xs leading-5 text-[#78716c]">
         Post0 is operated by {POST0_SITE.operator},{' '}
-        {POST0_SITE.operatorLocation}. It is open source under the AGPL-3.0
+        {POST0_SITE.operatorLocation}, as part of{' '}
+        <a
+          href="https://www.theacorn.studio"
+          className="font-medium text-[#151515] underline underline-offset-4"
+        >
+          The Acorn Studio
+        </a>
+        . It is open source under the AGPL-3.0
         license and based on Postiz.{' '}
         <a
           href={POST0_SITE.sourceUrl}
