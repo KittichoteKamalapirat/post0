@@ -11,6 +11,10 @@ import {
   withInlineCode,
 } from '@post0/frontend/components/post0-site/post0-mcp-setup';
 import {
+  findPost0Assistant,
+  POST0_CODEX_CLI_STEPS,
+} from '@post0/frontend/components/post0-site/post0-assistants';
+import {
   post0Graph,
   post0OrganizationSchema,
   post0PageMetadata,
@@ -152,6 +156,12 @@ const N8N_STEPS = [
   'Channel and Media operations list channels and upload files or links for later steps.',
 ];
 
+// Codex CLI setup comes from the /mcp/codex guide so the two never drift.
+const codex = findPost0Assistant('codex')!;
+
+// YouTube id of the Codex CLI walkthrough. The video shows only once it is set.
+const CODEX_CLI_VIDEO_ID: string | undefined = undefined;
+
 const sectionTitle = 'mt-14 scroll-mt-24 text-3xl font-bold';
 const linkClass =
   'font-semibold text-[#151515] underline underline-offset-4';
@@ -183,6 +193,7 @@ export default function Post0DevelopersPage() {
               { href: '#api', label: 'REST API', detail: 'API keys, endpoints' },
               { href: '#cli', label: 'CLI', detail: 'Post from the terminal' },
               { href: '#n8n', label: 'n8n', detail: 'Post from a workflow' },
+              { href: '#codex', label: 'Codex CLI', detail: 'Post from Codex in the terminal' },
               { href: '/mcp', label: 'MCP', detail: 'Post from Claude or ChatGPT' },
             ].map((item) => (
               <Link
@@ -279,6 +290,44 @@ export default function Post0DevelopersPage() {
               <li key={step}>{withInlineCode(step)}</li>
             ))}
           </ol>
+
+          <h2 id="codex" className={sectionTitle}>
+            Codex CLI
+          </h2>
+          <p className="mt-4 leading-7 text-[#625f58]">
+            {withInlineCode(
+              'Codex in the terminal can post for you through the Post0 MCP server: ask it to schedule `./video.mp4` and it uploads the file and creates the post.'
+            )}
+          </p>
+          {CODEX_CLI_VIDEO_ID && (
+            <div className="mt-6 aspect-video overflow-hidden rounded-[16px] border border-[#e5dfd5] bg-black">
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${CODEX_CLI_VIDEO_ID}`}
+                title="Set up Post0 in the Codex CLI"
+                allow="encrypted-media; picture-in-picture"
+                allowFullScreen
+                loading="lazy"
+                className="h-full w-full"
+              />
+            </div>
+          )}
+          <ol className="mt-4 list-decimal space-y-2 ps-6 leading-7 text-[#625f58]">
+            {POST0_CODEX_CLI_STEPS.map((step) => (
+              <li key={step}>{withInlineCode(step)}</li>
+            ))}
+          </ol>
+          {codex.code && (
+            <Post0CodeBlock label={codex.codeLabel ?? 'Config'} code={codex.code} />
+          )}
+          <p className="mt-4 leading-7 text-[#625f58]">
+            {withInlineCode(
+              'For unattended runs, put a workspace API key in `POST0_API_KEY` and add `bearer_token_env_var = "POST0_API_KEY"` under `[mcp_servers.post0]`.'
+            )}{' '}
+            <Link href="/mcp/codex" className={linkClass}>
+              Full Codex guide
+            </Link>
+            .
+          </p>
 
           <h2 className={sectionTitle}>AI assistants</h2>
           <p className="mt-4 leading-7 text-[#625f58]">
