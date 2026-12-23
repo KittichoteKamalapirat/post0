@@ -93,6 +93,14 @@ const features: ({
   },
 ];
 
+// The developer band near the end of the page links into /developers.
+const developerLinks = [
+  { href: '/developers#api', label: 'API docs' },
+  { href: '/developers#cli', label: 'CLI' },
+  { href: '/developers#n8n', label: 'n8n node' },
+  { href: '/mcp', label: 'MCP server' },
+];
+
 const steps = [
   {
     title: 'Connect your accounts',
@@ -233,8 +241,7 @@ export default async function Post0PublicHome() {
               <span className="md:block">Publish across your channels.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-7 text-[#625f58] md:text-xl md:leading-8">
-              Post0 helps you publish photos and videos to your social accounts.
-              Choose your channels and post now or schedule for later.
+              Post photos and videos now, or schedule them for later.
             </p>
             {onIPhone ? (
               <div className="mt-8 flex flex-col items-center gap-3">
@@ -272,10 +279,6 @@ export default async function Post0PublicHome() {
               >
                 See pricing
               </Link>
-            </p>
-            <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#625f58]">
-              <FounderAvatar size={28} />
-              Built and supported by {POST0_SITE.founder.name}
             </p>
           </div>
 
@@ -594,17 +597,57 @@ export default async function Post0PublicHome() {
           </div>
           <div className="divide-y divide-[#e5dfd5] border-y border-[#e5dfd5]">
             {homeQuestions.map((item) => (
-              <div key={item.question} className="py-5">
-                <h3 className="font-semibold">{item.question}</h3>
-                <p className="mt-2 leading-7 text-[#625f58]">{item.answer}</p>
-              </div>
+              <details key={item.question} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+                  <h3>{item.question}</h3>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                    className="shrink-0 transition-transform group-open:rotate-45"
+                  >
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </summary>
+                <p className="mt-2 pr-8 leading-7 text-[#625f58]">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="developers" className="px-6 pb-16 md:px-12 md:pb-20">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 rounded-[20px] border border-dashed border-[#cfc8bb] p-6 md:flex-row md:items-center md:justify-between md:p-8">
+          <div>
+            <h2 className="text-xl font-bold">Building something? Post0 has an API.</h2>
+            <p className="mt-2 max-w-xl leading-7 text-[#625f58]">
+              Schedule and publish from your own code with a REST API, a command
+              line tool or an n8n workflow. The code is open source.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-3">
+            {developerLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="font-semibold text-[#151515] underline underline-offset-4"
+              >
+                {link.label}
+              </Link>
             ))}
           </div>
         </div>
       </section>
 
       <section className="px-4 pb-16 md:px-12 md:pb-24">
-        <div className="mx-auto flex max-w-6xl flex-col items-center rounded-[28px] bg-post0-ink px-6 py-16 text-center text-post0-canvas md:py-20">
+        <div className="mx-auto flex max-w-6xl flex-col items-center rounded-[28px] bg-[#f1e9dd] px-6 py-16 text-center md:py-20">
           <Image
             src="/post0/logo.svg"
             alt=""
@@ -615,18 +658,18 @@ export default async function Post0PublicHome() {
           <h2 className="mt-6 max-w-2xl text-3xl font-bold leading-tight tracking-[-0.01em] md:text-5xl">
             Post your next video everywhere at once
           </h2>
-          <p className="mt-4 max-w-md text-lg leading-7 text-post0-chevron">
+          <p className="mt-4 max-w-md text-lg leading-7 text-[#625f58]">
             Connect your channels and post your next {POST0_FREE.videosPerMonth}{' '}
             videos for free.
           </p>
           <Link
             href={ctaHref}
-            className={`${post0SecondaryButton} mt-8 border-transparent`}
+            className={`${post0PrimaryButton} mt-8`}
           >
             {ctaLabel}
           </Link>
           {!account && (
-            <p className="mt-4 text-sm text-post0-chevron">{signupTerms}</p>
+            <p className="mt-4 text-sm text-[#625f58]">{signupTerms}</p>
           )}
         </div>
       </section>

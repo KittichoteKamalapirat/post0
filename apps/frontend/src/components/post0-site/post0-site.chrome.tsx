@@ -216,6 +216,7 @@ const footerColumns = [
       title: 'AI assistants',
       links: [
         { href: '/mcp', label: 'MCP server' },
+        { href: '/developers', label: 'API, CLI and n8n' },
         ...POST0_ASSISTANTS.map((item) => ({
           href: `/mcp/${item.slug}`,
           label: `Post from ${item.name}`,

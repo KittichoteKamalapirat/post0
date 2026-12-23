@@ -171,6 +171,7 @@ export const POST0_PUBLIC_PAGES = [
   { path: '/pricing', label: 'Pricing' },
   { path: '/faq', label: 'FAQ' },
   { path: '/mcp', label: 'MCP for AI assistants' },
+  { path: '/developers', label: 'API, CLI and n8n for developers' },
   { path: '/guides', label: 'Guides' },
   { path: '/compare', label: 'Comparisons' },
   { path: '/cross-post', label: 'Cross-posting guides' },
