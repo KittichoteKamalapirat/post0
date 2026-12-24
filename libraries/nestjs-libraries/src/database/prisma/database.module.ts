@@ -49,6 +49,8 @@ import { SetsService } from '@post0/nestjs-libraries/database/prisma/sets/sets.s
 import { SetsRepository } from '@post0/nestjs-libraries/database/prisma/sets/sets.repository';
 import { ThirdPartyRepository } from '@post0/nestjs-libraries/database/prisma/third-party/third-party.repository';
 import { ThirdPartyService } from '@post0/nestjs-libraries/database/prisma/third-party/third-party.service';
+import { SecretRotationRepository } from '@post0/nestjs-libraries/database/prisma/secret-rotation/secret-rotation.repository';
+import { SecretRotationService } from '@post0/nestjs-libraries/database/prisma/secret-rotation/secret-rotation.service';
 import { VideoManager } from '@post0/nestjs-libraries/videos/video.manager';
 import { FalService } from '@post0/nestjs-libraries/openai/fal.service';
 import { RefreshIntegrationService } from '@post0/nestjs-libraries/integrations/refresh.integration.service';
@@ -124,6 +126,8 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     SetsRepository,
     ThirdPartyRepository,
     ThirdPartyService,
+    SecretRotationRepository,
+    SecretRotationService,
     OAuthRepository,
     OAuthService,
     VideoManager,
