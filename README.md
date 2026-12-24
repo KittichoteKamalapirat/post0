@@ -180,18 +180,7 @@ The web app runs on `http://localhost:4200` and the API on `http://localhost:300
 
 ### Architecture
 
-```mermaid
-flowchart LR
-  web["Web app<br>apps/frontend"] --> api
-  ios["iPhone app<br>apps/ios"] --> api
-  ai["ChatGPT, Claude, Codex<br>(MCP)"] --> api
-  api["API and MCP server<br>apps/backend"] --> db[("PostgreSQL<br>Prisma")]
-  api --> temporal["Temporal"]
-  temporal --> worker["Orchestrator<br>apps/orchestrator"]
-  worker --> db
-  worker --> platforms["TikTok, Instagram, YouTube,<br>Facebook, Threads, LinkedIn,<br>X, Pinterest"]
-  worker --> storage[("Media storage<br>R2 or local")]
-```
+<img src="docs/images/architecture.webp" alt="How Post0 fits together: the web app, iPhone app and AI assistants call the API and MCP server, which saves posts to PostgreSQL and starts a Temporal workflow. The orchestrator runs it on time and uploads to TikTok, Instagram, YouTube, Facebook, Threads, LinkedIn, X and Pinterest, with media in R2 or local storage." width="100%">
 
 A post is saved by the API, then a Temporal workflow in the orchestrator uploads it to each platform at the scheduled time and records the result. Platform code lives in one provider per platform under [`libraries/nestjs-libraries/src/integrations/social`](libraries/nestjs-libraries/src/integrations/social).
 

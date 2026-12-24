@@ -97,13 +97,13 @@ const features: ({
       src: '/post0/screens/post-to.webp',
       alt: 'The Post0 composer with a video, a caption and the Post to list of channels',
       width: 1600,
-      height: 1215,
+      height: 1196,
     },
     phoneScreen: {
       src: '/post0/screens/post-to-phone.webp',
       alt: 'The Post0 composer with a video and the Post to list of channels',
       width: 1280,
-      height: 956,
+      height: 959,
     },
   },
   {
@@ -113,15 +113,15 @@ const features: ({
       'Post0 checks each platform’s settings before you post and marks the channel that is missing something. YouTube wants a title. TikTok asks who can watch. You fix it before the video goes out.',
     screen: {
       src: '/post0/screens/checks.webp',
-      alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
+      alt: 'The Each channel step in Post0: Instagram is ready, TikTok and YouTube need settings',
       width: 1600,
-      height: 798,
+      height: 709,
     },
     phoneScreen: {
       src: '/post0/screens/checks-phone.webp',
-      alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
+      alt: 'The Each channel step in Post0: Instagram is ready, TikTok and YouTube need settings',
       width: 1280,
-      height: 532,
+      height: 542,
     },
   },
   {
@@ -131,15 +131,15 @@ const features: ({
       'Post0 shows for every channel whether the post published or failed. When one fails, you see the reason on that channel and retry it without posting to the others again.',
     screen: {
       src: '/post0/screens/results.webp',
-      alt: 'The Post0 calendar with one failed Facebook post and its retry panel',
+      alt: 'The Post0 calendar with one failed Threads post and its retry panel',
       width: 1600,
-      height: 1195,
+      height: 1241,
     },
     phoneScreen: {
       src: '/post0/screens/results-phone.webp',
-      alt: 'A failed Facebook post in Post0 with its Edit and retry button',
-      width: 656,
-      height: 1416,
+      alt: 'A failed Threads post in Post0 with its Edit and retry button',
+      width: 636,
+      height: 1390,
     },
   },
 ];
