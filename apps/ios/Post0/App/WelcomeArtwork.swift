@@ -108,8 +108,8 @@ private struct UnfoldArtwork: View {
     }
 
     private func cover(_ side: Int, width: CGFloat) -> some View {
-        let first = side == 0 ? "CreatorLifestyle" : side < 0 ? "CreatorFood" : "CreatorGaming"
-        let second = side == 0 ? "CreatorBeauty" : side < 0 ? "CreatorFitness" : "CreatorTravel"
+        let first = side == 0 ? "DishKimchiSoup" : side < 0 ? "DishCurryPot" : "DishTomYumShrimp"
+        let second = side == 0 ? "DishChristmasSoup" : side < 0 ? "DishSakuraSoup" : "DishMushroomMeatball"
         let mix = ease((time - 5.35) / 0.65)
         let shape = RoundedRectangle(cornerRadius: width * 0.16, style: .continuous)
         return Color.white

@@ -47,13 +47,13 @@ export const POST0_SHOTS = {
   checks: {
     screen: {
       src: '/post0/screens/checks.webp',
-      alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
+      alt: 'The Each channel step in Post0: Instagram is ready, TikTok and YouTube need settings',
       width: 1600,
-      height: 800,
+      height: 709,
     },
     phoneScreen: {
       src: '/post0/screens/checks-phone.webp',
-      alt: 'The Each channel step in Post0: Instagram and Threads are ready, TikTok needs settings',
+      alt: 'The Each channel step in Post0: Instagram is ready, TikTok and YouTube need settings',
       width: 1280,
       height: 542,
     },
@@ -63,13 +63,13 @@ export const POST0_SHOTS = {
       src: '/post0/screens/results.webp',
       alt: 'The Post0 calendar with one failed Threads post and its retry panel',
       width: 1600,
-      height: 1195,
+      height: 1241,
     },
     phoneScreen: {
       src: '/post0/screens/results-phone.webp',
       alt: 'A failed Threads post in Post0 with its Edit and retry button',
-      width: 656,
-      height: 1416,
+      width: 636,
+      height: 1390,
     },
   },
 } satisfies Record<string, Post0Shot>;
