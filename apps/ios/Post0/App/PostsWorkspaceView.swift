@@ -721,7 +721,7 @@ struct PostThumbnail: View {
     }
 
     private static func fixtureImage(for id: String) -> String? {
-        let names = ["CreatorLifestyle", "CreatorFood", "CreatorGaming", "CreatorBeauty", "CreatorFitness", "CreatorTravel"]
+        let names = ["DishKimchiSoup", "DishCurryPot", "DishTomYumShrimp", "DishChristmasSoup", "DishSakuraSoup", "DishMushroomMeatball"]
         guard let index = Int(id.dropFirst("fixture-grid-".count)), index >= 0 else { return nil }
         return names[index % names.count]
     }

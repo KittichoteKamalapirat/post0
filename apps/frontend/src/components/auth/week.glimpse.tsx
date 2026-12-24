@@ -7,17 +7,17 @@ import dayjs from 'dayjs';
 // null leaves the day open.
 const week: Array<Array<{ platform: string; cover: string }> | null> = [
   [
-    { platform: 'tiktok', cover: 'latte' },
-    { platform: 'instagram-standalone', cover: 'gym-squat' },
+    { platform: 'tiktok', cover: 'kimchi-soup' },
+    { platform: 'instagram-standalone', cover: 'kimchi-soup' },
   ],
-  [{ platform: 'youtube', cover: 'travel-beach' }],
+  [{ platform: 'youtube', cover: 'tom-yum-shrimp' }],
   null,
   [
-    { platform: 'tiktok', cover: 'cook-overhead' },
-    { platform: 'instagram-standalone', cover: 'pets-dog' },
+    { platform: 'tiktok', cover: 'curry-pot' },
+    { platform: 'instagram-standalone', cover: 'curry-pot' },
   ],
-  [{ platform: 'youtube', cover: 'vlog-kid-dad' }],
-  [{ platform: 'tiktok', cover: 'trail' }],
+  [{ platform: 'youtube', cover: 'christmas-soup' }],
+  [{ platform: 'tiktok', cover: 'sakura-soup' }],
   null,
 ];
 
