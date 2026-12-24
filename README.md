@@ -18,6 +18,7 @@
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/KittichoteKamalapirat/post0?style=flat-square&color=111111&label=license" alt="License: AGPL-3.0"></a>
   <a href="https://github.com/KittichoteKamalapirat/post0/commits/develop"><img src="https://img.shields.io/github/last-commit/KittichoteKamalapirat/post0/develop?style=flat-square&color=111111&label=last%20commit" alt="Last commit"></a>
   <a href="https://apps.apple.com/app/apple-store/id6827444886?pt=125566149&ct=github_readme&mt=8"><img src="https://img.shields.io/badge/iPhone-App%20Store-111111?style=flat-square" alt="Post0 for iPhone on the App Store"></a>
+  <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-111111?style=flat-square" alt="PRs welcome"></a>
   <a href="https://post0.ai/mcp"><img src="https://img.shields.io/badge/MCP-ChatGPT%20%C2%B7%20Claude%20%C2%B7%20Codex-111111?style=flat-square" alt="MCP server for ChatGPT, Claude and Codex"></a>
 </p>
 
@@ -32,6 +33,16 @@
 <br>
 
 <img src="apps/frontend/public/post0/screens/calendar.webp" alt="The Post0 week calendar with seven cooking videos scheduled to TikTok, Instagram and Threads, and the details of the next post." width="100%">
+
+## How it works
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="apps/frontend/public/post0/screens/post-to.webp" alt="Step 1: a kimchi soup video with Instagram, TikTok and YouTube chosen, and a phone preview of the Reel." width="100%"><br><strong>1. Pick a video and channels</strong><br>Drop in one vertical video and choose where it goes. Each channel picks its format: Reel, Video or Short.</td>
+    <td width="33%" valign="top"><img src="apps/frontend/public/post0/screens/checks.webp" alt="Step 2: Instagram ready, TikTok and YouTube each need two settings." width="100%"><br><strong>2. Check each channel</strong><br>Post0 tells you what every platform still needs, like a YouTube title or TikTok privacy, before anything goes out.</td>
+    <td width="33%" valign="top"><img src="apps/frontend/public/post0/screens/results.webp" alt="Step 3: the calendar with one failed Threads post and its Edit and retry button." width="100%"><br><strong>3. Post now or later</strong><br>Publish right away or schedule it. The calendar shows what went out, with links, and a retry if a channel fails.</td>
+  </tr>
+</table>
 
 ## What it does
 
@@ -117,6 +128,20 @@ npx skills add KittichoteKamalapirat/post0 --skill post0-slideshow
   </tr>
 </table>
 
+### post0.ai or self-hosted?
+
+Both run the same code from this repository. The real difference is who registers the social platform apps and keeps the servers running.
+
+| | post0.ai | Self-hosted |
+| --- | --- | --- |
+| **Cost** | Free plan, or Pro with a 7-day trial | Free under the AGPL. You pay for your own servers |
+| **Setup** | Sign up and connect channels in a minute | Run Postgres, Redis, Temporal and file storage, and fill in `.env` |
+| **Platform apps** | Already set up for every supported platform | You create a developer app on each platform. Reviews can take weeks |
+| **iPhone app** | Works out of the box | Not included. You would build `apps/ios` against your own server |
+| **AI assistants** | Hosted MCP server at post0.ai | Your own MCP endpoint on your server |
+| **Updates and backups** | Handled for you | Pull new code and run `pnpm run prisma-migrate` yourself |
+| **Support** | Email [hello@post0.ai](mailto:hello@post0.ai) | GitHub issues |
+
 ## Run it yourself
 
 You need Node.js 22, pnpm 10 and Docker.
@@ -132,6 +157,23 @@ pnpm dev
 ```
 
 The web app runs on `http://localhost:4200` and the API on `http://localhost:3000`. Add the developer keys for the platforms you want to connect to `.env`.
+
+### Architecture
+
+```mermaid
+flowchart LR
+  web["Web app<br>apps/frontend"] --> api
+  ios["iPhone app<br>apps/ios"] --> api
+  ai["ChatGPT, Claude, Codex<br>(MCP)"] --> api
+  api["API and MCP server<br>apps/backend"] --> db[("PostgreSQL<br>Prisma")]
+  api --> temporal["Temporal"]
+  temporal --> worker["Orchestrator<br>apps/orchestrator"]
+  worker --> db
+  worker --> platforms["TikTok, Instagram, YouTube,<br>Facebook, Threads, LinkedIn,<br>X, Pinterest"]
+  worker --> storage[("Media storage<br>R2 or local")]
+```
+
+A post is saved by the API, then a Temporal workflow in the orchestrator uploads it to each platform at the scheduled time and records the result. Platform code lives in one provider per platform under [`libraries/nestjs-libraries/src/integrations/social`](libraries/nestjs-libraries/src/integrations/social).
 
 ### What's in the repo
 
@@ -164,6 +206,12 @@ Bug reports, fixes and docs improvements are welcome. For a new feature or platf
 Hi, I'm Shane. I build Post0 in Thailand for creators who post the same short video to three apps every day. If something takes too many taps, [open an issue](https://github.com/KittichoteKamalapirat/post0/issues) or email [hello@post0.ai](mailto:hello@post0.ai).
 
 <br clear="left">
+
+## How Post0 treats your accounts
+
+- Post0 connects to each platform only through its official API and OAuth sign-in. It never asks for your social media passwords.
+- It doesn't scrape platforms or drive their apps. It posts what you schedule, and nothing else.
+- You can disconnect a channel at any time in Settings, which removes Post0's access to it.
 
 ## License and security
 
