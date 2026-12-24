@@ -26,7 +26,7 @@ const BADGES = [
   // Launchtory has no badge of its own, so this one is drawn below.
   {
     name: 'Launchtory',
-    href: 'https://launchtory.com',
+    href: 'https://launchtory.com/projects/post0-ai',
     src: '/post0/badges/launchtory.svg',
   },
 ];
