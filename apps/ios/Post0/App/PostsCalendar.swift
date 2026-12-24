@@ -45,10 +45,9 @@ struct PostsMonth {
         TodayCalendar.display(from: device)
     }
 
-    func title(today: Date = .now) -> String {
+    func title() -> String {
         let date = interval.start
         let name = calendar.standaloneMonthSymbols[calendar.component(.month, from: date) - 1]
-        if calendar.isDate(date, equalTo: today, toGranularity: .year) { return name }
         return "\(name) \(calendar.component(.year, from: date))"
     }
 

@@ -63,7 +63,7 @@ struct SeagullMascot: View {
                     .offset(x: pose == .cheering ? -size * 0.03 : size,
                             y: pose == .cheering ? 0 : -size)
                     .frame(width: size * (pose == .cheering ? 0.90 : 0.84), height: size * 0.92)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
             }
         }
             .frame(width: size, height: size)
@@ -208,6 +208,7 @@ struct Post0RootView: View {
         .task(id: TodayLinkRequest(link: model.todayLink, readiness: historyReadiness)) { openTodayLink() }
         .sheet(isPresented: providerSheetBinding) {
             providerSheet
+                .presentationBackground(Post0Design.canvas)
         }
         .sheet(isPresented: $model.showsEmailSignIn) {
             EmailSignInSheet(model: model, onGetStarted: model.session.state == .guest ? nil : {
@@ -215,18 +216,23 @@ struct Post0RootView: View {
                 offerAfterSignIn = false
                 preAuthStage = .welcome
             })
+            .presentationBackground(Post0Design.canvas)
         }
         .sheet(isPresented: $showsSettings) {
             settingsSheet
+                .presentationBackground(Post0Design.canvas)
         }
         .sheet(item: $managedPost) { row in
-            if row.canManageSchedule {
-                ScheduledPostSheet(row: row, session: model.session, fixture: fixtureMode || fixtureAuthenticated) { replacement in
-                    await model.scheduleChanged(row, replacement: replacement)
+            Group {
+                if row.canManageSchedule {
+                    ScheduledPostSheet(row: row, session: model.session, fixture: fixtureMode || fixtureAuthenticated) { replacement in
+                        await model.scheduleChanged(row, replacement: replacement)
+                    }
+                } else {
+                    PostDetails(row: row)
                 }
-            } else {
-                PostDetails(row: row)
             }
+            .presentationBackground(Post0Design.canvas)
         }
         .sheet(isPresented: $showsPro, onDismiss: { offerAfterSignIn = false }) {
             if model.session.state == .authenticated || fixtureAuthenticated {
@@ -234,6 +240,7 @@ struct Post0RootView: View {
                                  onSubscribed: { showsPro = false }, preview: fixtureAuthenticated,
                                  returningUser: !offerAfterSignIn, userID: model.billingIdentity)
                     .interactiveDismissDisabled(subscriptionStore.isPurchasing)
+                    .presentationBackground(Post0Design.canvas)
             }
         }
         .alert("Your guest workspace is saved", isPresented: Binding(
@@ -397,7 +404,7 @@ struct Post0RootView: View {
             Image(systemName: "gearshape")
                 .font(.system(size: 18, weight: .medium))
                 .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
-                .background(.white, in: Circle())
+                .background(Post0Design.card, in: Circle())
         }
         .accessibilityLabel("Settings")
         .accessibilityIdentifier("settingsButton")
@@ -408,42 +415,36 @@ struct Post0RootView: View {
     private func signedOut(disabled: Bool, message: String? = nil, canGoBack: Bool = false) -> some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(spacing: 0) {
                     Post0Logo(size: 148)
-                        .frame(maxWidth: .infinity)
                         .padding(.top, 16)
 
                     Text(firstPostStage == .welcome ? "Welcome back." : "Sign in to Post0.")
-                        .font(.system(size: 37, weight: .bold, design: .rounded))
-                        .tracking(-1.5)
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .tracking(-1)
                         .fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Post0Design.ink)
                         .accessibilityIdentifier(fixtureMode ? "fixtureSignedOutTitle" : "signedOutTitle")
-                        .frame(maxWidth: .infinity)
                         .padding(.top, 12)
                         .padding(.bottom, 10)
-                    if message == nil {
-                        Text("Sign in to find your drafts, channels and scheduled posts on any device.")
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.bottom, 32)
-                    }
-                    if let message {
-                        Text(message)
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .padding(.bottom, 28)
-                    }
-
-                    VStack(spacing: 12) {
+                    Text(message ?? "Sign in to find your drafts, channels and scheduled posts on any device.")
+                        .foregroundStyle(Post0Design.muted)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+                .padding(.horizontal, Post0Design.pagePadding)
+                .padding(.bottom, 32)
+                .frame(maxWidth: .infinity)
+            }
+            .pinnedActions {
+                VStack(spacing: 12) {
                     SignInWithAppleButton(.signIn) { request in
                         model.prepareAppleRequest(request)
                     } onCompletion: { result in
                         Task { await model.completeAppleSignIn(result) }
                     }
                     .signInWithAppleButtonStyle(.black)
-                    .frame(height: authButtonHeight)
+                    .frame(height: min(authButtonHeight, 82))
                     .clipShape(Capsule())
                     .accessibilityIdentifier("appleSignInButton")
                     .disabled(disabled)
@@ -451,30 +452,25 @@ struct Post0RootView: View {
                     GoogleSignInControl {
                         Task { await model.continueWithGoogle() }
                     }
-                    .frame(minHeight: authButtonHeight)
-                    .opacity(disabled ? 0.55 : 1)
                     .accessibilityIdentifier("googleSignInButton")
                     .disabled(disabled)
 
                     EmailSignInControl { model.beginSignIn() }
-                        .frame(minHeight: authButtonHeight)
                         .accessibilityIdentifier("emailSignInButton")
                         .disabled(disabled)
-                    }
-                    .frame(maxWidth: .infinity)
+
                     if fixtureMode {
                         Text("Sign-in is disabled in the test fixture.")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 16)
+                            .foregroundStyle(Post0Design.muted)
+                            .multilineTextAlignment(.center)
                     }
                 }
                 .frame(maxWidth: 420)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 28)
-                .padding(.bottom, 32)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             .background(Post0Design.canvas.ignoresSafeArea())
+            .post0NavigationBar()
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -746,9 +742,11 @@ struct Post0RootView: View {
             FirstPostScheduleView(
                 composer: composer,
                 onBack: { authenticatedPath = [.composer] },
-                onContinue: { authenticatedPath = [.composer, .review] }
+                onContinue: { authenticatedPath = [.composer, .review] },
+                isOnboarding: false
             )
             .navigationBarBackButtonHidden(true)
+            .post0NavigationBar()
         case .review:
             FirstPostReviewView(
                 composer: composer,
@@ -758,6 +756,7 @@ struct Post0RootView: View {
                 isOnboarding: false
             )
             .navigationBarBackButtonHidden(true)
+            .post0NavigationBar()
         case .result:
             PostResultView(
                 isOnboarding: false,
@@ -772,6 +771,7 @@ struct Post0RootView: View {
                 }
             )
             .navigationBarBackButtonHidden(true)
+            .post0NavigationBar()
         }
     }
 
@@ -874,14 +874,36 @@ private struct FirstPostPrimaryButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 16, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
+        Button(title, action: action)
+            .buttonStyle(Post0PrimaryButtonStyle())
+            .disabled(!enabled)
+            .accessibilityIdentifier("firstPostPrimaryButton")
+    }
+}
+
+extension View {
+    func onboardingHeader(_ visible: Bool = true, @ViewBuilder content: () -> some View) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            if visible {
+                content()
+                    .padding(.trailing, 46)
+                    .padding(.horizontal, Post0Design.pagePadding)
+                    .frame(maxWidth: 640, minHeight: 52)
+                    .frame(maxWidth: .infinity)
+                    .post0PinnedBar(.top)
+            }
         }
-        .buttonStyle(Post0PrimaryButtonStyle())
-        .disabled(!enabled)
-        .accessibilityIdentifier("firstPostPrimaryButton")
+    }
+
+    func pinnedActions(@ViewBuilder content: () -> some View) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            content()
+                .frame(maxWidth: 480)
+                .padding(.horizontal, Post0Design.pagePadding)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .post0PinnedBar(.bottom)
+        }
     }
 }
 
@@ -889,62 +911,70 @@ private struct FirstPostWelcomeView: View {
     let onContinue: () -> Void
     var onSignIn: (() -> Void)? = nil
     var isStarting = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Post0Logo(size: 36)
-                    Text("Post0")
-                        .font(.system(size: 25, weight: .heavy, design: .rounded))
-                        .tracking(-1)
-                }
-                .padding(.top, 6)
-                WelcomeArtwork()
-                    .frame(height: 305)
-                    .padding(.vertical, 24)
-                Text("One post.\nAll your channels.")
-                    .font(.system(size: 42, weight: .bold, design: .rounded))
-                    .tracking(-1.8)
-                    .minimumScaleFactor(0.75)
-                    .accessibilityIdentifier("firstPostWelcomeTitle")
-                Text("Share photos and videos across eight platforms. Choose when each post goes live.")
-                    .font(.body)
-                    .lineSpacing(3)
-                    .foregroundStyle(Post0Design.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 14)
-            }
-            .frame(maxWidth: 480)
-            .padding(.horizontal, 25)
-            .frame(maxWidth: .infinity)
+        ViewThatFits(in: .vertical) {
+            story.frame(maxHeight: .infinity, alignment: .top)
+            ScrollView { story }
         }
-        .safeAreaInset(edge: .bottom) {
+        .onboardingHeader {
+            Text("Post0")
+                .font(.system(.title2, design: .rounded, weight: .heavy))
+                .tracking(-1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .pinnedActions {
             VStack(spacing: 8) {
                 FirstPostPrimaryButton(title: isStarting ? "Getting ready…" : "Get started",
                                        enabled: !isStarting, action: onContinue)
                 if let onSignIn {
                     Button(action: onSignIn) {
-                        HStack(spacing: 4) {
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(spacing: 4))
+                            : AnyLayout(HStackLayout(spacing: 4))
+                        layout {
                             Text("Already have an account?").foregroundStyle(Post0Design.muted)
                             Text("Sign in").fontWeight(.semibold).underline()
                         }
                         .font(.subheadline)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: Post0Design.touchTarget)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(isStarting)
                     .accessibilityLabel("Already have an account? Sign in")
                     .accessibilityIdentifier("welcomeSignInButton")
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
             }
-                .padding(.horizontal, 25)
-                .padding(.vertical, 12)
-                .background(Post0Design.canvas)
         }
         .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
+    }
+
+    private var story: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WelcomeArtwork()
+                .frame(minHeight: 160, idealHeight: 200, maxHeight: 305)
+                .padding(.vertical, 16)
+            Text("One post.\nAll your channels.")
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .tracking(-1)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("firstPostWelcomeTitle")
+            Text("Share photos and videos across eight platforms. Choose when each post goes live.")
+                .font(.body)
+                .lineSpacing(3)
+                .foregroundStyle(Post0Design.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
+                .padding(.bottom, Post0Design.scrollFade)
+        }
+        .frame(maxWidth: 480)
+        .padding(.horizontal, Post0Design.pagePadding)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -956,6 +986,7 @@ private struct FirstPostConnectView: View {
     let onContinue: () -> Void
     let onBack: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var choosingChannel = false
     @State private var pendingProvider: Provider?
     private var ready: Bool { accounts.contains { $0.availability == .ready } }
@@ -963,11 +994,6 @@ private struct FirstPostConnectView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Button(action: onBack) { Label("Back", systemImage: "arrow.left") }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: Post0Design.touchTarget)
-                    .padding(.top, 10)
-                FirstPostProgress(step: 1).padding(.top, 8)
                 if accounts.isEmpty {
                     VStack(spacing: 18) {
                         ZStack {
@@ -988,20 +1014,22 @@ private struct FirstPostConnectView: View {
                     }
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 20)
                 } else {
-                    heading("Your channels").padding(.top, 36)
+                    heading("Your channels")
                     Text(ready ? "Choose where to share your post in the next step." : "Reconnect a channel or add another account to continue.")
                         .foregroundStyle(Post0Design.muted).padding(.vertical, 16)
                     VStack(spacing: 0) {
                         ChannelRows(model: composer) { account in
-                            HStack(spacing: 14) {
+                            let layout = typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                : AnyLayout(HStackLayout(spacing: 14))
+                            layout {
                                 providerIcon(account.provider)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(account.displayName).font(.headline)
                                     Text(account.provider.displayName).font(.subheadline).foregroundStyle(Post0Design.muted)
                                 }
-                                Spacer(minLength: 4)
+                                if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                                 if account.availability == .ready {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(Post0Design.connected).accessibilityLabel("Connected")
@@ -1011,11 +1039,12 @@ private struct FirstPostConnectView: View {
                                         .disabled(connectingProvider != nil)
                                 }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 14)
                         }
                     }
                     .padding(.horizontal, 16)
-                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
                     if ready {
                         Button { choosingChannel = true } label: {
                             Label("Add another channel", systemImage: "plus")
@@ -1028,19 +1057,18 @@ private struct FirstPostConnectView: View {
                 }
             }
             .frame(maxWidth: 480)
-            .padding(.horizontal, 25)
+            .padding(.horizontal, Post0Design.pagePadding)
+            .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom) {
+        .onboardingHeader { FirstPostProgress(step: 1, onBack: onBack) }
+        .pinnedActions {
             FirstPostPrimaryButton(
                 title: connectingProvider.map { "Connecting to " + $0.displayName + "…" } ?? (ready ? "Continue" : "Add channel"),
                 enabled: connectingProvider == nil
             ) {
                 if ready { onContinue() } else { choosingChannel = true }
             }
-            .padding(.horizontal, 25)
-            .padding(.vertical, 12)
-            .background(Post0Design.canvas)
         }
         .sheet(isPresented: $choosingChannel, onDismiss: {
             // Start the authorization session only after the sheet has closed.
@@ -1061,7 +1089,7 @@ private struct FirstPostConnectView: View {
     private func heading(_ title: String) -> some View {
         Text(title)
             .font(.system(.largeTitle, design: .rounded, weight: .bold))
-            .tracking(-1.3)
+            .tracking(-1)
             .accessibilityIdentifier("firstPostConnectScreen")
     }
 }
@@ -1077,63 +1105,85 @@ struct ChannelPicker: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private static let rowHeight: CGFloat = 60
+    private static let fittedHeight = CGFloat(Provider.allCases.count) * rowHeight + 100
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("Add a channel").font(.title2.bold())
-                    Spacer()
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.subheadline.bold())
-                            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
-                    }
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier("closeChannelPicker")
-                }
-                .padding(.bottom, 8)
-                ForEach(Provider.allCases, id: \.self) { provider in
-                    if provider != Provider.allCases.first { Divider().padding(.leading, 52) }
-                    Button { select(provider) } label: {
-                        HStack(spacing: 16) {
-                            providerIcon(provider)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(provider == .facebook ? "Facebook Pages" : provider.displayName).font(.headline)
-                                if connected.contains(provider) {
-                                    Text("Add another account").font(.subheadline).foregroundStyle(Post0Design.muted)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Provider.allCases, id: \.self) { provider in
+                        if provider != Provider.allCases.first { Divider().padding(.leading, 52) }
+                        Button { select(provider) } label: {
+                            HStack(spacing: 16) {
+                                providerIcon(provider)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(provider == .facebook ? "Facebook Pages" : provider.displayName).font(.headline)
+                                    if connected.contains(provider) {
+                                        Text("Add another account").font(.subheadline).foregroundStyle(Post0Design.muted)
+                                    }
                                 }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.medium))
+                                    .foregroundStyle(Post0Design.muted)
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.medium))
-                                .foregroundStyle(.secondary)
+                            .frame(minHeight: Self.rowHeight)
+                            .contentShape(Rectangle())
                         }
-                        .frame(minHeight: 72)
-                        .contentShape(Rectangle())
+                        .accessibilityIdentifier("connect\(provider.displayName)Button")
                     }
-                    .accessibilityIdentifier("connect\(provider.displayName)Button")
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, Post0Design.pagePadding)
+            }
+            .background(Post0Design.canvas)
+            .navigationTitle("Add a channel")
+            .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("closeChannelPicker")
                 }
             }
-            .padding(.horizontal, 24).padding(.vertical, 22)
         }
-        .buttonStyle(.plain)
         .foregroundStyle(Post0Design.ink)
         .presentationDragIndicator(.visible)
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(610), .large])
+        .presentationBackground(Post0Design.canvas)
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(Self.fittedHeight), .large])
     }
 }
 
 struct FirstPostProgress: View {
     let step: Int
+    var onBack: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text("\(step) of 3 · \(["Connect", "Create", "Review"][step - 1])")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Post0Design.muted)
-            HStack(spacing: 7) {
-                ForEach(1...3, id: \.self) { item in
-                    Capsule()
-                        .fill(item <= step ? Post0Design.ink : Post0Design.border)
-                        .frame(height: 5)
+        HStack(spacing: 0) {
+            Group {
+                if let onBack {
+                    Button(action: onBack) {
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 18, weight: .semibold))
+                            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Back")
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+            VStack(alignment: .leading, spacing: 9) {
+                Text("\(step) of 3 · \(["Connect", "Create", "Review"][step - 1])")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Post0Design.muted)
+                HStack(spacing: 7) {
+                    ForEach(1...3, id: \.self) { item in
+                        Capsule()
+                            .fill(item <= step ? Post0Design.ink : Post0Design.border)
+                            .frame(height: 5)
+                    }
                 }
             }
         }
@@ -1144,17 +1194,15 @@ private struct FirstPostScheduleView: View {
     @ObservedObject var composer: ComposerViewModel
     let onBack: () -> Void
     let onContinue: () -> Void
+    var isOnboarding = true
     @State private var scheduledAt = Date().addingTimeInterval(3_600)
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Button(action: onBack) { Label("Back to your post", systemImage: "arrow.left") }
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.top, 18)
                 Text("Schedule your post")
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
-                    .tracking(-1.5)
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .tracking(-1)
                     .accessibilityIdentifier("firstPostScheduleScreen")
                 Text("Choose a time in your local time zone.")
                     .font(.body)
@@ -1165,26 +1213,33 @@ private struct FirstPostScheduleView: View {
                     .datePickerStyle(.graphical)
                     .tint(Post0Design.ink)
                     .padding(10)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 22))
-                    .overlay(RoundedRectangle(cornerRadius: 22).stroke(Post0Design.border))
-                Text(TimeZone.current.identifier.replacingOccurrences(of: "_", with: " "))
-                    .font(.footnote).foregroundStyle(Post0Design.muted)
+                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous).strokeBorder(Post0Design.border))
+                if let zone = TimeZone.current.localizedName(for: .generic, locale: .current) {
+                    Text(zone).font(.footnote).foregroundStyle(Post0Design.muted)
+                }
                 if let validation = composer.validationMessage {
                     Label(validation, systemImage: "info.circle").font(.footnote)
                 }
             }
             .frame(maxWidth: 480)
-            .padding(.horizontal, 25)
+            .padding(.horizontal, Post0Design.pagePadding)
+            .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom) {
+        .onboardingHeader(isOnboarding) { FirstPostProgress(step: 2, onBack: onBack) }
+        .toolbar {
+            if !isOnboarding {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back", systemImage: "chevron.backward", action: onBack)
+                }
+            }
+        }
+        .pinnedActions {
             FirstPostPrimaryButton(title: "Review schedule", enabled: scheduledAt > Date().addingTimeInterval(60) && composer.canPublish) {
                 composer.scheduledFor = scheduledAt
                 onContinue()
             }
-            .padding(.horizontal, 25)
-            .padding(.vertical, 12)
-            .background(Post0Design.canvas)
         }
         .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
@@ -1203,6 +1258,7 @@ private struct FirstPostReviewView: View {
     let onBack: () -> Void
     let onSubmitted: () -> Void
     var isOnboarding = true
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var selected: [ConnectedAccount] {
         composer.displayAccounts.filter { composer.form.isSelected($0) }
@@ -1211,18 +1267,14 @@ private struct FirstPostReviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 19) {
-                Button(action: onBack) { Label("Edit post", systemImage: "arrow.left") }
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.top, 22)
-                    .disabled(composer.isPublishing)
-                if isOnboarding {
-                    FirstPostProgress(step: 3).padding(.top, 14)
-                }
                 Text(composer.scheduledFor == nil ? "Ready to share?" : "Ready to schedule?")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .tracking(-1.5)
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .tracking(-1)
                     .accessibilityIdentifier("firstPostReviewScreen")
-                HStack(alignment: .top, spacing: 14) {
+                let mediaLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+                mediaLayout {
                     if let media = composer.video {
                         MediaPreview(media: media, coverMilliseconds: composer.form.coverMilliseconds)
                             .frame(width: 96)
@@ -1279,10 +1331,24 @@ private struct FirstPostReviewView: View {
                 }
             }
             .frame(maxWidth: 480)
-            .padding(.horizontal, 25)
+            .padding(.horizontal, Post0Design.pagePadding)
+            .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom) {
+        .onboardingHeader(isOnboarding) {
+            FirstPostProgress(step: 3, onBack: onBack)
+                .disabled(composer.isPublishing)
+        }
+        .toolbar {
+            if !isOnboarding {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back", systemImage: "chevron.backward", action: onBack)
+                        .disabled(composer.isPublishing)
+                        .accessibilityIdentifier("Edit post")
+                }
+            }
+        }
+        .pinnedActions {
             VStack(spacing: 10) {
                 if !composer.directIDs.isEmpty {
                     Group {
@@ -1293,8 +1359,9 @@ private struct FirstPostReviewView: View {
                         }
                     }
                     .font(.footnote)
-                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
                 FirstPostPrimaryButton(title: composer.isPublishing ? "Saving…" :
                     (composer.scheduledFor == nil ? "Publish now" : "Schedule post"), enabled: composer.canPublish) {
@@ -1304,9 +1371,6 @@ private struct FirstPostReviewView: View {
                     }
                 }
             }
-            .padding(.horizontal, 25)
-            .padding(.vertical, 12)
-            .background(Post0Design.canvas)
         }
         .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
@@ -1319,7 +1383,7 @@ private struct FirstPostReviewView: View {
                 Text(account.provider.displayName).font(.subheadline.weight(.semibold))
                 Text(composer.creators[account.id]?.nickname ?? account.displayName)
                     .font(.footnote).foregroundStyle(Post0Design.muted)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             }
             Spacer(minLength: 0)
         }
@@ -1400,15 +1464,18 @@ private struct ReviewRow: View {
     var stacked = false
     var attention = false
     var divided = true
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
             if divided { Divider().padding(.leading, 16) }
             Group {
-                if stacked {
+                if stacked || typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(label).font(.footnote).foregroundStyle(Post0Design.muted)
-                        Text(value).font(.subheadline)
+                        Text(value)
+                            .font(.subheadline.weight(attention ? .semibold : .regular))
+                            .foregroundStyle(attention ? Post0Design.attention : Post0Design.ink)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 10)
@@ -1422,7 +1489,7 @@ private struct ReviewRow: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: Post0Design.touchTarget)
                 }
             }
             .padding(.horizontal, 16)
@@ -1454,6 +1521,7 @@ private struct PostResultView: View {
     let onRetry: (Set<AccountID>) -> Void
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var countedSuccess = false
 
     private var retryable: Set<AccountID> {
@@ -1512,7 +1580,7 @@ private struct PostResultView: View {
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: isClearSuccess ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                             .font(.title).foregroundStyle(isClearSuccess ? Post0Design.success : Post0Design.attention)
-                            .background(.white, in: Circle())
+                            .background(Post0Design.card, in: Circle())
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 15)
@@ -1527,42 +1595,45 @@ private struct PostResultView: View {
                 }
                 VStack(spacing: 0) {
                     ForEach(resultAccounts) { account in
-                        HStack(spacing: 12) {
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                            : AnyLayout(HStackLayout(spacing: 12))
+                        layout {
                             ChannelIcon(asset: account.provider.badgeAssetName, size: 31)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(account.provider.displayName).font(.body.weight(.semibold))
                                 Text(status(for: account)).font(.subheadline).foregroundStyle(Post0Design.muted)
                             }
-                            Spacer()
+                            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                             if retryable.contains(account.id) {
                                 Button("Retry") { onRetry([account.id]) }
-                                    .font(.subheadline.weight(.semibold))
-                                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                                    .buttonStyle(Post0SecondaryButtonStyle())
+                                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                                     .accessibilityLabel("Retry " + account.provider.displayName)
                                     .accessibilityIdentifier("retry." + account.id.rawValue)
                             } else if case .published = composer.publishState?.destinations[account.id] {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Post0Design.success)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
                         if account.id != resultAccounts.last?.id { Divider().padding(.leading, 58) }
                     }
                 }
-                .background(.white, in: RoundedRectangle(cornerRadius: 20))
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
             }
             .frame(maxWidth: 480)
-            .padding(.horizontal, 25)
+            .padding(.horizontal, Post0Design.pagePadding)
+            .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom) {
+        .onboardingHeader(isOnboarding) { Color.clear.frame(height: Post0Design.touchTarget) }
+        .pinnedActions {
             FirstPostPrimaryButton(
                 title: hasAcceptedDestination || retryable.isEmpty ? "Continue" : "Edit and retry",
                 enabled: true,
                 action: hasAcceptedDestination || retryable.isEmpty ? onDone : { onRetry(retryable) }
             )
-                .padding(.horizontal, 25)
-                .padding(.vertical, 12)
-                .background(Post0Design.canvas)
         }
         .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
