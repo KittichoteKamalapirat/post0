@@ -118,6 +118,8 @@ struct Post0RootView: View {
     @State private var savedDraftRevision = 0
     @State private var authenticatedPath: [AuthenticatedRoute] = []
     @State private var preAuthStage: PreAuthStage
+    @State private var showsLaunchIntro: Bool
+    @State private var launchIntroFinished = false
     @StateObject private var subscriptionStore = Post0SubscriptionStore.shared
 
     init(model: AppModel, fixtureMode: Bool, fixtureAuthenticated: Bool, fixtureSettings: Bool, fixtureScenario: FixtureScenario? = nil) {
@@ -133,10 +135,21 @@ struct Post0RootView: View {
         }
         let welcomePreview = ProcessInfo.processInfo.arguments.contains("-post0WelcomePreview")
         _preAuthStage = State(initialValue: fixtureMode && !welcomePreview ? .signIn : .welcome)
+        _showsLaunchIntro = State(initialValue: !fixtureMode && !fixtureAuthenticated)
     }
 
     var body: some View {
         rootContent
+        .overlay {
+            if showsLaunchIntro {
+                LaunchIntroView { launchIntroFinished = true }
+                    .transition(.opacity)
+            }
+        }
+        .onChange(of: launchIntroFinished && model.session.state != .restoring) { _, canHide in
+            guard canHide else { return }
+            withAnimation(.easeOut(duration: 0.25)) { showsLaunchIntro = false }
+        }
         .task {
             if !fixtureMode && !fixtureAuthenticated {
                 subscriptionStore.configure()
@@ -299,7 +312,7 @@ struct Post0RootView: View {
             } else {
                 switch model.session.state {
                 case .restoring:
-                    ProgressView("Restoring Post0")
+                    if !showsLaunchIntro { ProgressView("Restoring Post0") }
                 case .signedOut:
                     preAuthFlow
                 case .guest:
