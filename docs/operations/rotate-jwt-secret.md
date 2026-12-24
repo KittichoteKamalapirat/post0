@@ -9,9 +9,10 @@ While `JWT_SECRET_PREVIOUS` is set, the backend re-encrypts those values with th
 3. Set `JWT_SECRET` to the output of `openssl rand -hex 32`.
 4. Deploy both changes together. The backend log shows one `JWT_SECRET rotation` line per column, with how many values moved.
 5. Sign in, and check that a connected MCP client still works.
-6. Delete `JWT_SECRET_PREVIOUS` and deploy again.
+6. Restart the service once with `JWT_SECRET_PREVIOUS` still set. This moves anything the old deployment wrote while the new one was starting. The log should show nothing left to move.
+7. Delete `JWT_SECRET_PREVIOUS` and deploy again.
 
-Everyone has to sign in again. Open password reset links and team invites stop working.
+Everyone has to sign in again. Open password reset links, team invites and unused redeem codes stop working.
 
 To undo it, swap the two values and deploy.
 
