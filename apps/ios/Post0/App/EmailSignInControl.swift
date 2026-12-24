@@ -1,34 +1,16 @@
 import SwiftUI
 
 struct EmailSignInControl: View {
+    @ScaledMetric(relativeTo: .body) private var minimumHeight = 50.0
+
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text("Sign in with email")
-                .font(.body.weight(.medium))
-                .frame(maxWidth: .infinity, minHeight: 50)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(EmailSignInButtonStyle())
-    }
-}
-
-private struct EmailSignInButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.primary)
-            .background {
-                Capsule()
-                    .fill(Color(uiColor: .secondarySystemBackground))
-            }
-            .overlay {
-                Capsule()
-                    .strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-            }
-            .opacity(isEnabled ? (configuration.isPressed ? 0.72 : 1) : 0.45)
-            .contentShape(Capsule())
+        .buttonStyle(SignInCapsuleButtonStyle(minimumHeight: minimumHeight))
     }
 }
 
@@ -83,8 +65,8 @@ struct EmailSignInSheet: View {
                             focusedField = .password
                         } label: {
                             Image(systemName: showsPassword ? "eye.slash" : "eye")
-                                .foregroundStyle(.secondary)
-                                .frame(width: 32, height: 32)
+                                .foregroundStyle(Post0Design.muted)
+                                .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -104,7 +86,7 @@ struct EmailSignInSheet: View {
                             Text("Forgot your password?").underline()
                         }
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Post0Design.ink)
                         .disabled(model.isLoading)
                         .accessibilityIdentifier("emailSignInForgotPasswordButton")
                     }
@@ -126,10 +108,10 @@ struct EmailSignInSheet: View {
                     Section {
                         HStack(spacing: 4) {
                             Text("Don't have an account?")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Post0Design.muted)
                             Button("Get started", action: onGetStarted)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(Post0Design.ink)
                                 .disabled(model.isLoading)
                                 .accessibilityIdentifier("emailSignInGetStartedButton")
                         }
@@ -140,8 +122,11 @@ struct EmailSignInSheet: View {
                 }
             }
             .scrollDismissesKeyboard(.immediately)
+            .scrollContentBackground(.hidden)
+            .background(Post0Design.canvas.ignoresSafeArea())
             .navigationTitle("Sign in with email")
             .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { model.showsEmailSignIn = false }
