@@ -52,7 +52,7 @@ struct ChannelTile: View {
     var body: some View {
         VStack(spacing: 8) {
             ChannelAvatar(channel: channel, selected: selected, dimmed: !selected)
-            Text(channel.name)
+            Text(channel.label)
                 .font(.caption.weight(selected ? .bold : .medium))
                 .foregroundStyle(selected ? Post0Design.ink : Post0Design.muted)
                 .multilineTextAlignment(.center)

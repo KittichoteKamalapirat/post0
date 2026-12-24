@@ -436,7 +436,7 @@ struct SettingsView: View {
                         }
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        if current.isOwner { Text("Edit").font(.subheadline.weight(.medium)) }
+                        if current.isOwner { Text("Edit").font(.subheadline.weight(.semibold)).underline() }
                     }
                     .padding(.vertical, 12)
                     .frame(minHeight: 60).contentShape(Rectangle())
@@ -568,7 +568,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(current.workspace)
-                    .font(.subheadline).foregroundStyle(Post0Design.muted)
+                    .font(.subheadline).foregroundStyle(Post0Design.muted).lineLimit(2)
                 proSummary
                     .padding(16)
                     .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
@@ -814,12 +814,18 @@ struct SettingsView: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout())
             header {
-                Text(isAuthenticated ? current.activeName : "Channels").font(.headline).accessibilityAddTraits(.isHeader)
-                if !typeSize.isAccessibilitySize { Spacer() }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Channels").font(.headline).accessibilityAddTraits(.isHeader)
+                    if isAuthenticated {
+                        Text(current.activeName).font(.subheadline).foregroundStyle(Post0Design.muted).lineLimit(1)
+                    }
+                }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
                 Button { choosingChannel = true } label: {
                     Label("Add channel", systemImage: "plus")
                         .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                 }
+                .fixedSize()
                 .accessibilityIdentifier("settingsAddChannel")
             }
             if providers.isEmpty {
