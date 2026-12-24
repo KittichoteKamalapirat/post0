@@ -28,6 +28,7 @@ concurrency:
 env:
   # GHCR names must be lowercase. Railway pulls this image.
   IMAGE_NAME: ghcr.io/kittichotekamalapirat/post0
+  SELFHOST_IMAGE_NAME: ghcr.io/kittichotekamalapirat/post0-selfhost
 
 jobs:
   build-container:
@@ -67,6 +68,10 @@ jobs:
             # Keep manual branch builds isolated from the production image tag.
             if [[ "${{ github.ref }}" == "refs/heads/main" || "${{ github.ref_type }}" == "tag" ]]; then
               echo "${{ env.IMAGE_NAME }}:latest"
+              # The public image for self-hosters. It only ever holds builds from
+              # this clean CI checkout, so it can be public while IMAGE_NAME stays private.
+              echo "${{ env.SELFHOST_IMAGE_NAME }}:${CONTAINERVER}"
+              echo "${{ env.SELFHOST_IMAGE_NAME }}:latest"
             elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
               # The Railway "develop" environment (dev.post0.ai) runs this tag.
               echo "${{ env.IMAGE_NAME }}:develop"

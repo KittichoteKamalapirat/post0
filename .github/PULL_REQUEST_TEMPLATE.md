@@ -20,6 +20,14 @@ silently attached to the saved post. No other store field or save path changed.
 
 Please link to related issues when possible, and explain WHY you changed things, not WHAT you changed.
 
+# Screenshots or video
+
+<!-- For any visible change, add before and after screenshots (desktop and phone width) or a short recording. Delete this section if nothing visible changed. -->
+
+# How did you use AI?
+
+<!-- One line, for example "Claude Code wrote the first draft, I rewrote the tests" or "No AI". -->
+
 # Other information:
 
 eg: Did you discuss this change with anybody before working on it (not required, but can be a good idea for bigger changes). Any plans for the future, etc?
@@ -47,6 +55,10 @@ Example of what it should look like:
 Put a "X" in the boxes below to indicate you have followed the checklist;
 
 - [ ] I have read the [CONTRIBUTING](https://github.com/KittichoteKamalapirat/post0/blob/main/CONTRIBUTING.md) guide.
+- [ ] This PR targets the `develop` branch.
+- [ ] I reviewed my own diff, and it has no unrelated changes.
+- [ ] Any new dependency is necessary, and I said why above.
+- [ ] I linked the issue this closes (for example `Closes #123`), if there is one.
 - [ ] I have read, understood and tested every change in this PR (AI-assisted or not).
 - [ ] I checked that there were no similar issues or PRs already open for this.
 - [ ] This PR fixes just ONE issue
