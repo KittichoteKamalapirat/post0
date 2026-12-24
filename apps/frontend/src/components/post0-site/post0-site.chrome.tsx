@@ -1,4 +1,5 @@
 import { getSiteAccount } from './site-account';
+import { Post0Badges } from './post0-badges';
 import { Post0WebMcp } from './post0-webmcp';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -316,7 +317,10 @@ export const Post0SiteFooter = async () => {
           ))}
         </div>
       </div>
-      <p className="mx-auto mt-12 max-w-7xl border-t border-[#e5dfd5] pt-6 text-xs leading-5 text-[#78716c]">
+      <div className="mx-auto mt-12 max-w-7xl border-t border-[#e5dfd5] py-3">
+        <Post0Badges />
+      </div>
+      <p className="mx-auto max-w-7xl border-t border-[#e5dfd5] pt-6 text-xs leading-5 text-[#78716c]">
         Post0 is operated by {POST0_SITE.operator},{' '}
         {POST0_SITE.operatorLocation}, as part of{' '}
         <a
