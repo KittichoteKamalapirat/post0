@@ -114,6 +114,7 @@ struct SettingsView: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isSigningOut = false
     @State private var confirmSignOut = false
     @State private var nextAction: Action?
@@ -172,9 +173,9 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     if isAuthenticated {
                         if profileFailed {
-                            VStack(alignment: .leading) {
+                            VStack(alignment: .leading, spacing: 12) {
                                 Text("Couldn’t load your account").font(.headline)
-                                Button("Try again") { profileRetry += 1 }.frame(minHeight: 44)
+                                Button("Try again") { profileRetry += 1 }.buttonStyle(Post0SecondaryButtonStyle())
                             }
                         } else if fixture || profile != nil {
                             profileHeader
@@ -186,32 +187,38 @@ struct SettingsView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(Post0Design.muted)
                         }
-                        if fixture || profile != nil {
-                            VStack(spacing: 0) {
-                                NavigationLink { workspacePage } label: {
-                                    row("General", icon: "gearshape", external: false)
-                                }
-                                .accessibilityIdentifier("settingsWorkspace")
-                                .padding(.horizontal, 16)
-                                Divider().padding(.horizontal, 16)
-                                subscription
-                            }
-                            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
-                            connections
-                        }
                     } else {
                         HStack(spacing: 12) {
                             Post0Logo(size: 74)
                             Text("Post0").font(.largeTitle.bold()).tracking(-1)
                         }
                     }
+                    VStack(spacing: 0) {
+                        if isAuthenticated && (fixture || profile != nil) {
+                            NavigationLink { workspacePage } label: {
+                                row("General", icon: "gearshape", indicator: "chevron.right")
+                            }
+                            .accessibilityIdentifier("settingsWorkspace")
+                            Divider()
+                            subscription
+                            Divider()
+                        }
+                        Button { finish(.replay) } label: {
+                            row("Replay the walkthrough", icon: "play.circle", indicator: "chevron.right")
+                        }
+                        .accessibilityIdentifier("resetOnboardingButton")
+                    }
+                    .settingsCard()
+                    if isAuthenticated && (fixture || profile != nil) { connections }
                     if accountState == .guest, !accounts.isEmpty { channels }
                     help
                     if isAuthenticated || accountState == .guest {
                         VStack(spacing: 0) {
                             if isAuthenticated { signOutButton }
+                            if isAuthenticated && profileFailed { Divider() }
                             if !isAuthenticated || profileFailed { deleteButton }
                         }
+                        .settingsCard()
                     }
                     Text("Post0 \(version) (\(build))")
                         .font(.footnote)
@@ -220,13 +227,14 @@ struct SettingsView: View {
                         .accessibilityIdentifier("appVersionSection")
                 }
                 .frame(maxWidth: 520)
-                .padding(20)
+                .padding(Post0Design.pagePadding)
                 .frame(maxWidth: .infinity)
             }
             .background(Post0Design.canvas.ignoresSafeArea())
             .accessibilityIdentifier("settingsView")
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -284,31 +292,38 @@ struct SettingsView: View {
         }
         .foregroundStyle(Post0Design.muted)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
     }
 
     private func workspaceActions(_ current: SettingsProfile, scope: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 12) {
             if let actions, actions.orgId == current.activeID {
-                ForEach(actions.mergeSources) { source in
-                    Button {
-                        pendingChange = .merge(source)
-                    } label: {
-                        Label("Merge \(current.displayName(source)) into this workspace", systemImage: "arrow.triangle.merge")
-                            .frame(minHeight: 44)
+                VStack(spacing: 0) {
+                    ForEach(actions.mergeSources) { source in
+                        Button {
+                            pendingChange = .merge(source)
+                        } label: {
+                            row("Merge \(current.displayName(source)) into this workspace",
+                                icon: "arrow.triangle.merge", indicator: nil)
+                        }
+                        Divider()
+                    }
+                    if let reason = actions.deleteBlocked {
+                        deletionUnavailable(reason)
+                    } else {
+                        Button(role: .destructive) { pendingChange = .delete(actions.impact) } label: {
+                            row("Delete workspace", icon: "trash", indicator: nil)
+                                .foregroundStyle(Post0Design.failure)
+                        }
                     }
                 }
-                if let reason = actions.deleteBlocked {
-                    deletionUnavailable(reason)
-                } else {
-                    Button(role: .destructive) { pendingChange = .delete(actions.impact) } label: {
-                        Label("Delete workspace", systemImage: "trash").frame(minHeight: 44)
-                    }
-                }
+                .settingsCard()
             } else if actionFailed {
                 Button("Retry loading workspace options") { profileRetry += 1 }
+                    .buttonStyle(Post0SecondaryButtonStyle())
             }
-            if let actionError { Text(actionError).font(.footnote).foregroundStyle(.red) }
+            if let actionError { Text(actionError).font(.footnote).foregroundStyle(Post0Design.failure) }
         }
         .alert("Confirm workspace change", isPresented: Binding(
             get: { pendingChange != nil }, set: { if !$0 { pendingChange = nil } }
@@ -347,17 +362,16 @@ struct SettingsView: View {
     }
 
     private var profileHeader: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(current.activeName).font(.title2.bold()).tracking(-0.4)
-                if let email = current.email {
-                    Text(verbatim: email).font(.subheadline).foregroundStyle(Post0Design.muted)
-                        .privacySensitive()
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(current.activeName).font(.title2.bold()).tracking(-0.4)
+            if let email = current.email {
+                Text(verbatim: email).font(.subheadline).foregroundStyle(Post0Design.muted)
+                    .lineLimit(1).minimumScaleFactor(0.4).truncationMode(.middle)
+                    .privacySensitive()
             }
-            .multilineTextAlignment(.leading)
-            Spacer()
         }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
     }
 
@@ -365,19 +379,29 @@ struct SettingsView: View {
         let name = workspaceDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         let valid = SettingsProfile.validName(name)
         return NavigationStack {
-            Form {
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
                     TextField("Workspace name", text: $workspaceDraft)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: Post0Design.actionHeight)
+                        .post0Field()
                         .accessibilityIdentifier("workspaceNameField")
                         .onChange(of: workspaceDraft) { _, _ in saveError = false }
                         .disabled(savingName)
-                } footer: {
-                    if !valid { Text("Enter a name with 1 to 80 characters.") }
-                    else if saveError { Text("Couldn’t save the name. Check your connection and try again.") }
+                    if !valid {
+                        Text("Enter a name with 1 to 80 characters.")
+                            .font(.footnote).foregroundStyle(Post0Design.muted)
+                    } else if saveError {
+                        Text("Couldn’t save the name. Check your connection and try again.")
+                            .font(.footnote).foregroundStyle(Post0Design.failure)
+                    }
                 }
+                .padding(Post0Design.pagePadding)
             }
+            .background(Post0Design.canvas.ignoresSafeArea())
             .navigationTitle("Rename workspace")
             .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { renaming = false }.disabled(savingName)
@@ -390,7 +414,8 @@ struct SettingsView: View {
             }
         }
         .interactiveDismissDisabled(savingName)
-        .presentationDetents([.height(245), .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(200), .large])
+        .presentationBackground(Post0Design.canvas)
     }
 
     private var workspacePage: some View {
@@ -401,96 +426,120 @@ struct SettingsView: View {
                     saveError = false
                     renaming = true
                 } label: {
-                    HStack {
-                        Text("Workspace name")
-                        Spacer()
-                        Text(current.workspace).foregroundStyle(Post0Design.muted).lineLimit(2)
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 16))
+                    layout {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Workspace name").font(.subheadline).foregroundStyle(Post0Design.muted)
+                            Text(current.workspace)
+                        }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if current.isOwner { Text("Edit").font(.subheadline.weight(.medium)) }
                     }
+                    .padding(.vertical, 12)
                     .frame(minHeight: 60).contentShape(Rectangle())
                 }
                 .disabled(!current.isOwner)
                 .accessibilityIdentifier("renameWorkspace")
-                .padding(.horizontal, 16)
-                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                .settingsCard()
                 VStack(spacing: 14) {
                     LabeledContent("Your role", value: current.roleTitle)
                     if let email = current.email {
                         Divider()
-                        LabeledContent("Email") { Text(verbatim: email).privacySensitive().textSelection(.enabled) }
+                        LabeledContent("Email") {
+                            Text(verbatim: email)
+                                .lineLimit(1).minimumScaleFactor(0.4).truncationMode(.middle)
+                                .privacySensitive().textSelection(.enabled)
+                        }
                     }
                 }
+                .labeledContentStyle(StackingLabeledContentStyle())
                 .font(.subheadline)
-                .padding(18).background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                .padding(16).background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
                 if !current.choices.isEmpty {
                     Button { choosingWorkspace = true } label: {
-                        row("Switch workspace", icon: "arrow.left.arrow.right", external: false)
+                        row("Switch workspace", icon: "arrow.left.arrow.right", indicator: "chevron.right")
                     }
                     .disabled(savingName)
                     .accessibilityIdentifier("settingsWorkspacePicker")
-                    .padding(.horizontal, 16).padding(.vertical, 4)
-                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                    .settingsCard()
                     if let profile, let ownerScope, !fixture {
                         workspaceActions(profile, scope: ownerScope)
                             .disabled(savingName)
                     }
                 } else if profile != nil && current.isOwner && !fixture {
                     deletionUnavailable("You can’t delete your only workspace. Join another workspace first.")
+                        .settingsCard()
                 }
                 deleteButton
+                    .settingsCard()
             }
-            .frame(maxWidth: 520).padding(20)
+            .frame(maxWidth: 520).padding(Post0Design.pagePadding)
         }
         .background(Post0Design.canvas.ignoresSafeArea())
         .navigationTitle("General")
         .navigationBarTitleDisplayMode(.inline)
+        .post0NavigationBar()
         .sheet(isPresented: $renaming) { renameSheet }
         .sheet(isPresented: $choosingWorkspace) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Switch workspace").font(.title2.bold()).padding(.bottom, 14)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(current.choices) { choice in
-                        let selected = choice.id == current.activeID
-                        Button {
-                            choosingWorkspace = false
-                            guard !selected, !switching, !fixture, let ownerScope else { return }
-                            switching = true
-                            Task {
-                                defer { switching = false }
-                                do {
-                                    try await onSwitchWorkspace(choice.id, ownerScope)
-                                    dismiss()
-                                } catch { switchFailed = true }
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(current.displayName(choice)).font(.body.weight(.semibold))
-                                        .multilineTextAlignment(.leading)
-                                    if let count = choice.channelCount ?? (selected ? accounts.count : nil) {
-                                        Text(count == 1 ? "1 channel" : "\(count) channels")
-                                            .font(.subheadline).foregroundStyle(Post0Design.muted)
-                                    }
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(current.choices) { choice in
+                            let selected = choice.id == current.activeID
+                            Button {
+                                choosingWorkspace = false
+                                guard !selected, !switching, !fixture, let ownerScope else { return }
+                                switching = true
+                                Task {
+                                    defer { switching = false }
+                                    do {
+                                        try await onSwitchWorkspace(choice.id, ownerScope)
+                                        dismiss()
+                                    } catch { switchFailed = true }
                                 }
-                                Spacer(minLength: 0)
-                                Image(systemName: "checkmark").opacity(selected ? 1 : 0)
-                                    .accessibilityHidden(true)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(current.displayName(choice)).font(.body.weight(.semibold))
+                                            .multilineTextAlignment(.leading)
+                                        if let count = choice.channelCount ?? (selected ? accounts.count : nil) {
+                                            Text(count == 1 ? "1 channel" : "\(count) channels")
+                                                .font(.subheadline).foregroundStyle(Post0Design.muted)
+                                        }
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "checkmark").opacity(selected ? 1 : 0)
+                                        .accessibilityHidden(true)
+                                }
+                                .frame(minHeight: 44)
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
                             }
-                            .frame(minHeight: 44)
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .accessibilityIdentifier("workspaceChoice." + choice.id)
+                            if choice.id != current.choices.last?.id { Divider() }
                         }
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .accessibilityIdentifier("workspaceChoice." + choice.id)
-                        if choice.id != current.choices.last?.id { Divider() }
+                    }
+                    .padding(.horizontal, Post0Design.pagePadding).padding(.vertical, 8)
+                }
+                .background(Post0Design.canvas.ignoresSafeArea())
+                .navigationTitle("Switch workspace")
+                .navigationBarTitleDisplayMode(.inline)
+                .post0NavigationBar()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { choosingWorkspace = false }
                     }
                 }
-                .padding(.horizontal, 22).padding(.vertical, 28)
             }
             .tint(Post0Design.ink)
             .presentationDragIndicator(.visible)
-            .presentationDetents([.height(min(440, 96 + CGFloat(current.choices.count) * 72)), .large])
+            .presentationDetents(typeSize.isAccessibilitySize || current.choices.count > 4
+                ? [.large] : [.height(96 + CGFloat(current.choices.count) * 72), .large])
+            .presentationBackground(Post0Design.canvas)
         }
     }
 
@@ -521,19 +570,19 @@ struct SettingsView: View {
                 Text(current.workspace)
                     .font(.subheadline).foregroundStyle(Post0Design.muted)
                 proSummary
-                    .padding(18)
-                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                    .padding(16)
+                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
                 DisclosureGroup("What’s included in Pro?") {
                     Text("Unlimited videos and channels. Schedule or publish to up to 10 destinations per video.")
                         .font(.subheadline).foregroundStyle(Post0Design.muted)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                 }
                 .font(.subheadline.weight(.medium))
-                .padding(18)
-                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                .padding(16)
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
             }
             .frame(maxWidth: 520)
-            .padding(20)
+            .padding(Post0Design.pagePadding)
         }
         .background(Post0Design.canvas.ignoresSafeArea())
         .onChange(of: managingApple) { _, presented in
@@ -541,13 +590,7 @@ struct SettingsView: View {
         }
         .navigationTitle("Billing & plans")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var manageLabel: some View {
-        Text("Manage subscription").font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Post0Design.ink, in: RoundedRectangle(cornerRadius: 12))
+        .post0NavigationBar()
     }
 
     private var proSummary: some View {
@@ -556,10 +599,13 @@ struct SettingsView: View {
         let ending = planDetails?.willRenew == false && planDetails?.expiration != nil
         let trial = planDetails?.trial == true
         let provider = plan == .apple ? "App Store" : "Stripe"
+        let header = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout())
         return VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            header {
                 Text("Post0 Pro").font(.headline)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text(complimentary ? "Complimentary" : ending ? "Ending" : trial ? "Trial" : "Active")
                     .font(.caption.weight(.medium))
                     .padding(.horizontal, 9).padding(.vertical, 4)
@@ -577,6 +623,7 @@ struct SettingsView: View {
                                    value: date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: Calendar(identifier: .gregorian))))
                 }
             }
+            .labeledContentStyle(StackingLabeledContentStyle())
             .font(.subheadline)
             if complimentary {
                 Text("No recurring payment.").font(.footnote).foregroundStyle(Post0Design.muted)
@@ -586,36 +633,50 @@ struct SettingsView: View {
                      : "The workspace owner can manage or cancel on the web.")
                     .font(.footnote).foregroundStyle(Post0Design.muted)
                 if plan == .apple {
-                    Button { managingApple = true } label: { manageLabel }
+                    Button("Manage subscription") { managingApple = true }
+                        .buttonStyle(Post0PrimaryButtonStyle())
                         .manageSubscriptionsSheet(isPresented: $managingApple)
                         .accessibilityIdentifier("settingsManageProButton")
                 } else if owner {
-                    Link(destination: session.configuration.frontendBaseURL
-                        .appendingPathComponent("settings").appending(queryItems: [URLQueryItem(name: "tab", value: "plan")])) { manageLabel }
+                    Link("Manage subscription", destination: session.configuration.frontendBaseURL
+                        .appendingPathComponent("settings").appending(queryItems: [URLQueryItem(name: "tab", value: "plan")]))
+                        .buttonStyle(Post0PrimaryButtonStyle())
                 }
             }
         }
-        .buttonStyle(.plain)
     }
 
     private var subscription: some View {
-        HStack(spacing: 0) {
-            switch plan {
-            case .stripe, .apple:
-                NavigationLink { billingPage } label: { subscriptionLabel }
-                    .accessibilityHint("View billing and manage subscription")
-                    .accessibilityIdentifier("settingsBillingButton")
-            case .free, .unavailable:
-                Button { finish(.plans) } label: { subscriptionLabel }
-                    .accessibilityHint("View Pro plans or restore purchases")
-                    .accessibilityIdentifier("settingsProButton")
+        VStack(alignment: .leading, spacing: 0) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                switch plan {
+                case .stripe, .apple:
+                    NavigationLink { billingPage } label: { subscriptionLabel }
+                        .accessibilityHint("View billing and manage subscription")
+                        .accessibilityIdentifier("settingsBillingButton")
+                case .free, .unavailable:
+                    Button { finish(.plans) } label: { subscriptionLabel }
+                        .accessibilityHint("View Pro plans or restore purchases")
+                        .accessibilityIdentifier("settingsProButton")
+                }
+                if let currentUsage {
+                    usageButton(currentUsage)
+                }
             }
-            if plan == .free, let currentUsage {
-                usageButton(currentUsage)
+            if showingUsage, let currentUsage {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Videos this month").font(.caption).foregroundStyle(Post0Design.muted)
+                    Text(currentUsage.detail).font(.subheadline.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("settingsUsageDetail")
+                }
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 36)
+                .padding(.bottom, 12)
             }
         }
-        .padding(.leading, 16)
-        .padding(.trailing, currentUsage == nil ? 16 : 4)
         .padding(.vertical, 4)
         .task(id: (ownerScope ?? "") + plan.rawValue) {
             showingUsage = false
@@ -654,17 +715,19 @@ struct SettingsView: View {
     }
 
     private var subscriptionLabel: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "creditcard").frame(width: 24).accessibilityHidden(true)
+        HStack(spacing: 12) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "creditcard").frame(width: 24).accessibilityHidden(true)
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { planTitle }
                     .fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading, spacing: 4) { planTitle }
             }
             Spacer(minLength: 4)
-            if currentUsage == nil {
+            if currentUsage == nil && !typeSize.isAccessibilitySize {
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold)).foregroundStyle(Post0Design.muted)
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
                     .accessibilityHidden(true)
             }
         }
@@ -674,7 +737,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var planTitle: some View {
         Text(plan == .unavailable ? "Check subscription" : "Billing")
-            .font(.body.weight(.medium))
+            .font(.body)
         if plan != .unavailable {
             Text(plan.isPro ? "Pro" : "Free")
                 .font(.caption.weight(.semibold))
@@ -685,30 +748,19 @@ struct SettingsView: View {
 
     private func usageButton(_ value: VideoUsage) -> some View {
         Button { showingUsage.toggle() } label: {
-            ZStack {
-                Circle().stroke(Post0Design.border, lineWidth: 3)
-                Circle().trim(from: 0, to: min(1, CGFloat(value.used) / CGFloat(value.limit)))
-                    .stroke(value.used >= value.limit ? Post0Design.attention : Post0Design.ink, lineWidth: 3)
-                    .rotationEffect(.degrees(-90))
+            HStack(spacing: 6) {
+                Text("\(value.used) of \(value.limit) videos").monospacedDigit()
+                Image(systemName: showingUsage ? "chevron.up" : "chevron.down")
+                    .font(.caption.weight(.semibold))
             }
-            .frame(width: 18, height: 18)
-            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+            .font(.subheadline)
+            .foregroundStyle(value.used >= value.limit ? Post0Design.attention : Post0Design.muted)
+            .frame(minWidth: Post0Design.touchTarget, minHeight: Post0Design.touchTarget)
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Monthly video usage")
         .accessibilityValue(value.detail)
         .accessibilityIdentifier("settingsUsageButton")
-        .popover(isPresented: $showingUsage) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Videos this month").font(.caption).foregroundStyle(Post0Design.muted)
-                Text(value.detail).font(.subheadline.weight(.medium))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("settingsUsageDetail")
-            }
-            .padding(16)
-            .frame(maxWidth: 270, alignment: .leading)
-            .presentationCompactAdaptation(.popover)
-        }
     }
 
     private var connections: some View {
@@ -716,41 +768,54 @@ struct SettingsView: View {
             Text("Connections").font(.headline).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 NavigationLink {
-                    ScrollView { channels.frame(maxWidth: 520).padding(20) }
+                    ScrollView { channels.frame(maxWidth: 520).padding(Post0Design.pagePadding) }
                         .background(Post0Design.canvas.ignoresSafeArea())
                         .navigationTitle("Social channels")
                         .navigationBarTitleDisplayMode(.inline)
+                        .post0NavigationBar()
                 } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "person.2").frame(width: 24)
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 12))
+                    layout {
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "person.2").frame(width: 24).accessibilityHidden(true)
+                        }
                         Text("Social channels")
-                        Spacer()
+                        if !typeSize.isAccessibilitySize { Spacer() }
                         if accounts.contains(where: { $0.availability != .ready && $0.availability != .paused }) {
                             Text("Reconnect").font(.footnote).foregroundStyle(Post0Design.attention)
                         }
                         Text(String(accounts.count)).foregroundStyle(Post0Design.muted)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                .foregroundStyle(Post0Design.muted).accessibilityHidden(true)
+                        }
                     }
-                    .frame(minHeight: 60).contentShape(Rectangle())
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("settingsChannels")
                 Divider()
                 NavigationLink {
                     ConnectedAppsView(session: session, scope: ownerScope, profile: current, fixture: fixture)
-                } label: { row("Connected apps", icon: "square.grid.2x2", external: false) }
+                } label: { row("Connected apps", icon: "square.grid.2x2", indicator: "chevron.right") }
                 .accessibilityIdentifier("settingsConnectedApps")
             }
-            .padding(.horizontal, 16)
-            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+            .settingsCard()
         }
     }
 
     private var channels: some View {
         let providers = Provider.allCases.filter { provider in accounts.contains { $0.provider == provider } }
         return VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            let header = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout())
+            header {
                 Text(isAuthenticated ? current.activeName : "Channels").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Button { choosingChannel = true } label: {
                     Label("Add channel", systemImage: "plus")
                         .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
@@ -763,24 +828,33 @@ struct SettingsView: View {
                 VStack(spacing: 0) {
                     ForEach(providers, id: \.self) { provider in
                         let linked = accounts.filter { $0.provider == provider }
+                        let status = linked.contains(where: { $0.availability == .paused }) ? "Paused"
+                            : linked.contains(where: { $0.availability != .ready }) ? "Reconnect" : nil
                         if provider != providers.first { Divider().padding(.leading, 44) }
                         Button { managing = provider } label: {
                             HStack(spacing: 12) {
-                                ChannelIcon(asset: provider.badgeAssetName, size: 32)
-                                    .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(provider.displayName).font(.body.weight(.medium))
-                                    Text(linked.count == 1 ? linked[0].displayName : "\(linked.count) accounts")
-                                        .font(.subheadline).foregroundStyle(Post0Design.muted)
+                                let layout = typeSize.isAccessibilitySize
+                                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                    : AnyLayout(HStackLayout(spacing: 12))
+                                layout {
+                                    ChannelIcon(asset: provider.badgeAssetName, size: 32)
+                                        .accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(provider.displayName).font(.body.weight(.medium))
+                                        Text(linked.count == 1 ? linked[0].displayName : "\(linked.count) accounts")
+                                            .font(.subheadline).foregroundStyle(Post0Design.muted)
+                                        if typeSize.isAccessibilitySize, let status {
+                                            Text(status).font(.subheadline.bold())
+                                        }
+                                    }
                                 }
                                 Spacer(minLength: 4)
-                                if linked.contains(where: { $0.availability == .paused }) {
-                                    Text("Paused").font(.subheadline.bold())
-                                } else if linked.contains(where: { $0.availability != .ready }) {
-                                    Text("Reconnect").font(.subheadline.bold())
+                                if let status {
+                                    if !typeSize.isAccessibilitySize { Text(status).font(.subheadline.bold()) }
                                 } else {
-                                    Image(systemName: "chevron.right").font(.caption.bold())
+                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
                                         .foregroundStyle(Post0Design.muted)
+                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                         .accessibilityLabel("Manage channel")
                                 }
                             }
@@ -791,8 +865,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settingsChannel.\(provider.rawValue)")
                     }
                 }
-                .padding(.horizontal, 16)
-                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+                .settingsCard()
             }
         }
         .sheet(isPresented: Binding(get: { managing != nil }, set: { if !$0 { managing = nil } }), onDismiss: {
@@ -852,9 +925,16 @@ struct SettingsView: View {
                 }
             }
             .disabled(switching)
+            .scrollContentBackground(.hidden)
+            .background(Post0Design.canvas.ignoresSafeArea())
             .navigationTitle(provider.displayName)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { managing = nil }.disabled(switching) }
+            .post0NavigationBar()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { managing = nil }.disabled(switching)
+                }
+            }
             .alert("Remove channel?", isPresented: Binding(
                 get: { removing != nil }, set: { if !$0 { removing = nil } }
             ), presenting: removing) { account in
@@ -880,6 +960,7 @@ struct SettingsView: View {
         .interactiveDismissDisabled(switching)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .presentationBackground(Post0Design.canvas)
     }
 
     private var deleteButton: some View {
@@ -894,9 +975,8 @@ struct SettingsView: View {
                 } catch { deleteFailed = true }
             }
         } label: {
-            Text(deleting ? "Please wait…" : "Delete account")
-                .font(.body.weight(.medium)).foregroundStyle(Post0Design.failure)
-                .frame(maxWidth: .infinity, minHeight: 48)
+            row(deleting ? "Please wait…" : "Delete account", icon: "trash", indicator: nil)
+                .foregroundStyle(Post0Design.failure)
         }
         .disabled(!fixture && ((isAuthenticated && profile == nil) || ownerScope == nil))
         .accessibilityIdentifier("deleteAccountButton")
@@ -952,42 +1032,58 @@ struct SettingsView: View {
     }
 
     private var appleDeletion: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Disconnect Apple").font(.title2.bold())
-                if !manualRevocation {
-                    Text("Use the Apple Account linked to Post0 to revoke access and permanently delete your Post0 account.")
-                    SignInWithAppleButton(.continue, onRequest: { request in
-                        request.requestedScopes = []
-                    }, onCompletion: { result in
-                        if case .failure(let error) = result,
-                           (error as? ASAuthorizationError)?.code == .canceled { return }
-                        guard case .success(let authorization) = result,
-                              let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                              let data = credential.authorizationCode,
-                              let code = String(data: data, encoding: .utf8), !code.isEmpty else {
-                            manualRevocation = true
-                            return
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if !manualRevocation {
+                        Text("Use the Apple Account linked to Post0 to revoke access and permanently delete your Post0 account.")
+                        SignInWithAppleButton(.continue, onRequest: { request in
+                            request.requestedScopes = []
+                        }, onCompletion: { result in
+                            if case .failure(let error) = result,
+                               (error as? ASAuthorizationError)?.code == .canceled { return }
+                            guard case .success(let authorization) = result,
+                                  let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                                  let data = credential.authorizationCode,
+                                  let code = String(data: data, encoding: .utf8), !code.isEmpty else {
+                                manualRevocation = true
+                                return
+                            }
+                            deleteConfirmedAccount(apple: .authorizationCode(code))
+                        })
+                        .frame(height: Post0Design.actionHeight)
+                        .clipShape(Capsule())
+                        Button("Disconnect manually") { manualRevocation = true }
+                            .buttonStyle(Post0SecondaryButtonStyle())
+                    } else {
+                        Text("After deleting your account, open iPhone Settings, tap your name, choose Sign in with Apple, then select Post0 and tap Delete to revoke access.")
+                        Link("View Apple’s instructions", destination: URL(string: "https://support.apple.com/en-us/102571")!)
+                        Button(role: .destructive) {
+                            deleteConfirmedAccount(apple: .manual)
+                        } label: {
+                            row("Delete Post0 account", icon: "trash", indicator: nil)
+                                .foregroundStyle(Post0Design.failure)
                         }
-                        deleteConfirmedAccount(apple: .authorizationCode(code))
-                    })
-                    .frame(height: 50)
-                    Button("Disconnect manually") { manualRevocation = true }
-                } else {
-                    Text("After deleting your account, open iPhone Settings, tap your name, choose Sign in with Apple, then select Post0 and tap Delete to revoke access.")
-                    Link("View Apple’s instructions", destination: URL(string: "https://support.apple.com/en-us/102571")!)
-                    Button("Delete Post0 account", role: .destructive) {
-                        deleteConfirmedAccount(apple: .manual)
+                        .settingsCard()
                     }
+                    if deleting { ProgressView() }
                 }
-                if deleting { ProgressView() }
-                Button("Cancel", role: .cancel) { showingAppleDeletion = false }
+                .padding(Post0Design.pagePadding)
             }
-            .padding(24)
+            .background(Post0Design.canvas.ignoresSafeArea())
+            .navigationTitle("Disconnect Apple")
+            .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { showingAppleDeletion = false }
+                }
+            }
         }
         .disabled(deleting)
         .interactiveDismissDisabled(deleting)
         .presentationDetents([.medium, .large])
+        .presentationBackground(Post0Design.canvas)
         .alert("Couldn’t delete your account", isPresented: $deleteFailed) {
             Button("OK", role: .cancel) {}
         } message: { Text("Check your connection and try again.") }
@@ -1002,11 +1098,6 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("helpLink")
                 Divider()
-                Button { finish(.replay) } label: {
-                    row("Replay the walkthrough", icon: "play.circle", external: false)
-                }
-                .accessibilityIdentifier("resetOnboardingButton")
-                Divider()
                 Link(destination: session.configuration.privacyPolicyURL) {
                     row("Privacy policy", icon: "hand.raised")
                 }
@@ -1017,18 +1108,22 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("termsOfServiceLink")
             }
-            .padding(.horizontal, 16)
-            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+            .settingsCard()
         }
     }
 
-    private func row(_ title: String, icon: String, external: Bool = true) -> some View {
+    private func row(_ title: String, icon: String, indicator: String? = "arrow.up.right") -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).frame(width: 24)
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: icon).frame(width: 24).accessibilityHidden(true)
+            }
             Text(title).multilineTextAlignment(.leading)
             Spacer()
-            Image(systemName: external ? "arrow.up.right" : "chevron.right")
-                .font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
+            if let indicator, !typeSize.isAccessibilitySize {
+                Image(systemName: indicator)
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.vertical, 10)
         .frame(minHeight: 60)
@@ -1037,10 +1132,8 @@ struct SettingsView: View {
 
     private var signOutButton: some View {
         Button(role: .destructive) { confirmSignOut = true } label: {
-            Text(isSigningOut ? "Signing out…" : "Sign out")
-                .font(.body.weight(.medium))
+            row(isSigningOut ? "Signing out…" : "Sign out", icon: "rectangle.portrait.and.arrow.right", indicator: nil)
                 .foregroundStyle(Post0Design.ink)
-                .frame(maxWidth: .infinity, minHeight: 48)
         }
         .accessibilityIdentifier("signOutButton")
         .confirmationDialog("Sign out of Post0?", isPresented: $confirmSignOut, titleVisibility: .visible) {
@@ -1059,5 +1152,29 @@ struct SettingsView: View {
     private func finish(_ action: Action) {
         nextAction = action
         dismiss()
+    }
+}
+
+private struct StackingLabeledContentStyle: LabeledContentStyle {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            configuration.label
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            configuration.content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private extension View {
+    func settingsCard() -> some View {
+        padding(.horizontal, 16)
+            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
     }
 }
