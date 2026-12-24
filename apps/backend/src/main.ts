@@ -19,6 +19,7 @@ import { PostValidationExceptionFilter } from '@post0/backend/api/routes/posts.v
 import { HttpExceptionFilter } from '@post0/nestjs-libraries/services/exception.filter';
 import { ConfigurationChecker } from '@post0/helpers/configuration/configuration.checker';
 import { startMcp } from '@post0/nestjs-libraries/chat/start.mcp';
+import { SecretRotationService } from '@post0/nestjs-libraries/database/prisma/secret-rotation/secret-rotation.service';
 
 async function start() {
   const app = await NestFactory.create(AppModule, {
@@ -59,6 +60,9 @@ async function start() {
     },
   });
 
+  // Before any request: lookups by encrypted value need the current secret
+  await app.get(SecretRotationService, { strict: false }).rotate();
+
   await startMcp(app);
 
   app.useGlobalPipes(
@@ -98,6 +102,9 @@ async function start() {
     Logger.log(`🚀 Backend is running on: http://localhost:${port}`);
   } catch (e) {
     Logger.error(`Backend failed to start on port ${port}`, e);
+    // Exit so pm2 restarts the backend. Without this it stays up with no
+    // server, for example when Temporal is still starting on a fresh install.
+    process.exit(1);
   }
 }
 

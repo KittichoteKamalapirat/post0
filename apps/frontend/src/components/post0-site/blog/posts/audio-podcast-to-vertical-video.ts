@@ -8,55 +8,72 @@ export const audioPodcastToVerticalVideo: Post0BlogPost = {
   keyword: 'audio podcast to video',
   publishAt: '2027-02-22T14:00:00Z',
   answer:
-    'An audio-only episode can become a short video by pairing a complete excerpt with readable context and relevant visuals, or by recording a fresh on-camera explanation of the same idea. Choose the format based on what viewers need to understand, not just what is fastest to export.',
-  shareLine: 'Give the audio a reason to be watched.',
+    "Pick one complete excerpt first, under 3 minutes. Then give it a visual: a waveform with large captions, a still photo of the guest with captions, or the host re-recording the point to camera. Burn in captions in every case. Video podcasts are mainstream now: in Edison Research's Infinite Dial 2025, 51% of Americans aged 12 and over had watched a podcast, and YouTube was the service weekly listeners used most (33%).",
+  shareLine: 'Pick the excerpt, then the picture, then captions.',
   body: `
-## Choose the right visual treatment
+## Three ways to show audio
 
-A waveform can indicate that audio is playing, but it does not explain a complicated idea. If the excerpt describes a process, a simple demonstration or diagram may help more. If it tells a personal story, a clean captioned treatment may be sufficient.
+| Treatment | What's on screen | Effort | Best for |
+|---|---|---|---|
+| Audiogram | A waveform, show artwork and large captions | 15 min | A strong quote that works on sound alone |
+| Still with captions | A photo of the guest (with permission), slow zoom, captions | 20 min | An interview where the face builds trust |
+| Host to camera | The host retells the point in 45 seconds, filmed fresh | 30 min | A complex idea that needs explaining again |
 
-| Approach | Useful when | Main tradeoff |
-|---|---|---|
-| Captioned audio excerpt | The words tell a complete, compelling story | Limited visual information |
-| Fresh on-camera explanation | The original needs a clearer introduction | Additional recording time |
-| Original demonstration | The subject is a process or comparison | More planning and editing |
+None of these needs video from the original recording.
 
-Do not use unrelated stock footage merely to keep the screen moving. It can imply events or results that the speaker never described.
+## Choose the excerpt first
 
-## Select the excerpt first
+The picture can't save a weak excerpt. Use the [clip selection worksheet](/blog/podcast-clips-for-social-media): a clear question, a complete answer, a specific example and the caveat. Keep it under 3 minutes, so one file fits TikTok, Reels and YouTube Shorts.
 
-Use the [podcast clip checklist](/blog/podcast-clips-for-social-media) to find a complete idea. Preserve the question or introduce it accurately. Correct the transcript before building a caption animation around it.
+## Build a simple sequence
 
-If the excerpt requires too much setup, record a fresh summary and label it as your explanation. Do not present a paraphrase as the guest's exact words or generate a guest voice without proper permission.
+For a 60-second audiogram:
 
-## Build a simple visual sequence
+| Seconds | On screen |
+|---|---|
+| 0 to 3 | The question as large text: "Why do most first podcasts stop after 7 episodes?" |
+| 3 to 55 | Captions, 3 to 5 words at a time, centred. The waveform small at the bottom. |
+| 55 to 60 | The show name and "Full episode: link in bio" |
 
-For an episode about packing for a first craft market, you could show your own packing checklist while the host explains three common omissions. Begin with the subject on screen, show the relevant item as it is mentioned, and finish with the completed checklist.
-
-If you cannot show the actual items, an original diagram may work. Label illustrative material so viewers do not mistake it for footage from the event being discussed.
+Put captions in the middle third of the 1080 × 1920 frame, inside the [safe zone](/blog/safe-zones-tiktok-reels-shorts). The app's buttons cover the bottom and right edges.
 
 ## Check rights and readability
 
-Confirm you have permission to use the episode recording, guest contribution, images, footage, and music in the planned promotional format. Owning the audio file does not automatically settle every right in it.
-
-Preview on a phone-sized screen. Names, episode details, and captions should remain legible without covering the main visual. Check the [safe-zone guide](/blog/safe-zones-tiktok-reels-shorts) before placing essential text.
+- **Music:** if the episode has a music bed, check that your licence covers social clips, or remove it.
+- **Guest photo:** ask the guest for one they're happy with.
+- **Captions:** fix names and technical terms by hand. In a 2019 Verizon Media and Publicis survey, 69% of US adults said they watch video with the sound off in public, so the captions are the content for most viewers.
+- **Size:** check captions are readable at arm's length on a phone, at least about 60 px tall in a 1080-wide frame.
 
 ## Compare formats fairly
 
-Try different treatments across similar topics and note production effort as well as audience response. A carefully made visual explanation and a weak random audio excerpt are not a fair test of video versus audiograms.
-
-Keep the original audio, corrected transcript, and final export together. If a factual correction is needed, you will know which promotional clips depend on that section of the episode.
+Try each treatment on 2 or 3 excerpts of similar strength, on the same app. Compare average watch time and episode-link clicks, not raw views. A host-to-camera clip may get fewer views but more clicks, which is the point. See [podcast clip metrics](/blog/podcast-clip-metrics).
 `,
   faq: [
     {
-      question: 'Do I need to fake a video podcast setup?',
+      question: 'Do I need video of the podcast recording?',
       answer:
-        'No. Use an honest captioned excerpt or record a new explanation. Do not imply that illustrative footage is the original interview recording.',
+        'No. An audiogram, a still photo with captions, or the host re-explaining the point to camera all work without any original footage.',
     },
     {
-      question: 'Are audiograms useless?',
+      question: 'How long should a podcast clip be?',
       answer:
-        'No. They can communicate a strong audio excerpt simply. They are less helpful when understanding depends on a visual process the screen never shows.',
+        'As long as one complete answer, and under 3 minutes so the same file fits YouTube Shorts, TikTok and Reels. Many land between 30 and 90 seconds.',
+    },
+    {
+      question: 'Are audiograms still worth making?',
+      answer:
+        "Yes, for strong quotes. They're the quickest option. If a topic needs explaining, a host-to-camera clip usually holds attention better.",
+    },
+  ],
+  sources: [
+    {
+      label: 'Podnews: Edison Research, The Infinite Dial 2025',
+      url: 'https://podnews.net/press-release/edison-research-infinite-dial-2025',
+    },
+    {
+      label:
+        '3Play Media: Verizon Media and Publicis find viewers want captions (2019)',
+      url: 'https://www.3playmedia.com/blog/verizon-media-and-publicis-media-find-viewers-want-captions/',
     },
   ],
 };

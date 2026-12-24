@@ -8,54 +8,71 @@ export const creativeServiceInquiryCallToAction: Post0BlogPost = {
   keyword: 'freelance call to action',
   publishAt: '2027-04-30T14:00:00Z',
   answer:
-    'A useful inquiry call to action says who the service fits, what information to send, and where to send it. Match the request to the video so a potential client can take a sensible next step without guessing what you offer.',
-  shareLine: 'Tell the right client what to send next.',
+    'A good inquiry call to action says what you do, for whom, and the starting price, then asks for 3 to 5 things: name, project type, timeline, budget range and a link to their work. "Booking brand shoots for small cafes in May, from $600. Send your dates and a link to your menu." Test the whole path on your phone before you post, and count how many inquiries fit, not just how many arrive.',
+  shareLine: "Who it's for, a starting price, and 3 to 5 questions.",
   body: `
-## Make the service fit visible
+## Make the fit visible
 
-A generic "DM me" can attract requests you cannot assess or do not serve. A more useful closing line is: "If you need product photographs for a small online shop, the inquiry page asks for your product list, intended uses, and target date."
+People decide whether to get in touch in a few seconds. The call to action should say:
 
-Use your real service and process. Do not request sensitive information in a public comment thread or imply availability you have not checked.
+| Element | Example (a food photographer) |
+|---|---|
+| What you do | Brand photo shoots |
+| Who it's for | Small cafes and bakeries |
+| When | Booking for May |
+| Starting price | From $600 (example) |
+| What to send | Dates and a link to your menu |
 
 ## Adapt these examples
 
-| Service | Relevant next step | Example |
-|---|---|---|
-| Product photography | Send project requirements | Share the product type, image uses, and preferred timing through the inquiry form |
-| Design | Review scope before inquiring | Read the project guide, then send the page or brand problem you need help with |
-| Consulting | Describe the operational issue | Use the contact page to outline the repeated process and where it breaks |
-| Editing | Provide a permitted sample and brief | Send the footage type, intended output, and deadline through the listed channel |
+| Service | Call to action |
+|---|---|
+| Illustrator | "Taking 2 book cover projects for summer, from $900. Send the genre and your deadline." |
+| Video editor | "Editing weekly YouTube videos for coaches, from $150 a video. Send a sample and your posting schedule." |
+| Web designer | "Building one-page sites for local trades in 2 weeks, from $1,200. Send your current site, if you have one." |
 
-These examples are prompts, not commitments about turnaround, pricing, or free work. Match the wording to the service you actually provide.
+All prices are examples. Use your own.
 
 ## Ask for enough, not everything
 
-The first inquiry should help you assess fit. A long form demanding a complete project plan can discourage suitable people who need help defining the work. Ask for the essentials and explain what happens next.
+| Ask | Why |
+|---|---|
+| Name and email | To reply |
+| Project type | To check the fit |
+| Timeline | To check you're free |
+| Budget range (as options) | To avoid a call that can't work |
+| A link | To see their brand |
 
-If you offer a discovery call, state its purpose and any relevant conditions. Do not call it a free consultation if it is only a sales qualification conversation and the wording creates a different expectation.
+Five fields is plenty for a first message. Save the detailed brief for after a short reply.
 
-## Check the path yourself
+## Test the path yourself
 
-Open the profile link or contact page as a visitor. Confirm the destination, form, confirmation message, and reply route work. Make sure the video does not say "link below" on a platform where there is no such link.
+On your phone, logged out, tap through from the video: the link in bio, the page, the form, the confirmation. Check:
 
-Keep contact details and service availability maintained. An old video can continue bringing inquiries after you change your offer.
+- The link opens in under 3 seconds.
+- The form works on a phone keyboard.
+- You get the email, and it doesn't go to spam.
+- The auto-reply says when you'll respond: "within 2 working days".
 
 ## Measure fit and clarity
 
-Note whether inquiries contain the information needed to respond and whether they match your scope. If requests are repeatedly unsuitable, clarify the audience and project type in the video, not only in a later reply.
-
-Use the [freelancer plan](/blog/social-media-for-freelancers) to connect the invitation with evidence of your work. A clear request works best after the viewer understands what you do and why it might fit.
+Track inquiries for a month in a simple list: from which video, fit or not, and why not. If most misfits are on budget, show the starting price more clearly. If they're on timeline, say when you're booking. For the weekly posting side, see [social media for freelancers](/blog/social-media-for-freelancers).
 `,
   faq: [
     {
-      question: 'Should I ask viewers to comment their project details?',
+      question: 'Should I put prices in my call to action?',
       answer:
-        'Avoid requesting private or sensitive project information publicly. Direct suitable inquiries to an appropriate contact route.',
+        'A starting price filters out projects that can\'t work and saves both sides a call. "From $600" is enough.',
     },
     {
-      question: 'Is a direct sales invitation appropriate on every video?',
+      question: 'How many questions should an inquiry form have?',
       answer:
-        'Not necessarily. A teaching video may naturally invite practice or a resource visit, while a service explanation can invite a project inquiry.',
+        'Three to five: name, project type, timeline, budget range and a link. Ask for details after you reply.',
+    },
+    {
+      question: 'Where should the inquiry link go?',
+      answer:
+        'In your bio, and in the caption or a pinned comment when the video is about your service.',
     },
   ],
 };

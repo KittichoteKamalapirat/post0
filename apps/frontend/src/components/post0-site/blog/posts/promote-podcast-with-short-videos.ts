@@ -8,56 +8,68 @@ export const promotePodcastWithShortVideos: Post0BlogPost = {
   keyword: 'how to promote a podcast',
   publishAt: '2027-04-12T14:00:00Z',
   answer:
-    'Promote a podcast by showing the value of the conversation in a standalone clip, then explain what the full episode adds. Use different excerpts for different listener questions and make the episode easy to find without assuming every viewer already knows the show.',
-  shareLine: 'Let the conversation demonstrate its value.',
+    "Give each short video a different job instead of posting three teasers for the same episode: one complete answer from the episode, one host-to-camera summary, one guest-facing clip they can share, and one question for the audience. Link to a single episode page that works on any app. In Edison Research's Infinite Dial 2025, YouTube was the service weekly podcast listeners used most (33%), so put a link to the YouTube episode there too.",
+  shareLine: 'Four videos, four different jobs, one reliable link.',
   body: `
-## Offer an entry point, not just an announcement
+## Offer a way in, not just an announcement
 
-"Episode 42 is live" matters mainly to people who already follow the show. A new listener needs a reason to care about the subject. A complete answer, a practical story, or a carefully framed disagreement can provide that reason.
+"New episode out now!" tells people an episode exists. A clip that answers one question gives them a reason to listen. Each video should be worth watching even for someone who never clicks.
 
-Describe the audience and question plainly. A clip about preparing a first market stall is more specific than "a conversation about entrepreneurship."
+## Give each video a different job
 
-## Use four different promotion roles
+| Video | Job | Example (an episode about pricing) | When |
+|---|---|---|---|
+| 1. A complete answer | Shows what the show sounds like | The guest explains how they raised prices, 60 s | Release day |
+| 2. Host summary | Gives the 3 takeaways to camera | "Three things I learned about pricing," 45 s | Day 2 |
+| 3. Guest clip | Something the guest wants to share | Their best line, with their handle on screen | Day 3 |
+| 4. Audience question | Starts a conversation | "Have you ever raised prices? What happened?" 20 s | Day 5 |
 
-| Role | What to show | What the episode adds |
-|---|---|---|
-| Useful answer | One complete practical point | More examples and conditions |
-| Story | A beginning, decision, and consequence | The wider context of the experience |
-| Contrast | Two genuinely different approaches | The tradeoffs behind each |
-| Host follow-up | A response to a listener's question | A route into the original discussion |
-
-Do not force all four out of every episode. Use the moments the recording actually supports. The [selection guide](/blog/podcast-clips-for-social-media) helps distinguish a complete idea from a fragment.
+For choosing the clip in video 1, use [podcast clips for social media](/blog/podcast-clips-for-social-media).
 
 ## Make the destination reliable
 
-Use a clear episode page or another stable destination you control. Include the title, guest, topic, and listening options. Check that the profile link and any platform-supported link routes work for someone who is not signed in to your account.
+- Use one episode page with links to every app: Apple Podcasts, Spotify, YouTube.
+- Put the episode number and title in the caption, so people can search for it.
+- Check the link works on a phone, logged out.
+- If the clip is on YouTube Shorts, link the full episode as the related video.
 
-Tell viewers what they will find: "The full episode includes the packing checklist and the decision about which products to bring." That is more helpful than a generic demand to listen.
+## Keep the conversation going
 
-## Continue the conversation
+Reply to comments for the first 48 hours. Good questions become next week's audience-question video, or a topic for a future episode. Plan the rhythm with the [podcast content calendar](/blog/podcast-content-calendar).
 
-After release, read the relevant questions. Record a short host response when it clarifies the topic or corrects a misunderstanding. Avoid re-cutting the same teaser with different captions and calling it a new idea.
+## Read results carefully
 
-A question can also help you plan a future guest or episode. Keep the general issue in your backlog without collecting unnecessary personal information from commenters.
+Views on a clip don't tell you how many people listened. Compare:
 
-## Interpret results with care
+| Measure | Where to find it |
+|---|---|
+| Link clicks per clip | Your link tool or episode page |
+| New followers on the show | Apple and Spotify dashboards, the week after |
+| Downloads in the first 7 days | Your podcast host |
 
-Track episode-page visits, listener feedback, and podcast-host metrics where available. People may discover the show in one place and listen later elsewhere, so exact attribution is often incomplete.
-
-Compare several releases and note unusual conditions such as a guest sharing to a large audience. Do not promise that a particular clip formula converts a fixed percentage of viewers into listeners.
-
-Use the [podcast calendar](/blog/podcast-content-calendar) to make promotion manageable. The best schedule is one you can maintain while producing a show worth returning to.
+Compare episodes promoted the same way over a month, not one clip against another on a single day.
 `,
   faq: [
     {
-      question: 'Should a clip reveal the best part of the episode?',
+      question: 'How many short videos should I post per episode?',
       answer:
-        'It should provide real value. The full episode can add context, examples, and a broader conversation rather than holding back the answer promised by the clip.',
+        'Three or four, each with a different job, spread over about a week.',
     },
     {
-      question: 'How do I know a clip caused a listen?',
+      question: 'Should podcast clips link to Apple, Spotify or YouTube?',
       answer:
-        'Use available referral information and listener feedback, but acknowledge missing attribution. A change in downloads alone does not prove one clip caused it.',
+        'To one episode page that links all three. Many listeners use YouTube, so include it.',
+    },
+    {
+      question: 'How do I know if clips bring listeners?',
+      answer:
+        'Track link clicks and new follows in the week after, and compare over a month, not clip by clip.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Podnews: Edison Research, The Infinite Dial 2025',
+      url: 'https://podnews.net/press-release/edison-research-infinite-dial-2025',
     },
   ],
 };

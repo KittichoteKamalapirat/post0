@@ -8,58 +8,67 @@ export const creatorVideoReviewScorecard: Post0BlogPost = {
   keyword: 'social media content audit',
   publishAt: '2027-04-21T14:00:00Z',
   answer:
-    'Review a small set of comparable videos and record what each promised, how it delivered, and what relevant action followed. Use the pattern to choose one change for the next batch instead of judging your entire strategy from a single high-view post.',
-  shareLine: 'Find a pattern before changing the plan.',
+    "Review your last 10 videos of one type in a table with five scores: hook (did the first 3 seconds say what it's about), clarity, watch time compared with your average, the action it asked for, and how long it took to make. Pick one change for the next batch, and review again after 10 more. Compare videos of the same type and length only.",
+  shareLine: 'Ten videos, five scores, one change.',
   body: `
-## Choose a useful comparison set
+## Choose a fair comparison set
 
-Start with ten recent videos from one platform. If your formats differ widely, group demonstrations separately from commentary. A new account, a holiday campaign, and a paid promotion can have different conditions, so note those differences.
+Comparing a 15-second joke with a 90-second tutorial tells you nothing. Pick 10 recent videos that share:
 
-Do not compare raw view counts across platforms as though the definitions and distribution systems were identical. Keep the first review narrow enough that you can explain what happened in each clip.
+- the same content pillar, from your [content pillars](/blog/content-pillars-for-solo-creators),
+- a similar length (say 30 to 60 seconds),
+- the same app.
 
 ## Copy the scorecard
 
-| Field | What to write |
-|---|---|
-| Audience problem | The question the video answers |
-| Opening promise | What the first sentence or image leads viewers to expect |
-| Delivery | Whether the example actually answers that promise |
-| Audience action | Saves, substantive replies, resource visits, or another relevant outcome |
-| Effort | Approximate planning, filming, and editing time |
-| Next test | One change worth making |
-
-Use a short note rather than an artificial total score. A single number can hide the fact that a video was easy to produce but addressed the wrong audience.
+| Score | Question | How to score |
+|---|---|---|
+| Hook | Do the first 3 seconds say what the video is about? | 0 no, 1 partly, 2 yes |
+| Clarity | Would a new viewer follow it, muted? | 0, 1 or 2 |
+| Watch time | Average view duration compared with your median | Above or below |
+| Action | Clicks, saves or replies per 1,000 views | The number |
+| Effort | Minutes to film and edit | The number |
 
 ## Walk through one example
 
-Imagine a tabletop-lighting tutorial received modest views but several detailed questions about lamp position. Its opening showed the final frame, its explanation demonstrated the move, and it took little time to produce. That may justify a follow-up about distance, even if another clip received more general attention.
+| Video | Hook | Clarity | Watch time | Saves per 1,000 | Minutes |
+|---|---|---|---|---|---|
+| Desk light, 3 tips | 2 | 2 | Above | 14 | 45 |
+| Cable tidy | 1 | 2 | Below | 6 | 60 |
+| Monitor height | 2 | 1 | Above | 9 | 30 |
+| Chair setup | 0 | 2 | Below | 3 | 50 |
 
-Now imagine a trend video got many views but no relevant questions or resource visits. It may still have entertainment value, but it is weaker evidence for the teaching subject. The lesson is not that trends are bad; it is that views alone do not answer your business question.
+All numbers are examples. In this set, the two videos with a hook score of 0 or 1 had below-median watch time. That points to one change: say the topic in the first 3 seconds.
 
-These are hypothetical examples, not Post0 customer results.
+## Pick one change
 
-## Pick one change for the next batch
+Choose one thing to change for the next 10 videos. If you change the hook, the length and the music at once, you won't know which helped.
 
-If several videos delay the promised demonstration, move the result earlier. If the subject attracts beginners but the language assumes experts, simplify the explanation. If the work takes too long, repeat a useful format with a new problem rather than rebuilding the edit from scratch.
+## Repeat on a schedule you can keep
 
-Write the change as an action you can observe: "Show the finished setup before the explanation." Avoid a vague instruction such as "make content more engaging."
+| Posting rate | Review every |
+|---|---|
+| 2 to 3 a week | Month |
+| Daily | 2 weeks |
+| Once a week | 2 to 3 months |
 
-## Repeat on a manageable cadence
-
-Review after enough new work exists to show a pattern. For a three-video week, a monthly review may be practical. Keep older notes so you can see what you tried, but do not describe a small sample as statistical proof.
-
-Use the findings to update your [content pillars](/blog/content-pillars-for-solo-creators) and calendar. Leave successful elements alone long enough to learn whether the improvement repeats.
+Each review takes about 30 minutes. Keep the old tables, so you can see if a change held.
 `,
   faq: [
     {
-      question: 'What if my videos have very few views?',
+      question: 'How many videos do I need to review?',
       answer:
-        'Start by reviewing clarity, relevance, and whether the promised answer is delivered. Small numbers make performance conclusions uncertain, but you can still improve the work itself.',
+        'About 10 of the same type. Fewer and one lucky video skews the result.',
     },
     {
-      question: 'Should I delete low-performing videos?',
+      question: 'Which metric matters most?',
       answer:
-        'Low views alone are not a good reason. Correct or remove inaccurate, outdated, or inappropriate material; use other low-performing work as evidence for your next test.',
+        "It depends on the video's job. For teaching, saves and watch time. For sales, clicks. Views alone rarely tell you what to change.",
+    },
+    {
+      question: 'How often should I review my videos?',
+      answer:
+        'Monthly if you post 2 or 3 times a week. Change one thing at a time.',
     },
   ],
 };

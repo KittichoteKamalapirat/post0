@@ -1,0 +1,11 @@
+{
+  "handle": "@yourname",
+  "theme": "notes",
+  "slides": [
+    { "type": "hook", "title": "Your serve toss is probably *too low*", "note": "How to check it →" },
+    { "title": "What a *low toss* does", "body": "You rush the swing and hit the ball with a bent arm." },
+    { "title": "Check your *height*", "numbered": true, "items": ["Hold your racket straight up", "Toss next to it", "The ball should reach the top of the strings, or just above"] },
+    { "title": "*Too high* is a problem too", "body": "You wait for the ball to fall, and your rhythm stops." },
+    { "title": "Try this *today*", "items": ["10 tosses without a swing", "Let each ball drop", "Then serve 10 balls"], "note": "Save this for your next practice" }
+  ]
+}

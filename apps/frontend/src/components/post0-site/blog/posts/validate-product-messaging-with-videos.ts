@@ -9,54 +9,66 @@ export const validateProductMessagingWithVideos: Post0BlogPost = {
   keyword: 'product messaging testing',
   publishAt: '2027-04-28T14:00:00Z',
   answer:
-    'Use short videos to learn which product explanations people understand and which questions remain. Compare specific messages across similar content, collect qualitative feedback, and treat engagement as a clue rather than proof of demand or willingness to pay.',
-  shareLine: 'Test understanding before declaring validation.',
+    'Use short videos to test which way of describing your product people understand, not whether they\'ll buy. Write one question ("do people get that it posts to 3 apps at once?"), make 2 or 3 videos that show the same demo with a different opening line, and post them to the same audience a few days apart. Read the comments for what people think it does. Treat the result as a hint, not proof.',
+  shareLine: "Test what people understand, not what they'll buy.",
   body: `
-## Write a testable communication question
+## Write a question you can test
 
-"Will this go viral?" does not tell you much about product messaging. "Do solo tutors understand that this tool organizes their lesson materials?" is a clearer question.
+"Which message is best?" is too vague. Write the question as something comments and replies can answer:
 
-Choose one audience, one problem, and one product outcome. Write what you expect viewers to understand and the kind of response that would reveal confusion.
+| Vague | Testable |
+|---|---|
+| "Does our message work?" | "Do people understand it posts to 3 apps at once?" |
+| "Which hook is better?" | "Do people get that it's for solo creators, not agencies?" |
+| "Is it clear?" | "Can someone say what it does after one watch?" |
 
-## Compare distinct messages carefully
+## Compare clearly different messages
 
-| Message | Video approach | What to observe |
-|---|---|---|
-| Problem first | Show the repeated task and its friction | Do viewers recognize the situation? |
-| Outcome first | Show the completed result | Do they understand what changed? |
-| Demonstration first | Walk through one real task | Can they explain how the product helps? |
-| Fit first | State who the workflow is designed for | Are inquiries coming from suitable people? |
+Small wording changes won't show a difference. Make each opening line say something different:
 
-These are exploratory comparisons, not a controlled experiment by default. Topic, timing, audience distribution, and production quality can all affect the result.
+| Version | First 3 seconds |
+|---|---|
+| A: The task | "Post one video to TikTok, Reels and Shorts at once." |
+| B: The time | "Cut 15 minutes of uploading to 2." |
+| C: The person | "For creators who post the same clip to 3 apps." |
 
-## Keep the product behavior constant
+## Keep the demo the same
 
-Use the same supported workflow and similar production effort. If one video promises an unreleased feature while another shows current behavior, you are not simply testing wording.
+Change only the first line. Keep the demo, length, music, captions and posting time the same. If anything else changes, you won't know what made the difference.
 
-Avoid changing the target audience, offer, and call to action at the same time. You may still learn from the responses, but it will be harder to explain why they differed.
+## Read replies for understanding
 
-## Read replies for comprehension
+Views and likes tell you who stopped. Comments and DMs tell you what they understood. Sort them:
 
-Look for people describing the task accurately, asking relevant setup questions, or explaining why the workflow does not fit. A polite compliment is not the same as buying intent. A critical question may reveal a useful gap.
+| Comment | Understood? |
+|---|---|
+| "So I upload once and it goes everywhere?" | Yes |
+| "Does it edit the video for each app?" | Partly: thinks it edits |
+| "Is this an AI video maker?" | No |
 
-Do not infer willingness to pay from views alone. Interviews, actual product use, and real purchase decisions provide different evidence. Keep those sources separate in your notes.
+Count each kind per version. 15 to 20 comments per version is enough to see a pattern; fewer is a guess.
 
-## Turn the result into one revision
+## Make one change
 
-If viewers repeatedly misunderstand the starting state, make the prerequisite visible. If they expect a team feature you do not support, clarify the scope. If the message is clear but interest is weak, investigate the problem and audience rather than endlessly rewriting hooks.
+Pick the version people understood best, and change one place: the homepage headline, the App Store subtitle, or the first line of your demo. Check the [customer objection videos](/blog/customer-objection-video-ideas) to answer what people still got wrong.
 
-Use the [customer-objection guide](/blog/customer-objection-video-ideas) to create a follow-up that addresses a genuine concern. The goal is a more accurate explanation and a better-informed product decision, not a flattering engagement chart.
+Remember the limits. Different days bring different viewers, and the app decides who sees each video. A short-video test shows what's clear, not what sells.
 `,
   faq: [
     {
-      question: 'Does a popular product video validate the business?',
+      question: 'Can short videos validate a product idea?',
       answer:
-        'No. It shows attention under particular conditions. Demand, retention, and willingness to pay need their own evidence.',
+        "They can show what people understand and what they ask about. They can't prove people will pay.",
     },
     {
-      question: 'Can I learn anything with a small audience?',
+      question: 'How many versions should I test?',
       answer:
-        'Yes, especially about confusion and relevance. Describe the findings as qualitative and avoid treating a few responses as representative of an entire market.',
+        'Two or three clearly different opening lines, with everything else the same.',
+    },
+    {
+      question: 'How do I measure message clarity?',
+      answer:
+        'Sort comments and replies by whether the person understood what the product does, and count per version.',
     },
   ],
 };

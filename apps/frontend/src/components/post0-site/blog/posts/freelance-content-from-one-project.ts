@@ -8,57 +8,66 @@ export const freelanceContentFromOneProject: Post0BlogPost = {
   keyword: 'freelance content ideas',
   publishAt: '2027-04-16T14:00:00Z',
   answer:
-    'One project can support several useful videos when each answers a different buyer question. Map the work into preparation, process, a key decision, the deliverable, and a follow-up question, while respecting permission and avoiding repeated claims.',
-  shareLine: 'One project can answer several different questions.',
+    "One finished project can give you five different videos: the case study, one decision explained, one tool or technique, a question the client asked, and a general lesson you'd give any client. Check what the contract lets you show first. Space them 1 to 2 weeks apart, so the project doesn't fill your feed.",
+  shareLine: 'Five videos from one project, spaced out.',
   body: `
-## Start with what you are allowed to show
+## Start with what you're allowed to show
 
-Review permissions before planning a content series. You may be able to show the finished deliverable but not private drafts, client communications, location details, or business results.
+| Allowed to show? | What you can make |
+|---|---|
+| The finished work, with credit | All five videos |
+| Only after launch | Videos 3 to 5 now, 1 and 2 after launch |
+| Nothing client-specific | Videos 3 to 5, recreated with a made-up example |
 
-If the real project cannot be used, recreate a general principle with an original sample and label it clearly. Do not make a sample look like evidence of a client engagement.
+Check the contract, then ask the client in writing. Note any date they give.
 
-## Build five distinct ideas
+## Build five different ideas
 
-| Video | Question answered | Example for a product photographer |
+| Video | What it is | Example (a logo for a bakery) |
 |---|---|---|
-| Preparation | What should the client provide? | A sample product list and intended uses |
-| Process | What happens during the work? | How the shot list organizes coverage |
-| Decision | Why was this approach chosen? | Managing reflections on packaging |
-| Deliverable | What does the client receive? | A permitted set of final views |
-| FAQ | What commonly needs clarification? | Why a new product angle may need another shot |
+| 1. Case study | Problem, choice, delivery, result | The full story in 60 seconds |
+| 2. One decision | Why you chose A over B | "Why we dropped the wheat icon" |
+| 3. A technique | How you do one step | Testing a logo at favicon size |
+| 4. A client question | Something they asked during the project | "Why do I need a one-colour version?" |
+| 5. A general lesson | What you'd tell any client | "Three logo files every small business needs" |
 
-Each should make sense on its own. Avoid dividing one basic answer into five fragments merely to increase output.
+For video 1, use the [portfolio case study video](/blog/portfolio-case-study-video). For video 4, the [service FAQ videos](/blog/service-business-faq-videos) format works well.
 
-## Record the general explanation separately
+## Film the general lesson separately
 
-Capture a short note during the project, then film the explanation later in a clean setup. This reduces disruption and makes it easier to avoid confidential material.
-
-Use the actual project evidence only where it is necessary and permitted. A talking-head explanation plus a sample diagram can be enough to teach a preparation question.
+Videos 3 to 5 don't need the client's work. Recreate the technique with a made-up example. That way they stay usable even if the client asks you to take the case study down.
 
 ## Keep claims consistent
 
-All videos should describe your role, scope, and deliverables the same way. If the project involved collaborators, credit them appropriately. If an outcome is unknown, do not gradually turn it into a success statistic across the series.
+If the case study says "delivered in 3 weeks", the decision video shouldn't say "a month-long project". Write the project facts once (timeline, scope, result) and use them in every video.
 
-Use the [case study guide](/blog/portfolio-case-study-video) for the main project story and the [FAQ guide](/blog/service-business-faq-videos) for practical buying questions.
+## Space the series
 
-## Space the series around relevance
+| Week | Video |
+|---|---|
+| 1 | Case study |
+| 2 | Technique |
+| 4 | Client question |
+| 5 | One decision |
+| 7 | General lesson |
 
-You do not have to publish every piece in one week. Place them where they support your service explanation and audience questions. Mix the project series with other useful subjects so your feed does not become the same reveal in different packaging.
-
-Record publication links and any facts that may expire. When your service changes, review process and scope videos as well as the portfolio page.
-
-Measure whether the series improves the context of inquiries. A potential client who understands preparation and deliverables may be a more useful signal than a generic compliment on the finished work.
+Mixing in other topics between them keeps your feed from looking like one project.
 `,
   faq: [
     {
-      question: 'Is five videos a required quota?',
+      question: 'Can I post client work as a freelancer?',
       answer:
-        'No. It is a map of possible questions. Use only the ideas the project supports and that you can explain well.',
+        'Only if your contract allows it or the client agrees in writing. Ask early, and note any date they give.',
     },
     {
-      question: 'Should I film every stage of a client project?',
+      question: 'How many videos can I make from one project?',
       answer:
-        'No. Capture only what is appropriate, permitted, and non-disruptive. Original explanations recorded later can cover many process topics.',
+        'Five is realistic: a case study, a decision, a technique, a client question and a general lesson.',
+    },
+    {
+      question: 'What if the client says no?',
+      answer:
+        "Recreate the technique and the general lesson with a made-up example. You don't need their work for those.",
     },
   ],
 };

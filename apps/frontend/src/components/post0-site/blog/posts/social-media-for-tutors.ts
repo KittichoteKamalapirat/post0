@@ -8,55 +8,66 @@ export const socialMediaForTutors: Post0BlogPost = {
   keyword: 'social media for tutors',
   publishAt: '2027-03-05T14:00:00Z',
   answer:
-    'A tutor can demonstrate teaching quality with original example questions, clear explanations, and a simple account of how lessons work. Use fictional learner situations and your own materials so the content does not depend on filming students or sharing their progress records.',
-  shareLine: 'Show the explanation, protect the learner.',
+    'Pick one learner (say, a Year 10 student stuck on simultaneous equations) and make videos that solve one problem the way you would in a session, out loud. Three formats cover most weeks: a worked problem, a common mistake fixed, and a parent-facing "how sessions work". Never show a real student, their work or their name. Put your subjects, levels, price and availability in one place.',
+  shareLine: 'Show the reasoning, not the student.',
   body: `
 ## Choose the learner before the topic
 
-A lesson aimed at a parent choosing support is different from a lesson aimed at a student practicing a skill. Pick one audience for each video. Explain the subject and level so someone can quickly judge whether it applies.
-
-Avoid promising a particular exam score or grade. Show the kind of practice and feedback you provide, and be honest about prerequisites, effort, and the limits of a short explanation.
+"Maths tips" is too broad. Pick one learner you want more of: "Year 10 students who freeze on word problems", or "adults learning Spanish for a move abroad". Each video answers something that learner gets stuck on.
 
 ## Use three repeatable formats
 
-| Format | Example | Production requirement |
-|---|---|---|
-| Worked example | Solve an original fraction comparison | Paper or a clear digital board |
-| Error diagnosis | Explain a fictional mistaken answer | Incorrect and corrected versions |
-| Lesson preview | Show the structure of a tutoring session | A sample plan with no student data |
+| Format | What's on screen | Length | Who it's for |
+|---|---|---|---|
+| Worked problem | One problem solved on paper or a whiteboard, step by step | 45 to 90 s | Students |
+| Common mistake | A wrong answer, why it's tempting, and the fix | 30 to 45 s | Students |
+| How sessions work | Your setup, a typical hour, what you'll send home | 30 to 45 s | Parents and adult learners |
 
-Create your own questions or use materials you have permission to reproduce. Access to a textbook or exam paper does not necessarily mean you can publish its pages in marketing videos.
+Two worked problems and one parent video a week is a sustainable plan.
 
-## Demonstrate the reasoning
+## Show the reasoning out loud
 
-For a worked example, start with the question visible. Explain why you choose the first step. Pause on the part that usually causes confusion and then show how to check the result.
+The value of a tutor is the thinking, not the answer. Narrate the decision at each step: "I'm subtracting the equations because both have 2y, so y disappears." Keep each step on screen long enough to pause and copy.
 
-A fictional mistake can be a strong teaching device. Label it as a sample answer rather than implying a student made it. Keep the tone respectful: the point is to explain the reasoning, not to embarrass learners.
+Keep videos short and split by idea. In Guo, Kim and Rubin's study of 6.9 million edX video sessions, median engagement topped out at about 6 minutes, whatever the video's length. For a full script layout, see the [educational video script template](/blog/educational-video-script-template).
 
-Use the [educational script template](/blog/educational-video-script-template) to structure the explanation around one skill. If you cannot make the working readable on a phone, simplify the example or use a different layout.
+## Protect students at every stage
 
-## Protect privacy at every stage
+| Stage | Check |
+|---|---|
+| Choosing a problem | Write your own, or change the numbers from a student's homework |
+| Filming | Only your hands and your paper. No student voice, face or screen |
+| Editing | No names, school names or exam boards tied to a person |
+| Comments | Don't confirm who your students are, even when asked |
 
-Do not record a real lesson as a shortcut to creating content. Student names, voices, chat messages, school details, grades, and background conversations can all reveal information. Children require particular care and appropriate permission and safeguarding practices.
-
-Review the exported file frame by frame when it includes a screen recording. Notifications and browser tabs can expose information even if the teaching page itself is clean.
+If you tutor minors, follow your local safeguarding rules, and get written consent from a parent before any student appears, even anonymously.
 
 ## Make the service details easy to find
 
-A profile or landing page should explain subjects, levels, format, location if relevant, and how to inquire. A video can point to that information without interrupting every explanation with a sales pitch.
-
-Measure relevant questions and suitable inquiries alongside views. If most responses come from a different level than you teach, make the level clearer in your opening and caption. A smaller, appropriate audience is more useful than a large audience you cannot serve.
+Put these on one page linked from your bio: subjects and levels, online or in person, price per session, available times, and how to book a first session. Add a link in video captions when the video fits the service.
 `,
   faq: [
     {
-      question: 'Do tutor videos need to feature students?',
+      question: "Can I use a real student's homework in a video?",
       answer:
-        'No. Original worked examples, fictional error analysis, and sample lesson plans can demonstrate your approach without student footage.',
+        "Not as is. Write your own problem, or change the numbers and wording so it can't be traced to a student.",
     },
     {
-      question: 'Can I reuse an exam question in a video?',
+      question: 'How long should a tutoring video be?',
       answer:
-        'Check the rights and usage terms first. Creating an original question that teaches the same skill is often simpler.',
+        '45 to 90 seconds for one worked problem. A longer lesson should be split into short parts, one idea each.',
+    },
+    {
+      question: 'Should I show my face?',
+      answer:
+        'It helps parents trust you, especially in the "how sessions work" video. Worked problems can be hands and paper only.',
+    },
+  ],
+  sources: [
+    {
+      label:
+        'Guo, Kim and Rubin: How video production affects student engagement (2014)',
+      url: 'https://up.csail.mit.edu/other-pubs/las2014-pguo-engagement.pdf',
     },
   ],
 };

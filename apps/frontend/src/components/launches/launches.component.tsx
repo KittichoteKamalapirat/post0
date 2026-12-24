@@ -349,7 +349,7 @@ export const LaunchesComponent = () => {
       <ChannelsAfterPayment integrations={integrations} />
       <HubspotInstalled />
       <CalendarWeekProvider integrations={sortedIntegrations}>
-        <CalendarNav>
+        <CalendarNav update={() => update(true)}>
           <RefreshChannels rows={sortedIntegrations} />
           <GroupedChannels key={user?.orgId} rows={sortedIntegrations} renderRows={(id,values)=>(
             <MenuGroupComponent key={JSON.stringify([user?.id,user?.orgId,id])} channelOrder={channelOrder} group={{id,values}} />

@@ -9,62 +9,71 @@ export const turnClientQuestionsIntoContent: Post0BlogPost = {
   keyword: 'client questions content ideas',
   publishAt: '2027-02-08T14:00:00Z',
   answer:
-    "Collect recurring questions, remove identifying details, and turn each one into a general lesson with an original example. Use the question to identify the teaching need, not as permission to publish a client's story or private conversation.",
-  shareLine: 'Use the question. Protect the person.',
+    "Collect the questions clients ask, strip out anything that identifies them, and answer the general version in a short video. Run each one through a three-part filter: is it common, is it safe to answer publicly, and can you answer it in under 2 minutes? Use a made-up example instead of the client's own situation. One question a week gives you 52 videos a year.",
+  shareLine: 'Answer the question, not the client.',
   body: `
-## Capture the underlying question
+## Capture the question underneath
 
-After a call, write the general issue in your own words. A private conversation about one named employee's performance might become "How do I give specific feedback?" The content opportunity is the recurring problem, not the distinctive details that make the story recognizable.
+A client asks: "Should my son drop chemistry before his exams in May?" That's private and specific. The general question underneath is: "How do you decide whether to drop a subject close to exams?" That one you can answer publicly.
 
-Keep the original private notes in the appropriate client system. Your content backlog should not contain copied emails, account numbers, health information, confidential screenshots, or details that identify someone indirectly.
+Keep a note on your phone. After each session, call or email, write down one question in general form. It takes about 30 seconds.
 
-## Apply a privacy and scope filter
+## The filter: three checks
 
-Before developing an idea, ask:
+| Check | Keep if | Drop or rewrite if |
+|---|---|---|
+| Common | At least 2 or 3 clients have asked something like it | Only one person would ever ask it |
+| Safe | No name, school, company, date or detail could identify them | A client could recognize their own situation |
+| Short | You can answer it fully in under 2 minutes | The honest answer is "it depends on 10 things" |
 
-- Can I explain this without revealing who asked?
-- Is the question general enough to answer without personal context?
-- Am I qualified to explain it in public?
-- Would a fictional example teach the point just as well?
+Anything a client told you in confidence stays out, even when it's generalized. If in doubt, ask them, or leave it.
 
-If the answer depends on a particular person's circumstances, explain the factors to consider rather than pretending to give a universal answer. Some questions belong in a private professional conversation, not a short video.
+## Turn one question into a lesson
 
-## Turn one question into a complete lesson
+Fill in this row for each question you keep:
 
-Suppose a tutoring student asks why their revision feels unproductive. A public video could show a fictional study plan with too many topics and no practice questions. Explain one change, show the revised plan, and give viewers a small action to try.
-
-Do not say "a student asked me yesterday" if that context could identify the person. You can simply introduce the general problem. Do not invent an endorsement or claim that the example led to a particular grade.
-
-| Backlog field | Example |
+| Field | Example (a tutor) |
 |---|---|
 | General question | How do I make revision more focused? |
-| Audience | Students beginning a topic review |
-| Teaching point | Choose one topic and one way to check understanding |
-| Original example | A fictional evening study plan |
-| Boundary | This does not replace individual learning support |
+| Audience | Students starting to review a topic |
+| Teaching point | Pick one topic and one way to test yourself on it |
+| Made-up example | "Maya" has 45 minutes on Tuesday: 30 on equations, 15 on 5 practice questions |
+| Limit | This doesn't replace support for a learning difficulty |
 
-## Write and review the answer
+Label the made-up example on screen ("example student") so nobody thinks it's a real client.
 
-Use an [educational script](/blog/educational-video-script-template): problem, example, explanation, practice, recap. Check whether your answer truly addresses the question or drifts into promoting your service.
+## Write it and check it
 
-Keep any sensitive case study out of the draft until you have the necessary permission and review. Changing a name is not a complete privacy process.
+1. Write the answer in the [educational video script template](/blog/educational-video-script-template): problem, example, explanation, practice, recap.
+2. Read it once as the original client would. If they'd think "that's me", change more details.
+3. Record it with a week's other questions in one sitting.
 
-## Build a repeatable collection habit
+## Make collecting a habit
 
-Set aside a short review at the end of the week. Group repeated questions, select one useful lesson, and discard notes that are too personal to generalize. Over time, this produces a backlog grounded in real demand without publishing anyone's private information.
+| When | What |
+|---|---|
+| After each client conversation | Write 1 general question in your note |
+| Friday | Run the week's questions through the filter, and keep 1 to 3 |
+| Monthly | Look at which videos brought new inquiries, and collect more like them |
 
-Use the questions you receive after publication to refine the lesson. If viewers repeatedly misunderstand the same sentence, improve that explanation before making more videos on adjacent topics.
+At 1 question a week that's 52 videos a year, all on topics real clients care about.
 `,
   faq: [
     {
-      question: 'Can I quote a client question directly?',
+      question:
+        "Do I need a client's permission to answer their question publicly?",
       answer:
-        'Only when you have appropriate permission and the quote is suitable to publish. In many cases, a general question written in your own words is enough.',
+        'Not if you answer only the general version with no identifying detail. If the question itself would identify them, ask first or leave it out.',
     },
     {
-      question: 'Does removing a name make a story anonymous?',
+      question: 'What if I only get a few questions a week?',
       answer:
-        'Not necessarily. Occupation, location, timing, screenshots, and unusual circumstances can still identify someone.',
+        'One good question a week is enough for one video. Add questions from comments, your intake form, and what you wondered about when you started.',
+    },
+    {
+      question: 'Should I use real client stories?',
+      answer:
+        'Only with written permission and the details changed. A clearly labelled made-up example teaches the same point with no risk.',
     },
   ],
 };

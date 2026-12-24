@@ -150,6 +150,7 @@ module.exports = {
         newMessages: 'newMessages 1s ease-in-out 4s forwards',
         marqueeUp: 'marquee-up 100s linear infinite',
         marqueeDown: 'marquee-down 100s linear infinite',
+        marqueeLeft: 'marquee-left 28s linear infinite',
         sheetUp: 'sheetUp 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
       },
       boxShadow: {

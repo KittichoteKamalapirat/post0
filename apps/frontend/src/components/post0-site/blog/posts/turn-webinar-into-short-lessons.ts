@@ -8,55 +8,68 @@ export const turnWebinarIntoShortLessons: Post0BlogPost = {
   keyword: 'repurpose webinar content',
   publishAt: '2027-05-10T14:00:00Z',
   answer:
-    'Choose webinar moments that answer one question without relying on the rest of the session. Rebuild the opening, preserve necessary qualifications, and add readable visuals so each excerpt works as a standalone lesson rather than a random fragment.',
-  shareLine: 'Clip the lesson, not just the timestamp.',
+    'List the webinar\'s teaching points from the transcript, score each on whether it stands alone, and cut the best 4 to 6 into 45 to 90 second lessons. Re-record a new 3-second opening for each instead of using "so, as I was saying". Crop slides so the text is readable on a phone, and post them a few days apart with different jobs: a tip, a mistake, a demo and a question.',
+  shareLine: 'Pick the points that stand alone, then rebuild the opening.',
   body: `
 ## Start with the teaching points
 
-Read the transcript or review the recording and mark moments where you answer a specific question, demonstrate a process, compare options, or explain a mistake. Ignore the length at first. A neat time window is not useful if the idea is incomplete.
+Open the transcript and list each point the webinar teaches, with timestamps. A 60-minute webinar often has 8 to 12. Ignore the intro, housekeeping and the pitch.
 
-For each candidate, write the question it answers in one sentence. If you need an entire paragraph of background before the excerpt makes sense, consider recording a fresh version instead.
+## Use a selection sheet
 
-## Use a selection worksheet
+| Point | Timestamp | Stands alone? | Visual? | Length | Pick |
+|---|---|---|---|---|---|
+| "Why most budgets fail in month 2" | 08:40 | Yes | Slide with one chart | 70 s | Yes |
+| "Set up the sheet" | 15:20 | Needs the earlier slide | Screen share | 4 min | Re-record shorter |
+| "The 3 categories everyone forgets" | 27:05 | Yes | List slide | 55 s | Yes |
+| Q&A: "What about irregular income?" | 49:30 | Yes | Talking head | 80 s | Yes |
+| Recap | 55:00 | Repeats earlier points | Slide | 2 min | No |
 
-| Field | What to record |
-|---|---|
-| Viewer question | The problem answered by the excerpt |
-| Start and end | Where the complete explanation occurs |
-| Missing context | Terms, prerequisites, or qualifications to restore |
-| Visual requirement | Slide, demonstration, or caption needed |
-| Rights and privacy | Guest permission, attendee details, third-party material |
-
-A moment can be interesting but unsuitable to publish. An attendee's personal question, a licensed slide, or a confidential case study may need permission or replacement.
+All points and times are examples. Pick 4 to 6 that stand alone and run under 90 seconds.
 
 ## Rebuild the opening
 
-Webinars often begin an answer with "as I said earlier" or "look at this." Replace those dependencies with a short introduction you record afterward, or an accurate on-screen question. Do not edit the speaker into a stronger claim than they actually made.
+Webinar clips usually start mid-thought. Record a new first line for each, to camera or as a voiceover:
 
-If the source says a method works only under certain conditions, preserve those conditions. Cutting a qualification to make a punchier clip can change the lesson.
+| Original start | New 3-second opening |
+|---|---|
+| "So, as I said, the next thing is..." | "Most budgets fail in month 2. Here's why." |
+| "Great question, Sam, thanks." | "If your income changes every month, try this." |
 
-## Make the visual readable
+## Make the visuals readable
 
-A slide designed for a desktop webinar may become unreadable in vertical video. Show the relevant section, rebuild a simple diagram you have the rights to use, or record a new close-up demonstration. Keep technical labels large and avoid covering the speaker's key gestures.
+Slides made for a laptop screen are too small on a phone.
 
-Review with the sound off and then with the image hidden. Those checks reveal whether captions are useful and whether the spoken explanation depends on an invisible detail.
+- Crop to the part of the slide that matters, and zoom in.
+- Put the key line as large text, at least about 60 px tall in a 1080-wide frame.
+- Reframe the speaker to vertical, or use the slide full-screen with captions.
+- Remove attendee names and faces from any gallery view.
 
-## Publish a sequence with distinct jobs
+## Post a sequence with different jobs
 
-You might produce one misconception lesson, one worked example, and one decision aid from a session. Those are separate videos with separate promises, not three teasers making the same vague invitation.
+| Day | Lesson | Job |
+|---|---|---|
+| 1 | Why budgets fail | Tip |
+| 3 | The 3 forgotten categories | List |
+| 6 | Irregular income | Answer to a real question |
+| 9 | Sheet setup, re-recorded in 75 s | Demo |
 
-Point to the full webinar when it genuinely adds depth, and state what viewers will find there. Follow the [creator publishing workflow](/blog/creator-publishing-workflow) to check each finished file and destination. Keep the full recording and the edited exports together so you can trace the excerpt back to its context.
+End each with one next step: the full replay, or the next webinar. Use a [publishing workflow](/blog/creator-publishing-workflow) to schedule all four in one sitting.
 `,
   faq: [
     {
-      question: 'Should every webinar become short clips?',
+      question: 'How many short lessons can I get from one webinar?',
       answer:
-        'No. Some sessions rely heavily on interaction, confidential examples, or long explanations. Record a fresh short lesson when extracting the original would damage clarity.',
+        'Usually 4 to 6 that stand on their own, from a 60-minute webinar.',
     },
     {
-      question: "Can I clip an attendee's question?",
+      question: "Can I use attendees' questions?",
+      answer: "Yes, but rephrase them and don't show names, faces or the chat.",
+    },
+    {
+      question: 'Do I need to re-record anything?',
       answer:
-        'Only when publishing it is appropriate and you have the necessary permission. Rewriting the general question and recording your own answer may be a better option.',
+        'Usually a new opening line for each clip, and any demo that ran longer than 90 seconds.',
     },
   ],
 };

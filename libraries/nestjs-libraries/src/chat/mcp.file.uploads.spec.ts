@@ -1,3 +1,4 @@
+import { Readable } from 'stream';
 import { McpFileUploadService } from './mcp.file.uploads';
 import { runWithContext } from './async.storage';
 
@@ -28,6 +29,10 @@ const callContext = (
 
 const asOrg = <T>(id: string, fn: () => Promise<T>) =>
   runWithContext({ requestId: 't', auth: { id } }, fn);
+
+// a sealed value starts with a random character, which can already be an x
+const changed = (sealed: string) =>
+  `${sealed[0] === 'x' ? 'y' : 'x'}${sealed.slice(1)}`;
 
 describe('McpFileUploadService', () => {
   // a real 1x1 PNG, so the type check sees PNG bytes
@@ -60,6 +65,7 @@ describe('McpFileUploadService', () => {
 
   beforeAll(() => {
     process.env.JWT_SECRET = 'mcp-files-test-secret';
+    process.env.NEXT_PUBLIC_BACKEND_URL = 'https://post0.example/api';
   });
   afterEach(() => {
     global.fetch = realFetch;
@@ -74,14 +80,55 @@ describe('McpFileUploadService', () => {
     expect(result.resultType).toBe('input_required');
     expect(typeof result.requestState).toBe('string');
     expect(result.requestState).not.toContain('org1');
-    expect(result._meta[FILES].uploads).toEqual([
-      {
-        fileId: 'file-1',
-        url: 'https://storage.example.com/put?sig=1',
-        headers: { 'Content-Type': 'image/png' },
-        credentials: 'omit',
-      },
-    ]);
+    const [target] = result._meta[FILES].uploads;
+    expect(target).toMatchObject({
+      fileId: 'file-1',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      credentials: 'omit',
+    });
+    // our own host, never the storage provider's shared one
+    expect(target.url).toMatch(
+      /^https:\/\/post0\.example\/api\/mcp-files\/upload\/[\w-]+$/
+    );
+    expect(target.url).not.toContain('storage.example.com');
+  });
+
+  it('streams a file sent to the upload link into the presigned storage url', async () => {
+    const { _meta } = await firstCall();
+    const token = _meta[FILES].uploads[0].url.split('/').pop();
+    const put = jest.fn(async () => new Response(null, { status: 200 }));
+    global.fetch = put as any;
+
+    await service.relayUpload(token, png.length, Readable.from([png]));
+
+    expect(put).toHaveBeenCalledWith(
+      'https://storage.example.com/put?sig=1',
+      expect.objectContaining({
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'image/png',
+          'Content-Length': String(png.length),
+        },
+      })
+    );
+  });
+
+  it('refuses an upload link that was changed or a body of another size', async () => {
+    const { _meta } = await firstCall();
+    const token = _meta[FILES].uploads[0].url.split('/').pop();
+    global.fetch = jest.fn() as any;
+
+    await expect(
+      service.relayUpload(
+        changed(token),
+        png.length,
+        Readable.from([png])
+      )
+    ).rejects.toMatchObject({ status: 401 });
+    await expect(
+      service.relayUpload(token, png.length + 1, Readable.from([png]))
+    ).rejects.toMatchObject({ status: 400 });
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('returns the download links on the second call once the bytes arrived', async () => {
@@ -148,7 +195,7 @@ describe('McpFileUploadService', () => {
       asOrg('org1', () =>
         service.handle(
           params,
-          callContext({ upload: {} }, `x${requestState.slice(1)}`)
+          callContext({ upload: {} }, changed(requestState))
         )
       )
     ).rejects.toMatchObject({ code: -32602 });

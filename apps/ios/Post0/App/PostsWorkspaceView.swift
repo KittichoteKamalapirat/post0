@@ -64,6 +64,7 @@ struct PostsWorkspaceView: View {
     @State private var selectedDay = Date.now
     @State private var showingDay = false
     @State private var draftToDelete: LocalDraft?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let createButtonSpace: CGFloat = 76
 
@@ -124,7 +125,9 @@ struct PostsWorkspaceView: View {
         .onChange(of: drafts) {
             if let draftToDelete, !drafts.contains(draftToDelete) { self.draftToDelete = nil }
         }
-        .sheet(isPresented: $showsSaveLink) { SaveLinkSheet(library: model.inspiration) }
+        .sheet(isPresented: $showsSaveLink) {
+            SaveLinkSheet(library: model.inspiration).presentationBackground(Post0Design.canvas)
+        }
         .alert(draftToDelete?.syncStatus == .synced ? "Delete draft?" : "Discard unsynced changes?", isPresented: Binding(
             get: { draftToDelete != nil },
             set: { if !$0 { draftToDelete = nil } }
@@ -177,7 +180,6 @@ struct PostsWorkspaceView: View {
             .buttonStyle(.plain)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.horizontal, 12)
             .overlay(alignment: .bottom) { Divider() }
             .overlay(alignment: .trailing) {
@@ -192,7 +194,7 @@ struct PostsWorkspaceView: View {
                     Button { showGroups = true } label: {
                         Image(systemName: model.channelFilter == nil
                               ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                            .frame(width: 44, height: 44)
+                            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
                     }
                     .padding(.trailing, 12)
                     .accessibilityLabel("Filter channels")
@@ -200,6 +202,7 @@ struct PostsWorkspaceView: View {
                     .accessibilityIdentifier("filterChannels")
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .sheet(isPresented: $showGroups) { ChannelGroupSheet(model: model) }
             if canFilter, let selected = model.channelFilter {
                 HStack(spacing: 0) {
@@ -211,12 +214,12 @@ struct PostsWorkspaceView: View {
                 }
                 .font(.subheadline.weight(.medium))
                 .background(Post0Design.quietFill, in: Capsule())
-                .padding(.horizontal, 16).padding(.top, 6)
+                .padding(.horizontal, Post0Design.pagePadding).padding(.top, 6)
             }
             if showsCalendar {
                 CalendarAgenda(channelIDs: model.channelFilter?.ids, selection: $selectedDay, showingDay: $showingDay, state: state,
                                sharesPlatform: model.accounts.count != Set(model.accounts.map(\.provider)).count,
-                               loadMonth: loadMonth, onRefresh: onRefresh, onManage: onManage)
+                               bottomInset: createButtonSpace, loadMonth: loadMonth, onRefresh: onRefresh, onManage: onManage)
             } else if tab == .inspiration {
                 InspirationView(library: model.inspiration, channels: inspirationChannels, bottomInset: createButtonSpace)
             } else if tab == .analytics {
@@ -237,12 +240,12 @@ struct PostsWorkspaceView: View {
                                 } else {
                                     PublicationCards(rows: rows, onManage: onManage)
                                 }
-                                VStack(spacing: 2) {
+                                VStack(alignment: .leading, spacing: 2) {
                                     let style = Date.FormatStyle(date: .abbreviated, time: .omitted,
                                                                  calendar: PostsMonth.displayCalendar(from: .current))
                                     Text("\(snapshot.window.start.formatted(style)) – \(snapshot.window.end.formatted(style))")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Post0Design.muted)
                                     Button("Browse other dates in Calendar") {
                                         selectedDay = snapshot.window.start
                                         tab = .calendar
@@ -251,16 +254,16 @@ struct PostsWorkspaceView: View {
                                     .frame(minHeight: 44)
                                     .accessibilityIdentifier("browseMorePosts")
                                 }
-                                .frame(maxWidth: .infinity)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
                     .padding(.horizontal, Post0Design.pagePadding)
                     .padding(.vertical, 16)
-                    .padding(.bottom, createButtonSpace)
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
                 }
+                .contentMargins(.bottom, createButtonSpace, for: .scrollContent)
                 .accessibilityIdentifier("publicationHistory")
                 .refreshable { await onRefresh() }
             }
@@ -279,18 +282,14 @@ struct PostsWorkspaceView: View {
 
     private var createButton: some View {
         let saving = tab == .inspiration
-        let enabled = saving || canCompose
         return Button(action: saving ? { showsSaveLink = true } : onCompose) {
             Image(systemName: "plus")
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(Post0Design.actionText)
                 .frame(width: 56, height: 56)
-                .background(Post0Design.actionFill, in: Circle())
-                .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
         }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.45)
+        .buttonStyle(CreateButtonStyle())
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .disabled(!saving && !canCompose)
         .accessibilityLabel(saving ? "Save a link" : "Create a post")
         .accessibilityIdentifier(saving ? "saveLinkButton" : "newPostButton")
         .padding(.horizontal, Post0Design.pagePadding)
@@ -339,7 +338,7 @@ struct PostsWorkspaceView: View {
             .padding(.horizontal, Post0Design.pagePadding)
         }
         .scrollIndicators(.hidden)
-        .padding(.horizontal, -20)
+        .padding(.horizontal, -Post0Design.pagePadding)
     }
 
     private var emptyList: some View {
@@ -359,16 +358,15 @@ struct PostsWorkspaceView: View {
     @ViewBuilder
     private var draftList: some View {
         if let draftRefreshError {
-            HStack(spacing: 12) {
-                Image(systemName: "icloud.slash").font(.title3)
-                Text(draftRefreshError)
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    Image(systemName: "icloud.slash").font(.title3)
+                    Text(draftRefreshError)
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Button("Retry") { Task { await onRefresh() } }
-                    .buttonStyle(.plain)
-                    .underline()
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minWidth: 44, minHeight: 44)
+                    .buttonStyle(Post0SecondaryButtonStyle())
                     .accessibilityIdentifier("draftSyncRetry")
             }
             .padding(12)
@@ -377,21 +375,23 @@ struct PostsWorkspaceView: View {
         if drafts.isEmpty && draftRefreshError == nil {
             PostsPlaceholder(title: "No drafts yet", detail: "Save a post to finish it later on your phone or the web.")
         } else {
+            let large = typeSize.isAccessibilitySize
+            let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 14))
             LazyVStack(spacing: 12) {
                 ForEach(drafts) { draft in
                     HStack(spacing: 0) {
                         Button { onOpenDraft(draft) } label: {
-                            HStack(spacing: 14) {
+                            layout {
                                 PostThumbnail(url: draft.previewURL, hasVideo: draft.hasVideo,
                                               count: draft.photoCount, fallback: nil)
                                     .id(draft.updatedAt)
                                 VStack(alignment: .leading, spacing: 7) {
                                     Text(verbatim: draft.text.isEmpty ? "Untitled post" : draft.text)
                                         .font(.headline)
-                                        .lineLimit(2)
+                                        .lineLimit(large ? nil : 2)
                                     Text(draft.updatedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
                                         .font(.footnote)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Post0Design.muted)
                                     Label(draft.statusLabel, systemImage: syncIcon(draft.syncStatus))
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(syncColor(draft.syncStatus))
@@ -447,7 +447,7 @@ struct PostsWorkspaceView: View {
         switch status {
         case .synced: PublicationStatus.published.tint
         case .conflict, .failed: PublicationStatus.failed.tint
-        default: .secondary
+        default: Post0Design.muted
         }
     }
 }
@@ -461,7 +461,7 @@ struct PostsPlaceholder: View {
         VStack(spacing: 10) {
             SeagullMascot(pose: pose, size: 132)
             Text(title).font(.title2.bold()).tracking(-0.6)
-            Text(detail).font(.body).foregroundStyle(.secondary)
+            Text(detail).font(.body).foregroundStyle(Post0Design.muted)
                 .frame(maxWidth: 290)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -479,12 +479,8 @@ struct TryAgainButton: View {
     var body: some View {
         Button(action: action) {
             Label("Try again", systemImage: "arrow.clockwise")
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, Post0Design.pagePadding)
-                .frame(minHeight: 44)
-                .overlay(Capsule().strokeBorder(Post0Design.ink))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Post0SecondaryButtonStyle())
         .accessibilityIdentifier(identifier)
     }
 }
@@ -501,14 +497,15 @@ private struct PublicationContent<Content: View>: View {
             VStack(spacing: 12) {
                 ForEach(0..<4, id: \.self) { _ in
                     HStack(spacing: 14) {
-                        RoundedRectangle(cornerRadius: 15).frame(width: 96, height: 104)
+                        RoundedRectangle(cornerRadius: Post0Design.fieldRadius, style: .continuous)
+                            .frame(width: 96, height: 104)
                         VStack(alignment: .leading, spacing: 14) {
                             Capsule().frame(width: 122, height: 12)
                             Capsule().frame(height: 16)
                             Capsule().frame(height: 12).frame(maxWidth: 154)
                         }
                     }
-                    .foregroundStyle(.black.opacity(0.065))
+                    .foregroundStyle(Post0Design.quietFill)
                     .padding(12)
                     .postCard()
                 }
@@ -534,7 +531,7 @@ private struct PublicationContent<Content: View>: View {
             } else {
                 Label(message, systemImage: "exclamationmark.circle")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Post0Design.muted)
             }
             TryAgainButton(identifier: "publicationHistoryRetry") { Task { await refresh() } }
         }
@@ -548,20 +545,23 @@ private struct PublicationCards: View {
     let rows: [PublicationRow]
     let onManage: (PublicationRow) -> Void
     @State private var inspecting: PublicationRow?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 14))
         LazyVStack(spacing: 12) {
             ForEach(rows) { row in
                 Button {
                     if row.canManageSchedule { onManage(row) } else { inspecting = row }
                 } label: {
-                    HStack(spacing: 14) {
+                    layout {
                         PostThumbnail(row: row)
                         VStack(alignment: .leading, spacing: 8) {
                             ChannelLine(channel: row.channel)
                             Text(verbatim: row.preview)
                                 .font(.headline)
-                                .lineLimit(2)
+                                .lineLimit(large ? nil : 2)
                                 .multilineTextAlignment(.leading)
                             ViewThatFits(in: .horizontal) {
                                 HStack(spacing: 8) { metadata(row) }
@@ -569,7 +569,7 @@ private struct PublicationCards: View {
                             }
                             .font(.caption)
                             if row.isRecurring {
-                                Text("Projected recurring post").font(.caption).foregroundStyle(.secondary)
+                                Text("Projected recurring post").font(.caption).foregroundStyle(Post0Design.muted)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -587,7 +587,7 @@ private struct PublicationCards: View {
                         Link(destination: url) {
                             Image(systemName: "arrow.up.right")
                                 .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Post0Design.muted)
                                 .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
                                 .contentShape(Rectangle())
                         }
@@ -608,26 +608,27 @@ private struct PublicationCards: View {
     private func metadata(_ row: PublicationRow) -> some View {
         PostStatusLabel(status: row.status)
         Text(row.publishTime, format: .dateTime.month(.abbreviated).day().hour().minute())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Post0Design.muted)
     }
 }
 
 struct ChannelLine: View {
     let channel: PublicationChannel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 6) {
             if let asset = channel.platform.asset {
-                ChannelIcon(asset: asset, size: 20)
+                ChannelIcon(asset: asset, size: Post0Design.youtubeMinHeight)
                     .accessibilityLabel(channel.platform.title)
             } else {
                 Text(channel.platform.title)
             }
             Text(verbatim: channel.name)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .font(.subheadline.weight(.medium))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Post0Design.muted)
     }
 }
 
@@ -647,9 +648,12 @@ private struct PostStatusLabel: View {
 struct PostDetails: View {
     let row: PublicationRow
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var copied = false
 
     var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let statusLayout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -658,33 +662,30 @@ struct PostDetails: View {
                     }
                     ChannelLine(channel: row.channel)
                     Text(verbatim: row.preview).font(.title3.weight(.semibold)).textSelection(.enabled)
-                    HStack {
+                    statusLayout {
                         PostStatusLabel(status: row.status)
-                        Spacer()
+                        if !large { Spacer() }
                         Text(row.publishTime, format: .dateTime.day().month(.abbreviated).year().hour().minute())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Post0Design.muted)
                     }
                     .font(.subheadline)
                     if let url = row.postURL {
                         Link(destination: url) {
                             Label("Open on \(row.channel.platform.title)", systemImage: "arrow.up.right")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
-                                .foregroundStyle(Post0Design.actionText)
-                                .background(Post0Design.actionFill, in: Capsule())
                         }
+                        .buttonStyle(Post0PrimaryButtonStyle())
                         .accessibilityIdentifier("openPublishedDetail")
                     } else if row.status == .published {
                         Text("No direct link available for this post.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(Post0Design.muted)
                     }
                     if let guidance {
                         Divider()
-                        Text(guidance).foregroundStyle(.secondary)
+                        Text(guidance).foregroundStyle(Post0Design.muted)
                         if case .pending = row.status,
                            let url = try? AppConfiguration.bundled().session.frontendBaseURL.appendingPathComponent("launches") {
                             Link("Open web calendar", destination: url)
-                                .font(.headline).frame(minHeight: 44)
+                                .buttonStyle(Post0SecondaryButtonStyle())
                         }
                     }
                     Button {
@@ -693,26 +694,25 @@ struct PostDetails: View {
                     } label: {
                         Label(copied ? "Copied preview" : "Copy caption preview",
                               systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .overlay(Capsule().strokeBorder(Post0Design.border))
                     }
-                    .tint(Post0Design.ink)
+                    .buttonStyle(Post0SecondaryButtonStyle())
                     .accessibilityIdentifier("copyPostPreview")
                 }
                 .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity)
-                .padding(22)
+                .padding(Post0Design.pagePadding)
             }
             .background(Post0Design.canvas)
             .navigationTitle("Post details")
             .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }.tint(Post0Design.ink)
                 }
             }
         }
+        .presentationBackground(Post0Design.canvas)
     }
 
     private var guidance: String? {
@@ -774,26 +774,37 @@ struct PostThumbnail: View {
     }
 
     private static func fixtureImage(for id: String) -> String? {
-        let names = ["CreatorLifestyle", "CreatorFood", "CreatorGaming", "CreatorBeauty", "CreatorFitness", "CreatorTravel"]
+        let names = ["DishKimchiSoup", "DishCurryPot", "DishTomYumShrimp", "DishChristmasSoup", "DishSakuraSoup", "DishMushroomMeatball"]
         guard let index = Int(id.dropFirst("fixture-grid-".count)), index >= 0 else { return nil }
         return names[index % names.count]
     }
 
-    var body: some View {
-        Post0Design.border.opacity(0.35)
-            .frame(width: expanded || tile ? nil : compact ? 16 : 96, height: expanded ? 300 : tile ? 32 : compact ? 16 : 104)
-            .frame(maxWidth: tile ? .infinity : nil)
-            .overlay {
-                if let preview {
-                    Image(uiImage: preview).resizable().aspectRatio(contentMode: expanded ? .fit : .fill)
-                } else if let fallback, url == nil {
-                    Image(fallback).resizable().aspectRatio(contentMode: expanded ? .fit : .fill)
-                } else {
-                    Image(systemName: hasVideo ? "film" : count > 0 ? "photo" : "text.alignleft")
-                        .font(compact ? .caption2 : .title2).foregroundStyle(.secondary)
+    private var image: UIImage? { preview ?? (url == nil ? fallback.flatMap { UIImage(named: $0) } : nil) }
+
+    @ViewBuilder
+    private var media: some View {
+        if expanded, let image {
+            Image(uiImage: image).resizable().scaledToFit()
+                .frame(maxWidth: 300 * image.size.width / image.size.height)
+        } else {
+            Post0Design.border.opacity(0.35)
+                .frame(width: expanded || tile ? nil : compact ? 16 : 96, height: expanded ? 300 : tile ? nil : compact ? 16 : 104)
+                .frame(maxWidth: tile ? .infinity : nil)
+                .overlay {
+                    if let image {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    } else {
+                        Image(systemName: hasVideo ? "film" : count > 0 ? "photo" : "text.alignleft")
+                            .font(compact ? .caption2 : .title2).foregroundStyle(Post0Design.muted)
+                    }
                 }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: compact ? 3 : tile ? 6 : 15, style: .continuous))
+        }
+    }
+
+    var body: some View {
+        media
+            .clipShape(RoundedRectangle(cornerRadius: compact ? 3 : tile ? 6 : expanded ? Post0Design.heroRadius : Post0Design.fieldRadius,
+                                        style: .continuous))
             .overlay(alignment: .bottomLeading) {
                 if !compact && !tile && (hasVideo || count > 1) {
                     HStack(spacing: 4) {
@@ -805,9 +816,11 @@ struct PostThumbnail: View {
                     .padding(.horizontal, 7)
                     .frame(height: 22)
                     .background(.black.opacity(0.65), in: Capsule())
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .padding(7)
                 }
             }
+            .frame(maxWidth: expanded ? .infinity : nil)
             .accessibilityHidden(true)
             .task(id: url) {
                 preview = nil
@@ -856,12 +869,11 @@ private extension PublicationPlatform {
     var dotColor: Color {
         switch self {
         case .supported(.instagram): Post0Design.instagram
-        case .supported(.pinterest): .red
         case .supported(.tiktok): Post0Design.tiktok
-        case .supported(.youtube): Post0Design.youtube
-        case .supported(.facebook), .supported(.linkedin): .blue
+        case .supported(.youtube), .supported(.pinterest): Post0Design.youtube
+        case .supported(.facebook), .supported(.linkedin): Post0Design.scheduled
         case .supported(.threads), .supported(.x): Post0Design.ink
-        case .other: Color.gray
+        case .other: Post0Design.muted
         }
     }
 
@@ -890,7 +902,7 @@ private extension PublicationStatus {
         case .processing: Post0Design.attention
         case .published: Post0Design.success
         case .failed: Post0Design.failure
-        case .unknown: .secondary
+        case .unknown: Post0Design.muted
         }
     }
 }
@@ -900,16 +912,30 @@ extension View {
         font(.subheadline.weight(.semibold))
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
-            .foregroundStyle(selected ? .white : Post0Design.ink)
-            .background(selected ? Post0Design.ink : .white, in: Capsule())
+            .foregroundStyle(selected ? Post0Design.actionText : Post0Design.ink)
+            .background(selected ? Post0Design.actionFill : Post0Design.card, in: Capsule())
             .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.border))
             .frame(minHeight: 44)
     }
 
     func postCard() -> some View {
-        background(.white, in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Post0Design.border.opacity(0.48)))
+        let shape = RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous)
+        return background(Post0Design.card, in: shape)
+            .overlay(shape.strokeBorder(Post0Design.border.opacity(0.48)))
             .shadow(color: .black.opacity(0.025), radius: 4, y: 2)
+    }
+}
+
+private struct CreateButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? Post0Design.actionText : Post0Design.disabledText)
+            .background(isEnabled ? Post0Design.actionFill : Post0Design.disabledFill, in: Circle())
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Circle())
     }
 }
 
@@ -920,11 +946,13 @@ private struct CalendarAgenda: View {
     let state: PublicationHistoryState
     /// Two accounts on one platform look the same without their photos, so photos start on.
     let sharesPlatform: Bool
+    let bottomInset: CGFloat
     let loadMonth: (PublicationWindow) async throws -> PublicationSnapshot
     let onRefresh: () async -> Void
     let onManage: (PublicationRow) -> Void
 
     @Environment(\.calendar) private var deviceCalendar
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var calendar: Calendar { PostsMonth.displayCalendar(from: deviceCalendar) }
     @State private var showsMonths = true
     @State private var todayTap = 0
@@ -950,16 +978,6 @@ private struct CalendarAgenda: View {
         let agenda = month.agenda((source.snapshot?.rows ?? []).filter { channelIDs?.contains($0.channel.id.rawValue) ?? true }, includingAdjacentDays: true)
         VStack(spacing: 0) {
             if showingDay {
-                Button {
-                    showingDay = false
-                } label: {
-                    Label(month.title(), systemImage: "chevron.backward")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, Post0Design.pagePadding)
-                .accessibilityIdentifier("calendarBackToMonth")
                 ScrollView {
                     VStack(spacing: 16) {
                         Text(selection, format: .dateTime.weekday(.wide).month(.wide).day())
@@ -973,40 +991,44 @@ private struct CalendarAgenda: View {
                                 PublicationCards(rows: posts, onManage: onManage)
                             } else {
                                 Label("No posts on this day", systemImage: "calendar")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Post0Design.muted)
                                     .frame(maxWidth: .infinity, minHeight: 110)
                                     .postCard()
                                     .accessibilityIdentifier("calendarDayEmpty")
                             }
                         }
                     }
-                    .padding(20)
+                    .padding(Post0Design.pagePadding)
                 }
+                .contentMargins(.bottom, bottomInset, for: .scrollContent)
+                .safeAreaInset(edge: .top, spacing: 0) { dayBar(month).post0PinnedBar(.top) }
             } else {
-                header(month).padding(.horizontal, 10)
+                header(month).padding(.leading, Post0Design.pagePadding).padding(.trailing, 12)
                 if showsMonths { monthStrip(month) }
                 if case .failed = source {
                     Button("Couldn’t load posts. Try again") {
                         Task { if covered { await onRefresh() } else { retryID += 1 } }
                     }
-                    .frame(minHeight: 44)
+                    .buttonStyle(Post0SecondaryButtonStyle())
+                    .padding(.horizontal, Post0Design.pagePadding)
                     .accessibilityIdentifier("publicationHistoryRetry")
                 } else if source.snapshot == nil {
                     ProgressView("Loading posts").accessibilityIdentifier("publicationHistoryLoading")
                 } else if (source.snapshot?.omittedInvalidRowCount ?? 0) > 0 {
-                    Text("Some posts couldn’t be displayed").font(.footnote)
+                    Text("Some posts couldn’t be displayed").font(.footnote).foregroundStyle(Post0Design.muted)
                 }
                 HStack(spacing: 0) {
                     ForEach(0..<7, id: \.self) { index in
                         Text(month.weekdays[index])
                             .font(.caption.bold())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Post0Design.muted)
                             .frame(maxWidth: .infinity, minHeight: 30)
                             .accessibilityHidden(true)
                     }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 GeometryReader { proxy in
-                    let height = max(78, floor((proxy.size.height - 1) / CGFloat(PostsMonth.visibleWeeks)) - 1)
+                    let height = max(56, floor((proxy.size.height - 1) / CGFloat(PostsMonth.visibleWeeks)) - 1)
                     ScrollView {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 1), count: 7), spacing: 1) {
                             ForEach(month.visibleDays, id: \.self) { date in
@@ -1020,6 +1042,8 @@ private struct CalendarAgenda: View {
                     }
                     .accessibilityIdentifier("publicationHistory")
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .padding(.bottom, bottomInset)
             }
         }
         .refreshable {
@@ -1040,50 +1064,78 @@ private struct CalendarAgenda: View {
         }
     }
 
-    private func header(_ month: PostsMonth) -> some View {
+    private func dayBar(_ month: PostsMonth) -> some View {
         HStack(spacing: 0) {
+            Button { showingDay = false } label: {
+                Image(systemName: "chevron.backward")
+                    .font(.body.weight(.semibold))
+                    .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back")
+            .accessibilityIdentifier("calendarBackToMonth")
+            Text(month.title()).font(.headline)
+            Spacer()
+        }
+        .padding(.horizontal, Post0Design.pagePadding)
+    }
+
+    private func header(_ month: PostsMonth) -> some View {
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             Button { showsMonths.toggle() } label: {
                 HStack(spacing: 6) {
-                    Text(month.title()).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(month.title()).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     Image(systemName: showsMonths ? "chevron.up" : "chevron.down")
                         .font(.caption.bold()).accessibilityHidden(true)
                 }
-                .padding(.leading, 6)
                 .frame(minHeight: 44)
             }
             .accessibilityHint(showsMonths ? "Hide month picker" : "Show month picker")
             .accessibilityIdentifier("calendarMonth")
-            Spacer()
-            Menu {
-                Toggle("Profile photo", isOn: Binding(get: { showsPhoto }, set: { photoChoice = $0 ? "on" : "off" }))
-                Toggle("Media", isOn: $showsMedia)
-                Toggle("Group cross-posts", isOn: $groupsCrossPosts)
-            } label: {
-                Image(systemName: "slider.horizontal.3").frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
-            }
-            .accessibilityLabel("View options")
-            .accessibilityIdentifier("calendarViewOptions")
-            Button("Today") {
-                selection = .now
-                todayTap += 1
-            }
+            if !large { Spacer() }
+            HStack(spacing: 0) {
+                Menu {
+                    Toggle("Profile photo", isOn: Binding(get: { showsPhoto }, set: { photoChoice = $0 ? "on" : "off" }))
+                    Toggle("Media", isOn: $showsMedia)
+                    Toggle("Group cross-posts", isOn: $groupsCrossPosts)
+                } label: {
+                    headerIcon("slider.horizontal.3")
+                }
+                .accessibilityLabel("View options")
+                .accessibilityIdentifier("calendarViewOptions")
+                Button("Today") {
+                    selection = .now
+                    todayTap += 1
+                }
                 .font(.subheadline.weight(.semibold))
+                .fixedSize()
                 .frame(minWidth: 52, minHeight: 44)
                 .accessibilityIdentifier("calendarTodayButton")
-            Button {
-                selection = calendar.date(byAdding: .month, value: -1, to: month.interval.start) ?? selection
-            } label: {
-                Image(systemName: "chevron.backward").frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+                if large { Spacer() }
+                Button {
+                    selection = calendar.date(byAdding: .month, value: -1, to: month.interval.start) ?? selection
+                } label: {
+                    headerIcon("chevron.backward")
+                }
+                .accessibilityLabel("Previous month")
+                .accessibilityIdentifier("previousMonthButton")
+                Button { selection = month.interval.end } label: {
+                    headerIcon("chevron.forward")
+                }
+                .accessibilityLabel("Next month")
+                .accessibilityIdentifier("nextMonthButton")
             }
-            .accessibilityLabel("Previous month")
-            .accessibilityIdentifier("previousMonthButton")
-            Button { selection = month.interval.end } label: {
-                Image(systemName: "chevron.forward").frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
-            }
-            .accessibilityLabel("Next month")
-            .accessibilityIdentifier("nextMonthButton")
         }
         .buttonStyle(.plain)
+    }
+
+    private func headerIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
     }
 
     private func monthStrip(_ month: PostsMonth) -> some View {
@@ -1095,7 +1147,11 @@ private struct CalendarAgenda: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 8) {
                     ForEach((year - 5)...(year + 5), id: \.self) { y in
-                        Text(String(y)).font(.subheadline.bold()).foregroundStyle(Post0Design.muted)
+                        Text(String(y))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Post0Design.muted)
+                            .padding(.leading, 8)
+                            .accessibilityAddTraits(.isHeader)
                         ForEach(1...12, id: \.self) { m in
                             if let date = calendar.date(from: DateComponents(year: y, month: m, day: 1)) {
                                 let selected = date == start
@@ -1105,8 +1161,8 @@ private struct CalendarAgenda: View {
                                         .foregroundStyle(selected ? Post0Design.actionText : Post0Design.ink)
                                         .padding(.horizontal, 14)
                                         .frame(minWidth: 56, minHeight: 32)
-                                        .background(selected ? Post0Design.actionFill : .clear, in: Capsule())
-                                        .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.ink.opacity(0.32)))
+                                        .background(selected ? Post0Design.actionFill : Post0Design.card, in: Capsule())
+                                        .overlay(Capsule().strokeBorder(selected ? .clear : Post0Design.border))
                                         .frame(minHeight: 44).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
@@ -1118,10 +1174,20 @@ private struct CalendarAgenda: View {
                         }
                     }
                 }
-                .padding(.horizontal, 12)
             }
+            .contentMargins(.horizontal, Post0Design.pagePadding, for: .scrollContent)
             .scrollIndicators(.hidden)
             .frame(height: 44)
+            .mask {
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: Post0Design.scrollFade)
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: Post0Design.scrollFade)
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .onAppear { proxy.scrollTo(start, anchor: .center) }
             .onChange(of: start) { _, date in proxy.scrollTo(date, anchor: .center) }
             .onChange(of: todayTap) { proxy.scrollTo(start, anchor: .center) }
@@ -1139,24 +1205,26 @@ private struct CalendarAgenda: View {
             selection = date
             showingDay = true
         } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 1) {
                 Text("\(number)")
                     .font(.subheadline.weight(today ? .bold : .medium))
-                    .foregroundStyle(today ? .white : inMonth ? Post0Design.ink : Post0Design.muted)
-                    .frame(width: 25, height: 25)
-                    .background(today ? Post0Design.ink : Color.clear, in: Circle())
+                    .foregroundStyle(today ? Post0Design.actionText : inMonth ? Post0Design.ink : Post0Design.muted)
+                    .frame(minWidth: 25, minHeight: 25)
+                    .background(today ? Post0Design.actionFill : Color.clear, in: Circle())
                 ForEach(items.prefix(visible), id: \.first?.id) { item in
                     CalendarItem(posts: item, photo: showsPhoto, media: showsMedia)
                 }
                 if items.count > visible {
                     Text("+\(items.count - visible)")
                         .font(.caption2.bold())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Post0Design.muted)
                 }
             }
             .padding(.horizontal, 3)
-            .padding(.top, 3)
-            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .top)
+            .padding(.top, 2)
+            .opacity(inMonth ? 1 : 0.55)
+            .frame(maxWidth: .infinity, alignment: .top)
+            .frame(height: height, alignment: .top)
             .background(inMonth ? Post0Design.card : Post0Design.canvas)
             .contentShape(Rectangle())
         }
@@ -1169,8 +1237,9 @@ private struct CalendarAgenda: View {
 }
 
 /// One item in the month grid: a post, or a post saved for several channels at once. The media leads,
-/// with small platform logos and the account's face on it; a post without media shows the face with
-/// its logos on the corner. A count marks how many channels it goes to.
+/// with the account's face on it; a post without media shows the face, or a dot per platform when faces
+/// are off. Platform marks are left to the agenda, which is large enough for them. A count marks how
+/// many channels it goes to.
 private struct CalendarItem: View {
     let posts: [PublicationRow]
     let photo: Bool
@@ -1179,50 +1248,44 @@ private struct CalendarItem: View {
     var body: some View {
         let lead = posts[0]
         let thumbnail = PostThumbnail(row: lead, tile: true)
-        let platforms = PostsMonth.platforms(in: posts)
         Group {
             if media && (thumbnail.url != nil || thumbnail.fallback != nil || thumbnail.count > 0) {
                 thumbnail
-                    .overlay(alignment: .bottomLeading) { logos(platforms).padding(2) }
                     .overlay(alignment: .bottomTrailing) {
-                        if photo { face(lead.channel, size: 14).overlay(Circle().stroke(.white, lineWidth: 1)).padding(2) }
+                        if photo { face(lead.channel, size: 14).overlay(Circle().stroke(Post0Design.card, lineWidth: 1)).padding(2) }
                     }
             } else {
                 Group {
                     if photo {
                         face(lead.channel, size: 22)
-                            .overlay(alignment: .bottomTrailing) { logos(platforms).offset(x: 5, y: 3) }
                     } else {
-                        logos(platforms, size: 18)
+                        platformDots
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(lead.channel.platform.dotColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }
+        .frame(maxHeight: 32)
         .overlay(alignment: .topTrailing) {
             if posts.count > 1 {
                 Text("\(posts.count)")
-                    .font(.system(size: 9, weight: .bold).monospacedDigit())
-                    .foregroundStyle(.white)
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .foregroundStyle(Post0Design.actionText)
                     .padding(.horizontal, 3)
                     .frame(minWidth: 14, minHeight: 14)
-                    .background(Post0Design.ink, in: Capsule())
-                    .overlay(Capsule().stroke(.white, lineWidth: 1))
+                    .background(Post0Design.actionFill, in: Capsule())
+                    .overlay(Capsule().stroke(Post0Design.card, lineWidth: 1))
                     .offset(x: 3, y: -3)
             }
         }
         .accessibilityHidden(true)
     }
 
-    private func logos(_ platforms: [PublicationPlatform], size: CGFloat = 13) -> some View {
-        HStack(spacing: -4) {
-            ForEach(Array(platforms.prefix(2).enumerated()), id: \.offset) { _, platform in
-                if let asset = platform.asset {
-                    ChannelIcon(asset: asset, size: size)
-                        .padding(1)
-                        .background(.white, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
-                }
+    private var platformDots: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(PostsMonth.platforms(in: posts).prefix(3).enumerated()), id: \.offset) { _, platform in
+                Circle().fill(platform.dotColor).frame(width: 6, height: 6)
             }
         }
     }
@@ -1246,6 +1309,7 @@ private struct CalendarItem: View {
 private struct ChannelGroupSheet: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: ChannelGroup?
     @State private var base: ChannelGroupsSnapshot?
     @State private var expanded = Set<String>()
@@ -1350,7 +1414,7 @@ private struct ChannelGroupSheet: View {
                                 HStack {
                                     if let first = members.first { photo(first) }
                                     VStack(alignment: .leading) {
-                                        Text(group.name).font(.headline).lineLimit(1)
+                                        Text(group.name).font(.headline).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                                         HStack {
                                             ForEach(members.prefix(3)) { member in
                                                 ChannelIcon(asset: member.provider.badgeAssetName, size: 29)
@@ -1433,14 +1497,17 @@ private struct ChannelGroupSheet: View {
     var body: some View {
         NavigationStack {
             actionsList
+            .scrollContentBackground(.hidden)
+            .background(Post0Design.canvas)
             .tint(Post0Design.ink)
             .navigationTitle("Channels").navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button("Create group") { edit(ChannelGroup(id: UUID().uuidString, name: "", ids: [])) }
                         .disabled(model.groupSnapshot == nil)
                 }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .task {
                 await model.refreshGroups()
@@ -1460,6 +1527,7 @@ private struct ChannelGroupSheet: View {
                 if let base { ChannelGroupEditor(model: model, base: base, group: group) }
             }
         }
+        .presentationBackground(Post0Design.canvas)
     }
 
     private var expansionKey: String { "expandedChannelGroups." + (model.onboardingOwnerScope ?? "") }
@@ -1471,29 +1539,35 @@ private struct ChannelGroupSheet: View {
             if let image = phase.image { image.resizable().scaledToFill() }
             else { Text(String(account.displayName.prefix(1))).font(.headline) }
         }.frame(width: 40, height: 40).background(Post0Design.quietFill).clipShape(Circle())
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func row(_ account: ConnectedAccount, source: String? = nil) -> some View {
         let index = model.accounts.firstIndex(where: { $0.id == account.id }) ?? -1
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return HStack(spacing: 4) {
             Button {
                 model.channelFilter = ChannelGroup(id: "account:" + account.id.rawValue, name: account.displayName, ids: [account.id.rawValue])
                 dismiss()
             } label: {
-                HStack {
+                layout {
                     photo(account)
                     VStack(alignment: .leading) {
-                        Text(account.displayName).font(.headline).lineLimit(1)
+                        Text(account.displayName).font(.headline).lineLimit(large ? nil : 1)
                         if let handle = account.handle, !handle.isEmpty {
-                            Text(handle.hasPrefix("@") ? handle : "@" + handle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            Text(handle.hasPrefix("@") ? handle : "@" + handle).font(.subheadline).foregroundStyle(.secondary)
+                                .lineLimit(large ? nil : 1)
                         }
                         if account.availability != .ready { Text("Needs attention").font(.caption) }
                     }
-                    Spacer()
+                    if !large { Spacer() }
                     if refreshing == account.id { ProgressView() }
                     ChannelIcon(asset: account.provider.badgeAssetName, size: 29)
                         .accessibilityLabel(account.provider.displayName)
-                }.contentShape(Rectangle())
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .accessibilityIdentifier("filterChannel." + account.id.rawValue)
             .draggable("\(dragScope)|\(model.groupSnapshot?.revision ?? -1)|\(source ?? "")|\(index)")
@@ -1573,7 +1647,10 @@ private struct ChannelGroupEditor: View {
                         }
                 }
             }.disabled(saving)
+            .scrollContentBackground(.hidden)
+            .background(Post0Design.canvas)
             .navigationTitle(existing ? "Edit group" : "Create group").navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
@@ -1585,7 +1662,9 @@ private struct ChannelGroupEditor: View {
             .alert("Could not save group", isPresented: $failed) {
                 Button("OK") { if model.groupSnapshot != base { dismiss() } }
             } message: { Text("Check the latest groups and try again.") }
-        }.tint(Post0Design.ink)
+        }
+        .tint(Post0Design.ink)
+        .presentationBackground(Post0Design.canvas)
     }
 
     private func save(delete: Bool) {

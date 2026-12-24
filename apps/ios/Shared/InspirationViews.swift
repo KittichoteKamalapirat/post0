@@ -33,7 +33,11 @@ struct InspirationCover: View {
             Post0Design.quietFill
             VStack(spacing: 8) {
                 if let provider { ChannelIcon(asset: provider.badgeAssetName, size: showsLabel ? 34 : 24) }
-                if showsLabel { Text("No preview").font(.caption).foregroundStyle(.secondary) }
+                if showsLabel {
+                    Text(provider?.displayName ?? "No preview")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Post0Design.muted)
+                }
             }
         }
     }
@@ -45,16 +49,21 @@ struct InspirationSummaryRow: View {
     let provider: Provider?
     let title: String
     let subtitle: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            InspirationCover(cover: cover, provider: provider, radius: 10, showsLabel: false).frame(width: 60)
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            InspirationCover(cover: cover, provider: provider, radius: Post0Design.fieldRadius, showsLabel: false)
+                .frame(width: 60)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(subtitle).font(.caption).foregroundStyle(Post0Design.muted).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let provider { ChannelIcon(asset: provider.badgeAssetName, size: 30) }
+            if cover != nil, let provider { ChannelIcon(asset: provider.badgeAssetName, size: 30) }
         }
         .accessibilityElement(children: .combine)
     }

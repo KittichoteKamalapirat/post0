@@ -36,6 +36,7 @@ struct MediaPreview: View {
                             .background(.black.opacity(0.62), in: Capsule())
                             .padding(12)
                             .allowsHitTesting(false)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     }
                 }
                 .onChange(of: media.fileURLs) { page = 0 }
@@ -44,7 +45,7 @@ struct MediaPreview: View {
                     .id(media.fileURL)
             }
         }
-        .background(Color(uiColor: .secondarySystemFill))
+        .background(Post0Design.quietFill)
         .clipShape(RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
         .aspectRatio(aspectRatio, contentMode: .fit)
         .containerRelativeFrame(.vertical) { height, _ in
@@ -63,7 +64,7 @@ struct LocalPhotoPreview: View {
     @State private var failed = false
 
     var body: some View {
-        Color(uiColor: .secondarySystemFill)
+        Post0Design.quietFill
             .overlay {
                 if let image {
                     if thumbnail {
@@ -154,6 +155,7 @@ private struct LocalVideoPreview: View {
                         .background(.black.opacity(0.62), in: Capsule())
                         .padding(12)
                         .allowsHitTesting(false)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
             }
         }
@@ -215,12 +217,15 @@ struct CoverEditor: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if failed { Text("Can’t load this frame. Try another position.").font(.footnote) }
+                if failed {
+                    Text("Can’t load this frame. Try another position.")
+                        .font(.footnote).foregroundStyle(Post0Design.failure)
+                }
                 Text("\(time / 1000, specifier: "%.2f") s").monospacedDigit()
                 VStack(spacing: 6) {
                     HStack(spacing: 1) {
                         ForEach(0..<9, id: \.self) { index in
-                            Color(uiColor: .secondarySystemFill)
+                            Post0Design.quietFill
                                 .overlay {
                                     if let thumbnail = thumbnails[index] {
                                         Image(uiImage: thumbnail).resizable().scaledToFill()
@@ -229,10 +234,10 @@ struct CoverEditor: View {
                         }
                     }
                     .frame(height: 56)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: Post0Design.fieldRadius, style: .continuous))
                     .overlay {
                         GeometryReader { geometry in
-                            RoundedRectangle(cornerRadius: 6).strokeBorder(.white, lineWidth: 3)
+                            RoundedRectangle(cornerRadius: Post0Design.fieldRadius / 2, style: .continuous).strokeBorder(.white, lineWidth: 3)
                                 .shadow(radius: 2).frame(width: 20)
                                 .offset(x: (geometry.size.width - 20) * time / end)
                             Color.clear.contentShape(Rectangle())
@@ -247,14 +252,15 @@ struct CoverEditor: View {
                         .accessibilityValue("\(time / 1000, specifier: "%.2f") seconds")
                 }
                 Text("Applies to TikTok Direct Post and Instagram Reels. Drafts with a custom cover stay on this iPhone.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Post0Design.muted)
                 if initial != nil {
                     Button("Remove custom cover") { apply(nil); dismiss() }
                 }
             }
-            .padding(20)
+            .padding(Post0Design.pagePadding)
             .navigationTitle("Edit cover")
             .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -281,5 +287,6 @@ struct CoverEditor: View {
             }
         }
         .tint(Post0Design.ink)
+        .presentationBackground(Post0Design.canvas)
     }
 }

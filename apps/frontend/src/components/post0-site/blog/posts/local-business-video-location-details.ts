@@ -8,56 +8,71 @@ export const localBusinessVideoLocationDetails: Post0BlogPost = {
   keyword: 'local business video marketing',
   publishAt: '2027-05-03T14:00:00Z',
   answer:
-    'Help local customers by making the location, service area, and next step clear in relevant videos and maintained business pages. Use accurate landmarks and practical visit information without claiming that adding a place name guarantees local search visibility.',
-  shareLine: 'Make the visit or inquiry easier to complete.',
+    "Answer the practical question in every local video: where you are, how to get in, when you're open, and where to park. Show the entrance from the street for 3 to 5 seconds, put the street name and nearest landmark on screen, and point to your Google Business Profile for hours. Google says businesses with photos on their profile get 42% more direction requests and 35% more website clicks.",
+  shareLine: 'Show the entrance, name the street, point to the map.',
   body: `
-## Answer the practical location question
+## Answer the practical question
 
-A viewer may like the product and still not know whether they can visit, collect, book, or receive service. State the city or area when it matters and explain the actual route to the next step.
+People who find you on TikTok or Reels still have to find the door. The most common question in comments on local videos is "where is this?".
 
-A shop, mobile service, and appointment-only studio need different information. Do not imply walk-in access if visits require booking, or a broad service area if you cannot fulfill it.
+## Use a visit checklist
 
-## Use a visit-information checklist
-
-| Detail | What to verify |
+| Detail | How to show it |
 |---|---|
-| Location or service area | Matches the actual business operation |
-| Entry | The correct entrance or collection point is identifiable |
-| Booking | The route and prerequisites are clear |
-| Hours | Current information is available in a maintained place |
-| Contact | The listed channel works for a new customer |
-| Accessibility information | Specific, accurate details rather than assumptions |
+| Address | Street and nearest landmark on screen: "Corner of Oak St, next to the library" |
+| Entrance | 3 to 5 seconds of the door, filmed from the pavement |
+| Hours | "Open Tue to Sun, 8 AM to 4 PM", with "check Google for holidays" |
+| Parking or transit | "Free parking behind the building" or "2 minutes from Central station" |
+| Booking | Walk-in, or a link to book |
+| Access | Step-free entrance, or not |
 
-Do not share a private home address casually if that is not an intended public business location. Choose an appropriate contact or appointment process for home-based work.
+## Film a short location video
 
-## Film a useful location explanation
+| Seconds | Shot |
+|---|---|
+| 0 to 3 | The street sign or a landmark |
+| 3 to 8 | Walking up to the door |
+| 8 to 15 | Opening the door, the counter or front room |
+| 15 to 20 | Address and hours on screen |
 
-A short sequence might show the street context, the correct entrance, and the collection or check-in point. Avoid filming identifiable bystanders unnecessarily and get permission for private premises where needed.
+Pin it to your profile, so it's the first thing new visitors see.
 
-If signage or the entrance changes, review the video. A visually polished old location guide can be less useful than a simple current one.
+## Keep the main source up to date
 
-## Keep the maintained destination accurate
+Videos can't be edited after posting, but hours change. Put the hours in one place you keep current, usually your Google Business Profile, and say "hours on Google" in captions rather than exact times. When hours change, update the profile the same day, and add fresh photos while you're there.
 
-Link or direct people to your current location, booking, or contact page. Review business listings and website details for consistency when operations change.
+## Measure what's useful
 
-This helps people act on the information; it is not a guarantee of ranking in Maps, Google, or AI answers. Visibility depends on more than repeating a place name in a caption.
+| Measure | Where |
+|---|---|
+| Direction requests and calls | Google Business Profile performance |
+| "Where is this?" comments | Fewer after the location video is pinned |
+| "Found you on TikTok" | Ask at the counter for a month, and tally |
 
-## Measure practical usefulness
-
-Watch for questions about parking, entrances, service areas, appointment requirements, and collection. Use recurring confusion to improve the website and the next video.
-
-The [owner-operated business plan](/blog/social-media-for-owner-operated-business) can include location explanations alongside demonstrations and buying answers. A clear local video does not have to look like an advertisement; it can simply remove a real obstacle to visiting or inquiring.
+For posting around running a shop, see [social media for an owner-operated business](/blog/social-media-for-owner-operated-business).
 `,
   faq: [
     {
-      question: 'Should every video mention my city?',
+      question: 'Should I put my hours in every video?',
       answer:
-        'Mention it when location affects relevance or the next step. Repeating it unnaturally in unrelated content is not a substitute for accurate business information.',
+        "Point to your Google Business Profile instead, and keep it current. Videos can't be edited, so old hours stay online.",
     },
     {
-      question: 'Does adding location text guarantee local SEO results?',
+      question: 'Do I need a location tag?',
       answer:
-        'No. It can clarify relevance for viewers, but it does not guarantee search rankings or inclusion in AI answers.',
+        "Use it where the app offers one, but also say the street and a landmark on screen. Tags don't show the same way everywhere.",
+    },
+    {
+      question: 'How do I know if videos bring visitors?',
+      answer:
+        'Check direction requests in Google Business Profile, and ask new customers how they found you for a month.',
+    },
+  ],
+  sources: [
+    {
+      label:
+        'Google Business Profile Help: about Business Profile (photo stats)',
+      url: 'https://support.google.com/business/answer/3038169',
     },
   ],
 };

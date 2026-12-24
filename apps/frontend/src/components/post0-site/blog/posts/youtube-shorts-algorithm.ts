@@ -6,7 +6,7 @@ export const youtubeShortsAlgorithm: Post0BlogPost = {
   description:
     'How YouTube decides which Shorts to show: viewers choosing to watch, watch time, satisfaction and topic. What it means for what you post.',
   keyword: 'youtube shorts algorithm',
-  publishAt: '2026-12-30T14:00:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
     'YouTube recommends Shorts that viewers choose to watch instead of swiping away, watch for longer, and seem satisfied with. It shows each Short to people likely to enjoy it, based on what they watched before. There is no trick: make Shorts that a specific audience wants to finish.',
   shareLine: 'Viewers choose, watch and enjoy. That is the signal.',

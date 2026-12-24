@@ -8,55 +8,63 @@ export const customerObjectionVideoIdeas: Post0BlogPost = {
   keyword: 'customer objection content',
   publishAt: '2027-03-10T14:00:00Z',
   answer:
-    'Turn an objection into a video by explaining the concern fairly and showing the evidence someone needs to decide. Answer the question directly, including when the product is not a fit, rather than treating every hesitation as something to overcome.',
-  shareLine: 'Answer the concern, respect the decision.',
+    "List the reasons people give for not buying, sort them into five kinds (price, fit, effort, trust, timing), and answer one per video with proof on screen. Paraphrase the objection; never show a customer's real message. Say who the product isn't for, too. Wyzowl's 2027 survey found 89% of people have been convinced to buy by watching a video, and objection videos answer the question that stops them.",
+  shareLine: 'One objection, one answer, proof on screen.',
   body: `
-## Collect questions without copying private conversations
+## Collect questions without copying private messages
 
-Use recurring themes from demos, support requests, and sales conversations. Rewrite the general question in your own words and keep personal details in the appropriate private system.
+Look at the last 30 days of sales calls, support emails, comments and cancelled sign-ups. Write each objection in your own words. "A customer said it's too expensive for a one-person shop" becomes "Is it worth it for a solo seller?". Don't screenshot real messages, even with names blurred.
 
-"Will this work for several people approving the same campaign?" is a useful public question. A named customer's internal process is not required to answer it.
+## Sort the objections
 
-## Sort concerns before writing
+| Kind | Sounds like | Proof that fits |
+|---|---|---|
+| Price | "Too expensive for me" | The cost broken down per week, and the free option |
+| Fit | "Is this for someone like me?" | A demo with a setup like theirs |
+| Effort | "Too much work to set up" | A real-time setup, timed on screen |
+| Trust | "What happens to my accounts?" | Where to see permissions and how to disconnect |
+| Timing | "Maybe later" | What it costs to wait, honestly, or "later is fine" |
 
-| Concern | Useful video approach |
-|---|---|
-| I do not understand the workflow | Show one completed task |
-| I am not sure it supports my situation | Explain requirements and limits |
-| I worry about a failure | Show the actual status and recovery path |
-| I do not know whether it saves effort | Compare the real steps without inventing time savings |
-| I need something outside the scope | Explain the mismatch honestly |
+Count how often each comes up. Make videos for the top 3 first.
 
-Some objections reveal a product gap. Content should not disguise that gap with vague language.
+## Match the proof to the question
 
-## Use evidence matched to the question
+| Objection | Video | Example proof |
+|---|---|---|
+| "Setup takes too long" | Screen recording of setup, start to finish | A timer in the corner: 4 minutes 30 seconds |
+| "It's too expensive" | Per-week cost and what it replaces | "Pro is $14.99 a month, under $4 a week. Free covers 5 videos a month." |
 
-If the concern is account limits, show the supported setup and link to current details. If it is reliability, explain what the status means and how to identify a failure. Do not claim perfect uptime or guaranteed delivery unless you have a defensible basis for that precise claim.
+If you can't show proof, the video isn't ready.
 
-For a comparison of manual and product workflows, show the same task under similar conditions. Avoid making the manual route artificially difficult or skipping a product prerequisite.
+## Say who should not buy
 
-## Include the boundary
+"If you post once a month, the free plan is all you need" loses a sale and gains trust. Viewers who hear the limits believe the rest of the answer.
 
-A useful answer may be "this publishes your finished video to every account you connect; it is not an approval system for an agency." The viewer should leave better informed even when they choose another tool.
+## Reuse the answer
 
-Post0's [FAQ](/faq) is the maintained reference for its own limits. A founder should keep an equivalent source for their product rather than hard-code volatile facts into many disconnected scripts.
-
-## Turn the answer into a reusable asset
-
-Use a plain title matching the question and a short demonstration or explanation. Link the video from a relevant help or product page when appropriate. Revisit it when the underlying behavior changes.
-
-The [founder-led marketing plan](/blog/founder-led-video-marketing) can hold these videos alongside demos and decision stories. Choose questions that help buyers evaluate the product, not only questions that let you repeat the sales pitch.
+Each objection video can also go on the pricing page, in a sales email, and in the FAQ. Keep a list of which video answers which objection. For the founder's side of these videos, see [founder-led video marketing](/blog/founder-led-video-marketing).
 `,
   faq: [
     {
-      question: 'Should I answer objections about features I do not have?',
+      question: 'Where do I find customer objections?',
       answer:
-        'Yes, when the question is relevant. State the current limitation clearly and avoid implying a roadmap item is already available.',
+        'Sales calls, support emails, comments, survey answers and cancellation reasons. Look at the last 30 days and count repeats.',
     },
     {
-      question: "Can I use a customer's exact wording?",
+      question: 'Should I name competitors in objection videos?',
       answer:
-        'Use it only when appropriate and permitted. A general question in your own words usually communicates the concern without exposing a private conversation.',
+        "Only with fair, checkable facts and a date. It's usually clearer to show your own product doing the task.",
+    },
+    {
+      question: 'How long should an objection video be?',
+      answer:
+        '30 to 60 seconds: the objection, the answer, the proof and one next step.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Wyzowl: video marketing statistics 2027',
+      url: 'https://wyzowl.com/video-marketing-statistics/',
     },
   ],
 };

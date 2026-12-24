@@ -9,55 +9,71 @@ export const socialMediaForHandmadeBusiness: Post0BlogPost = {
   keyword: 'social media for handmade business',
   publishAt: '2027-03-01T14:00:00Z',
   answer:
-    'A handmade business can use short videos to explain the work behind an item and answer the questions that affect a purchase. Combine a clear making process with practical details such as size, materials, care, and availability, without turning every video into a discount announcement.',
-  shareLine: "Show the craft and the customer's decision.",
+    'Pick the question a buyer asks before they buy, like "will it fit?" or "why does it cost $48?", then film the answer in your workshop. Rotate five subjects: materials, one making step, the finished piece in use, packing an order, and how pieces vary. Film in short bursts between real work, and say honestly that each piece is a little different. On Etsy, listing videos are 5 to 15 seconds and play without sound.',
+  shareLine: "Answer the buyer's question, in the workshop.",
   body: `
-## Choose the question before the footage
+## Start from the buyer's question
 
-A satisfying process clip may be enjoyable, but a buyer may still not know what the item is, how large it is, or whether it suits their needs. Give the video a purpose beyond showing movement.
+Footage of you making things is pleasant, but it sells better when it answers something. Check your messages and reviews for questions that come up more than once:
 
-Start with questions from markets, messages, or product inquiries. Rewrite them generally and avoid sharing private customer details.
+| Buyer question | Video that answers it |
+|---|---|
+| "How big is it really?" | The mug in a hand, next to a standard coffee cup |
+| "Why does it cost $48?" | The 6 steps, timed: "4 hours across 3 days" |
+| "Will the colour match the photo?" | The same glaze in daylight and lamp light |
+| "Is it gift-ready?" | Packing an order, start to finish |
 
-## Use five connected subjects
+## Rotate five subjects
 
-| Subject | Video idea | Buyer value |
+| Subject | Example (a ceramics shop) | Length |
 |---|---|---|
-| Process | Show one meaningful making step | Explains the work involved |
-| Materials | Compare two finishes you actually use | Clarifies the choice |
-| Scale | Show the item beside a reliable reference | Reduces size uncertainty |
-| Care | Demonstrate a supported care step | Helps the customer use it properly |
-| Availability | Explain a dated batch or ordering window | Sets realistic expectations |
+| 1. Materials | The clay and glaze, with where they come from | 15 s |
+| 2. One making step | Trimming a mug on the wheel, close up | 20 to 30 s |
+| 3. In use | Coffee poured into the finished mug | 10 s |
+| 4. Packing | Wrapping, the box, the handwritten card | 20 s |
+| 5. Variation | Three mugs from the same batch, side by side | 15 s |
 
-Use accurate product information. Do not make unsupported claims about sustainability, safety, durability, or health benefits because they sound appealing in a caption.
+Five subjects cover almost two weeks at 3 posts a week, from one filming session. For a reusable list of shots, use the [B-roll shot list](/blog/b-roll-shot-list-for-creators).
 
-## Film without interfering with the work
+## Film without slowing the work
 
-Plan a stable camera position before using tools, heat, or materials that need careful handling. Record an explanation afterward if talking while working would split your attention.
+- Put the phone on a stand at the bench, and leave it there.
+- Record only the steps you're doing anyway. Don't make a piece for the camera.
+- Film 2 or 3 short clips a day, 20 to 40 seconds each, rather than a whole afternoon.
+- Keep your hands and the piece in frame. Your face is optional.
 
-Use the [B-roll shot list](/blog/b-roll-shot-list-for-creators) to capture the action, detail, and result. Keep a clean original file rather than depending on a download from a social app.
+## Be honest about variation
 
-## Explain variation honestly
+Handmade pieces differ, and buyers who know this ahead of time are less likely to return an order. Show three pieces from one batch and say what varies: "Glaze runs differently on each one. Yours will look like these, not exactly like the photo."
 
-Handmade work may vary between items. Show what kind of variation is normal and what customers can choose. A sample video should not imply every item is identical if that is not how the product is made.
+## Link the video to the product
 
-If the item shown is a prototype or one-off sample, say so. Keep custom-order terms and current availability in a maintained place rather than relying on old comments.
+Every video should lead to the listing it shows. Put the product name and the price on screen, and keep the link in your bio or shop pinned. If you sell on Etsy too, cut a 5 to 15 second version of the "in use" clip for the listing. It plays without sound, so the picture has to do the work.
 
-## Connect the story to the product
-
-A useful closing line can point to dimensions, finishes, care details, or the next ordering window. Make sure the destination matches what the video shows.
-
-Use the [owner-operated business plan](/blog/social-media-for-owner-operated-business) for a sustainable routine. Track the buying questions that remain after publication; they often reveal the next useful video or a missing product-page detail.
+More for one-person shops: [social media for an owner-operated business](/blog/social-media-for-owner-operated-business).
 `,
   faq: [
     {
-      question: 'Should I reveal my entire making process?',
+      question: 'Do I need to show my face?',
       answer:
-        'No. Show a useful and appropriate part of the work. You can explain materials, care, and decisions without disclosing confidential techniques or unsafe steps.',
+        'No. Hands, tools and the piece itself are enough for most handmade videos. Some buyers like a face, so try one video with it and compare.',
     },
     {
-      question: 'How do I handle sold-out items in older videos?',
+      question: 'How long should an Etsy listing video be?',
       answer:
-        'Keep the current product destination accurate and add context where possible. Avoid leaving an old ordering invitation that implies stock is still available.',
+        '5 to 15 seconds, and it plays without sound. Show the piece in use or in a hand, so buyers see its size.',
+    },
+    {
+      question: 'Will showing my process let people copy me?',
+      answer:
+        'Showing one step rarely gives away the whole craft. Skip anything you consider a trade secret, and show the rest.',
+    },
+  ],
+  sources: [
+    {
+      label:
+        'Etsy Community: shortened product videos (5 to 15 second guidance)',
+      url: 'https://community.etsy.com/t5/Technical-Issues/Shortened-Product-Videos/m-p/145307523',
     },
   ],
 };
