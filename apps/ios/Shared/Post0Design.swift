@@ -3,7 +3,7 @@ import SwiftUI
 /// Shared SwiftUI roles. See apps/ios/DESIGN.md for usage and exceptions.
 enum Post0Design {
     static let ink = Color(white: 0.13)
-    static let canvas = Color(red: 0.987, green: 0.984, blue: 0.976)
+    static let canvas = Color(red: 0.987, green: 0.984, blue: 0.976)  // Same as the LaunchBackground colour asset.
     static let card = Color.white
     static let border = Color(white: 0.90)
     static let muted = ink.opacity(0.72)
