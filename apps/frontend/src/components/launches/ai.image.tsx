@@ -50,11 +50,10 @@ export const AiImageModal: FC<{
     close();
     setLocked(true);
     try {
-      const image = await (
-        await fetch('/media/generate-image-with-prompt', {
-          method: 'POST',
-          body: JSON.stringify({
-            prompt: `
+      const response = await fetch('/media/generate-image-with-prompt', {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt: `
 <!-- description -->
 ${prompt}
 <!-- /description -->
@@ -64,13 +63,22 @@ ${style}
 <!-- /style -->
 
 `,
-          }),
-        })
-      ).json();
+        }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error?.message);
+      }
+      const image = await response.json();
       if (image) {
         onChange(image);
       }
-    } catch (e) {}
+    } catch (e: any) {
+      toaster.show(
+        e?.message || t('something_went_wrong', 'Something went wrong'),
+        'warning'
+      );
+    }
     setLocked(false);
     setLoading(false);
   }, [prompt, style, onChange]);
