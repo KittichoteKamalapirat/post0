@@ -19,6 +19,7 @@ import { PostValidationExceptionFilter } from '@post0/backend/api/routes/posts.v
 import { HttpExceptionFilter } from '@post0/nestjs-libraries/services/exception.filter';
 import { ConfigurationChecker } from '@post0/helpers/configuration/configuration.checker';
 import { startMcp } from '@post0/nestjs-libraries/chat/start.mcp';
+import { SecretRotationService } from '@post0/nestjs-libraries/database/prisma/secret-rotation/secret-rotation.service';
 
 async function start() {
   const app = await NestFactory.create(AppModule, {
@@ -58,6 +59,9 @@ async function start() {
       ],
     },
   });
+
+  // Before any request: lookups by encrypted value need the current secret
+  await app.get(SecretRotationService, { strict: false }).rotate();
 
   await startMcp(app);
 
