@@ -138,6 +138,7 @@ struct ScheduledPostSheet: View {
                 .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
                 Button(role: .destructive) { confirmCancel = true } label: {
                     Text("Cancel scheduled post")
+                        .foregroundStyle(Post0Design.failure)
                         .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight, alignment: .leading)
                         .padding(.horizontal, 16)
                         .contentShape(Rectangle())

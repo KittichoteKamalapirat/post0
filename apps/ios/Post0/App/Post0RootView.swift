@@ -881,7 +881,7 @@ private struct FirstPostPrimaryButton: View {
     }
 }
 
-private extension View {
+extension View {
     func onboardingHeader(_ visible: Bool = true, @ViewBuilder content: () -> some View) -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
             if visible {

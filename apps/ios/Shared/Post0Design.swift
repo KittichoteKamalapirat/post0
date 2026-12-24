@@ -105,9 +105,10 @@ extension View {
     }
 
     /// The system navigation bar on every pushed or sheet screen: an opaque canvas bar.
-    func post0NavigationBar() -> some View {
+    /// Pass `false` where the screen has no bar of its own, such as an onboarding step.
+    func post0NavigationBar(_ visible: Bool = true) -> some View {
         toolbarBackground(Post0Design.canvas, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(visible ? .visible : .automatic, for: .navigationBar)
     }
 }
 

@@ -78,16 +78,7 @@ struct ComposerView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if isOnboarding {
-                FirstPostProgress(step: 2)
-                    .padding(.trailing, 46)
-                    .padding(.horizontal, Post0Design.pagePadding)
-                    .frame(maxWidth: 640, minHeight: 52)
-                    .frame(maxWidth: .infinity)
-                    .post0PinnedBar(.top)
-            }
-        }
+        .onboardingHeader(isOnboarding) { FirstPostProgress(step: 2, onBack: onAddChannel) }
         .background(Post0Design.canvas)
         .foregroundStyle(Post0Design.ink)
         .tint(Post0Design.ink)
@@ -126,7 +117,7 @@ struct ComposerView: View {
             if !writingCaption { publishAction }
         }
         .navigationTitle(isOnboarding ? "" : "New post")
-        .post0NavigationBar()
+        .post0NavigationBar(!isOnboarding)
         .task(id: model.directIDs) { await model.refreshCreators() }
         .task(id: ObjectIdentifier(model)) { await model.refreshChannelOrder() }
         .onChange(of: pickerItem) { _, newItem in

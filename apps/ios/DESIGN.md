@@ -37,7 +37,7 @@ Controls:
 
 Text uses semantic styles so it scales with Dynamic Type. Only icon-only glyphs keep a fixed size. At accessibility sizes, a row that puts two pieces of text side by side switches to a vertical layout, using `AnyLayout` on `dynamicTypeSize.isAccessibilitySize`. Words never break mid-word. The month grid may cap its type size because the day agenda shows every detail at full size. Supporting text uses `muted` outside native controls, and hints in a left-aligned layout are leading-aligned.
 
-Use neutral ink for plus signs, photo and video pickers, progress steps, plan benefits, trial icons, prices and selection outlines. Use native destructive roles for destructive confirmations. Preserve provider colors and the rounded `PlatformYouTube` mark with aspect fit. Never clip, crop, recolor or fade it. `ChannelIcon` draws it at least 20 pt tall, so it is wider than the square marks, and a row or avatar grows around it rather than shrinking it. This follows Google's YouTube branding rules from the November 2026 API audit. The month grid shows no platform marks, and the day agenda shows them at full size. Keep the branded sign-in controls intact.
+Use neutral ink for plus signs, photo and video pickers, progress steps, plan benefits, trial icons, prices and selection outlines. Use native destructive roles for destructive confirmations. Draw every platform mark with `ChannelIcon`, which rounds square artwork with a continuous radius of 22% of its size. Preserve provider colors and the rounded `PlatformYouTube` mark with aspect fit. Never clip, crop, recolor or fade it. `ChannelIcon` draws it at least 20 pt tall, so it is wider than the square marks, and a row or avatar grows around it rather than shrinking it. This follows Google's YouTube branding rules from the November 2026 API audit. The month grid shows no platform marks, and the day agenda shows them at full size. Keep the branded sign-in controls intact.
 
 ## Screen behavior
 
@@ -55,5 +55,3 @@ Use neutral ink for plus signs, photo and video pickers, progress steps, plan be
 ## Validation
 
 Run the Post0 scheme's unit and UI tests on an iPhone simulator. Review the calendar, mixed-orientation carousel, onboarding, Pro and trial screenshots together. Verify controls with VoiceOver and a large content size, including the six-week layout on a small phone. A source check cannot establish visual quality or accessibility.
-
-Use ChannelIcon for platform marks. Keep the YouTube mark intact and at least 20 pt tall, and round square artwork with a continuous radius of 22% of the icon size.

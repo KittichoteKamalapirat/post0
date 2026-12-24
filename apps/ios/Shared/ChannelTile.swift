@@ -55,7 +55,8 @@ struct ChannelTile: View {
             Text(channel.name)
                 .font(.caption.weight(selected ? .bold : .medium))
                 .foregroundStyle(selected ? Post0Design.ink : Post0Design.muted)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)

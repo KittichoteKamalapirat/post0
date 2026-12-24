@@ -237,7 +237,7 @@ struct CoverEditor: View {
                     .clipShape(RoundedRectangle(cornerRadius: Post0Design.fieldRadius, style: .continuous))
                     .overlay {
                         GeometryReader { geometry in
-                            RoundedRectangle(cornerRadius: Post0Design.fieldRadius, style: .continuous).strokeBorder(.white, lineWidth: 3)
+                            RoundedRectangle(cornerRadius: Post0Design.fieldRadius / 2, style: .continuous).strokeBorder(.white, lineWidth: 3)
                                 .shadow(radius: 2).frame(width: 20)
                                 .offset(x: (geometry.size.width - 20) * time / end)
                             Color.clear.contentShape(Rectangle())

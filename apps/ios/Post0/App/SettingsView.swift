@@ -366,7 +366,7 @@ struct SettingsView: View {
             Text(current.activeName).font(.title2.bold()).tracking(-0.4)
             if let email = current.email {
                 Text(verbatim: email).font(.subheadline).foregroundStyle(Post0Design.muted)
-                    .lineLimit(1).minimumScaleFactor(0.4).truncationMode(.middle)
+                    .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
                     .privacySensitive()
             }
         }
@@ -450,7 +450,7 @@ struct SettingsView: View {
                         Divider()
                         LabeledContent("Email") {
                             Text(verbatim: email)
-                                .lineLimit(1).minimumScaleFactor(0.4).truncationMode(.middle)
+                                .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
                                 .privacySensitive().textSelection(.enabled)
                         }
                     }
