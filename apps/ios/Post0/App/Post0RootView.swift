@@ -100,6 +100,7 @@ struct Post0RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.calendar) private var deviceCalendar
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var authButtonHeight = 50.0
     @ObservedObject var model: AppModel
     let fixtureMode: Bool
@@ -429,6 +430,10 @@ struct Post0RootView: View {
                         .padding(.bottom, 10)
                     Text(message ?? "Sign in to find your drafts, channels and scheduled posts on any device.")
                         .foregroundStyle(Post0Design.muted)
+                    // At accessibility sizes a pinned bar of three tall buttons would cover the copy, so they scroll with it.
+                    if typeSize.isAccessibilitySize {
+                        signInButtons(disabled: disabled).padding(.top, 28)
+                    }
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
@@ -436,38 +441,8 @@ struct Post0RootView: View {
                 .padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
             }
-            .pinnedActions {
-                VStack(spacing: 12) {
-                    SignInWithAppleButton(.signIn) { request in
-                        model.prepareAppleRequest(request)
-                    } onCompletion: { result in
-                        Task { await model.completeAppleSignIn(result) }
-                    }
-                    .signInWithAppleButtonStyle(.black)
-                    .frame(height: min(authButtonHeight, 82))
-                    .clipShape(Capsule())
-                    .accessibilityIdentifier("appleSignInButton")
-                    .disabled(disabled)
-
-                    GoogleSignInControl {
-                        Task { await model.continueWithGoogle() }
-                    }
-                    .accessibilityIdentifier("googleSignInButton")
-                    .disabled(disabled)
-
-                    EmailSignInControl { model.beginSignIn() }
-                        .accessibilityIdentifier("emailSignInButton")
-                        .disabled(disabled)
-
-                    if fixtureMode {
-                        Text("Sign-in is disabled in the test fixture.")
-                            .font(.footnote)
-                            .foregroundStyle(Post0Design.muted)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-                .frame(maxWidth: 420)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .pinnedActions(when: !typeSize.isAccessibilitySize) {
+                signInButtons(disabled: disabled)
             }
             .background(Post0Design.canvas.ignoresSafeArea())
             .post0NavigationBar()
@@ -487,6 +462,40 @@ struct Post0RootView: View {
                 settingsToolbarItem
             }
         }
+    }
+
+    private func signInButtons(disabled: Bool) -> some View {
+        VStack(spacing: 12) {
+            SignInWithAppleButton(.signIn) { request in
+                model.prepareAppleRequest(request)
+            } onCompletion: { result in
+                Task { await model.completeAppleSignIn(result) }
+            }
+            .signInWithAppleButtonStyle(.black)
+            .frame(height: min(authButtonHeight, 82))
+            .clipShape(Capsule())
+            .accessibilityIdentifier("appleSignInButton")
+            .disabled(disabled)
+
+            GoogleSignInControl {
+                Task { await model.continueWithGoogle() }
+            }
+            .accessibilityIdentifier("googleSignInButton")
+            .disabled(disabled)
+
+            EmailSignInControl { model.beginSignIn() }
+                .accessibilityIdentifier("emailSignInButton")
+                .disabled(disabled)
+
+            if fixtureMode {
+                Text("Sign-in is disabled in the test fixture.")
+                    .font(.footnote)
+                    .foregroundStyle(Post0Design.muted)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: 420)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private var authenticated: some View {
@@ -895,14 +904,16 @@ extension View {
         }
     }
 
-    func pinnedActions(@ViewBuilder content: () -> some View) -> some View {
+    func pinnedActions(when pinned: Bool = true, @ViewBuilder content: () -> some View) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
-            content()
-                .frame(maxWidth: 480)
-                .padding(.horizontal, Post0Design.pagePadding)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .post0PinnedBar(.bottom)
+            if pinned {
+                content()
+                    .frame(maxWidth: 480)
+                    .padding(.horizontal, Post0Design.pagePadding)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .post0PinnedBar(.bottom)
+            }
         }
     }
 }
