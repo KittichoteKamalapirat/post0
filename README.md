@@ -144,6 +144,22 @@ Both run the same code from this repository. The real difference is who register
 
 ## Run it yourself
 
+Post0 is free to host yourself on Railway, a VPS with Coolify or Dokploy, or any server with Docker Compose. The [self-hosting guide](docs/self-hosting/README.md) covers every step, including the developer app each platform needs.
+
+**Not a developer?** Copy this prompt into an AI agent that can run commands, such as Claude Code, Codex or Cursor. It sets Post0 up on Railway with you, one step at a time.
+
+```text
+Help me self-host Post0, the open-source social media scheduler at
+https://github.com/KittichoteKamalapirat/post0.
+Read docs/self-hosting/README.md in that repository and follow it.
+Use Railway unless I ask for something else, and ask me before anything that costs money.
+Explain each step in plain words. I'm not a developer.
+```
+
+Self-hosting is free, but each social platform needs its own developer app, and some review new apps for weeks. If you just want to post, [post0.ai](https://post0.ai) has every platform approved already.
+
+### Develop locally
+
 You need Node.js 22, pnpm 10 and Docker.
 
 ```bash
