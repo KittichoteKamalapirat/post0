@@ -1,7 +1,9 @@
+import Image from 'next/image';
 import Link from 'next/link';
 
 export type Post0PriceRow = {
   name: string;
+  logo: string;
   href: string;
   free: string;
   paidFrom: string;
@@ -20,8 +22,18 @@ const splitPrice = (paidFrom: string) => {
 };
 
 const ToolName = ({ row }: { row: Post0PriceRow }) => (
-  <span className="flex items-center gap-2">
-    <Link href={row.href} className="underline-offset-4 hover:underline">
+  <span className="flex items-center gap-3">
+    <Link
+      href={row.href}
+      className="flex items-center gap-3 underline-offset-4 hover:underline"
+    >
+      <Image
+        src={row.logo}
+        alt=""
+        width={32}
+        height={32}
+        className="h-8 w-8 shrink-0 rounded-[8px] border border-[#ece6dc] bg-white object-contain p-1"
+      />
       {row.name}
     </Link>
     {row.ours && (

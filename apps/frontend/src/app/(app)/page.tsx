@@ -24,6 +24,7 @@ import {
 import {
   POST0_COMPARISONS,
   POST0_OVERVIEW,
+  post0ComparisonLogo,
 } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { Post0AssistantLogos } from '@post0/frontend/components/post0-site/post0-mcp-setup';
@@ -210,6 +211,7 @@ const checkedOn = (date: string) =>
 const priceRows: Post0PriceRow[] = [
   {
     name: 'Post0',
+    logo: '/post0/logo.svg',
     href: '/pricing',
     free: POST0_OVERVIEW.free,
     paidFrom: POST0_OVERVIEW.paidFrom,
@@ -223,6 +225,7 @@ const priceRows: Post0PriceRow[] = [
     )
   ).map((item) => ({
     name: item.name,
+    logo: post0ComparisonLogo(item.slug),
     href: `/compare/${item.slug}`,
     free: item.overview.free,
     paidFrom: item.overview.paidFrom,
