@@ -1,86 +1,88 @@
-name: "🐛 Bug Report"
-description: "Submit a bug report to help us improve Post0."
-title: "Give your bug report a good title "
+name: "🐛 Bug report"
+description: "Something in Post0 doesn't work the way it should."
 labels: ["type: bug"]
 body:
   - type: markdown
     attributes:
-      value: We value your time and effort to submit this bug report. 🙏
-  - type: textarea
-    id: description
+      value: |
+        Thanks for taking the time to report this. Security problems go to the [security policy](https://github.com/KittichoteKamalapirat/post0/security/advisories/new), not here.
+  - type: dropdown
+    id: where
+    attributes:
+      label: "Where did it happen?"
+      options:
+        - post0.ai (web)
+        - Post0 for iPhone
+        - MCP (ChatGPT, Claude, Codex, Cursor or another client)
+        - Node SDK, CLI or n8n node
+        - My self-hosted copy
     validations:
       required: true
+  - type: dropdown
+    id: platforms
     attributes:
-      label: "📜 Description"
-      description: "A clear and concise description of what the bug is."
-      placeholder: "It bugs out when ..."
+      label: "Which platforms does it affect?"
+      multiple: true
+      options:
+        - TikTok
+        - Instagram
+        - YouTube
+        - Facebook Pages
+        - Threads
+        - LinkedIn
+        - X
+        - Pinterest
+        - None, it's not about a platform
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "What happened?"
+      description: "Describe the bug. Add screenshots or a screen recording if you can."
+      placeholder: "When I schedule a video to TikTok and Reels, the Reels post ..."
     validations:
       required: true
   - type: textarea
     id: steps-to-reproduce
+    attributes:
+      label: "Steps to reproduce"
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See ...
     validations:
       required: true
-    attributes:
-      label: "👟 Reproduction steps"
-      description: "How do you trigger this bug? Please walk us through it step by step."
-      placeholder: "1. Go to '...'
-                    2. Click on '....'
-                    3. Scroll down to '....'
-                    4. See error"
   - type: textarea
     id: expected-behavior
+    attributes:
+      label: "What did you expect to happen?"
     validations:
       required: true
-    attributes:
-      label: "👍 Expected behavior"
-      description: "What did you think should happen?"
-      placeholder: "It should ..."
   - type: textarea
-    id: actual-behavior
-    validations:
-      required: true
+    id: environment
     attributes:
-      label: "👎 Actual Behavior with Screenshots"
-      description: "What did actually happen? Add screenshots, if applicable."
-      placeholder: "It actually ..."
-  - type: dropdown
-    id: operating-system
-    attributes:
-      label: "💻 Operating system"
-      description: "What OS is your app running on?"
-      options:
-        - Linux
-        - MacOS
-        - Windows
-        - Something else
-    validations:
-      required: true
-  - type: input
-    id: node-version
-    validations:
-      required: true
-    attributes:
-      label: "🤖 Node Version"
-      description: >
-        What Node version are you using?
-  - type: textarea
-    id: additional-context
+      label: "Environment"
+      description: "Browser and OS, iPhone and iOS version, or for a self-hosted copy the commit and Node.js version."
+      placeholder: "Safari 19 on macOS 26, or iPhone 16 on iOS 26.2"
     validations:
       required: false
-    attributes:
-      label: "📃 Provide any additional context for the Bug."
-      description: "Add any other context about the problem here."
-      placeholder: "It actually ..."
   - type: checkboxes
     id: no-duplicate-issues
     attributes:
-      label: "👀 Have you spent some time to check if this bug has been raised before?"
+      label: "Before you submit"
       options:
-        - label: "I checked and didn't find similar issue"
+        - label: "I searched the open issues and didn't find this bug."
+          required: true
+        - label: "I removed tokens, passwords and other private details from the screenshots and logs."
           required: true
   - type: dropdown
+    id: willing-to-submit-pr
     attributes:
-      label: Are you willing to submit PR?
-      description: This is absolutely not required, but we are happy to guide you in the contribution process.
+      label: "Would you like to send a fix?"
+      description: "Not required. We're happy to help you through your first pull request."
       options:
-        - "Yes I am willing to submit a PR!"
+        - "Yes, I'd like to work on it"
+        - "No"
+    validations:
+      required: false
