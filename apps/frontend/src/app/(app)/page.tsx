@@ -26,6 +26,7 @@ import {
   POST0_OVERVIEW,
   post0ComparisonLogo,
 } from '@post0/frontend/components/post0-site/post0-comparisons';
+import { Post0Steps } from '@post0/frontend/components/post0-site/post0-steps';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { Post0AssistantLogos } from '@post0/frontend/components/post0-site/post0-mcp-setup';
 import {
@@ -109,22 +110,6 @@ const developerLinks = [
   { href: '/developers#cli', label: 'CLI' },
   { href: '/developers#n8n', label: 'n8n node' },
   { href: '/mcp', label: 'MCP server' },
-];
-
-const steps = [
-  {
-    title: 'Connect your accounts',
-    detail: 'Choose a channel and sign in with its official login.',
-  },
-  {
-    title: 'Pick your video',
-    detail: 'Upload it once, write the caption and check each channel.',
-  },
-  {
-    title: 'Post now or schedule',
-    detail:
-      'Publish right away or pick a time, then see the result per channel.',
-  },
 ];
 
 // Real screens of Post0 for iPhone (simulator captures with the staub.stats
@@ -495,20 +480,7 @@ export default async function Post0PublicHome() {
             Posting a video with Post0 takes three steps: connect your accounts,
             pick the video, then post it now or schedule it.
           </p>
-          <ol className="mt-10 grid gap-4 md:grid-cols-3">
-            {steps.map((step, index) => (
-              <li
-                key={step.title}
-                className="rounded-[14px] border border-[#e5dfd5] bg-white p-6"
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#151515] text-sm font-bold text-white">
-                  {index + 1}
-                </span>
-                <h3 className="mt-5 text-lg font-semibold">{step.title}</h3>
-                <p className="mt-2 leading-7 text-[#625f58]">{step.detail}</p>
-              </li>
-            ))}
-          </ol>
+          <Post0Steps />
         </div>
       </section>
 
