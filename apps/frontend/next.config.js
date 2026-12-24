@@ -6,20 +6,32 @@ const nextConfig = {
   experimental: {
     proxyTimeout: 90_000,
   },
-  // Document-Policy header for browser profiling
   async headers() {
     return [
       {
         source: '/:path*',
         headers: [
+          // Document-Policy enables browser profiling
           {
             key: 'Document-Policy',
             value: 'js-profiling',
           },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000',
+          },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
+      },
+      {
+        // /modal is the composer that other sites embed in an iframe
+        source: '/((?!modal/).*)',
+        headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }],
       },
     ];
   },
+  poweredByHeader: false,
   reactStrictMode: false,
   transpilePackages: ['crypto-hash'],
   // Enable production sourcemaps for Sentry
