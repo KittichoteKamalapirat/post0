@@ -17,10 +17,10 @@ import {
   Post0ScreenFrame,
   type Post0Shot,
 } from '@post0/frontend/components/post0-site/post0-screens';
-import { Table } from '@post0/frontend/components/post0-site/post0-article';
 import {
   POST0_COMPARISONS,
   POST0_OVERVIEW,
+  post0ComparisonLogo,
 } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { Post0AssistantLogos } from '@post0/frontend/components/post0-site/post0-mcp-setup';
@@ -204,39 +204,101 @@ const checkedOn = (date: string) =>
     timeZone: 'UTC',
   });
 
-const priceRows = [
-  [
-    'Post0',
-    POST0_OVERVIEW.free,
-    POST0_OVERVIEW.paidFrom,
-    <Link key="post0" href="/pricing" className="underline underline-offset-4">
-      {checkedOn(POST0_SITE.factsCheckedOn)}
-    </Link>,
-  ],
+// The homepage price comparison: Post0 first, then the schedulers people
+// most often weigh it against. Each price links to the page it came from.
+const priceTools = [
+  {
+    key: 'post0',
+    name: 'Post0',
+    logo: '/post0/logo.svg',
+    href: '/pricing',
+    free: POST0_OVERVIEW.free,
+    paidFrom: POST0_OVERVIEW.paidFrom,
+    sourceHref: '/pricing',
+    sourceLabel: 'Post0 pricing',
+    checked: POST0_SITE.factsCheckedOn,
+  },
   ...POST0_COMPARISONS.filter((item) =>
     ['hootsuite', 'buffer', 'later', 'repurpose-io', 'post-bridge'].includes(
       item.slug
     )
-  ).map((item) => [
-    <Link
-      key={item.slug}
-      href={`/compare/${item.slug}`}
-      className="underline-offset-4 hover:underline"
-    >
-      {item.name}
-    </Link>,
-    item.overview.free,
-    item.overview.paidFrom,
-    <a
-      key={`${item.slug}-source`}
-      href={item.pricingUrl}
-      aria-label={`${item.name} pricing page, checked ${checkedOn(item.checkedOn)}`}
-      className="underline underline-offset-4"
-    >
-      {checkedOn(item.checkedOn)}
-    </a>,
-  ]),
+  ).map((item) => ({
+    key: item.slug,
+    name: item.name,
+    logo: post0ComparisonLogo(item.slug),
+    href: `/compare/${item.slug}`,
+    free: item.overview.free,
+    paidFrom: item.overview.paidFrom,
+    sourceHref: item.pricingUrl,
+    sourceLabel: `${item.name} pricing page`,
+    checked: item.checkedOn,
+  })),
 ];
+
+const PriceCompare = () => (
+  <div className="mt-10 overflow-hidden rounded-[18px] border border-[#e5dfd5] bg-white">
+    <div className="hidden grid-cols-[1.1fr_1.3fr_1.4fr] gap-6 border-b border-[#efeae2] px-6 py-3 text-xs font-semibold text-[#8a847a] md:grid">
+      <span>Tool</span>
+      <span>Free option</span>
+      <span>Paid plans from (USD)</span>
+    </div>
+    <ul className="divide-y divide-[#efeae2]">
+      {priceTools.map((tool) => {
+        const isPost0 = tool.key === 'post0';
+        return (
+          <li
+            key={tool.key}
+            className={`grid gap-3 px-6 py-5 md:grid-cols-[1.1fr_1.3fr_1.4fr] md:items-center md:gap-6 ${
+              isPost0 ? 'bg-[#f6f2ea]' : ''
+            }`}
+          >
+            <Link
+              href={tool.href}
+              className="flex items-center gap-3 font-semibold underline-offset-4 hover:underline"
+            >
+              <Image
+                src={tool.logo}
+                alt=""
+                width={32}
+                height={32}
+                className="h-8 w-8 shrink-0 rounded-[8px] border border-[#ece6dc] bg-white object-contain p-1"
+              />
+              <span>{tool.name}</span>
+              {isPost0 && (
+                <span className="rounded-full bg-[#151515] px-2 py-0.5 text-[11px] font-semibold text-white">
+                  One flat price
+                </span>
+              )}
+            </Link>
+            <div className="text-[#3f3b35]">
+              <span className="text-xs font-semibold text-[#8a847a] md:hidden">
+                Free option{' '}
+              </span>
+              <span className="block md:inline">{tool.free}</span>
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-[#8a847a] md:hidden">
+                Paid plans from{' '}
+              </span>
+              <span
+                className={`block ${isPost0 ? 'font-bold text-[#151515]' : 'text-[#3f3b35]'}`}
+              >
+                {tool.paidFrom}
+              </span>
+              <a
+                href={tool.sourceHref}
+                aria-label={`${tool.sourceLabel}, checked ${checkedOn(tool.checked)}`}
+                className="mt-1 inline-block text-xs text-[#8a847a] underline underline-offset-4 hover:text-[#151515]"
+              >
+                Checked {checkedOn(tool.checked)}
+              </a>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+);
 
 // Shown next to the sign-up buttons. Pro is billed through the App Store or
 // RevenueCat Web Billing, and both let people cancel any time.
@@ -649,13 +711,10 @@ export default async function Post0PublicHome() {
           <p className="mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
             Post0 Pro has one flat price for all your channels, while some other
             schedulers charge per channel or per user. The prices below come
-            from each company&apos;s own pricing page.
+            from each company&apos;s own pricing page and show the lowest
+            advertised plan.
           </p>
-          <Table
-            caption="Lowest advertised prices in USD. Each date links to the page it was checked on."
-            head={['Tool', 'Free option', 'Paid plans from', 'Price checked']}
-            rows={priceRows}
-          />
+          <PriceCompare />
           <Link
             href="/compare"
             className="mt-5 inline-block text-sm font-semibold underline underline-offset-4"
@@ -692,9 +751,10 @@ export default async function Post0PublicHome() {
                     strokeWidth="2"
                     strokeLinecap="round"
                     aria-hidden="true"
-                    className="shrink-0 transition-transform group-open:rotate-45"
+                    strokeLinejoin="round"
+                    className="shrink-0 text-[#78716c] transition-transform duration-200 group-open:rotate-180"
                   >
-                    <path d="M12 5v14M5 12h14" />
+                    <path d="m6 9 6 6 6-6" />
                   </svg>
                 </summary>
                 <p className="mt-2 pr-8 leading-7 text-[#625f58]">
