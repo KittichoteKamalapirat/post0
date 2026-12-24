@@ -24,6 +24,8 @@ Main code:
 
 Session tokens, team invites, password resets and some internal tokens are all signed with the same secret. The endpoints that accept internal tokens (`enterprise.controller.ts`, `public.controller.ts` billing) must reject a login token. A login token is the user row itself (plus `post0Native` for the app). Upstream detects it by `providerName`. Post0 detects it by `activated` as well, because Post0 users have no `providerName`. Any new endpoint that verifies a JWT needs the same check.
 
+`JWT_SECRET` also encrypts values stored in the database, so never change it alone. Follow `docs/operations/rotate-jwt-secret.md`.
+
 ## OAuth for MCP clients
 
 Post0 has its own OAuth design (PR #2), which replaced upstream's:
