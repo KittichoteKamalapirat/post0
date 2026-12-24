@@ -47,6 +47,7 @@ Example of what it should look like:
 Put a "X" in the boxes below to indicate you have followed the checklist;
 
 - [ ] I have read the [CONTRIBUTING](https://github.com/KittichoteKamalapirat/post0/blob/main/CONTRIBUTING.md) guide.
+- [ ] This PR targets the `develop` branch.
 - [ ] I have read, understood and tested every change in this PR (AI-assisted or not).
 - [ ] I checked that there were no similar issues or PRs already open for this.
 - [ ] This PR fixes just ONE issue
