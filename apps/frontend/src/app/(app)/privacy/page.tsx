@@ -155,6 +155,12 @@ export default function PrivacyPage() {
             follow-up &quot;first comment&quot; on your own newly-published
             posts when you choose to add one in the post composer.
           </li>
+          <li>
+            <code>instagram_business_manage_insights</code> — to show the
+            views, reach, likes, comments, shares, saves and Reels watch
+            metrics of your posts, and your account&apos;s followers and reach,
+            in Post0 analytics.
+          </li>
         </ul>
         <p className="mb-3">
           When you connect a Facebook Page, we request the following permissions
@@ -173,6 +179,11 @@ export default function PrivacyPage() {
             <code>pages_read_engagement</code> — to read the published Page post
             and confirm its status in Post0.
           </li>
+          <li>
+            <code>read_insights</code> — to show your Page&apos;s views,
+            engagement and follows, and each published post&apos;s views,
+            reactions and clicks, in Post0 analytics.
+          </li>
         </ul>
         <p className="mb-3">
           When you connect a Threads profile, we request the following
@@ -190,6 +201,11 @@ export default function PrivacyPage() {
           <li>
             <code>threads_manage_replies</code> — to publish an optional closing
             reply you enter for your own Threads post.
+          </li>
+          <li>
+            <code>threads_manage_insights</code> — to show your profile&apos;s
+            and each published post&apos;s views, likes, replies, reposts and
+            quotes in Post0 analytics.
           </li>
         </ul>
         <p className="mb-6">
