@@ -1,0 +1,45 @@
+# iOS design audit, 24 Dec 2026
+
+Before (develop) and after (ios-design-audit-fixes) screenshots, matching names, downscaled 50%. 17pro = iPhone 17 Pro, se = iPhone SE, 17pro_ax5 = iPhone 17 Pro at the largest accessibility text size.
+
+- `17pro_walk_calendar_month.png`: Month view: no platform marks in cells, year always shown, adjacent dates quieter, month strip with 20 pt margins and a muted year marker.
+- `se_calendar_month.png`: iPhone SE: all six weeks of the month grid now fit.
+- `17pro_walk_calendar_day_agenda_today_00.png`: Day agenda: standard chevron back, pinned header, YouTube mark at 20 pt, last card clears the + button.
+- `17pro_walk_list_published.png`: List: YouTube mark at 20 pt instead of shrunk.
+- `17pro_walk_post_details_youtube_00.png`: Post details: media keeps its aspect (no grey bands) and the play badge sits on the image; Open on uses the primary capsule.
+- `17pro_walk_calendar_filter_menu.png`: Channels filter sheet: Done is trailing, opaque canvas sheet.
+- `17pro_walk_inspiration_grid_00.png`: Inspiration grid: cards without a cover show the platform mark and name once.
+- `se_walk_inspiration_detail_00.png`: Inspiration detail: Done in the toolbar, Remove is a native destructive button, logo shown once, full channel names.
+- `17pro_walk_inspiration_filter_menu.png`: Filter menu: "Name (Platform)" so no orphan separator.
+- `se_walk_composer_prepared_01.png`: Composer on SE: opaque nav bar, nothing shows through under the clock.
+- `17pro_walk_composer_youtube_options_00.png`: YouTube options: field uses the shared shape; hint leading-aligned.
+- `17pro_walk_replace_media.png`: Replace media: opaque sheet.
+- `17pro_walk_scheduled_post_sheet_00.png`: Scheduled post: time zone by name, field shape, destructive row in a card.
+- `17pro_walk_scheduled_cancel_confirm.png`: Cancel scheduled post: centered alert instead of a popover.
+- `17pro_walk_scroll_composerResults_00.png`: Composer results: emerald success marks; Retry uses the outlined capsule.
+- `17pro_walk_scroll_onboardingCompose_00.png`: Onboarding Create: progress bar at the same position as other steps, with Back.
+- `17pro_walk_onboarding_connect_00.png`: Onboarding Connect: chevron Back in the progress row, 20 pt margins.
+- `17pro_walk_scroll_onboardingSchedule_00.png`: Onboarding Schedule: now has the progress bar; zone shown by name.
+- `17pro_walk_scroll_onboardingReview_00.png`: Onboarding Review: progress bar in the same place, opaque header, leading disclaimer.
+- `17pro_walk_scroll_postResultPartial_00.png`: Post result: Retry is the outlined capsule.
+- `17pro_walk_onboarding_add_channel_sheet_00.png`: Add a channel: opaque titled sheet with trailing Done; all eight rows whole.
+- `17pro_walk_signed_out.png`: Sign in: Google and email share one outlined capsule; buttons pinned at the bottom.
+- `se_welcome.png`: Welcome on SE: text-only header, subtitle kept, mascot clear of the badges.
+- `se_walk_settings_rename_sheet.png`: Rename: opaque sheet, fitted detent, shared field shape.
+- `17pro_walk_settings_general_00.png`: General: workspace name stacks, Delete account is a destructive row in a card.
+- `17pro_walk_settings_usage_00.png`: Usage shows inline under Billing instead of a popover covering it.
+- `17pro_settings.png`: Settings: Billing shows "2 of 5 videos" instead of a ring that read as a spinner; Replay the walkthrough moved up.
+- `se_walk_settings_connected_apps_chatgpt.png`: Connected apps: Revoke access in the failure tone instead of amber.
+- `17pro_walk_settings_billing_pro_00.png`: Billing (Pro): Manage subscription is the 52 pt primary capsule.
+- `17pro_walk_settings_pro_paywall_00.png`: Paywall: no empty gap; plain trailing Close.
+- `se_paywall.png`: Paywall on SE: content flows, action follows the plans.
+- `17pro_ax5_calendar_month.png`: Largest text: month header stacks, day numbers no longer clip.
+- `17pro_ax5_list.png`: Largest text: list rows stack instead of breaking words.
+- `17pro_ax5_composer.png`: Largest text: file name, size and media buttons stack.
+- `17pro_ax5_walk_composer_prepared_01.png`: Largest text: Edit cover and Replace media stack; Caption no longer breaks.
+- `17pro_ax5_walk_composer_prepared_03.png`: Largest text: "Publish to" and Add channel stack.
+- `17pro_ax5_paywall.png`: Largest text: POST0 wordmark and PRO badge stay on one line.
+- `17pro_ax5_settings.png`: Largest text: Settings rows drop icons instead of overlapping them.
+- `17pro_ax5_walk_settings_general_00.png`: Largest text: General rows stack, no mid-word breaks.
+- `17pro_ax5_onboarding_connect.png`: Largest text: Continue scales with the rest of the text.
+- `17pro_ax5_signed_out.png`: Largest text: sign-in buttons stay on screen in a pinned bar.
