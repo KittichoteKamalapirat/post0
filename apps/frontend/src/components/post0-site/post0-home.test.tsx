@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import Post0PublicHome from '../../app/(app)/page';
@@ -90,6 +92,18 @@ describe('Public homepage', () => {
       expect(page.textContent).toContain(item.name);
       expect(page.textContent).toContain(item.acceptedAnswer.text);
     }
+  });
+  it('only points images at files that exist in public/', async () => {
+    const page = document.createElement('div');
+    page.innerHTML = await renderHome();
+    const sources = [...page.querySelectorAll('img')]
+      .map((image) => image.getAttribute('src') ?? '')
+      .filter((src) => src.startsWith('/') && !src.startsWith('/_next'));
+    expect(sources.length).toBeGreaterThan(0);
+    const missing = sources.filter(
+      (src) => !existsSync(join(__dirname, '../../../public', src))
+    );
+    expect(missing).toEqual([]);
   });
   it('links every compared price to the pricing page it came from', async () => {
     const page = document.createElement('div');
