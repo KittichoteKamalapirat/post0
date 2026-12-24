@@ -16,9 +16,9 @@
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/KittichoteKamalapirat/post0?style=flat-square&color=111111&label=license" alt="License: AGPL-3.0"></a>
-  <a href="https://github.com/KittichoteKamalapirat/post0/stargazers"><img src="https://img.shields.io/github/stars/KittichoteKamalapirat/post0?style=flat-square&color=111111" alt="GitHub stars"></a>
   <a href="https://github.com/KittichoteKamalapirat/post0/commits/develop"><img src="https://img.shields.io/github/last-commit/KittichoteKamalapirat/post0/develop?style=flat-square&color=111111&label=last%20commit" alt="Last commit"></a>
-  <a href="https://github.com/KittichoteKamalapirat/post0/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22"><img src="https://img.shields.io/github/issues/KittichoteKamalapirat/post0/good%20first%20issue?style=flat-square&color=111111&label=good%20first%20issues" alt="Good first issues"></a>
+  <a href="https://apps.apple.com/app/apple-store/id6827444886?pt=125566149&ct=github_readme&mt=8"><img src="https://img.shields.io/badge/iPhone-App%20Store-111111?style=flat-square" alt="Post0 for iPhone on the App Store"></a>
+  <a href="https://post0.ai/mcp"><img src="https://img.shields.io/badge/MCP-ChatGPT%20%C2%B7%20Claude%20%C2%B7%20Codex-111111?style=flat-square" alt="MCP server for ChatGPT, Claude and Codex"></a>
 </p>
 
 <p align="center">
@@ -155,12 +155,7 @@ Bug reports, fixes and docs improvements are welcome. For a new feature or platf
   <img src="https://contrib.rocks/image?repo=KittichoteKamalapirat/post0" alt="Post0 contributors">
 </a>
 
-<a href="https://star-history.com/#KittichoteKamalapirat/post0&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=KittichoteKamalapirat/post0&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=KittichoteKamalapirat/post0&type=Date" width="100%">
-  </picture>
-</a>
+<!-- Add a star-history chart here once the repo has a few dozen stars: https://star-history.com -->
 
 ## Behind Post0
 
