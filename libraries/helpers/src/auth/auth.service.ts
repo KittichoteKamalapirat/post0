@@ -19,8 +19,11 @@ function deriveLegacyKeyIv(secret: string) {
   return { key, iv };
 }
 
-export function decrypt_legacy_using_IV(hexCiphertext: string) {
-  const { key, iv } = deriveLegacyKeyIv(process.env.JWT_SECRET);
+export function decrypt_legacy_using_IV(
+  hexCiphertext: string,
+  secret = process.env.JWT_SECRET
+) {
+  const { key, iv } = deriveLegacyKeyIv(secret);
   const decipher = crypto.createDecipheriv(algorithm, key, iv);
   const out = Buffer.concat([decipher.update(hexCiphertext, 'hex'), decipher.final()]);
   return out.toString('utf8');
@@ -52,5 +55,22 @@ export class AuthService {
 
   static fixedDecryption(hash: string) {
     return decrypt_legacy_using_IV(hash);
+  }
+
+  // Moves a stored value from an old JWT_SECRET to the current one. Returns
+  // null when the value was not encrypted with the old secret.
+  static reencrypt(hash: string, previousSecret: string) {
+    try {
+      const value = decrypt_legacy_using_IV(hash, previousSecret);
+      // About 1 in 256 wrong keys still gives valid padding, but the result is
+      // random bytes. Everything we store is plain text.
+      // eslint-disable-next-line no-control-regex
+      if (!value || /[\u0000-\u0008\u000e-\u001f\u007f\ufffd]/.test(value)) {
+        return null;
+      }
+      return encrypt_legacy_using_IV(value);
+    } catch {
+      return null;
+    }
   }
 }
