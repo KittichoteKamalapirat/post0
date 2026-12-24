@@ -146,6 +146,10 @@ Both run the same code from this repository. The real difference is who register
 
 Post0 is free to host yourself on Railway, a VPS with Coolify or Dokploy, or any server with Docker Compose. The [self-hosting guide](docs/self-hosting/README.md) covers every step, including the developer app each platform needs.
 
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/post0)
+
+The Railway template sets up all six services with nothing to fill in. Open the URL it gives you and create your account.
+
 **Not a developer?** Copy this prompt into an AI agent that can run commands, such as Claude Code, Codex or Cursor. It sets Post0 up on Railway with you, one step at a time.
 
 ```text
