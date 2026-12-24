@@ -17,7 +17,10 @@ import {
   Post0ScreenFrame,
   type Post0Shot,
 } from '@post0/frontend/components/post0-site/post0-screens';
-import { Table } from '@post0/frontend/components/post0-site/post0-article';
+import {
+  Post0PriceCompare,
+  type Post0PriceRow,
+} from '@post0/frontend/components/post0-site/post0-price-compare';
 import {
   POST0_COMPARISONS,
   POST0_OVERVIEW,
@@ -204,38 +207,28 @@ const checkedOn = (date: string) =>
     timeZone: 'UTC',
   });
 
-const priceRows = [
-  [
-    'Post0',
-    POST0_OVERVIEW.free,
-    POST0_OVERVIEW.paidFrom,
-    <Link key="post0" href="/pricing" className="underline underline-offset-4">
-      {checkedOn(POST0_SITE.factsCheckedOn)}
-    </Link>,
-  ],
+const priceRows: Post0PriceRow[] = [
+  {
+    name: 'Post0',
+    href: '/pricing',
+    free: POST0_OVERVIEW.free,
+    paidFrom: POST0_OVERVIEW.paidFrom,
+    sourceHref: '/pricing',
+    checked: checkedOn(POST0_SITE.factsCheckedOn),
+    ours: true,
+  },
   ...POST0_COMPARISONS.filter((item) =>
     ['hootsuite', 'buffer', 'later', 'repurpose-io', 'post-bridge'].includes(
       item.slug
     )
-  ).map((item) => [
-    <Link
-      key={item.slug}
-      href={`/compare/${item.slug}`}
-      className="underline-offset-4 hover:underline"
-    >
-      {item.name}
-    </Link>,
-    item.overview.free,
-    item.overview.paidFrom,
-    <a
-      key={`${item.slug}-source`}
-      href={item.pricingUrl}
-      aria-label={`${item.name} pricing page, checked ${checkedOn(item.checkedOn)}`}
-      className="underline underline-offset-4"
-    >
-      {checkedOn(item.checkedOn)}
-    </a>,
-  ]),
+  ).map((item) => ({
+    name: item.name,
+    href: `/compare/${item.slug}`,
+    free: item.overview.free,
+    paidFrom: item.overview.paidFrom,
+    sourceHref: item.pricingUrl,
+    checked: checkedOn(item.checkedOn),
+  })),
 ];
 
 // Shown next to the sign-up buttons. Pro is billed through the App Store or
@@ -648,14 +641,10 @@ export default async function Post0PublicHome() {
           </h2>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-[#625f58]">
             Post0 Pro has one flat price for all your channels, while some other
-            schedulers charge per channel or per user. The prices below come
-            from each company&apos;s own pricing page.
+            schedulers charge per channel or per user. Prices are in USD, taken
+            from each company&apos;s own pricing page on the date shown.
           </p>
-          <Table
-            caption="Lowest advertised prices in USD. Each date links to the page it was checked on."
-            head={['Tool', 'Free option', 'Paid plans from', 'Price checked']}
-            rows={priceRows}
-          />
+          <Post0PriceCompare rows={priceRows} />
           <Link
             href="/compare"
             className="mt-5 inline-block text-sm font-semibold underline underline-offset-4"
@@ -692,9 +681,9 @@ export default async function Post0PublicHome() {
                     strokeWidth="2"
                     strokeLinecap="round"
                     aria-hidden="true"
-                    className="shrink-0 transition-transform group-open:rotate-45"
+                    className="shrink-0 text-[#78716c] transition-transform duration-200 group-open:rotate-180"
                   >
-                    <path d="M12 5v14M5 12h14" />
+                    <path d="m6 9 6 6 6-6" />
                   </svg>
                 </summary>
                 <p className="mt-2 pr-8 leading-7 text-[#625f58]">
