@@ -810,18 +810,18 @@ struct ComposerView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("destinationResult.\(account.id.rawValue)")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        if case .published = result {
+                        if state.retryableAccounts.contains(account.id), let onRetry {
+                            Button("Retry") { onRetry(account.id) }
+                                .buttonStyle(Post0SecondaryButtonStyle())
+                                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+                                .disabled(model.isPublishing)
+                                .accessibilityLabel("Retry \(account.provider.displayName)")
+                                .accessibilityIdentifier("retryDestination.\(account.id.rawValue)")
+                        } else if case .published = result {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(Post0Design.success)
                                 .accessibilityHidden(true)
                         }
-                    }
-                    if state.retryableAccounts.contains(account.id), let onRetry {
-                        Button("Retry") { onRetry(account.id) }
-                            .buttonStyle(Post0SecondaryButtonStyle())
-                            .disabled(model.isPublishing)
-                            .accessibilityLabel("Retry \(account.provider.displayName)")
-                            .accessibilityIdentifier("retryDestination.\(account.id.rawValue)")
                     }
                 }
             }

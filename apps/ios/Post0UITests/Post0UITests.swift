@@ -754,7 +754,7 @@ final class Post0UITests: XCTestCase {
         attachScreenshot(named: "inspiration-filtered")
 
         app.buttons["filterInspirationChannels"].tap()
-        app.buttons["Kodoku Tennis · Instagram"].tap()
+        app.buttons["Kodoku Tennis (Instagram)"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["inspirationEmpty"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["No matches"].exists)
         attachScreenshot(named: "inspiration-no-matches")
