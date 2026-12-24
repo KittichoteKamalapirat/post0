@@ -92,7 +92,7 @@ const PickScene = () => (
   >
     <span className="relative block h-24 w-16 shrink-0 overflow-hidden rounded-[10px]">
       <img
-        src="/post0/week/cook-overhead.jpg"
+        src="/post0/week/christmas-soup.jpg"
         alt=""
         className="h-full w-full object-cover"
       />
