@@ -319,9 +319,13 @@ export class AgentGraphService {
     try {
       const newContent = await Promise.all(
         (state.content || []).map(async (p) => {
-          const image =
+          // Upload here: the graph state is streamed to the browser, so it
+          // must hold the file URL and not megabytes of base64
+          const image = await this.storage.uploadSimple(
             'data:image/png;base64,' +
-            (await this._openaiService.generateImage(p.prompt!));
+              (await this._openaiService.generateImage(p.prompt!)),
+            state.orgId
+          );
           return {
             ...p,
             image,
@@ -341,12 +345,11 @@ export class AgentGraphService {
     const all = await Promise.all(
       (state.content || []).map(async (p) => {
         if (p.image) {
-          const upload = await this.storage.uploadSimple(p.image);
-          const name = upload.split('/').pop()!;
+          const name = p.image.split('/').pop()!;
           const uploadWithId = await this._mediaService.saveFile(
             state.orgId,
             name,
-            upload
+            p.image
           );
 
           return {

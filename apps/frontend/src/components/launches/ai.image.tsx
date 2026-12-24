@@ -65,10 +65,11 @@ ${style}
 `,
         }),
       });
-      const image = await response.json();
       if (!response.ok) {
-        throw new Error(image?.message);
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error?.message);
       }
+      const image = await response.json();
       if (image) {
         onChange(image);
       }
