@@ -4,10 +4,25 @@ Thanks for helping make Post0 better. Bug reports, fixes, docs and ideas are all
 
 ## Before you start
 
-- **Small changes** (typos, small bug fixes, docs): open a pull request directly.
+- **Small changes** (a typo, a fix of a few lines, docs): open a pull request directly.
 - **Larger changes** (new features, new platforms, behavior changes): [open an issue](https://github.com/KittichoteKamalapirat/post0/issues/new/choose) first, so we can agree on the approach before you spend time on it.
-- Looking for something to pick up? Try an issue labelled [`good first issue`](https://github.com/KittichoteKamalapirat/post0/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [`help wanted`](https://github.com/KittichoteKamalapirat/post0/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). Comment on it so nobody else works on it at the same time.
+- Search the [issues](https://github.com/KittichoteKamalapirat/post0/issues) and [pull requests](https://github.com/KittichoteKamalapirat/post0/pulls) first, so two people don't build the same thing.
 - Security problems never go in a public issue. Follow the [security policy](SECURITY.md).
+
+## Finding something to work on
+
+- Issues labelled [`good first issue`](https://github.com/KittichoteKamalapirat/post0/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) are small and well described. We don't assign them: the first pull request that meets the bar gets merged.
+- For bigger issues labelled [`help wanted`](https://github.com/KittichoteKamalapirat/post0/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22), comment that you'd like to take it. Once it's assigned to you, open a draft pull request within a week, or say if you can't, so someone else can pick it up.
+- Some areas need an issue and a maintainer's OK before any code, even for small changes: billing and payment webhooks, Temporal workflows, the YouTube compliance code, and sign-in.
+
+## Other ways to help
+
+You don't need to write code to help:
+
+- **Report bugs** with the platform, the steps and a screenshot. Bugs that only happen on one platform are the hardest for us to find.
+- **Test on your own accounts.** Try posting to a platform you use and tell us what broke or felt confusing.
+- **Fix a translation.** The app's text lives in `libraries/react-shared-libraries/src/translation/locales`. Many languages were machine translated, so a native speaker's fix helps a lot.
+- **Improve the docs**, including this guide, the README and the guides on post0.ai.
 
 ## Development setup
 
@@ -51,10 +66,15 @@ A prefix for the area is fine when it helps (`Homepage: ...`, `iOS: ...`, `n8n n
 
 ## Pull requests
 
-1. Keep each pull request to one change. Split unrelated fixes.
+A pull request should make sense on its own to someone reading it months from now. Before you open one:
+
+1. Keep it to one change, with no unrelated edits. Split unrelated fixes.
 2. Fill in the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). The `# What kind of change does this PR introduce?` section needs real detail, and `# QA` needs numbered steps a reviewer can follow without asking you anything. "N/A" counts as no QA.
-3. Add before and after screenshots for any visible change, on desktop and on a phone width.
-4. Run the checks CI runs, from the repository root:
+3. Link the issue with `Closes #123`, so it closes when the pull request merges.
+4. Add before and after screenshots for any visible change, on desktop and on a phone width. A short screen recording is even better for a flow.
+5. Review your own diff first, the way a reviewer would. Explain trade-offs and anything temporary.
+6. Add a dependency only when you need it, and say why in the pull request.
+7. Run the checks CI runs, from the repository root:
 
    ```bash
    pnpm lint
@@ -62,9 +82,16 @@ A prefix for the area is fine when it helps (`Homepage: ...`, `iOS: ...`, `n8n n
    node scripts/upstream-brand.mjs
    ```
 
-5. Never commit secrets, `.env` files, access tokens or real user data. Secret scanning and push protection are on.
+8. Never commit secrets, `.env` files, access tokens or real user data. Secret scanning and push protection are on.
 
-AI-assisted contributions are welcome, as long as you have read, understood and tested every line you submit.
+### Using AI
+
+AI-assisted contributions are welcome. Post0 itself is built with AI coding agents. The rules:
+
+- You have read, understood and tested every line you submit, and you can answer questions about it.
+- Say in the pull request how you used AI, in one line.
+- Write the issue, the pull request description and your replies to reviewers in your own words. Short and plain beats long and generated.
+- Low-effort, mass-generated pull requests are closed without review.
 
 ## Code conventions
 
