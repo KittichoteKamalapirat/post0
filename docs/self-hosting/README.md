@@ -31,9 +31,14 @@ Vercel and Netlify can't run Post0, because it needs an always-on worker and Tem
 
 ## Option 1: Railway
 
-<!-- Add the Deploy on Railway button here once the template is published. -->
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/post0)
 
-A one-click Railway template is on the way. Until then, create the six services from the table above in one Railway project and set the variables from [Required settings](#required-settings). Give the Post0 service a volume at `/uploads` and a public domain on port 5000.
+1. Click **Deploy on Railway** and sign in. The template creates all six services from the table above, with every setting filled in.
+2. Click **Deploy** and wait about five minutes. Temporal is the slowest, and Post0 restarts on its own until Temporal is ready.
+3. Open the Post0 service's public URL and create your account. The first account can always sign up. Later sign-ups are off while `DISABLE_REGISTRATION` is `true`.
+4. Add the developer keys for each platform you want as variables on the Post0 service. See [Connect your social platforms](#connect-your-social-platforms).
+
+To build it by hand instead, create the six services in one Railway project and set the variables from [Required settings](#required-settings). Give the Post0 service a volume at `/uploads` and a public domain on port 5000.
 
 ## Option 2: Coolify or Dokploy
 
@@ -108,8 +113,9 @@ Help me self-host Post0, the open-source social media scheduler at
 https://github.com/KittichoteKamalapirat/post0.
 
 1. Read docs/self-hosting/README.md in that repository and follow it.
-2. Use Railway unless I ask for something else. Use the Railway CLI or the
-   Railway MCP server if you have one, and help me sign in if I'm not.
+2. Use Railway unless I ask for something else. Start from the template at
+   https://railway.com/deploy/post0. Use the Railway CLI or the Railway MCP
+   server if you have one, and help me sign in if I'm not.
 3. Ask me before anything that costs money.
 4. Generate JWT_SECRET for me and never show it in the chat.
 5. When the app is running, give me the link and help me create my account.
