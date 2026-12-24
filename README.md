@@ -58,6 +58,14 @@ Post0 is an open-source publishing tool for solo creators. Choose a short video 
 
 The web app, iPhone app and MCP support TikTok, Instagram, YouTube, Facebook Pages, Threads, LinkedIn, X and Pinterest. Post0 has Pinterest Standard access. Configure `PINTEREST_CLIENT_ID`, `PINTEREST_CLIENT_SECRET` and the OAuth callback `${FRONTEND_URL}/integrations/social/pinterest`. Pinterest defaults to production when configured. Set `PINTEREST_ENABLED=false` to disable new connections or `PINTEREST_API_ENV=sandbox` for sandbox testing.
 
+## Free slideshow skill for AI agents
+
+[`post0-slideshow`](skills/post0-slideshow/SKILL.md) lets Claude Code, Codex and other agents turn one idea into a photo slideshow, write the captions and save it as a draft in Post0. Connect the [Post0 MCP server](https://post0.ai/mcp), then install it:
+
+```bash
+npx skills add KittichoteKamalapirat/post0 --skill post0-slideshow
+```
+
 ## Run it yourself
 
 Prefer not to manage servers? [post0.ai](https://post0.ai) runs everything for you. To host it yourself, you need Node.js 22, pnpm 10 and Docker.
