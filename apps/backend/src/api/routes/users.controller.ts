@@ -30,6 +30,8 @@ import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/user
 import { UserDetailDto } from '@post0/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@post0/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@post0/nestjs-libraries/dtos/users/timezone.dto';
+import { HeardFromDto } from '@post0/nestjs-libraries/dtos/users/heard-from.dto';
+import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 import { HttpForbiddenException } from '@post0/nestjs-libraries/services/exception.filter';
 import { clearSessionCookies } from '@post0/backend/services/auth/auth.middleware';
 import { RealIP } from 'nestjs-real-ip';
@@ -254,6 +256,25 @@ export class UsersController {
     @Body() body: TimezoneDto
   ) {
     return this._userService.updateTimezone(user.id, body);
+  }
+
+  // The onboarding question "How did you hear about Post0?". Kept on the
+  // PostHog person, so every later event can be split by the answer.
+  @Post('/heard-from')
+  async heardFrom(
+    @GetUserFromRequest() user: User,
+    @Body() body: HeardFromDto,
+    @Req() req: Request
+  ) {
+    // an admin viewing someone else's account must not answer for them
+    if (!req.cookies.impersonate && !req.headers.impersonate) {
+      PostHogService.capture(user.id, 'heard_from_answered', {
+        source: body.source,
+        $set: { heard_from: body.source },
+      });
+    }
+
+    return { success: true };
   }
 
   @Post('/api-key/rotate')
