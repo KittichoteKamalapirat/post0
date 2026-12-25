@@ -23,11 +23,29 @@ const BADGES = [
     src: '/post0/badges/startup-fame.webp',
     width: 101,
   },
-  // Launchtory has no badge of its own, so this one is drawn below.
+  {
+    name: 'Better Launch',
+    href: 'https://www.betterlaunch.co/product/post0',
+    src: '/post0/badges/better-launch.svg',
+    width: 114,
+  },
+  {
+    name: 'Launch Llama',
+    href: 'https://tools.launchllama.co/products/post0',
+    src: '/post0/badges/launch-llama.webp',
+    width: 121,
+  },
+  // Launchtory has no badge of its own, and AppLauncher's own one goes stale
+  // on launch day, so these are drawn below.
   {
     name: 'Launchtory',
     href: 'https://launchtory.com/projects/post0-ai',
     src: '/post0/badges/launchtory.svg',
+  },
+  {
+    name: 'AppLauncher',
+    href: 'https://applauncher.dev/apps/post0/',
+    src: '/post0/badges/applauncher.svg',
   },
 ];
 
