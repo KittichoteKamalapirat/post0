@@ -55,6 +55,7 @@ const TOOLS: {
   },
   {
     name: 'Metricool',
+    href: '/compare/metricool',
     prices: [
       [25, 20],
       [25, 20],
