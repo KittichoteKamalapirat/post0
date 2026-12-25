@@ -142,6 +142,10 @@ describe('Post0McpToolsService', () => {
         client.createPost0PhotoPost,
       ]) {
         expect(tool.description).toContain('use createPost0PinterestPin');
+        // the upload link's file is gone after the first post
+        expect(tool.description).toContain(
+          'pass the media path the first call returned as download_url'
+        );
       }
     }
   );

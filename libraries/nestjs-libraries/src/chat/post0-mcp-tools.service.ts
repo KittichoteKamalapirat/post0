@@ -143,6 +143,11 @@ function organizationId(input: unknown, context: unknown): string {
 const ATTACHMENT_HINT =
   ' If the user attached an image or video in the chat, it cannot be passed here directly: if this app can send attached files to tools, call uploadPost0Files with it and use the download_url it returns; otherwise call uploadWidgetTool, ask the user to drop the same file into the upload box, then use the path it returns as download_url.';
 
+// The first post copies the file into the media library and drops the upload
+// link's file, so the next channels must use the copy
+const crossPostHint = (kind: 'video' | 'photos') =>
+  ` To cross-post the same ${kind} to several platforms, call this once per channel with its own caption, and for every channel after the first pass the media path the first call returned as download_url instead of uploading again.`;
+
 function contentHtml(title: string, description: string) {
   const escape = (value: string) =>
     value.replace(
@@ -443,7 +448,7 @@ export class Post0McpToolsService {
       listPost0Channels: createTool({
         id: 'listPost0Channels',
         description:
-          'List connected channels on platforms enabled for this Post0 account. Supported platforms include Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest. Check each channel’s disabled flag before posting.',
+          'List the social accounts connected to Post0. Call it first when the user wants to post, cross-post or schedule a video or photos to social media. Supported platforms include Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest. Check each channel’s disabled flag before posting.',
         mcp: {
           annotations: {
             title: 'List Post0 channels',
@@ -474,7 +479,7 @@ export class Post0McpToolsService {
       inspectPost0Channel: createTool({
         id: 'inspectPost0Channel',
         description:
-          'Inspect the current posting rules and provider settings for one connected Post0 channel before creating a post.',
+          'Check what one connected Post0 channel needs before posting: its rules, caption limit and settings, for example TikTok privacy or Pinterest boards. Call it for each channel the user wants to post to.',
         mcp: {
           annotations: {
             title: 'Inspect Post0 channel requirements',
@@ -541,7 +546,8 @@ export class Post0McpToolsService {
       createPost0VideoPost: createTool({
         id: 'createPost0VideoPost',
         description:
-          'Create a Post0 video draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and coverFile to set the Instagram Reel cover or YouTube thumbnail.' +
+          'Post a video now, schedule it for later, or save it as a draft on one connected channel: a TikTok video, Instagram Reel, YouTube video or Short, or a Facebook, Threads, LinkedIn or X video. Not for Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For Instagram, settings.is_trial_reel shares the Reel with non-followers first, and settings.collaborators invites up to 3 accounts as collaborators. Add firstComment to post a comment right after the video, and coverFile to set the Instagram Reel cover or YouTube thumbnail.' +
+          crossPostHint('video') +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
@@ -830,7 +836,8 @@ export class Post0McpToolsService {
       createPost0PhotoPost: createTool({
         id: 'createPost0PhotoPost',
         description:
-          'Create a Post0 photo post (a single image or a photo carousel / slideshow, in order) as a draft, scheduled post, or immediate post for one connected channel other than Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it. Add firstComment to post a comment right after the photos.' +
+          'Post photos now, schedule them for later, or save them as a draft on one connected channel: a single image, or a photo carousel / slideshow in order. Not for YouTube, which takes no photos here, or Pinterest (use createPost0PinterestPin for Pinterest). Inspect the channel first and provide its required settings. For TikTok, settings.content_posting_method "UPLOAD" sends the slideshow to the TikTok app inbox as a draft instead of publishing it. Add firstComment to post a comment right after the photos.' +
+          crossPostHint('photos') +
           (variant === 'public' ? ATTACHMENT_HINT : ''),
         mcp: {
           annotations: {
@@ -1067,7 +1074,7 @@ export class Post0McpToolsService {
       listPost0Posts: createTool({
         id: 'listPost0Posts',
         description:
-          'List Post0 posts published or scheduled in a date range (default: the last 30 days), newest first, to find the postId for getPost0PostInsights. Optionally limit to one channel.',
+          'List Post0 posts published or scheduled in a date range (default: the last 30 days), newest first. Use it to find a post, or its postId for getPost0PostInsights. Optionally limit to one channel.',
         mcp: {
           annotations: {
             title: 'List Post0 posts',
@@ -1140,7 +1147,7 @@ export class Post0McpToolsService {
       getPost0PostInsights: createTool({
         id: 'getPost0PostInsights',
         description:
-          'Read the live insights of one published Post0 post from its platform: views, likes, comments, shares and saves, plus watch metrics where the platform shares them. Instagram Reels (trial reels too) add average watch time, 3s skip rate and 3s hold rate (100 minus skip rate); YouTube adds engaged views, average view duration and average percentage viewed; Pinterest video Pins add video starts, 10s views, 95% completions and average watch time. Instagram numbers can lag up to 48 hours. Use listPost0Posts to find the postId.',
+          'See how one published Post0 post is doing, live from its platform: views, likes, comments, shares and saves, plus watch metrics where the platform shares them. Instagram Reels (trial reels too) add average watch time, 3s skip rate and 3s hold rate (100 minus skip rate); YouTube adds engaged views, average view duration and average percentage viewed; Pinterest video Pins add video starts, 10s views, 95% completions and average watch time. Instagram numbers can lag up to 48 hours. Use listPost0Posts to find the postId.',
         mcp: {
           annotations: {
             title: 'Get Post0 post insights',
@@ -1206,7 +1213,7 @@ export class Post0McpToolsService {
       createPost0UploadUrl: createTool({
         id: 'createPost0UploadUrl',
         description:
-          'Get a temporary upload link for a local image or video. PUT the file bytes to uploadUrl with the returned headers (for example: curl -X PUT -H "Content-Type: image/jpeg" --data-binary @slide1.jpg "<uploadUrl>"), then pass fileUrl as download_url to createPost0PhotoPost, createPost0VideoPost or createPost0PinterestPin. The link expires after 3 hours and only accepts a file of exactly the declared type and size.',
+          'Get a temporary upload link for a local image or video. PUT the file bytes to uploadUrl with the returned headers (for example: curl -X PUT -H "Content-Type: image/jpeg" --data-binary @slide1.jpg "<uploadUrl>"), then pass fileUrl as download_url to createPost0PhotoPost, createPost0VideoPost or createPost0PinterestPin. The link expires after 3 hours and only accepts a file of exactly the declared type and size. fileUrl works for one post call only: to post the same file to more channels, use the media path the first post returned; if that call failed, get a new link and upload again.',
         mcp: {
           annotations: {
             title: 'Get Post0 upload link',
