@@ -16,6 +16,7 @@ import { useVariables } from '@post0/react/helpers/variable.context';
 import { FarcasterProvider } from '@post0/frontend/components/auth/providers/farcaster.provider';
 import WalletProvider from '@post0/frontend/components/auth/providers/wallet.provider';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { TermsNotice } from '@post0/frontend/components/auth/terms.notice';
 type Inputs = {
   email: string;
   password: string;
@@ -126,6 +127,7 @@ export function Login() {
                   </Link>
                 </div>
               )}
+              <TermsNotice />
               <div className="text-center mt-[8px]">
                 <div className="w-full flex">
                   <Button

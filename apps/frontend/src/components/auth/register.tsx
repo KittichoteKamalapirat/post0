@@ -5,7 +5,7 @@ import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import Link from 'next/link';
 import { Button } from '@post0/react/form/button';
 import { Input } from '@post0/react/form/input';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { CreateOrgUserDto } from '@post0/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { GithubProvider } from '@post0/frontend/components/auth/providers/github.provider';
@@ -22,6 +22,7 @@ import { FarcasterProvider } from '@post0/frontend/components/auth/providers/far
 import dynamic from 'next/dynamic';
 import { WalletUiProvider } from '@post0/frontend/components/auth/providers/placeholder/wallet.ui.provider';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { TermsNotice } from '@post0/frontend/components/auth/terms.notice';
 import { useToaster } from '@post0/react/toaster/toaster';
 import useCookie from 'react-use-cookie';
 import {
@@ -124,6 +125,9 @@ export function RegisterAfter({
     billingEnabled,
   } = useVariables();
   const [loading, setLoading] = useState(false);
+  const [askForm, setAskForm] = useState(!token);
+  const submitted = useRef(false);
+  const toaster = useToaster();
   const router = useRouter();
   const fireEvents = useFireEvents();
   const track = useTrack();
@@ -155,6 +159,15 @@ export function RegisterAfter({
     },
   });
   const fetchData = useFetch();
+  // the email field, where errors show, is hidden after a provider sign-in
+  const showError = (message: string) => {
+    setLoading(false);
+    setAskForm(true);
+    form.setError('email', { message });
+    if (isAfterProvider) {
+      toaster.show(message, 'warning');
+    }
+  };
   const onSubmit: SubmitHandler<Inputs> = async (data) => {
     setLoading(true);
     await fetchData('/auth/register', {
@@ -179,20 +192,29 @@ export function RegisterAfter({
             }
           });
         } else {
-          form.setError('email', {
-            message: await response.text(),
-          });
+          showError(await response.text());
         }
       })
       .catch((e) => {
-        form.setError('email', {
-          message:
-            'General error: ' +
+        showError(
+          'General error: ' +
             e.toString() +
-            '. Please check your browser console.',
-        });
+            '. Please check your browser console.'
+        );
       });
   };
+  // After Google and the like there is nothing left to ask, the workspace
+  // name can be changed later
+  useEffect(() => {
+    if (!isAfterProvider || submitted.current) {
+      return;
+    }
+    submitted.current = true;
+    form.handleSubmit(onSubmit)();
+  }, []);
+  if (!askForm) {
+    return <LoadingComponent />;
+  }
   return (
     <FormProvider {...form}>
       <form className="flex-1 flex" onSubmit={form.handleSubmit(onSubmit)}>
@@ -257,32 +279,7 @@ export function RegisterAfter({
                   placeholder={t('my_workspace', DEFAULT_WORKSPACE_NAME)}
                 />
               </div>
-              <div className="text-[12px] text-post0-muted">
-                {t(
-                  'by_registering_you_agree_to_our',
-                  'By registering you agree to our'
-                )}
-                &nbsp;
-                <a
-                  href="/terms"
-                  target="_blank"
-                  className="underline hover:font-bold"
-                  rel="noopener noreferrer"
-                >
-                  {t('terms_of_service', 'Terms of Service')}
-                </a>
-                &nbsp;
-                {t('and', 'and')}&nbsp;
-                <a
-                  href="/privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline hover:font-bold"
-                >
-                  {t('privacy_policy', 'Privacy Policy')}
-                </a>
-                &nbsp;
-              </div>
+              <TermsNotice />
               <div className="text-center mt-6">
                 <div className="w-full flex">
                   <Button
