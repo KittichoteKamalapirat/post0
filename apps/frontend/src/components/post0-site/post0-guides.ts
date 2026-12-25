@@ -36,4 +36,12 @@ export const POST0_GUIDES: Post0Guide[] = [
       'Paid monthly, most schedulers cost $5 to $39 for one to three accounts and $15 to $60 for ten. Real prices for ten tools, what pushes the price up and what people forget to budget for.',
     updatedOn: '2026-12-25',
   },
+  {
+    slug: 'post-videos-from-chatgpt-or-claude',
+    title: 'Apps That Post Videos from ChatGPT and Claude, Compared',
+    label: 'Post from ChatGPT or Claude',
+    summary:
+      'ChatGPT and Claude cannot post by themselves. Five apps that let them publish to TikTok, Instagram and YouTube, what each free plan covers and how each one gets your video file.',
+    updatedOn: '2026-12-25',
+  },
 ];

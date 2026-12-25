@@ -686,6 +686,233 @@ export const POST0_COMPARISONS: Post0Comparison[] = [
       },
     ],
   },
+  {
+    slug: 'metricool',
+    name: 'Metricool',
+    checkedOn: '2026-12-25',
+    pricingUrl: 'https://metricool.com/pricing/',
+    overview: {
+      free: '1 brand, 20 posts a month (not LinkedIn or X)',
+      paidFrom: '$25/month ($20 billed yearly)',
+      paidFromUsd: 20,
+      badge: 'Strong analytics',
+      bestFor: 'Analytics, competitor tracking and ads beside scheduling',
+    },
+    title: 'Post0 vs Metricool (2026): Free Plans, Price and Video Posting',
+    description: `Post0 vs Metricool. Metricool is free for 20 posts a month, then $25 a month with deep analytics. Post0 Pro is ${proMonth} with X and LinkedIn.`,
+    answer:
+      'Pick Metricool if you want analytics, competitor tracking, ads and reports next to your calendar, or a free plan with more posts. Pick Post0 if you mainly post short video to TikTok, Instagram and YouTube, want X and LinkedIn at no extra cost, or run several accounts on the same platform.',
+    rows: [
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Free; Starter from $25/month ($20 billed yearly) for 5 brands; Advanced from $67/month ($53 yearly) for 15 brands',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: 'Free plan: 1 brand, 20 scheduled posts a month, 30 days of analytics',
+      },
+      {
+        label: 'Accounts',
+        post0: post0Accounts,
+        them: 'One account per platform in each brand',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'Those plus Bluesky, Google Business and Twitch; also ads on Google, Meta and TikTok',
+      },
+      {
+        label: 'X and LinkedIn',
+        post0: 'Included on both plans',
+        them: 'LinkedIn from the Starter plan; X is a $10/month add-on per account',
+      },
+      {
+        label: 'Built around',
+        post0: 'One short video to several platforms, checked per platform',
+        them: 'Analytics, planning, an inbox and ads in one dashboard',
+      },
+      {
+        label: 'AI assistants',
+        post0:
+          'Post from ChatGPT, Claude and other MCP clients on both plans; add the video file in the chat',
+        them: 'MCP server on every plan; attach the file in ChatGPT, or give Claude a link to it',
+      },
+    ],
+    theyAreBetterFor: [
+      'Analytics with long history, competitor tracking and PDF reports.',
+      'A free plan with 20 posts a month, against 5 videos on Post0.',
+      'Managing Google, Meta and TikTok ads in the same place.',
+      'Replying to messages from one inbox.',
+    ],
+    post0IsBetterFor: [
+      `A lower price if you only need to publish: ${proMonth} for unlimited channels.`,
+      'Posting to X and LinkedIn without a bigger plan or an add-on.',
+      'Several accounts on one platform, without setting up a brand for each.',
+    ],
+    faq: [
+      {
+        question: 'Is Metricool free?',
+        answer: `Yes. Metricool has a free plan for 1 brand with 20 scheduled posts a month, without LinkedIn or X. Post0 is free for ${freeVideos} on as many channels as you like, X and LinkedIn included.`,
+      },
+      {
+        question: 'Is there a cheaper alternative to Metricool?',
+        answer: `If you only need to publish, yes. Post0 Pro is ${proPrices}, while Metricool Starter is $25 a month or $20 a month billed yearly. Metricool also has competitor tracking and reports, which Post0 does not.`,
+      },
+      {
+        question: 'Can I use Metricool from ChatGPT or Claude?',
+        answer:
+          'Yes, on every Metricool plan. In ChatGPT you can attach the file. In Claude, Metricool needs a link to the video. Post0 works in both too, and shows an upload box in Claude.',
+      },
+    ],
+  },
+  {
+    slug: 'upload-post',
+    name: 'Upload-Post',
+    checkedOn: '2026-12-25',
+    pricingUrl: 'https://www.upload-post.com/pricing/',
+    overview: {
+      free: '10 uploads a month, without TikTok',
+      paidFrom: '$24/month ($16 billed yearly)',
+      paidFromUsd: 16,
+      badge: 'Made for developers',
+      bestFor: 'Posting from your own code or automations',
+    },
+    title: 'Post0 vs Upload-Post (2026): App or Social Media API?',
+    description: `Post0 vs Upload-Post. Upload-Post is an API for 22 networks from $24 a month; Post0 is a web and iPhone app with TikTok on its free plan, then ${proMonth}.`,
+    answer:
+      'Pick Upload-Post if you are a developer and want one API for 22 networks, or ready connections for n8n, Make and Zapier. Pick Post0 if you want an app you open on the web or your iPhone, with TikTok on the free plan and each platform’s settings checked before a video goes out.',
+    rows: [
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Free; Basic $24/month ($16 billed yearly); Professional $50 ($33 yearly); Advanced $147 ($118 yearly)',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: 'Free plan: 10 uploads a month, 2 profiles, no TikTok, no card needed',
+      },
+      {
+        label: 'Accounts',
+        post0: post0Accounts,
+        them: 'Counted in profiles, each with one account per platform: 2 on Free, 5 on Basic, 25 on Professional',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: '22, including Reddit, Bluesky, Google Business, Discord, Telegram, Mastodon and WordPress',
+      },
+      {
+        label: 'Built around',
+        post0: 'An app for one short video to several platforms',
+        them: 'A posting API, with Python and JavaScript kits and white-label for your own product',
+      },
+      {
+        label: 'AI assistants',
+        post0: 'Post from ChatGPT, Claude and other MCP clients on both plans',
+        them: 'ChatGPT plugin and Claude connector on every plan, with analytics, comments and DMs',
+      },
+    ],
+    theyAreBetterFor: [
+      'Developers who want to add posting to their own product.',
+      'Ready connections for n8n, Make, Zapier and Airtable.',
+      'Reddit, Bluesky, Discord, Telegram and other networks Post0 does not cover.',
+      'Reading comments and DMs from your AI assistant.',
+    ],
+    post0IsBetterFor: [
+      'Posting to TikTok on the free plan.',
+      'An iPhone app, for videos that are already on your phone.',
+      `A lower monthly price: ${proMonth} against $24.`,
+    ],
+    faq: [
+      {
+        question: 'Is Upload-Post free?',
+        answer: `Upload-Post has a free plan with 10 uploads a month and 2 profiles, but TikTok is not included. Post0’s free plan covers ${freeVideos}, TikTok included.`,
+      },
+      {
+        question: 'Does Post0 have an API too?',
+        answer:
+          'Yes, a REST API with API keys. Upload-Post goes further for developers, with Python and JavaScript kits and white-label for your own product.',
+      },
+      {
+        question: 'Do I need to code to use Post0?',
+        answer:
+          'No. You pick a video in the web or iPhone app, or ask ChatGPT or Claude to post it. Upload-Post also has a dashboard, but it is built around its API.',
+      },
+    ],
+  },
+  {
+    slug: 'socialync',
+    name: 'Socialync',
+    checkedOn: '2026-12-25',
+    pricingUrl: 'https://www.socialync.io/pricing',
+    overview: {
+      free: '3 posts a month, 5 accounts (not X)',
+      paidFrom: '$20/month for 5 accounts',
+      paidFromUsd: 20,
+      badge: 'iPhone and Android',
+      bestFor: 'Cross-posting with analytics and a comment inbox',
+    },
+    title: 'Post0 vs Socialync (2026): Cross-Posting Apps Compared',
+    description: `Post0 vs Socialync. Both post one video to TikTok, Instagram and YouTube. Socialync is $20 a month for 5 accounts; Post0 Pro is ${proMonth} for unlimited channels.`,
+    answer:
+      'Pick Socialync if you want an Android app, Bluesky, analytics or one inbox for comments. Pick Post0 if you connect more than 5 accounts, want a bigger free plan, or want to hand ChatGPT or Claude the video file itself.',
+    rows: [
+      {
+        label: 'Price',
+        post0: post0Price,
+        them: 'Free; Starter $20/month for 5 accounts; Creator $30 for 10; Agency $99 for 100',
+      },
+      {
+        label: 'Free option',
+        post0: post0Free,
+        them: 'Free plan: 3 posts a month, up to 5 accounts, not X; no card needed',
+      },
+      {
+        label: 'Pricing model',
+        post0: 'Flat price, unlimited channels',
+        them: 'Per account: 5 included, then $2/month each up to 25; extra X accounts $10/month',
+      },
+      {
+        label: 'Platforms',
+        post0: POST0_PLATFORM_SUMMARY,
+        them: 'Instagram, TikTok, Facebook, X, YouTube, LinkedIn, Threads, Bluesky, Pinterest',
+      },
+      {
+        label: 'Apps',
+        post0: 'Web and iPhone app, plus ChatGPT and Claude',
+        them: 'Web, iPhone and Android, plus ChatGPT and Claude',
+      },
+      {
+        label: 'AI assistants',
+        post0: 'Attach it in ChatGPT, or drop it in the upload box in Claude',
+        them: 'Upload it in Socialync first, or give the assistant a public link',
+      },
+    ],
+    theyAreBetterFor: [
+      'An Android app.',
+      'Analytics, and a comment inbox for 6 platforms.',
+      'AI captions written from what you say in the video.',
+      'Bluesky, which Post0 does not cover.',
+    ],
+    post0IsBetterFor: [
+      `More accounts: ${proMonth} no matter how many you connect, against $30 for 10.`,
+      `A bigger free plan: ${freeVideos} on unlimited channels, X included.`,
+      'Posting a video file straight from a ChatGPT or Claude chat.',
+    ],
+    faq: [
+      {
+        question: 'Is Socialync free?',
+        answer: `Socialync has a free plan with 3 posts a month on up to 5 accounts, without X. Post0 is free for ${freeVideos} on as many channels as you like.`,
+      },
+      {
+        question: 'Which is cheaper, Post0 or Socialync?',
+        answer: `Paid monthly, Post0 Pro is ${monthly.price} for unlimited channels. Socialync starts at $20 for 5 accounts and is $30 for 10.`,
+      },
+    ],
+  },
 ];
 
 // Each competitor's own site icon, saved in public/post0/compare/<slug>.png.
