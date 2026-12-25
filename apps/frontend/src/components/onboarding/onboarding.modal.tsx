@@ -4,6 +4,7 @@ import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.compon
 import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
+import { useLocalStorage } from '@mantine/hooks';
 import { orderBy } from 'lodash';
 import clsx from 'clsx';
 import SafeImage from '@post0/react/helpers/safe.image';
@@ -22,6 +23,10 @@ import {
   mcpClients,
 } from '@post0/frontend/components/public-api/public.component';
 import { McpClientIcon } from '@post0/frontend/components/public-api/mcp.client.icons';
+import {
+  HeardFromSource,
+  heardFromSources,
+} from '@post0/nestjs-libraries/dtos/users/heard-from.dto';
 import {
   CloseGlyph,
   RoundButton,
@@ -65,6 +70,13 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
   const [step, setStep] = useState(1);
   const modals = useModals();
   const t = useT();
+  const user = useUser();
+  // Connecting a channel reloads this modal, so the question is asked once
+  const [heardFromDone, setHeardFromDone] = useLocalStorage({
+    key: `heard-from-${user?.id}`,
+    defaultValue: false,
+    getInitialValueInEffect: false,
+  });
 
   const steps = useMemo(
     () => [
@@ -87,63 +99,139 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
         </RoundButton>
         <div className="flex-1 flex min-w-0 p-[32px] mobile:px-[16px] mobile:pt-[64px] mobile:pb-[calc(16px+env(safe-area-inset-bottom))]">
           <div className="flex flex-col gap-[24px] flex-1 min-w-0">
-            {/* Step indicators: the current step is ink, finished steps a check */}
-            <div className="flex flex-wrap items-center justify-center gap-[16px] mobile:gap-[10px]">
-              {steps.map((label, index) => {
-                const current = step === index + 1;
-                const done = step > index + 1;
-                return (
-                  <Fragment key={label}>
-                    {index > 0 && (
-                      <div className="w-[40px] mobile:w-[16px] h-[2px] bg-post0-line" />
-                    )}
-                    <div
-                      className="flex items-center gap-[8px]"
-                      aria-current={current ? 'step' : undefined}
-                    >
-                      <div
-                        className={clsx(
-                          'w-[32px] h-[32px] rounded-full flex items-center justify-center text-[14px] font-[600] transition-colors',
-                          current
-                            ? 'bg-post0-ink text-white'
-                            : done
-                            ? 'bg-post0-fill-strong text-post0-ink'
-                            : 'bg-post0-fill text-post0-muted'
+            {!heardFromDone ? (
+              <OnboardingHeardFrom onDone={() => setHeardFromDone(true)} />
+            ) : (
+              <>
+                {/* Step indicators: the current step is ink, finished steps a check */}
+                <div className="flex flex-wrap items-center justify-center gap-[16px] mobile:gap-[10px]">
+                  {steps.map((label, index) => {
+                    const current = step === index + 1;
+                    const done = step > index + 1;
+                    return (
+                      <Fragment key={label}>
+                        {index > 0 && (
+                          <div className="w-[40px] mobile:w-[16px] h-[2px] bg-post0-line" />
                         )}
-                      >
-                        {done ? <CheckGlyph /> : index + 1}
-                      </div>
-                      <span
-                        className={clsx(
-                          'text-[14px]',
-                          current
-                            ? 'font-[600] text-post0-ink'
-                            : 'text-post0-muted'
-                        )}
-                      >
-                        {label}
-                      </span>
-                    </div>
-                  </Fragment>
-                );
-              })}
-            </div>
+                        <div
+                          className="flex items-center gap-[8px]"
+                          aria-current={current ? 'step' : undefined}
+                        >
+                          <div
+                            className={clsx(
+                              'w-[32px] h-[32px] rounded-full flex items-center justify-center text-[14px] font-[600] transition-colors',
+                              current
+                                ? 'bg-post0-ink text-white'
+                                : done
+                                ? 'bg-post0-fill-strong text-post0-ink'
+                                : 'bg-post0-fill text-post0-muted'
+                            )}
+                          >
+                            {done ? <CheckGlyph /> : index + 1}
+                          </div>
+                          <span
+                            className={clsx(
+                              'text-[14px]',
+                              current
+                                ? 'font-[600] text-post0-ink'
+                                : 'text-post0-muted'
+                            )}
+                          >
+                            {label}
+                          </span>
+                        </div>
+                      </Fragment>
+                    );
+                  })}
+                </div>
 
-            {/* Step content */}
-            {step === 1 && (
-              <OnboardingStep1
-                onNext={() => setStep(2)}
-                onSkip={() => setStep(2)}
-              />
-            )}
-            {step === 2 && (
-              <OnboardingStep2
-                onBack={() => setStep(1)}
-                onNext={onClose}
-              />
+                {/* Step content */}
+                {step === 1 && (
+                  <OnboardingStep1
+                    onNext={() => setStep(2)}
+                    onSkip={() => setStep(2)}
+                  />
+                )}
+                {step === 2 && (
+                  <OnboardingStep2
+                    onBack={() => setStep(1)}
+                    onNext={onClose}
+                  />
+                )}
+              </>
             )}
           </div>
         </div>
+      </div>
+    </div>
+  );
+};
+
+const OnboardingHeardFrom: FC<{ onDone: () => void }> = ({ onDone }) => {
+  const fetch = useFetch();
+  const t = useT();
+
+  const labels: Record<HeardFromSource, string> = {
+    google: t('heard_from_google', 'Google or another search'),
+    chatgpt: 'ChatGPT',
+    claude: 'Claude',
+    tiktok: 'TikTok',
+    instagram: 'Instagram',
+    youtube: 'YouTube',
+    x: 'X',
+    reddit: 'Reddit',
+    app_store: 'App Store',
+    directory: t('heard_from_directory', 'A list of tools or apps'),
+    friend: t('heard_from_friend', 'A friend or colleague'),
+    message: t('heard_from_message', 'An email or message from us'),
+    other: t('heard_from_other', 'Somewhere else'),
+  };
+
+  const answer = useCallback(
+    (source: HeardFromSource) => () => {
+      // the answer is only for our own numbers, so setup never waits for it
+      fetch('/user/heard-from', {
+        method: 'POST',
+        body: JSON.stringify({ source }),
+      }).catch(() => {});
+      onDone();
+    },
+    [fetch, onDone]
+  );
+
+  return (
+    <div className="flex flex-col gap-[24px] flex-1 min-w-0">
+      <div className="flex gap-[4px] flex-col text-center mobile:pt-0 pt-[32px]">
+        <div className="text-[24px] font-[700] tracking-[-0.025em] text-post0-ink">
+          {t('how_did_you_hear', 'How did you hear about Post0?')}
+        </div>
+        <div className="text-[14px] text-post0-muted">
+          {t(
+            'how_did_you_hear_description',
+            'One tap. It helps us know where to spend our time.'
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap justify-center gap-[10px] w-full max-w-[560px] mx-auto">
+        {heardFromSources.map((source) => (
+          <button
+            key={source}
+            type="button"
+            onClick={answer(source)}
+            className="cursor-pointer px-[18px] h-[44px] mobile:h-[48px] rounded-full text-[15px] font-[600] bg-post0-fill text-post0-ink transition-colors hover:bg-post0-fill-strong"
+          >
+            {labels[source]}
+          </button>
+        ))}
+      </div>
+      <div className="flex justify-end pt-[24px] mt-auto">
+        <button
+          type="button"
+          onClick={onDone}
+          className="px-[16px] h-[44px] mobile:h-[48px] rounded-full text-[15px] font-[600] text-post0-muted transition-colors hover:text-post0-ink hover:bg-post0-hover"
+        >
+          {t('skip', 'Skip')}
+        </button>
       </div>
     </div>
   );

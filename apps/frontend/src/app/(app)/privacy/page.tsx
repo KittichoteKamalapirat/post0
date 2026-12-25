@@ -88,8 +88,9 @@ export default function PrivacyPage() {
           <strong>Product analytics.</strong> We use PostHog to count visits
           and to learn how people find Post0. It stores a cookie in your
           browser and records the pages you view, the site or campaign that
-          referred you, and, once you sign in, your Post0 account ID. We do not
-          send PostHog your email address, your content or your connected
+          referred you, and, once you sign in, your Post0 account ID and your
+          answer if you tell us how you heard about Post0. We do not send
+          PostHog your email address, your content or your connected
           accounts.
         </p>
         <p className="mb-6">
