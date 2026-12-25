@@ -46,6 +46,8 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   transformSaveData: (selection: TSelection) => any;
   isSelected: (item: TItem, selection: TSelection | null) => boolean;
   details?: (item: TItem) => string;
+  // A reason the item can't be picked; the row stays visible but disabled
+  unavailableReason?: (item: TItem) => string | undefined;
   getItemId: (item: TItem) => string;
 }
 
@@ -70,6 +72,7 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
     transformSaveData,
     isSelected,
     getItemId,
+    unavailableReason,
   } = config;
 
   return function ContinueProviderComponent(props: ContinueProviderProps) {
@@ -112,6 +115,8 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
         ) || []
       );
     }, [resolvedData, existingId]);
+    const hiddenCount =
+      ((resolvedData as TItem[])?.length || 0) - filteredData.length;
 
     if (!filteredData.length && EmptyState) {
       return (
@@ -157,7 +162,8 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
         >
           {filteredData.map((item) => {
             const details = config.details?.(item);
-            const selected = isSelected(item, selection);
+            const unavailable = unavailableReason?.(item);
+            const selected = !unavailable && isSelected(item, selection);
             const picture =
               typeof item.picture === 'string'
                 ? item.picture
@@ -166,10 +172,12 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
               <label
                 key={getItemId(item)}
                 className={clsx(
-                  'flex w-full shrink-0 cursor-pointer items-center gap-3 rounded-2xl border p-3 focus-within:ring-2 focus-within:ring-textColor focus-within:ring-offset-2',
-                  selected
-                    ? 'border-textColor bg-input'
-                    : 'border-newBorder bg-newBgColorInner hover:bg-input'
+                  'flex w-full shrink-0 items-center gap-3 rounded-2xl border p-3 focus-within:ring-2 focus-within:ring-textColor focus-within:ring-offset-2',
+                  unavailable
+                    ? 'cursor-not-allowed border-newBorder bg-newBgColorInner'
+                    : selected
+                    ? 'cursor-pointer border-textColor bg-input'
+                    : 'cursor-pointer border-newBorder bg-newBgColorInner hover:bg-input'
                 )}
               >
                 <input
@@ -178,12 +186,15 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
                   name={group}
                   value={getItemId(item)}
                   checked={selected}
-                  disabled={isSaving}
+                  disabled={isSaving || !!unavailable}
                   onChange={handleSelect(item)}
                 />
                 {picture ? (
                   <img
-                    className="h-11 w-11 shrink-0 rounded-full object-cover"
+                    className={clsx(
+                      'h-11 w-11 shrink-0 rounded-full object-cover',
+                      unavailable && 'opacity-50'
+                    )}
                     src={picture}
                     alt=""
                   />
@@ -209,6 +220,11 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
                       {details}
                     </span>
                   )}
+                  {unavailable && (
+                    <span className="mt-1 block text-sm text-[var(--post0-muted)]">
+                      {unavailable}
+                    </span>
+                  )}
                   {item.subscriberCount && (
                     <span className="block text-sm text-[var(--post0-muted)]">
                       {Number(item.subscriberCount).toLocaleString()}{' '}
@@ -220,6 +236,7 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
                   aria-hidden="true"
                   className={clsx(
                     'grid h-5 w-5 shrink-0 place-items-center rounded-full border',
+                    unavailable && 'hidden',
                     selected
                       ? 'border-textColor bg-textColor'
                       : 'border-newBorder'
@@ -241,6 +258,15 @@ export function withContinueProvider<TItem extends ChannelOption, TSelection>(
             );
           })}
         </div>
+        {hiddenCount > 0 && (
+          <p className="text-sm text-[var(--post0-muted)]">
+            {t(
+              'already_connected_hidden',
+              'Already connected in this workspace, so not shown: {{count}}',
+              { count: hiddenCount }
+            )}
+          </p>
+        )}
         <Button
           className="min-h-12 w-full focus-visible:ring-2 focus-visible:ring-textColor focus-visible:ring-offset-2"
           disabled={!selection || isSaving}
