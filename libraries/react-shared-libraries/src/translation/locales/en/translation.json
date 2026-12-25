@@ -1071,5 +1071,12 @@
   "inspiration_undo": "Undo",
   "inspiration_untitled": "{{platform}} video",
   "inspiration_used": "Used",
-  "inspiration_why_saved": "Why you saved it"
+  "inspiration_why_saved": "Why you saved it",
+  "how_did_you_hear": "How did you hear about Post0?",
+  "how_did_you_hear_description": "One tap. It helps us know where to spend our time.",
+  "heard_from_google": "Google or another search",
+  "heard_from_directory": "A list of tools or apps",
+  "heard_from_friend": "A friend or colleague",
+  "heard_from_message": "An email or message from us",
+  "heard_from_other": "Somewhere else"
 }
