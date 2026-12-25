@@ -322,6 +322,16 @@ final class Post0Session {
         guard (200...201).contains(response.statusCode) else { throw SessionError.invalidResponse }
     }
 
+    func sendHeardFrom(_ source: HeardFromSource) async throws {
+        guard state == .authenticated || state == .guest else { throw SessionError.authenticationRequired }
+        var request = URLRequest(url: configuration.apiURL(path: "user/heard-from"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["source": source.rawValue])
+        let (_, response) = try await send(request)
+        guard (200...201).contains(response.statusCode) else { throw SessionError.invalidResponse }
+    }
+
     struct DeletionImpact: Codable, Equatable {
         let channels: Int
         let scheduledPosts: Int

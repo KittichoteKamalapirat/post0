@@ -79,6 +79,17 @@ final class Post0UITests: XCTestCase {
         XCTAssertFalse(connected.buttons["onboardingReviewButton"].isEnabled)
     }
 
+    func testHeardFromContinuesAfterAnAnswerOrSkip() {
+        for button in ["heardFrom.google", "skipHeardFrom"] {
+            let app = launchScenario("onboardingHeardFrom")
+            XCTAssertTrue(app.staticTexts["firstPostHeardFromScreen"].waitForExistence(timeout: 5))
+            attachScreenshot(named: "onboardingHeardFrom")
+            app.buttons[button].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["firstPostConnectScreen"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
     func testFirstPostScheduleReviewAndSuccessScreens() {
         for (scenario, identifier) in [
             ("onboardingSchedule", "firstPostScheduleScreen"),

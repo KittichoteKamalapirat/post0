@@ -512,3 +512,28 @@ extension ChannelGroupsSnapshot {
         return true
     }
 }
+
+/// The answers to "How did you hear about Post0?". Raw values match `heardFromSources` on the server.
+enum HeardFromSource: String, CaseIterable, Sendable {
+    case google, chatgpt, claude, tiktok, instagram, youtube, x, reddit
+    case appStore = "app_store"
+    case directory, friend, message, other
+
+    var title: String {
+        switch self {
+        case .google: "Google or another search"
+        case .chatgpt: "ChatGPT"
+        case .claude: "Claude"
+        case .tiktok: "TikTok"
+        case .instagram: "Instagram"
+        case .youtube: "YouTube"
+        case .x: "X"
+        case .reddit: "Reddit"
+        case .appStore: "App Store"
+        case .directory: "A list of tools or apps"
+        case .friend: "A friend or colleague"
+        case .message: "An email or message from us"
+        case .other: "Somewhere else"
+        }
+    }
+}

@@ -77,11 +77,12 @@ private enum AuthenticatedRoute: Hashable {
 }
 
 private enum FirstPostStage: Equatable {
-    case welcome, connect, compose, schedule, review, result
+    case welcome, heardFrom, connect, compose, schedule, review, result
 
     init?(fixture: FixtureScenario?) {
         switch fixture {
         case .onboardingWelcome: self = .welcome
+        case .onboardingHeardFrom: self = .heardFrom
         case .onboardingConnect, .onboardingConnectEmpty: self = .connect
         case .onboardingCompose: self = .compose
         case .onboardingSchedule: self = .schedule
@@ -296,6 +297,7 @@ struct Post0RootView: View {
             }
             switch firstPostStage {
             case .welcome: return "Onboarding welcome"
+            case .heardFrom: return "Onboarding heard from"
             case .connect: return "Onboarding connect"
             case .compose: return "Onboarding compose"
             case .schedule: return "Onboarding schedule"
@@ -383,7 +385,7 @@ struct Post0RootView: View {
                         Task {
                             guard !fixtureMode else { return }
                             await model.beginGuestOnboarding()
-                            if model.session.state == .guest { firstPostStage = .connect }
+                            if model.session.state == .guest, firstPostStage == .welcome { firstPostStage = stageAfterWelcome }
                         }
                     },
                     onSignIn: { preAuthStage = .signIn },
@@ -518,10 +520,16 @@ struct Post0RootView: View {
         return !UserDefaults.standard.bool(forKey: key)
     }
 
-    private var onboardingCompletionKey: String? {
-        guard let scope = model.onboardingOwnerScope else { return nil }
+    private var onboardingCompletionKey: String? { storageKey("firstPostOnboardingCompleted", for: model.onboardingOwnerScope) }
+    // Per person, so a second workspace does not ask again.
+    private var heardFromKey: String? {
+        storageKey("heardFromAsked", for: model.onboardingOwnerScope?.split(separator: "|").first.map(String.init))
+    }
+
+    private func storageKey(_ name: String, for scope: String?) -> String? {
+        guard let scope else { return nil }
         let digest = SHA256.hash(data: Data(scope.utf8))
-        return "post0.firstPostOnboardingCompleted." + digest.map { String(format: "%02x", $0) }.joined()
+        return "post0.\(name)." + digest.map { String(format: "%02x", $0) }.joined()
     }
 
     private var firstPostFlow: some View {
@@ -540,9 +548,11 @@ struct Post0RootView: View {
         switch firstPostStage {
         case .welcome:
             FirstPostWelcomeView(
-                onContinue: { firstPostStage = .connect },
+                onContinue: { firstPostStage = stageAfterWelcome },
                 onSignIn: model.session.state == .guest ? { preAuthStage = .signIn } : nil
             )
+        case .heardFrom:
+            FirstPostHeardFromView(onAnswer: finishHeardFrom)
         case .connect:
             if let composer = model.composer {
                 FirstPostConnectView(
@@ -602,6 +612,19 @@ struct Post0RootView: View {
                 )
             }
         }
+    }
+
+    // A new account is asked once. Replaying the introduction from Settings never asks.
+    private var stageAfterWelcome: FirstPostStage {
+        guard !replayOnboarding, let key = heardFromKey, !UserDefaults.standard.bool(forKey: key) else { return .connect }
+        return .heardFrom
+    }
+
+    private func finishHeardFrom(_ source: HeardFromSource?) {
+        guard firstPostStage == .heardFrom else { return }
+        if let key = heardFromKey { UserDefaults.standard.set(true, forKey: key) }
+        if let source { model.sendHeardFrom(source) }
+        firstPostStage = .connect
     }
 
     private var onboardingScheduleAction: (@MainActor () -> Void)? {
@@ -986,6 +1009,59 @@ private struct FirstPostWelcomeView: View {
         .frame(maxWidth: 480)
         .padding(.horizontal, Post0Design.pagePadding)
         .frame(maxWidth: .infinity)
+    }
+}
+
+private struct FirstPostHeardFromView: View {
+    /// `nil` when the person skips.
+    let onAnswer: (HeardFromSource?) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("How did you hear about Post0?")
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .tracking(-1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("firstPostHeardFromScreen")
+                Text("One tap. It helps us know where to spend our time.")
+                    .foregroundStyle(Post0Design.muted).padding(.vertical, 16)
+                VStack(spacing: 0) {
+                    ForEach(HeardFromSource.allCases, id: \.self) { source in
+                        if source != HeardFromSource.allCases.first { Divider() }
+                        Button { onAnswer(source) } label: {
+                            Text(source.title)
+                                .font(.headline)
+                                .multilineTextAlignment(.leading)
+                                .padding(.vertical, 12)
+                                .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("heardFrom.\(source.rawValue)")
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
+            }
+            .frame(maxWidth: 480)
+            .padding(.horizontal, Post0Design.pagePadding)
+            .padding(.vertical, 24)
+            .frame(maxWidth: .infinity)
+        }
+        .onboardingHeader {
+            Text("Post0")
+                .font(.system(.title2, design: .rounded, weight: .heavy))
+                .tracking(-1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .pinnedActions {
+            Button("Skip") { onAnswer(nil) }
+                .buttonStyle(Post0SecondaryButtonStyle())
+                .accessibilityIdentifier("skipHeardFrom")
+        }
+        .foregroundStyle(Post0Design.ink)
+        .background(Post0Design.canvas.ignoresSafeArea())
     }
 }
 
