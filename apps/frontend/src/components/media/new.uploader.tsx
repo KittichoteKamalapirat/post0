@@ -15,7 +15,7 @@ import Compressor from '@uppy/compressor';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
-import { uniqBy } from 'lodash';
+import { uniq, uniqBy } from 'lodash';
 
 export class CompressionWrapper<M = any, B = any> extends Compressor<any, any> {
   override async prepareUpload(fileIDs: string[]) {
@@ -37,6 +37,14 @@ export class CompressionWrapper<M = any, B = any> extends Compressor<any, any> {
     return super.prepareUpload(filteredIDs);
   }
 }
+
+// "video/quicktime" to "MOV"
+const fileTypeName = (type: string) =>
+  type
+    .split('/')[1]
+    .replace('quicktime', 'mov')
+    .replace('jpeg', 'jpg')
+    .toUpperCase();
 
 export function useUppyUploader(props: {
   // @ts-ignore
@@ -128,7 +136,15 @@ export function useUppyUploader(props: {
               uppy2.log(error.message, 'error');
               uppy2.info(error.message, 'error', 5000);
               toast.show(
-                `File type "${fileType}" is not allowed. Allowed types: ${allowedFileTypes}`,
+                t(
+                  'file_type_not_supported',
+                  'This file type is not supported. Please use {{types}}.',
+                  {
+                    types: uniq(
+                      expandedTypes.map((type) => fileTypeName(type))
+                    ).join(', '),
+                  }
+                ),
                 'warning'
               );
               uppy2.removeFile(file.id);
@@ -224,6 +240,13 @@ export function useUppyUploader(props: {
         addedOrder: fileOrderIndex++, // Track original order for sorting after upload
         // Add more fields as needed
       });
+    });
+    // a file over the size limit is never added, so no upload starts or ends
+    uppy2.on('restriction-failed', (_file, error) => {
+      toast.show(error.message, 'warning');
+      if (!uppy2.getFiles().length) {
+        props.onEnd();
+      }
     });
     uppy2.on('error', (result) => {
       // a single file failing leaves the batch running, 'complete' reports it with the rest

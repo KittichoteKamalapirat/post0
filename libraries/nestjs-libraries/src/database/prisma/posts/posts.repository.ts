@@ -788,13 +788,25 @@ export class PostsRepository {
     });
   }
 
-  async saveTogether<T>(write: (tx: Prisma.TransactionClient) => Promise<T>) {
+  async saveTogether<T>(
+    write: (tx: Prisma.TransactionClient) => Promise<T>,
+    retries = 3
+  ): Promise<T> {
     try {
       return await this.transactions.model.$transaction(write, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         timeout: 15000,
       });
     } catch (error) {
+      // Two people saving at the same moment can collide without touching the
+      // same post. Nothing was written, so run it again.
+      if (
+        retries > 0 &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        return this.saveTogether(write, retries - 1);
+      }
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         ['P2025', 'P2034'].includes(error.code)
