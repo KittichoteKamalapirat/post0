@@ -22,6 +22,7 @@ import { FarcasterProvider } from '@post0/frontend/components/auth/providers/far
 import dynamic from 'next/dynamic';
 import { WalletUiProvider } from '@post0/frontend/components/auth/providers/placeholder/wallet.ui.provider';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useToaster } from '@post0/react/toaster/toaster';
 import useCookie from 'react-use-cookie';
 import {
   forgetReferral,
@@ -51,27 +52,44 @@ export function Register() {
   const [code, setCode] = useState(getQuery?.get('code') || '');
   const [state] = useState(getQuery?.get('state') || '');
   const [show, setShow] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const toaster = useToaster();
+  const t = useT();
   useEffect(() => {
     if (provider && code) {
       load();
     }
   }, []);
   const load = useCallback(async () => {
-    const { token } = await (
-      await fetch(`/auth/oauth/${provider?.toUpperCase() || 'LOCAL'}/exists`, {
+    const response = await fetch(
+      `/auth/oauth/${provider?.toUpperCase() || 'LOCAL'}/exists`,
+      {
         method: 'POST',
         body: JSON.stringify({
           code,
           state,
         }),
-      })
-    ).json();
+      }
+    ).catch(() => null);
+    // a sign-in code works once, so reloading or going back can't finish it
+    if (!response?.ok) {
+      toaster.show(
+        t(
+          'sign_in_did_not_finish',
+          "The sign-in didn't finish. Please try again."
+        ),
+        'warning'
+      );
+      setFailed(true);
+      return;
+    }
+    const { token } = await response.json();
     if (token) {
       setCode(token);
       setShow(true);
     }
   }, [provider, code]);
-  if (!code && !provider) {
+  if ((failed && !show) || (!code && !provider)) {
     return <RegisterAfter token="" provider="LOCAL" />;
   }
   if (!show) {

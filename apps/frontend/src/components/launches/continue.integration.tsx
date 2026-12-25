@@ -238,7 +238,7 @@ export const ContinueIntegration: FC<{
 
       const message = searchParams.refresh
         ? t('post0_channel_reconnected', '{{channel}} reconnected', { channel: platformName(provider) })
-        : 'Channel Updated';
+        : t('post0_channel_connected', '{{channel}} connected', { channel: platformName(provider) });
       navigateOrShow(
         `/launches?added=${provider}&msg=${encodeURIComponent(message)}${
           onboarding ? '&onboarding=true' : ''

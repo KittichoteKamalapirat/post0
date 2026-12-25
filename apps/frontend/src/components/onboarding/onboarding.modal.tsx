@@ -71,9 +71,13 @@ const CheckGlyph: FC = () => (
 
 interface OnboardingModalProps {
   onClose: () => void;
+  onFirstPost: () => void;
 }
 
-export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
+export const OnboardingModal: FC<OnboardingModalProps> = ({
+  onClose,
+  onFirstPost,
+}) => {
   const [step, setStep] = useState(1);
   const modals = useModals();
   const t = useT();
@@ -160,6 +164,7 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
                   <OnboardingStep1
                     onNext={() => setStep(2)}
                     onSkip={() => setStep(2)}
+                    onFirstPost={onFirstPost}
                   />
                 )}
                 {step === 2 && (
@@ -289,10 +294,11 @@ const OnboardingHeardFrom: FC<{ onDone: () => void }> = ({ onDone }) => {
   );
 };
 
-const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
-  onNext,
-  onSkip,
-}) => {
+const OnboardingStep1: FC<{
+  onNext: () => void;
+  onSkip: () => void;
+  onFirstPost: () => void;
+}> = ({ onNext, onSkip, onFirstPost }) => {
   const fetch = useFetch();
   const t = useT();
 
@@ -389,16 +395,24 @@ const OnboardingStep1: FC<{ onNext: () => void; onSkip: () => void }> = ({
         )}
       </div>
 
-      {/* Action buttons: Continue once a channel is connected, else a quiet skip */}
-      <div className="flex justify-end pt-[24px] mt-auto">
+      {/* Action buttons: the first post once a channel is connected, else a quiet skip */}
+      <div className="flex flex-wrap justify-end gap-[8px] pt-[24px] mt-auto mobile:sticky mobile:bottom-0 mobile:pt-[12px] mobile:pb-[8px] mobile:bg-newBgColorInner">
         {sortedIntegrations.length > 0 ? (
-          <button
-            onClick={onNext}
-            className="group flex items-center gap-[10px] bg-post0-ink text-white font-[600] px-[24px] h-[44px] mobile:h-[48px] rounded-full text-[15px] transition-opacity hover:opacity-90"
-          >
-            {t('continue', 'Continue')}
-            <ArrowGlyph className="group-hover:translate-x-1 transition-transform" />
-          </button>
+          <>
+            <button
+              onClick={onNext}
+              className="px-[16px] h-[44px] mobile:h-[48px] rounded-full text-[15px] font-[600] text-post0-muted transition-colors hover:text-post0-ink hover:bg-post0-hover mobile:order-last mobile:w-full"
+            >
+              {t('connect_an_ai_agent', 'Connect an AI agent')}
+            </button>
+            <button
+              onClick={onFirstPost}
+              className="group flex items-center justify-center gap-[10px] bg-post0-ink text-white font-[600] px-[24px] h-[44px] mobile:h-[48px] rounded-full text-[15px] transition-opacity hover:opacity-90 mobile:w-full"
+            >
+              {t('make_your_first_post', 'Make your first post')}
+              <ArrowGlyph className="group-hover:translate-x-1 transition-transform" />
+            </button>
+          </>
         ) : (
           <button
             onClick={onSkip}

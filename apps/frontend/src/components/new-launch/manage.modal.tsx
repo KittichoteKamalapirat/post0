@@ -247,7 +247,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     );
     // with only one channel there is nothing to choose
     const usual =
-      available.length === 1
+      available.length === 1 && !available[0].refreshNeeded
         ? available
         : available.filter((p) => last.includes(p.id));
     if (usual.length) {

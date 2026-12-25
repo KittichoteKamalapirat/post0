@@ -244,9 +244,12 @@ export function useUppyUploader(props: {
     // a file over the size limit is never added, so no upload starts or ends
     uppy2.on('restriction-failed', (_file, error) => {
       toast.show(error.message, 'warning');
-      if (!uppy2.getFiles().length) {
-        props.onEnd();
-      }
+      // the files that passed are added right after this event
+      setTimeout(() => {
+        if (!uppy2.getFiles().length) {
+          props.onEnd();
+        }
+      });
     });
     uppy2.on('error', (result) => {
       // a single file failing leaves the batch running, 'complete' reports it with the rest
