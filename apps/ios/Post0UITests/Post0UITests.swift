@@ -741,7 +741,7 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No matches"].exists)
         attachScreenshot(named: "inspiration-no-matches")
 
-        app.buttons["postsListButton"].tap()
+        app.tabBars.buttons["Posts"].tap()
         XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["inspirationCard.fixture-1"].exists)
     }
@@ -818,7 +818,7 @@ final class Post0UITests: XCTestCase {
 
     private func openInspiration(_ scenario: String) -> XCUIApplication {
         let app = launchScenario(scenario)
-        let tab = app.buttons["postsInspirationButton"]
+        let tab = app.tabBars.buttons["Inspiration"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         return app
