@@ -392,6 +392,53 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
+  // Page ids the user ticked on Facebook's "choose Pages" screen. /me/accounts
+  // leaves out Pages the user reaches through a business portfolio (Meta
+  // Business Suite) unless the app has business_management, but the ticked
+  // ids are always on the token's granular scopes.
+  private async grantedPageIds(accessToken: string): Promise<string[]> {
+    try {
+      const { data } = await (
+        await fetch(
+          `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/debug_token` +
+            `?input_token=${accessToken}` +
+            `&access_token=${process.env.FACEBOOK_APP_ID}|${process.env.FACEBOOK_APP_SECRET}`
+        )
+      ).json();
+      const ids = new Set<string>();
+      for (const scope of data?.granular_scopes || []) {
+        if (
+          scope.scope === 'pages_show_list' ||
+          scope.scope === 'pages_manage_posts'
+        ) {
+          for (const id of scope.target_ids || []) ids.add(String(id));
+        }
+      }
+      return [...ids];
+    } catch {
+      return [];
+    }
+  }
+
+  // Reads one Page by id with the user token. Returns the Graph error message
+  // instead of the page when Facebook refuses.
+  private async readPage(
+    accessToken: string,
+    pageId: string
+  ): Promise<{ page?: any; error?: string }> {
+    try {
+      const response = await (
+        await fetch(
+          `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/${pageId}?fields=id,username,name,access_token,picture.type(large)&access_token=${accessToken}`
+        )
+      ).json();
+      if (response?.id) return { page: response };
+      return { error: response?.error?.message || 'Unknown error' };
+    } catch (err) {
+      return { error: (err as Error).message };
+    }
+  }
+
   @DashboardFunction()
   async pages(accessToken: string) {
     const seenIds = new Set<string>();
@@ -403,8 +450,8 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         const response = await (await fetch(nextUrl)).json();
         if (response.data) {
           for (const page of response.data) {
-            if (!seenIds.has(page.id)) {
-              seenIds.add(page.id);
+            if (!seenIds.has(String(page.id))) {
+              seenIds.add(String(page.id));
               allPages.push(page);
             }
           }
@@ -413,12 +460,34 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
       }
     };
 
-    // Fetch pages the user explicitly shared during the OAuth dialog
+    // Pages the user has a role on directly
     await fetchPaginated(
       `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/me/accounts?fields=id,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
     );
 
-    return allPages;
+    // Pages ticked on Facebook's screen that /me/accounts left out
+    const missingIds = (await this.grantedPageIds(accessToken)).filter(
+      (id) => !seenIds.has(id)
+    );
+    const extra = await Promise.all(
+      missingIds.map(async (id) => {
+        const { page } = await this.readPage(accessToken, id);
+        return page || { id, name: `Page ${id}` };
+      })
+    );
+    allPages.push(...extra);
+
+    // Page tokens stay on the server; the picker only needs to know whether
+    // Post0 can post as the Page
+    return allPages.map(({ access_token, ...page }) => ({
+      ...page,
+      ...(access_token
+        ? {}
+        : {
+            unavailable:
+              "Facebook didn't give Post0 permission to post as this Page. Make sure you have full control of the Page (or a task that allows creating content), then reconnect.",
+          }),
+    }));
   }
 
   // The stored token is the page token, so the page reads itself
@@ -468,6 +537,20 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
       `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/me/accounts?fields=${fields}&limit=100&access_token=${accessToken}`
     );
     if (fromAccounts) return fromAccounts;
+
+    // Pages reached through a business portfolio are not in /me/accounts,
+    // but the user token can still read them (and their token) directly
+    const { page } = await this.readPage(accessToken, pageId);
+    if (page?.access_token) {
+      return {
+        id: page.id,
+        name: page.name,
+        access_token: page.access_token,
+        picture: page.picture?.data?.url || '',
+        username: page.username,
+      };
+    }
+    if (page) foundWithoutToken = true;
 
     if (foundWithoutToken) {
       throw new Error(
