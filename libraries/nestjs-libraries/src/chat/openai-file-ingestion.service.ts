@@ -189,7 +189,8 @@ export class OpenAiFileIngestionService {
     const uploaded = await this.storage.uploadStream(
       replay,
       detected.mime,
-      detected.ext
+      detected.ext,
+      organizationId
     );
     let media;
     try {

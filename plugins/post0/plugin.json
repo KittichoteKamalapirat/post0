@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "post0",
-  "version": "1.2.0",
-  "description": "Draft, schedule, and publish photos and videos to connected social channels with Post0.",
+  "version": "1.3.0",
+  "description": "Post one video or photo set to TikTok, Instagram, YouTube and more with Post0, now or on a schedule.",
   "author": {
     "name": "Post0",
     "email": "support@post0.ai",
@@ -30,7 +30,7 @@
       "interface": {
         "displayName": "Post0",
         "shortDescription": "Schedule social posts",
-        "longDescription": "Open Post0 from the ChatGPT sidebar to see your connected channels, what is coming up in the next 30 days and what went out in the last 7 days. See which channels are connected and check their publishing requirements. Draft, schedule, or publish photos and videos where supported. Available channels depend on your setup and can include Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest.",
+        "longDescription": "Post one video to TikTok, Instagram Reels and YouTube Shorts from a chat, now or on a schedule, with a caption for each platform. Open Post0 from the ChatGPT sidebar to see your connected channels, what is coming up in the next 30 days and what went out in the last 7 days. See which channels are connected and check their publishing requirements. Draft, schedule, or publish photos and videos where supported. Available channels depend on your setup and can include Instagram, TikTok, YouTube, Facebook Pages, Threads, LinkedIn, X, and Pinterest.",
         "developerName": "Post0",
         "category": "Productivity",
         "capabilities": [
@@ -46,7 +46,7 @@
         "termsOfServiceURL": "https://post0.ai/terms",
         "defaultPrompt": [
           "Show my connected Post0 channels.",
-          "What does my YouTube channel require before posting?",
+          "Schedule the attached video for TikTok, Instagram and YouTube tomorrow at 6 PM.",
           "Create a video draft from the attached file."
         ],
         "brandColor": "#5B2CE2",
@@ -98,7 +98,7 @@
             },
             {
               "description": "Do not target unsupported networks",
-              "prompt": "Post this attached video to my LinkedIn account."
+              "prompt": "Post this attached video to my Snapchat account."
             },
             {
               "description": "Do not publish without required settings",
@@ -108,7 +108,7 @@
         }
       },
       "publication": {
-        "release_notes": "Add a Post0 home that opens from the ChatGPT sidebar: connected channels, upcoming posts and the last 7 days, with a New post button."
+        "release_notes": "Clearer tool descriptions for posting one video to several channels. Add a Post0 home that opens from the ChatGPT sidebar: connected channels, upcoming posts and the last 7 days, with a New post button."
       }
     }
   }

@@ -10,6 +10,9 @@ jest.mock('@post0/nestjs-libraries/upload/upload.factory', () => ({
 jest.mock('@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator', () => ({
   isSafePublicHttpsUrl: async () => true,
 }));
+jest.mock('file-type', () => ({
+  fileTypeFromBuffer: async () => ({ mime: 'image/png', ext: 'png' }),
+}));
 
 import { OpenAiFileIngestionService } from './openai-file-ingestion.service';
 
@@ -113,5 +116,38 @@ describe('OpenAiFileIngestionService', () => {
       })
     ).rejects.toThrow('Could not download the uploaded file.');
     expect(mediaService.getMediaByPath).not.toHaveBeenCalled();
+  });
+
+  it('keeps the library copy of an upload link file in the workspace folder, so the next post can reuse it', async () => {
+    const uploadUrl = 'https://media.example.com/orgs/org-1/upload.png';
+    fetchSpy.mockResolvedValue(new Response('image bytes'));
+    mediaService.getMediaByPath.mockResolvedValue(null);
+    mockStorage.uploadStream.mockResolvedValue({
+      filename: 'copy.png',
+      originalname: 'copy.png',
+      path: 'https://media.example.com/orgs/org-1/copy.png',
+    });
+    mockStorage.removeFile.mockResolvedValue(undefined);
+    const saveFile = jest.fn().mockResolvedValue(libraryMedia);
+    const service = new OpenAiFileIngestionService({
+      ...mediaService,
+      saveFile,
+    } as any);
+
+    await expect(
+      service.ingestImage('org-1', {
+        download_url: uploadUrl,
+        file_id: 'slide1',
+      })
+    ).resolves.toEqual(libraryMedia);
+    expect(mockStorage.uploadStream).toHaveBeenCalledWith(
+      expect.anything(),
+      'image/png',
+      'png',
+      'org-1'
+    );
+    expect(mockStorage.removeFile).toHaveBeenCalledWith(
+      'orgs/org-1/upload.png'
+    );
   });
 });
