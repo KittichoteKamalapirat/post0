@@ -275,13 +275,13 @@ export const Chip: FC<{
   </button>
 );
 
-// uploads dropped or picked files straight into the post
 // QuickTime is what an iPhone records, the uploader checks if it can take it
 export const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime';
 
 export const uploadingLabel = (label: string, progress: number) =>
   progress > 0 && progress < 100 ? `${label} ${progress}%` : label;
 
+// uploads dropped or picked files straight into the post
 export const useMediaUpload = (onUploaded: (media: Media[]) => void) => {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);

@@ -18,6 +18,11 @@ export const Onboarding: FC = () => {
     router.push('/launches');
   }, [modal, router]);
 
+  const handleFirstPost = useCallback(() => {
+    modal.closeAll();
+    router.push('/launches?newPost=true');
+  }, [modal, router]);
+
   useEffect(() => {
     const onboarding = query.get('onboarding');
     if (!onboarding) {
@@ -39,9 +44,14 @@ export const Onboarding: FC = () => {
       askClose: 'neutral',
       fullScreen: true,
       onClose: handleClose,
-      children: <OnboardingModal onClose={handleClose} />,
+      children: (
+        <OnboardingModal
+          onClose={handleClose}
+          onFirstPost={handleFirstPost}
+        />
+      ),
     });
-  }, [query, handleClose, t]);
+  }, [query, handleClose, handleFirstPost, t]);
   
   return null;
 };

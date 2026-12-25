@@ -28,7 +28,11 @@ import { Skeleton } from '@post0/frontend/components/design/primitives';
 import { PlusIcon } from '@post0/frontend/components/ui/icons';
 import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
-import { HeaderNewPost } from '@post0/frontend/components/launches/new.post';
+import {
+  FirstPost,
+  HeaderNewPost,
+  OpenNewPost,
+} from '@post0/frontend/components/launches/new.post';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useChannelOrder } from './helpers/use.channel.order';
 import { useIntegrationList } from '@post0/frontend/components/launches/helpers/use.integration.list';
@@ -370,7 +374,9 @@ export const LaunchesComponent = () => {
           ) : (
             <>
               <HeaderNewPost />
+              <OpenNewPost />
               <Filters />
+              <FirstPost />
               <div className="flex-1 flex min-w-0">
                 <Calendar />
               </div>

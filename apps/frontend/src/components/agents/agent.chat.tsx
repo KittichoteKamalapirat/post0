@@ -332,6 +332,7 @@ const OpenModal: FC<{
           id: 'add-edit-modal',
           closeOnClickOutside: false,
           removeLayout: true,
+          fullScreen: true,
           closeOnEscape: false,
           withCloseButton: false,
           size: '80%',
