@@ -32,7 +32,7 @@ final class Post0UITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "1")
     }
 
-    func testFirstPostRequiresAReadyAccountBeforeContinuing() {
+    func testOnboardingEndsAfterConnectingOrSkippingChannels() {
         let empty = XCUIApplication()
         empty.launchArguments = ["-post0FixtureScenario", "onboardingConnectEmpty"]
         empty.launch()
@@ -53,6 +53,8 @@ final class Post0UITests: XCTestCase {
         empty.buttons["closeChannelPicker"].tap()
         XCTAssertTrue(empty.buttons["firstPostPrimaryButton"].waitForExistence(timeout: 5))
         XCTAssertEqual(empty.buttons["firstPostPrimaryButton"].label, "Add channel")
+        empty.buttons["skipConnect"].tap()
+        XCTAssertTrue(empty.buttons["newPostButton"].waitForExistence(timeout: 5))
         empty.terminate()
 
         let connected = XCUIApplication()
@@ -74,9 +76,9 @@ final class Post0UITests: XCTestCase {
         XCTAssertEqual(connected.buttons["firstPostPrimaryButton"].label, "Continue")
         XCTAssertTrue(connected.buttons["firstPostPrimaryButton"].isEnabled)
         connected.buttons["firstPostPrimaryButton"].tap()
-        XCTAssertTrue(connected.buttons["onboardingScheduleButton"].waitForExistence(timeout: 5))
-        attachScreenshot(named: "onboardingCompose")
-        XCTAssertFalse(connected.buttons["onboardingReviewButton"].isEnabled)
+        XCTAssertTrue(connected.buttons["newPostButton"].waitForExistence(timeout: 5))
+        XCTAssertFalse(connected.buttons["skipConnect"].exists)
+        attachScreenshot(named: "onboardingFinished")
     }
 
     func testHeardFromContinuesAfterAnAnswerOrSkip() {
@@ -86,19 +88,6 @@ final class Post0UITests: XCTestCase {
             attachScreenshot(named: "onboardingHeardFrom")
             app.buttons[button].tap()
             XCTAssertTrue(app.descendants(matching: .any)["firstPostConnectScreen"].waitForExistence(timeout: 5))
-            app.terminate()
-        }
-    }
-
-    func testFirstPostScheduleReviewAndSuccessScreens() {
-        for (scenario, identifier) in [
-            ("onboardingSchedule", "firstPostScheduleScreen"),
-            ("onboardingReview", "firstPostPrimaryButton"),
-            ("onboardingResultSuccess", "firstPostResultScreen")
-        ] {
-            let app = launchScenario(scenario)
-            XCTAssertTrue(app.descendants(matching: .any)[identifier].waitForExistence(timeout: 5))
-            attachScreenshot(named: scenario)
             app.terminate()
         }
     }
@@ -117,18 +106,6 @@ final class Post0UITests: XCTestCase {
             attachScreenshot(named: scenario)
             app.terminate()
         }
-    }
-
-    func testFailedFirstPostDoesNotShowSuccessHeading() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-post0FixtureScenario", "onboardingResultFailed"]
-        app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["firstPostResultScreen"].waitForExistence(timeout: 5))
-        attachScreenshot(named: "onboardingResultFailed")
-        XCTAssertTrue(app.staticTexts["Post needs attention"].exists)
-        XCTAssertFalse(app.staticTexts["Your post is on its way"].exists)
-        app.buttons["firstPostPrimaryButton"].tap()
-        XCTAssertTrue(app.buttons["onboardingScheduleButton"].waitForExistence(timeout: 5))
     }
 
     func testCancelAccountDeletionKeepsSettingsOpen() {
@@ -560,12 +537,6 @@ final class Post0UITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["fixtureSignedOutTitle"].label, "Welcome back.")
         app.buttons["signInBack"].tap()
         XCTAssertTrue(signIn.waitForExistence(timeout: 5))
-        app.terminate()
-        app.launchArguments = ["-post0FixtureScenario", "onboardingCompose", "-post0GuestPreview"]
-        app.launch()
-        XCTAssertTrue(app.buttons["onboardingReviewButton"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["onboardingScheduleButton"].exists)
-        attachScreenshot(named: "guest-compose")
     }
 
     func testCalendarOpensDayAgenda() {
@@ -770,7 +741,7 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No matches"].exists)
         attachScreenshot(named: "inspiration-no-matches")
 
-        app.buttons["postsListButton"].tap()
+        app.tabBars.buttons["Posts"].tap()
         XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["inspirationCard.fixture-1"].exists)
     }
@@ -847,7 +818,7 @@ final class Post0UITests: XCTestCase {
 
     private func openInspiration(_ scenario: String) -> XCUIApplication {
         let app = launchScenario(scenario)
-        let tab = app.buttons["postsInspirationButton"]
+        let tab = app.tabBars.buttons["Inspiration"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         return app

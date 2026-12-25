@@ -12,7 +12,6 @@ struct ComposerView: View {
     let onReview: @MainActor () -> Void
     var onSchedule: (@MainActor () -> Void)? = nil
     var onSaveDraft: (@MainActor () -> Void)? = nil
-    var isOnboarding = false
     var groups: [ChannelGroup] = []
     var onRetry: ((AccountID) -> Void)? = nil
 
@@ -36,7 +35,6 @@ struct ComposerView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if isOnboarding { introduction }
                     mediaSection
                     if let state = model.publishState, model.hasSubmitted {
                         publicationStatus(state)
@@ -65,7 +63,7 @@ struct ComposerView: View {
                     }
                 }
                 .padding(.horizontal, Post0Design.pagePadding)
-                .padding(.top, isOnboarding ? 20 : 10)
+                .padding(.top, 10)
                 .padding(.bottom, 24)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
@@ -78,11 +76,10 @@ struct ComposerView: View {
                 }
             }
         }
-        .onboardingHeader(isOnboarding) { FirstPostProgress(step: 2, onBack: onAddChannel) }
         .background(Post0Design.canvas)
         .foregroundStyle(Post0Design.ink)
         .tint(Post0Design.ink)
-        .navigationBarBackButtonHidden(!isOnboarding && (model.hasUnsavedChanges || model.isImportingMedia))
+        .navigationBarBackButtonHidden(model.hasUnsavedChanges || model.isImportingMedia)
         .alert("Discard unsaved changes?", isPresented: $confirmDiscard) {
             if let onSaveDraft, model.canSaveDraft {
                 Button("Save draft", action: onSaveDraft)
@@ -91,7 +88,7 @@ struct ComposerView: View {
             Button("Keep editing", role: .cancel) {}
         }
         .toolbar {
-            if !isOnboarding && model.hasUnsavedChanges {
+            if model.hasUnsavedChanges {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { confirmDiscard = true } label: {
                         Image(systemName: "chevron.backward")
@@ -116,8 +113,8 @@ struct ComposerView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !writingCaption { publishAction }
         }
-        .navigationTitle(isOnboarding ? "" : "New post")
-        .post0NavigationBar(!isOnboarding)
+        .navigationTitle("New post")
+        .post0NavigationBar()
         .task(id: model.directIDs) { await model.refreshCreators() }
         .task(id: ObjectIdentifier(model)) { await model.refreshChannelOrder() }
         .onChange(of: pickerItem) { _, newItem in
@@ -144,15 +141,6 @@ struct ComposerView: View {
         sideBySide {
             Text(title).frame(maxWidth: .infinity, alignment: .leading)
             value()
-        }
-    }
-
-    private var introduction: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text("Create your first post")
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                .tracking(-1)
-                .padding(.top, 4)
         }
     }
 
@@ -763,12 +751,12 @@ struct ComposerView: View {
                     .buttonStyle(Post0SecondaryButtonStyle())
                     .disabled(!model.canEditMedia)
                     .accessibilityLabel("Schedule for later")
-                    .accessibilityIdentifier(isOnboarding ? "onboardingScheduleButton" : "schedulePostButton")
+                    .accessibilityIdentifier("schedulePostButton")
                 }
                 Button("Review post", action: onReview)
                     .buttonStyle(Post0PrimaryButtonStyle())
                     .disabled(!model.canPublish)
-                    .accessibilityIdentifier(isOnboarding ? "onboardingReviewButton" : "publishNowButton")
+                    .accessibilityIdentifier("publishNowButton")
             }
         }
         .padding(.horizontal, Post0Design.pagePadding)

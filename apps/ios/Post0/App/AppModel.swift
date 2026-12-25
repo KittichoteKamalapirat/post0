@@ -23,12 +23,6 @@ enum FixtureScenario: String {
     case onboardingHeardFrom
     case onboardingConnect
     case onboardingConnectEmpty
-    case onboardingCompose
-    case onboardingSchedule
-    case onboardingReview
-    case onboardingResult
-    case onboardingResultSuccess
-    case onboardingResultFailed
     case inspirationLoaded
     case inspirationEmpty
     case inspirationLoading
@@ -58,9 +52,7 @@ enum FixtureScenario: String {
     var isComposer: Bool {
         switch self {
         case .postResultSuccess, .postResultFailed, .postResultPartial,
-             .composerBlank, .composerPhotos, .composerPrepared, .composerUploading, .composerResults,
-             .onboardingCompose, .onboardingSchedule, .onboardingReview, .onboardingResult,
-             .onboardingResultSuccess, .onboardingResultFailed: true
+             .composerBlank, .composerPhotos, .composerPrepared, .composerUploading, .composerResults: true
         default: false
         }
     }
@@ -333,7 +325,7 @@ final class AppModel: ObservableObject {
                 let photos = try LocalMedia(id: VideoID("fixture-photos"), photos: files)
                 model.composer = ComposerViewModel(accounts: accounts, video: photos, form: form)
             } else if scenario.isComposer {
-                let prepared = scenario != .composerBlank && scenario != .onboardingCompose
+                let prepared = scenario != .composerBlank
                 let video = prepared ? try LocalVideo(
                     id: VideoID("fixture-video"),
                     fileURL: URL(fileURLWithPath: "/tmp/court-highlights.mp4"),
@@ -349,7 +341,6 @@ final class AppModel: ObservableObject {
                     form.selectedAccountIDs = Set(accounts.map(\.id))
                 }
                 let hasSubmitted = scenario.isPostResult || scenario == .composerUploading || scenario == .composerResults
-                    || scenario == .onboardingResult || scenario == .onboardingResultSuccess || scenario == .onboardingResultFailed
                 var publishState: PublishState?
                 if let video, hasSubmitted {
                     var state = PublishState(draft: try form.makeDraft(video: video, accounts: accounts))
@@ -362,11 +353,11 @@ final class AppModel: ObservableObject {
                             try state.apply(.submissionStarted(account.id))
                             try state.apply(.accepted(account.id, try PostID("fixture-result-\(account.provider.rawValue)")))
                         }
-                        if scenario == .onboardingResultFailed || scenario == .postResultFailed {
+                        if scenario == .postResultFailed {
                             for account in accounts {
                                 try state.apply(.failed(account.id, "The channel rejected this video.", .editDraft))
                             }
-                        } else if scenario == .onboardingResultSuccess || scenario == .postResultSuccess {
+                        } else if scenario == .postResultSuccess {
                             for account in accounts {
                                 try state.apply(.published(account.id))
                             }

@@ -77,17 +77,13 @@ private enum AuthenticatedRoute: Hashable {
 }
 
 private enum FirstPostStage: Equatable {
-    case welcome, heardFrom, connect, compose, schedule, review, result
+    case welcome, heardFrom, connect
 
     init?(fixture: FixtureScenario?) {
         switch fixture {
         case .onboardingWelcome: self = .welcome
         case .onboardingHeardFrom: self = .heardFrom
         case .onboardingConnect, .onboardingConnectEmpty: self = .connect
-        case .onboardingCompose: self = .compose
-        case .onboardingSchedule: self = .schedule
-        case .onboardingReview: self = .review
-        case .onboardingResult, .onboardingResultSuccess, .onboardingResultFailed: self = .result
         default: return nil
         }
     }
@@ -299,10 +295,6 @@ struct Post0RootView: View {
             case .welcome: return "Onboarding welcome"
             case .heardFrom: return "Onboarding heard from"
             case .connect: return "Onboarding connect"
-            case .compose: return "Onboarding compose"
-            case .schedule: return "Onboarding schedule"
-            case .review: return "Onboarding review"
-            case .result: return "Onboarding result"
             }
         }
     }
@@ -559,57 +551,11 @@ struct Post0RootView: View {
                     composer: composer,
                     connectingProvider: model.connectingProvider,
                     onConnect: model.beginProviderConnection,
-                    onContinue: { firstPostStage = .compose },
+                    onContinue: finishFirstPost,
                     onBack: { firstPostStage = .welcome }
-                )
-            }
-        case .compose:
-            if let composer = model.composer {
-                ComposerView(
-                    model: composer,
-                    onVideoSelected: model.importVideo,
-                    onPhotosSelected: model.importPhotos,
-                    onDiscardMedia: model.discardMedia,
-                    onStartNewPost: { await model.startNewPost() },
-                    onAddChannel: { firstPostStage = .connect },
-                    onReview: {
-                        composer.scheduledFor = nil
-                        firstPostStage = .review
-                    },
-                    onSchedule: onboardingScheduleAction,
-                    isOnboarding: true
                 )
             } else {
                 ProgressView("Loading channels")
-            }
-        case .schedule:
-            if let composer = model.composer {
-                FirstPostScheduleView(
-                    composer: composer,
-                    onBack: { firstPostStage = .compose },
-                    onContinue: { firstPostStage = .review }
-                )
-            }
-        case .review:
-            if let composer = model.composer {
-                FirstPostReviewView(
-                    composer: composer,
-                    onPublish: submit,
-                    onBack: { firstPostStage = .compose },
-                    onSubmitted: { firstPostStage = .result }
-                )
-            }
-        case .result:
-            if let composer = model.composer {
-                PostResultView(
-                    isOnboarding: true,
-                    composer: composer,
-                    onDone: finishFirstPost,
-                    onRetry: { ids in
-                        composer.prepareRetry(only: ids)
-                        firstPostStage = .compose
-                    }
-                )
             }
         }
     }
@@ -625,12 +571,6 @@ struct Post0RootView: View {
         if let key = heardFromKey { UserDefaults.standard.set(true, forKey: key) }
         if let source { model.sendHeardFrom(source) }
         firstPostStage = .connect
-    }
-
-    private var onboardingScheduleAction: (@MainActor () -> Void)? {
-        guard model.session.state != .guest,
-              !(fixtureAuthenticated && ProcessInfo.processInfo.arguments.contains("-post0GuestPreview")) else { return nil }
-        return { firstPostStage = .schedule }
     }
 
     private func requestUpgradeAfterSignIn() {
@@ -774,8 +714,7 @@ struct Post0RootView: View {
             FirstPostScheduleView(
                 composer: composer,
                 onBack: { authenticatedPath = [.composer] },
-                onContinue: { authenticatedPath = [.composer, .review] },
-                isOnboarding: false
+                onContinue: { authenticatedPath = [.composer, .review] }
             )
             .navigationBarBackButtonHidden(true)
             .post0NavigationBar()
@@ -784,14 +723,12 @@ struct Post0RootView: View {
                 composer: composer,
                 onPublish: submit,
                 onBack: { authenticatedPath = [.composer] },
-                onSubmitted: { authenticatedPath = [.result] },
-                isOnboarding: false
+                onSubmitted: { authenticatedPath = [.result] }
             )
             .navigationBarBackButtonHidden(true)
             .post0NavigationBar()
         case .result:
             PostResultView(
-                isOnboarding: false,
                 composer: composer,
                 onDone: {
                     authenticatedPath.removeAll()
@@ -914,16 +851,14 @@ private struct FirstPostPrimaryButton: View {
 }
 
 extension View {
-    func onboardingHeader(_ visible: Bool = true, @ViewBuilder content: () -> some View) -> some View {
+    func onboardingHeader(@ViewBuilder content: () -> some View) -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
-            if visible {
-                content()
-                    .padding(.trailing, 46)
-                    .padding(.horizontal, Post0Design.pagePadding)
-                    .frame(maxWidth: 640, minHeight: 52)
-                    .frame(maxWidth: .infinity)
-                    .post0PinnedBar(.top)
-            }
+            content()
+                .padding(.trailing, 46)
+                .padding(.horizontal, Post0Design.pagePadding)
+                .frame(maxWidth: 640, minHeight: 52)
+                .frame(maxWidth: .infinity)
+                .post0PinnedBar(.top)
         }
     }
 
@@ -1103,7 +1038,7 @@ private struct FirstPostConnectView: View {
                     .frame(maxWidth: .infinity)
                 } else {
                     heading("Your channels")
-                    Text(ready ? "Choose where to share your post in the next step." : "Reconnect a channel or add another account to continue.")
+                    Text(ready ? "You can add more channels any time." : "Reconnect a channel or add another account.")
                         .foregroundStyle(Post0Design.muted).padding(.vertical, 16)
                     VStack(spacing: 0) {
                         ChannelRows(model: composer) { account in
@@ -1148,13 +1083,21 @@ private struct FirstPostConnectView: View {
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
         }
-        .onboardingHeader { FirstPostProgress(step: 1, onBack: onBack) }
+        .onboardingHeader { FirstPostBackHeader(onBack: onBack) }
         .pinnedActions {
-            FirstPostPrimaryButton(
-                title: connectingProvider.map { "Connecting to " + $0.displayName + "…" } ?? (ready ? "Continue" : "Add channel"),
-                enabled: connectingProvider == nil
-            ) {
-                if ready { onContinue() } else { choosingChannel = true }
+            VStack(spacing: 8) {
+                FirstPostPrimaryButton(
+                    title: connectingProvider.map { "Connecting to " + $0.displayName + "…" } ?? (ready ? "Continue" : "Add channel"),
+                    enabled: connectingProvider == nil
+                ) {
+                    if ready { onContinue() } else { choosingChannel = true }
+                }
+                if !ready {
+                    Button("Skip for now", action: onContinue)
+                        .buttonStyle(Post0SecondaryButtonStyle())
+                        .disabled(connectingProvider != nil)
+                        .accessibilityIdentifier("skipConnect")
+                }
             }
         }
         .sheet(isPresented: $choosingChannel, onDismiss: {
@@ -1241,39 +1184,18 @@ struct ChannelPicker: View {
     }
 }
 
-struct FirstPostProgress: View {
-    let step: Int
-    var onBack: (() -> Void)? = nil
+private struct FirstPostBackHeader: View {
+    let onBack: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            Group {
-                if let onBack {
-                    Button(action: onBack) {
-                        Image(systemName: "chevron.backward")
-                            .font(.system(size: 18, weight: .semibold))
-                            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Back")
-                } else {
-                    Color.clear
-                }
-            }
-            .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
-            VStack(alignment: .leading, spacing: 9) {
-                Text("\(step) of 3 · \(["Connect", "Create", "Review"][step - 1])")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Post0Design.muted)
-                HStack(spacing: 7) {
-                    ForEach(1...3, id: \.self) { item in
-                        Capsule()
-                            .fill(item <= step ? Post0Design.ink : Post0Design.border)
-                            .frame(height: 5)
-                    }
-                }
-            }
+        Button(action: onBack) {
+            Image(systemName: "chevron.backward")
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget, alignment: .leading)
+                .contentShape(Rectangle())
         }
+        .accessibilityLabel("Back")
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -1281,7 +1203,6 @@ private struct FirstPostScheduleView: View {
     @ObservedObject var composer: ComposerViewModel
     let onBack: () -> Void
     let onContinue: () -> Void
-    var isOnboarding = true
     @State private var scheduledAt = Date().addingTimeInterval(3_600)
 
     var body: some View {
@@ -1314,12 +1235,9 @@ private struct FirstPostScheduleView: View {
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
         }
-        .onboardingHeader(isOnboarding) { FirstPostProgress(step: 2, onBack: onBack) }
         .toolbar {
-            if !isOnboarding {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Back", systemImage: "chevron.backward", action: onBack)
-                }
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back", systemImage: "chevron.backward", action: onBack)
             }
         }
         .pinnedActions {
@@ -1344,7 +1262,6 @@ private struct FirstPostReviewView: View {
     let onPublish: ComposerViewModel.PublishAction
     let onBack: () -> Void
     let onSubmitted: () -> Void
-    var isOnboarding = true
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var selected: [ConnectedAccount] {
@@ -1422,17 +1339,11 @@ private struct FirstPostReviewView: View {
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
         }
-        .onboardingHeader(isOnboarding) {
-            FirstPostProgress(step: 3, onBack: onBack)
-                .disabled(composer.isPublishing)
-        }
         .toolbar {
-            if !isOnboarding {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Back", systemImage: "chevron.backward", action: onBack)
-                        .disabled(composer.isPublishing)
-                        .accessibilityIdentifier("Edit post")
-                }
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back", systemImage: "chevron.backward", action: onBack)
+                    .disabled(composer.isPublishing)
+                    .accessibilityIdentifier("Edit post")
             }
         }
         .pinnedActions {
@@ -1602,7 +1513,6 @@ private struct ReviewNote: View {
 
 @MainActor
 private struct PostResultView: View {
-    let isOnboarding: Bool
     @ObservedObject var composer: ComposerViewModel
     let onDone: () -> Void
     let onRetry: (Set<AccountID>) -> Void
@@ -1663,7 +1573,7 @@ private struct PostResultView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 21) {
-                SeagullMascot(pose: isClearSuccess ? (isOnboarding ? .cheering : .flying) : .standing, size: 128)
+                SeagullMascot(pose: isClearSuccess ? .flying : .standing, size: 128)
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: isClearSuccess ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                             .font(.title).foregroundStyle(isClearSuccess ? Post0Design.success : Post0Design.attention)
@@ -1714,7 +1624,6 @@ private struct PostResultView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        .onboardingHeader(isOnboarding) { Color.clear.frame(height: Post0Design.touchTarget) }
         .pinnedActions {
             FirstPostPrimaryButton(
                 title: hasAcceptedDestination || retryable.isEmpty ? "Continue" : "Edit and retry",
