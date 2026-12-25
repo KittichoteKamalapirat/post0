@@ -6,6 +6,14 @@ import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { orderBy } from 'lodash';
 import clsx from 'clsx';
+import {
+  Ellipsis,
+  List,
+  LucideIcon,
+  Mail,
+  Smartphone,
+  Users,
+} from 'lucide-react';
 import SafeImage from '@post0/react/helpers/safe.image';
 import { AddProviderComponent } from '@post0/frontend/components/launches/add.provider.component';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -169,6 +177,47 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
   );
 };
 
+// Platforms show their app-icon tile, AI apps and Google their mark, and the
+// answers with no brand a neutral symbol.
+const neutralHeardFromIcons: Partial<Record<HeardFromSource, LucideIcon>> = {
+  app_store: Smartphone,
+  directory: List,
+  friend: Users,
+  message: Mail,
+  other: Ellipsis,
+};
+
+const HeardFromIcon: FC<{ source: HeardFromSource }> = ({ source }) => {
+  switch (source) {
+    case 'tiktok':
+    case 'instagram':
+    case 'youtube':
+    case 'x':
+    case 'reddit':
+      return <PlatformIcon identifier={source} size={29} />;
+    default: {
+      const Glyph = neutralHeardFromIcons[source];
+      return (
+        <span className="w-[29px] h-[29px] rounded-[6px] bg-post0-canvas flex items-center justify-center shrink-0">
+          {source === 'google' ? (
+            <img
+              src="/icons/brands/google.svg"
+              alt=""
+              className="w-[18px] h-[18px]"
+            />
+          ) : source === 'chatgpt' ? (
+            <McpClientIcon client="ChatGPT" size={18} />
+          ) : source === 'claude' ? (
+            <McpClientIcon client="Claude" size={18} />
+          ) : Glyph ? (
+            <Glyph size={16} />
+          ) : null}
+        </span>
+      );
+    }
+  }
+};
+
 const OnboardingHeardFrom: FC<{ onDone: () => void }> = ({ onDone }) => {
   const fetch = useFetch();
   const t = useT();
@@ -220,8 +269,9 @@ const OnboardingHeardFrom: FC<{ onDone: () => void }> = ({ onDone }) => {
             key={source}
             type="button"
             onClick={answer(source)}
-            className="cursor-pointer px-[18px] h-[44px] mobile:h-[48px] rounded-full text-[15px] font-[600] bg-post0-fill text-post0-ink transition-colors hover:bg-post0-fill-strong"
+            className="cursor-pointer flex items-center gap-[10px] ps-[8px] pe-[18px] h-[44px] mobile:h-[48px] rounded-full text-[15px] font-[600] bg-post0-fill text-post0-ink transition-colors hover:bg-post0-fill-strong"
           >
+            <HeardFromIcon source={source} />
             {labels[source]}
           </button>
         ))}

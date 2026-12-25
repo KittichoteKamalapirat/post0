@@ -536,4 +536,33 @@ enum HeardFromSource: String, CaseIterable, Sendable {
         case .other: "Somewhere else"
         }
     }
+
+    /// The answer's logo. Platforms use their app-icon tile, AI apps and Google their mark,
+    /// and the answers with no brand a neutral symbol.
+    var icon: HeardFromIcon {
+        switch self {
+        case .google: .mark("GoogleG")
+        case .chatgpt: .mark("ClientChatGPT")
+        case .claude: .mark("ClientClaude")
+        case .tiktok: .tile("PlatformTikTok")
+        case .instagram: .tile("PlatformInstagram")
+        case .youtube: .tile("PlatformYouTube")
+        case .x: .tile("PlatformX")
+        case .reddit: .tile("PlatformReddit")
+        case .appStore: .symbol("apps.iphone")
+        case .directory: .symbol("list.bullet")
+        case .friend: .symbol("person.2")
+        case .message: .symbol("envelope")
+        case .other: .symbol("ellipsis")
+        }
+    }
+}
+
+enum HeardFromIcon: Equatable, Sendable {
+    /// A full app-icon tile, drawn by `ChannelIcon`.
+    case tile(String)
+    /// A bare logo, drawn on a neutral tile.
+    case mark(String)
+    /// An SF Symbol, drawn on a neutral tile.
+    case symbol(String)
 }
