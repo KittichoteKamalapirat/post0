@@ -59,6 +59,12 @@ export class GoogleProvider extends AuthProviderAbstract {
 
   async getUser(providerToken: string) {
     const client = makeClient(defaultRedirect());
+    // The token must have been issued to this app. Google's userinfo answers
+    // for a token issued to any app.
+    const { aud } = await client.getTokenInfo(providerToken);
+    if (!aud || aud !== process.env.YOUTUBE_CLIENT_ID) {
+      throw new HttpException('Google sign-in failed, please sign in again', 400);
+    }
     client.setCredentials({ access_token: providerToken });
     const { data } = await google
       .oauth2({ version: 'v2', auth: client })

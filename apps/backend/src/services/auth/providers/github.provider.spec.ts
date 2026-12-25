@@ -16,6 +16,17 @@ describe('GithubProvider', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  it('refuses a token that was issued to another app', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 404 }));
+    await expect(new GithubProvider().getUser('token')).rejects.toThrow(
+      'GitHub sign-in failed'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/applications\/.*\/token$/);
+  });
+
   it('uses the primary verified email, not the first one listed', async () => {
     mockGithub([
       { email: 'victim@example.com', primary: false, verified: false },
