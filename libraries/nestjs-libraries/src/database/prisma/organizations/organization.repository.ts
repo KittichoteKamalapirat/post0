@@ -21,7 +21,7 @@ export class OrganizationRepository {
       data: {
         name: 'My workspace',
         post0Guest: true,
-        apiKey: AuthService.fixedEncryption(makeId(20)),
+        apiKey: AuthService.fixedEncryption(makeSecureId(20)),
         users: {
           create: {
             role: Role.SUPERADMIN,

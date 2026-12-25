@@ -61,6 +61,13 @@ export class PermissionsService {
       (!process.env.STRIPE_PUBLISHABLE_KEY && !isPost0Guest)
     ) {
       for (const [action, section] of requestedPermission) {
+        // roles are not a plan feature, they apply without billing too
+        if (
+          section === Sections.ADMIN &&
+          !['ADMIN', 'SUPERADMIN'].includes(permission)
+        ) {
+          continue;
+        }
         can(action, section);
       }
       return build({
