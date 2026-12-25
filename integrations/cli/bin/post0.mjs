@@ -27,7 +27,7 @@ Commands:
   post <text> --to <ids>       Create a post on one or more channels
       --to <id,id>             Channel ids from "post0 channels" (required)
       --media <file-or-url>    Attach media, repeat for a carousel
-      --at <time>              ISO time, for example 2026-12-24T18:00:00+07:00
+      --at <time>              ISO time, for example 2027-03-01T18:00:00+07:00
       --now                    Publish right away
       --draft                  Save as a draft (default when no --at or --now)
       --settings <json>        Platform settings for every channel,

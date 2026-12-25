@@ -101,7 +101,7 @@ const CREATE_POST = `curl -X POST ${API_BASE}/posts \\
   -H "Content-Type: application/json" \\
   -d '{
     "type": "schedule",
-    "date": "2026-12-24T11:00:00Z",
+    "date": "2027-03-01T11:00:00Z",
     "shortLink": false,
     "tags": [],
     "posts": [
@@ -131,12 +131,14 @@ const POST_FIELDS = [
   '`settings` carries what a platform needs, such as a YouTube `title` or TikTok privacy. Post0 checks each channel the same way the app does, and a `400` names the channel and what to fix.',
 ];
 
-const CLI = `npx @post0/cli login <api-key>
-npx @post0/cli channels
-npx @post0/cli post "Pad kra pao in 10 minutes" \\
+// @post0/cli is not on npm yet, so the page downloads the one-file CLI from GitHub.
+const CLI = `curl -fsSLO https://raw.githubusercontent.com/KittichoteKamalapirat/post0/main/integrations/cli/bin/post0.mjs
+node post0.mjs login <api-key>
+node post0.mjs channels
+node post0.mjs post "Pad kra pao in 10 minutes" \\
   --to <tiktok-id>,<instagram-id> \\
   --media ./pad-kra-pao.mp4 \\
-  --at 2026-12-24T18:00:00+07:00`;
+  --at 2027-03-01T18:00:00+07:00`;
 
 const CLI_COMMANDS = [
   '`login <api-key>` saves the key. `POST0_API_KEY` works too.',
@@ -147,7 +149,8 @@ const CLI_COMMANDS = [
 ];
 
 const N8N_STEPS = [
-  'In n8n, open Settings, Community Nodes, Install, and enter `n8n-nodes-post0`.',
+  'Self-hosted n8n: clone the Post0 repository, then run `npm install` and `npm run build` in `integrations/n8n`.',
+  'In `~/.n8n/custom`, run `npm install <path to integrations/n8n>` and restart n8n. On n8n Cloud, call the REST API above from an HTTP Request node instead.',
   'Add a Post0 API credential with your API key.',
   'Add the Post0 node to a workflow: Post, Create picks channels from a list, takes the text and media URLs, and drafts, schedules or publishes.',
   'Channel and Media operations list channels and upload files or links for later steps.',
@@ -290,7 +293,7 @@ export default function Post0DevelopersPage() {
           </h2>
           <p className="mt-4 leading-7 text-[#625f58]">
             {withInlineCode(
-              'The `post0` command wraps the API, so a script, a cron job or a coding agent can post with one line. It needs Node.js 20 or newer.'
+              'The Post0 CLI is one file that wraps the API, so a script, a cron job or a coding agent can post with one line. It needs Node.js 20 or newer.'
             )}
           </p>
           <Post0CodeBlock label="Terminal" code={CLI} />
