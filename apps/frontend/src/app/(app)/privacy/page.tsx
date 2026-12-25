@@ -26,7 +26,7 @@ const LegalEmail = () => (
 );
 
 export default function PrivacyPage() {
-  const lastUpdated = 'December 20, 2026';
+  const lastUpdated = 'December 25, 2026';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />

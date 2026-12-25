@@ -4,7 +4,6 @@ import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.compon
 import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
-import { useLocalStorage } from '@mantine/hooks';
 import { orderBy } from 'lodash';
 import clsx from 'clsx';
 import SafeImage from '@post0/react/helpers/safe.image';
@@ -72,11 +71,14 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
   const t = useT();
   const user = useUser();
   // Connecting a channel reloads this modal, so the question is asked once
-  const [heardFromDone, setHeardFromDone] = useLocalStorage({
-    key: `heard-from-${user?.id}`,
-    defaultValue: false,
-    getInitialValueInEffect: false,
-  });
+  const heardFromKey = `heard-from-${user?.id}`;
+  const [heardFromDone, setHeardFromDone] = useState(
+    () => localStorage.getItem(heardFromKey) === '1'
+  );
+  const finishHeardFrom = useCallback(() => {
+    localStorage.setItem(heardFromKey, '1');
+    setHeardFromDone(true);
+  }, [heardFromKey]);
 
   const steps = useMemo(
     () => [
@@ -100,7 +102,7 @@ export const OnboardingModal: FC<OnboardingModalProps> = ({ onClose }) => {
         <div className="flex-1 flex min-w-0 p-[32px] mobile:px-[16px] mobile:pt-[64px] mobile:pb-[calc(16px+env(safe-area-inset-bottom))]">
           <div className="flex flex-col gap-[24px] flex-1 min-w-0">
             {!heardFromDone ? (
-              <OnboardingHeardFrom onDone={() => setHeardFromDone(true)} />
+              <OnboardingHeardFrom onDone={finishHeardFrom} />
             ) : (
               <>
                 {/* Step indicators: the current step is ink, finished steps a check */}
