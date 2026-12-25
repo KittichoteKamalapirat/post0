@@ -4,7 +4,7 @@ An [n8n](https://n8n.io) community node for [Post0](https://post0.ai). Use it to
 
 ## Install
 
-In n8n: **Settings > Community Nodes > Install**, then enter `n8n-nodes-post0`.
+The node is not on npm yet. On a self-hosted n8n, clone this repository and build the node (see Build), then run `npm install <path to integrations/n8n>` in `~/.n8n/custom` and restart n8n.
 
 ## Credentials
 

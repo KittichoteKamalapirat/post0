@@ -5,15 +5,16 @@ Schedule and publish posts to your Post0 channels from the terminal.
 Needs Node.js 20 or newer and a Post0 API key (Post0 Pro, **Settings > Agents & API**).
 
 ```sh
-npx @post0/cli login <api-key>
-npx @post0/cli channels
-npx @post0/cli post "Pad kra pao in 10 minutes" \
+curl -fsSLO https://raw.githubusercontent.com/KittichoteKamalapirat/post0/main/integrations/cli/bin/post0.mjs
+node post0.mjs login <api-key>
+node post0.mjs channels
+node post0.mjs post "Pad kra pao in 10 minutes" \
   --to <tiktok-id>,<instagram-id> \
   --media ./pad-kra-pao.mp4 \
-  --at 2026-12-24T18:00:00+07:00
+  --at 2027-03-01T18:00:00+07:00
 ```
 
-From this repository without npm: `node integrations/cli/bin/post0.mjs --help`.
+The CLI is one file with no dependencies. It is not on npm yet.
 
 | Command | What it does |
 | --- | --- |
