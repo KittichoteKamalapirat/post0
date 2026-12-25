@@ -965,12 +965,15 @@ private struct FirstPostHeardFromView: View {
                     ForEach(HeardFromSource.allCases, id: \.self) { source in
                         if source != HeardFromSource.allCases.first { Divider() }
                         Button { onAnswer(source) } label: {
-                            Text(source.title)
-                                .font(.headline)
-                                .multilineTextAlignment(.leading)
-                                .padding(.vertical, 12)
-                                .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight, alignment: .leading)
-                                .contentShape(Rectangle())
+                            HStack(spacing: 14) {
+                                HeardFromIconView(icon: source.icon)
+                                Text(source.title)
+                                    .font(.headline)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("heardFrom.\(source.rawValue)")
                     }
@@ -997,6 +1000,36 @@ private struct FirstPostHeardFromView: View {
         }
         .foregroundStyle(Post0Design.ink)
         .background(Post0Design.canvas.ignoresSafeArea())
+    }
+}
+
+private struct HeardFromIconView: View {
+    let icon: HeardFromIcon
+    private let size: CGFloat = 29
+
+    var body: some View {
+        switch icon {
+        case .tile(let asset):
+            // YouTube keeps its official logo, at least 20pt tall, so it is a little wider than the slot.
+            ChannelIcon(asset: asset, size: size)
+                .frame(minWidth: size)
+                .accessibilityHidden(true)
+        case .mark(let asset):
+            neutralTile {
+                Image(asset).resizable().scaledToFit().frame(width: size * 0.6, height: size * 0.6)
+            }
+        case .symbol(let name):
+            neutralTile {
+                Image(systemName: name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Post0Design.ink)
+            }
+        }
+    }
+
+    private func neutralTile<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .frame(width: size, height: size)
+            .background(Post0Design.quietFill, in: RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
