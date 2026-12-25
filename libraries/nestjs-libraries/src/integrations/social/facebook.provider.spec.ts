@@ -58,3 +58,77 @@ describe('Facebook published post readback', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('Facebook Page picker', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const json = (body: unknown) =>
+    Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+
+  // Two Pages through a personal role, three ticked Pages only reachable
+  // through a business portfolio (left out of /me/accounts)
+  const graph = (url: string) => {
+    if (url.includes('/me/accounts')) {
+      return json({
+        data: [
+          { id: '1', name: 'Airlent', access_token: 'tok-1' },
+          { id: '2', name: 'Rock For Rent', access_token: 'tok-2' },
+        ],
+      });
+    }
+    if (url.includes('/debug_token')) {
+      return json({
+        data: {
+          granular_scopes: [
+            { scope: 'pages_show_list', target_ids: ['1', '2', '3', '4'] },
+            { scope: 'pages_manage_posts', target_ids: ['1', '2', '3', '5'] },
+          ],
+        },
+      });
+    }
+    if (url.includes('/3?')) {
+      return json({ id: '3', name: 'Cookknow', access_token: 'tok-3' });
+    }
+    if (url.includes('/4?')) {
+      return json({ id: '4', name: 'Horm Chocolate' });
+    }
+    if (url.includes('/5?')) {
+      return json({ error: { message: 'Unsupported get request' } });
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+
+  it('offers every ticked Page and keeps page tokens on the server', async () => {
+    jest
+      .spyOn(global, 'fetch')
+      .mockImplementation((url) => graph(String(url)));
+
+    const pages = await new FacebookProvider().pages('user-token');
+
+    expect(pages.map((p: any) => p.id)).toEqual(['1', '2', '3', '4', '5']);
+    expect(JSON.stringify(pages)).not.toContain('tok-');
+    expect(pages.find((p: any) => p.id === '3').unavailable).toBeUndefined();
+    expect(pages.find((p: any) => p.id === '4').unavailable).toBeTruthy();
+    expect(pages.find((p: any) => p.id === '5').unavailable).toBeTruthy();
+  });
+
+  it('saves a business-portfolio Page with its own page token', async () => {
+    jest
+      .spyOn(global, 'fetch')
+      .mockImplementation((url) => graph(String(url)));
+
+    await expect(
+      new FacebookProvider().fetchPageInformation('user-token', { page: '3' })
+    ).resolves.toMatchObject({ id: '3', access_token: 'tok-3' });
+  });
+
+  it('explains a ticked Page that came back without a page token', async () => {
+    jest
+      .spyOn(global, 'fetch')
+      .mockImplementation((url) => graph(String(url)));
+
+    await expect(
+      new FacebookProvider().fetchPageInformation('user-token', { page: '4' })
+    ).rejects.toThrow('no permission to manage this page');
+  });
+});

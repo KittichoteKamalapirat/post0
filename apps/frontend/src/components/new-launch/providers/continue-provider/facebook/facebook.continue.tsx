@@ -6,6 +6,8 @@ interface FacebookItem {
   id: string;
   username: string;
   name: string;
+  // Set by the server when Post0 can't post as this Page
+  unavailable?: string;
   picture: {
     data: {
       url: string;
@@ -33,6 +35,7 @@ export const FacebookContinue = withContinueProvider<FacebookItem, string>({
     },
   ],
   getItemId: (item) => item.id,
+  unavailableReason: (item) => item.unavailable,
   getSelectionValue: (item) => item.id,
   transformSaveData: (selection) => ({ page: selection }),
   isSelected: (item, selection) => selection === item.id,
