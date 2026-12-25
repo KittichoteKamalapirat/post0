@@ -28,4 +28,12 @@ export const POST0_GUIDES: Post0Guide[] = [
       'One 1080×1920 (9:16) MP4 under 3 minutes works on all three. The platforms differ on maximum length, file size, frame rate and caption limits.',
     updatedOn: '2026-11-06',
   },
+  {
+    slug: 'how-much-does-a-social-media-scheduler-cost',
+    title: 'How Much Does a Social Media Scheduler Cost?',
+    label: 'What schedulers cost',
+    summary:
+      'Paid monthly, most schedulers cost $5 to $39 for one to three accounts and $15 to $60 for ten. Real prices for ten tools, what pushes the price up and what people forget to budget for.',
+    updatedOn: '2026-12-25',
+  },
 ];

@@ -124,7 +124,14 @@ export default function Post0CompareIndex() {
           <p className="mt-3 leading-7 text-[#625f58]">
             The lowest monthly price each company advertises, often when billed
             yearly. Some charge per channel, account or user, so a bigger setup
-            costs more than the bar shows.
+            costs more than the bar shows. See{' '}
+            <Link
+              href="/guides/how-much-does-a-social-media-scheduler-cost"
+              className="underline underline-offset-4"
+            >
+              what each tool costs for 1, 3 and 10 accounts
+            </Link>
+            .
           </p>
           <div className="mt-6 space-y-3 rounded-[12px] border border-[#e5dfd5] bg-white p-5">
             {BY_PRICE.map((tool) => (
