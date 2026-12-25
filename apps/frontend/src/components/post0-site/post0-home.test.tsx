@@ -45,7 +45,10 @@ describe('Public homepage', () => {
       'https://fazier.com',
       'https://twelve.tools',
       'https://startupfa.me',
+      'https://www.betterlaunch.co/product/post0',
+      'https://tools.launchllama.co/products/post0',
       'https://launchtory.com/projects/post0-ai',
+      'https://applauncher.dev/apps/post0/',
     ]) {
       const links = page.querySelectorAll(`footer a[href="${href}"]`);
       expect(links).toHaveLength(1);
