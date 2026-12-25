@@ -242,9 +242,14 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       return;
     }
     const last = readLastChannels();
-    const usual = integrations.filter(
-      (p) => last.includes(p.id) && !p.disabled && !p.inBetweenSteps
+    const available = integrations.filter(
+      (p) => !p.disabled && !p.inBetweenSteps
     );
+    // with only one channel there is nothing to choose
+    const usual =
+      available.length === 1
+        ? available
+        : available.filter((p) => last.includes(p.id));
     if (usual.length) {
       setSelectedIntegrations(
         usual.map((p) => ({ selectedIntegrations: p, settings: {} }))
@@ -952,7 +957,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const disabled = selectedIntegrations.length === 0 || loading || locked;
 
   return (
-    <div className="w-full h-full flex-1 flex flex-col min-h-0 bg-post0-canvas text-post0-ink">
+    <div className="w-full h-full mobile:h-dvh flex-1 flex flex-col min-h-0 bg-post0-canvas text-post0-ink">
       <header className="h-[60px] shrink-0 flex items-center gap-[12px] px-[28px] border-b border-post0-hair mobile:h-[56px] mobile:px-[16px]">
         <button
           type="button"
@@ -1053,9 +1058,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       {started && (
         <footer className="shrink-0 border-t border-post0-hair bg-white">
           {!dummy && !addEditSets && <TikTokNotice />}
-          <div className="max-w-[1020px] mx-auto h-[68px] px-[28px] flex items-center gap-[10px] mobile:h-auto mobile:px-[12px] mobile:py-[10px]">
+          <div className="max-w-[1020px] mx-auto h-[68px] px-[28px] flex items-center gap-[10px] mobile:h-auto mobile:flex-wrap mobile:px-[12px] mobile:pt-[10px] mobile:pb-[calc(10px+env(safe-area-inset-bottom))]">
             <ActionStatus checks={checks} attempted={attempted} />
-            <div className="flex-1" />
+            <div className="flex-1 mobile:hidden" />
             {existingData?.integration && (
               <button
                 type="button"

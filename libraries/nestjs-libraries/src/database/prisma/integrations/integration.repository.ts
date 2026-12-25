@@ -497,7 +497,8 @@ export class IntegrationRepository {
     timezone?: number,
     customInstanceDetails?: string
   ) {
-    const postTimes = timezone
+    // 0 is a real offset (UTC), only a missing one falls back to the defaults
+    const postTimes = Number.isFinite(timezone)
       ? {
           postingTimes: JSON.stringify([
             { time: 560 - timezone },

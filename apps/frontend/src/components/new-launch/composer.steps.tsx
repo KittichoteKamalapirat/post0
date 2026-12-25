@@ -276,23 +276,41 @@ export const Chip: FC<{
 );
 
 // uploads dropped or picked files straight into the post
+// QuickTime is what an iPhone records, the uploader checks if it can take it
+export const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime';
+
+export const uploadingLabel = (label: string, progress: number) =>
+  progress > 0 && progress < 100 ? `${label} ${progress}%` : label;
+
 export const useMediaUpload = (onUploaded: (media: Media[]) => void) => {
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
   const uppy = useUppyUploader({
     allowedFileTypes: 'image/*,video/mp4',
     onUploadSuccess: (arr: Media[]) => onUploaded(arr),
     onStart: () => setUploading(true),
     onEnd: () => setUploading(false),
   });
+  useEffect(() => {
+    uppy.on('progress', setProgress);
+    return () => {
+      uppy.off('progress', setProgress);
+    };
+  }, [uppy]);
   const add = useCallback(
     (files: File[]) => {
+      // closing the file picker without a choice can report no files
+      if (!files.length) {
+        return;
+      }
+      setProgress(0);
       setUploading(true);
       // @ts-ignore
       uppy.addFiles(files);
     },
     [uppy]
   );
-  return { add, uploading };
+  return { add, uploading, progress };
 };
 
 export const useOpenMediaLibrary = () => {
@@ -395,7 +413,7 @@ export const MediaStep: FC<{ n: number }> = ({ n }) => {
     (added: Media[]) => setLatestMedia.current([...latest.current, ...added]),
     []
   );
-  const { add, uploading } = useMediaUpload(append);
+  const { add, uploading, progress } = useMediaUpload(append);
   const input = useRef<HTMLInputElement>(null);
   const first = media[0];
 
@@ -445,8 +463,11 @@ export const MediaStep: FC<{ n: number }> = ({ n }) => {
         type="file"
         multiple
         className="hidden"
-        accept="image/*,video/mp4"
-        onChange={(e) => add(Array.from(e.target.files || []))}
+        accept={MEDIA_ACCEPT}
+        onChange={(e) => {
+          add(Array.from(e.target.files || []));
+          e.target.value = '';
+        }}
       />
       <DropFiles disabled={uploading || locked} onDrop={add}>
         <div className="flex gap-[12px] items-stretch mobile:flex-wrap">
@@ -522,14 +543,23 @@ export const MediaStep: FC<{ n: number }> = ({ n }) => {
                 : 'flex-1 h-[120px]'
             )}
           >
-            {uploading
-              ? t('uploading', 'Uploading…')
-              : first
-              ? `+ ${t('add_media', 'Add media')}`
-              : t(
-                  'drop_a_video_or_photos_or_click',
-                  'Drop a video or photos, or click to browse'
-                )}
+            {uploading ? (
+              uploadingLabel(t('uploading', 'Uploading…'), progress)
+            ) : first ? (
+              `+ ${t('add_media', 'Add media')}`
+            ) : (
+              <>
+                <span className="mobile:hidden">
+                  {t(
+                    'drop_a_video_or_photos_or_click',
+                    'Drop a video or photos, or click to browse'
+                  )}
+                </span>
+                <span className="hidden mobile:inline">
+                  {t('choose_a_video_or_photos', 'Choose a video or photos')}
+                </span>
+              </>
+            )}
           </button>
           {!first && (
             <button
