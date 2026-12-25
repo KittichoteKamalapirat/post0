@@ -117,6 +117,17 @@ export default function Post0McpPage() {
           </ul>
 
           <p className="mt-10 text-[#625f58]">
+            Still choosing? See{' '}
+            <Link
+              href="/guides/post-videos-from-chatgpt-or-claude"
+              className="font-semibold text-[#151515] underline underline-offset-4"
+            >
+              five apps that post from ChatGPT and Claude, compared
+            </Link>
+            .
+          </p>
+
+          <p className="mt-4 text-[#625f58]">
             Questions? Email{' '}
             <a
               href={`mailto:${POST0_SITE.email}`}
