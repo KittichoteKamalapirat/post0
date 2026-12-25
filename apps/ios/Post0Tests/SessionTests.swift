@@ -98,6 +98,31 @@ final class SessionTests: XCTestCase {
         } catch SessionError.staleSession {}
     }
 
+    func testHeardFromSendsTheServersValue() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        do {
+            try await session.sendHeardFrom(.reddit)
+            XCTFail("Should need a session")
+        } catch SessionError.authenticationRequired {}
+        try await session.restore()
+        try await session.sendHeardFrom(.appStore)
+        let request = try XCTUnwrap(executor.requests.last)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/user/heard-from")
+        let payload = try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: String]
+        XCTAssertEqual(payload, ["source": "app_store"])
+        XCTAssertEqual(HeardFromSource.allCases.map(\.rawValue), [
+            "google", "chatgpt", "claude", "tiktok", "instagram", "youtube", "x", "reddit",
+            "app_store", "directory", "friend", "message", "other"
+        ])
+        executor.status = 500
+        do {
+            try await session.sendHeardFrom(.other)
+            XCTFail("Should report a failure")
+        } catch SessionError.invalidResponse {}
+    }
+
     func testPurchaseAndRestoreAreBlockedWithoutAnAccount() async {
         let store = Post0SubscriptionStore.shared
         let purchased = await store.purchase(.monthly, userID: nil)

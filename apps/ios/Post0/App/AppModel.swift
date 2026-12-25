@@ -20,6 +20,7 @@ enum FixtureScenario: String {
     case composerResults
     case postResultSuccess, postResultFailed, postResultPartial
     case onboardingWelcome
+    case onboardingHeardFrom
     case onboardingConnect
     case onboardingConnectEmpty
     case onboardingCompose
@@ -527,6 +528,12 @@ final class AppModel: ObservableObject {
         } catch {
             errorMessage = "Post0 could not start your workspace. Check your connection and try again."
         }
+    }
+
+    /// The answer is only for our own numbers, so setup never waits for it and a failure stays silent.
+    func sendHeardFrom(_ source: HeardFromSource) {
+        guard !isFixture else { return }
+        Task { try? await session.sendHeardFrom(source) }
     }
 
     func finishWebSignIn() async {
