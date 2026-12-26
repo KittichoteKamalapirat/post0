@@ -379,7 +379,7 @@ integration('listening in PostgreSQL', () => {
     const orgId = await workspace();
     const gone = await workspace();
     const due = async () =>
-      new Set((await repository.due(day(), 10000)).map((row) => row.id));
+      new Set((await repository.due(day(), 1439, 10000)).map((row) => row.id));
     const create = async (organizationId: string) =>
       (await repository.create(organizationId, values(), 100))!.id;
     const [fresh, open, finished, yesterday, paused, removed, orphan] = [
@@ -408,6 +408,25 @@ integration('listening in PostgreSQL', () => {
     expect([fresh, open, yesterday].every((id) => ids.has(id))).toBe(true);
     expect([finished, paused, removed, orphan].some((id) => ids.has(id))).toBe(
       false
+    );
+  });
+
+  it('leaves a listener alone until its minute of the day', async () => {
+    const orgId = await workspace();
+    const { id } = (await repository.create(
+      orgId,
+      { ...values(), runMinute: 600 },
+      2
+    ))!;
+    const isDue = async (minute: number) =>
+      (await repository.due(day(), minute, 10000)).some((row) => row.id === id);
+
+    expect(await isDue(599)).toBe(false);
+    expect(await isDue(600)).toBe(true);
+    expect(await isDue(1439)).toBe(true);
+    // for the job only, no screen is told
+    expect((await service.list(orgId)).listeners[0]).not.toHaveProperty(
+      'runMinute'
     );
   });
 

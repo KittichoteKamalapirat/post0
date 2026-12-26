@@ -113,7 +113,11 @@ export class ListenerRepository {
 
   // Undefined at the limit. Of two creates at once for the last slot, one
   // fails with a write conflict and finds the limit when asked again.
-  create(organizationId: string, values: ListenerValues, limit: number) {
+  create(
+    organizationId: string,
+    values: ListenerValues & { runMinute?: number },
+    limit: number
+  ) {
     return retryOnConflict(
       () =>
         this._prisma.$transaction(
@@ -157,11 +161,12 @@ export class ListenerRepository {
     });
   }
 
-  due(day: string, take: number) {
+  due(day: string, minute: number, take: number) {
     return this._prisma.listener.findMany({
       where: {
         active: true,
         deletedAt: null,
+        runMinute: { lte: minute },
         organization: { deletedAt: null },
         runs: { none: { day, finishedAt: { not: null } } },
       },

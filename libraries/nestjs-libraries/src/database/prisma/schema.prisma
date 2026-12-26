@@ -1105,6 +1105,9 @@ model Listener {
   description    String
   questions      String[]
   active         Boolean        @default(true)
+  // The minute of the UTC day from which the daily check is due, so that
+  // listeners are not all checked at midnight
+  runMinute      Int            @default(0)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   deletedAt      DateTime?
