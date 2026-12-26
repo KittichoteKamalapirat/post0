@@ -127,7 +127,7 @@ final class SharedSessionTests: XCTestCase {
         try await live.restore()
         let before = await store.record
         XCTAssertNotNil(before)
-        executor.status = 403
+        executor.status = 401
         do { try await live.restore(); XCTFail("Expected the session to expire") } catch {}
         XCTAssertEqual(live.state, .expired)
         let after = await store.record
@@ -229,12 +229,15 @@ final class SharedSessionTransportTests: XCTestCase {
     }
 
     func testARefusedSessionIsReportedAsSignedOut() async throws {
-        for status in [401, 403] {
-            let executor = StubSessionExecutor()
-            executor.status = status
-            do { _ = try await transport(executor: executor).send(URLRequest(url: api)); XCTFail("Expected a refusal") }
-            catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
-        }
+        let unauthorized = StubSessionExecutor()
+        unauthorized.status = 401
+        do { _ = try await transport(executor: unauthorized).send(URLRequest(url: api)); XCTFail("Expected a refusal") }
+        catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
+        // a plain 403 refuses this request only, the caller reports it
+        let forbidden = StubSessionExecutor()
+        forbidden.status = 403
+        let (_, response) = try await transport(executor: forbidden).send(URLRequest(url: api))
+        XCTAssertEqual(response.statusCode, 403)
         let executor = StubSessionExecutor()
         executor.headers = ["logout": "true"]
         do { _ = try await transport(executor: executor).send(URLRequest(url: api)); XCTFail("Expected a refusal") }

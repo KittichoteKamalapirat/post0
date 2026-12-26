@@ -365,7 +365,7 @@ final class Post0Session {
         guard let identity = state.billingIdentity(for: scope) else { throw SessionError.staleSession }
         let request = URLRequest(url: configuration.apiURL(path: "user/workspace-merges"),
                                  cachePolicy: .reloadIgnoringLocalCacheData)
-        let (data, response) = try await exchange(request, expiresOnForbidden: false) { [executor] in
+        let (data, response) = try await exchange(request) { [executor] in
             try await executor.execute($0)
         }
         if response.statusCode == 404 { return [] }
@@ -387,7 +387,7 @@ final class Post0Session {
         guard let identity = state.billingIdentity(for: scope) else { throw SessionError.staleSession }
         let request = URLRequest(url: configuration.apiURL(path: "user/workspace-actions"),
                                  cachePolicy: .reloadIgnoringLocalCacheData)
-        let (data, response) = try await exchange(request, expiresOnForbidden: false) { [executor] in
+        let (data, response) = try await exchange(request) { [executor] in
             try await executor.execute($0)
         }
         if response.statusCode == 403 {
@@ -427,7 +427,7 @@ final class Post0Session {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
-        let (data, response) = try await exchange(request, expiresOnForbidden: false) { [executor] in
+        let (data, response) = try await exchange(request) { [executor] in
             try await executor.execute($0)
         }
         guard (200...201).contains(response.statusCode) else {
@@ -479,7 +479,7 @@ final class Post0Session {
         }
     }
 
-    private func exchange(_ request: URLRequest, expectsLogout: Bool = false, expiresOnForbidden: Bool = true,
+    private func exchange(_ request: URLRequest, expectsLogout: Bool = false,
                           execute: (URLRequest) async throws -> (Data, HTTPURLResponse)) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url, configuration.trustsAPI(url) else { throw SessionError.untrustedURL }
         let expectedGeneration = generation
@@ -511,7 +511,10 @@ final class Post0Session {
         }
         await task.value
         guard generation == expectedGeneration else { throw SessionError.staleSession }
-        if response.statusCode == 401 || (expiresOnForbidden && response.statusCode == 403) ||
+        // Only a 401 or the server's logout header ends the session. A plain 403
+        // is an ordinary refusal (a paused channel, a guest-only limit, a role)
+        // that the caller reports; it must never sign the user out.
+        if response.statusCode == 401 ||
             (!expectsLogout && response.value(forHTTPHeaderField: "logout")?.lowercased() == "true") {
             state = .expired
             await discardSharedSession()

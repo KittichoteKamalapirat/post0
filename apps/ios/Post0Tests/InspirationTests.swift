@@ -255,7 +255,8 @@ final class InspirationClientTests: XCTestCase {
 
     func testStatusesAndNetworkFailuresMapToTheirOwnErrors() async {
         await assertFails(.signedOut, with: .status(401, ""))
-        await assertFails(.signedOut, with: .status(403, ""))
+        await assertFails(.rejected("Guest accounts cannot use this feature"),
+                          with: .status(403, #"{"message":"Guest accounts cannot use this feature","statusCode":403}"#))
         await assertFails(.notFound, with: .status(404, ""))
         await assertFails(.unreachable, with: .status(500, ""))
         await assertFails(.unreachable, with: .json("<html>captive portal</html>"))
