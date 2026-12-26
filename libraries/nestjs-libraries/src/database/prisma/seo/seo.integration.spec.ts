@@ -347,6 +347,14 @@ integration('SEO in PostgreSQL', () => {
     expect((await lookups.getLookups(org, 'ranks')).lookups).toEqual([
       expect.objectContaining({ id, credits: 2, delivered: 2, ranked: 2 }),
     ]);
+    // counted when the run was saved, so the list need not read the results
+    expect(await db.seoLookup.findUnique({ where: { id } })).toMatchObject({
+      delivered: 2,
+      ranked: 2,
+    });
+    expect((await repository.getLookups(org, 'ranks'))[0]).not.toHaveProperty(
+      'result'
+    );
   });
 
   it('removes the charge of a run that brought nothing', async () => {
@@ -458,6 +466,51 @@ integration('SEO in PostgreSQL', () => {
     ]);
     expect(left.left).toBe(300);
     expect(await charged(org)).toEqual([]);
+  });
+
+  const longAgo = (minutes: number) => ({
+    createdAt: new Date(Date.now() - minutes * 60 * 1000),
+  });
+  const spend = (org: string, amount: number) =>
+    credits.chargeCredits(`spent-${org}`, org, 'seo_credits', amount);
+  const balance = async (org: string) => (await service.credits(org)).left;
+
+  it('lets an AI check use what a cut-off lookup held', async () => {
+    const org = await workspace();
+    const id = await running(org);
+    await db.seoLookup.update({ where: { id }, data: longAgo(6) });
+    // 2 left while the lookup holds its 3, 5 once it is closed
+    await spend(org, 295);
+    answer = { state: 'answered', answer: 'Acme.', citations: [] };
+
+    await service.startCheck(org, body);
+
+    expect(await db.seoLookup.findUnique({ where: { id } })).toMatchObject({
+      status: 'failed',
+      credits: 0,
+    });
+    expect(await balance(org)).toBe(1);
+  });
+
+  it('lets a keyword search use what an abandoned AI check held', async () => {
+    const org = await workspace();
+    answer = { state: 'pending' };
+    const { id } = await service.startCheck(org, body);
+    await db.seoCheck.update({ where: { id }, data: longAgo(61) });
+    await db.seoAnswer.updateMany({
+      where: { checkId: id },
+      data: longAgo(61),
+    });
+    // 2 left while the check holds its 4, 6 once it is closed
+    await spend(org, 294);
+
+    await lookups.searchKeywords(org, { keyword: 'scheduler', market: 'us' });
+
+    expect(await db.seoCheck.findUnique({ where: { id } })).toMatchObject({
+      status: 'failed',
+      credits: 0,
+    });
+    expect(await balance(org)).toBe(1);
   });
 
   it('counts a workspace with a lookup as used', async () => {

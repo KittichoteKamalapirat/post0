@@ -8,6 +8,7 @@ import {
   CheckSeoRanksDto,
   SearchSeoKeywordsDto,
   SeoKeyword,
+  StartSeoCheckDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { SeoLookupService } from './seo.lookup.service';
 import { SeoService } from './seo.service';
@@ -67,8 +68,24 @@ const at = (position: number, domain: string): SerpResult => ({
 
 const status = (code: number) => ({ status: code });
 
+const unreadable = (position: number): SerpResult => ({
+  position,
+  domain: null,
+  title: `Unreadable ${position}`,
+  url: null,
+});
+
+const check: StartSeoCheckDto = {
+  brand: 'Acme',
+  domain: 'acme.com',
+  questions: ['Which tool schedules posts?', 'Which one is cheapest?'],
+  engines: ['chatgpt', 'gemini'],
+};
+
 const setup = ({ pro = true, configured = true } = {}) => {
   const lookups: any[] = [];
+  const checkRows: any[] = [];
+  const answers: any[] = [];
   let charges: { id: string; org: string; at: Date; credits: number }[] = [];
 
   const keywordIdeas = jest.fn(async (_seed: string, _market: string) => ({
@@ -88,6 +105,17 @@ const setup = ({ pro = true, configured = true } = {}) => {
     enabled: () => configured,
     keywordIdeas,
     googleResults,
+    submitAiAnswer: async (_: string, __: string, tag: string) => ({
+      taskId: tag,
+      cost: 0.002,
+    }),
+    readAiAnswer: async () => ({ state: 'pending' }),
+  };
+  // a charge becomes what was delivered, the same for a lookup and a check
+  const settle = (id: string, credits: number) => {
+    charges = charges.flatMap((c) =>
+      c.id !== id ? [c] : credits ? [{ ...c, credits }] : []
+    );
   };
   const subscription = {
     usedCredits: async (org: string, from: dayjs.Dayjs) =>
@@ -105,6 +133,8 @@ const setup = ({ pro = true, configured = true } = {}) => {
         cost: 0,
         result: null,
         error: null,
+        delivered: 0,
+        ranked: 0,
         createdAt: new Date(),
         ...data,
       };
@@ -115,7 +145,7 @@ const setup = ({ pro = true, configured = true } = {}) => {
       lookups
         .filter((p) => p.organizationId === org && p.kind === kind)
         .reverse()
-        .map((p) => omit(p, 'organizationId', 'cost', 'error')),
+        .map((p) => omit(p, 'organizationId', 'cost', 'error', 'result')),
     getLookup: async (org: string, id: string) => {
       const found = lookups.find(
         (p) => p.id === id && p.organizationId === org
@@ -134,14 +164,58 @@ const setup = ({ pro = true, configured = true } = {}) => {
         return;
       }
       Object.assign(lookup, data);
-      charges = charges.flatMap((c) =>
-        c.id !== id
-          ? [c]
-          : data.credits
-          ? [{ ...c, credits: data.credits }]
-          : []
-      );
+      settle(id, data.credits);
     }),
+    createCheck: async (organizationId: string, data: any, rows: any[]) => {
+      const id = `check-${checkRows.length + 1}`;
+      checkRows.push({
+        id,
+        organizationId,
+        status: 'running',
+        createdAt: new Date(),
+        ...data,
+      });
+      const created = rows.map((row, index) => ({
+        id: `${id}-answer-${index}`,
+        checkId: id,
+        status: 'pending',
+        taskId: null,
+        createdAt: new Date(),
+        ...row,
+      }));
+      answers.push(...created);
+      return { id, answers: created };
+    },
+    getChecks: async (org: string) =>
+      checkRows
+        .filter((c) => c.organizationId === org)
+        .map((c) => ({
+          ...c,
+          answers: answers.filter((a) => a.checkId === c.id),
+        })),
+    getRunningChecks: async (org: string) =>
+      checkRows.filter(
+        (c) => c.organizationId === org && c.status === 'running'
+      ),
+    getPendingAnswers: async (_: string, checkId: string) =>
+      answers.filter((a) => a.checkId === checkId && a.status === 'pending'),
+    getAnswerStatuses: async (_: string, checkId: string) =>
+      answers.filter((a) => a.checkId === checkId),
+    updatePendingAnswer: async (_: string, id: string, data: any) => {
+      const answer = answers.find((a) => a.id === id && a.status === 'pending');
+      if (answer) {
+        Object.assign(answer, data);
+      }
+    },
+    endCheck: async (_: string, id: string, data: any) => {
+      const found = checkRows.find(
+        (c) => c.id === id && c.status === 'running'
+      );
+      if (found) {
+        Object.assign(found, data);
+        settle(id, data.credits);
+      }
+    },
   };
 
   const checks = new SeoService(
@@ -171,11 +245,20 @@ const setup = ({ pro = true, configured = true } = {}) => {
     });
   const open = (id: string) => service.getLookup('org', id);
 
+  const age = (rows: { createdAt: Date }[], minutes: number) =>
+    rows.forEach((row) => {
+      row.createdAt = dayjs().subtract(minutes, 'minute').toDate();
+    });
+
   return {
     service,
     checks,
     lookups,
+    checkRows,
+    answers,
+    age,
     charge,
+    save: repository.endLookup,
     keywordIdeas,
     googleResults,
     left,
@@ -358,6 +441,38 @@ describe('SeoLookupService', () => {
       ]);
     });
 
+    it('says how many results it could not read when the site is not found', async () => {
+      const { service, googleResults, left, open } = setup();
+      googleResults.mockImplementation(async (text: string) => ({
+        results:
+          text === 'post scheduler'
+            ? [unreadable(1), at(2, 'other.com'), unreadable(3)]
+            : text === 'social calendar'
+            ? [unreadable(1), at(2, 'acme.com')]
+            : [at(1, 'other.com')],
+        cost: 0.008,
+      }));
+
+      const { id } = await service.checkRanks('org', ranks);
+
+      const rows = (await open(id)).result;
+      expect(rows[0]).toEqual({
+        keyword: 'post scheduler',
+        status: 'not_ranked',
+        unread: 2,
+        top: [
+          { domain: null, title: 'Unreadable 1' },
+          { domain: 'other.com', title: 'other.com at 2' },
+          { domain: null, title: 'Unreadable 3' },
+        ],
+      });
+      // found all the same, or everything was read: nothing to warn about
+      expect(rows[1]).not.toHaveProperty('unread');
+      expect(rows[2]).not.toHaveProperty('unread');
+      // a page of results was delivered, so it is paid for
+      expect(await left()).toBe(297);
+    });
+
     it('costs nothing when no keyword could be checked', async () => {
       const { service, googleResults, left, open } = setup();
       googleResults.mockRejectedValue(new Error('down'));
@@ -477,6 +592,19 @@ describe('SeoLookupService', () => {
       expect(charge).not.toHaveBeenCalled();
     });
 
+    it('counts the runs of a day under keys named like the rest', async () => {
+      const { service } = setup();
+
+      await service.searchKeywords('org', search);
+      await service.checkRanks('org', ranks);
+
+      const day = new Date().toISOString().slice(0, 10);
+      expect([...mockCounts.keys()]).toEqual([
+        `seoKeywords:org:${day}`,
+        `seoRanks:org:${day}`,
+      ]);
+    });
+
     it('stops after 30 runs a day of one kind', async () => {
       const { service, charge } = setup();
       for (let i = 0; i < 30; i++) {
@@ -533,6 +661,85 @@ describe('SeoLookupService', () => {
       await service.searchKeywords('org', search);
 
       expect(await left()).toBe(295);
+    });
+  });
+
+  it('logs what was paid when the run cannot be saved', async () => {
+    const { service, save } = setup();
+    save.mockRejectedValueOnce(new Error('db'));
+
+    await expect(service.searchKeywords('org', search)).rejects.toThrow('db');
+
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringMatching(/lookup-1.*0\.036/),
+      expect.any(Error)
+    );
+  });
+
+  describe('one balance for both tools', () => {
+    it('gives back what a cut-off lookup holds before an AI check is priced', async () => {
+      const { checks, lookups, keywordIdeas, service, spend, age, left } =
+        setup();
+      keywordIdeas.mockReturnValueOnce(held().promise);
+      void service.searchKeywords('org', search);
+      await settled();
+      age(lookups, 6);
+      spend(292);
+
+      await checks.startCheck('org', check);
+
+      // 300 - 292 - the 4 this check needs
+      expect(await left()).toBe(4);
+      expect(lookups[0]).toMatchObject({ status: 'failed', credits: 0 });
+    });
+
+    it('shows that balance on the AI search tab', async () => {
+      const { checks, lookups, keywordIdeas, service, age } = setup();
+      keywordIdeas.mockReturnValueOnce(held().promise);
+      void service.searchKeywords('org', search);
+      await settled();
+      age(lookups, 6);
+
+      expect((await checks.getChecks('org')).credits.left).toBe(300);
+    });
+
+    it.each([
+      [
+        'a keyword search',
+        (made: ReturnType<typeof setup>) =>
+          made.service.searchKeywords('org', search),
+      ],
+      [
+        'the keyword tab',
+        (made: ReturnType<typeof setup>) =>
+          made.service.getLookups('org', 'keywords'),
+      ],
+    ])(
+      'gives back what an abandoned AI check holds before %s',
+      async (_, use) => {
+        const made = setup();
+        const { checks, checkRows, answers, spend, age } = made;
+        await checks.startCheck('org', check);
+        age([...checkRows, ...answers], 61);
+        spend(294);
+
+        await use(made);
+
+        expect(checkRows[0]).toMatchObject({ status: 'failed', credits: 0 });
+      }
+    );
+
+    it('lets a keyword search run on the credits of an abandoned AI check', async () => {
+      const made = setup();
+      const { checks, service, checkRows, answers, spend, age, left } = made;
+      await checks.startCheck('org', check);
+      age([...checkRows, ...answers], 61);
+      // 2 left while the check holds its 4, 6 once it is closed
+      spend(294);
+
+      await service.searchKeywords('org', search);
+
+      expect(await left()).toBe(1);
     });
   });
 

@@ -488,6 +488,47 @@ describe('DataforseoService', () => {
       expect(cost).toBeCloseTo(0.02436);
     });
 
+    it('takes a volume only when it is a number', async () => {
+      route({
+        [suggestions]: found(
+          {
+            items: [
+              row('a number', 10),
+              row('a string', 1, {
+                keyword_info: { search_volume: '900', cpc: null },
+              }),
+            ],
+          },
+          0
+        ),
+        [ideas]: found({ items: [] }, 0),
+      });
+
+      const { keywords } = await service.keywordIdeas('k', 'us');
+
+      expect(keywords.map((p) => p.keyword)).toEqual(['a number']);
+    });
+
+    it('keeps the word searched for when it falls below the cut', async () => {
+      const many = (from: number) =>
+        Array.from({ length: 50 }, (_, i) =>
+          row(`k${from + i}`, from + i + 100)
+        );
+      route({
+        [suggestions]: found(
+          { seed_keyword_data: row('meal prep', 3), items: many(1) },
+          0
+        ),
+        [ideas]: found({ items: many(51) }, 0),
+      });
+
+      const { keywords } = await service.keywordIdeas('Meal Prep', 'us');
+
+      expect(keywords).toHaveLength(80);
+      expect(keywords[79]).toMatchObject({ keyword: 'meal prep', volume: 3 });
+      expect([keywords[0].volume, keywords[78].volume]).toEqual([200, 122]);
+    });
+
     it('keeps at most 80 rows', async () => {
       const many = (from: number) =>
         Array.from({ length: 50 }, (_, i) => row(`k${from + i}`, from + i));
@@ -542,6 +583,30 @@ describe('DataforseoService', () => {
       expect(cost).toBeCloseTo(0.025);
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
+
+    it.each([
+      ['has no rows', { items: [] }],
+      ['has only rows nobody searches', { items: [row('nobody', 0)] }],
+    ])(
+      'throws, not finds nothing, when one source fails and the other %s',
+      async (_, result) => {
+        route({
+          [suggestions]: () =>
+            reply(
+              envelope({
+                status_code: 50000,
+                status_message: 'Internal Error.',
+                cost: 0.012,
+              })
+            ),
+          [ideas]: found(result, 0.013),
+        });
+
+        await expect(
+          service.keywordIdeas('plan', 'us')
+        ).rejects.toMatchObject({ cost: 0.025 });
+      }
+    );
 
     it('throws with what was billed when both fail, and asks once each', async () => {
       route({
