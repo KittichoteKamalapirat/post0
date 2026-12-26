@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { SeoEngine } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 // code is the HTTP status, DataForSEO's status code, or 0 when nothing came back.
-// charged means the call may have been billed, so it must not be sent again
+// cost is what the provider said it billed, a call that timed out may have been
+// billed without saying so
 export class DataforseoError extends Error {
   constructor(
     message: string,
     readonly code: number,
-    readonly cost = 0,
-    readonly charged = cost > 0
+    readonly cost = 0
   ) {
     super(message);
     this.name = 'DataforseoError';
@@ -113,11 +113,29 @@ const OK = 20000;
 const TASK_CREATED = 20100;
 // created, handed to a worker, in the queue
 const TASK_IN_PROGRESS = [TASK_CREATED, 40601, 40602];
-// short enough that a check's submissions end before unsent ones are given up
-const SUBMIT_TIMEOUT = 30 * 1000;
+// Someone is waiting on both. Submissions go out at once, so a start takes about
+// this long at worst, and reads end inside the 10 seconds of a round's lock
+const SUBMIT_TIMEOUT = 20 * 1000;
+const READ_TIMEOUT = 8 * 1000;
 
 // Postgres text columns refuse NUL, which scraped pages can carry
 const withoutNul = (text: string) => text.replace(/\0/g, '');
+
+// An answer is a few thousand characters. One far longer is stored, matched and
+// drawn only up to here
+const MAX_ANSWER_LENGTH = 20000;
+
+const capped = (text: string) => {
+  if (text.length <= MAX_ANSWER_LENGTH) {
+    return text;
+  }
+  const head = text.slice(0, MAX_ANSWER_LENGTH + 1);
+  const space = Math.max(head.lastIndexOf(' '), head.lastIndexOf('\n'));
+  // half a word could pass for a name, and half a character is not valid text
+  return space > 0
+    ? head.slice(0, space)
+    : head.slice(0, MAX_ANSWER_LENGTH).replace(/[\uD800-\uDBFF]$/, '');
+};
 
 const webUrl = (value: unknown) => {
   if (typeof value !== 'string') {
@@ -212,9 +230,7 @@ export class DataforseoService {
       if (!response || response.ok) {
         throw new DataforseoError(
           `DataForSEO ${path}: ${err?.message || err}`,
-          response?.status || 0,
-          0,
-          true
+          response?.status || 0
         );
       }
     }
@@ -270,7 +286,8 @@ export class DataforseoService {
   async readAiAnswer(engine: SeoEngine, taskId: string): Promise<AiAnswer> {
     const { path, read } = AI_ENDPOINTS[engine];
     const task = await this.get(
-      `${path}/task_get/advanced/${encodeURIComponent(taskId)}`
+      `${path}/task_get/advanced/${encodeURIComponent(taskId)}`,
+      { timeout: READ_TIMEOUT }
     );
     if (TASK_IN_PROGRESS.includes(task.statusCode)) {
       return { state: 'pending' };
@@ -287,7 +304,7 @@ export class DataforseoService {
     return reading.state === 'answered'
       ? {
           state: reading.state,
-          answer: withoutNul(reading.answer),
+          answer: capped(withoutNul(reading.answer)),
           citations: citationsFrom(reading.sources),
           ...charged,
         }

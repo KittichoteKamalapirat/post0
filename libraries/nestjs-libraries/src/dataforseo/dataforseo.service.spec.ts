@@ -92,31 +92,31 @@ describe('DataforseoService', () => {
         'a refused login',
         { status_code: 40100, status_message: 'Not authorized.' },
         401,
-        { code: 401, charged: false },
+        { code: 401, cost: 0 },
       ],
       [
         'an error page',
         '<html>bad gateway</html>',
         502,
-        { code: 502, charged: false },
+        { code: 502, cost: 0 },
       ],
       [
         'a failure with a 200',
         { status_code: 40200, status_message: 'Payment Required.' },
         200,
-        { code: 40200, charged: false },
+        { code: 40200, cost: 0 },
       ],
       [
         'a failure that was billed',
         { status_code: 50000, cost: 0.004, tasks: [] },
         200,
-        { code: 50000, cost: 0.004, charged: true },
+        { code: 50000, cost: 0.004 },
       ],
       [
         'a success that is not JSON',
         'nonsense',
         200,
-        { code: 200, charged: true },
+        { code: 200, cost: 0 },
       ],
     ])('throws on %s without trying again', async (_, body, status, error) => {
       answer(body, status);
@@ -127,14 +127,14 @@ describe('DataforseoService', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('treats a timeout as possibly billed and does not try again', async () => {
+    it('does not try again after a timeout, which may be billed', async () => {
       fetchMock.mockRejectedValue(
         Object.assign(new Error('timed out'), { name: 'TimeoutError' })
       );
 
       await expect(service.post('/v3/x/task_post', {})).rejects.toMatchObject({
         code: 0,
-        charged: true,
+        cost: 0,
       });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
@@ -193,7 +193,7 @@ describe('DataforseoService', () => {
 
       await expect(
         service.submitAiAnswer('chatgpt', 'Question?', 'a')
-      ).rejects.toMatchObject({ code: 40501, charged: false });
+      ).rejects.toMatchObject({ code: 40501 });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });
@@ -321,6 +321,36 @@ describe('DataforseoService', () => {
         answer: null,
         citations: [],
       });
+    });
+
+    it.each([
+      [
+        'chatgpt',
+        (text: string) => ({ markdown: text }),
+      ],
+      [
+        'google_ai_overview',
+        (text: string) => ({
+          items: [{ type: 'ai_overview', markdown: text }],
+        }),
+      ],
+    ] as const)('keeps no more of a long %s answer than a limit', async (engine, result) => {
+      const long = async (text: string) => {
+        done(result(text));
+        const read = await service.readAiAnswer(engine, 'task-1');
+        return read.state === 'answered' ? read.answer : '';
+      };
+
+      expect(await long('a'.repeat(20000))).toHaveLength(20000);
+      expect(await long('a'.repeat(100000))).toHaveLength(20000);
+      // cut at a space, so no half word is taken for a name
+      expect(await long(`${'a '.repeat(9999)}Acmeride`)).toBe(
+        'a '.repeat(9999).trim()
+      );
+      // and never through a character
+      expect(await long(`${'a'.repeat(19999)}\u{1F600}`)).toBe(
+        'a'.repeat(19999)
+      );
     });
 
     it('reports a cost that comes with the result', async () => {
