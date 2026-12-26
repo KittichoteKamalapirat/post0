@@ -1,6 +1,7 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { Organization } from '@prisma/client';
 import dayjs from 'dayjs';
+import sharp from 'sharp';
 import {
   ContentFilterFinishReasonError,
   LengthFinishReasonError,
@@ -17,6 +18,11 @@ import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/inte
 import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
 import { AnalyticsData } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import { GradeAccountDto } from '@post0/nestjs-libraries/dtos/tools/grade.account.dto';
+import {
+  AD_FORMATS,
+  AD_PART_POINTS,
+  AD_PARTS,
+} from '@post0/nestjs-libraries/dtos/tools/ad.score.dto';
 import { FormatBreakdownDto } from '@post0/nestjs-libraries/dtos/tools/format.breakdown.dto';
 
 dayjs.extend(utc);
@@ -34,12 +40,21 @@ const TOOLS = {
     perDay: 5,
     usedUp: 'You used all your breakdowns for today. Come back tomorrow.',
   },
+  ad: {
+    counter: 'adScores',
+    perDay: 5,
+    usedUp: 'You used all your ad scores for today. Come back tomorrow.',
+  },
 } as const;
 type Tool = keyof typeof TOOLS;
 
 const STRONGER_VERSIONS = 3;
 const MAX_BEATS = 6;
 const LINE_LENGTH = 200;
+const MAX_FIXES = 3;
+// The longest side the model gets, enough to read small print
+const AD_SIDE = 1536;
+const AD_PIXELS = 50_000_000;
 
 // Grade my account uses no model: a channel's own recent numbers are held
 // against fixed steps. Each subject is how many viewers in a hundred did one
@@ -138,8 +153,8 @@ export class ToolsService {
 
   async getTools(org: string) {
     this.assertEnabled();
-    const [hookTest, format] = await Promise.all(
-      (['hookTest', 'format'] as const).map(async (tool) =>
+    const [hookTest, format, ad] = await Promise.all(
+      (['hookTest', 'format', 'ad'] as const).map(async (tool) =>
         this.tries(tool, Number(await ioRedis.get(this.key(tool, org))))
       )
     );
@@ -154,6 +169,7 @@ export class ToolsService {
     return {
       hookTest,
       format,
+      ad,
       grade: {
         channels,
         platforms: this._integrationManager.getGradeAccountPlatforms(),
@@ -209,6 +225,60 @@ export class ToolsService {
     }
 
     return { name, why: text(answer.why, 500), beats, ...tries };
+  }
+
+  // Made small enough to send, and without what the camera wrote in the file
+  // (a place, a name)
+  private async readAd(picture?: Buffer) {
+    try {
+      const image = sharp(picture, { limitInputPixels: AD_PIXELS });
+      const { format } = await image.metadata();
+      if (!['jpeg', 'png', 'webp'].includes(format)) {
+        throw new Error(`An ad cannot be a ${format}`);
+      }
+      const jpeg = await image
+        .rotate()
+        .resize(AD_SIDE, AD_SIDE, { fit: 'inside', withoutEnlargement: true })
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: 85 })
+        .toBuffer();
+      return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+    } catch {
+      throw new HttpException(
+        'We could not read this picture. Use a JPG, PNG or WebP file.',
+        400
+      );
+    }
+  }
+
+  // The picture is never stored. It is read after the limit is checked, a file
+  // we cannot read gives the use back
+  async scoreAd(org: string, picture?: Buffer) {
+    this.assertEnabled();
+    const { answer, tries } = await this.use('ad', org, async () =>
+      this._openAi.scoreAd(await this.readAd(picture))
+    );
+
+    const parts = AD_PARTS.map((key) => ({
+      key,
+      points: Math.min(AD_PART_POINTS, score(answer?.[key]?.points)),
+      note: text(answer?.[key]?.note, 300),
+    }));
+    const fixes = (answer?.fixes || [])
+      .map((fix) => text(fix, 300))
+      .filter(Boolean)
+      .slice(0, MAX_FIXES);
+    if (parts.some(({ note }) => !note) || !fixes.length) {
+      throw generationError(new Error('The ad score came back incomplete'));
+    }
+
+    return {
+      score: parts.reduce((sum, { points }) => sum + points, 0),
+      format: AD_FORMATS.find((name) => name === answer.format) || 'other',
+      parts,
+      fixes,
+      ...tries,
+    };
   }
 
   async gradeAccount(org: Organization, body: GradeAccountDto) {
