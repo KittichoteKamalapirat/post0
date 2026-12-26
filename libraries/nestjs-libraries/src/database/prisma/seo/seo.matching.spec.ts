@@ -50,6 +50,37 @@ describe('brand mentions', () => {
     ).toBe(false);
   });
 
+  it.each([
+    ['Cup of Joe', 'coffee.com', 'The best coffee is grown high up.'],
+    ['Go Rentals', 'go.com', 'Check the price before you go to the desk.'],
+  ])('does not name %s for the word in its domain %s', (name, domain, text) => {
+    const of: Brand = { name, domain, own: true };
+
+    expect(match(text, [], of).mentioned).toBe(false);
+    expect(match(`Try ${name} or ${domain}.`, [], of).mentioned).toBe(true);
+  });
+
+  it.each(['Acme Ride', 'acme-ride', 'AcmeRide.com'])(
+    'finds %s written as one word, which its domain spells',
+    (name) => {
+      expect(
+        match('Try Acmeride today.', [], {
+          name,
+          domain: 'acmeride.com',
+          own: true,
+        }).mentioned
+      ).toBe(true);
+    }
+  );
+
+  it.each([
+    ["McDonald's", 'Go to McDonald\u2019s today.'],
+    ['McDonald\u2019s', "Go to McDonald's today."],
+    ["McDonald's", 'Go to McDonald\u2018s today.'],
+  ])('reads either apostrophe in %s', (name, text) => {
+    expect(match(text, [], { name, own: true }).firstMention).toBe(6);
+  });
+
   it('reads the label of a link but not a source marker', () => {
     expect(match('Use [OpenSEO](https://example.com/a).').mentioned).toBe(true);
     expect(
@@ -115,10 +146,20 @@ describe('brand mentions', () => {
     ]);
   });
 
+  it('strips indented list marks and headings on their own lines only', () => {
+    const list = '## OpenSEO\n\n  - **OpenSEO** is one.\n\t* so is this';
+
+    expect(match(list).firstMention).toBe(0);
+    expect(match('One\n\n  + OpenSEO').firstMention).toBe(7);
+  });
+
   it.each([
     ['letters', 'a'.repeat(100000)],
     ['open brackets', '['.repeat(100000)],
     ['open images', '!['.repeat(50000)],
+    ['blank lines', '\n'.repeat(100000)],
+    ['images without an end', '![]('.repeat(50000)],
+    ['links without an end', '[a](https://'.repeat(20000)],
   ])('reads a very long run of %s quickly', (_, text) => {
     const started = Date.now();
 

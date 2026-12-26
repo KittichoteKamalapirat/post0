@@ -22,13 +22,13 @@ const isSourceMarker = (label: string, url: string) => {
   }
 };
 
-// The provider's text is not ours to trust: the bounded repeats in this file
-// keep a long run of brackets or letters from holding up the server
+// The provider's text is not ours to trust: the bounded repeats in this file, and
+// [ \t] where \s would run over blank lines, keep it from holding up the server
 const markdownToText = (markdown: string) =>
   markdown
-    .replace(/!\[[^\]]{0,500}\]\([^)\s]*\)/g, '')
+    .replace(/!\[[^\]]{0,500}\]\([^)\s]{0,2000}\)/g, '')
     .replace(
-      /\[((?:[^[\]]|\[[^\]]{0,100}\]){0,500})\]\((https?:\/\/[^)\s]+)\)/g,
+      /\[((?:[^[\]]|\[[^\]]{0,100}\]){0,500})\]\((https?:\/\/[^)\s]{1,2000})\)/g,
       // Google writes a name and links it again: "Acme[Acme](url)"
       (_, label: string, url: string, offset: number, whole: string) =>
         isSourceMarker(label, url) || whole.endsWith(label, offset)
@@ -36,8 +36,8 @@ const markdownToText = (markdown: string) =>
           : label
     )
     .replace(/\*\*|__|`/g, '')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^(\s*)[*+-]\s+/gm, '$1');
+    .replace(/^#{1,6}[ \t]+/gm, '')
+    .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1');
 
 // "acme.com" is written "Acme". Only a registrable domain has such a name,
 // "shop.acme.com" would give "shop"
@@ -46,13 +46,27 @@ const domainStem = (domain: string) => {
   return parsed.hostname === parsed.domain ? parsed.domainWithoutSuffix : null;
 };
 
-const nameParts = ({ name, domain }: Brand) =>
-  [name, domain, domain && domainStem(domain)]
-    .map((p) => (p || '').trim().normalize('NFC'))
+// one spelling for accents and apostrophes, keeping every character's place
+const plain = (text: string) =>
+  text.normalize('NFC').replace(/[\u2018\u2019]/g, "'");
+
+const letters = (text: string) =>
+  text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+// The first label of a domain is often an ordinary word, "coffee.com". It names
+// the brand only when the customer's name for it says the same
+const spellsDomain = (name: string, domain: string, stem: string) =>
+  name.trim().toLowerCase() === domain || letters(name) === letters(stem);
+
+const nameParts = ({ name, domain }: Brand) => {
+  const stem = domain && domainStem(domain);
+  return [name, domain, stem && spellsDomain(name, domain, stem) && stem]
+    .map((p) => plain((p || '').trim()))
     .filter((p) => p.length >= 2)
     .map((p) =>
       p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
     );
+};
 
 export const matchBrands = (
   answer: string,
@@ -60,12 +74,12 @@ export const matchBrands = (
   brands: Brand[]
 ): BrandMatch[] => {
   // a name inside an address is not a mention
-  const prose = markdownToText(answer)
-    .replace(
+  const prose = plain(
+    markdownToText(answer).replace(
       /(?:https?:\/\/|www\.)[^\s<>]+|[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}.-]{1,253}\.\p{L}{2,}/giu,
       (address) => ' '.repeat(address.length)
     )
-    .normalize('NFC');
+  );
 
   return brands.map((brand) => {
     const names = nameParts(brand);
