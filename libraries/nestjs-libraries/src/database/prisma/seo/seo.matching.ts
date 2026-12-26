@@ -22,11 +22,13 @@ const isSourceMarker = (label: string, url: string) => {
   }
 };
 
+// The provider's text is not ours to trust: the bounded repeats in this file
+// keep a long run of brackets or letters from holding up the server
 const markdownToText = (markdown: string) =>
   markdown
-    .replace(/!\[[^\]]*\]\([^)\s]*\)/g, '')
+    .replace(/!\[[^\]]{0,500}\]\([^)\s]*\)/g, '')
     .replace(
-      /\[((?:[^[\]]|\[[^\]]*\])*)\]\((https?:\/\/[^)\s]+)\)/g,
+      /\[((?:[^[\]]|\[[^\]]{0,100}\]){0,500})\]\((https?:\/\/[^)\s]+)\)/g,
       // Google writes a name and links it again: "Acme[Acme](url)"
       (_, label: string, url: string, offset: number, whole: string) =>
         isSourceMarker(label, url) || whole.endsWith(label, offset)
@@ -60,7 +62,7 @@ export const matchBrands = (
   // a name inside an address is not a mention
   const prose = markdownToText(answer)
     .replace(
-      /(?:https?:\/\/|www\.)[^\s<>]+|[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/giu,
+      /(?:https?:\/\/|www\.)[^\s<>]+|[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}.-]{1,253}\.\p{L}{2,}/giu,
       (address) => ' '.repeat(address.length)
     )
     .normalize('NFC');

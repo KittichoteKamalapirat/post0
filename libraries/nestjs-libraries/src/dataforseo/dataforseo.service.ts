@@ -131,6 +131,8 @@ const webUrl = (value: unknown) => {
   }
 };
 
+// Adapted from OpenSEO (MIT), Copyright (c) 2026 Ben Senescu, see
+// database/prisma/seo/OPENSEO-LICENSE
 const citationsFrom = (sources: any[]) => {
   const found = new Map<string, AiCitation>();
   for (const source of sources) {

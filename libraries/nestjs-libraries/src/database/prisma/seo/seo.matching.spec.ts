@@ -114,6 +114,17 @@ describe('brand mentions', () => {
       },
     ]);
   });
+
+  it.each([
+    ['letters', 'a'.repeat(100000)],
+    ['open brackets', '['.repeat(100000)],
+    ['open images', '!['.repeat(50000)],
+  ])('reads a very long run of %s quickly', (_, text) => {
+    const started = Date.now();
+
+    expect(match(`${text} OpenSEO`).mentioned).toBe(true);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
 });
 
 describe('brand citations', () => {
