@@ -58,6 +58,41 @@ describe('Marketing and login routing', () => {
   });
 });
 
+describe('Expired workspace invitations', () => {
+  it('does not report an addition when the invite joins nothing', async () => {
+    vi.stubEnv('IS_GENERAL', 'true');
+    vi.mocked(internalFetch).mockResolvedValue(Response.json({}));
+    const response = await request('/?org=expired');
+    expect(response.cookies.get('showorg')).toBeUndefined();
+    expect(response.headers.get('location')).toBe(
+      'https://dev.post0.ai/launches'
+    );
+  });
+});
+
+describe('Workspace invitations when signed out', () => {
+  it('sends a signed-out invitee to sign up with the invite', async () => {
+    const response = await request('/?org=invite', false);
+    expect(response.headers.get('location')).toBe(
+      'https://dev.post0.ai/auth?org=invite'
+    );
+  });
+
+  it('keeps the invite in a cookie on the sign-up page', async () => {
+    const response = await request('/auth?org=invite', false);
+    expect(response.cookies.get('org')?.value).toBe('invite');
+    expect(response.headers.get('location')).toBe('https://dev.post0.ai/auth');
+  });
+
+  it('keeps the invite on the sign-in page too', async () => {
+    const response = await request('/auth/login?org=invite', false);
+    expect(response.cookies.get('org')?.value).toBe('invite');
+    expect(response.headers.get('location')).toBe(
+      'https://dev.post0.ai/auth/login'
+    );
+  });
+});
+
 describe('Agent discovery', () => {
   it('links agents to the discovery documents from the homepage', async () => {
     const response = await request('/', false);
