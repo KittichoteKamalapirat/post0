@@ -1,5 +1,7 @@
 import { createServer } from 'http';
 import { AddressInfo } from 'net';
+import { Prisma } from '@prisma/client';
+import { ListenerRepository } from './listener.repository';
 import { ListenerService } from './listener.service';
 
 jest.mock('@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service', () => ({
@@ -565,5 +567,42 @@ describe('starting runs', () => {
       await expect(request()).rejects.toMatchObject({ status: 503 });
     }
     expect(startWorkflow).not.toHaveBeenCalled();
+  });
+});
+
+describe('a create the database turns away for running beside another', () => {
+  const conflict = new Prisma.PrismaClientKnownRequestError('write conflict', {
+    code: 'P2034',
+    clientVersion: '6.5.0',
+  });
+  const create = ($transaction: jest.Mock) =>
+    new ListenerRepository({ $transaction } as never).create(
+      'o1',
+      { name: 'Cooks', description: 'Dinner', questions: [], active: true },
+      2
+    );
+
+  it('is asked once more', async () => {
+    const $transaction = jest
+      .fn()
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValue({ id: 'l1' });
+
+    await expect(create($transaction)).resolves.toEqual({ id: 'l1' });
+    expect($transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after the second refusal', async () => {
+    const $transaction = jest.fn().mockRejectedValue(conflict);
+
+    await expect(create($transaction)).rejects.toBe(conflict);
+    expect($transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not repeat any other failure', async () => {
+    const $transaction = jest.fn().mockRejectedValue(new Error('down'));
+
+    await expect(create($transaction)).rejects.toThrow('down');
+    expect($transaction).toHaveBeenCalledTimes(1);
   });
 });

@@ -112,23 +112,27 @@ export class ListenerRepository {
   }
 
   // Undefined at the limit. Of two creates at once for the last slot, one
-  // fails with a write conflict.
+  // fails with a write conflict and finds the limit when asked again.
   create(organizationId: string, values: ListenerValues, limit: number) {
-    return this._prisma.$transaction(
-      async (tx) => {
-        const count = await tx.listener.count({
-          where: { organizationId, deletedAt: null },
-        });
-        if (count >= limit) {
-          return undefined;
-        }
+    return retryOnConflict(
+      () =>
+        this._prisma.$transaction(
+          async (tx) => {
+            const count = await tx.listener.count({
+              where: { organizationId, deletedAt: null },
+            });
+            if (count >= limit) {
+              return undefined;
+            }
 
-        return tx.listener.create({
-          data: { organizationId, ...values },
-          select: listenerSelect,
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+            return tx.listener.create({
+              data: { organizationId, ...values },
+              select: listenerSelect,
+            });
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+        ),
+      1
     );
   }
 

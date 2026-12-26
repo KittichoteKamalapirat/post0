@@ -307,7 +307,8 @@ integration('listening in PostgreSQL', () => {
     const refused = results.find(
       (one) => one.status === 'rejected'
     ) as PromiseRejectedResult;
-    expect([400, 409]).toContain(refused.reason.status);
+    // the one the database turned away asks again and finds the limit
+    expect(refused.reason.status).toBe(400);
     expect(await db.listener.count({ where: { organizationId: orgId } })).toBe(
       2
     );
