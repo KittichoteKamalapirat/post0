@@ -74,6 +74,7 @@ import {
 import {
   CalendarIcon,
   PlusIcon,
+  ResetIcon,
   SearchIcon,
 } from '@post0/frontend/components/ui/icons';
 import {
@@ -835,8 +836,30 @@ export const ListView = () => {
 };
 
 export const Calendar = () => {
-  const { display, loading, posts, search, setSearch } = useCalendar();
+  const t = useT();
+  const { display, loading, loadError, posts, search, setSearch, reloadCalendarView } =
+    useCalendar();
   const query = search.trim();
+  if (loadError) {
+    return (
+      <CalendarEmpty
+        icon={<ResetIcon />}
+        title={t('posts_load_failed', "Your posts didn't load")}
+        hint={t(
+          'posts_load_failed_hint',
+          'Check your connection and try again. Nothing was changed.'
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => reloadCalendarView()}
+          className={`inline-flex h-[40px] px-[18px] text-[14px] ${pillOutlineClassName}`}
+        >
+          {t('try_again', 'Try again')}
+        </button>
+      </CalendarEmpty>
+    );
+  }
   // the list view shows its own empty state
   if (display !== 'list' && query && !loading && !posts.length) {
     return <NoSearchResults query={query} clear={() => setSearch('')} />;
