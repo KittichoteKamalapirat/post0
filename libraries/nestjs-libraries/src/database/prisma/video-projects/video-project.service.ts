@@ -25,6 +25,8 @@ import {
   CaptionStyle,
   COVER_SECONDS,
   FORMAT_LOOKS,
+  IDEA_LENGTH,
+  MakePictureDto,
   MakeVideoDto,
   VIDEO_LINE_LENGTH,
   VideoFormat,
@@ -33,12 +35,16 @@ import {
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 import { organizationId } from '@post0/nestjs-libraries/temporal/temporal.search.attribute';
 import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 
 dayjs.extend(utc);
 
 const CREDITS_TYPE = 'create_credits';
 const VIDEO_COST = 10;
+const PICTURE_COST = 5;
+// nginx gives up after 60 seconds, and the credits have to go back before that
+const PICTURE_TIMEOUT = 50 * 1000;
 // Pro gets its credits every UTC calendar month, a free workspace only once
 const PRO_CREDITS = 300;
 const FREE_CREDITS = 30;
@@ -50,12 +56,14 @@ const STALE_MINUTES = 40;
 const VIDEO_EXTENSIONS = ['.mp4', '.mov'];
 const VOICE_EXTENSIONS = ['.wav'];
 const PICTURE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+const PICTURE_RULES =
+  'A vertical photo that opens a short video. The subject is in the middle of the lower half. The upper third is calm, words are placed over it later. No text, letters, logos, watermarks, phones or famous people.';
 const SOMETHING_WENT_WRONG =
   'Something went wrong while making this video. Your credits were given back.';
 
 type Script = Pick<
   MakeVideoDto,
-  'lines' | 'openings' | 'caption' | 'pictures' | 'voiceId'
+  'lines' | 'openings' | 'caption' | 'pictures' | 'pictureIdea' | 'voiceId'
 >;
 
 @Injectable()
@@ -173,6 +181,7 @@ export class VideoProjectService {
     return {
       credits,
       cost: VIDEO_COST,
+      pictureCost: PICTURE_COST,
       projects: await Promise.all(projects.map((p) => this.present(org, p))),
     };
   }
@@ -222,6 +231,9 @@ export class VideoProjectService {
         openings,
         lines: [openings[0], ...rest],
         caption: (script?.caption || '').slice(0, 2000),
+        ...(FORMAT_LOOKS[body.format].picture
+          ? { pictureIdea: (script?.picture || '').slice(0, IDEA_LENGTH) }
+          : {}),
       };
     } catch (err) {
       throw generationError(err);
@@ -253,6 +265,57 @@ export class VideoProjectService {
     return { id, path, name: 'Voice.wav' };
   }
 
+  async makePicture(org: string, { idea }: MakePictureDto) {
+    this.assertEnabled();
+    const charge = `picture_${makeId(20)}`;
+    await this.oneStart(org, async () => {
+      if ((await this.credits(org)).left < PICTURE_COST) {
+        throw new HttpException('Not enough credits for this picture', 409);
+      }
+      await this._subscriptionService.chargeCredits(
+        charge,
+        org,
+        CREDITS_TYPE,
+        PICTURE_COST
+      );
+    });
+
+    try {
+      const picture = await this._openAi.generateImage(
+        `${idea}\n\n${PICTURE_RULES}`,
+        true,
+        PICTURE_TIMEOUT
+      );
+      const path = await this.storage.uploadSimple(
+        `data:image/png;base64,${picture}`,
+        org
+      );
+      const { id } = await this._mediaService.saveFile(
+        org,
+        path.split('/').pop()!,
+        path,
+        'AI picture.png'
+      );
+      return { id, path, name: 'AI picture.png' };
+    } catch (err) {
+      await this._subscriptionService.refundCredits(org, charge);
+      throw generationError(err);
+    }
+  }
+
+  // two starts at the same moment would both see the same credits
+  private async oneStart<T>(org: string, start: () => Promise<T>) {
+    if (!(await ioRedis.set(`videoStart:${org}`, '1', 'EX', 30, 'NX'))) {
+      throw new HttpException('Another video is being started', 429);
+    }
+
+    try {
+      return await start();
+    } finally {
+      await ioRedis.del(`videoStart:${org}`);
+    }
+  }
+
   async makeVideo(org: string, body: MakeVideoDto) {
     this.assertEnabled();
     if (FORMAT_LOOKS[body.format].slides) {
@@ -275,6 +338,14 @@ export class VideoProjectService {
         VIDEO_EXTENSIONS,
         'Add a recording of your app first'
       );
+      if (FORMAT_LOOKS[body.format].picture) {
+        await this.getReadyMedia(
+          org,
+          body.pictures?.[0],
+          PICTURE_EXTENSIONS,
+          'Add a picture for the opening first'
+        );
+      }
       if (body.voiceId) {
         await this.getReadyMedia(
           org,
@@ -290,21 +361,20 @@ export class VideoProjectService {
       throw new HttpException('Videos cannot be made right now', 503);
     }
 
-    // two starts at the same moment would both see the same credits
-    if (!(await ioRedis.set(`videoStart:${org}`, '1', 'EX', 30, 'NX'))) {
-      throw new HttpException('Another video is being started', 429);
-    }
-
-    try {
-      return await this.startVideo(org, body, client);
-    } finally {
-      await ioRedis.del(`videoStart:${org}`);
-    }
+    return this.oneStart(org, () => this.startVideo(org, body, client));
   }
 
   private async startVideo(
     org: string,
-    { openings, lines, caption, pictures, voiceId, ...body }: MakeVideoDto,
+    {
+      openings,
+      lines,
+      caption,
+      pictures,
+      pictureIdea,
+      voiceId,
+      ...body
+    }: MakeVideoDto,
     client: NonNullable<ReturnType<TemporalService['client']['getRawClient']>>
   ) {
     if (await this.closeStale(org)) {
@@ -339,6 +409,9 @@ export class VideoProjectService {
               lines,
               caption,
               voiceId,
+              ...(FORMAT_LOOKS[body.format].picture
+                ? { pictures: pictures!.slice(0, 1), pictureIdea }
+                : {}),
             } satisfies Script),
           }),
     });
@@ -451,6 +524,7 @@ export class VideoProjectService {
     directory: string,
     recordingId: string,
     voiceId: string | undefined,
+    pictureId: string | undefined,
     job: Omit<RenderJob, 'directory'>
   ) {
     const { video, thumbnail } = await this._renderer.render({
@@ -469,6 +543,14 @@ export class VideoProjectService {
           voiceId,
           'voice recording',
           join(directory, 'voice')
+        )),
+      picture:
+        pictureId &&
+        (await this.fetchOwn(
+          org,
+          pictureId,
+          'picture',
+          join(directory, 'picture')
         )),
     });
     const cover = await this.upload(org, thumbnail, 'image/jpeg', 'jpg');
@@ -538,6 +620,7 @@ export class VideoProjectService {
             directory,
             project.recordingId,
             voiceId,
+            pictures?.[0],
             job
           );
 

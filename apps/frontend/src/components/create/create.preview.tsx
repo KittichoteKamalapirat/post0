@@ -35,6 +35,8 @@ const BADGE = 110;
 // a numbered step
 const NUMBER = 104;
 const HALF = 960;
+// how much closer the picture of an opening comes
+const PICTURE_ZOOM = 0.1;
 const SIZES = {
   opening: { height: 560, sizes: [104, 92, 80, 70, 60, 50] },
   scene: { height: 300, sizes: [84, 76, 68, 60, 52, 44] },
@@ -248,6 +250,8 @@ export const CreatePreview: FC<{
   };
   const look = FORMAT_LOOKS[draft.format];
   const commenting = scene === 0 && !!look.comment;
+  const picturing = scene === 0 && !!look.picture;
+  const picture = draft.pictures?.[0];
   const comparing = scene === 0 && !!look.before;
   const kind = scene === 0 ? 'opening' : scene === 3 ? 'ending' : 'scene';
   const captions = look.steps ? 'step' : 'scene';
@@ -287,6 +291,18 @@ export const CreatePreview: FC<{
         className="relative w-full aspect-[9/16] overflow-hidden rounded-[20px] [container-type:inline-size]"
         style={{ background: comparing ? look.before : look.background }}
       >
+        {picturing && picture && (
+          <img
+            src={picture.path}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+            style={{
+              transform: `scale(${
+                1 + (PICTURE_ZOOM * time) / OPENING_SECONDS
+              })`,
+            }}
+          />
+        )}
         {kind === 'ending' && (
           <div
             className="absolute inset-x-0 flex items-center justify-center"
@@ -394,7 +410,10 @@ export const CreatePreview: FC<{
             </div>
           )}
           <div
-            className="shrink-0 box-content overflow-hidden border-[#242b2e] bg-post0-fill-strong"
+            className={clsx(
+              'shrink-0 box-content overflow-hidden border-[#242b2e] bg-post0-fill-strong',
+              picturing && 'invisible'
+            )}
             style={{
               width: px(phone.width),
               height: px(phone.height),

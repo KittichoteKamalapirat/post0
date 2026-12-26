@@ -28,7 +28,12 @@ describe('MakeVideoDto', () => {
 
   it('takes emojis out of the lines and keeps the letters around them', async () => {
     const { value, wrong } = await read({
-      lines: ['Cook tonight 🍳', '1. วางลิงก์ 🇹🇭', '菜谱 👩🏽‍🍳 来了', 'Piiman™ 1️⃣'],
+      lines: [
+        'Cook tonight 🍳',
+        '1. วางลิงก์ 🇹🇭',
+        '菜谱 👩🏽‍🍳 来了',
+        'Piiman™ 1️⃣',
+      ],
     });
 
     expect(wrong).toEqual([]);
@@ -76,6 +81,6 @@ describe('MakeVideoDto', () => {
   });
 
   it('refuses a format that is not ready yet', async () => {
-    expect((await read({ format: 'ai' })).wrong).toEqual(['format']);
+    expect((await read({ format: 'film' })).wrong).toEqual(['format']);
   });
 });

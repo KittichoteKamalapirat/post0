@@ -14,6 +14,7 @@ import {
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
 import { CreateSlides } from '@post0/frontend/components/create/create.slides';
+import { CreatePicture } from '@post0/frontend/components/create/create.picture';
 import {
   CreateVoice,
   VoiceState,
@@ -76,6 +77,9 @@ export const CreateEditor: FC<{
   pictureUpload: { uploading: boolean; progress: number; index: number };
   // no files takes the picture away
   onPicture: (index: number, files: File[] | null) => void;
+  // the AI is making the picture of the opening
+  drawing: boolean;
+  onDraw: () => void;
   onVoice: (voice: Recording | null) => void;
   onBack: () => void;
   onMake: () => void;
@@ -90,6 +94,8 @@ export const CreateEditor: FC<{
   onFiles,
   pictureUpload,
   onPicture,
+  drawing,
+  onDraw,
   onVoice,
   onBack,
   onMake,
@@ -108,6 +114,7 @@ export const CreateEditor: FC<{
   }, [voiceState]);
   const format = useFormats().find(({ id }) => id === draft.format);
   const slides = !!FORMAT_LOOKS[draft.format].slides;
+  const picturing = !!FORMAT_LOOKS[draft.format].picture;
   const stage = stageOf(draft, project, starting);
   const busy = stage === 'making';
   // a change stops the preview, and with it the voice being recorded
@@ -143,6 +150,8 @@ export const CreateEditor: FC<{
   const problem =
     !slides && !draft.recording
       ? t('create_recording_gone', 'Add a recording of your app first')
+      : picturing && !draft.pictures?.[0]
+      ? t('create_picture_missing', 'Add a picture for the opening first')
       : voiceState === 'missing'
       ? t('create_voice_missing', 'Record your voice first')
       : emptyLine
@@ -201,6 +210,7 @@ export const CreateEditor: FC<{
             disabled={
               locked ||
               !!problem ||
+              drawing ||
               upload.uploading ||
               pictureUpload.uploading
             }
@@ -260,6 +270,27 @@ export const CreateEditor: FC<{
                 ))}
               </div>
             </section>
+          )}
+          {picturing && (
+            <Block title={t('create_opening_picture', 'Opening picture')}>
+              <CreatePicture
+                draft={draft}
+                onDraft={onDraft}
+                cost={data.pictureCost}
+                short={data.credits.left < data.pictureCost}
+                disabled={locked}
+                drawing={drawing}
+                onDraw={() => {
+                  setScene(0);
+                  onDraw();
+                }}
+                upload={pictureUpload}
+                onFiles={(files) => {
+                  setScene(0);
+                  onPicture(0, files);
+                }}
+              />
+            </Block>
           )}
           <Block title={t('create_script', 'Script')}>
             <div className="flex flex-col">

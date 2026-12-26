@@ -60,7 +60,7 @@ export const CreateVideo: FC = () => {
     data?.projects.find(({ status }) => status === 'making')?.id,
     () => void mutate()
   );
-  const { writeScript, makeVideo } = useVideoActions();
+  const { writeScript, makeVideo, makePicture } = useVideoActions();
   const schedule = useScheduleVideo();
 
   const [step, setStep] = useState<'start' | 'writing' | 'edit'>('start');
@@ -74,6 +74,7 @@ export const CreateVideo: FC = () => {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [drawing, setDrawing] = useState(false);
 
   // each step is a new screen, a phone would stay scrolled down
   useEffect(() => {
@@ -159,6 +160,27 @@ export const CreateVideo: FC = () => {
     setStarting(false);
   };
 
+  const draw = async () => {
+    const { openings, pictureIdea } = draft!;
+    setDrawing(true);
+    const { data: picture, error: reason } = await makePicture(pictureIdea!);
+    if (picture) {
+      // another script can be open by now
+      setDraft((current) =>
+        current?.openings === openings
+          ? withPicture(current, 0, picture)
+          : current
+      );
+    } else {
+      fail(
+        reason,
+        t('create_picture_failed', 'Could not make the picture. Try again.')
+      );
+    }
+    await mutate().catch(() => undefined);
+    setDrawing(false);
+  };
+
   const open = ({ id, ...project }: VideoProject) => {
     setProjectId(id);
     setFormat(project.format);
@@ -176,6 +198,7 @@ export const CreateVideo: FC = () => {
       recording: project.recording,
       voice: project.voice,
       pictures: project.pictures,
+      pictureIdea: project.pictureIdea,
     });
     setStep('edit');
   };
@@ -238,6 +261,8 @@ export const CreateVideo: FC = () => {
           pictureOf.current = { index, openings: draft.openings };
           pictureUpload.add(files);
         }}
+        drawing={drawing}
+        onDraw={() => void draw()}
         onVoice={(voice) =>
           setDraft((current) => current && { ...current, voice })
         }

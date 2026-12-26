@@ -1,9 +1,10 @@
 /// <reference lib="es2022.intl" />
 import { Injectable } from '@nestjs/common';
 import { execFile } from 'child_process';
+import { writeFile } from 'fs/promises';
 import { join } from 'path';
 import { promisify } from 'util';
-import sharp from 'sharp';
+import sharp, { ResizeOptions } from 'sharp';
 import {
   CaptionStyle,
   COVER_SECONDS,
@@ -37,6 +38,9 @@ const COMPARED_TOP = HALF + BADGE;
 
 // The comment of a viewer: a white card, with the face on its upper edge
 const COMMENT = { width: 900, wordsWidth: 760, under: 50 };
+
+// how much closer the picture of an opening comes
+const PICTURE_ZOOM = 0.1;
 
 const STYLES: Record<CaptionStyle, { fill: string; box?: string }> = {
   box: { fill: '#ffffff', box: '#111111' },
@@ -322,8 +326,13 @@ export class AppRecordingRenderer {
       .toBuffer();
   }
 
-  private async picture(file: string) {
-    const { data, info } = await sharp(file, { limitInputPixels: MAX_PIXELS })
+  private readPicture(
+    file: string,
+    width: number,
+    height: number,
+    options: ResizeOptions
+  ) {
+    return sharp(file, { limitInputPixels: MAX_PIXELS })
       .metadata()
       .then(({ format }) => {
         if (!PICTURE_TYPES.includes(format!)) {
@@ -333,7 +342,7 @@ export class AppRecordingRenderer {
           sharp(file, { limitInputPixels: MAX_PIXELS })
             // a phone stores which way is up next to the picture
             .rotate()
-            .resize(1600, 3200, { fit: 'inside', withoutEnlargement: true })
+            .resize(width, height, options)
             .png({ compressionLevel: 1 })
             .toBuffer({ resolveWithObject: true })
         );
@@ -344,6 +353,13 @@ export class AppRecordingRenderer {
           'We could not read one of your pictures. Try another one.'
         );
       });
+  }
+
+  private async picture(file: string) {
+    const { data, info } = await this.readPicture(file, 1600, 3200, {
+      fit: 'inside',
+      withoutEnlargement: true,
+    });
     const ratio = info.width / info.height;
     const width = Math.round(
       Math.min(
@@ -475,10 +491,11 @@ export class AppRecordingRenderer {
     directory,
     recording,
     voice,
+    picture,
     lines,
     format,
     captionStyle,
-  }: RenderJob & { recording: string; voice?: string }) {
+  }: RenderJob & { recording: string; voice?: string; picture?: string }) {
     const file = (name: string) => join(directory, name);
     const style = STYLES[captionStyle];
     const look = FORMAT_LOOKS[format];
@@ -521,7 +538,7 @@ export class AppRecordingRenderer {
       look.comment ? [84, 76, 68, 60, 52, 44] : [104, 92, 80, 70, 60, 50]
     );
     await plate(
-      fill(look.before || look.background) +
+      (picture ? '' : fill(look.before || look.background)) +
         (look.comment ? this.comment(opening.bottom) : '') +
         opening.body +
         (look.before
@@ -537,6 +554,13 @@ export class AppRecordingRenderer {
         ])
         .toFile(file(name));
     await phone('phone.png', box.top);
+    if (picture) {
+      // twice the size of the video, or the slow zoom would move in jumps
+      const { data } = await this.readPicture(picture, WIDTH * 2, HEIGHT * 2, {
+        fit: 'cover',
+      });
+      await writeFile(file('picture.png'), data);
+    }
     // it stops under the words even if that leaves the end of the phone off
     // the screen
     const rest = look.before
@@ -608,12 +632,15 @@ export class AppRecordingRenderer {
           '0:0'
         )},trim=duration=${seconds},setpts=PTS-STARTPTS,setsar=1[s${index}]`,
       ].join(';');
+    const frames = OPENING_SECONDS * FPS;
     const total = OPENING_SECONDS + seconds * 2 + ENDING_SECONDS;
 
     await this.ffmpeg(
       [
         ...image('opening.png', OPENING_SECONDS),
-        ...image('arriving.png', OPENING_SECONDS),
+        ...(picture
+          ? [...THREADS, '-i', file('picture.png')]
+          : image('arriving.png', OPENING_SECONDS)),
         ...segment(starts[0]),
         ...image('phone.png', seconds),
         ...image('scene0.png', seconds),
@@ -632,9 +659,11 @@ export class AppRecordingRenderer {
             ]),
         '-filter_complex',
         [
-          `[0:v][1:v]${overlay(
-            slide
-          )},trim=duration=${OPENING_SECONDS},setpts=PTS-STARTPTS,setsar=1[opening]`,
+          `${
+            picture
+              ? `[1:v]zoompan=z='1+${PICTURE_ZOOM}*on/${frames}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=${frames}:s=${WIDTH}x${HEIGHT}:fps=${FPS}[picture];[picture][0:v]${overlay('0:0')}`
+              : `[0:v][1:v]${overlay(slide)}`
+          },trim=duration=${OPENING_SECONDS},setpts=PTS-STARTPTS,setsar=1[opening]`,
           scene(0, 2),
           scene(1, 5),
           `[8:v]format=gbrp,setsar=1[ending]`,
