@@ -112,7 +112,7 @@ describe('web search source', () => {
     const found = await source.search('anything');
 
     expect(found.map((item) => item.url)).toEqual([
-      'https://www.reddit.com/r/Cooking/comments/a1/plan',
+      'https://www.reddit.com/r/Cooking/comments/a1',
       'https://fr.quora.com/Comment-planifier',
     ]);
   });
@@ -133,20 +133,20 @@ describe('web search source', () => {
     const found = await source.search('anything');
 
     expect(new Set(found.map((item) => item.url))).toEqual(
-      new Set(['https://www.reddit.com/r/Cooking/comments/a1/plan'])
+      new Set(['https://www.reddit.com/r/Cooking/comments/a1'])
     );
   });
 
   const THREAD = 'https://www.reddit.com/r/Cooking/comments/a1';
 
   it.each([
-    [`${THREAD}/plan/k9x2/`, `${THREAD}/plan`],
-    [`${THREAD}/plan/k9x2/z7?context=3`, `${THREAD}/plan`],
+    [`${THREAD}/plan/k9x2/`, THREAD],
+    [`${THREAD}/plan/k9x2/z7?context=3`, THREAD],
     [`${THREAD}/comment/k9x2/`, THREAD],
     [`${THREAD}/_/k9x2`, THREAD],
     [`${THREAD}/`, THREAD],
-    // a title can be the word itself
-    [`${THREAD}/comment/`, `${THREAD}/comment`],
+    // a title is dropped too, whatever the word
+    [`${THREAD}/comment/`, THREAD],
   ])('saves a link into a thread, %s, as the thread', async (link, address) => {
     tavily(200, answer([result(link)]));
 
@@ -180,7 +180,7 @@ describe('web search source', () => {
     const found = await source.search('anything');
 
     expect(found.map((item) => [item.url, item.title])).toEqual([
-      [`${THREAD}/plan`, 'A comment'],
+      [THREAD, 'A comment'],
       ['https://www.quora.com/A', 'Another'],
     ]);
   });
@@ -312,7 +312,7 @@ describe('DataForSEO web search', () => {
 
     expect(await dataforseo.search('meal plan')).toEqual([
       {
-        url: 'https://www.reddit.com/r/MealPrepSunday/comments/1abc/help',
+        url: 'https://www.reddit.com/r/MealPrepSunday/comments/1abc',
         title: 'Help me plan a week',
         snippet: 'I never know what to cook.',
       },

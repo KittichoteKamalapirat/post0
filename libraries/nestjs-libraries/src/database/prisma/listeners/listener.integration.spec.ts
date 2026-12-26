@@ -424,6 +424,9 @@ integration('listening in PostgreSQL', () => {
     expect(await isDue(599)).toBe(false);
     expect(await isDue(600)).toBe(true);
     expect(await isDue(1439)).toBe(true);
+    // a check left open, say by Check now, does not wait for the minute
+    await openRun(id, day());
+    expect(await isDue(0)).toBe(true);
     // for the job only, no screen is told
     expect((await service.list(orgId)).listeners[0]).not.toHaveProperty(
       'runMinute'

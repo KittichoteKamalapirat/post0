@@ -166,9 +166,13 @@ export class ListenerRepository {
       where: {
         active: true,
         deletedAt: null,
-        runMinute: { lte: minute },
         organization: { deletedAt: null },
         runs: { none: { day, finishedAt: { not: null } } },
+        // A run left open is picked up again whatever the minute
+        OR: [
+          { runMinute: { lte: minute } },
+          { runs: { some: { day, finishedAt: null } } },
+        ],
       },
       select: { id: true, organizationId: true },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

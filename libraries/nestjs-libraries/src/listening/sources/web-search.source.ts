@@ -26,9 +26,9 @@ const SAME_SITE = /^(?:(?:www|old|new|np|m|amp)\.)?(reddit|quora)\.com$/;
 const MAX_RESULTS = 10;
 // A longer address would not fit the unique index
 const MAX_URL_LENGTH = 2048;
-// Reddit gives every comment its own address, all one conversation with its
-// thread. "comment" and "_" stand before a comment's id, they are not a title.
-const THREAD = /^\/r\/[^/]+\/comments\/[^/]+(?:\/(?!(?:comment|_)\/)[^/]+)?/;
+// Reddit gives every comment its own address, and a thread one with its
+// title and one without, all one conversation
+const THREAD = /^\/r\/[^/]+\/comments\/[^/]+/;
 
 const pageAddress = (value: string) => {
   let url: URL;
