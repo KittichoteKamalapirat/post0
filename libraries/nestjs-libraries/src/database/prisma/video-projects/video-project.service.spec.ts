@@ -81,6 +81,12 @@ const setup = ({ pro = true } = {}) => {
     lines.map((_line, index) => `/nowhere/slide${index}.jpg`)
   );
   const saveMediaInformation = jest.fn(async (): Promise<void> => undefined);
+  let saved = 0;
+  const saveFile = jest.fn(async (_org: string, name: string, path: string) => {
+    const media = { id: `media-${++saved}`, name, path };
+    library.set(media.id, media);
+    return media;
+  });
   const write = jest.fn();
 
   const change = (id: string, data: any) => {
@@ -145,11 +151,7 @@ const setup = ({ pro = true } = {}) => {
     {
       getOwnMedia: async (org: string, id: string) =>
         (org === 'org' && library.get(id)) || null,
-      saveFile: async (_org: string, name: string, path: string) => {
-        const media = { id: `media-${library.size}`, name, path };
-        library.set(media.id, media);
-        return media;
-      },
+      saveFile,
       saveMediaInformation,
       deleteMedia: async (_org: string, id: string) => library.delete(id),
     } as any,
@@ -171,6 +173,7 @@ const setup = ({ pro = true } = {}) => {
     write,
     render,
     renderSlides,
+    saveFile,
     saveMediaInformation,
     left,
     spend,
@@ -522,6 +525,37 @@ describe('VideoProjectService', () => {
 
       await service.renderVideo(id);
 
+      expect([...library.keys()]).toEqual(['recording', 'shot']);
+    });
+
+    it('leaves nothing behind when saving fails halfway, then makes all four', async () => {
+      const { service, library, saveFile, left } = setup();
+      library.set('shot', shot);
+      const { id } = await service.makeVideo('org', slides);
+      saveFile.mockImplementationOnce(saveFile.getMockImplementation()!);
+      saveFile.mockRejectedValueOnce(new Error('No database'));
+
+      await expect(service.renderVideo(id)).rejects.toThrow('No database');
+      expect([...library.keys()]).toEqual(['recording', 'shot']);
+
+      await service.renderVideo(id);
+      expect((await service.getProject('org', id)).slides).toHaveLength(4);
+      expect(library.size).toBe(6);
+      expect(await left()).toBe(290);
+    });
+
+    it('finishes saved slides on the second attempt, and deletes all of them when it fails', async () => {
+      const { service, library, renderSlides, saveMediaInformation } = setup();
+      library.set('shot', shot);
+      const { id } = await service.makeVideo('org', slides);
+      saveMediaInformation.mockRejectedValue(new Error('No database'));
+
+      await expect(service.renderVideo(id)).rejects.toThrow('No database');
+      await expect(service.renderVideo(id)).rejects.toThrow('No database');
+      expect(renderSlides).toHaveBeenCalledTimes(1);
+      expect(library.size).toBe(6);
+
+      await service.failVideo(id, 'Gave up');
       expect([...library.keys()]).toEqual(['recording', 'shot']);
     });
   });

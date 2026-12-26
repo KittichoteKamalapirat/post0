@@ -49,7 +49,13 @@ const Slide: FC<{ draft: Draft; index: number }> = ({ draft, index }) => {
           text={draft.lines[index]}
           look={CAPTION_LOOK[draft.captionStyle].text}
           kind={
-            !picture ? 'slide' : index > 0 ? 'numberedPicture' : 'titlePicture'
+            index > 0
+              ? picture
+                ? 'numberedPicture'
+                : 'numbered'
+              : picture
+              ? 'titlePicture'
+              : 'title'
           }
         />
       </div>

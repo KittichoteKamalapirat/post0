@@ -476,6 +476,8 @@ export class VideoProjectService {
     }
 
     const directory = await mkdtemp(join(tmpdir(), 'post0-video-'));
+    // in the library, and not yet in the project
+    let loose: string[] = [];
     try {
       const job = {
         lines,
@@ -492,30 +494,31 @@ export class VideoProjectService {
             job
           );
 
-      const media: { id: string }[] = [];
       for (const [index, file] of files.entries()) {
-        media.push(
-          await this._mediaService.saveFile(
-            org,
-            file.filename,
-            file.path,
-            `${lines[index].slice(0, 80)}${extname(file.path)}`
-          )
+        const { id: mediaId } = await this._mediaService.saveFile(
+          org,
+          file.filename,
+          file.path,
+          `${lines[index].slice(0, 80)}${extname(file.path)}`
         );
+        loose.push(mediaId);
       }
       const made = {
-        mediaId: media[0].id,
+        mediaId: loose[0],
         path: files[0].path,
         thumbnail,
-        slides: slides ? media.map((p) => p.id) : [],
+        slides: slides ? loose : [],
       };
       if (!(await this._videoProjectRepository.setVideo(id, made))) {
         // it was closed and refunded while this attempt was still running
-        await this.deleteMade(org, made);
+        await this.deleteMade(org, loose);
         return;
       }
+      loose = [];
       await this.finishVideo(org, id, lines, made);
     } catch (err) {
+      // the next attempt saves its own
+      await this.deleteMade(org, loose);
       // the same file fails the same way every time
       if (err instanceof UnreadableRecording) {
         throw ApplicationFailure.nonRetryable(err.message, 'recording');
@@ -526,11 +529,8 @@ export class VideoProjectService {
     }
   }
 
-  private async deleteMade(
-    org: string,
-    { mediaId, slides }: { mediaId: string; slides: string[] }
-  ) {
-    for (const id of slides.length ? slides : [mediaId]) {
+  private async deleteMade(org: string, ids: string[]) {
+    for (const id of ids) {
       await this._mediaService
         .deleteMedia(org, id)
         .catch((err) =>
@@ -554,10 +554,10 @@ export class VideoProjectService {
     );
     if (failed && project.mediaId) {
       // saved but never finished, and the credits just went back
-      await this.deleteMade(project.organizationId, {
-        mediaId: project.mediaId,
-        slides: project.slides,
-      });
+      await this.deleteMade(
+        project.organizationId,
+        project.slides.length ? project.slides : [project.mediaId]
+      );
     }
   }
 }

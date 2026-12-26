@@ -38,7 +38,8 @@ const SIZES = {
   scene: { height: 300, sizes: [84, 76, 68, 60, 52, 44] },
   ending: { height: 700, sizes: [112, 100, 88, 76, 64, 52] },
   // create.slides.tsx
-  slide: { height: 910, sizes: [132, 116, 100, 86, 74, 62] },
+  title: { height: 1040, sizes: [132, 116, 100, 86, 74, 62] },
+  numbered: { height: 910, sizes: [132, 116, 100, 86, 74, 62] },
   titlePicture: { height: 460, sizes: [92, 82, 72, 62, 54, 46] },
   numberedPicture: { height: 330, sizes: [92, 82, 72, 62, 54, 46] },
 };

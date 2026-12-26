@@ -74,12 +74,17 @@ export const CreateVideo: FC = () => {
     }
     const added = named(media, t('create_recording', 'App recording'));
     setRecording(added);
-    setDraft((current) => current && { ...current, recording: added });
+    // it can arrive after the person went on to slides, which have none
+    setDraft(
+      (current) =>
+        current && {
+          ...current,
+          recording: FORMAT_LOOKS[current.format].slides ? null : added,
+        }
+    );
   });
   const upload = { uploading, progress };
 
-  // the slide whose picture is being uploaded, one at a time
-  const pictureOf = useRef(0);
   const setPicture = (index: number, picture: Recording | null) =>
     setDraft(
       (current) =>
@@ -90,9 +95,14 @@ export const CreateVideo: FC = () => {
           ),
         }
     );
+  // the slide whose picture is being uploaded, one at a time, and the script
+  // it is for: another one can be open by the time the picture arrives
+  const pictureOf = useRef<{ index: number; openings?: string[] }>({
+    index: 0,
+  });
   const pictureUpload = useMediaUpload(([media]) => {
-    if (media) {
-      setPicture(pictureOf.current, named(media, t('create_picture', 'Picture')));
+    if (media && pictureOf.current.openings === draft?.openings) {
+      setPicture(pictureOf.current.index, named(media, t('create_picture', 'Picture')));
     }
   });
 
@@ -204,14 +214,14 @@ export const CreateVideo: FC = () => {
         pictureUpload={{
           uploading: pictureUpload.uploading,
           progress: pictureUpload.progress,
-          index: pictureOf.current,
+          index: pictureOf.current.index,
         }}
         onPicture={(index, files) => {
           if (!files) {
             setPicture(index, null);
             return;
           }
-          pictureOf.current = index;
+          pictureOf.current = { index, openings: draft.openings };
           pictureUpload.add(files);
         }}
         onBack={() => setStep('start')}
