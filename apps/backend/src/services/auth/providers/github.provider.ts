@@ -1,3 +1,4 @@
+import { HttpException } from '@nestjs/common';
 import {
   AuthProvider,
   AuthProviderAbstract,
@@ -36,7 +37,30 @@ export class GithubProvider extends AuthProviderAbstract {
     return access_token;
   }
 
+  // The token must have been issued to this app. GitHub's user API answers
+  // for a token issued to any app.
+  private async checkToken(access_token: string) {
+    const check = await fetch(
+      `https://api.github.com/applications/${process.env.GITHUB_CLIENT_ID}/token`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${Buffer.from(
+            `${process.env.GITHUB_CLIENT_ID}:${process.env.GITHUB_CLIENT_SECRET}`
+          ).toString('base64')}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ access_token }),
+      }
+    );
+    if (!check.ok) {
+      throw new HttpException('GitHub sign-in failed, please sign in again', 400);
+    }
+  }
+
   async getUser(access_token: string) {
+    await this.checkToken(access_token);
     const data = await (
       await fetch('https://api.github.com/user', {
         headers: {

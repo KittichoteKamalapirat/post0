@@ -9,6 +9,7 @@ import {
 } from '@post0/frontend/components/create/use.video.projects';
 import type {
   AccountGrade,
+  AdScore,
   CreatorTools,
   FormatBreakdown,
   HookResult,
@@ -45,6 +46,17 @@ export const useFormatBreakdown = () => {
       ),
     []
   );
+};
+
+export const useAdScore = () => {
+  const fetch = useFetch();
+  return useCallback((picture: File) => {
+    const body = new FormData();
+    body.append('file', picture);
+    return send<AdScore>(
+      fetch('/creator-tools/ad-score', { method: 'POST', body })
+    );
+  }, []);
 };
 
 export const useGradeAccount = () => {

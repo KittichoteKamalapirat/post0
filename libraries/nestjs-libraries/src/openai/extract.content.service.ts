@@ -1,3 +1,4 @@
+import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { Injectable } from '@nestjs/common';
 import { JSDOM } from 'jsdom';
 
@@ -15,7 +16,12 @@ function findDepth(element: Element) {
 @Injectable()
 export class ExtractContentService {
   async extractContent(url: string) {
-    const load = await (await fetch(url)).text();
+    const load = await (
+      await fetch(url, {
+        // @ts-ignore — undici option, not in lib.dom fetch types
+        dispatcher: getSsrfSafeDispatcher(),
+      })
+    ).text();
     const dom = new JSDOM(load);
 
     // only element that has a title

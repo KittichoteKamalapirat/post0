@@ -1,4 +1,4 @@
-import { Injectable, NestMiddleware } from '@nestjs/common';
+import { ForbiddenException, Injectable, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '@post0/helpers/auth/auth.service';
 import { User } from '@prisma/client';
@@ -40,6 +40,32 @@ export const removeAuth = (res: Response) => {
   res.header('logout', 'true');
 };
 
+const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
+const trustedOrigins = () =>
+  [process.env.FRONTEND_URL, process.env.MAIN_URL, 'http://localhost:6274']
+    .filter((f): f is string => !!f)
+    .map((f) => f.trim().replace(/\/+$/, '').toLowerCase());
+
+// The session cookie travels with every request the browser makes, so a write
+// that relies on it must come from our own pages. The `auth` header (native
+// app, server-side rendering) is set on purpose by the caller and is exempt,
+// as is a client that is not a browser (no Origin, no Sec-Fetch-Site).
+export const isTrustedSessionRequest = (req: Request) => {
+  if (SAFE_METHODS.includes(req.method) || req.headers.auth) {
+    return true;
+  }
+  const fetchSite = req.headers['sec-fetch-site'];
+  if (fetchSite === 'same-origin' || fetchSite === 'none') {
+    return true;
+  }
+  const origin = req.headers.origin;
+  if (!origin) {
+    return !fetchSite;
+  }
+  return trustedOrigins().includes(origin.toLowerCase());
+};
+
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
   constructor(
@@ -50,6 +76,10 @@ export class AuthMiddleware implements NestMiddleware {
     const auth = req.headers.auth || req.cookies.auth;
     if (!auth) {
       throw new HttpForbiddenException();
+    }
+    if (!isTrustedSessionRequest(req)) {
+      // Not HttpForbiddenException: that one signs the visitor out.
+      throw new ForbiddenException();
     }
     try {
       // Verify the JWT signature only. Never trust authorization-relevant

@@ -18,7 +18,7 @@ import type {
 } from '@post0/frontend/components/tools/tools.types';
 
 // The number says it too, the colour is only a second sign
-const scoreLook = (score: number) =>
+export const scoreLook = (score: number) =>
   score >= 70
     ? 'bg-[#e6f6ef] text-post0-green-ink'
     : score >= 40
