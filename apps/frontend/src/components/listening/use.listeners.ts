@@ -19,10 +19,21 @@ const POLL_MS = 5000;
 // "not turned on", so it is not only the 4xx ones.
 const WORDED = [400, 404, 409, 503];
 
+// The shared fetch can leave a request open for good after its payment or
+// trial dialog, and the controls here stay disabled until there is an answer
+const ANSWER_WAIT_MS = 30000;
+
 export const outcomeOf = async <T>(
   request: Promise<Response>
 ): Promise<Outcome<T>> => {
-  const response = await request.catch((): null => null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const response = await Promise.race([
+    request.catch((): null => null),
+    new Promise<null>((resolve) => {
+      timer = setTimeout(resolve, ANSWER_WAIT_MS, null);
+    }),
+  ]);
+  clearTimeout(timer);
   const body = await response?.json().catch((): null => null);
   if (response?.ok) {
     return { kind: 'done', data: body as T };

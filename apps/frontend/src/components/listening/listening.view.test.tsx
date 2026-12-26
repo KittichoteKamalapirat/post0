@@ -79,6 +79,8 @@ let listeners: Listener[];
 let matches: ListenerMatch[];
 let dismissed: Set<string>;
 let refuse: Record<string, { status: number; message: unknown }>;
+// requests that are never answered, as the shared fetch leaves some
+let unanswered: Set<string>;
 
 const reply = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: async () => body });
@@ -86,6 +88,9 @@ const reply = (body: unknown, status = 200) =>
 const serve = (path: string, init: RequestInit = {}) => {
   const method = init.method ?? 'GET';
   const body = init.body ? JSON.parse(init.body as string) : undefined;
+  if (unanswered.has(`${method} ${path}`)) {
+    return new Promise(() => {});
+  }
   const refusal = refuse[`${method} ${path}`];
   if (refusal) {
     return reply({ message: refusal.message }, refusal.status);
@@ -155,6 +160,7 @@ beforeEach(() => {
   matches = [match(1), match(2)];
   dismissed = new Set();
   refuse = {};
+  unanswered = new Set();
   api.toast.mockReset();
   api.request.mockReset();
   api.request.mockImplementation(serve);
@@ -578,4 +584,43 @@ it('offers to try again when the listeners cannot be loaded', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Home cooks' })
   ).toBeTruthy();
+});
+
+const button = (name: string) =>
+  screen.getByRole('button', { name }) as HTMLButtonElement;
+
+it('frees the buttons of a listener when no answer comes', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  unanswered.add('POST /listeners/l1/run');
+  open();
+  await screen.findByRole('heading', { name: 'Home cooks' });
+
+  press('Check now');
+  expect(button('Check now').disabled).toBe(true);
+  expect(button('Delete').disabled).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(30000));
+
+  expect(button('Check now').disabled).toBe(false);
+  expect(button('Delete').disabled).toBe(false);
+  expect(api.toast).toHaveBeenCalledWith(
+    'That did not work. Try again.',
+    'warning'
+  );
+});
+
+it('frees the form when a save is never answered', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  unanswered.add('PUT /listeners/l1');
+  open();
+  await screen.findByRole('heading', { name: 'Home cooks' });
+  press('Edit');
+
+  press('Save');
+  expect(button('Loading').disabled).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(30000));
+
+  expect(button('Save').disabled).toBe(false);
+  expect(screen.getByRole('alert').textContent).toBe(
+    'That did not work. Try again.'
+  );
 });
