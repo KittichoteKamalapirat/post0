@@ -39,6 +39,7 @@ vi.mock('@post0/frontend/components/layout/user.context', () => ({
 }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(state.search),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 const reply = (body: unknown) =>

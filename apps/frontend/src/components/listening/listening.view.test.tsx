@@ -14,7 +14,34 @@ import { ModalManagerInner, useModals } from '../layout/new-modal';
 import { ListeningView } from './listening.view';
 import type { Listener, ListenerMatch, ListenerRun } from './listening.types';
 
-const api = vi.hoisted(() => ({ request: vi.fn(), toast: vi.fn() }));
+const api = vi.hoisted(() => ({
+  request: vi.fn(),
+  toast: vi.fn(),
+  push: vi.fn(),
+}));
+// what the app knows about the person: their plan and whether there is a paywall
+const app = vi.hoisted(() => ({
+  ai: true,
+  workspacePlan: undefined as string | undefined,
+  paywallKey: undefined as string | undefined,
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: api.push }),
+}));
+vi.mock('@post0/react/helpers/variable.context', () => ({
+  useVariables: () => ({ post0RevenueCatKey: app.paywallKey }),
+}));
+vi.mock('@post0/frontend/components/layout/user.context', () => ({
+  useUser: () => ({
+    id: 'u1',
+    orgId: 'o1',
+    role: 'USER',
+    post0Guest: false,
+    workspacePlan: app.workspacePlan,
+    tier: { ai: app.ai },
+  }),
+}));
 
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
@@ -161,6 +188,12 @@ beforeEach(() => {
   dismissed = new Set();
   refuse = {};
   unanswered = new Set();
+  Object.assign(app, {
+    ai: true,
+    workspacePlan: undefined,
+    paywallKey: undefined,
+  });
+  api.push.mockReset();
   api.toast.mockReset();
   api.request.mockReset();
   api.request.mockImplementation(serve);
@@ -622,5 +655,91 @@ it('frees the form when a save is never answered', async () => {
   expect(button('Save').disabled).toBe(false);
   expect(screen.getByRole('alert').textContent).toBe(
     'That did not work. Try again.'
+  );
+});
+
+const written = () => calls().filter((call) => call.method !== 'GET');
+
+it.each([
+  ['Add listener', () => press('Add listener')],
+  ['Edit', () => press('Edit')],
+  ['the switch', () => fireEvent.click(screen.getByRole('switch'))],
+  ['Check now', () => press('Check now')],
+])(
+  'offers an upgrade and sends nothing from %s on a plan without AI',
+  async (_name, use) => {
+    app.ai = false;
+    open();
+    await screen.findByRole('heading', { name: 'Home cooks' });
+
+    use();
+
+    expect(
+      await screen.findByText('You need to upgrade to use this feature')
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    // closing the dialog must leave every control as it was
+    press('Close');
+    await waitFor(() =>
+      expect(
+        screen.queryByText('You need to upgrade to use this feature')
+      ).toBeNull()
+    );
+    expect((screen.getByRole('switch') as HTMLButtonElement).disabled).toBe(
+      false
+    );
+    expect(button('Check now').disabled).toBe(false);
+    expect(written()).toEqual([]);
+    expect(api.push).not.toHaveBeenCalled();
+  }
+);
+
+it('takes a plan without AI to billing, and still lets it delete', async () => {
+  app.ai = false;
+  open();
+  await screen.findByRole('heading', { name: 'Home cooks' });
+
+  press('Check now');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Move to billing' })
+  );
+  await waitFor(() => expect(api.push).toHaveBeenCalledWith('/billing'));
+
+  press('Delete');
+  await screen.findByText('Delete this listener?');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+  expect(await screen.findByText('Hear what people ask about')).toBeTruthy();
+  expect(written().map((call) => call.method)).toEqual(['DELETE']);
+});
+
+it('opens the paywall where there is one', async () => {
+  app.ai = false;
+  app.paywallKey = 'rcb_test';
+  open();
+  await screen.findByRole('heading', { name: 'Home cooks' });
+
+  press('Check now');
+
+  expect(await screen.findByText('Upgrade to Post0 Pro')).toBeTruthy();
+  expect(written()).toEqual([]);
+});
+
+it('leaves it to the server when the plan could not be read', async () => {
+  app.ai = false;
+  app.workspacePlan = 'unavailable';
+  refuse['POST /listeners/l1/run'] = {
+    status: 503,
+    message: 'Could not verify Post0 subscription.',
+  };
+  open();
+  await screen.findByRole('heading', { name: 'Home cooks' });
+
+  press('Check now');
+
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenCalledWith(
+      'Could not verify Post0 subscription.',
+      'warning'
+    )
   );
 });

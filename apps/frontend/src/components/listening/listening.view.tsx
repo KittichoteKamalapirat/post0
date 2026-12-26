@@ -2,12 +2,15 @@
 
 import { FC, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Ear } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useToaster } from '@post0/react/toaster/toaster';
 import {
   useDecisionModal,
   useModals,
 } from '@post0/frontend/components/layout/new-modal';
+import { useUser } from '@post0/frontend/components/layout/user.context';
+import { usePost0Paywall } from '@post0/frontend/components/billing/post0.paywall';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
@@ -135,6 +138,9 @@ export const ListeningView: FC = () => {
   const toaster = useToaster();
   const modals = useModals();
   const decision = useDecisionModal();
+  const user = useUser();
+  const router = useRouter();
+  const openPost0Paywall = usePost0Paywall();
   const refusalText = useRefusalText();
   const noIdeasText = useNoIdeasText();
   const { data, error, mutate } = useListeners();
@@ -160,7 +166,40 @@ export const ListeningView: FC = () => {
     }
   };
 
-  const openForm = (listener?: Listener) =>
+  const upgrade = async () => {
+    if (openPost0Paywall) {
+      openPost0Paywall();
+      return;
+    }
+    const go = await decision.open({
+      title: t('payment_required', 'Payment Required'),
+      description: t(
+        'upgrade_required',
+        'You need to upgrade to use this feature'
+      ),
+      approveLabel: t('move_to_billing', 'Move to billing'),
+      cancelLabel: t('cancel', 'Cancel'),
+    });
+    if (go) {
+      router.push('/billing');
+    }
+  };
+
+  // Saving, turning on or off and checking need a plan with AI. Without one
+  // nothing is sent. 'unavailable' is a plan that could not be read, which the
+  // server answers for. Deleting is always open.
+  const needsUpgrade = () => {
+    const needed = !user?.tier?.ai && user?.workspacePlan !== 'unavailable';
+    if (needed) {
+      void upgrade();
+    }
+    return needed;
+  };
+
+  const openForm = (listener?: Listener) => {
+    if (needsUpgrade()) {
+      return;
+    }
     modals.openModal({
       title: listener
         ? t('listening_edit', 'Edit listener')
@@ -178,8 +217,12 @@ export const ListeningView: FC = () => {
         />
       ),
     });
+  };
 
   const toggle = async (listener: Listener) => {
+    if (needsUpgrade()) {
+      return;
+    }
     refused(
       await actions.save(listener.id, {
         ...toDraft(listener),
@@ -190,6 +233,9 @@ export const ListeningView: FC = () => {
   };
 
   const check = async (listener: Listener) => {
+    if (needsUpgrade()) {
+      return;
+    }
     const outcome = await actions.check(listener.id);
     refused(outcome);
     // a check that already ran today comes back finished, nothing started
