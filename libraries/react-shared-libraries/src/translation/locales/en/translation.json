@@ -1477,5 +1477,8 @@
   "send_a_new_activation_link": "Send a new activation link",
   "forgot_too_many_attempts": "Too many reset requests. Wait a while and try again.",
   "forgot_failed": "We couldn't send the email. Please try again.",
-  "forgot_email_sent_if_password": "If this email has a Post0 password, we sent it a link to reset it. If you signed up with Google or Apple, go back and sign in with that instead."
+  "forgot_email_sent_if_password": "If this email has a Post0 password, we sent it a link to reset it. If you signed up with Google or Apple, go back and sign in with that instead.",
+  "scheduled_time_passed_question": "The time you picked ({{time}}) has already passed. Do you want to post it now, or go back and pick a later time?",
+  "scheduled_time_passed": "This time has passed",
+  "pick_another_time": "Pick another time"
 }
