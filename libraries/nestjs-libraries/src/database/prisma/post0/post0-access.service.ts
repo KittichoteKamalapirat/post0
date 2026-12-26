@@ -4,6 +4,7 @@ import { STRIPE_PROVIDER } from '@post0/nestjs-libraries/services/payment/paymen
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { uniqBy } from 'lodash';
+import { SubscriptionTier } from '@prisma/client';
 import { Post0BatchRepository } from './post0-batch.repository';
 import { Post0ReferralRepository } from './post0-referral.repository';
 
@@ -113,6 +114,22 @@ export class Post0AccessService {
           limit) return false;
     }
     return true;
+  }
+
+  // The plan a workspace is on, whichever store it pays through. The caller
+  // passes the workspace's subscription row, if it has one.
+  async planTier(
+    organizationId: string,
+    subscription: { subscriptionTier?: SubscriptionTier } | null
+  ) {
+    return (
+      subscription?.subscriptionTier ||
+      (!process.env.STRIPE_PUBLISHABLE_KEY ||
+      (this.enabled() &&
+        (await this.revenueCatPlan(organizationId)) !== 'free')
+        ? 'PRO'
+        : 'FREE')
+    );
   }
 
   async hasActivePro(organizationId: string): Promise<boolean> {
