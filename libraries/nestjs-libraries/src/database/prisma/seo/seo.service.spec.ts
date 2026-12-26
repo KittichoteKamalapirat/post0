@@ -617,6 +617,7 @@ describe('SeoService', () => {
 
       expect((await open(id)).insights.brands).toEqual([
         { name: 'Acme', kind: 'own', count: 4 },
+        { name: 'Rival', kind: 'listed', count: 0 },
       ]);
     });
 

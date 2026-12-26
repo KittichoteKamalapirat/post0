@@ -76,17 +76,21 @@ describe('who AI recommends', () => {
       { name: 'Rival', kind: 'listed', count: 2 },
       { name: 'Acme', kind: 'own', count: 1 },
       { name: 'Later', kind: 'other', count: 1 },
+      { name: 'Quiet', kind: 'listed', count: 0 },
     ]);
   });
 
-  it('always lists the customer, first among equals', () => {
-    expect(of(answer()).brands).toEqual([
+  it('always lists the customer, first among equals, and every rival', () => {
+    const nobody = [
       { name: 'Acme', kind: 'own', count: 0 },
-    ]);
-    expect(of().brands).toEqual([{ name: 'Acme', kind: 'own', count: 0 }]);
+      { name: 'Rival', kind: 'listed', count: 0 },
+      { name: 'Quiet', kind: 'listed', count: 0 },
+    ];
+    expect(of(answer()).brands).toEqual(nobody);
+    expect(of().brands).toEqual(nobody);
     expect(
       of(answer({ own: true, others: ['Buffer'] })).brands.map((p) => p.name)
-    ).toEqual(['Acme', 'Buffer']);
+    ).toEqual(['Acme', 'Buffer', 'Rival', 'Quiet']);
   });
 
   it('counts a brand once in an answer', () => {
@@ -97,6 +101,7 @@ describe('who AI recommends', () => {
       { name: 'Rival', kind: 'listed', count: 1 },
       { name: 'Buffer', kind: 'other', count: 1 },
       { name: 'Acme', kind: 'own', count: 0 },
+      { name: 'Quiet', kind: 'listed', count: 0 },
     ]);
   });
 });
