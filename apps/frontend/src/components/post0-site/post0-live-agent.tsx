@@ -11,12 +11,25 @@ import {
 
 const count = (value: number) => value.toLocaleString('en-US');
 
+const longDate = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
 export const Post0LiveAgent = ({ run }: { run: Post0LiveAgentRun }) => {
+  const started = run.day > 0;
   const stats = [
-    { value: count(run.followers), label: 'followers, from 0' },
-    { value: count(run.views), label: 'views' },
+    ...(run.followers === undefined
+      ? []
+      : [{ value: count(run.followers), label: 'followers' }]),
+    { value: count(run.views), label: 'views since day 1' },
     { value: count(run.postCount), label: 'posts' },
-    { value: run.aiSpend, label: 'spent on AI so far' },
+    ...(run.aiSpend
+      ? [{ value: run.aiSpend, label: 'spent on AI so far' }]
+      : []),
   ];
   return (
     <>
@@ -32,15 +45,19 @@ export const Post0LiveAgent = ({ run }: { run: Post0LiveAgentRun }) => {
             </p>
           )}
           <p className="text-sm font-semibold text-[#625f58]">
-            {run.account} on {run.platform} · Day {run.day} of {run.totalDays}
+            {run.account} on {run.platform} ·{' '}
+            {started
+              ? `Day ${run.day} of ${run.totalDays}`
+              : `Starts ${longDate(run.startDate)}`}
           </p>
           <h1 className="mt-3 max-w-4xl text-4xl font-bold leading-tight md:text-6xl">
-            An AI is running this {run.platform} account. Watch it live.
+            {started
+              ? `An AI is running this ${run.platform} account. Watch it live.`
+              : `An AI will run this ${run.platform} account for ${run.totalDays} days.`}
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-[#625f58]">
-            It started at zero followers. Every week it reads the results and
-            makes seven new posts. A person approves each one, and Post0 does
-            the posting.
+            Every week it reads the results and makes seven new posts. A person
+            approves each one, and Post0 does the posting.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="#setup" className={post0PrimaryButton}>
@@ -50,11 +67,11 @@ export const Post0LiveAgent = ({ run }: { run: Post0LiveAgentRun }) => {
               How Post0 works with AI
             </Link>
           </div>
-          <dl className="mt-12 grid grid-cols-2 gap-4 md:grid-cols-4">
+          <dl className="mt-12 grid grid-cols-2 gap-4 md:flex">
             {stats.map((stat) => (
               <div
                 key={stat.label}
-                className="flex flex-col-reverse rounded-[8px] border border-[#e5dfd5] bg-white p-5"
+                className="flex flex-col-reverse rounded-[8px] border border-[#e5dfd5] bg-white p-5 md:flex-1"
               >
                 <dt className="mt-2 text-sm text-[#625f58]">{stat.label}</dt>
                 <dd className="text-3xl font-bold md:text-4xl">{stat.value}</dd>
@@ -68,6 +85,11 @@ export const Post0LiveAgent = ({ run }: { run: Post0LiveAgentRun }) => {
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-2">
           <div>
             <h2 className="text-2xl font-bold">The AI&apos;s notes</h2>
+            {!run.notes.length && (
+              <p className="mt-5 text-[#625f58]">
+                No notes yet. The AI writes one after it reads its results.
+              </p>
+            )}
             <ul className="mt-5 space-y-3">
               {run.notes.map((note) => (
                 <li
@@ -84,21 +106,37 @@ export const Post0LiveAgent = ({ run }: { run: Post0LiveAgentRun }) => {
           </div>
           <div>
             <h2 className="text-2xl font-bold">Top posts, best first</h2>
+            {!run.posts.length && (
+              <p className="mt-5 text-[#625f58]">No posts yet.</p>
+            )}
             <ol className="mt-5 space-y-3">
               {post0BestFirst(run.posts).map((post) => (
                 <li
-                  key={post.hook}
+                  key={post.url || post.hook}
                   className="flex items-center gap-4 rounded-[8px] border border-[#e5dfd5] bg-white p-5"
                 >
                   <span className="w-14 shrink-0 text-xs font-semibold uppercase text-[#78716c]">
                     Day {post.day}
                   </span>
                   <span className="min-w-0 flex-1 font-semibold leading-6">
-                    {post.hook}
+                    {post.url ? (
+                      <a
+                        href={post.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline underline-offset-4"
+                      >
+                        {post.hook || 'See the post'}
+                      </a>
+                    ) : (
+                      post.hook
+                    )}
                   </span>
-                  <span className="shrink-0 font-bold">
-                    {count(post.views)} views
-                  </span>
+                  {post.views !== undefined && (
+                    <span className="shrink-0 font-bold">
+                      {count(post.views)} views
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
