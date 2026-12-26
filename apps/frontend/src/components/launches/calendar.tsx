@@ -66,6 +66,7 @@ import {
 import { Button } from '@post0/react/form/button';
 import type { PublicationStatus } from '@post0/frontend/components/launches/publication-status';
 import {
+  canDeleteCalendarPost,
   canModifyCalendarPost,
   getPublicationStatus,
   publicationToneDot,
@@ -278,9 +279,12 @@ const usePostActions = (onMutate?: () => void) => {
   const deletePost = useCallback(
     (post: any) => async () => {
       const mobile = post.creationMethod === 'POST0';
+      // a finished iPhone post is deleted like a web one, by its own id
+      const finishedMobile =
+        mobile && !canModifyCalendarPost(post) && canDeleteCalendarPost(post);
       const scheduled = mobile && canModifyCalendarPost(post)
         ? await loadSchedule(fetch, post.id) : null;
-      if (mobile && !scheduled) {
+      if (mobile && !scheduled && !finishedMobile) {
         toaster.show(t('schedule_not_cancellable', 'This post cannot be canceled from the calendar.'), 'warning');
         mutate();
         return;
@@ -302,7 +306,12 @@ const usePostActions = (onMutate?: () => void) => {
 
       const response = scheduled
         ? await changeSchedule(fetch, scheduled, { action: 'cancel' })
-        : await fetch(`/posts/${post.group}`, { method: 'DELETE' }).catch(() => null);
+        : await fetch(
+            finishedMobile
+              ? `/posts/${post.group}?post=${encodeURIComponent(post.id)}`
+              : `/posts/${post.group}`,
+            { method: 'DELETE' }
+          ).catch(() => null);
       if (!response?.ok) {
         toaster.show(t('post_delete_failed', 'Could not delete the post. Check the calendar and try again.'), 'warning');
         mutate();
@@ -1479,7 +1488,7 @@ const CalendarItem: FC<{
       onClick: duplicatePost,
       icon: <Duplicate />,
     },
-    ...(canModifyCalendarPost(post)
+    ...(canDeleteCalendarPost(post)
       ? [{
           label: t('delete_post', 'Delete Post'),
           onClick: deletePost,
@@ -2287,7 +2296,7 @@ export const CalendarInspector: FC = () => {
             {t('statistics', 'Statistics')}
           </button>
         )}
-        {canModify && (
+        {canDeleteCalendarPost(post) && (
           <button
             type="button"
             className="hover:text-post0-accent"
