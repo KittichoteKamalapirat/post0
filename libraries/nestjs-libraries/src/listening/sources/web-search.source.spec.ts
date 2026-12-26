@@ -292,6 +292,7 @@ describe('DataForSEO web search', () => {
         language_code: 'en',
         depth: 10,
         search_param: '&tbs=qdr:w',
+        resolve_goto_urls: true,
       },
     ]);
   });
