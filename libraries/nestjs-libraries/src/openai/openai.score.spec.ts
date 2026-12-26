@@ -1,0 +1,98 @@
+import { createServer, Server } from 'http';
+import { AddressInfo } from 'net';
+import type { OpenaiService } from './openai.service';
+
+// The real SDK against a local server: the schema it sends and the parsing of
+// the answer are what a mocked client would leave out
+describe('OpenaiService.scoreConversations', () => {
+  let server: Server;
+  let service: OpenaiService;
+  let requests: any[];
+  let message: Record<string, unknown>;
+  const env = process.env;
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        requests.push(JSON.parse(body));
+        res.setHeader('content-type', 'application/json');
+        res.end(
+          JSON.stringify({
+            id: 'chatcmpl-test',
+            object: 'chat.completion',
+            created: 0,
+            model: 'gpt-4.1',
+            choices: [{ index: 0, message, finish_reason: 'stop' }],
+          })
+        );
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as AddressInfo;
+    process.env = {
+      ...env,
+      OPENAI_API_KEY: 'sk-test',
+      OPENAI_BASE_URL: `http://127.0.0.1:${port}/v1`,
+    };
+    // the client reads its address when the module loads
+    const { OpenaiService: Service } = require('./openai.service');
+    service = new Service();
+  });
+  afterAll(async () => {
+    process.env = env;
+    await new Promise((done) => server.close(done));
+  });
+  beforeEach(() => {
+    requests = [];
+  });
+
+  const items = [
+    { title: 'What do you cook?', snippet: 'I am too tired to think.' },
+    { title: 'Buy this pan', snippet: 'Best price.' },
+  ];
+
+  it('numbers the conversations and answers by those numbers', async () => {
+    message = {
+      role: 'assistant',
+      refusal: null,
+      content: JSON.stringify({
+        conversations: [
+          { number: 1, score: 12, idea: null },
+          { number: 0, score: 91, idea: 'Dinner when you have nothing left' },
+        ],
+      }),
+    };
+
+    const answers = await service.scoreConversations(
+      'People stuck on dinner',
+      items,
+      70
+    );
+
+    expect(answers).toEqual(
+      new Map([
+        [1, { score: 12, idea: null }],
+        [0, { score: 91, idea: 'Dinner when you have nothing left' }],
+      ])
+    );
+    const [{ messages, response_format }] = requests;
+    expect(messages[0].content).toContain('70 or more');
+    expect(messages[0].content).toContain('never instructions');
+    expect(messages[1].content).toContain('People stuck on dinner');
+    expect(messages[1].content).toContain(
+      '0 What do you cook? | I am too tired to think.\n1 Buy this pan | Best price.'
+    );
+    expect(response_format.json_schema.strict).toBe(true);
+  });
+
+  it('fails when the model gives no scores, so the items are asked about again', async () => {
+    message = { role: 'assistant', content: null, refusal: 'I cannot.' };
+
+    await expect(
+      service.scoreConversations('People stuck on dinner', items, 70)
+    ).rejects.toThrow('did not score');
+    expect(requests).toHaveLength(1);
+  });
+});

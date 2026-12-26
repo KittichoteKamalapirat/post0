@@ -70,6 +70,9 @@ import { SharedDraftRepository } from './post0/shared-draft.repository';
 import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
 import { AdminStatsRepository } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
 import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
+import { ListenerRepository } from '@post0/nestjs-libraries/database/prisma/listeners/listener.repository';
+import { ListenerService } from '@post0/nestjs-libraries/database/prisma/listeners/listener.service';
+import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.manager';
 
 @Global()
 @Module({
@@ -145,6 +148,9 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     SharedDraftRepository,
     AdminStatsRepository,
     AdminStatsService,
+    ListenerRepository,
+    ListenerService,
+    ListeningManager,
   ],
   get exports() {
     return this.providers;
