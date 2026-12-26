@@ -323,6 +323,7 @@ describe('DataForSEO web search', () => {
     tavily(200, serp(null));
     expect(await dataforseo.search('meal plan')).toEqual([]);
 
+    delete process.env.TAVILY_API_KEY;
     tavily(401, { status_code: 40100, status_message: 'Not authorized.' });
     await expect(dataforseo.search('meal plan')).rejects.toThrow('40100');
   });
@@ -334,5 +335,33 @@ describe('DataForSEO web search', () => {
     await dataforseo.search('meal plan');
 
     expect(fetch.mock.calls[0][0]).toBe('https://api.tavily.com/search');
+  });
+
+  it('asks Tavily when DataForSEO refuses, and fails when both do', async () => {
+    const fetch = jest.spyOn(global, 'fetch').mockImplementation(async (url) =>
+      String(url).includes('dataforseo')
+        ? new Response(
+            JSON.stringify({
+              status_code: 40104,
+              status_message: 'Please verify your account.',
+            }),
+            { status: 403 }
+          )
+        : new Response(
+            JSON.stringify(answer([result('https://www.quora.com/A')])),
+            { status: 200 }
+          )
+    );
+
+    expect(
+      (await dataforseo.search('meal plan')).map(({ url }) => url)
+    ).toEqual(['https://www.quora.com/A']);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.dataforseo.com/v3/serp/google/organic/live/advanced',
+      'https://api.tavily.com/search',
+    ]);
+
+    tavily(403, { status_code: 40104, status_message: 'No.' });
+    await expect(dataforseo.search('meal plan')).rejects.toThrow();
   });
 });

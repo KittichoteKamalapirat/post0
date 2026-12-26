@@ -59,10 +59,25 @@ export class WebSearchSource implements ListeningSource {
     return this._searches.some((search) => search.isEnabled());
   }
 
+  // The first service that answers, the last failure when none does
+  private async results(question: string) {
+    const searches = this._searches.filter((search) => search.isEnabled());
+    for (const [index, search] of searches.entries()) {
+      try {
+        return await search.search(question, SITES, MAX_RESULTS);
+      } catch (err) {
+        if (index === searches.length - 1) {
+          throw err;
+        }
+        console.error('A web search failed, asking the next one:', err);
+      }
+    }
+
+    return [];
+  }
+
   async search(question: string) {
-    const results = await this._searches
-      .find((search) => search.isEnabled())
-      .search(question, SITES, MAX_RESULTS);
+    const results = await this.results(question);
 
     const conversations = results.flatMap(({ url, title, snippet }) => {
       const address = pageAddress(url);
