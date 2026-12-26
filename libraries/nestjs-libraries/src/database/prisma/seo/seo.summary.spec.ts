@@ -26,7 +26,7 @@ const answer = ({
       firstMention: null,
     })),
   ],
-  others: others && others.map((name) => ({ name, firstMention: 0 })),
+  others,
   citations: sites.map((url, index) => ({
     url: `https://${url}`,
     domain: url.split('/')[0],

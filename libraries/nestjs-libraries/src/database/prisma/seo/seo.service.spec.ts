@@ -540,13 +540,6 @@ describe('SeoService', () => {
           { engine: 'chatgpt', answered: 2, named: 1, cited: 1 },
           { engine: 'google_ai_overview', answered: 1, named: 0, cited: 0 },
         ],
-        rivals: [{ name: 'Rival', named: 2 }],
-        domains: [
-          { domain: 'reviews.com', count: 2 },
-          { domain: 'docs.acme.com', count: 1 },
-          { domain: 'other.net', count: 1 },
-          { domain: 'rival.io', count: 1 },
-        ],
       });
       expect((await service.getChecks('org')).checks[0]).toMatchObject({
         status: 'done',
@@ -600,15 +593,15 @@ describe('SeoService', () => {
         gaps: [{ question: body.questions[1], brands: ['Rival', 'Buffer'] }],
       });
       expect(check.answers[0]).not.toHaveProperty('others');
-      expect((await service.getChecks('org')).checks[0]).toMatchObject({
-        score: { percent: 50, mentioned: 1, answered: 2 },
-      });
+      // the row says "named in 1 of 2", a score beside it would say it twice
+      expect((await service.getChecks('org')).checks[0]).not.toHaveProperty(
+        'score'
+      );
     });
 
-    it('shows no score and no other brands for what was stored before', async () => {
+    it('shows no other brands for what was stored before', async () => {
       const { service, provider, open, answers } = setup();
       const { id } = await service.startCheck('org', body);
-      expect((await service.getChecks('org')).checks[0].score).toBeNull();
       provider(() => answered('Acme.'));
       await open(id);
       for (const answer of answers) {
@@ -838,9 +831,9 @@ describe('SeoService', () => {
         'Rival',
       ]);
       expect(answers.map((a) => a.others)).toEqual([
-        '[{"name":"Buffer","firstMention":0}]',
+        '["Buffer"]',
         null,
-        '[{"name":"Buffer","firstMention":0}]',
+        '["Buffer"]',
         null,
       ]);
     });

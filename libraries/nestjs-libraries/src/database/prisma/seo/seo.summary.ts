@@ -1,10 +1,9 @@
-import { countBy, groupBy, orderBy, uniq, uniqBy } from 'lodash';
+import { groupBy, orderBy, uniq, uniqBy } from 'lodash';
 import type { AiCitation } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import {
   brandKey,
   BrandMatch,
   onSite,
-  OtherBrand,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import type {
   SeoBrandKind,
@@ -17,8 +16,8 @@ type Answered = { status: string; brands: BrandMatch[] };
 type ReadAnswer = Answered & {
   question: string;
   citations: AiCitation[];
-  // null when it could not be told
-  others: OtherBrand[] | null;
+  // names, null when they could not be told
+  others: string[] | null;
 };
 
 // places a creator can post on or answer in
@@ -54,33 +53,13 @@ export const tally = (answers: Answered[]) => {
   };
 };
 
-export const summarize = (
-  answers: (Answered & { engine: string; citations: AiCitation[] })[],
-  competitors: { name: string }[]
-) => {
-  const answered = answers.filter((a) => a.status === 'answered');
-  const domains = countBy(
-    answered.flatMap((a) => uniq(a.citations.map((c) => c.domain)))
-  );
-
-  return {
-    overall: tally(answers),
-    engines: uniq(answers.map((a) => a.engine)).map((engine) => ({
-      engine,
-      ...tally(answers.filter((a) => a.engine === engine)),
-    })),
-    rivals: competitors.map(({ name }) => ({
-      name,
-      named: answered.filter((a) =>
-        a.brands.some((b) => !b.own && b.name === name && isNamed(b))
-      ).length,
-    })),
-    domains: Object.entries(domains)
-      .map(([domain, count]) => ({ domain, count }))
-      .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain))
-      .slice(0, 10),
-  };
-};
+export const summarize = (answers: (Answered & { engine: string })[]) => ({
+  overall: tally(answers),
+  engines: uniq(answers.map((a) => a.engine)).map((engine) => ({
+    engine,
+    ...tally(answers.filter((a) => a.engine === engine)),
+  })),
+});
 
 // the share of answered answers that say the customer's name
 export const scoreOf = (answers: Answered[]): SeoScore | null => {
@@ -101,7 +80,7 @@ const rivalsNamed = ({ brands, others }: ReadAnswer) =>
       ...brands
         .filter((p) => !p.own && p.mentioned)
         .map(({ name }) => ({ name, kind: 'listed' as SeoBrandKind })),
-      ...(others || []).map(({ name }) => ({
+      ...(others || []).map((name) => ({
         name,
         kind: 'other' as SeoBrandKind,
       })),

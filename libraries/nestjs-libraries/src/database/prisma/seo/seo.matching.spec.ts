@@ -193,19 +193,15 @@ describe('brands an answer recommends besides the known ones', () => {
     { name: 'Caf\u00e9 Uno', domain: 'uno.io', own: false },
   ];
   const names = (answer: string, listed: unknown[], of = known) =>
-    otherBrands(answer, listed, of).map((p) => p.name);
+    otherBrands(answer, listed, of);
 
   it('keeps what the answer says, in the order it says it', () => {
     expect(
-      otherBrands(
-        'Try **Buffer** first, then [Later](https://later.com/).',
-        ['Later', 'Buffer'],
-        known
-      )
-    ).toEqual([
-      { name: 'Buffer', firstMention: 4 },
-      { name: 'Later', firstMention: 23 },
-    ]);
+      names('Try **Buffer** first, then [Later](https://later.com/).', [
+        'Later',
+        'Buffer',
+      ])
+    ).toEqual(['Buffer', 'Later']);
   });
 
   it('does not take a name the answer never says', () => {

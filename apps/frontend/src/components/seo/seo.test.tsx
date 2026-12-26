@@ -156,7 +156,7 @@ const checked = (stored: Stored[], competitors = RIVALS): SeoCheck => {
     error: null,
     createdAt: '2026-12-26T06:00:00.000Z',
     answers,
-    summary: summarize(answers, competitors),
+    summary: summarize(answers),
     insights: insights(
       read.map((p) => ({ ...p.answer, others: p.others })),
       BRAND,
@@ -518,7 +518,6 @@ it('writes a check id into the address safely', async () => {
         createdAt: '2026-12-26T06:00:00.000Z',
         named: 1,
         answered: 1,
-        score: { percent: 100, mentioned: 1, answered: 1 },
       },
     ],
   });
@@ -541,7 +540,6 @@ it('lists past checks and opens one', async () => {
         createdAt: '2026-12-26T06:00:00.000Z',
         named: 2,
         answered: 4,
-        score: { percent: 50, mentioned: 2, answered: 4 },
       },
     ],
   });

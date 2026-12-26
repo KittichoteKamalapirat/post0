@@ -10,12 +10,10 @@ import {
   Brand,
   BrandMatch,
   matchBrands,
-  OtherBrand,
   otherBrands,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
   insights,
-  scoreOf,
   summarize,
   tally,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
@@ -343,18 +341,13 @@ export class SeoService {
         label,
       })),
       checks: checks.map(({ answers, ...check }) => {
-        const read = answers.map((a) => ({
-          status: a.status,
-          brands: JSON.parse(a.brands || '[]'),
-        }));
-        const { answered, named } = tally(read);
-        return {
-          ...check,
-          answers: answers.length,
-          named,
-          answered,
-          score: scoreOf(read),
-        };
+        const { answered, named } = tally(
+          answers.map((a) => ({
+            status: a.status,
+            brands: JSON.parse(a.brands || '[]'),
+          }))
+        );
+        return { ...check, answers: answers.length, named, answered };
       }),
     };
   }
@@ -378,7 +371,7 @@ export class SeoService {
           citations: JSON.parse(citations || '[]') as AiCitation[],
           brands: JSON.parse(brands || '[]') as BrandMatch[],
         },
-        others: others ? (JSON.parse(others) as OtherBrand[]) : null,
+        others: others ? (JSON.parse(others) as string[]) : null,
       })
     );
     const answers = read.map((p) => p.answer);
@@ -387,7 +380,7 @@ export class SeoService {
       ...check,
       competitors,
       answers,
-      summary: summarize(answers, competitors),
+      summary: summarize(answers),
       insights: insights(
         read.map(({ answer, others }) => ({ ...answer, others })),
         check,

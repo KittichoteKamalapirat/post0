@@ -5,7 +5,6 @@ import type {
   SeoLookupKind,
   SeoMarket,
   SeoRank,
-  SeoScore,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 export type SeoCheckStatus = 'running' | 'done' | 'failed';
@@ -22,7 +21,6 @@ export type SeoOverview = {
     createdAt: string;
     named: number;
     answered: number;
-    score: SeoScore | null;
   }[];
 };
 
@@ -49,8 +47,6 @@ export type SeoCheck = {
   summary: {
     overall: SeoTally;
     engines: (SeoTally & { engine: SeoEngine })[];
-    rivals: { name: string; named: number }[];
-    domains: { domain: string; count: number }[];
   };
   insights: SeoInsights;
 };

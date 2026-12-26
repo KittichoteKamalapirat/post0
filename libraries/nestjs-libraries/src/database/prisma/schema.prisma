@@ -1092,7 +1092,7 @@ model SeoAnswer {
   citations String?
   // JSON [{name, domain, own, mentioned, cited, firstMention}]
   brands    String?
-  // JSON [{name, firstMention}] of brands the customer did not list
+  // JSON [name] of brands the customer did not list, null when not known
   others    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

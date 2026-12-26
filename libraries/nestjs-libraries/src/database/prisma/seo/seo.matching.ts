@@ -8,7 +8,6 @@ export type BrandMatch = Brand & {
   cited: boolean;
   firstMention: number | null;
 };
-export type OtherBrand = { name: string; firstMention: number };
 
 const MAX_OTHER_BRANDS = 15;
 // each name is searched for in the answer while the server waits
@@ -144,7 +143,7 @@ export const otherBrands = (
   answer: string,
   names: unknown[],
   known: Brand[]
-): OtherBrand[] => {
+): string[] => {
   const ours = new Set(
     known
       .flatMap((brand) => [
@@ -174,8 +173,5 @@ export const otherBrands = (
     'firstMention'
   )
     .slice(0, MAX_OTHER_BRANDS)
-    .map(({ name, firstMention }) => ({
-      name,
-      firstMention: firstMention as number,
-    }));
+    .map((p) => p.name);
 };
