@@ -1,3 +1,4 @@
+// What a check's page adds up from its answers, pure so it is tested on its own
 import { groupBy, orderBy, uniq, uniqBy } from 'lodash';
 import type { AiCitation } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import {
