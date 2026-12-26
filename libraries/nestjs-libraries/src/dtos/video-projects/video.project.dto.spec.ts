@@ -23,6 +23,7 @@ const read = async (change: object) => {
 describe('MakeVideoDto', () => {
   it('accepts a full script', async () => {
     expect((await read({})).wrong).toEqual([]);
+    expect((await read({ format: 'compare' })).wrong).toEqual([]);
   });
 
   it('takes emojis out of the lines and keeps the letters around them', async () => {

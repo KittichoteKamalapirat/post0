@@ -139,8 +139,9 @@ const button = (name: string | RegExp) =>
 const box = (name: string | RegExp) =>
   screen.getByRole<HTMLTextAreaElement>('textbox', { name });
 
-const askForScript = async () => {
+const askForScript = async (format: RegExp = /Hook and app recording/) => {
   show();
+  fireEvent.click(await screen.findByRole('button', { name: format }));
   fireEvent.change(await screen.findByLabelText('Your idea, in one sentence'), {
     target: { value: 'Turn a reel into a recipe' },
   });
@@ -174,7 +175,7 @@ it('asks for an idea and a recording before it writes a script', async () => {
     target: { value: 'Turn a reel into a recipe' },
   });
   expect(button('Write my script, free').disabled).toBe(true);
-  expect(screen.getAllByText('Coming soon')).toHaveLength(5);
+  expect(screen.getAllByText('Coming soon')).toHaveLength(4);
 });
 
 it('writes, edits and makes a video, and pays only for the video', async () => {
@@ -204,6 +205,42 @@ it('writes, edits and makes a video, and pays only for the video', async () => {
   ]);
   expect(button('Making video').disabled).toBe(true);
   expect(box(/Ending/).disabled).toBe(true);
+});
+
+it('writes, makes and opens again the format that was picked', async () => {
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Before and after/ }));
+  expect(
+    button(/Hook and app recording/).getAttribute('aria-pressed')
+  ).toBe('false');
+  expect(button(/Before and after/).getAttribute('aria-pressed')).toBe('true');
+  expect(button(/Three tips/).disabled).toBe(true);
+  cleanup();
+
+  await askForScript(/Before and after/);
+  await screen.findByRole('heading', { name: 'Before and after' });
+  const preview = screen.getByRole('img', { name: /Preview of scene 1/ });
+  const opening = preview.style.background;
+  expect(preview.querySelectorAll('svg')).toHaveLength(2);
+  fireEvent.focus(box(/Ending/));
+  expect(preview.style.background).not.toBe(opening);
+  expect(preview.querySelectorAll('svg')).toHaveLength(0);
+  expect(api.request).toHaveBeenCalledWith('/video-projects/script', {
+    method: 'POST',
+    body: JSON.stringify({
+      format: 'compare',
+      idea: 'Turn a reel into a recipe',
+    }),
+  });
+
+  fireEvent.click(button('Make video, 10 credits'));
+  await screen.findByText(/290 of 300/);
+  expect(made[0].format).toBe('compare');
+  finish();
+  cleanup();
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Ready/ }));
+  expect(screen.getByRole('heading', { name: 'Before and after' })).toBeTruthy();
 });
 
 it('hands a finished video and its caption to the composer', async () => {
