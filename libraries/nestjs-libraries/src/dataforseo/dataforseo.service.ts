@@ -128,13 +128,13 @@ const OK = 20000;
 const TASK_CREATED = 20100;
 // created, handed to a worker, in the queue
 const TASK_IN_PROGRESS = [TASK_CREATED, 40601, 40602];
-// Someone is waiting on both. Submissions go out at once, so a start takes about
-// this long at worst, and reads end inside the 10 seconds of a round's lock
+// Someone is waiting on both. Submissions go out at once, and so do reads, so
+// each lasts as long as one call. The SEO locks are sized on these two
 const SUBMIT_TIMEOUT = 20 * 1000;
 const READ_TIMEOUT = 8 * 1000;
 const LABS_TIMEOUT = 20 * 1000;
-// Following Google's redirect links can add 40 seconds, and nginx gives a
-// request 60
+// A rank check can first spend READ_TIMEOUT on an old AI check, and nginx gives
+// a request 60 seconds
 const SERP_TIMEOUT = 50 * 1000;
 const TREND_RANGES: Record<TrendPeriod, string> = {
   30: 'past_30_days',

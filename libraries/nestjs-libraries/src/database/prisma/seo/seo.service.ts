@@ -2,6 +2,7 @@ import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { uniqBy } from 'lodash';
+import pLimit from 'p-limit';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
@@ -55,6 +56,16 @@ const CUT_OFF = 'This did not finish. You were not charged.';
 const CHECK_FAILED =
   'No assistant could answer this time. Your credits were given back.';
 const CANNOT_RUN = 'AI search checks cannot be run right now';
+// A round reads every waiting answer at once, 8 seconds at worst, then asks the
+// model about them, 10 seconds a call at worst. No call starts after 12 seconds,
+// so a round ends within 22 and can't outlive its lock
+const ROUND_LOCK_SECONDS = 25;
+const MODEL_CALLS_AT_ONCE = 5;
+const LAST_MODEL_CALL_MS = 12 * 1000;
+// how often a page that polls gets a round
+const ROUND_EVERY_SECONDS = 10;
+// a start waits 8 seconds on an old check, then 20 on its submissions
+const START_LOCK_SECONDS = 45;
 
 type RunningCheck = {
   id: string;
@@ -157,6 +168,8 @@ export class SeoService {
     );
   }
 
+  // Returns the text of an answer this call saved, so only one reader asks about
+  // it
   private async read(
     org: string,
     answer: {
@@ -166,7 +179,7 @@ export class SeoService {
       createdAt: Date;
     },
     brands: Brand[]
-  ) {
+  ): Promise<string | undefined> {
     if (answer.taskId) {
       try {
         const read = await this._dataforseoService.readAiAnswer(
@@ -191,11 +204,7 @@ export class SeoService {
                 : {}),
             }
           );
-          // only the reader that saved the answer asks, so it is asked once
-          if (count && read.state === 'answered') {
-            await this.findOtherBrands(org, answer.id, read.answer, brands);
-          }
-          return;
+          return count && read.state === 'answered' ? read.answer : undefined;
         }
       } catch (err) {
         console.error(`SEO answer ${answer.id} could not be read:`, err);
@@ -238,27 +247,54 @@ export class SeoService {
   }
 
   // There is no background job: whoever looks at a running check fetches what
-  // the provider has ready, which costs nothing
-  private async collect(org: string, check: RunningCheck) {
-    // also keeps a page that polls to one round of calls every 10 seconds
-    if (
-      !(await ioRedis.set(`seoCollect:${check.id}`, '1', 'EX', 10, 'NX'))
-    ) {
+  // the provider has ready, which costs nothing. The model is asked only for the
+  // customer reading the check. Anyone else is closing old work on the way to
+  // something with its own time to spend
+  private async collect(
+    org: string,
+    check: RunningCheck,
+    { askModel = false } = {}
+  ) {
+    const key = `seoCollect:${check.id}`;
+    const started = Date.now();
+    if (!(await ioRedis.set(key, '1', 'EX', ROUND_LOCK_SECONDS, 'NX'))) {
       return;
     }
 
-    const brands: Brand[] = [
-      { name: check.brand, domain: check.domain, own: true },
-      ...(JSON.parse(check.competitors) as Omit<Brand, 'own'>[]).map((p) => ({
-        ...p,
-        own: false,
-      })),
-    ];
-    const pending = await this._seoRepository.getPendingAnswers(org, check.id);
-    // all at once, so that a round ends before its lock does
-    await Promise.all(pending.map((answer) => this.read(org, answer, brands)));
+    try {
+      const brands: Brand[] = [
+        { name: check.brand, domain: check.domain, own: true },
+        ...(JSON.parse(check.competitors) as Omit<Brand, 'own'>[]).map((p) => ({
+          ...p,
+          own: false,
+        })),
+      ];
+      const pending = await this._seoRepository.getPendingAnswers(
+        org,
+        check.id
+      );
+      const inTurn = pLimit(MODEL_CALLS_AT_ONCE);
+      await Promise.all(
+        pending.map(async (answer) => {
+          const text = await this.read(org, answer, brands);
+          if (text && askModel) {
+            await inTurn(async () => {
+              if (Date.now() - started < LAST_MODEL_CALL_MS) {
+                await this.findOtherBrands(org, answer.id, text, brands);
+              }
+            });
+          }
+        })
+      );
 
-    await this.finish(org, check.id);
+      // Only the holder of the lock closes a check, and it does so after its
+      // model calls, so none is ever done with a call still open
+      await this.finish(org, check.id);
+    } finally {
+      const left =
+        ROUND_EVERY_SECONDS - Math.floor((Date.now() - started) / 1000);
+      await (left > 0 ? ioRedis.expire(key, left) : ioRedis.del(key));
+    }
   }
 
   private async submit(
@@ -327,7 +363,7 @@ export class SeoService {
     this.assertEnabled();
     let check = await this._seoRepository.getCheck(org, id);
     if (check?.status === 'running') {
-      await this.collect(org, check);
+      await this.collect(org, check, { askModel: true });
       check = await this._seoRepository.getCheck(org, id);
     }
     if (!check) {
@@ -374,14 +410,15 @@ export class SeoService {
   // Everything that spends SEO credits starts under it: two starts at the same
   // moment would both see the same credits
   async withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
-    if (!(await ioRedis.set(`seoStart:${org}`, '1', 'EX', 30, 'NX'))) {
+    const key = `seoStart:${org}`;
+    if (!(await ioRedis.set(key, '1', 'EX', START_LOCK_SECONDS, 'NX'))) {
       throw new HttpException(busy, 429);
     }
 
     try {
       return await work();
     } finally {
-      await ioRedis.del(`seoStart:${org}`);
+      await ioRedis.del(key);
     }
   }
 
