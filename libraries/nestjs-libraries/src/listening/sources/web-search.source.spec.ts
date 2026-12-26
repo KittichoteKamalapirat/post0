@@ -1,4 +1,6 @@
+import { DataforseoService } from '../../dataforseo/dataforseo.service';
 import { ListeningManager } from '../listening.manager';
+import { DataforseoWebSearch } from './dataforseo.web-search';
 import { TavilyWebSearch } from './tavily.web-search';
 import { WebSearchSource } from './web-search.source';
 
@@ -30,7 +32,7 @@ const tavily = (status: number, body: unknown) =>
       async () => new Response(JSON.stringify(body), { status })
     );
 
-const source = new WebSearchSource(new TavilyWebSearch());
+const source = new WebSearchSource([new TavilyWebSearch()]);
 const env = process.env;
 
 beforeEach(() => {
@@ -72,11 +74,14 @@ describe('web search source', () => {
     [429, { detail: { error: 'Your request has been blocked.' } }],
     [432, { detail: { error: 'This request exceeds your plan limit.' } }],
     [500, { detail: { error: 'Internal Server Error' } }],
-  ])('fails on a %s, which is not the same as nothing new', async (status, body) => {
-    tavily(status, body);
+  ])(
+    'fails on a %s, which is not the same as nothing new',
+    async (status, body) => {
+      tavily(status, body);
 
-    await expect(source.search('anything')).rejects.toThrow(`${status}`);
-  });
+      await expect(source.search('anything')).rejects.toThrow(`${status}`);
+    }
+  );
 
   it('fails when the answer carries no results', async () => {
     tavily(200, { detail: 'unexpected' });
@@ -181,7 +186,7 @@ describe('web search source', () => {
 
 describe('listening sources', () => {
   it('leaves out a source that has no key', () => {
-    const manager = new ListeningManager();
+    const manager = new ListeningManager(new DataforseoService());
     expect(manager.getSources().map((item) => item.identifier)).toEqual([
       'web',
     ]);
@@ -190,5 +195,96 @@ describe('listening sources', () => {
 
     expect(manager.getSources()).toEqual([]);
     expect(manager.nameOf('web')).toBe('Reddit and Quora');
+  });
+});
+
+// The shape of POST /v3/serp/google/organic/live/advanced as documented at
+// https://docs.dataforseo.com/v3/serp/google/organic/live/advanced (read
+// 26 Dec 2026). Written from the reference, not recorded from a live call.
+const serp = (items: unknown) => ({
+  status_code: 20000,
+  status_message: 'Ok.',
+  cost: 0.01,
+  tasks: [
+    {
+      id: '12261030-1535-0139-0000-2b5f6a1d7f3c',
+      status_code: 20000,
+      status_message: 'Ok.',
+      cost: 0.01,
+      result: [{ keyword: 'meal plan', items_count: 2, items }],
+    },
+  ],
+});
+
+describe('DataForSEO web search', () => {
+  const dataforseo = new WebSearchSource([
+    new DataforseoWebSearch(new DataforseoService()),
+    new TavilyWebSearch(),
+  ]);
+
+  beforeEach(() => {
+    process.env.DATAFORSEO_LOGIN = 'login';
+    process.env.DATAFORSEO_PASSWORD = 'password';
+  });
+
+  it('is asked before Tavily, for the past week on Reddit and Quora', async () => {
+    const fetch = tavily(200, serp([]));
+
+    await dataforseo.search('50% off + meal plan');
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(
+      'https://api.dataforseo.com/v3/serp/google/organic/live/advanced'
+    );
+    expect(JSON.parse(init?.body as string)).toEqual([
+      {
+        keyword: '50%25 off %2B meal plan site:reddit.com OR site:quora.com',
+        location_code: 2840,
+        language_code: 'en',
+        depth: 10,
+        search_param: '&tbs=qdr:w',
+      },
+    ]);
+  });
+
+  it('keeps the organic results and drops the rest of the page', async () => {
+    tavily(
+      200,
+      serp([
+        { type: 'people_also_ask', title: 'What is meal prep?' },
+        {
+          type: 'organic',
+          url: 'https://www.reddit.com/r/MealPrepSunday/comments/1abc/help/',
+          title: 'Help me plan a week',
+          description: 'I never know what to cook.',
+        },
+      ])
+    );
+
+    expect(await dataforseo.search('meal plan')).toEqual([
+      {
+        url: 'https://www.reddit.com/r/MealPrepSunday/comments/1abc/help',
+        title: 'Help me plan a week',
+        snippet: 'I never know what to cook.',
+      },
+    ]);
+  });
+
+  it('finds nothing on an empty page, and throws when the service refuses', async () => {
+    tavily(200, serp(null));
+    expect(await dataforseo.search('meal plan')).toEqual([]);
+
+    tavily(401, { status_code: 40100, status_message: 'Not authorized.' });
+    await expect(dataforseo.search('meal plan')).rejects.toThrow('40100');
+  });
+
+  it('falls back to Tavily without a DataForSEO login', async () => {
+    delete process.env.DATAFORSEO_LOGIN;
+    const fetch = tavily(200, answer([]));
+
+    await dataforseo.search('meal plan');
+
+    expect(fetch.mock.calls[0][0]).toBe('https://api.tavily.com/search');
   });
 });
