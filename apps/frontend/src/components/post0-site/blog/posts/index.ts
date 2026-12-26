@@ -105,6 +105,7 @@ import { postToMultipleTiktokAccounts } from '@post0/frontend/components/post0-s
 import { postToMultipleInstagramAccounts } from '@post0/frontend/components/post0-site/blog/posts/post-to-multiple-instagram-accounts';
 import { instagramReelsVsPosts } from '@post0/frontend/components/post0-site/blog/posts/instagram-reels-vs-posts';
 import { howToScheduleInstagramPosts } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-instagram-posts';
+import { whyWontMyTiktokPost } from '@post0/frontend/components/post0-site/blog/posts/why-wont-my-tiktok-post';
 
 export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   howLongCanYoutubeShortsBe,
@@ -151,6 +152,7 @@ export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   postToMultipleInstagramAccounts,
   instagramReelsVsPosts,
   howToScheduleInstagramPosts,
+  whyWontMyTiktokPost,
   podcastClipsForSocialMedia,
   founderLedVideoMarketing,
   socialMediaForFreelancers,
