@@ -1,0 +1,567 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { SWRConfig } from 'swr';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Seo } from './seo';
+import type { SeoAnswer, SeoCheck, SeoOverview } from './seo.types';
+
+const api = vi.hoisted(() => ({ request: vi.fn() }));
+const nav = vi.hoisted(() => {
+  let search = '';
+  const listeners = new Set<() => void>();
+  return {
+    get: () => search,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    push: (url: string) => {
+      search = url.split('?')[1] ?? '';
+      listeners.forEach((listener) => listener());
+    },
+  };
+});
+
+vi.mock('@post0/helpers/utils/custom.fetch', () => ({
+  useFetch: () => api.request,
+}));
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useRouter: () => ({ push: nav.push }),
+    useSearchParams: () =>
+      new URLSearchParams(useSyncExternalStore(nav.subscribe, nav.get)),
+  };
+});
+// the real translator over the real English file, so plurals and escaping
+// behave as they do in the app
+vi.mock('@post0/react/translation/get.transation.service.client', async () => {
+  const { createInstance } = await import('i18next');
+  const en = await import(
+    '@post0/react/translation/locales/en/translation.json'
+  );
+  const i18n = createInstance();
+  await i18n.init({
+    lng: 'en',
+    resources: { en: { translation: en.default } },
+  });
+  const t = (...args: any[]) => (i18n.t as any)(...args);
+  return { useT: () => t };
+});
+
+const overview = (patch: Partial<SeoOverview> = {}): SeoOverview => ({
+  credits: { left: 294, limit: 300, monthly: true },
+  cost: { answer: 1 },
+  engines: [
+    { id: 'chatgpt', label: 'ChatGPT' },
+    { id: 'gemini', label: 'Gemini' },
+    { id: 'google_ai_overview', label: 'Google AI Overviews' },
+  ],
+  checks: [],
+  ...patch,
+});
+
+const answer = (
+  id: string,
+  question: string,
+  engine: SeoAnswer['engine'],
+  status: SeoAnswer['status'],
+  patch: Partial<SeoAnswer> = {}
+): SeoAnswer => ({
+  id,
+  question,
+  engine,
+  status,
+  answer: null,
+  citations: [],
+  brands: [],
+  ...patch,
+});
+
+const own = (mentioned: boolean, cited = false) => [
+  { own: true, mentioned, cited },
+];
+
+const BEST = 'Which tool schedules posts?';
+const SCORE = 'Named in 2 of 4 answers';
+const CHEAP = 'What is the cheapest scheduler?';
+
+const done: SeoCheck = {
+  id: 'c1',
+  brand: 'Tom & Jerry',
+  domain: 'tomandjerry.com',
+  status: 'done',
+  error: null,
+  createdAt: '2026-12-26T06:00:00.000Z',
+  answers: [
+    answer('a1', BEST, 'chatgpt', 'answered', {
+      answer:
+        '## Picks\n**Tom & Jerry** is good. See [their guide](https://tomandjerry.com/guide) <img src=x onerror=alert(1)>',
+      brands: own(true, true),
+      citations: [
+        {
+          url: 'https://tomandjerry.com/guide',
+          domain: 'tomandjerry.com',
+          title: 'The guide',
+        },
+        { url: 'javascript:alert(1)', domain: 'bad.example', title: 'Bad one' },
+      ],
+    }),
+    answer('a2', BEST, 'gemini', 'answered', {
+      answer: 'Most teams use Buffer.',
+      brands: own(false),
+    }),
+    answer('a3', BEST, 'google_ai_overview', 'no_answer'),
+    answer('a4', CHEAP, 'chatgpt', 'answered', {
+      answer: 'Buffer has a free plan.',
+      brands: own(false),
+    }),
+    answer('a5', CHEAP, 'gemini', 'failed'),
+    answer('a6', CHEAP, 'google_ai_overview', 'answered', {
+      answer: 'See the list.',
+      // its site is a source but the name is not written
+      brands: own(false, true),
+    }),
+  ],
+  summary: {
+    overall: { answered: 4, named: 2, cited: 2 },
+    engines: [
+      { engine: 'chatgpt', answered: 2, named: 1, cited: 1 },
+      { engine: 'gemini', answered: 1, named: 0, cited: 0 },
+      { engine: 'google_ai_overview', answered: 1, named: 1, cited: 1 },
+    ],
+    rivals: [{ name: 'Buffer', named: 2 }],
+    domains: [
+      { domain: 'tomandjerry.com', count: 2 },
+      { domain: 'bad.example', count: 1 },
+    ],
+  },
+};
+
+const running: SeoCheck = {
+  ...done,
+  status: 'running',
+  answers: [
+    answer('a1', BEST, 'chatgpt', 'answered', {
+      answer: 'Buffer.',
+      brands: own(false),
+    }),
+    answer('a2', BEST, 'gemini', 'pending'),
+    answer('a3', BEST, 'google_ai_overview', 'pending'),
+  ],
+};
+
+const reply = (body: unknown, status = 200) =>
+  Promise.resolve({ ok: status < 400, status, json: async () => body });
+
+let state: {
+  overview: SeoOverview;
+  checks: Record<string, SeoCheck>;
+  start: () => Promise<unknown>;
+  questions: () => Promise<unknown>;
+};
+
+const posted = (path: string) =>
+  api.request.mock.calls
+    .filter(([p, options]) => p === path && options?.method === 'POST')
+    .map(([, options]) => JSON.parse(options.body));
+
+beforeEach(() => {
+  nav.push('/seo');
+  state = {
+    overview: overview(),
+    checks: { c1: done },
+    start: () => reply({ id: 'c1' }, 201),
+    questions: () => reply({ questions: [] }),
+  };
+  api.request.mockReset();
+  api.request.mockImplementation((path: string, options: RequestInit = {}) => {
+    if (path === '/seo/checks') {
+      return options.method === 'POST' ? state.start() : reply(state.overview);
+    }
+    if (path === '/seo/questions') {
+      return state.questions();
+    }
+    const id = path.replace('/seo/checks/', '');
+    return state.checks[id] ? reply(state.checks[id]) : reply({}, 404);
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const show = () =>
+  render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <Seo />
+    </SWRConfig>
+  );
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole('button', { name }));
+
+const fill = async () => {
+  await screen.findByRole('button', { name: 'Start check' });
+  type('Brand name', 'Post0');
+  type('Website', 'https://www.post0.ai/pricing');
+  type('Question 1', BEST);
+};
+
+it('shows the credits left, for a month or for good', async () => {
+  show();
+  expect(
+    await screen.findByText('294 of 300 credits left this month')
+  ).toBeTruthy();
+  cleanup();
+
+  state.overview = overview({
+    credits: { left: 24, limit: 30, monthly: false },
+  });
+  show();
+  expect(await screen.findByText('24 of 30 credits left')).toBeTruthy();
+});
+
+it('counts the cost from filled questions and chosen assistants', async () => {
+  show();
+  await fill();
+  expect(screen.getByText('3 answers, 3 credits')).toBeTruthy();
+
+  press('Add a question');
+  expect(screen.getByText('3 answers, 3 credits')).toBeTruthy();
+  type('Question 2', CHEAP);
+  expect(screen.getByText('6 answers, 6 credits')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Gemini' }));
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Google AI Overviews' })
+  );
+  press('Remove question 2');
+  expect(screen.getByText('1 answer, 1 credit')).toBeTruthy();
+});
+
+it('says what is wrong and sends nothing', async () => {
+  show();
+  await screen.findByRole('button', { name: 'Start check' });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'ChatGPT' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Gemini' }));
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Google AI Overviews' })
+  );
+  press('Add a rival');
+  type('Rival 1 website', 'buffer.com');
+
+  press('Start check');
+
+  for (const text of [
+    'Write your brand name.',
+    'Write a website like example.com.',
+    'Each rival needs a name. A website must look like example.com.',
+    'Write at least one question.',
+    'Choose at least one assistant.',
+  ]) {
+    expect(screen.getByText(text)).toBeTruthy();
+  }
+  type('Question 1', 'why');
+  expect(
+    screen.getByText(
+      'Each question needs at least 5 characters, and no two can be the same.'
+    )
+  ).toBeTruthy();
+  expect(posted('/seo/checks')).toEqual([]);
+});
+
+it('starts a check without the empty rows and shows its result', async () => {
+  show();
+  await fill();
+  press('Add a question');
+  press('Add a rival');
+  press('Add a rival');
+  type('Rival 2 name', 'Buffer');
+
+  press('Start check');
+
+  expect(await screen.findByRole('heading', { name: SCORE })).toBeTruthy();
+  expect(posted('/seo/checks')).toEqual([
+    {
+      brand: 'Post0',
+      domain: 'https://www.post0.ai/pricing',
+      competitors: [{ name: 'Buffer', domain: '' }],
+      questions: [BEST],
+      engines: ['chatgpt', 'gemini', 'google_ai_overview'],
+    },
+  ]);
+
+  press('All checks');
+  expect((screen.getByLabelText('Brand name') as HTMLInputElement).value).toBe(
+    'Post0'
+  );
+});
+
+it('will not start a check the credits do not cover', async () => {
+  state.overview = overview({
+    credits: { left: 2, limit: 300, monthly: true },
+  });
+  show();
+  await fill();
+
+  expect(
+    screen.getByText(
+      'This check needs 3 credits and you have 2. Remove some questions or assistants.'
+    )
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Start check' }) as HTMLButtonElement)
+      .disabled
+  ).toBe(true);
+});
+
+it.each([
+  [
+    409,
+    'Not enough credits for this check',
+    'You do not have enough credits for this check. Use fewer questions or assistants.',
+  ],
+  [
+    429,
+    'A check is already running. Wait for it to finish.',
+    'A check is already running. Wait for it to finish.',
+  ],
+  [
+    503,
+    'AI search checks cannot be run right now',
+    'AI search checks are not available right now. Please try again later.',
+  ],
+  [500, 'boom', 'Something went wrong. Please try again.'],
+])('explains a %i when starting', async (status, message, shown) => {
+  state.start = () => reply({ message }, status);
+  show();
+  await fill();
+
+  press('Start check');
+
+  expect(await screen.findByText(shown)).toBeTruthy();
+  expect(screen.getByLabelText('Brand name')).toBeTruthy();
+});
+
+it('gives one reason when a refused check also turns out short of credits', async () => {
+  state.start = () => {
+    state.overview = overview({
+      credits: { left: 2, limit: 300, monthly: true },
+    });
+    return reply({ message: 'Not enough credits for this check' }, 409);
+  };
+  show();
+  await fill();
+
+  press('Start check');
+
+  expect(
+    await screen.findByText(
+      'This check needs 3 credits and you have 2. Remove some questions or assistants.'
+    )
+  ).toBeTruthy();
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+});
+
+it('says so when the server cannot be reached', async () => {
+  state.start = () => Promise.reject(new TypeError('Failed to fetch'));
+  show();
+  await fill();
+
+  press('Start check');
+
+  expect(
+    await screen.findByText('Could not reach Post0. Check your connection.')
+  ).toBeTruthy();
+});
+
+it('adds suggested questions after the ones already written', async () => {
+  const suggested = [1, 2, 3, 4, 5].map((n) => `Suggested question ${n}?`);
+  state.questions = () => reply({ questions: suggested }, 201);
+  show();
+  await screen.findByRole('button', { name: 'Start check' });
+  press('Suggest questions');
+
+  press('Write 5 questions');
+  expect(screen.getByText('Write your brand and website first.')).toBeTruthy();
+
+  await fill();
+  type('What does your product do? One line is enough.', 'Schedules posts');
+  press('Write 5 questions');
+
+  expect(await screen.findByDisplayValue(suggested[4])).toBeTruthy();
+  expect(screen.getByDisplayValue(BEST)).toBeTruthy();
+  expect(screen.getByText('18 answers, 18 credits')).toBeTruthy();
+  expect(posted('/seo/questions')).toEqual([
+    {
+      brand: 'Post0',
+      domain: 'https://www.post0.ai/pricing',
+      description: 'Schedules posts',
+    },
+  ]);
+});
+
+it('tells the customer when no questions could be written', async () => {
+  state.questions = () =>
+    reply({ message: 'AI generation failed, please try again later.' }, 500);
+  show();
+  await fill();
+  press('Suggest questions');
+  type('What does your product do? One line is enough.', 'Schedules posts');
+
+  press('Write 5 questions');
+
+  expect(
+    await screen.findByText(
+      'We could not write questions right now. Try again, or write your own.'
+    )
+  ).toBeTruthy();
+});
+
+it('lists past checks and opens one', async () => {
+  state.overview = overview({
+    checks: [
+      {
+        id: 'c1',
+        brand: 'Tom & Jerry',
+        domain: 'tomandjerry.com',
+        status: 'done',
+        createdAt: '2026-12-26T06:00:00.000Z',
+        named: 2,
+        answered: 4,
+      },
+    ],
+  });
+  show();
+
+  expect(await screen.findByText('Named in 2 of 4 answers')).toBeTruthy();
+  press('View the check for Tom & Jerry');
+
+  expect(
+    await screen.findByRole('heading', { name: 'Tom & Jerry' })
+  ).toBeTruthy();
+});
+
+it('shows each question and assistant as named, not named, no answer or failed', async () => {
+  nav.push('/seo?result=c1');
+  show();
+
+  const best = (await screen.findByRole('rowheader', { name: BEST })).closest(
+    'tr'
+  )!;
+  const cheap = screen.getByRole('rowheader', { name: CHEAP }).closest('tr')!;
+  const cells = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+  expect(cells(best)).toEqual([
+    'ChatGPTNamed',
+    'GeminiNot named',
+    'Google AI OverviewsNo answer',
+  ]);
+  expect(cells(cheap)).toEqual([
+    'ChatGPTNot named',
+    'GeminiFailed',
+    'Google AI OverviewsNamed',
+  ]);
+
+  expect(screen.getByRole('heading', { name: SCORE })).toBeTruthy();
+  expect(
+    screen.getByText(/Your website was a source in 2 answers\./)
+  ).toBeTruthy();
+  expect(screen.getByText('Tom & Jerry (you)')).toBeTruthy();
+  expect(screen.getByText('Buffer')).toBeTruthy();
+  expect(screen.getByText('in 1 answer')).toBeTruthy();
+});
+
+it('opens an answer as plain text and links only web sources', async () => {
+  nav.push('/seo?result=c1');
+  show();
+  const best = (await screen.findByRole('rowheader', { name: BEST })).closest(
+    'tr'
+  )!;
+  expect(screen.queryByText('Sources')).toBeNull();
+
+  fireEvent.click(within(best).getByRole('button', { name: 'ChatGPT: Named' }));
+
+  expect(screen.getByText(/is good\. See their guide/).textContent).toBe(
+    'Picks\nTom & Jerry is good. See their guide <img src=x onerror=alert(1)>'
+  );
+  expect(document.querySelector('img')).toBeNull();
+  const link = screen.getByRole('link', { name: 'The guide' });
+  expect(link.getAttribute('href')).toBe('https://tomandjerry.com/guide');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+  expect(screen.getByText('Bad one', { exact: false })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Bad one' })).toBeNull();
+
+  fireEvent.click(within(best).getByRole('button', { name: 'ChatGPT: Named' }));
+  expect(screen.queryByText('Sources')).toBeNull();
+});
+
+it('shows progress while running and asks again until it is done', async () => {
+  vi.useFakeTimers();
+  state.checks.c1 = running;
+  nav.push('/seo?result=c1');
+  show();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+
+  expect(screen.getByText('1 of 3 answers in')).toBeTruthy();
+  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe(
+    '1'
+  );
+  expect(screen.getAllByText('Waiting')).toHaveLength(2);
+  expect(screen.queryByRole('heading', { name: SCORE })).toBeNull();
+
+  state.checks.c1 = done;
+  await act(() => vi.advanceTimersByTimeAsync(10000));
+
+  expect(screen.getByRole('heading', { name: SCORE })).toBeTruthy();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+});
+
+it('says why a failed check failed', async () => {
+  state.checks.c1 = {
+    ...done,
+    status: 'failed',
+    error: 'No assistant could answer this time. Your credits were given back.',
+  };
+  nav.push('/seo?result=c1');
+  show();
+
+  expect(
+    await screen.findByText(
+      'No assistant could answer this time. Your credits were given back.'
+    )
+  ).toBeTruthy();
+});
+
+it('says when a check does not exist', async () => {
+  nav.push('/seo?result=gone');
+  show();
+
+  expect(await screen.findByText('We could not find this check.')).toBeTruthy();
+});
+
+it('offers to try again when the page cannot load', async () => {
+  api.request.mockImplementationOnce(() => reply({}, 500));
+  show();
+
+  expect(await screen.findByText('Could not load AI search.')).toBeTruthy();
+  press('Try again');
+
+  expect(
+    await screen.findByRole('button', { name: 'Start check' })
+  ).toBeTruthy();
+});
