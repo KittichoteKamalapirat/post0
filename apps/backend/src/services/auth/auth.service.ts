@@ -109,7 +109,7 @@ export class AuthService {
         await this._emailService.sendEmailSync(
           body.email,
           'Activate your account',
-          `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${obj.jwt}">here</a> to activate your account`
+          `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${this.activationToken(registeredUser)}">here</a> to activate your account`
         );
         return obj;
       }
@@ -228,7 +228,7 @@ export class AuthService {
   async getPost0GuestFromCookie(cookie?: string): Promise<string | undefined> {
     if (!cookie) return undefined;
     try {
-      const payload = AuthChecker.verifyJWT(cookie) as { id?: string; post0Native?: boolean } | null;
+      const payload = AuthChecker.verifySessionJWT<{ id?: string; post0Native?: boolean }>(cookie);
       if (!payload?.id || !payload.post0Native) return undefined;
       const user = await this._userService.getUserById(payload.id);
       return user?.post0Guest ? user.id : undefined;
@@ -400,10 +400,11 @@ export class AuthService {
       return false;
     }
 
-    const resetValues = AuthChecker.signJWT({
-      id: user.id,
-      expires: dayjs().add(20, 'minutes').format('YYYY-MM-DD HH:mm:ss'),
-    });
+    const resetValues = AuthChecker.signPurposeJWT(
+      'password-reset',
+      { id: user.id },
+      '20m'
+    );
 
     await this._emailService.sendEmailSync(
       user.email,
@@ -413,11 +414,11 @@ export class AuthService {
   }
 
   forgotReturn(body: ForgotReturnPasswordDto) {
-    const user = AuthChecker.verifyJWT(body.token) as {
-      id: string;
-      expires: string;
-    };
-    if (typeof user.id !== 'string' || dayjs(user.expires).isBefore(dayjs())) {
+    const user = AuthChecker.verifyPurposeJWT<{ id: string }>(
+      body.token,
+      'password-reset'
+    );
+    if (typeof user?.id !== 'string') {
       return false;
     }
 
@@ -425,22 +426,30 @@ export class AuthService {
   }
 
   async activate(code: string, tracking: string) {
-    const user = AuthChecker.verifyJWT(code) as {
-      id: string;
-      activated: boolean;
-      email: string;
-    };
-    if (user.id && !user.activated) {
+    // New links carry an activation token. Links sent before it carried the
+    // whole signed user, so those still activate until they are used.
+    const user =
+      AuthChecker.verifyPurposeJWT<{
+        id: string;
+        activated: boolean;
+        email: string;
+      }>(code, 'activate') ||
+      AuthChecker.verifySessionJWT<{
+        id: string;
+        activated: boolean;
+        email: string;
+      }>(code);
+    if (user && typeof user.id === 'string' && typeof user.email === 'string' && !user.activated) {
       user.email = normalizeEmail(user.email);
       const getUserAgain = await this._userService.getUserByEmail(user.email);
-      if (getUserAgain.activated) {
+      if (!getUserAgain || getUserAgain.id !== user.id || getUserAgain.activated) {
         return false;
       }
       await this._userService.activateUser(user.id);
-      user.activated = true;
+      getUserAgain.activated = true;
       this._track('register', user.email, tracking).catch((err) => {});
       await NewsletterService.register(user.email);
-      return this.jwt(user as any);
+      return this.jwt(getUserAgain);
     }
 
     return false;
@@ -457,12 +466,10 @@ export class AuthService {
       throw new Error('Account is already activated');
     }
 
-    const jwt = await this.jwt(user);
-
     await this._emailService.sendEmailSync(
       user.email,
       'Activate your account',
-      `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${jwt}">here</a> to activate your account`
+      `Click <a href="${process.env.FRONTEND_URL}/auth/activate/${this.activationToken(user)}">here</a> to activate your account`
     );
 
     return true;
@@ -534,6 +541,16 @@ export class AuthService {
     }
 
     return { token };
+  }
+
+  // The emailed activation link carries only what activate() reads, never a
+  // session, so a forwarded or leaked email can't be used to sign in.
+  private activationToken(user: Pick<User, 'id' | 'email'>) {
+    return AuthChecker.signPurposeJWT(
+      'activate',
+      { id: user.id, email: user.email, activated: false },
+      '7d'
+    );
   }
 
   private async jwt(user: User, post0Native = false) {
