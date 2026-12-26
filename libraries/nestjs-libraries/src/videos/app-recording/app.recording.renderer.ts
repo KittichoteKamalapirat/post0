@@ -41,6 +41,16 @@ const STYLES: Record<CaptionStyle, { fill: string; box?: string }> = {
   shadow: { fill: '#ffffff' },
 };
 
+// Instagram refuses a carousel that is taller than 4:5, TikTok shows any shape
+const SLIDE_HEIGHT = 1350;
+const SLIDE_EDGE = 90;
+const NUMBER = 104;
+// a picture starts here, and a tall one runs off the bottom of the slide
+const PICTURE = { top: 590, width: 900, minWidth: 480, height: 690 };
+// more than a phone or a camera makes
+const MAX_PIXELS = 60_000_000;
+const PICTURE_TYPES = ['jpeg', 'png', 'webp'];
+
 // 4K fits, anything larger needs more memory than the worker has
 const MAX_SIDE = 4096;
 
@@ -65,6 +75,13 @@ const escape = (text: string) =>
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+
+export type RenderJob = {
+  directory: string;
+  lines: string[];
+  format: VideoFormat;
+  captionStyle: CaptionStyle;
+};
 
 type Box = { left: number; top: number; width: number; height: number };
 
@@ -240,9 +257,9 @@ export class AppRecordingRenderer {
     return { body, bottom: top + lines.length * row };
   }
 
-  private svg(body: string) {
+  private svg(body: string, canvas = HEIGHT) {
     return Buffer.from(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}"><defs><filter id="shadow" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="7" flood-color="#000" flood-opacity=".75"/></filter></defs>${body}</svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${canvas}"><defs><filter id="shadow" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="7" flood-color="#000" flood-opacity=".75"/></filter></defs>${body}</svg>`
     );
   }
 
@@ -282,19 +299,140 @@ export class AppRecordingRenderer {
       .toBuffer();
   }
 
+  private async picture(file: string) {
+    const { data, info } = await sharp(file, { limitInputPixels: MAX_PIXELS })
+      .metadata()
+      .then(({ format }) => {
+        if (!PICTURE_TYPES.includes(format!)) {
+          throw new Error(`Not a picture: ${format}`);
+        }
+        return (
+          sharp(file, { limitInputPixels: MAX_PIXELS })
+            // a phone stores which way is up next to the picture
+            .rotate()
+            .resize(1600, 3200, { fit: 'inside', withoutEnlargement: true })
+            .png({ compressionLevel: 1 })
+            .toBuffer({ resolveWithObject: true })
+        );
+      })
+      .catch((err) => {
+        console.error('Could not read a picture:', err);
+        throw new UnreadableRecording(
+          'We could not read one of your pictures. Try another one.'
+        );
+      });
+    const ratio = info.width / info.height;
+    const width = Math.round(
+      Math.min(
+        PICTURE.width,
+        Math.max(PICTURE.minWidth, PICTURE.height * ratio)
+      )
+    );
+    const height = Math.round(width / ratio);
+    const box = {
+      width,
+      height,
+      left: Math.round((WIDTH - width) / 2),
+      top: Math.round(
+        PICTURE.top + Math.max(0, PICTURE.height - height) * 0.35
+      ),
+    };
+    return {
+      box,
+      // nothing under the edge of the slide is needed
+      image: await sharp(await this.screen(data, box, 40))
+        .extract({
+          left: 0,
+          top: 0,
+          width,
+          height: Math.min(height, SLIDE_HEIGHT - box.top),
+        })
+        .png({ compressionLevel: 1 })
+        .toBuffer(),
+    };
+  }
+
+  // One picture for each line: the title, then the numbered tips
+  async renderSlides({
+    directory,
+    pictures,
+    lines,
+    format,
+    captionStyle,
+  }: RenderJob & { pictures: (string | undefined)[] }) {
+    const files: string[] = [];
+    for (const [index, line] of lines.entries()) {
+      const added = pictures[index]
+        ? await this.picture(pictures[index]!)
+        : undefined;
+      const start = SLIDE_EDGE + (index ? NUMBER + 26 : 0);
+      const { body, bottom } = await this.words(
+        line,
+        STYLES[captionStyle],
+        {
+          top: start,
+          height: (added ? PICTURE.top - 40 : 1130) - start,
+          width: TEXT_WIDTH,
+        },
+        added ? [92, 82, 72, 62, 54, 46] : [132, 116, 100, 86, 74, 62]
+      );
+      const number = index
+        ? `<circle cx="${WIDTH / 2}" cy="${SLIDE_EDGE + NUMBER / 2}" r="${
+            NUMBER / 2
+          }" fill="${INK}"/><text x="${WIDTH / 2}" y="${
+            SLIDE_EDGE + NUMBER / 2 + 22
+          }" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="62" fill="#fff">${index}</text>`
+        : '';
+      // words alone sit in the middle of the slide
+      const down = added ? 0 : (SLIDE_HEIGHT - SLIDE_EDGE - bottom) / 2;
+      const outline = added
+        ? `<rect x="${added.box.left - 4}" y="${added.box.top - 4}" width="${
+            added.box.width + 8
+          }" height="${
+            added.box.height + 8
+          }" rx="44" fill="none" stroke="${INK}" stroke-width="8"/>`
+        : '';
+      // says that there is more to the right
+      const next =
+        index < lines.length - 1
+          ? `<g transform="translate(${WIDTH - 118} ${
+              SLIDE_HEIGHT - 118
+            })" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><circle r="52" fill="${INK}" stroke="none"/><path d="M-22 0H22M4 -18L22 0L4 18"/></g>`
+          : '';
+      const file = join(directory, `slide${index}.jpg`);
+      await sharp(
+        this.svg(
+          `<rect width="${WIDTH}" height="${SLIDE_HEIGHT}" fill="${FORMAT_LOOKS[format].background}"/><g transform="translate(0 ${down})">${number}${body}</g>`,
+          SLIDE_HEIGHT
+        )
+      )
+        .composite([
+          ...(added
+            ? [
+                {
+                  input: added.image,
+                  left: added.box.left,
+                  top: added.box.top,
+                },
+              ]
+            : []),
+          { input: this.svg(outline + next, SLIDE_HEIGHT) },
+        ])
+        .flatten()
+        .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+        .toFile(file);
+      files.push(file);
+    }
+    return files;
+  }
+
   async render({
     directory,
     recording,
     lines,
     format,
     captionStyle,
-  }: {
-    directory: string;
-    recording: string;
-    lines: string[];
-    format: VideoFormat;
-    captionStyle: CaptionStyle;
-  }) {
+  }: RenderJob & { recording: string }) {
     const file = (name: string) => join(directory, name);
     const style = STYLES[captionStyle];
     const look = FORMAT_LOOKS[format];
@@ -403,7 +541,7 @@ export class AppRecordingRenderer {
     const overlay = (position: string) => `overlay=${position}:format=gbrp`;
     // eases out over 0.9 seconds after a short wait
     const away = HEIGHT - (look.before ? HALF - BADGE / 2 : rest);
-    const slide = `x=0:y='${away}*pow(1-min(max(t-${look.arrives},0)/0.9,1),3)'`;
+    const slide = `x=0:y='${away}*pow(1-min(max(t-${look.arrives || 0},0)/0.9,1),3)'`;
     const scene = (index: number, input: number) =>
       [
         `[${input}:v]setpts=PTS/${speed},fps=${FPS}:start_time=0,scale=${box.width}:${box.height},setsar=1,tpad=stop_mode=clone:stop_duration=${seconds}[r${index}]`,

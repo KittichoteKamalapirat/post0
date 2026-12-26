@@ -25,7 +25,7 @@ import {
 
 // The preview is the video drawn by the browser: the same places and sizes as
 // app.recording.renderer.ts, in pixels of its 1080x1920 frame
-const px = (value: number) => `${(value / 1080) * 100}cqw`;
+export const px = (value: number) => `${(value / 1080) * 100}cqw`;
 const HEIGHT = 1920;
 const TEXT_TOP = 190;
 const TEXT_WIDTH = 860;
@@ -37,13 +37,17 @@ const SIZES = {
   opening: { height: 560, sizes: [104, 92, 80, 70, 60, 50] },
   scene: { height: 300, sizes: [84, 76, 68, 60, 52, 44] },
   ending: { height: 700, sizes: [112, 100, 88, 76, 64, 52] },
+  // create.slides.tsx
+  slide: { height: 910, sizes: [132, 116, 100, 86, 74, 62] },
+  titlePicture: { height: 460, sizes: [92, 82, 72, 62, 54, 46] },
+  numberedPicture: { height: 330, sizes: [92, 82, 72, 62, 54, 46] },
 };
 
 const useIsoLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 // The words in the largest size that fits their place
-const Words: FC<{
+export const Words: FC<{
   text: string;
   look: string;
   kind: keyof typeof SIZES;
@@ -215,7 +219,7 @@ export const CreatePreview: FC<{
   const words = CAPTION_LOOK[draft.captionStyle].text;
   const away =
     scene === 0
-      ? Math.pow(1 - Math.min(Math.max(time - look.arrives, 0) / 0.9, 1), 3)
+      ? Math.pow(1 - Math.min(Math.max(time - (look.arrives || 0), 0) / 0.9, 1), 3)
       : 0;
   // how far below its place the app starts
   const arriving = HEIGHT - (comparing ? HALF - BADGE / 2 : phone.top);

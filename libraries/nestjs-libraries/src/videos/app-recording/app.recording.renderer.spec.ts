@@ -76,6 +76,13 @@ withFfmpeg('AppRecordingRenderer', () => {
     ]),
   ];
 
+  const off = (seen: number[], color: string) =>
+    Math.max(
+      ...seen.map((value, i) =>
+        Math.abs(value - parseInt(color.slice(1 + i * 2, 3 + i * 2), 16))
+      )
+    );
+
   it('opens a comparison on the old way with the app under it', async () => {
     const recording = join(directory, 'recording');
     execFileSync('ffmpeg', [
@@ -88,12 +95,6 @@ withFfmpeg('AppRecordingRenderer', () => {
       format: 'compare',
     });
 
-    const off = (seen: number[], color: string) =>
-      Math.max(
-        ...seen.map((value, i) =>
-          Math.abs(value - parseInt(color.slice(1 + i * 2, 3 + i * 2), 16))
-        )
-      );
     const { before, background } = FORMAT_LOOKS.compare;
     expect(off(colour(thumbnail, 20, 880), before!)).toBeLessThan(12);
     expect(off(colour(thumbnail, 20, 1000), background)).toBeLessThan(12);
@@ -105,6 +106,53 @@ withFfmpeg('AppRecordingRenderer', () => {
     expect(off(colour(thumbnail, 500, 235), '#d1333d')).toBeLessThan(30);
     expect(off(colour(thumbnail, 495, 940), '#1f8a5b')).toBeLessThan(30);
   }, 90000);
+
+  it('makes a picture of each line that Instagram takes in a carousel', async () => {
+    const picture = join(directory, 'picture');
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=360x780'],
+      ...['-frames:v', '1', '-f', 'image2', '-c:v', 'png', picture],
+    ]);
+
+    const slides = await new AppRecordingRenderer().renderSlides({
+      ...job(''),
+      format: 'tips',
+      pictures: ['', picture],
+    });
+
+    expect(slides).toHaveLength(4);
+    for (const slide of slides) {
+      expect(probe(slide).video).toMatchObject({
+        codec_name: 'mjpeg',
+        width: 1080,
+        height: 1350,
+      });
+    }
+    const { background } = FORMAT_LOOKS.tips;
+    // the picture runs off the bottom, the slide without one stays empty there
+    expect(off(colour(slides[1], 530, 1300), '#ff0000')).toBeLessThan(30);
+    expect(off(colour(slides[2], 530, 1300), background)).toBeLessThan(12);
+    // only the last slide has no arrow
+    expect(off(colour(slides[2], 925, 1222), '#242b2e')).toBeLessThan(30);
+    expect(off(colour(slides[3], 925, 1222), background)).toBeLessThan(12);
+  });
+
+  it('refuses a picture that is something else with another name', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const picture = join(directory, 'picture');
+    writeFileSync(
+      picture,
+      '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'
+    );
+
+    await expect(
+      new AppRecordingRenderer().renderSlides({
+        ...job(''),
+        format: 'tips',
+        pictures: [picture],
+      })
+    ).rejects.toBeInstanceOf(UnreadableRecording);
+  });
 
   it('refuses a recording larger than 4K before reading it', async () => {
     const recording = join(directory, 'recording');

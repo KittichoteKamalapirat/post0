@@ -9,7 +9,7 @@ import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.mod
 import { COVER_SECONDS } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 import type { VideoProject } from '@post0/frontend/components/create/create.types';
 
-// Opens the composer on the next free slot with the video and its caption
+// Opens the composer on the next free slot with the video or the slides and the caption
 export const useScheduleVideo = () => {
   const fetch = useFetch();
   const modals = useModals();
@@ -36,14 +36,16 @@ export const useScheduleVideo = () => {
             onlyValues={[
               {
                 content: project.caption,
-                image: [
-                  {
-                    id: project.mediaId!,
-                    path: project.path!,
-                    thumbnail: project.thumbnail!,
-                    thumbnailTimestamp: COVER_SECONDS * 1000,
-                  },
-                ],
+                image: project.slides.length
+                  ? project.slides.map(({ id, path }) => ({ id, path }))
+                  : [
+                      {
+                        id: project.mediaId!,
+                        path: project.path!,
+                        thumbnail: project.thumbnail!,
+                        thumbnailTimestamp: COVER_SECONDS * 1000,
+                      },
+                    ],
               },
             ]}
             date={fromUtc(date)}

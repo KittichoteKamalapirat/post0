@@ -34,21 +34,34 @@ const VideoScriptPrompt = z.object({
   openings: z
     .array(z.string())
     .describe('Three different opening lines, best first'),
-  first: z.string().describe('Shown over the first half of the recording'),
-  second: z.string().describe('Shown over the second half of the recording'),
-  ending: z.string().describe('The last line, one small thing to do next'),
+  first: z.string().describe('The second line on screen'),
+  second: z.string().describe('The third line on screen'),
+  ending: z.string().describe('The fourth and last line on screen'),
   caption: z
     .string()
     .describe('Social media post to publish the video with, no hashtags'),
 });
 
+const APP_VIDEO = `You write the words on screen for a 15 second vertical video that shows an app to people who have never heard of it.
+The video has four parts: an opening line, two lines over a screen recording of the app, and an ending line.`;
+const APP_VIDEO_ENDING =
+  'The ending line gives one small next step and can name the app.';
+
 // What the lines of each format say, the rules they share are in the prompt
 const VIDEO_SCRIPTS: Record<VideoFormat, string> = {
-  hook: `The opening line names a problem or a moment the viewer knows from their own life, the way a person would say it to a friend. It never starts with the name of the app. The three opening lines must be three different angles.
-The two lines over the recording say what the viewer is looking at, in order: first what you do, then what you get.`,
-  compare: `The video compares life before the app with life with it.
+  hook: `${APP_VIDEO}
+The opening line names a problem or a moment the viewer knows from their own life, the way a person would say it to a friend. It never starts with the name of the app. The three opening lines must be three different angles.
+The two lines over the recording say what the viewer is looking at, in order: first what you do, then what you get.
+${APP_VIDEO_ENDING}`,
+  compare: `${APP_VIDEO}
+The video compares life before the app with life with it.
 The opening line starts with the word for "Before" and a colon, then names the slow or annoying way people do this without the app, as something you can picture. It never names the app. The three opening lines must be three different annoyances.
-The first line over the recording starts with the word for "Now" and a colon, then says what you do instead. The second one says what you get.`,
+The first line over the recording starts with the word for "Now" and a colon, then says what you do instead. The second one says what you get.
+${APP_VIDEO_ENDING}`,
+  tips: `You write four picture slides that people swipe through on their phone and save for later: a title and three tips.
+The title, which is the opening line, promises three tips about one problem of the people the app is for, for example "3 ways to" and what they want. The three titles must be three different ways to say it, and all three tips must fit each of them.
+Each tip of them is one thing the reader can do today, starts with a verb, and is useful even without the app. Never write advice that is only an advert.
+Only the third tip, the last line, may name the app, as one way to do it.`,
 };
 
 const HookTestPrompt = z.object({
@@ -165,10 +178,7 @@ Clips must not overlap. Write the title and the post in this language, whatever 
           messages: [
             {
               role: 'system',
-              content: `You write the words on screen for a 15 second vertical video that shows an app to people who have never heard of it.
-The video has four parts: an opening line, two lines over a screen recording of the app, and an ending line.
-${VIDEO_SCRIPTS[format]}
-The ending line gives one small next step and can name the app.
+              content: `${VIDEO_SCRIPTS[format]}
 Every line is at most 45 characters, plain words, no hashtags, no emojis, no quotes and no full stop at the end.
 Only use facts from the idea. Never invent numbers, prices, results, reviews or features.
 The caption is one or two plain sentences and says what the app does.

@@ -18,11 +18,13 @@ import { generationError } from '@post0/nestjs-libraries/openai/generation.error
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import {
   AppRecordingRenderer,
+  RenderJob,
   UnreadableRecording,
 } from '@post0/nestjs-libraries/videos/app-recording/app.recording.renderer';
 import {
   CaptionStyle,
   COVER_SECONDS,
+  FORMAT_LOOKS,
   MakeVideoDto,
   VIDEO_LINE_LENGTH,
   VideoFormat,
@@ -46,10 +48,14 @@ const MAX_SCRIPTS_PER_DAY = 50;
 // is closed and refunded
 const STALE_MINUTES = 40;
 const VIDEO_EXTENSIONS = ['.mp4', '.mov'];
+const PICTURE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 const SOMETHING_WENT_WRONG =
   'Something went wrong while making this video. Your credits were given back.';
 
-type Script = Pick<MakeVideoDto, 'lines' | 'openings' | 'caption'>;
+type Script = Pick<
+  MakeVideoDto,
+  'lines' | 'openings' | 'caption' | 'pictures'
+>;
 
 @Injectable()
 export class VideoProjectService {
@@ -94,23 +100,48 @@ export class VideoProjectService {
       ...project
     }: NonNullable<Awaited<ReturnType<VideoProjectRepository['getProject']>>>
   ) {
-    const [recording, video] = await Promise.all([
-      this._mediaService.getOwnMedia(org, recordingId),
-      project.mediaId && this._mediaService.getOwnMedia(org, project.mediaId),
+    const { pictures, ...words } = JSON.parse(script) as Script;
+    const own = async (id?: string | null) => {
+      const media = id && (await this._mediaService.getOwnMedia(org, id));
+      return media
+        ? {
+            id: media.id,
+            path: media.path,
+            name: media.originalName || media.name,
+          }
+        : null;
+    };
+    const [recording, video, ownPictures, slides] = await Promise.all([
+      own(recordingId),
+      own(project.mediaId),
+      Promise.all((pictures || []).map(own)),
+      Promise.all(project.slides.map(own)),
     ]);
+    const whole = video && slides.every((slide) => slide);
     return {
       ...project,
-      // a video deleted from the media library can't be posted any more
-      ...(video ? {} : { mediaId: null, path: null, thumbnail: null }),
-      ...(JSON.parse(script) as Script),
-      recording: recording
-        ? {
-            id: recording.id,
-            path: recording.path,
-            name: recording.originalName || recording.name,
-          }
-        : null,
+      ...words,
+      // what was deleted from the media library can't be posted any more
+      ...(whole ? {} : { mediaId: null, path: null, thumbnail: null }),
+      slides: whole ? slides : [],
+      recording,
+      pictures: ownPictures,
     };
+  }
+
+  private async getReadyMedia(
+    org: string,
+    id: string | undefined,
+    extensions: string[],
+    missing: string
+  ) {
+    const media = id && (await this._mediaService.getOwnMedia(org, id));
+    if (!media || !extensions.includes(extname(media.path).toLowerCase())) {
+      throw new HttpException(missing, 400);
+    }
+    if (media.status === 'processing') {
+      throw new HttpException('Your file is still being prepared', 409);
+    }
   }
 
   private isStale(project: { createdAt: Date }) {
@@ -196,18 +227,26 @@ export class VideoProjectService {
 
   async makeVideo(org: string, body: MakeVideoDto) {
     this.assertEnabled();
-    const recording = await this._mediaService.getOwnMedia(
-      org,
-      body.recordingId
-    );
-    if (
-      !recording ||
-      !VIDEO_EXTENSIONS.includes(extname(recording.path).toLowerCase())
-    ) {
-      throw new HttpException('Add a recording of your app first', 400);
-    }
-    if (recording.status === 'processing') {
-      throw new HttpException('Your recording is still being prepared', 409);
+    if (FORMAT_LOOKS[body.format].slides) {
+      await Promise.all(
+        (body.pictures || [])
+          .filter((id) => id)
+          .map((id) =>
+            this.getReadyMedia(
+              org,
+              id,
+              PICTURE_EXTENSIONS,
+              'Use a JPG, PNG or WebP picture'
+            )
+          )
+      );
+    } else {
+      await this.getReadyMedia(
+        org,
+        body.recordingId,
+        VIDEO_EXTENSIONS,
+        'Add a recording of your app first'
+      );
     }
 
     const client = this._temporalService.client.getRawClient();
@@ -229,7 +268,7 @@ export class VideoProjectService {
 
   private async startVideo(
     org: string,
-    { openings, lines, caption, ...body }: MakeVideoDto,
+    { openings, lines, caption, pictures, ...body }: MakeVideoDto,
     client: NonNullable<ReturnType<TemporalService['client']['getRawClient']>>
   ) {
     if (await this.closeStale(org)) {
@@ -247,8 +286,24 @@ export class VideoProjectService {
       format: body.format,
       idea: body.idea,
       captionStyle: body.captionStyle,
-      recordingId: body.recordingId,
-      script: JSON.stringify({ openings, lines, caption } satisfies Script),
+      ...(FORMAT_LOOKS[body.format].slides
+        ? {
+            recordingId: '',
+            script: JSON.stringify({
+              openings,
+              lines,
+              caption,
+              pictures,
+            } satisfies Script),
+          }
+        : {
+            recordingId: body.recordingId!,
+            script: JSON.stringify({
+              openings,
+              lines,
+              caption,
+            } satisfies Script),
+          }),
     });
 
     try {
@@ -307,16 +362,100 @@ export class VideoProjectService {
   private async finishVideo(
     org: string,
     id: string,
-    title: string,
-    { mediaId, thumbnail }: { mediaId: string; thumbnail: string }
+    lines: string[],
+    made: { mediaId: string; thumbnail: string; slides: string[] }
   ) {
-    await this._mediaService.saveMediaInformation(org, {
-      id: mediaId,
-      alt: title,
-      thumbnail,
-      thumbnailTimestamp: COVER_SECONDS * 1000,
-    });
+    if (made.slides.length) {
+      await Promise.all(
+        made.slides.map((slide, index) =>
+          this._mediaService.saveMediaInformation(org, {
+            id: slide,
+            alt: lines[index],
+            thumbnail: null!,
+            thumbnailTimestamp: null!,
+          })
+        )
+      );
+    } else {
+      await this._mediaService.saveMediaInformation(org, {
+        id: made.mediaId,
+        alt: lines[0],
+        thumbnail: made.thumbnail,
+        thumbnailTimestamp: COVER_SECONDS * 1000,
+      });
+    }
     await this._videoProjectRepository.completeProject(id);
+  }
+
+  // Copies a file of the customer to where it is worked on
+  private async fetchOwn(org: string, id: string, what: string, file: string) {
+    const media = await this._mediaService.getOwnMedia(org, id);
+    if (!media) {
+      throw ApplicationFailure.nonRetryable(
+        `The ${what} was deleted. Your credits were given back.`,
+        'recording'
+      );
+    }
+    await this.download(media.path, file);
+    return file;
+  }
+
+  private upload(org: string, file: string, type: string, extension: string) {
+    return this.storage.uploadStream(
+      createReadStream(file),
+      type,
+      extension,
+      org
+    );
+  }
+
+  private async makeAndUploadVideo(
+    org: string,
+    directory: string,
+    recordingId: string,
+    job: Omit<RenderJob, 'directory'>
+  ) {
+    const { video, thumbnail } = await this._renderer.render({
+      ...job,
+      directory,
+      recording: await this.fetchOwn(
+        org,
+        recordingId,
+        'app recording',
+        join(directory, 'recording')
+      ),
+    });
+    const cover = await this.upload(org, thumbnail, 'image/jpeg', 'jpg');
+    const uploaded = await this.upload(org, video, 'video/mp4', 'mp4');
+    return { thumbnail: cover.path, files: [uploaded] };
+  }
+
+  private async makeAndUploadSlides(
+    org: string,
+    directory: string,
+    pictures: string[],
+    job: Omit<RenderJob, 'directory'>
+  ) {
+    const slides = await this._renderer.renderSlides({
+      ...job,
+      directory,
+      pictures: await Promise.all(
+        job.lines.map(
+          (_line, index) =>
+            pictures[index] &&
+            this.fetchOwn(
+              org,
+              pictures[index],
+              'picture',
+              join(directory, `picture${index}`)
+            )
+        )
+      ),
+    });
+    const files = await Promise.all(
+      slides.map((slide) => this.upload(org, slide, 'image/jpeg', 'jpg'))
+    );
+    return { thumbnail: files[0].path, files };
   }
 
   async renderVideo(id: string) {
@@ -326,67 +465,56 @@ export class VideoProjectService {
     }
 
     const org = project.organizationId;
-    const { lines } = JSON.parse(project.script) as Script;
+    const { lines, pictures } = JSON.parse(project.script) as Script;
     if (project.mediaId) {
       // an earlier attempt already made and saved the video
-      return this.finishVideo(org, id, lines[0], {
+      return this.finishVideo(org, id, lines, {
         mediaId: project.mediaId,
         thumbnail: project.thumbnail!,
+        slides: project.slides,
       });
-    }
-
-    const recording = await this._mediaService.getOwnMedia(
-      org,
-      project.recordingId
-    );
-    if (!recording) {
-      throw ApplicationFailure.nonRetryable(
-        'The app recording was deleted. Your credits were given back.',
-        'recording'
-      );
     }
 
     const directory = await mkdtemp(join(tmpdir(), 'post0-video-'));
     try {
-      const source = join(directory, 'recording');
-      await this.download(recording.path, source);
-      const { video, thumbnail } = await this._renderer.render({
-        directory,
-        recording: source,
+      const job = {
         lines,
         format: project.format as VideoFormat,
         captionStyle: project.captionStyle as CaptionStyle,
-      });
+      };
+      const { slides } = FORMAT_LOOKS[job.format];
+      const { thumbnail, files } = slides
+        ? await this.makeAndUploadSlides(org, directory, pictures || [], job)
+        : await this.makeAndUploadVideo(
+            org,
+            directory,
+            project.recordingId,
+            job
+          );
 
-      const cover = await this.storage.uploadStream(
-        createReadStream(thumbnail),
-        'image/jpeg',
-        'jpg',
-        org
-      );
-      const uploaded = await this.storage.uploadStream(
-        createReadStream(video),
-        'video/mp4',
-        'mp4',
-        org
-      );
-      const media = await this._mediaService.saveFile(
-        org,
-        uploaded.filename,
-        uploaded.path,
-        `${lines[0].slice(0, 80)}.mp4`
-      );
+      const media: { id: string }[] = [];
+      for (const [index, file] of files.entries()) {
+        media.push(
+          await this._mediaService.saveFile(
+            org,
+            file.filename,
+            file.path,
+            `${lines[index].slice(0, 80)}${extname(file.path)}`
+          )
+        );
+      }
       const made = {
-        mediaId: media.id,
-        path: uploaded.path,
-        thumbnail: cover.path,
+        mediaId: media[0].id,
+        path: files[0].path,
+        thumbnail,
+        slides: slides ? media.map((p) => p.id) : [],
       };
       if (!(await this._videoProjectRepository.setVideo(id, made))) {
         // it was closed and refunded while this attempt was still running
-        await this._mediaService.deleteMedia(org, media.id);
+        await this.deleteMade(org, made);
         return;
       }
-      await this.finishVideo(org, id, lines[0], made);
+      await this.finishVideo(org, id, lines, made);
     } catch (err) {
       // the same file fails the same way every time
       if (err instanceof UnreadableRecording) {
@@ -395,6 +523,19 @@ export class VideoProjectService {
       throw err;
     } finally {
       await rm(directory, { recursive: true, force: true });
+    }
+  }
+
+  private async deleteMade(
+    org: string,
+    { mediaId, slides }: { mediaId: string; slides: string[] }
+  ) {
+    for (const id of slides.length ? slides : [mediaId]) {
+      await this._mediaService
+        .deleteMedia(org, id)
+        .catch((err) =>
+          console.error('Could not delete an unfinished video:', err)
+        );
     }
   }
 
@@ -413,11 +554,10 @@ export class VideoProjectService {
     );
     if (failed && project.mediaId) {
       // saved but never finished, and the credits just went back
-      await this._mediaService
-        .deleteMedia(project.organizationId, project.mediaId)
-        .catch((err) =>
-          console.error('Could not delete an unfinished video:', err)
-        );
+      await this.deleteMade(project.organizationId, {
+        mediaId: project.mediaId,
+        slides: project.slides,
+      });
     }
   }
 }

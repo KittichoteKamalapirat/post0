@@ -382,7 +382,8 @@ model VideoProject {
   organizationId String
   format         String
   idea           String
-  // the lines on screen in order, the opening lines offered and the post caption
+  // the lines on screen in order, the opening lines offered, the post caption
+  // and the media id of the picture on each slide
   script         String
   captionStyle   String
   recordingId    String
@@ -391,6 +392,8 @@ model VideoProject {
   mediaId        String?
   path           String?
   thumbnail      String?
+  // the media ids of a format that makes slides, mediaId is the first one
+  slides         String[]     @default([])
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id])

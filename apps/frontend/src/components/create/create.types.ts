@@ -6,8 +6,9 @@ import type {
 export type Recording = { id: string; path: string; name: string };
 
 // What the person edits. Nothing of it is saved until a video is made
-export type Draft = Omit<MakeVideoDto, 'recordingId'> & {
+export type Draft = Omit<MakeVideoDto, 'recordingId' | 'pictures'> & {
   recording: Recording | null;
+  pictures?: (Recording | null)[];
 };
 
 export type Script = Pick<Draft, 'openings' | 'lines' | 'caption'>;
@@ -19,6 +20,7 @@ export type VideoProject = Draft & {
   mediaId: string | null;
   path: string | null;
   thumbnail: string | null;
+  slides: Recording[];
   createdAt: string;
 };
 
@@ -45,4 +47,8 @@ export const CAPTION_LOOK: Record<
 export const sameVideo = (draft: Draft, project: VideoProject) =>
   draft.captionStyle === project.captionStyle &&
   draft.recording?.id === project.recording?.id &&
-  draft.lines.every((line, index) => line === project.lines[index]);
+  draft.lines.every(
+    (line, index) =>
+      line === project.lines[index] &&
+      draft.pictures?.[index]?.id === project.pictures?.[index]?.id
+  );

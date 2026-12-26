@@ -16,6 +16,7 @@ const project = {
   mediaId: true,
   path: true,
   thumbnail: true,
+  slides: true,
   createdAt: true,
 };
 
@@ -94,7 +95,12 @@ export class VideoProjectRepository {
   // false when the project ended before its video was there
   async setVideo(
     id: string,
-    data: { mediaId: string; path: string; thumbnail: string }
+    data: {
+      mediaId: string;
+      path: string;
+      thumbnail: string;
+      slides: string[];
+    }
   ) {
     const { count } = await this._videoProject.model.videoProject.updateMany({
       where: {
