@@ -9,8 +9,9 @@ import type { VideoProject } from '@post0/frontend/components/create/create.type
 export const useScheduleVideo = () => {
   const compose = useOpenComposer();
 
+  // async, so that a project it cannot read rejects instead of throwing
   return useCallback(
-    (project: VideoProject) =>
+    async (project: VideoProject) =>
       compose([
         {
           content: project.caption,
