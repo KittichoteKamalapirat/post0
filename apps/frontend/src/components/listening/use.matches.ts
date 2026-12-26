@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWRInfinite from 'swr/infinite';
 import { uniqBy } from 'lodash';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
@@ -13,6 +13,7 @@ import {
 } from '@post0/frontend/components/listening/listening.types';
 
 type Pages = MatchPage[] | undefined;
+type Change = { id: string; patch: MatchPatch };
 
 const matchesPath = (listenerId: string | null, page: number) => {
   const query = new URLSearchParams({ page: String(page) });
@@ -22,7 +23,7 @@ const matchesPath = (listenerId: string | null, page: number) => {
   return `/listeners/matches?${query}`;
 };
 
-const changeIn = (pages: Pages, id: string, patch: MatchPatch): Pages =>
+const changeIn = (pages: Pages, { id, patch }: Change): Pages =>
   pages?.map((page) => ({
     ...page,
     results: patch.dismissed
@@ -76,38 +77,41 @@ export const useMatches = (
     }
   }, [hasMore, loadingMore, size, setSize]);
 
-  // The change shows at once and is undone if the server refuses it
+  // The changes not answered yet, drawn over the loaded pages. An answer only
+  // writes its own change into them, so two made close together cannot undo
+  // each other. SWR's optimisticData would hand the second one the pages
+  // without the first.
+  const [waiting, setWaiting] = useState<Change[]>([]);
+  const unanswered = useRef(0);
   const update = useCallback(
     async (id: string, patch: MatchPatch) => {
-      try {
-        await mutate(
-          async (pages) => {
-            const outcome = await outcomeOf<ListenerMatch>(
-              fetch(`/listeners/matches/${id}`, {
-                method: 'PUT',
-                body: JSON.stringify(patch),
-              })
-            );
-            if (outcome.kind === 'refused') {
-              throw new Error(String(outcome.status));
-            }
-            return changeIn(pages, id, patch);
-          },
-          {
-            optimisticData: (_, pages) => changeIn(pages, id, patch),
-            rollbackOnError: true,
-          }
-        );
-        return true;
-      } catch {
-        return false;
+      const change = { id, patch };
+      unanswered.current += 1;
+      setWaiting((changes) => [...changes, change]);
+      const outcome = await outcomeOf<ListenerMatch>(
+        fetch(`/listeners/matches/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(patch),
+        })
+      );
+      const saved = outcome.kind === 'done';
+      if (saved) {
+        void mutate((pages) => changeIn(pages, change), { revalidate: false });
       }
+      setWaiting((changes) => changes.filter((other) => other !== change));
+      unanswered.current -= 1;
+      // asked again once all are answered, as a dismiss moves the later pages
+      if (!unanswered.current) {
+        void mutate();
+      }
+      return saved;
     },
     [mutate]
   );
+  const shown = waiting.reduce(changeIn, data);
 
   return {
-    items: uniqBy(data?.flatMap((page) => page.results) ?? [], 'id'),
+    items: uniqBy(shown?.flatMap((page) => page.results) ?? [], 'id'),
     isLoading,
     failed: !!error,
     hasMore,

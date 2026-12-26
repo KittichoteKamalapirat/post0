@@ -108,6 +108,9 @@ let dismissed: Set<string>;
 let refuse: Record<string, { status: number; message: unknown }>;
 // requests that are never answered, as the shared fetch leaves some
 let unanswered: Set<string>;
+// requests answered only when the test calls answer[...]
+let holdBack: Set<string>;
+let answer: Record<string, () => void>;
 
 const reply = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: async () => body });
@@ -117,6 +120,11 @@ const serve = (path: string, init: RequestInit = {}) => {
   const body = init.body ? JSON.parse(init.body as string) : undefined;
   if (unanswered.has(`${method} ${path}`)) {
     return new Promise(() => {});
+  }
+  if (holdBack.delete(`${method} ${path}`)) {
+    return new Promise((resolve) => {
+      answer[`${method} ${path}`] = () => resolve(serve(path, init));
+    });
   }
   const refusal = refuse[`${method} ${path}`];
   if (refusal) {
@@ -188,6 +196,8 @@ beforeEach(() => {
   dismissed = new Set();
   refuse = {};
   unanswered = new Set();
+  holdBack = new Set();
+  answer = {};
   Object.assign(app, {
     ai: true,
     workspacePlan: undefined,
@@ -742,4 +752,82 @@ it('leaves it to the server when the plan could not be read', async () => {
       'warning'
     )
   );
+});
+
+const onIdea = (idea: string, name: string) =>
+  fireEvent.click(card(idea).getByRole('button', { name }));
+const answerChange = (id: string) =>
+  act(async () => answer[`PUT /listeners/matches/${id}`]());
+
+// Says whether the text was on screen at any time since this was called
+const watchFor = (text: string) => {
+  let seen = false;
+  const observer = new MutationObserver(() => {
+    seen ||= !!screen.queryByText(text);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    observer.disconnect();
+    return seen;
+  };
+};
+
+it.each([
+  ['in the order they were sent', ['m1', 'm2']],
+  ['the second one first', ['m2', 'm1']],
+])('keeps both of two quick dismisses, answered %s', async (_name, order) => {
+  matches = [match(1), match(2), match(3)];
+  holdBack.add('PUT /listeners/matches/m1');
+  holdBack.add('PUT /listeners/matches/m2');
+  open();
+  await screen.findByText('Idea 2');
+
+  onIdea('Idea 1', 'Dismiss');
+  onIdea('Idea 2', 'Dismiss');
+  await waitFor(() => expect(screen.queryByText('Idea 2')).toBeNull());
+  expect(screen.queryByText('Idea 1')).toBeNull();
+
+  const firstCameBack = watchFor('Idea 1');
+  const secondCameBack = watchFor('Idea 2');
+  await answerChange(order[0]);
+  await answerChange(order[1]);
+  expect(await screen.findByText('Idea 3')).toBeTruthy();
+
+  expect(firstCameBack()).toBe(false);
+  expect(secondCameBack()).toBe(false);
+});
+
+it('keeps both of two quick marks', async () => {
+  holdBack.add('PUT /listeners/matches/m1');
+  holdBack.add('PUT /listeners/matches/m2');
+  open();
+  await screen.findByText('Idea 2');
+
+  onIdea('Idea 1', 'Mark used');
+  onIdea('Idea 2', 'Mark used');
+  await answerChange('m2');
+  await answerChange('m1');
+
+  await waitFor(() => expect(card('Idea 2').getByText('Used')).toBeTruthy());
+  expect(card('Idea 1').getByText('Used')).toBeTruthy();
+});
+
+it('brings back only the idea whose dismiss did not save', async () => {
+  matches = [match(1), match(2), match(3)];
+  holdBack.add('PUT /listeners/matches/m1');
+  holdBack.add('PUT /listeners/matches/m2');
+  refuse['PUT /listeners/matches/m2'] = { status: 500, message: 'boom' };
+  open();
+  await screen.findByText('Idea 2');
+
+  onIdea('Idea 1', 'Dismiss');
+  onIdea('Idea 2', 'Dismiss');
+  const firstCameBack = watchFor('Idea 1');
+  await answerChange('m2');
+  expect(await screen.findByText('Idea 2')).toBeTruthy();
+  expect(screen.queryByText('Idea 1')).toBeNull();
+  await answerChange('m1');
+
+  expect(await screen.findByText('Idea 3')).toBeTruthy();
+  expect(firstCameBack()).toBe(false);
 });
