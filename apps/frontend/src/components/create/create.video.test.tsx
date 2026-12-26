@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   request: vi.fn(),
   toast: vi.fn(),
   openModal: vi.fn(),
+  addChannel: vi.fn(),
+  channels: [] as { id: string }[],
   search: '',
   // uploads that wait, while a test holds them back
   held: null as null | (() => void)[],
@@ -42,6 +44,9 @@ vi.mock('@post0/frontend/components/layout/new-modal', () => ({
 }));
 vi.mock('@post0/frontend/components/new-launch/add.edit.modal', () => ({
   AddEditModal: (): null => null,
+}));
+vi.mock('@post0/frontend/components/launches/add.provider.component', () => ({
+  useAddProvider: () => api.addChannel,
 }));
 // a picked file is in the library at once
 vi.mock('@post0/frontend/components/new-launch/composer.steps', () => ({
@@ -95,6 +100,8 @@ beforeEach(() => {
   api.search = '';
   api.toast.mockReset();
   api.openModal.mockReset();
+  api.addChannel.mockReset();
+  api.channels = [{ id: 'channel' }];
   api.request.mockReset();
   api.request.mockImplementation((path: string, options: RequestInit = {}) => {
     const post = options.method === 'POST';
@@ -102,7 +109,7 @@ beforeEach(() => {
       return reply(refuse.body, refuse.status);
     }
     if (path === '/integrations/list') {
-      return reply({ integrations: [] });
+      return reply({ integrations: api.channels });
     }
     if (path === '/posts/find-slot') {
       return reply({ date: '2026-12-27T02:00:00' });
@@ -677,3 +684,16 @@ it('says why there is no AI picture and keeps the credits', async () => {
   expect(button('Make AI picture, 5 credits').disabled).toBe(false);
   screen.getByText(/300 of 300 credits left/);
 });
+
+it('asks for a channel instead of opening an empty composer', async () => {
+  api.channels = [];
+  await toEditor();
+  fireEvent.click(button('Make video, 10 credits'));
+  await screen.findByText(/Making your video/);
+  finish();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Schedule' }, { timeout: 5000 })
+  );
+  await waitFor(() => expect(api.addChannel).toHaveBeenCalledTimes(1));
+  expect(api.openModal).not.toHaveBeenCalled();
+}, 10000);
