@@ -525,7 +525,7 @@ it('keeps reading the list while a run in it is still going', async () => {
   state.ranks = lookups({ lookups: [{ ...row, delivered: 1, ranked: 1 }] });
   await act(() => vi.advanceTimersByTimeAsync(5000));
 
-  expect(screen.getByText('1 of 1 keywords in the top 30')).toBeTruthy();
+  expect(screen.getByText('1 of 1 keyword in the top 30')).toBeTruthy();
   const settled = loads('/seo/lookups?kind=ranks');
   await act(() => vi.advanceTimersByTimeAsync(20000));
   expect(loads('/seo/lookups?kind=ranks')).toBe(settled);

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { brandedTitle } from '@post0/helpers/configuration/brand.config';
 
 export const metadata: Metadata = {
-  title: brandedTitle('AI search'),
+  title: brandedTitle('SEO'),
   description: '',
 };
 

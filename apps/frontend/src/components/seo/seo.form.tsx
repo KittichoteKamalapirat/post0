@@ -23,6 +23,7 @@ import {
   StartSeoCheckDto,
   SuggestSeoQuestionsDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { useMounted } from '@post0/frontend/components/seo/use.seo';
 import { SeoOverview } from '@post0/frontend/components/seo/seo.types';
 
 // the same limits as StartSeoCheckDto
@@ -85,10 +86,11 @@ export const SeoForm: FC<{
   draft: SeoDraft;
   setDraft: Dispatch<SetStateAction<SeoDraft>>;
   onStarted: (id: string) => void;
-  onRefused: () => void;
-}> = ({ overview, draft, setDraft, onStarted, onRefused }) => {
+  onRefresh: () => void;
+}> = ({ overview, draft, setDraft, onStarted, onRefresh }) => {
   const t = useT();
   const fetch = useFetch();
+  const mounted = useMounted();
   const [tried, setTried] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -127,6 +129,13 @@ export const SeoForm: FC<{
       ),
     });
 
+  // the check may have started all the same, and is charged if it did
+  const unknown = () =>
+    t(
+      'seo_error_lookup_unknown',
+      'Something went wrong. Look at your past results before you try again.'
+    );
+
   const failedStart = async (response: Response) => {
     switch (response.status) {
       case 409:
@@ -148,10 +157,7 @@ export const SeoForm: FC<{
       case 400:
         return t('seo_error_form', 'Check the form and try again.');
       default:
-        return t(
-          'seo_error_unknown',
-          'Something went wrong. Please try again.'
-        );
+        return unknown();
     }
   };
 
@@ -170,15 +176,18 @@ export const SeoForm: FC<{
       if (response.ok) {
         const { id } = await response.json();
         setTried(false);
-        onStarted(id);
+        if (mounted.current) {
+          onStarted(id);
+        } else {
+          onRefresh();
+        }
       } else {
         setStartError(await failedStart(response));
-        onRefused();
+        onRefresh();
       }
     } catch {
-      setStartError(
-        t('seo_error_offline', 'Could not reach Post0. Check your connection.')
-      );
+      setStartError(unknown());
+      onRefresh();
     } finally {
       setStarting(false);
     }

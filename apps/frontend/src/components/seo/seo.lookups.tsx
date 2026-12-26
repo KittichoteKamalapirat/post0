@@ -1,5 +1,6 @@
 'use client';
 
+import 'reflect-metadata';
 import { FC, ReactNode, useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
@@ -13,11 +14,15 @@ import {
   SettingsRow,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
-import type {
+import {
+  SEO_MARKETS,
   SeoLookupKind,
   SeoMarket,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
-import { useSeoLookup } from '@post0/frontend/components/seo/use.seo';
+import {
+  useMounted,
+  useSeoLookup,
+} from '@post0/frontend/components/seo/use.seo';
 import {
   SeoCredits,
   SeoLookup,
@@ -34,6 +39,10 @@ export const seoDate = (value: string) =>
     month: 'short',
     year: 'numeric',
   });
+
+// a stored run can name a market that is no longer offered
+export const marketLabel = (market: SeoMarket) =>
+  SEO_MARKETS[market]?.label ?? market;
 
 export const CreditsLeft: FC<{ credits: SeoCredits }> = ({
   credits: { left, limit, monthly },
@@ -106,16 +115,24 @@ export const MarketSelect: FC<{
 export const useStartLookup = ({
   path,
   onStarted,
-  onRefused,
+  onRefresh,
 }: {
   path: string;
   onStarted: (id: string) => void;
-  onRefused: () => void;
+  onRefresh: () => void;
 }) => {
   const t = useT();
   const fetch = useFetch();
+  const mounted = useMounted();
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+
+  // the run may have finished all the same, and was charged if it did
+  const unknown = () =>
+    t(
+      'seo_error_lookup_unknown',
+      'Something went wrong. Look at your past results before you try again.'
+    );
 
   const failedStart = async (response: Response) => {
     switch (response.status) {
@@ -138,11 +155,7 @@ export const useStartLookup = ({
       case 400:
         return t('seo_error_form', 'Check the form and try again.');
       default:
-        // the run may have finished all the same, and was charged if it did
-        return t(
-          'seo_error_lookup_unknown',
-          'Something went wrong. Look at your past results before you try again.'
-        );
+        return unknown();
     }
   };
 
@@ -156,16 +169,19 @@ export const useStartLookup = ({
       });
       if (response.ok) {
         const { id } = await response.json();
-        onStarted(id);
+        // a run takes up to a minute, in which the customer may have left
+        if (mounted.current) {
+          onStarted(id);
+        } else {
+          onRefresh();
+        }
       } else {
         setStartError(await failedStart(response));
-        onRefused();
+        onRefresh();
       }
     } catch {
-      setStartError(
-        t('seo_error_offline', 'Could not reach Post0. Check your connection.')
-      );
-      onRefused();
+      setStartError(unknown());
+      onRefresh();
     } finally {
       setStarting(false);
     }

@@ -22,7 +22,6 @@ import {
 import { webUrl } from '@post0/frontend/components/inspiration/inspiration.types';
 import {
   CheckSeoRanksDto,
-  SEO_MARKETS,
   SEO_MAX_RANK_KEYWORDS,
   SeoRank,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
@@ -32,6 +31,7 @@ import {
   CreditsLeft,
   LoadFailed,
   LookupView,
+  marketLabel,
   MarketSelect,
   PastLookups,
   seoDate,
@@ -78,7 +78,10 @@ const Position: FC<{ rank: SeoRank }> = ({ rank }) => {
     not_ranked: {
       Icon: Minus,
       className: 'bg-post0-fill-strong text-post0-ink',
-      text: t('seo_rank_missing', 'Not in the top 30'),
+      text:
+        rank.status === 'not_ranked' && rank.unread
+          ? t('seo_rank_not_found', 'Not found in the top 30')
+          : t('seo_rank_missing', 'Not in the top 30'),
     },
     failed: {
       Icon: TriangleAlert,
@@ -109,6 +112,15 @@ const Ranked: FC<{ rank: SeoRank }> = ({ rank }) => {
         </h3>
         <Position rank={rank} />
       </div>
+      {rank.status === 'not_ranked' && !!rank.unread && (
+        <p className="text-[13px] leading-[1.45] text-post0-amber">
+          {t(
+            'seo_rank_unread',
+            'We could not read {{count}} results, so this may be wrong.',
+            { count: rank.unread }
+          )}
+        </p>
+      )}
       {rank.status === 'ranked' && (
         <div className="text-[13px] leading-[1.45] [overflow-wrap:anywhere]">
           <span className="text-post0-muted">
@@ -143,7 +155,10 @@ const Ranked: FC<{ rank: SeoRank }> = ({ rank }) => {
                     {index + 1}
                   </span>
                   <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="font-[600]">{site.domain}</span>{' '}
+                    <span className="font-[600]">
+                      {site.domain ??
+                        t('seo_rank_unreadable', 'Site we could not read')}
+                    </span>{' '}
                     <span className="text-post0-muted">{site.title}</span>
                   </span>
                 </li>
@@ -169,7 +184,7 @@ const Result: FC<{ lookup: SeoRankLookup }> = ({ lookup }) => {
           {domain}
         </h2>
         <p className="text-[13px] text-post0-muted">
-          {SEO_MARKETS[market].label} · {seoDate(lookup.createdAt)} ·{' '}
+          {marketLabel(market)} · {seoDate(lookup.createdAt)} ·{' '}
           {t('seo_keyword_count', '{{count}} keywords', {
             count: keywords.length,
           })}
@@ -205,8 +220,8 @@ const NewCheck: FC<{
   draft: SeoRankInput;
   setDraft: Dispatch<SetStateAction<SeoRankInput>>;
   onStarted: (id: string) => void;
-  onRefused: () => void;
-}> = ({ data, draft, setDraft, onStarted, onRefused }) => {
+  onRefresh: () => void;
+}> = ({ data, draft, setDraft, onStarted, onRefresh }) => {
   const t = useT();
   const [tried, setTried] = useState(false);
   const { start, starting, startError } = useStartLookup({
@@ -215,7 +230,7 @@ const NewCheck: FC<{
       setTried(false);
       onStarted(id);
     },
-    onRefused,
+    onRefresh,
   });
 
   const request = toRequest(draft);
@@ -455,7 +470,7 @@ export const SeoRanks: FC<{
           void mutate();
           onOpen(id);
         }}
-        onRefused={() => void mutate()}
+        onRefresh={() => void mutate()}
       />
       <PastLookups
         title={t('seo_past_checks', 'Past checks')}

@@ -7,12 +7,7 @@ import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
-  RowButton,
-  SettingsCard,
-  SettingsEmpty,
   SettingsHeader,
-  SettingsRow,
-  SectionLabel,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
 import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
@@ -25,7 +20,12 @@ import {
   SeoResult,
   useNamedIn,
 } from '@post0/frontend/components/seo/seo.result';
-import { CreditsLeft } from '@post0/frontend/components/seo/seo.lookups';
+import {
+  CreditsLeft,
+  LoadFailed,
+  PastLookups,
+  seoDate,
+} from '@post0/frontend/components/seo/seo.lookups';
 import {
   emptyKeywordDraft,
   SeoKeywords,
@@ -43,12 +43,24 @@ import {
 const TABS = ['ai', 'keywords', 'ranks'] as const;
 type Tab = (typeof TABS)[number];
 
-const History: FC<{
-  checks: SeoOverview['checks'];
+const address = (tab: Tab, opened?: { result?: string; lookup?: string }) => {
+  const query = new URLSearchParams({
+    ...(tab === 'ai' ? {} : { tab }),
+    ...opened,
+  }).toString();
+  return query ? `/seo?${query}` : '/seo';
+};
+
+const AiSearch: FC<{
+  opened: string | null;
+  draft: SeoDraft;
+  setDraft: Dispatch<SetStateAction<SeoDraft>>;
   onOpen: (id: string) => void;
-}> = ({ checks, onOpen }) => {
+  onBack: () => void;
+}> = ({ opened, draft, setDraft, onOpen, onBack }) => {
   const t = useT();
   const namedIn = useNamedIn();
+  const { data, error, mutate } = useSeoOverview();
   const summary = ({
     status,
     named,
@@ -63,69 +75,6 @@ const History: FC<{
     return namedIn(named, answered);
   };
 
-  return (
-    <section className="flex flex-col gap-[10px]">
-      <SectionLabel className="px-[4px]">
-        {t('seo_past_checks', 'Past checks')}
-      </SectionLabel>
-      {checks.length ? (
-        <SettingsCard>
-          {checks.map((check) => (
-            <SettingsRow
-              key={check.id}
-              label={
-                <span className="[overflow-wrap:anywhere]">{check.brand}</span>
-              }
-              description={
-                <span className="[overflow-wrap:anywhere]">
-                  {new Date(check.createdAt).toLocaleDateString(undefined, {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                  })}{' '}
-                  · {check.domain}
-                </span>
-              }
-            >
-              <div className="shrink-0 text-end text-[13px] text-post0-muted mobile:max-w-[120px]">
-                {summary(check)}
-              </div>
-              <RowButton
-                aria-label={t(
-                  'seo_view_check',
-                  'View the check for {{brand}}',
-                  {
-                    brand: check.brand,
-                    // React escapes it already
-                    interpolation: { escapeValue: false },
-                  }
-                )}
-                onClick={() => onOpen(check.id)}
-              >
-                {t('seo_view', 'View')}
-              </RowButton>
-            </SettingsRow>
-          ))}
-        </SettingsCard>
-      ) : (
-        <SettingsEmpty>
-          {t('seo_no_checks', 'No checks yet. Your results will show here.')}
-        </SettingsEmpty>
-      )}
-    </section>
-  );
-};
-
-const AiSearch: FC<{
-  opened: string | null;
-  draft: SeoDraft;
-  setDraft: Dispatch<SetStateAction<SeoDraft>>;
-  onOpen: (id: string) => void;
-  onBack: () => void;
-}> = ({ opened, draft, setDraft, onOpen, onBack }) => {
-  const t = useT();
-  const { data, error, mutate } = useSeoOverview();
-
   if (opened) {
     return (
       <SeoResult
@@ -138,14 +87,10 @@ const AiSearch: FC<{
   }
   if (!data) {
     return error ? (
-      <SettingsEmpty>
-        <div className="flex flex-col items-center gap-[12px]">
-          {t('seo_load_failed', 'Could not load AI search.')}
-          <RowButton onClick={() => mutate()}>
-            {t('seo_try_again', 'Try again')}
-          </RowButton>
-        </div>
-      </SettingsEmpty>
+      <LoadFailed
+        text={t('seo_load_failed', 'Could not load AI search.')}
+        onRetry={() => mutate()}
+      />
     ) : (
       <div className="flex flex-col gap-[16px]" aria-busy="true">
         <Skeleton className="h-[40px]" />
@@ -172,9 +117,27 @@ const AiSearch: FC<{
           void mutate();
           onOpen(id);
         }}
-        onRefused={() => void mutate()}
+        onRefresh={() => void mutate()}
       />
-      <History checks={data.checks} onOpen={onOpen} />
+      <PastLookups
+        title={t('seo_past_checks', 'Past checks')}
+        empty={t(
+          'seo_no_checks',
+          'No checks yet. Your results will show here.'
+        )}
+        onOpen={onOpen}
+        rows={data.checks.map((check) => ({
+          id: check.id,
+          label: check.brand,
+          description: `${seoDate(check.createdAt)} · ${check.domain}`,
+          summary: summary(check),
+          view: t('seo_view_check', 'View the check for {{brand}}', {
+            brand: check.brand,
+            // React escapes it already
+            interpolation: { escapeValue: false },
+          }),
+        }))}
+      />
     </>
   );
 };
@@ -191,16 +154,15 @@ export const Seo: FC = () => {
     useState<SeoKeywordInput>(emptyKeywordDraft);
   const [rankDraft, setRankDraft] = useState<SeoRankInput>(emptyRankDraft);
   const names: Record<Tab, string> = {
-    ai: t('seo_menu', 'AI search'),
+    ai: t('seo_tab_ai', 'AI search'),
     keywords: t('seo_tab_keywords', 'Keyword ideas'),
     ranks: t('seo_tab_ranks', 'Google rank'),
   };
-  const path = (to: Tab) => (to === 'ai' ? '/seo' : `/seo?tab=${to}`);
   // a stored result of the keyword or rank tab
   const lookups = {
     opened: params.get('lookup'),
-    onOpen: (id: string) => router.push(`${path(tab)}&lookup=${id}`),
-    onBack: () => router.push(path(tab)),
+    onOpen: (id: string) => router.push(address(tab, { lookup: id })),
+    onBack: () => router.push(address(tab)),
   };
 
   return (
@@ -216,7 +178,7 @@ export const Seo: FC = () => {
               key={name}
               type="button"
               aria-pressed={tab === name}
-              onClick={() => router.push(path(name))}
+              onClick={() => router.push(address(name))}
               className={clsx(
                 tab === name ? pillPrimaryClassName : pillOutlineClassName,
                 'inline-flex h-[40px] px-[16px] text-[14px] mobile:h-[44px]'
@@ -231,8 +193,8 @@ export const Seo: FC = () => {
             opened={params.get('result')}
             draft={draft}
             setDraft={setDraft}
-            onOpen={(id) => router.push(`/seo?result=${id}`)}
-            onBack={() => router.push('/seo')}
+            onOpen={(id) => router.push(address('ai', { result: id }))}
+            onBack={() => router.push(address('ai'))}
           />
         )}
         {tab === 'keywords' && (

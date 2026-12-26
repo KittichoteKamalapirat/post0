@@ -13,7 +13,6 @@ import {
 } from '@post0/frontend/components/design/primitives';
 import {
   SearchSeoKeywordsDto,
-  SEO_MARKETS,
   SeoKeyword,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { useSeoLookups } from '@post0/frontend/components/seo/use.seo';
@@ -25,6 +24,7 @@ import {
   CreditsLeft,
   LoadFailed,
   LookupView,
+  marketLabel,
   MarketSelect,
   PastLookups,
   seoDate,
@@ -150,7 +150,7 @@ const Result: FC<{ lookup: SeoKeywordLookup }> = ({ lookup }) => {
           })}
         </h2>
         <p className="text-[13px] text-post0-muted">
-          {SEO_MARKETS[market].label} · {seoDate(lookup.createdAt)}
+          {marketLabel(market)} · {seoDate(lookup.createdAt)}
           {!!lookup.credits &&
             ` · ${t('seo_credits_used', '{{count}} credits used', {
               count: lookup.credits,
@@ -187,8 +187,8 @@ const Search: FC<{
   draft: SeoKeywordInput;
   setDraft: Dispatch<SetStateAction<SeoKeywordInput>>;
   onStarted: (id: string) => void;
-  onRefused: () => void;
-}> = ({ data, draft, setDraft, onStarted, onRefused }) => {
+  onRefresh: () => void;
+}> = ({ data, draft, setDraft, onStarted, onRefresh }) => {
   const t = useT();
   const [tried, setTried] = useState(false);
   const { start, starting, startError } = useStartLookup({
@@ -197,7 +197,7 @@ const Search: FC<{
       setTried(false);
       onStarted(id);
     },
-    onRefused,
+    onRefresh,
   });
   const invalid =
     tried && invalidFields(SearchSeoKeywordsDto, draft).has('keyword');
@@ -338,7 +338,7 @@ export const SeoKeywords: FC<{
           void mutate();
           onOpen(id);
         }}
-        onRefused={() => void mutate()}
+        onRefresh={() => void mutate()}
       />
       <PastLookups
         title={t('seo_past_searches', 'Past searches')}
@@ -352,9 +352,9 @@ export const SeoKeywords: FC<{
           return {
             id: lookup.id,
             label: keyword,
-            description: `${seoDate(lookup.createdAt)} · ${
-              SEO_MARKETS[market].label
-            }`,
+            description: `${seoDate(lookup.createdAt)} · ${marketLabel(
+              market
+            )}`,
             summary:
               lookup.status === 'running'
                 ? t('seo_running', 'Running')
