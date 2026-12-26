@@ -124,6 +124,7 @@ export const ListSlide: FC<{ draft: Draft; index: number }> = ({
       {rows.map((name, row) => (
         <div
           key={row}
+          dir="ltr"
           className="absolute flex bg-white border-[#242b2e]"
           style={{
             left: px(LIST.left),
@@ -345,9 +346,7 @@ export const CreateListFields: FC<{
                       const text = withoutEmojis(event.target.value);
                       change({
                         things: things.map((other) =>
-                          other === thing
-                            ? { ...thing, name: text, shows: text }
-                            : other
+                          other === thing ? { ...thing, name: text } : other
                         ),
                       });
                     }}
@@ -405,12 +404,11 @@ export const CreateSheet: FC<{
   disabled: boolean;
   drawing: boolean;
   onDraw: () => void;
-  onRemove: () => void;
-}> = ({ picture, cost, short, disabled, drawing, onDraw, onRemove }) => {
+}> = ({ picture, cost, short, disabled, drawing, onDraw }) => {
   const t = useT();
   return (
     <>
-      <div className="flex flex-wrap items-center gap-[8px]">
+      <div>
         <button
           type="button"
           disabled={disabled || short}
@@ -427,16 +425,6 @@ export const CreateSheet: FC<{
                 cost,
               })}
         </button>
-        {picture && !drawing && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={onRemove}
-            className={`${pillOutlineClassName} inline-flex h-[44px] px-[18px] text-[14px]`}
-          >
-            {t('create_sheet_remove', 'Only words')}
-          </button>
-        )}
       </div>
       <p role="status" className="mt-[8px] text-[13px] text-post0-muted">
         {drawing

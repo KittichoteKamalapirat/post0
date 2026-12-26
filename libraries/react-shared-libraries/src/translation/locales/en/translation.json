@@ -1380,7 +1380,6 @@
   "create_sheet_making": "Making your pictures",
   "create_sheet_again": "Make new ones, {{cost}} credits",
   "create_sheet_make": "Make 12 AI pictures, {{cost}} credits",
-  "create_sheet_remove": "Only words",
   "create_sheet_short": "Not enough credits for AI pictures.",
   "create_sheet_hint": "One small picture for each thing in the list. Without them the list has only words.",
   "create_slide_label": "Slide {{scene}}: {{text}}",

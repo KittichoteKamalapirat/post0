@@ -1,6 +1,7 @@
 'use client';
 
 import { FC, useEffect, useRef, useState } from 'react';
+import { isEqual } from 'lodash';
 import { useSearchParams } from 'next/navigation';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -188,7 +189,7 @@ export const CreateVideo: FC = () => {
       ? makeSheet(
           [...list.things]
             .sort((a, b) => a.cell - b.cell)
-            .map(({ shows }) => shows)
+            .map(({ name, shows }) => `${name}: ${shows}`)
         )
       : makePicture(pictureIdea!));
     if (picture) {
@@ -229,7 +230,17 @@ export const CreateVideo: FC = () => {
       pictures: project.pictures,
       pictureIdea: project.pictureIdea,
       list: project.list,
-      topics: project.topics,
+      // pictures that were made for one of them after this project
+      topics: project.topics?.map((topic) =>
+        topic.pictures?.[0]
+          ? topic
+          : data!.projects
+              .flatMap(({ topics }) => topics || [])
+              .find(
+                ({ list, pictures }) =>
+                  !!pictures?.[0] && isEqual(list, topic.list)
+              ) || topic
+      ),
       topic: project.topic,
     });
     setStep('edit');

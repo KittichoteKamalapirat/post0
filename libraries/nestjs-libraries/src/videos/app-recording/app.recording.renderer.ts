@@ -63,7 +63,14 @@ const PICTURE_TYPES = ['jpeg', 'png', 'webp'];
 
 // A ranking: the buttons of TikTok lie over the right edge. The list grows into
 // the place of the line under it when there is none
-const LIST = { left: 40, top: 236, bottom: 1160, tall: 1300, row: 110, cell: 210 };
+const LIST = {
+  left: 40,
+  top: 236,
+  bottom: 1160,
+  tall: 1300,
+  row: 110,
+  cell: 210,
+};
 const LIST_COLORS = ['#ff7a66', '#ffce54', '#8ec5f4'];
 const LIST_ENDING = { top: 1188, height: 112, width: 950 };
 const THING = { picture: 200, name: 74 };
@@ -195,7 +202,10 @@ export class AppRecordingRenderer {
     const { info } = await sharp({
       text: {
         text: escape(text),
-        font: `${FONT.replace(/'/g, '').replace(', sans-serif', '')} 800 ${size}`,
+        font: `${FONT.replace(/'/g, '').replace(
+          ', sans-serif',
+          ''
+        )} 800 ${size}`,
         dpi: 72,
         rgba: true,
       },
@@ -214,7 +224,10 @@ export class AppRecordingRenderer {
       ),
     ].reduce((all, { segment, isWordLike }) => {
       // punctuation stays with the word before it
-      if (!all.length || (isWordLike && !/['’\-@#$(]$/.test(all[all.length - 1]))) {
+      if (
+        !all.length ||
+        (isWordLike && !/['’\-@#$(]$/.test(all[all.length - 1]))
+      ) {
         return [...all, segment];
       }
       return [...all.slice(0, -1), all[all.length - 1] + segment];
@@ -223,7 +236,10 @@ export class AppRecordingRenderer {
     const lines: string[] = [];
     let line = '';
     for (const word of words) {
-      if (line && (await this.textWidth((line + word).trim(), size)) > maxWidth) {
+      if (
+        line &&
+        (await this.textWidth((line + word).trim(), size)) > maxWidth
+      ) {
         lines.push(line.trim());
         line = '';
       }
@@ -269,9 +285,11 @@ export class AppRecordingRenderer {
         const width = Math.min(widths[index], area.width) + padding * 2;
         const y = top + index * row;
         const box = style.box
-          ? `<rect x="${center - width / 2}" y="${y}" width="${width}" height="${
-              row + 1
-            }" rx="${size * 0.22}" fill="${style.box}"/>`
+          ? `<rect x="${
+              center - width / 2
+            }" y="${y}" width="${width}" height="${row + 1}" rx="${
+              size * 0.22
+            }" fill="${style.box}"/>`
           : '';
         // a word longer than the screen is squeezed instead of cut
         const squeeze =
@@ -282,9 +300,9 @@ export class AppRecordingRenderer {
           y + row / 2 + size * 0.36
         }" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="${size}" fill="${
           style.fill
-        }"${style.box || style.flat ? '' : ' filter="url(#shadow)"'}${squeeze}>${escape(
-          line
-        )}</text>`;
+        }"${
+          style.box || style.flat ? '' : ' filter="url(#shadow)"'
+        }${squeeze}>${escape(line)}</text>`;
       })
       .join('');
     return { body, bottom: top + lines.length * row };
@@ -311,7 +329,9 @@ export class AppRecordingRenderer {
       COMMENT.width
     }" height="${
       bottom + COMMENT.under - top
-    }" rx="48" fill="#fff"/><g transform="translate(${WIDTH / 2} ${top})"><circle r="${
+    }" rx="48" fill="#fff"/><g transform="translate(${
+      WIDTH / 2
+    } ${top})"><circle r="${
       BADGE / 2
     }" fill="${INK}"/><circle cy="-13" r="17" fill="#fff"/><path d="M-30 32a30 26 0 0 1 60 0z" fill="#fff"/></g>`;
   }
@@ -426,11 +446,22 @@ export class AppRecordingRenderer {
       .raw()
       .toBuffer({ resolveWithObject: true });
     const { width, height, channels } = info;
-    const paper = [0, 1, 2].map((i) => data[i]);
+    // the middle one of the colours along the edge
+    const edge = Array.from({ length: width }, (_value, x) => [
+      x,
+      (height - 1) * width + x,
+    ]).flat();
+    const paper = [0, 1, 2].map(
+      (i) =>
+        edge.map((at) => data[at * channels + i]).sort((a, b) => a - b)[width]
+    );
+    if (Math.min(...paper) < 200) {
+      throw new Error('The things were not drawn on white');
+    }
     const ink = new Uint8Array(width * height);
     for (let at = 0; at < ink.length; at++) {
       ink[at] = Number(
-        paper.some((p, i) => Math.abs(p - data[at * channels + i]) > 28)
+        paper.some((p, i) => Math.abs(p - data[at * channels + i]) > 14)
       );
     }
     // how much is drawn in each column or row of a part
@@ -474,33 +505,40 @@ export class AppRecordingRenderer {
       }));
     });
 
+    const boxes = cells.map((cell) => {
+      const [x, y] = [true, false].map((across) => {
+        const all = sums(cell, across);
+        // a few loose dots are not the thing
+        const seen = (value: number) => value > 2;
+        return [
+          all.findIndex(seen),
+          all.length - 1 - [...all].reverse().findIndex(seen),
+        ];
+      });
+      const box = {
+        left: cell.left + x[0],
+        top: cell.top + y[0],
+        width: x[1] - x[0] + 1,
+        height: y[1] - y[0] + 1,
+      };
+      return x[0] < 0 || y[0] < 0 || box.width * box.height < 900
+        ? undefined
+        : box;
+    });
+    // one can be too pale to find, more of them are missing
+    if (boxes.filter((box) => !box).length > 1) {
+      throw new Error('Not everything in the list was drawn');
+    }
+
     const things = await Promise.all(
-      cells.map(async (cell, index) => {
-        const [x, y] = [true, false].map((across) => {
-          const all = sums(cell, across);
-          // a few loose dots are not the thing
-          const seen = (value: number) => value > 2;
-          return [
-            all.findIndex(seen),
-            all.length - 1 - [...all].reverse().findIndex(seen),
-          ];
-        });
-        const box = {
-          left: cell.left + x[0],
-          top: cell.top + y[0],
-          width: x[1] - x[0] + 1,
-          height: y[1] - y[0] + 1,
-        };
-        if (x[0] < 0 || y[0] < 0 || box.width * box.height < 900) {
-          throw new Error(`Nothing was drawn for thing ${index + 1}`);
-        }
+      boxes.map(async (box, index) => {
         const { data: input, info: size } = await sharp(data, {
           raw: { width, height, channels },
         })
-          .extract(box)
+          .extract(box || cells[index])
           // what is nearly white becomes the white of the list
           .linear(
-            paper.map((p) => 255 / Math.max(p, 200)),
+            paper.map((p) => 255 / p),
             [0, 0, 0]
           )
           .resize(
@@ -625,7 +663,7 @@ export class AppRecordingRenderer {
       lines[1],
       ink,
       { top: 44, height: LIST.top - 64, width: 940, middle: true },
-      [76, 68, 60, 52, 44]
+      [76, 68, 60, 52, 44, 38, 32]
     );
     const height =
       ((ending.trim() ? LIST.bottom : LIST.tall) - LIST.top) / LIST_ROWS;
@@ -674,14 +712,12 @@ export class AppRecordingRenderer {
                 center: LIST.left + LIST_ENDING.width / 2,
                 middle: true,
               },
-              [50, 44, 38, 33]
+              [50, 44, 38, 33, 28, 24]
             ),
           ]
         : []),
     ]);
-    const pictures = sheet
-      ? await this.sheetThings(sheet, THING.picture)
-      : [];
+    const pictures = sheet ? await this.sheetThings(sheet, THING.picture) : [];
     await this.slide(
       background,
       [
@@ -757,9 +793,7 @@ export class AppRecordingRenderer {
         },
         added ? [92, 82, 72, 62, 54, 46] : [132, 116, 100, 86, 74, 62]
       );
-      const number = index
-        ? this.number(index, SLIDE_EDGE)
-        : '';
+      const number = index ? this.number(index, SLIDE_EDGE) : '';
       // words alone sit in the middle of the slide
       const down = added ? 0 : (SLIDE_HEIGHT - SLIDE_EDGE - bottom) / 2;
       const outline = added
@@ -831,11 +865,12 @@ export class AppRecordingRenderer {
     const { width = 0, height = 0 } = await sharp(still).metadata();
     const box = this.fit(width, height, SCREEN.top);
     const radius = height > width ? 44 : 24;
-    const outline = (top: number) => `<rect x="${box.left - 5}" y="${top - 5}" width="${
-      box.width + 10
-    }" height="${box.height + 10}" rx="${
-      radius + 5
-    }" fill="none" stroke="${INK}" stroke-width="10"/>`;
+    const outline = (top: number) =>
+      `<rect x="${box.left - 5}" y="${top - 5}" width="${
+        box.width + 10
+      }" height="${box.height + 10}" rx="${
+        radius + 5
+      }" fill="none" stroke="${INK}" stroke-width="10"/>`;
     const fill = (color: string, top = 0) =>
       `<rect y="${top}" width="${WIDTH}" height="${
         HEIGHT - top
@@ -906,19 +941,26 @@ export class AppRecordingRenderer {
 
     // the recording plays under a plate with a rounded hole cut into it
     for (const scene of [0, 1]) {
-      const { body } = await this.words(lines[scene + 1], style, captions, [
-        84, 76, 68, 60, 52, 44,
-      ]);
+      const { body } = await this.words(
+        lines[scene + 1],
+        style,
+        captions,
+        [84, 76, 68, 60, 52, 44]
+      );
       await plate(
-        `<path fill-rule="evenodd" fill="${look.background}" d="M0 0H${WIDTH}V${HEIGHT}H0ZM${
-          box.left + radius
-        } ${box.top}h${box.width - radius * 2}a${radius} ${radius} 0 0 1 ${radius} ${radius}v${
+        `<path fill-rule="evenodd" fill="${
+          look.background
+        }" d="M0 0H${WIDTH}V${HEIGHT}H0ZM${box.left + radius} ${box.top}h${
+          box.width - radius * 2
+        }a${radius} ${radius} 0 0 1 ${radius} ${radius}v${
           box.height - radius * 2
         }a${radius} ${radius} 0 0 1 -${radius} ${radius}h-${
           box.width - radius * 2
         }a${radius} ${radius} 0 0 1 -${radius} -${radius}v-${
           box.height - radius * 2
-        }a${radius} ${radius} 0 0 1 ${radius} -${radius}z"/>${outline(box.top)}${
+        }a${radius} ${radius} 0 0 1 ${radius} -${radius}z"/>${outline(
+          box.top
+        )}${
           look.steps ? this.number(scene + 1, box.top - NUMBER / 2 - 5) : ''
         }${body}`
       ).toFile(file(`scene${scene}.png`));
@@ -988,7 +1030,9 @@ export class AppRecordingRenderer {
         [
           `${
             picture
-              ? `[1:v]zoompan=z='1+${PICTURE_ZOOM}*on/${frames}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=${frames}:s=${WIDTH}x${HEIGHT}:fps=${FPS}[picture];[picture][0:v]${overlay('0:0')}`
+              ? `[1:v]zoompan=z='1+${PICTURE_ZOOM}*on/${frames}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=${frames}:s=${WIDTH}x${HEIGHT}:fps=${FPS}[picture];[picture][0:v]${overlay(
+                  '0:0'
+                )}`
               : `[0:v][1:v]${overlay(slide)}`
           },trim=duration=${OPENING_SECONDS},setpts=PTS-STARTPTS,setsar=1[opening]`,
           scene(0, 2),

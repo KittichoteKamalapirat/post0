@@ -767,8 +767,10 @@ it('makes one topic of a ranking and keeps the others for later', async () => {
     path.endsWith('/sheet')
   )![1];
   expect(JSON.parse(asked.body).things).toEqual([
-    ...topics[0].list.things.slice(0, 11).map(({ shows }) => shows),
-    'Meal kits',
+    ...topics[0].list.things
+      .slice(0, 11)
+      .map(({ name, shows }) => `${name}: ${shows}`),
+    'Meal kits: object 11',
   ]);
 
   // the edits and the pictures wait while another topic is open
@@ -806,6 +808,17 @@ it('makes one topic of a ranking and keeps the others for later', async () => {
   expect(button('Make slides, 10 credits')).toBeTruthy();
   fireEvent.click(button(/Tools/));
   expect(button('Schedule')).toBeTruthy();
+
+  // pictures of the next topic are found again from the first post
+  fireEvent.click(button(/Habits/));
+  fireEvent.click(button('Make 12 AI pictures, 5 credits'));
+  await screen.findByRole('button', { name: /Make new ones/ });
+  fireEvent.click(button('Make slides, 10 credits'));
+  await screen.findByText(/270 of 300/);
+  fireEvent.click(button('Back'));
+  fireEvent.click(await screen.findByRole('button', { name: /Tools.*Ready/ }));
+  fireEvent.click(button(/Habits/));
+  expect(button(/Make new ones/)).toBeTruthy();
 }, 10000);
 
 it('needs every word of a ranking but the last line', async () => {
@@ -822,4 +835,6 @@ it('needs every word of a ranking but the last line', async () => {
   fireEvent.change(box('Row 1, thing 2'), { target: { value: ' ' } });
   expect(button(/Make slides/).disabled).toBe(true);
   expect(button(/Make 12/).disabled).toBe(true);
+  // nobody would find the empty one from another topic
+  expect(button(/Habits/).disabled).toBe(true);
 });

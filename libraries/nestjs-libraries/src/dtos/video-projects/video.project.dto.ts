@@ -2,10 +2,11 @@ import 'reflect-metadata';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
-  IsDefined,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -132,11 +133,12 @@ export class MakePictureDto {
 
 // One picture holds everything in a list, in this order
 export class MakeSheetDto {
+  // the name and what is drawn for it
   @IsArray()
   @ArrayMinSize(LIST_THINGS)
   @ArrayMaxSize(LIST_THINGS)
   @IsString({ each: true })
-  @MaxLength(SHOWS_LENGTH, { each: true })
+  @MaxLength(THING_LENGTH + SHOWS_LENGTH + 2, { each: true })
   @Matches(/\S/, { each: true })
   things: string[];
 }
@@ -182,6 +184,7 @@ export class VideoListDto {
   @IsArray()
   @ArrayMinSize(LIST_THINGS)
   @ArrayMaxSize(LIST_THINGS)
+  @ArrayUnique(({ cell }: ListThingDto) => cell)
   @ValidateNested({ each: true })
   @Type(() => ListThingDto)
   things: ListThingDto[];
@@ -206,7 +209,7 @@ export class ListTopicDto {
   @MaxLength(2000)
   caption: string;
 
-  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => VideoListDto)
   list: VideoListDto;
@@ -279,7 +282,7 @@ export class MakeVideoDto extends WriteScriptDto {
   pictureIdea?: string;
 
   @ValidateIf(({ format }) => isList(format))
-  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => VideoListDto)
   list?: VideoListDto;

@@ -290,17 +290,33 @@ withFfmpeg('AppRecordingRenderer', () => {
         expect(off(colour(sheet, x + 150, y + 150), color)).toBeLessThan(12);
         // white between it and the next one
         if (i % 4 < 3) {
-          expect(off(colour(sheet, x + 310, y + 150), '#ffffff')).toBeLessThan(3);
+          expect(off(colour(sheet, x + 310, y + 150), '#ffffff')).toBeLessThan(
+            3
+          );
         }
       });
     });
 
-    it('refuses a sheet where something is missing', async () => {
-      await expect(
+    it('takes one pale thing, and refuses a sheet where more are missing', async () => {
+      const without = async (...missing: number[]) =>
         new AppRecordingRenderer().tidySheet(
-          await drawn(COLORS.map((color, i) => (i === 7 ? '#f8f7f5' : color)))
-        )
-      ).rejects.toThrow('thing 8');
+          await drawn(
+            COLORS.map((color, i) => (missing.includes(i) ? '#f8f7f5' : color))
+          )
+        );
+      const sheet = join(directory, 'sheet.png');
+      writeFileSync(sheet, await without(7));
+      expect(off(colour(sheet, 150, 150), COLORS[0])).toBeLessThan(12);
+      await expect(without(7, 8)).rejects.toThrow('drawn');
+    });
+
+    it('refuses things on a dark background', async () => {
+      const dark = sharp({
+        create: { width: 1024, height: 1536, channels: 3, background: '#222' },
+      });
+      await expect(
+        new AppRecordingRenderer().tidySheet(await dark.png().toBuffer())
+      ).rejects.toThrow('white');
     });
 
     it('makes two slides, and a picture moves with its thing', async () => {
@@ -368,9 +384,9 @@ withFfmpeg('AppRecordingRenderer', () => {
       ...['-pix_fmt', 'yuv420p', '-f', 'mp4', recording],
     ]);
 
-    await expect(new AppRecordingRenderer().render(job(recording))).rejects.toThrow(
-      /larger than 4K/
-    );
+    await expect(
+      new AppRecordingRenderer().render(job(recording))
+    ).rejects.toThrow(/larger than 4K/);
   });
 
   it('does not blame the recording when the encoder is missing', async () => {

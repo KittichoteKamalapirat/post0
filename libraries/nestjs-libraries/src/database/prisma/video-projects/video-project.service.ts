@@ -243,7 +243,7 @@ export class VideoProjectService {
     }
 
     try {
-      if (body.format === 'ranking') {
+      if (FORMAT_LOOKS[body.format].list) {
         return await this.writeTopics(body.idea);
       }
 
@@ -288,7 +288,7 @@ export class VideoProjectService {
               .flatMap(({ things }) => things.slice(0, LIST_COLUMNS))
               .map(({ name, shows }, cell) => ({
                 name: shortened(name, THING_LENGTH),
-                shows: shortened(shows, SHOWS_LENGTH) || name,
+                shows: shortened(shows, SHOWS_LENGTH),
                 cell,
               })),
             ending: shortened(ending),
@@ -341,7 +341,7 @@ export class VideoProjectService {
   makeSheet(org: string, { things }: MakeSheetDto) {
     return this.drawPicture(
       org,
-      `${SHEET_RULES}\n\nThe objects, from left to right and from top to bottom:\n${things
+      `${SHEET_RULES}\n\nWhat to draw, from left to right and from top to bottom. Each line is a thing and the object that stands for it: draw only the object. If the object does not fit the thing, draw one that does:\n${things
         .map((thing, index) => `${index + 1}. ${thing}`)
         .join('\n')}`,
       (picture) => this._renderer.tidySheet(picture)

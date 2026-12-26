@@ -193,6 +193,8 @@ export const CreateEditor: FC<{
         <button
           type="button"
           onClick={onBack}
+          // the pictures being drawn only fit this list
+          disabled={drawing && !!list}
           className={`${pillOutlineClassName} inline-flex h-[40px] px-[16px] text-[14px]`}
         >
           {t('create_back', 'Back')}
@@ -288,7 +290,7 @@ export const CreateEditor: FC<{
             <>
               <CreateTopics
                 draft={draft}
-                disabled={locked || drawing}
+                disabled={locked || drawing || emptyLine}
                 onTopic={(topic) => {
                   setScene(0);
                   onTopic(topic);
@@ -305,7 +307,6 @@ export const CreateEditor: FC<{
                     setScene(1);
                     onDraw();
                   }}
-                  onRemove={() => onPicture(0, null)}
                 />
               </Block>
               <Block title={t('create_script', 'Script')}>
