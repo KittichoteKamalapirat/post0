@@ -367,4 +367,347 @@ describe('DataforseoService', () => {
       ).rejects.toMatchObject({ code: 500 });
     });
   });
+
+  // one response per call, matched by the path asked for
+  const route = (answers: Record<string, () => Response | Promise<Response>>) =>
+    fetchMock.mockImplementation(async (url: string) => {
+      const key = Object.keys(answers).find((p) => url.endsWith(p));
+      return answers[key as string]();
+    });
+  const bodyFor = (path: string) =>
+    JSON.parse(
+      fetchMock.mock.calls.find(([url]) => url.endsWith(path))[1].body
+    )[0];
+
+  const suggestions = 'keyword_suggestions/live';
+  const ideas = 'keyword_ideas/live';
+  const serp = 'serp/google/organic/live/advanced';
+
+  const row = (keyword: string, volume?: number, extra: object = {}) => ({
+    keyword,
+    keyword_info: { search_volume: volume ?? null, cpc: 1.5 },
+    keyword_properties: { keyword_difficulty: 42 },
+    search_intent_info: { main_intent: 'commercial' },
+    ...extra,
+  });
+  const found = (result: object, cost: number) => () =>
+    reply(envelope({ cost, result: [result] }));
+
+  describe('keywordIdeas', () => {
+    it('asks both Labs endpoints once, with the market and the seed', async () => {
+      route({
+        [suggestions]: found({ items: [] }, 0.012),
+        [ideas]: found({ items: [] }, 0.012),
+      });
+      const timeout = jest.spyOn(AbortSignal, 'timeout');
+
+      await service.keywordIdeas('100% solo + team', 'th');
+
+      expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual([
+        'https://api.dataforseo.com/v3/dataforseo_labs/google/keyword_ideas/live',
+        'https://api.dataforseo.com/v3/dataforseo_labs/google/keyword_suggestions/live',
+      ]);
+      const shared = {
+        location_code: 2764,
+        language_code: 'th',
+        limit: 50,
+        include_clickstream_data: false,
+        include_serp_info: false,
+        ignore_synonyms: true,
+      };
+      expect(bodyFor(suggestions)).toEqual({
+        keyword: '100%25 solo %2B team',
+        ...shared,
+        include_seed_keyword: true,
+        exact_match: false,
+      });
+      expect(bodyFor(ideas)).toEqual({
+        keywords: ['100%25 solo %2B team'],
+        ...shared,
+        closely_variants: false,
+      });
+      expect(timeout.mock.calls).toEqual([[20000], [20000]]);
+      timeout.mockRestore();
+    });
+
+    it('merges the seed and both lists into typed rows, most searched first', async () => {
+      route({
+        [suggestions]: found(
+          {
+            seed_keyword_data: row('Scheduler', 500),
+            items: [
+              row('free scheduler', 900),
+              row('no volume', undefined),
+              row('zero volume', 0),
+              row('scheduler', 1),
+            ],
+          },
+          0.01212
+        ),
+        [ideas]: found(
+          {
+            items: [
+              row('Free Scheduler', 900),
+              row('planner\u0000', 700, {
+                keyword_info: { search_volume: 700, cpc: null },
+                keyword_properties: null,
+                search_intent_info: { main_intent: 'something new' },
+              }),
+              { keyword_info: { search_volume: 5 } },
+            ],
+          },
+          0.01224
+        ),
+      });
+
+      const { keywords, cost } = await service.keywordIdeas('scheduler', 'us');
+
+      expect(keywords).toEqual([
+        {
+          keyword: 'free scheduler',
+          volume: 900,
+          difficulty: 42,
+          intent: 'commercial',
+          cpc: 1.5,
+        },
+        {
+          keyword: 'planner',
+          volume: 700,
+          difficulty: null,
+          intent: null,
+          cpc: null,
+        },
+        {
+          keyword: 'Scheduler',
+          volume: 500,
+          difficulty: 42,
+          intent: 'commercial',
+          cpc: 1.5,
+        },
+      ]);
+      expect(cost).toBeCloseTo(0.02436);
+    });
+
+    it('keeps at most 80 rows', async () => {
+      const many = (from: number) =>
+        Array.from({ length: 50 }, (_, i) => row(`k${from + i}`, from + i));
+      route({
+        [suggestions]: found({ items: many(1) }, 0),
+        [ideas]: found({ items: many(51) }, 0),
+      });
+
+      const { keywords } = await service.keywordIdeas('k', 'us');
+
+      expect(keywords).toHaveLength(80);
+      expect([keywords[0].volume, keywords[79].volume]).toEqual([100, 21]);
+    });
+
+    it.each([
+      ['the items are null', { items: null }, 20000, 'Ok.'],
+      ['there are no search results', null, 40102, 'No Search Results.'],
+    ])('returns no rows when %s', async (_, result, code, message) => {
+      const nothing = () =>
+        reply(
+          envelope({
+            status_code: code,
+            status_message: message,
+            cost: 0.012,
+            result: result && [result],
+          })
+        );
+      route({ [suggestions]: nothing, [ideas]: nothing });
+
+      expect(await service.keywordIdeas('zzz', 'us')).toEqual({
+        keywords: [],
+        cost: 0.024,
+      });
+    });
+
+    it('keeps the rows of one source when the other fails', async () => {
+      route({
+        [suggestions]: () =>
+          reply(
+            envelope({
+              status_code: 50000,
+              status_message: 'Internal Error.',
+              cost: 0.012,
+            })
+          ),
+        [ideas]: found({ items: [row('planner', 10)] }, 0.013),
+      });
+
+      const { keywords, cost } = await service.keywordIdeas('plan', 'us');
+
+      expect(keywords.map((p) => p.keyword)).toEqual(['planner']);
+      expect(cost).toBeCloseTo(0.025);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('throws with what was billed when both fail, and asks once each', async () => {
+      route({
+        [suggestions]: () =>
+          reply(
+            envelope({
+              status_code: 40501,
+              status_message: 'Invalid Field.',
+              cost: 0.012,
+            })
+          ),
+        [ideas]: () => Promise.reject(new Error('socket hang up')),
+      });
+
+      await expect(service.keywordIdeas('plan', 'us')).rejects.toMatchObject({
+        cost: 0.012,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('googleResults', () => {
+    const organic = (
+      position: number,
+      url: string,
+      extra: object = {}
+    ) => ({
+      type: 'organic',
+      rank_group: position,
+      rank_absolute: position + 1,
+      domain: new URL(url).hostname,
+      title: `Page ${position}`,
+      url,
+      ...extra,
+    });
+
+    it('asks for 30 desktop results with the redirect links followed', async () => {
+      route({ [serp]: found({ items: [] }, 0.008) });
+      const timeout = jest.spyOn(AbortSignal, 'timeout');
+
+      await service.googleResults('c++ 100%', 'de');
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://api.dataforseo.com/v3/serp/google/organic/live/advanced'
+      );
+      expect(bodyFor(serp)).toEqual({
+        keyword: 'c%2B%2B 100%25',
+        location_code: 2276,
+        language_code: 'de',
+        device: 'desktop',
+        os: 'windows',
+        depth: 30,
+        resolve_goto_urls: true,
+      });
+      expect(timeout.mock.calls).toEqual([[50000]]);
+      timeout.mockRestore();
+    });
+
+    it('returns the organic results down to position 30', async () => {
+      route({
+        [serp]: found(
+          {
+            items: [
+              { type: 'ai_overview', rank_group: 1 },
+              { type: 'paid', rank_group: 1, url: 'https://ads.example/' },
+              organic(2, 'https://blog.acme.com/post'),
+              organic(1, 'https://www.rival.io/'),
+              organic(30, 'https://last.example/'),
+              organic(31, 'https://too-deep.example/'),
+            ],
+          },
+          0.008
+        ),
+      });
+
+      const { results, cost } = await service.googleResults('tool', 'us');
+
+      expect(cost).toBe(0.008);
+      expect(results).toEqual([
+        {
+          position: 2,
+          domain: 'blog.acme.com',
+          url: 'https://blog.acme.com/post',
+          title: 'Page 2',
+        },
+        {
+          position: 1,
+          domain: 'rival.io',
+          url: 'https://www.rival.io/',
+          title: 'Page 1',
+        },
+        {
+          position: 30,
+          domain: 'last.example',
+          url: 'https://last.example/',
+          title: 'Page 30',
+        },
+      ]);
+    });
+
+    it('reads the site of an unresolved Google redirect from its breadcrumb', async () => {
+      const wrapped = (position: number, breadcrumb: string) =>
+        organic(position, 'https://google.com/goto?url=CAES', { breadcrumb });
+      route({
+        [serp]: found(
+          {
+            items: [
+              wrapped(1, 'https://www.acme.com \u203a pricing'),
+              wrapped(2, '230+ comments'),
+            ],
+          },
+          0.008
+        ),
+      });
+
+      expect((await service.googleResults('tool', 'us')).results).toEqual([
+        { position: 1, domain: 'acme.com', url: null, title: 'Page 1' },
+        { position: 2, domain: null, url: null, title: 'Page 2' },
+      ]);
+    });
+
+    it('reads a page with no results as an empty one', async () => {
+      route({
+        [serp]: () =>
+          reply(
+            envelope({
+              status_code: 40102,
+              status_message: 'No Search Results.',
+              cost: 0.004,
+              result: null,
+            })
+          ),
+      });
+
+      expect(await service.googleResults('qqqq', 'us')).toEqual({
+        results: [],
+        cost: 0.004,
+      });
+    });
+
+    it.each([
+      [
+        'the task failed',
+        envelope({ status_code: 40101, cost: 0.004, result: null }),
+        200,
+        { code: 40101, cost: 0.004 },
+      ],
+      [
+        'no results page came back',
+        envelope({ cost: 0.008, result: [{ items: null }] }),
+        200,
+        { code: 0, cost: 0.008 },
+      ],
+      [
+        'the account is out of money',
+        { status_code: 40200, status_message: 'Payment Required.' },
+        402,
+        { code: 402, cost: 0 },
+      ],
+    ])('throws when %s, without asking again', async (_, body, status, error) => {
+      answer(body, status);
+
+      await expect(service.googleResults('tool', 'us')).rejects.toMatchObject(
+        error
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
 });
