@@ -439,7 +439,12 @@ export const CreateEditor: FC<{
                 <CreateVoice
                   voice={draft.voice || null}
                   onVoice={onVoice}
-                  disabled={busy || upload.uploading}
+                  disabled={
+                    busy ||
+                    drawing ||
+                    upload.uploading ||
+                    pictureUpload.uploading
+                  }
                   playing={playing}
                   onPlaying={(play) => {
                     setScene(0);

@@ -135,13 +135,18 @@ export const CreateVideo: FC = () => {
       return;
     }
     setProjectId(null);
-    setDraft({
+    setDraft((current) => ({
       ...script,
       format,
       idea,
       captionStyle: 'box',
       recording: FORMAT_LOOKS[format].slides ? null : recording,
-    });
+      // the picture of the opening was paid for
+      pictures:
+        current?.format === format && FORMAT_LOOKS[format].picture
+          ? current.pictures
+          : undefined,
+    }));
     setStep('edit');
   };
 
@@ -161,13 +166,14 @@ export const CreateVideo: FC = () => {
   };
 
   const draw = async () => {
-    const { openings, pictureIdea } = draft!;
     setDrawing(true);
-    const { data: picture, error: reason } = await makePicture(pictureIdea!);
+    const { data: picture, error: reason } = await makePicture(
+      draft!.pictureIdea!
+    );
     if (picture) {
-      // another script can be open by now
+      // it was paid for, so a new script for the same format takes it too
       setDraft((current) =>
-        current?.openings === openings
+        current && FORMAT_LOOKS[current.format].picture
           ? withPicture(current, 0, picture)
           : current
       );

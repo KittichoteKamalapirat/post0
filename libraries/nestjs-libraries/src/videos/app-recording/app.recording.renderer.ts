@@ -1,7 +1,6 @@
 /// <reference lib="es2022.intl" />
 import { Injectable } from '@nestjs/common';
 import { execFile } from 'child_process';
-import { writeFile } from 'fs/promises';
 import { join } from 'path';
 import { promisify } from 'util';
 import sharp, { ResizeOptions } from 'sharp';
@@ -559,7 +558,10 @@ export class AppRecordingRenderer {
       const { data } = await this.readPicture(picture, WIDTH * 2, HEIGHT * 2, {
         fit: 'cover',
       });
-      await writeFile(file('picture.png'), data);
+      await sharp(data)
+        .flatten({ background: look.background })
+        .png({ compressionLevel: 1 })
+        .toFile(file('picture.png'));
     }
     // it stops under the words even if that leaves the end of the phone off
     // the screen

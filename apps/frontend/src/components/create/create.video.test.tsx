@@ -651,6 +651,11 @@ it('makes the picture of an AI opening before the video', async () => {
     pictures: ['drawn', '', '', ''],
     pictureIdea: 'A fridge full of phones',
   });
+
+  // a new script keeps the picture that was paid for
+  fireEvent.click(button('Back'));
+  fireEvent.click(button('Write my script, free'));
+  await screen.findByRole('button', { name: 'Make another, 5 credits' });
 });
 
 it('says why there is no AI picture and keeps the credits', async () => {

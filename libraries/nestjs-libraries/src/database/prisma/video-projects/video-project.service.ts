@@ -306,7 +306,10 @@ export class VideoProjectService {
   // two starts at the same moment would both see the same credits
   private async oneStart<T>(org: string, start: () => Promise<T>) {
     if (!(await ioRedis.set(`videoStart:${org}`, '1', 'EX', 30, 'NX'))) {
-      throw new HttpException('Another video is being started', 429);
+      throw new HttpException(
+        'Something else is being started. Try again.',
+        429
+      );
     }
 
     try {
