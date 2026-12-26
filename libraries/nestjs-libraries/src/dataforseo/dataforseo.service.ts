@@ -33,8 +33,14 @@ export type AiCitation = {
 export type AiAnswer =
   | { state: 'pending' }
   | {
-      state: 'answered' | 'no_answer' | 'failed';
-      answer: string | null;
+      state: 'answered';
+      answer: string;
+      citations: AiCitation[];
+      cost?: number;
+    }
+  | {
+      state: 'no_answer' | 'failed';
+      answer: null;
       citations: AiCitation[];
       cost?: number;
     };
@@ -274,13 +280,14 @@ export class DataforseoService {
       ? read(task.result?.[0])
       : { state: 'failed' };
 
-    return {
-      state: reading.state,
-      answer:
-        reading.state === 'answered' ? withoutNul(reading.answer) : null,
-      citations:
-        reading.state === 'answered' ? citationsFrom(reading.sources) : [],
-      ...(task.cost > 0 ? { cost: task.cost } : {}),
-    };
+    const charged = task.cost > 0 ? { cost: task.cost } : {};
+    return reading.state === 'answered'
+      ? {
+          state: reading.state,
+          answer: withoutNul(reading.answer),
+          citations: citationsFrom(reading.sources),
+          ...charged,
+        }
+      : { state: reading.state, answer: null, citations: [], ...charged };
   }
 }

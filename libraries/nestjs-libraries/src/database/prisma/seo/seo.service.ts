@@ -1,0 +1,437 @@
+import { HttpException, Injectable } from '@nestjs/common';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { chunk, countBy, uniq, uniqBy } from 'lodash';
+import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
+import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
+import {
+  Brand,
+  BrandMatch,
+  matchBrands,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
+import {
+  AiCitation,
+  DataforseoError,
+  DataforseoService,
+} from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
+import { generationError } from '@post0/nestjs-libraries/openai/generation.error';
+import {
+  SEO_ENGINES,
+  SeoEngine,
+  StartSeoCheckDto,
+  SuggestSeoQuestionsDto,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
+
+dayjs.extend(utc);
+
+const CREDITS_TYPE = 'seo_credits';
+// one question asked to one assistant
+const ANSWER_COST = 1;
+// Proposed numbers, not yet agreed by Shane. Pro gets its credits every UTC
+// calendar month, a free workspace only once
+const PRO_CREDITS = 300;
+const FREE_CREDITS = 30;
+const MAX_CHECKS_PER_DAY = 20;
+// Suggesting questions is free for the customer and not for us
+const MAX_SUGGESTIONS_PER_DAY = 50;
+// An answer the provider still has not produced is given up after this long,
+// one that was never submitted much sooner
+const STALE_MINUTES = 60;
+const UNSENT_MINUTES = 2;
+// with the submit timeout, the largest check is submitted within UNSENT_MINUTES
+const CALLS_AT_ONCE = 10;
+const CHECK_FAILED =
+  'No assistant could answer this time. Your credits were given back.';
+const CANNOT_RUN = 'AI search checks cannot be run right now';
+
+type RunningCheck = {
+  id: string;
+  brand: string;
+  domain: string;
+  competitors: string;
+};
+
+type Answered = { status: string; brands: BrandMatch[] };
+
+const isNamed = (brand?: BrandMatch) =>
+  !!brand && (brand.mentioned || brand.cited);
+
+// only answered questions count: an assistant that said nothing is no verdict
+const tally = (answers: Answered[]) => {
+  const answered = answers.filter((a) => a.status === 'answered');
+  const own = answered.map((a) => a.brands.find((b) => b.own));
+  return {
+    answered: answered.length,
+    named: own.filter(isNamed).length,
+    cited: own.filter((b) => b?.cited).length,
+  };
+};
+
+const summarize = (
+  answers: (Answered & { engine: string; citations: AiCitation[] })[],
+  competitors: { name: string }[]
+) => {
+  const answered = answers.filter((a) => a.status === 'answered');
+  // a domain counts once for each answer that cites it
+  const domains = countBy(
+    answered.flatMap((a) => uniq(a.citations.map((c) => c.domain)))
+  );
+
+  return {
+    overall: tally(answers),
+    engines: uniq(answers.map((a) => a.engine)).map((engine) => ({
+      engine,
+      ...tally(answers.filter((a) => a.engine === engine)),
+    })),
+    rivals: competitors.map(({ name }) => ({
+      name,
+      named: answered.filter((a) =>
+        a.brands.some((b) => !b.own && b.name === name && isNamed(b))
+      ).length,
+    })),
+    domains: Object.entries(domains)
+      .map(([domain, count]) => ({ domain, count }))
+      .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain))
+      .slice(0, 10),
+  };
+};
+
+@Injectable()
+export class SeoService {
+  constructor(
+    private _seoRepository: SeoRepository,
+    private _dataforseoService: DataforseoService,
+    private _subscriptionService: SubscriptionService,
+    private _post0AccessService: Post0AccessService,
+    private _openAi: OpenaiService
+  ) {}
+
+  private assertEnabled() {
+    if (process.env.POST0_SEO_ENABLED !== 'true') {
+      throw new HttpException('Not found', 404);
+    }
+  }
+
+  private async credits(org: string) {
+    // an install without Post0 plans has nothing to tell the two apart
+    const pro =
+      !this._post0AccessService.enabled() ||
+      (await this._post0AccessService.hasActivePro(org));
+    const limit = pro ? PRO_CREDITS : FREE_CREDITS;
+    const used = await this._subscriptionService.usedCredits(
+      org,
+      pro ? dayjs.utc().startOf('month') : dayjs(0),
+      CREDITS_TYPE
+    );
+
+    return { left: Math.max(0, limit - used), limit, monthly: pro };
+  }
+
+  private async countToday(what: string, org: string) {
+    const key = `${what}:${org}:${dayjs.utc().format('YYYY-MM-DD')}`;
+    const count = await ioRedis.incr(key);
+    await ioRedis.expire(key, 24 * 3600);
+    return count;
+  }
+
+  private olderThan(row: { createdAt: Date }, minutes: number) {
+    return dayjs(row.createdAt).isBefore(dayjs().subtract(minutes, 'minute'));
+  }
+
+  private async finish(org: string, id: string) {
+    const answers = await this._seoRepository.getAnswerStatuses(org, id);
+    if (answers.some((a) => a.status === 'pending')) {
+      return;
+    }
+
+    if (answers.every((a) => a.status === 'failed')) {
+      // before the check ends: after a crash here it is still running, and the
+      // next reader refunds again, which gives nothing twice
+      await this._subscriptionService.refundCredits(org, id);
+      await this._seoRepository.endCheck(org, id, {
+        status: 'failed',
+        error: CHECK_FAILED,
+      });
+      return;
+    }
+
+    await this._seoRepository.endCheck(org, id, { status: 'done' });
+  }
+
+  private async read(
+    org: string,
+    answer: {
+      id: string;
+      engine: string;
+      taskId: string | null;
+      createdAt: Date;
+    },
+    brands: Brand[]
+  ) {
+    if (answer.taskId) {
+      try {
+        const read = await this._dataforseoService.readAiAnswer(
+          answer.engine as SeoEngine,
+          answer.taskId
+        );
+        if (read.state !== 'pending') {
+          await this._seoRepository.updatePendingAnswer(org, answer.id, {
+            status: read.state,
+            ...(read.cost ? { cost: read.cost } : {}),
+            ...(read.state === 'answered'
+              ? {
+                  answer: read.answer,
+                  citations: JSON.stringify(read.citations),
+                  brands: JSON.stringify(
+                    matchBrands(read.answer, read.citations, brands)
+                  ),
+                }
+              : {}),
+          });
+          return;
+        }
+      } catch (err) {
+        // the next reader asks again
+        console.error(`SEO answer ${answer.id} could not be read:`, err);
+      }
+    }
+
+    if (this.olderThan(answer, answer.taskId ? STALE_MINUTES : UNSENT_MINUTES)) {
+      await this._seoRepository.updatePendingAnswer(org, answer.id, {
+        status: 'failed',
+      });
+    }
+  }
+
+  // There is no background job: whoever looks at a running check fetches what
+  // the provider has ready, which costs nothing
+  private async collect(org: string, check: RunningCheck) {
+    // also keeps a page that polls to one round of calls every 10 seconds
+    if (
+      !(await ioRedis.set(`seoCollect:${check.id}`, '1', 'EX', 10, 'NX'))
+    ) {
+      return;
+    }
+
+    const brands: Brand[] = [
+      { name: check.brand, domain: check.domain, own: true },
+      ...(JSON.parse(check.competitors) as Omit<Brand, 'own'>[]).map((p) => ({
+        ...p,
+        own: false,
+      })),
+    ];
+    const pending = await this._seoRepository.getPendingAnswers(org, check.id);
+    for (const group of chunk(pending, CALLS_AT_ONCE)) {
+      await Promise.all(group.map((answer) => this.read(org, answer, brands)));
+    }
+
+    await this.finish(org, check.id);
+  }
+
+  private async submit(
+    org: string,
+    { id, question, engine }: { id: string; question: string; engine: string }
+  ) {
+    try {
+      const { taskId, cost } = await this._dataforseoService.submitAiAnswer(
+        engine as SeoEngine,
+        question,
+        id
+      );
+      await this._seoRepository.updatePendingAnswer(org, id, { taskId, cost });
+    } catch (err) {
+      console.error(`SEO answer ${id} could not be submitted:`, err);
+      await this._seoRepository.updatePendingAnswer(org, id, {
+        status: 'failed',
+        cost: err instanceof DataforseoError ? err.cost : 0,
+      });
+    }
+  }
+
+  async getChecks(org: string) {
+    this.assertEnabled();
+    // closes a check nobody came back to
+    for (const check of await this._seoRepository.getRunningChecks(org)) {
+      if (this.olderThan(check, STALE_MINUTES)) {
+        await this.collect(org, check);
+      }
+    }
+    const [credits, checks] = await Promise.all([
+      this.credits(org),
+      this._seoRepository.getChecks(org),
+    ]);
+
+    return {
+      credits,
+      cost: { answer: ANSWER_COST },
+      engines: Object.entries(SEO_ENGINES).map(([id, label]) => ({
+        id,
+        label,
+      })),
+      checks: checks.map(({ answers, ...check }) => {
+        const { answered, named } = tally(
+          answers.map((a) => ({
+            status: a.status,
+            brands: JSON.parse(a.brands || '[]'),
+          }))
+        );
+        return { ...check, answers: answers.length, named, answered };
+      }),
+    };
+  }
+
+  async getCheck(org: string, id: string) {
+    this.assertEnabled();
+    let check = await this._seoRepository.getCheck(org, id);
+    if (check?.status === 'running') {
+      await this.collect(org, check);
+      check = await this._seoRepository.getCheck(org, id);
+    }
+    if (!check) {
+      throw new HttpException('Check not found', 404);
+    }
+
+    const competitors = JSON.parse(check.competitors) as Omit<Brand, 'own'>[];
+    const answers = check.answers.map(({ citations, brands, ...answer }) => ({
+      ...answer,
+      citations: JSON.parse(citations || '[]') as AiCitation[],
+      brands: JSON.parse(brands || '[]') as BrandMatch[],
+    }));
+
+    return {
+      ...check,
+      competitors,
+      answers,
+      summary: summarize(answers, competitors),
+    };
+  }
+
+  async startCheck(org: string, body: StartSeoCheckDto) {
+    this.assertEnabled();
+    if (!this._dataforseoService.enabled()) {
+      throw new HttpException(CANNOT_RUN, 503);
+    }
+
+    // two starts at the same moment would both see the same credits
+    if (!(await ioRedis.set(`seoStart:${org}`, '1', 'EX', 30, 'NX'))) {
+      throw new HttpException('Another check is being started', 429);
+    }
+
+    try {
+      return await this.createAndSubmit(org, body);
+    } finally {
+      await ioRedis.del(`seoStart:${org}`);
+    }
+  }
+
+  private async createAndSubmit(
+    org: string,
+    { brand, domain, competitors, questions, engines }: StartSeoCheckDto
+  ) {
+    // one that has its answers but was never opened must not block the next
+    for (const check of await this._seoRepository.getRunningChecks(org)) {
+      await this.collect(org, check);
+    }
+    if ((await this._seoRepository.getRunningChecks(org)).length) {
+      throw new HttpException(
+        'A check is already running. Wait for it to finish.',
+        429
+      );
+    }
+
+    const cost = questions.length * engines.length * ANSWER_COST;
+    if ((await this.credits(org)).left < cost) {
+      throw new HttpException('Not enough credits for this check', 409);
+    }
+
+    if ((await this.countToday('seoChecks', org)) > MAX_CHECKS_PER_DAY) {
+      throw new HttpException(
+        'You ran a lot of checks today. Try again tomorrow.',
+        429
+      );
+    }
+
+    const { id, answers } = await this._seoRepository.createCheck(
+      org,
+      {
+        brand,
+        domain,
+        competitors: JSON.stringify(
+          (competitors || []).map(({ name, domain }) => ({ name, domain }))
+        ),
+        credits: cost,
+      },
+      questions.flatMap((question) =>
+        engines.map((engine) => ({ question, engine }))
+      )
+    );
+
+    try {
+      // the check id is the id of the charge, which is how it is refunded
+      await this._subscriptionService.chargeCredits(
+        id,
+        org,
+        CREDITS_TYPE,
+        cost
+      );
+    } catch (err) {
+      console.error(`Could not charge SEO check ${id}:`, err);
+      await Promise.all(
+        answers.map((answer) =>
+          this._seoRepository.updatePendingAnswer(org, answer.id, {
+            status: 'failed',
+          })
+        )
+      );
+      await this.finish(org, id);
+      throw new HttpException(CANNOT_RUN, 503);
+    }
+
+    for (const group of chunk(answers, CALLS_AT_ONCE)) {
+      await Promise.all(group.map((answer) => this.submit(org, answer)));
+    }
+    // every question may have been refused
+    await this.finish(org, id);
+
+    return { id };
+  }
+
+  async suggestQuestions(
+    org: string,
+    { brand, domain, description }: SuggestSeoQuestionsDto
+  ) {
+    this.assertEnabled();
+    if (
+      (await this.countToday('seoQuestions', org)) > MAX_SUGGESTIONS_PER_DAY
+    ) {
+      throw new HttpException(
+        'You asked for a lot of questions today. Try again tomorrow.',
+        429
+      );
+    }
+
+    try {
+      const suggested = await this._openAi.suggestSeoQuestions(
+        brand,
+        domain,
+        description
+      );
+      const questions = uniqBy(
+        (suggested?.questions || [])
+          .map((p) => p.trim())
+          .filter((p) => p.length >= 5 && p.length <= 300),
+        (p) => p.toLowerCase()
+      ).slice(0, 5);
+      if (questions.length < 5) {
+        throw new Error('The suggested questions came back incomplete');
+      }
+
+      return { questions };
+    } catch (err) {
+      throw generationError(err);
+    }
+  }
+}
