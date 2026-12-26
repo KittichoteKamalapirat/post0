@@ -70,6 +70,7 @@ import { SharedDraftRepository } from './post0/shared-draft.repository';
 import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
 import { AdminStatsRepository } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
 import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
+import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 
 @Global()
 @Module({
@@ -145,6 +146,7 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     SharedDraftRepository,
     AdminStatsRepository,
     AdminStatsService,
+    DataforseoService,
   ],
   get exports() {
     return this.providers;
