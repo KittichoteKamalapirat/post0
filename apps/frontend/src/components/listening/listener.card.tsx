@@ -11,6 +11,7 @@ import {
   Listener,
   shortTime,
 } from '@post0/frontend/components/listening/listening.types';
+import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
 
 const CheckStatus: FC<{ run: Listener['lastRun'] }> = ({ run }) => {
   const t = useT();
@@ -72,6 +73,11 @@ export const ListenerCard: FC<{
   const t = useT();
   const [pending, setPending] = useState(false);
   const state = checkState(listener.lastRun);
+  const named = useActionLabel(listener.name);
+  const checkText =
+    state.kind === 'failed'
+      ? t('try_again', 'Try again')
+      : t('listening_check_now', 'Check now');
 
   const change = async (action: () => Promise<void>) => {
     setPending(true);
@@ -109,16 +115,21 @@ export const ListenerCard: FC<{
       <div className="mt-auto flex flex-wrap gap-[8px]">
         {listener.active && (
           <RowButton
+            aria-label={named(checkText)}
             disabled={pending || state.kind === 'checking'}
             onClick={() => void change(onCheck)}
           >
-            {state.kind === 'failed'
-              ? t('try_again', 'Try again')
-              : t('listening_check_now', 'Check now')}
+            {checkText}
           </RowButton>
         )}
-        <RowButton onClick={onEdit}>{t('edit', 'Edit')}</RowButton>
-        <RowButton disabled={pending} onClick={() => void change(onDelete)}>
+        <RowButton aria-label={named(t('edit', 'Edit'))} onClick={onEdit}>
+          {t('edit', 'Edit')}
+        </RowButton>
+        <RowButton
+          aria-label={named(t('delete', 'Delete'))}
+          disabled={pending}
+          onClick={() => void change(onDelete)}
+        >
           {t('delete', 'Delete')}
         </RowButton>
       </div>

@@ -61,6 +61,17 @@ export const useRefusalText = () => {
       : t('listening_failed', 'That did not work. Try again.'));
 };
 
+// A button's name with what it acts on, "Delete: Home cooks"
+export const useActionLabel = (name: string) => {
+  const t = useT();
+  return (action: string) =>
+    t('listening_action_for', '{{action}}: {{name}}', {
+      action,
+      name,
+      interpolation: { escapeValue: false },
+    });
+};
+
 export const useListeners = () => {
   const load = useLoad();
   return useSWR<Listeners>('/listeners', load, {

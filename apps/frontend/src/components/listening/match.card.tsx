@@ -6,6 +6,7 @@ import { useT } from '@post0/react/translation/get.transation.service.client';
 import { RowButton } from '@post0/frontend/components/design/primitives';
 import { webUrl } from '@post0/frontend/components/inspiration/inspiration.types';
 import { ListenerMatch } from '@post0/frontend/components/listening/listening.types';
+import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
 
 // One conversation worth answering. The idea comes first, what was read is
 // under it. Everything here is a stranger's words or made from them, so it is
@@ -18,6 +19,13 @@ export const MatchCard: FC<{
 }> = ({ match, onCopy, onUsed, onDismiss }) => {
   const t = useT();
   const link = webUrl(match.url);
+  const named = useActionLabel(match.idea);
+  const openText = t('listening_open', 'Open conversation');
+  const copyText = t('listening_copy_idea', 'Copy idea');
+  const usedText = match.usedAt
+    ? t('listening_mark_unused', 'Mark not used')
+    : t('listening_mark_used', 'Mark used');
+  const dismissText = t('listening_dismiss', 'Dismiss');
 
   return (
     <li className="min-w-0 flex flex-col gap-[12px] p-[16px] rounded-[12px] bg-white border border-post0-line [overflow-wrap:anywhere]">
@@ -49,24 +57,23 @@ export const MatchCard: FC<{
             href={link}
             target="_blank"
             rel="noreferrer"
+            aria-label={named(openText)}
             className="self-start inline-flex items-center gap-[6px] min-h-[32px] mobile:min-h-[40px] rounded-[6px] text-[13px] font-[600] text-post0-ink underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
           >
-            {t('listening_open', 'Open conversation')}
+            {openText}
             <ExternalLink size={14} aria-hidden />
           </a>
         )}
       </div>
       <div className="mt-auto flex flex-wrap gap-[8px]">
-        <RowButton onClick={onCopy}>
-          {t('listening_copy_idea', 'Copy idea')}
+        <RowButton aria-label={named(copyText)} onClick={onCopy}>
+          {copyText}
         </RowButton>
-        <RowButton onClick={onUsed}>
-          {match.usedAt
-            ? t('listening_mark_unused', 'Mark not used')
-            : t('listening_mark_used', 'Mark used')}
+        <RowButton aria-label={named(usedText)} onClick={onUsed}>
+          {usedText}
         </RowButton>
-        <RowButton onClick={onDismiss}>
-          {t('listening_dismiss', 'Dismiss')}
+        <RowButton aria-label={named(dismissText)} onClick={onDismiss}>
+          {dismissText}
         </RowButton>
       </div>
     </li>

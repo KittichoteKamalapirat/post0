@@ -1255,6 +1255,7 @@
   "listening_mark_used": "Mark used",
   "listening_mark_unused": "Mark not used",
   "listening_dismiss": "Dismiss",
+  "listening_action_for": "{{action}}: {{name}}",
   "listening_change_failed": "That change did not save. Try again.",
   "listening_none_checking": "Checking now",
   "listening_none_checking_body": "Ideas show up here when the check is done.",

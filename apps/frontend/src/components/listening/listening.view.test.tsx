@@ -352,7 +352,7 @@ it('keeps the words of a crash to itself', async () => {
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
 
-  press('Check now');
+  press('Check now: Home cooks');
 
   await waitFor(() =>
     expect(api.toast).toHaveBeenCalledWith(
@@ -365,7 +365,7 @@ it('keeps the words of a crash to itself', async () => {
 it('edits a listener with the whole body', async () => {
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
-  press('Edit');
+  press('Edit: Home cooks');
   expect((screen.getByLabelText('Question 1') as HTMLInputElement).value).toBe(
     'how do I plan meals for a week'
   );
@@ -401,7 +401,7 @@ it('says so when today was already checked', async () => {
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
 
-  press('Check now');
+  press('Check now: Home cooks');
 
   await waitFor(() =>
     expect(api.toast).toHaveBeenCalledWith(
@@ -422,7 +422,7 @@ it('shows why a check failed and tries it again', async () => {
   await screen.findByRole('heading', { name: 'Home cooks' });
   expect(statusText()).toContain('We could not check today. Try again.');
 
-  press('Try again');
+  press('Try again: Home cooks');
 
   await waitFor(() => expect(statusText()).toContain('Checking now.'));
 });
@@ -450,7 +450,7 @@ it('turns a listener off and on, and says when the server refuses', async () => 
   await waitFor(() =>
     expect(toggle().getAttribute('aria-checked')).toBe('false')
   );
-  expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Check now/ })).toBeNull();
   expect(sent('PUT')[0].body.active).toBe(false);
 
   refuse['PUT /listeners/l1'] = {
@@ -471,7 +471,7 @@ it('deletes a listener and its ideas only after a yes', async () => {
   open();
   await screen.findByText('Idea 1');
 
-  press('Delete');
+  press('Delete: Home cooks');
   expect(
     await screen.findByText('Home cooks and its ideas will be removed.')
   ).toBeTruthy();
@@ -480,11 +480,14 @@ it('deletes a listener and its ideas only after a yes', async () => {
 
   await waitFor(() =>
     expect(
-      (screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement)
-        .disabled
+      (
+        screen.getByRole('button', {
+          name: 'Delete: Home cooks',
+        }) as HTMLButtonElement
+      ).disabled
     ).toBe(false)
   );
-  press('Delete');
+  press('Delete: Home cooks');
   await screen.findByText('Delete this listener?');
   fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
 
@@ -501,7 +504,9 @@ it('shows the idea with its source, and opens only a web link', async () => {
   expect(card('Idea 1').getByText('Match 81/100')).toBeTruthy();
   expect(card('Idea 1').getByText('Question 1')).toBeTruthy();
   expect(card('Idea 1').getByText('Someone asks 1')).toBeTruthy();
-  const link = card('Idea 1').getByRole('link', { name: /Open conversation/ });
+  const link = card('Idea 1').getByRole('link', {
+    name: /^Open conversation:/,
+  });
   expect(link.getAttribute('href')).toBe(
     'https://www.reddit.com/r/cooking/comments/1'
   );
@@ -516,7 +521,7 @@ it('copies an idea', async () => {
   open();
   await screen.findByText('Idea 2');
 
-  fireEvent.click(card('Idea 2').getByRole('button', { name: 'Copy idea' }));
+  fireEvent.click(card('Idea 2').getByRole('button', { name: /^Copy idea:/ }));
 
   await waitFor(() =>
     expect(api.toast).toHaveBeenCalledWith('Copied', 'success')
@@ -528,11 +533,11 @@ it('marks an idea used and not used', async () => {
   open();
   await screen.findByText('Idea 1');
 
-  fireEvent.click(card('Idea 1').getByRole('button', { name: 'Mark used' }));
+  fireEvent.click(card('Idea 1').getByRole('button', { name: /^Mark used:/ }));
   expect(await card('Idea 1').findByText('Used')).toBeTruthy();
 
   fireEvent.click(
-    card('Idea 1').getByRole('button', { name: 'Mark not used' })
+    card('Idea 1').getByRole('button', { name: /^Mark not used:/ })
   );
   await waitFor(() => expect(card('Idea 1').queryByText('Used')).toBeNull());
   expect(sent('PUT').map((call) => call.body)).toEqual([
@@ -545,7 +550,7 @@ it('dismisses an idea and brings it back with Undo', async () => {
   open();
   await screen.findByText('Idea 1');
 
-  fireEvent.click(card('Idea 1').getByRole('button', { name: 'Dismiss' }));
+  fireEvent.click(card('Idea 1').getByRole('button', { name: /^Dismiss:/ }));
   await waitFor(() => expect(screen.queryByText('Idea 1')).toBeNull());
   await screen.findByRole('button', { name: 'Undo' });
   press('Undo');
@@ -562,7 +567,7 @@ it('says there is nothing left once the last idea is dismissed', async () => {
   open();
   await screen.findByText('Idea 1');
 
-  fireEvent.click(card('Idea 1').getByRole('button', { name: 'Dismiss' }));
+  fireEvent.click(card('Idea 1').getByRole('button', { name: /^Dismiss:/ }));
 
   expect(await screen.findByText('No ideas left')).toBeTruthy();
 });
@@ -572,7 +577,7 @@ it('keeps an idea on screen when the dismiss does not save', async () => {
   open();
   await screen.findByText('Idea 1');
 
-  fireEvent.click(card('Idea 1').getByRole('button', { name: 'Dismiss' }));
+  fireEvent.click(card('Idea 1').getByRole('button', { name: /^Dismiss:/ }));
 
   await waitFor(() =>
     expect(api.toast).toHaveBeenCalledWith(
@@ -638,13 +643,13 @@ it('frees the buttons of a listener when no answer comes', async () => {
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
 
-  press('Check now');
-  expect(button('Check now').disabled).toBe(true);
-  expect(button('Delete').disabled).toBe(true);
+  press('Check now: Home cooks');
+  expect(button('Check now: Home cooks').disabled).toBe(true);
+  expect(button('Delete: Home cooks').disabled).toBe(true);
   await act(() => vi.advanceTimersByTimeAsync(30000));
 
-  expect(button('Check now').disabled).toBe(false);
-  expect(button('Delete').disabled).toBe(false);
+  expect(button('Check now: Home cooks').disabled).toBe(false);
+  expect(button('Delete: Home cooks').disabled).toBe(false);
   expect(api.toast).toHaveBeenCalledWith(
     'That did not work. Try again.',
     'warning'
@@ -656,7 +661,7 @@ it('frees the form when a save is never answered', async () => {
   unanswered.add('PUT /listeners/l1');
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
-  press('Edit');
+  press('Edit: Home cooks');
 
   press('Save');
   expect(button('Loading').disabled).toBe(true);
@@ -672,9 +677,9 @@ const written = () => calls().filter((call) => call.method !== 'GET');
 
 it.each([
   ['Add listener', () => press('Add listener')],
-  ['Edit', () => press('Edit')],
+  ['Edit', () => press('Edit: Home cooks')],
   ['the switch', () => fireEvent.click(screen.getByRole('switch'))],
-  ['Check now', () => press('Check now')],
+  ['Check now', () => press('Check now: Home cooks')],
 ])(
   'offers an upgrade and sends nothing from %s on a plan without AI',
   async (_name, use) => {
@@ -698,7 +703,7 @@ it.each([
     expect((screen.getByRole('switch') as HTMLButtonElement).disabled).toBe(
       false
     );
-    expect(button('Check now').disabled).toBe(false);
+    expect(button('Check now: Home cooks').disabled).toBe(false);
     expect(written()).toEqual([]);
     expect(api.push).not.toHaveBeenCalled();
   }
@@ -709,13 +714,13 @@ it('takes a plan without AI to billing, and still lets it delete', async () => {
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
 
-  press('Check now');
+  press('Check now: Home cooks');
   fireEvent.click(
     await screen.findByRole('button', { name: 'Move to billing' })
   );
   await waitFor(() => expect(api.push).toHaveBeenCalledWith('/billing'));
 
-  press('Delete');
+  press('Delete: Home cooks');
   await screen.findByText('Delete this listener?');
   fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
   expect(await screen.findByText('Hear what people ask about')).toBeTruthy();
@@ -728,7 +733,7 @@ it('opens the paywall where there is one', async () => {
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
 
-  press('Check now');
+  press('Check now: Home cooks');
 
   expect(await screen.findByText('Upgrade to Post0 Pro')).toBeTruthy();
   expect(written()).toEqual([]);
@@ -744,7 +749,7 @@ it('leaves it to the server when the plan could not be read', async () => {
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
 
-  press('Check now');
+  press('Check now: Home cooks');
 
   await waitFor(() =>
     expect(api.toast).toHaveBeenCalledWith(
@@ -755,7 +760,7 @@ it('leaves it to the server when the plan could not be read', async () => {
 });
 
 const onIdea = (idea: string, name: string) =>
-  fireEvent.click(card(idea).getByRole('button', { name }));
+  fireEvent.click(card(idea).getByRole('button', { name: `${name}: ${idea}` }));
 const answerChange = (id: string) =>
   act(async () => answer[`PUT /listeners/matches/${id}`]());
 
@@ -835,7 +840,7 @@ it('brings back only the idea whose dismiss did not save', async () => {
 it('moves focus into the form and back to what opened it', async () => {
   open();
   await screen.findByRole('heading', { name: 'Home cooks' });
-  const opener = button('Edit');
+  const opener = button('Edit: Home cooks');
   opener.focus();
 
   fireEvent.click(opener);
@@ -853,7 +858,7 @@ it.each(['Cancel', 'Close'])(
     holdBack.add('PUT /listeners/l1');
     open();
     await screen.findByRole('heading', { name: 'Home cooks' });
-    press('Edit');
+    press('Edit: Home cooks');
     type('Name', 'Busy cooks');
     press('Save');
 
@@ -900,3 +905,29 @@ it.each([
     });
   }
 );
+
+it('names each button after the listener or the idea it acts on', async () => {
+  listeners = [
+    listener(1),
+    listener(2, { name: 'Tom & Jerry', lastRun: checked({ error: 'no' }) }),
+  ];
+  matches = [match(1), match(2, { usedAt: '2026-12-26T01:00:00.000Z' })];
+  open();
+  await screen.findByText('Idea 1');
+
+  for (const name of [
+    'Check now: Home cooks',
+    'Edit: Home cooks',
+    'Delete: Home cooks',
+    'Try again: Tom & Jerry',
+    'Copy idea: Idea 1',
+    'Mark used: Idea 1',
+    'Mark not used: Idea 2',
+    'Dismiss: Idea 1',
+  ]) {
+    expect(button(name)).toBeTruthy();
+  }
+  expect(
+    screen.getByRole('link', { name: 'Open conversation: Idea 1' })
+  ).toBeTruthy();
+});
