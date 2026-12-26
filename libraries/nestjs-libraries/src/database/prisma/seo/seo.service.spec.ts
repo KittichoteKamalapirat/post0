@@ -140,7 +140,9 @@ const setup = ({ pro = true, configured = true } = {}) => {
         const answer = answers.find(
           (a) => a.id === id && a.status === 'pending' && owns(org, a.checkId)
         );
-        answer && Object.assign(answer, data);
+        if (answer) {
+          Object.assign(answer, data);
+        }
       },
       endCheck: async (org: string, id: string, data: any) => {
         const check = checks.find(
@@ -175,8 +177,10 @@ const setup = ({ pro = true, configured = true } = {}) => {
     charges.push({ id: `spent-${charges.length}`, org: 'org', at, credits });
   // the 10 seconds of the reading lock pass
   const later = () => {
-    for (const key of [...mockRedis.keys()]) {
-      key.startsWith('seoCollect:') && mockRedis.delete(key);
+    for (const key of mockRedis.keys()) {
+      if (key.startsWith('seoCollect:')) {
+        mockRedis.delete(key);
+      }
     }
   };
   const age = (minutes: number) => {

@@ -139,7 +139,8 @@ const citationsFrom = (sources: any[]) => {
       continue;
     }
     url.hash = '';
-    for (const key of [...url.searchParams.keys()]) {
+    // a copy, because deleting while reading the live list skips the next one
+    for (const key of Array.from(url.searchParams.keys())) {
       if (/^(utm_.*|gclid|fbclid|msclkid)$/i.test(key)) {
         url.searchParams.delete(key);
       }

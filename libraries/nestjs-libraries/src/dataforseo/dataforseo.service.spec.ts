@@ -221,7 +221,7 @@ describe('DataforseoService', () => {
         markdown: 'Use **Acme**\0.',
         sources: [
           {
-            url: 'https://www.acme.com/a?utm_source=chatgpt.com&page=2&gclid=1#top',
+            url: 'https://www.acme.com/a?utm_source=chatgpt.com&utm_medium=ai&page=2&gclid=1#top',
           },
           { url: 'https://www.acme.com/a?page=2&fbclid=x', title: 'Acme\0 guide' },
           { url: 'http://blog.rival.io/post?msclkid=z', title: 'Rival' },
