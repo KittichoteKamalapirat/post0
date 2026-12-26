@@ -47,14 +47,14 @@ vi.mock('@post0/frontend/components/new-launch/add.edit.modal', () => ({
 vi.mock('@post0/frontend/components/new-launch/composer.steps', () => ({
   uploadingLabel: (label: string) => label,
   useMediaUpload: (onUploaded: (media: any[]) => void) => {
-    const latest = useRef(onUploaded);
-    latest.current = onUploaded;
+    // like the real one, it never sees a later callback
+    const first = useRef(onUploaded);
     return {
       uploading: false,
       progress: 0,
       add: ([file]: File[]) => {
         const arrive = () =>
-          latest.current([
+          first.current([
             { id: `id-${file.name}`, path: '/x.mp4', originalName: file.name },
           ]);
         return api.held ? api.held.push(arrive) : arrive();
@@ -72,6 +72,7 @@ const script = {
 let projects: VideoProject[];
 let left: number;
 let made: any[];
+let voices: number;
 let refuse: { path: string; status: number; body: unknown } | null;
 
 const reply = (body: unknown, status = 200) => {
@@ -89,6 +90,7 @@ beforeEach(() => {
   api.held = null;
   left = 300;
   made = [];
+  voices = 0;
   refuse = null;
   api.search = '';
   api.toast.mockReset();
@@ -104,6 +106,13 @@ beforeEach(() => {
     }
     if (path === '/posts/find-slot') {
       return reply({ date: '2026-12-27T02:00:00' });
+    }
+    if (path === '/video-projects/voice') {
+      return reply({
+        id: `voice-${++voices}`,
+        path: '/v.wav',
+        name: 'Voice.wav',
+      });
     }
     if (path === '/video-projects/script') {
       return reply(script);
@@ -125,6 +134,9 @@ beforeEach(() => {
           createdAt: '2026-12-26T06:00:00.000Z',
           recording: recordingId
             ? { id: recordingId, path: '/x.mp4', name: 'app.mov' }
+            : null,
+          voice: body.voiceId
+            ? { id: body.voiceId, path: '/v.wav', name: 'Voice.wav' }
             : null,
           pictures: (body.pictures || []).map((id: string) =>
             id ? { id, path: '/x.png', name: 'shot.png' } : null
@@ -354,6 +366,78 @@ it('keeps an upload that arrives late out of a script it is not for', async () =
   await writeTips();
   act(() => api.held!.pop()!());
   expect(screen.queryByText('shot.png')).toBeNull();
+}, 10000);
+
+it('records a voice while the preview plays, and makes the video with it', async () => {
+  const stopTrack = vi.fn();
+  const microphone = vi.fn(
+    async (): Promise<any> => ({ getTracks: () => [{ stop: stopTrack }] })
+  );
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: microphone },
+  });
+  vi.stubGlobal(
+    'MediaRecorder',
+    class {
+      state = 'inactive';
+      mimeType = 'audio/webm';
+      ondataavailable: (event: any) => void;
+      onstop: () => void;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable({ data: new Blob(['x']) });
+        this.onstop();
+      }
+    }
+  );
+  vi.stubGlobal(
+    'OfflineAudioContext',
+    class {
+      constructor(_channels: number, private length: number) {}
+      decodeAudioData = async () => ({ duration: 0.01 });
+      createBufferSource = () => ({ connect: vi.fn(), start: vi.fn() });
+      startRendering = async () => ({
+        getChannelData: () => new Float32Array(this.length),
+      });
+    }
+  );
+  Blob.prototype.arrayBuffer ||= async () => new ArrayBuffer(1);
+
+  await toEditor();
+  fireEvent.click(screen.getByLabelText('My own recording'));
+  expect(button('Make video, 10 credits').disabled).toBe(true);
+  screen.getByText('Record your voice first');
+
+  microphone.mockRejectedValueOnce(new Error('Denied'));
+  fireEvent.click(button('Record'));
+  await waitFor(() => expect(api.toast).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(button('Record'));
+  await screen.findByRole('button', { name: 'Stop preview' });
+  expect(button('Make video, 10 credits').disabled).toBe(true);
+  fireEvent.click(button('Stop recording'));
+  await screen.findByText(/Your voice is added/);
+  expect(stopTrack).toHaveBeenCalledTimes(1);
+  const { body } = api.request.mock.calls.find(
+    ([path]) => path === '/video-projects/voice'
+  )![1];
+  // 480 samples of 2 bytes after the 44 of the header
+  expect((body.get('file') as File).size).toBe(44 + 960);
+
+  // changing one's mind keeps the take
+  fireEvent.click(screen.getByLabelText('No voice, captions only'));
+  fireEvent.click(screen.getByLabelText('My own recording'));
+  fireEvent.click(button('Make video, 10 credits'));
+  await screen.findByText(/290 of 300/);
+  expect(made[0].voiceId).toBe('voice-1');
+  finish();
+  await screen.findByText('Your video is ready', {}, { timeout: 5000 });
+  fireEvent.click(screen.getByLabelText('No voice, captions only'));
+  expect(button('Make again, 10 credits')).toBeTruthy();
 }, 10000);
 
 it('starts from the idea and the format in the link', async () => {

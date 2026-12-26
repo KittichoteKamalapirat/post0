@@ -116,9 +116,12 @@ export const CreatePreview: FC<{
   onScene: (scene: number) => void;
   playing: boolean;
   onPlaying: (playing: boolean) => void;
-}> = ({ draft, scene, onScene, playing, onPlaying }) => {
+  // a new voice is being recorded, so the last one stays silent
+  quiet: boolean;
+}> = ({ draft, scene, onScene, playing, onPlaying, quiet }) => {
   const t = useT();
   const video = useRef<HTMLVideoElement>(null);
+  const voice = useRef<HTMLAudioElement>(null);
   const [recording, setRecording] = useState({
     length: 10,
     width: 9,
@@ -201,6 +204,16 @@ export const CreatePreview: FC<{
     return () => cancelAnimationFrame(frame);
   }, [playing, starts, total]);
 
+  // the preview always plays from the beginning
+  useEffect(() => {
+    const element = voice.current;
+    if (element && playing && !quiet) {
+      element.currentTime = 0;
+      element.play()?.catch(() => undefined);
+    }
+    return () => element?.pause();
+  }, [playing, quiet]);
+
   // a changed video starts again from a still
   useEffect(() => onPlaying(false), [draft]);
 
@@ -236,6 +249,9 @@ export const CreatePreview: FC<{
 
   return (
     <div className="flex flex-col gap-[14px]">
+      {draft.voice && (
+        <audio ref={voice} src={draft.voice.path} preload="auto" />
+      )}
       <div
         role="img"
         data-frame

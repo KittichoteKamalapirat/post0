@@ -48,13 +48,14 @@ const MAX_SCRIPTS_PER_DAY = 50;
 // is closed and refunded
 const STALE_MINUTES = 40;
 const VIDEO_EXTENSIONS = ['.mp4', '.mov'];
+const VOICE_EXTENSIONS = ['.wav'];
 const PICTURE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 const SOMETHING_WENT_WRONG =
   'Something went wrong while making this video. Your credits were given back.';
 
 type Script = Pick<
   MakeVideoDto,
-  'lines' | 'openings' | 'caption' | 'pictures'
+  'lines' | 'openings' | 'caption' | 'pictures' | 'voiceId'
 >;
 
 @Injectable()
@@ -100,7 +101,7 @@ export class VideoProjectService {
       ...project
     }: NonNullable<Awaited<ReturnType<VideoProjectRepository['getProject']>>>
   ) {
-    const { pictures, ...words } = JSON.parse(script) as Script;
+    const { pictures, voiceId, ...words } = JSON.parse(script) as Script;
     const own = async (id?: string | null) => {
       const media = id && (await this._mediaService.getOwnMedia(org, id));
       return media
@@ -111,8 +112,9 @@ export class VideoProjectService {
           }
         : null;
     };
-    const [recording, video, ownPictures, slides] = await Promise.all([
+    const [recording, voice, video, ownPictures, slides] = await Promise.all([
       own(recordingId),
+      own(voiceId),
       own(project.mediaId),
       Promise.all((pictures || []).map(own)),
       Promise.all(project.slides.map(own)),
@@ -125,6 +127,7 @@ export class VideoProjectService {
       ...(whole ? {} : { mediaId: null, path: null, thumbnail: null }),
       slides: whole ? slides : [],
       recording,
+      voice,
       pictures: ownPictures,
     };
   }
@@ -225,6 +228,31 @@ export class VideoProjectService {
     }
   }
 
+  // The browser sends every sound as a wav, whatever it was recorded in
+  async saveVoice(org: string, sound?: Buffer) {
+    this.assertEnabled();
+    if (
+      sound?.toString('latin1', 0, 4) !== 'RIFF' ||
+      sound.toString('latin1', 8, 12) !== 'WAVE'
+    ) {
+      throw new HttpException('We could not read this sound', 400);
+    }
+    const file = await this.storage.uploadStream(
+      Readable.from(sound),
+      'audio/wav',
+      'wav',
+      org
+    );
+    const { id, path } = await this._mediaService.saveFile(
+      org,
+      file.filename,
+      file.path,
+      'Voice.wav',
+      'audio'
+    );
+    return { id, path, name: 'Voice.wav' };
+  }
+
   async makeVideo(org: string, body: MakeVideoDto) {
     this.assertEnabled();
     if (FORMAT_LOOKS[body.format].slides) {
@@ -247,6 +275,14 @@ export class VideoProjectService {
         VIDEO_EXTENSIONS,
         'Add a recording of your app first'
       );
+      if (body.voiceId) {
+        await this.getReadyMedia(
+          org,
+          body.voiceId,
+          VOICE_EXTENSIONS,
+          'Record your voice again'
+        );
+      }
     }
 
     const client = this._temporalService.client.getRawClient();
@@ -268,7 +304,7 @@ export class VideoProjectService {
 
   private async startVideo(
     org: string,
-    { openings, lines, caption, pictures, ...body }: MakeVideoDto,
+    { openings, lines, caption, pictures, voiceId, ...body }: MakeVideoDto,
     client: NonNullable<ReturnType<TemporalService['client']['getRawClient']>>
   ) {
     if (await this.closeStale(org)) {
@@ -302,6 +338,7 @@ export class VideoProjectService {
               openings,
               lines,
               caption,
+              voiceId,
             } satisfies Script),
           }),
     });
@@ -413,6 +450,7 @@ export class VideoProjectService {
     org: string,
     directory: string,
     recordingId: string,
+    voiceId: string | undefined,
     job: Omit<RenderJob, 'directory'>
   ) {
     const { video, thumbnail } = await this._renderer.render({
@@ -424,6 +462,14 @@ export class VideoProjectService {
         'app recording',
         join(directory, 'recording')
       ),
+      voice:
+        voiceId &&
+        (await this.fetchOwn(
+          org,
+          voiceId,
+          'voice recording',
+          join(directory, 'voice')
+        )),
     });
     const cover = await this.upload(org, thumbnail, 'image/jpeg', 'jpg');
     const uploaded = await this.upload(org, video, 'video/mp4', 'mp4');
@@ -465,7 +511,7 @@ export class VideoProjectService {
     }
 
     const org = project.organizationId;
-    const { lines, pictures } = JSON.parse(project.script) as Script;
+    const { lines, pictures, voiceId } = JSON.parse(project.script) as Script;
     if (project.mediaId) {
       // an earlier attempt already made and saved the video
       return this.finishVideo(org, id, lines, {
@@ -491,6 +537,7 @@ export class VideoProjectService {
             org,
             directory,
             project.recordingId,
+            voiceId,
             job
           );
 

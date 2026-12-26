@@ -1,9 +1,14 @@
 'use client';
 
 import { FC } from 'react';
+import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { RowButton } from '@post0/frontend/components/design/primitives';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import {
+  pillOutlineClassName,
+  RowButton,
+} from '@post0/frontend/components/design/primitives';
 import { webUrl } from '@post0/frontend/components/inspiration/inspiration.types';
 import { ListenerMatch } from '@post0/frontend/components/listening/listening.types';
 import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
@@ -18,9 +23,15 @@ export const MatchCard: FC<{
   onDismiss: () => void;
 }> = ({ match, onCopy, onUsed, onDismiss }) => {
   const t = useT();
+  const { createEnabled } = useVariables();
   const link = webUrl(match.url);
+  // the Create page takes 500 characters. The cut can leave half of an emoji,
+  // which cannot be written in an address
+  const idea = match.idea.slice(0, 500).replace(/\p{Surrogate}/gu, '');
+  const video = `/create?idea=${encodeURIComponent(idea)}&format=tips`;
   const named = useActionLabel(match.idea);
   const openText = t('listening_open', 'Open conversation');
+  const videoText = t('listening_make_video', 'Make a video');
   const copyText = t('listening_copy_idea', 'Copy idea');
   const usedText = match.usedAt
     ? t('listening_mark_unused', 'Mark not used')
@@ -66,6 +77,17 @@ export const MatchCard: FC<{
         )}
       </div>
       <div className="mt-auto flex flex-wrap gap-[8px]">
+        {createEnabled && (
+          <Link
+            href={video}
+            prefetch={false}
+            aria-label={named(videoText)}
+            // a RowButton to the eye, the ::after makes it 44px on phones
+            className={`${pillOutlineClassName} relative inline-flex shrink-0 h-[34px] px-[14px] text-[13px] mobile:h-[40px] mobile:after:content-[""] mobile:after:absolute mobile:after:inset-x-0 mobile:after:-inset-y-[3px]`}
+          >
+            {videoText}
+          </Link>
+        )}
         <RowButton aria-label={named(copyText)} onClick={onCopy}>
           {copyText}
         </RowButton>

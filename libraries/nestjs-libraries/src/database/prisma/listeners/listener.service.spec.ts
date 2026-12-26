@@ -43,6 +43,7 @@ function setup(options: Options = {}) {
     description: 'People stuck on what to cook',
     questions: ['plan meals', 'quick dinner'],
     active: true,
+    runMinute: 0,
     deletedAt: null as Date | null,
     organization: { deletedAt: null as Date | null },
     ...options.listener,
@@ -64,7 +65,15 @@ function setup(options: Options = {}) {
     getById: jest.fn(async () => ({ id: 'l1', ...listener, runs: [] as never[] })),
     openRun: jest.fn(async () => ({ ...run, _count: { items: items.length } })),
     countRuns: jest.fn(async () => 0),
-    due: jest.fn(async () => [{ id: 'l1', organizationId: 'o1' }]),
+    create: jest.fn(async (_orgId: string, values: object) => {
+      Object.assign(listener, values);
+      return { id: 'l1' };
+    }),
+    due: jest.fn(async (_day: string, minute: number) =>
+      listener.runMinute <= minute
+        ? [{ id: 'l1', organizationId: 'o1' }]
+        : []
+    ),
     saveFound: jest.fn(async (_run, rows, unavailable: string[]) => {
       items.push(
         ...rows.map((row: object, index: number) => ({
@@ -567,6 +576,46 @@ describe('starting runs', () => {
       await expect(request()).rejects.toMatchObject({ status: 503 });
     }
     expect(startWorkflow).not.toHaveBeenCalled();
+  });
+});
+
+describe('the minute of the day a listener is due from', () => {
+  const at = (time: string) =>
+    jest.useFakeTimers().setSystemTime(new Date(`2026-12-26T${time}Z`));
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ['00:00:00', 0],
+    ['09:17:59', 557],
+    ['23:30:00', 1410],
+    // a sweep every 15 minutes could pass by a later one until the day ends
+    ['23:59:00', 1410],
+  ])('is kept when it is made at %s: %i', async (time, minute) => {
+    at(time);
+    const { service, listener } = setup();
+
+    await service.create('o1', {
+      name: 'Cooks',
+      description: 'People stuck on dinner',
+      questions: ['dinner ideas'],
+      active: false,
+    });
+
+    expect(listener.runMinute).toBe(minute);
+  });
+
+  it('is when the sweep starts it, and not before', async () => {
+    const { service, startWorkflow } = setup({ listener: { runMinute: 557 } });
+
+    at('09:16:59');
+    await service.startDue();
+    expect(startWorkflow).not.toHaveBeenCalled();
+
+    at('09:17:00');
+    await service.startDue();
+    expect(startWorkflow).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import type {
   Draft,
+  Recording,
   Script,
   VideoProject,
   VideoProjects,
@@ -72,7 +73,7 @@ export const useVideoActions = () => {
   );
 
   const makeVideo = useCallback(
-    ({ recording, pictures, ...draft }: Draft) =>
+    ({ recording, voice, pictures, ...draft }: Draft) =>
       send<Pick<VideoProject, 'id'>>(
         fetch('/video-projects', {
           method: 'POST',
@@ -84,6 +85,7 @@ export const useVideoActions = () => {
             caption: draft.caption,
             captionStyle: draft.captionStyle,
             recordingId: recording?.id,
+            voiceId: voice?.id,
             pictures: pictures?.map((picture) => picture?.id || ''),
           }),
         })
@@ -91,5 +93,13 @@ export const useVideoActions = () => {
     []
   );
 
-  return { writeScript, makeVideo };
+  const saveVoice = useCallback((sound: Blob) => {
+    const body = new FormData();
+    body.append('file', sound, 'voice.wav');
+    return send<Recording>(
+      fetch('/video-projects/voice', { method: 'POST', body })
+    );
+  }, []);
+
+  return { writeScript, makeVideo, saveVoice };
 };

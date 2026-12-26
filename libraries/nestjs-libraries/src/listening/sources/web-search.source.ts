@@ -1,3 +1,4 @@
+import { uniqBy } from 'lodash';
 import {
   asText,
   isHostOn,
@@ -25,6 +26,9 @@ const SAME_SITE = /^(?:(?:www|old|new|np|m|amp)\.)?(reddit|quora)\.com$/;
 const MAX_RESULTS = 10;
 // A longer address would not fit the unique index
 const MAX_URL_LENGTH = 2048;
+// Reddit gives every comment its own address, and a thread one with its
+// title and one without, all one conversation
+const THREAD = /^\/r\/[^/]+\/comments\/[^/]+/;
 
 const pageAddress = (value: string) => {
   let url: URL;
@@ -39,7 +43,9 @@ const pageAddress = (value: string) => {
   }
 
   const host = url.hostname.replace(SAME_SITE, 'www.$1.com');
-  const address = `https://${host}${url.pathname.replace(/\/+$/, '')}`;
+  const path = url.pathname.replace(/\/+$/, '');
+  const thread = isHostOn(url, ['reddit.com']) && THREAD.exec(path)?.[0];
+  const address = `https://${host}${thread || path}`;
   return address.length <= MAX_URL_LENGTH ? address : undefined;
 };
 
@@ -58,7 +64,7 @@ export class WebSearchSource implements ListeningSource {
       .find((search) => search.isEnabled())
       .search(question, SITES, MAX_RESULTS);
 
-    return results.flatMap(({ url, title, snippet }) => {
+    const conversations = results.flatMap(({ url, title, snippet }) => {
       const address = pageAddress(url);
       return address
         ? [
@@ -70,5 +76,7 @@ export class WebSearchSource implements ListeningSource {
           ]
         : [];
     });
+
+    return uniqBy(conversations, 'url');
   }
 }
