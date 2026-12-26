@@ -1,4 +1,5 @@
 import { LengthFinishReasonError } from 'openai/error';
+import sharp from 'sharp';
 import { DataforseoError } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { ToolsService } from './tools.service';
 
@@ -51,6 +52,20 @@ const body = {
   words: 'Stop stretching before you run. Do this instead.',
   idea: 'My app turns a recipe video into a shopping list',
 };
+
+const part = (points: number) => ({ points, note: ' A note. ' });
+const adScore = {
+  format: 'usVsThem',
+  stop: part(14.4),
+  clear: part(25),
+  offer: part(9),
+  trust: part(-3),
+  next: part(0),
+  fixes: [' Make the headline bigger ', '', 'Add a button', 'Third', 'Fourth'],
+};
+
+const picture = (width: number, height: number) =>
+  sharp({ create: { width, height, channels: 4, background: '#0000' } });
 
 const metric = (label: string, ...totals: (string | number)[]) => ({
   label,
@@ -111,11 +126,12 @@ const setup = (
   scoreHook = jest.fn(async () => answer as any),
   breakDownFormat = jest.fn(async () => breakdown as any),
   checkAnalytics = jest.fn(async () => [] as any[]),
+  scoreAd = jest.fn(async (_picture: string) => adScore as any),
   youtubeTrends = jest.fn(async () => trends as any),
   enabled = true
 ) => ({
   service: new ToolsService(
-    { scoreHook, breakDownFormat } as any,
+    { scoreHook, breakDownFormat, scoreAd } as any,
     {
       getIntegrationsList: async (org: string) =>
         org === 'org' ? channels.filter((found) => !found.deletedAt) : [],
@@ -137,6 +153,7 @@ const setup = (
   scoreHook,
   breakDownFormat,
   checkAnalytics,
+  scoreAd,
   youtubeTrends,
 });
 
@@ -165,6 +182,7 @@ describe('ToolsService', () => {
     await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
       status(404)
     );
+    await expect(service.scoreAd('org')).rejects.toMatchObject(status(404));
     await expect(
       service.gradeAccount(org, { integration: 'tiktok' })
     ).rejects.toMatchObject(status(404));
@@ -206,6 +224,7 @@ describe('ToolsService', () => {
       hookTest: { left: 0, limit: 10 },
       format: { left: 5, limit: 5 },
       rising: { left: 5, limit: 5 },
+      ad: { left: 5, limit: 5 },
       grade,
     });
     await expect(
@@ -216,6 +235,7 @@ describe('ToolsService', () => {
       hookTest: { left: 10, limit: 10 },
       format: { left: 5, limit: 5 },
       rising: { left: 5, limit: 5 },
+      ad: { left: 5, limit: 5 },
       grade: { channels: [], platforms },
     });
   });
@@ -233,6 +253,7 @@ describe('ToolsService', () => {
       hookTest: { left: 10, limit: 10 },
       format: { left: 5, limit: 5 },
       rising: { left: 5, limit: 5 },
+      ad: { left: 5, limit: 5 },
       grade,
     });
 
@@ -255,6 +276,7 @@ describe('ToolsService', () => {
       hookTest: { left: 9, limit: 10 },
       format: { left: 5, limit: 5 },
       rising: { left: 5, limit: 5 },
+      ad: { left: 5, limit: 5 },
       grade,
     });
   });
@@ -298,6 +320,7 @@ describe('ToolsService', () => {
       hookTest: { left: 10, limit: 10 },
       format: { left: 0, limit: 5 },
       rising: { left: 5, limit: 5 },
+      ad: { left: 5, limit: 5 },
       grade,
     });
   });
@@ -331,6 +354,77 @@ describe('ToolsService', () => {
     await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
       status(500)
     );
+  });
+
+  it('scores an ad with the sum of its parts, and sends a small jpeg without the camera data', async () => {
+    const { service, scoreAd } = setup();
+    const file = await picture(3000, 1500)
+      .withExif({ IFD0: { Artist: 'Andy' } })
+      .png()
+      .toBuffer();
+
+    expect(await service.scoreAd('org', file)).toEqual({
+      score: 43,
+      format: 'usVsThem',
+      parts: [
+        { key: 'stop', points: 14, note: 'A note.' },
+        { key: 'clear', points: 20, note: 'A note.' },
+        { key: 'offer', points: 9, note: 'A note.' },
+        { key: 'trust', points: 0, note: 'A note.' },
+        { key: 'next', points: 0, note: 'A note.' },
+      ],
+      fixes: ['Make the headline bigger', 'Add a button', 'Third'],
+      left: 4,
+      limit: 5,
+    });
+    const [start, sent] = scoreAd.mock.calls[0][0].split(',');
+    expect(start).toBe('data:image/jpeg;base64');
+    const seen = await sharp(Buffer.from(sent, 'base64')).metadata();
+    expect(seen).toMatchObject({ format: 'jpeg', width: 1536, height: 768 });
+    expect(seen.exif).toBeUndefined();
+  });
+
+  it('refuses a file that is not a picture without using a try', async () => {
+    const { service, scoreAd } = setup();
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'
+    );
+    const gif = await picture(9, 9).gif().toBuffer();
+
+    for (const file of [undefined, Buffer.from('hello'), svg, gif]) {
+      await expect(service.scoreAd('org', file)).rejects.toMatchObject(
+        status(400)
+      );
+    }
+    expect(scoreAd).not.toHaveBeenCalled();
+    expect((await service.getTools('org')).ad).toEqual({ left: 5, limit: 5 });
+  });
+
+  it('gives a workspace 5 ad scores a day', async () => {
+    const { service, scoreAd } = setup();
+    const file = await picture(9, 9).webp().toBuffer();
+    for (let i = 0; i < 5; i++) {
+      await service.scoreAd('org', file);
+    }
+
+    await expect(service.scoreAd('org', file)).rejects.toMatchObject(
+      status(429)
+    );
+    expect(scoreAd).toHaveBeenCalledTimes(5);
+  });
+
+  it('counts an ad score that came back without its parts', async () => {
+    const { service } = setup(
+      undefined,
+      undefined,
+      undefined,
+      jest.fn(async () => ({ ...adScore, trust: undefined }))
+    );
+
+    await expect(
+      service.scoreAd('org', await picture(9, 9).png().toBuffer())
+    ).rejects.toMatchObject(status(500));
+    expect((await service.getTools('org')).ad).toEqual({ left: 4, limit: 5 });
   });
 
   it('finds rising topics, without the niche itself or one topic twice', async () => {
@@ -376,6 +470,7 @@ describe('ToolsService', () => {
       undefined,
       undefined,
       undefined,
+      undefined,
       jest.fn(async () => {
         throw new Error('timeout');
       })
@@ -395,6 +490,7 @@ describe('ToolsService', () => {
     ]) {
       mockRedis.clear();
       const { service } = setup(
+        undefined,
         undefined,
         undefined,
         undefined,
@@ -423,6 +519,7 @@ describe('ToolsService', () => {
 
   it('leaves rising topics out without a source of trends', async () => {
     const { service, youtubeTrends } = setup(
+      undefined,
       undefined,
       undefined,
       undefined,

@@ -10,6 +10,7 @@ import {
 import type { SeoMarket } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type {
   AccountGrade,
+  AdScore,
   CreatorTools,
   FormatBreakdown,
   HookResult,
@@ -61,6 +62,17 @@ export const useRisingTopics = () => {
       ),
     []
   );
+};
+
+export const useAdScore = () => {
+  const fetch = useFetch();
+  return useCallback((picture: File) => {
+    const body = new FormData();
+    body.append('file', picture);
+    return send<AdScore>(
+      fetch('/creator-tools/ad-score', { method: 'POST', body })
+    );
+  }, []);
 };
 
 export const useGradeAccount = () => {

@@ -12,9 +12,10 @@ import { HookTest } from '@post0/frontend/components/tools/hook.score';
 import { GradeAccount } from '@post0/frontend/components/tools/grade.account';
 import { FormatBreakdown } from '@post0/frontend/components/tools/format.breakdown';
 import { RisingTopicsFinder } from '@post0/frontend/components/tools/rising.topics';
+import { AdScorer } from '@post0/frontend/components/tools/ad.score';
 import { useCreatorTools } from '@post0/frontend/components/tools/use.tools';
 
-const TOOLS = ['hookTest', 'format', 'rising', 'grade'] as const;
+const TOOLS = ['hookTest', 'format', 'rising', 'ad', 'grade'] as const;
 type Tool = (typeof TOOLS)[number];
 
 export const Tools: FC = () => {
@@ -25,6 +26,7 @@ export const Tools: FC = () => {
     hookTest: t('tools_hook', 'Hook test'),
     format: t('tools_format', 'Steal this format'),
     rising: t('tools_rising', 'Rising topics'),
+    ad: t('tools_ad', 'Score my ad'),
     grade: t('tools_grade', 'Grade my account'),
   };
 
@@ -108,6 +110,15 @@ export const Tools: FC = () => {
           />
         </div>
       )}
+      <div hidden={tool !== 'ad'}>
+        <AdScorer
+          tries={data.ad}
+          onScored={(ad) =>
+            void mutate((now) => now && { ...now, ad }, { revalidate: false })
+          }
+          onRefused={() => void mutate()}
+        />
+      </div>
       <div hidden={tool !== 'grade'}>
         <GradeAccount {...data.grade} />
       </div>

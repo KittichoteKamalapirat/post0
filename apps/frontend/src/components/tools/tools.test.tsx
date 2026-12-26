@@ -51,6 +51,16 @@ const breakdown = {
   ],
 };
 
+const adScore = {
+  score: 61,
+  format: 'usVsThem',
+  parts: [
+    { key: 'stop', points: 15, note: 'The red cross catches the eye.' },
+    { key: 'clear', points: 6, note: 'The small print is unreadable.' },
+  ],
+  fixes: ['Cut the small print', 'Add a [4.8 stars] line'],
+};
+
 let channels: { id: string; name: string; picture: null; identifier: string }[];
 let report: unknown;
 
@@ -98,6 +108,7 @@ beforeEach(() => {
         hookTest: { left, limit: 10 },
         format: { left: formatsLeft, limit: 5 },
         rising,
+        ad: { left: 5, limit: 5 },
         grade: { channels, platforms: ['TikTok', 'Instagram'] },
       });
     }
@@ -113,6 +124,9 @@ beforeEach(() => {
     if (path === '/creator-tools/format') {
       formatsLeft -= 1;
       return reply({ ...breakdown, left: formatsLeft, limit: 5 });
+    }
+    if (path === '/creator-tools/ad-score') {
+      return reply({ ...adScore, left: 4, limit: 5 });
     }
     left -= 1;
     return reply({
@@ -294,6 +308,78 @@ it('keeps both texts when a breakdown is refused', async () => {
   );
   expect(words.value).toBe('I wasted two hours a week until I did this.');
   expect(idea.value).toBe('A meal planner app');
+});
+
+const openAd = async () => {
+  URL.createObjectURL = () => 'blob:ad';
+  URL.revokeObjectURL = () => undefined;
+  await open();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Score my ad' })[0]);
+  return {
+    file: screen.getByLabelText('Ad picture file'),
+    run: screen.getAllByRole('button', {
+      name: 'Score my ad',
+    })[1] as HTMLButtonElement,
+  };
+};
+const ad = (type = 'image/png') => new File(['ad'], 'ad', { type });
+
+it('scores an ad, names its format and says what to fix first', async () => {
+  const { file, run } = await openAd();
+  expect(screen.getByText('5 of 5 free ad scores left today')).toBeTruthy();
+  expect(run.disabled).toBe(true);
+
+  const picture = ad();
+  fireEvent.change(file, { target: { files: [picture] } });
+  fireEvent.click(run);
+
+  expect(await screen.findByText('61')).toBeTruthy();
+  expect(api.request.mock.calls.at(-1)![1].body.get('file').name).toBe('ad');
+  expect(screen.getByRole('heading', { name: 'Us vs them' })).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('listitem')
+      .slice(0, 4)
+      .map((item) => item.textContent)
+  ).toEqual([
+    '1Cut the small print',
+    '2Add a [4.8 stars] line',
+    '15/20Stops the scrollThe red cross catches the eye.',
+    '6/20Clear at a glanceThe small print is unreadable.',
+  ]);
+  expect(screen.getByText('4 of 5 free ad scores left today')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Score another ad' }));
+  expect(screen.queryByAltText('Your ad')).toBeNull();
+});
+
+it('does not take a file that is not a picture, or is too big', async () => {
+  const { file, run } = await openAd();
+  fireEvent.change(file, { target: { files: [ad('video/mp4')] } });
+  expect(api.toast).toHaveBeenCalledWith(
+    'Use a JPG, PNG or WebP picture.',
+    'warning'
+  );
+  const big = ad();
+  Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
+  fireEvent.change(file, { target: { files: [big] } });
+  expect(api.toast).toHaveBeenCalledWith(
+    'This picture is too big. The most is 10 MB.',
+    'warning'
+  );
+  expect(run.disabled).toBe(true);
+});
+
+it('keeps the ad when the score is refused', async () => {
+  refuse = { status: 429, body: { message: 'Come back tomorrow.' } };
+  const { file, run } = await openAd();
+  fireEvent.change(file, { target: { files: [ad()] } });
+  fireEvent.click(run);
+
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenCalledWith('Come back tomorrow.', 'warning')
+  );
+  expect(screen.getByAltText('Your ad')).toBeTruthy();
 });
 
 const openGrade = async () => {

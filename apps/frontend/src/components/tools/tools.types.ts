@@ -1,3 +1,8 @@
+import type {
+  AdFormat,
+  AdPart,
+} from '@post0/nestjs-libraries/dtos/tools/ad.score.dto';
+
 export interface HookVersion {
   line: string;
   score: number;
@@ -31,11 +36,20 @@ export interface RisingTopics extends Tries {
   popular: string[];
 }
 
+export interface AdScore extends Tries {
+  // the sum of the points of the parts
+  score: number;
+  format: AdFormat;
+  parts: { key: AdPart; points: number; note: string }[];
+  fixes: string[];
+}
+
 export interface CreatorTools {
   hookTest: Tries;
   format: Tries;
   // null when the server has no source of trends
   rising: Tries | null;
+  ad: Tries;
   grade: { channels: GradeChannel[]; platforms: string[] };
 }
 
