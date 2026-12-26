@@ -123,7 +123,7 @@ const rank = (answers: ReadAnswer[]) =>
 export const insights = (
   answers: ReadAnswer[],
   check: { brand: string; domain: string },
-  competitors: { domain?: string }[]
+  competitors: { name: string; domain?: string }[]
 ): SeoInsights => {
   const answered = answers.filter((a) => a.status === 'answered');
   const score = scoreOf(answers);
@@ -141,6 +141,13 @@ export const insights = (
     'domain'
   );
 
+  // every rival the customer listed is shown, named by an answer or not
+  const unnamed = competitors.map(({ name }) => ({
+    name,
+    kind: 'listed' as SeoBrandKind,
+    count: 0,
+  }));
+
   return {
     score,
     brands: orderBy(
@@ -150,7 +157,7 @@ export const insights = (
           kind: 'own' as SeoBrandKind,
           count: score?.mentioned || 0,
         },
-        ...rank(answered),
+        ...uniqBy([...rank(answered), ...unnamed], (p) => brandKey(p.name)),
       ],
       'count',
       'desc'
