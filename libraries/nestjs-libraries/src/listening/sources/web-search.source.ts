@@ -47,14 +47,16 @@ export class WebSearchSource implements ListeningSource {
   identifier = 'web';
   name = 'Reddit and Quora';
 
-  constructor(private _search: WebSearch) {}
+  constructor(private _searches: WebSearch[]) {}
 
   isEnabled() {
-    return this._search.isEnabled();
+    return this._searches.some((search) => search.isEnabled());
   }
 
   async search(question: string) {
-    const results = await this._search.search(question, SITES, MAX_RESULTS);
+    const results = await this._searches
+      .find((search) => search.isEnabled())
+      .search(question, SITES, MAX_RESULTS);
 
     return results.flatMap(({ url, title, snippet }) => {
       const address = pageAddress(url);
