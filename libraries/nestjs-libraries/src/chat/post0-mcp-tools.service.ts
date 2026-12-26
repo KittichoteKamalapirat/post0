@@ -1238,25 +1238,7 @@ export class Post0McpToolsService {
         }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
-          const post = await this.postsService.getPostById(input.postId, org);
-          if (
-            !post ||
-            post.deletedAt ||
-            post.integration?.deletedAt ||
-            !isMcpConnectablePlatform(post.integration?.providerIdentifier)
-          )
-            throw new BadRequestException('Post0 post not found.');
-          // deleting goes by group, which a comment shares with its post
-          if (post.parentPostId)
-            throw new BadRequestException(
-              'This id is a comment. Pass the postId of the post it belongs to.'
-            );
-          // deletePost refuses iPhone-app batch posts everywhere; say why here
-          // instead of its calendar message
-          if (post.creationMethod === 'POST0')
-            throw new BadRequestException(
-              'This post was scheduled from the Post0 iPhone app as part of a batch, so it cannot be deleted here.'
-            );
+          const post = await this.ownPost(org, input.postId, 'deleted');
           await this.postsService.deletePost(org, post.group);
           return {
             postId: post.id,
@@ -1265,6 +1247,217 @@ export class Post0McpToolsService {
               ? {
                   note: 'Removed from Post0 only. The post is still live on the platform; delete it there to take it down.',
                 }
+              : {}),
+          };
+        },
+      }),
+      updatePost0Post: createTool({
+        id: 'updatePost0Post',
+        description:
+          'Change a draft or a scheduled post that is not published yet: replace its caption, move it to another time, or both. Use listPost0Posts to find the postId. Its media, first comment and channel settings stay as they are. A scheduled post keeps being scheduled at the new time; a draft stays a draft. Published and failed posts cannot be changed here.',
+        mcp: {
+          annotations: {
+            title: 'Edit or reschedule Post0 post',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          postId: z.string().describe('Post id from listPost0Posts or a create tool.'),
+          text: z
+            .string()
+            .trim()
+            .min(1)
+            .optional()
+            .describe('The new caption, replacing the whole current one.'),
+          date: z
+            .string()
+            .datetime()
+            .optional()
+            .describe('The new publish time, a UTC ISO date in the future.'),
+        }),
+        outputSchema: z.object({
+          postId: z.string(),
+          publishDate: z.string(),
+          state: z.string(),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          if (input.text === undefined && !input.date)
+            throw new BadRequestException('Pass text, date or both.');
+          if (input.date && !dayjs.utc(input.date).isAfter(dayjs.utc()))
+            throw new BadRequestException('date must be in the future.');
+          const post = await this.ownPost(org, input.postId, 'changed');
+          if (post.state !== 'QUEUE' && post.state !== 'DRAFT')
+            throw new BadRequestException(
+              'Only drafts and scheduled posts that are not published yet can be changed.'
+            );
+          // it may be publishing right now
+          if (
+            post.state === 'QUEUE' &&
+            !dayjs.utc(post.publishDate).isAfter(dayjs.utc())
+          )
+            throw new BadRequestException(
+              'The publish time of this post already passed, so it cannot be changed.'
+            );
+          // The text first: it refuses a post whose time already passed, and
+          // leaves the publish workflow as it is
+          if (input.text !== undefined)
+            await this.postsService.updatePostContent(
+              org,
+              post.id,
+              contentHtml('', input.text),
+              'MCP'
+            );
+          // Like moving it on the calendar: a scheduled post is queued again at
+          // the new time, a draft keeps its state
+          if (input.date)
+            await this.postsService.changeDate(
+              org,
+              post.id,
+              input.date,
+              'schedule'
+            );
+          return {
+            postId: post.id,
+            publishDate: dayjs.utc(input.date || post.publishDate).toISOString(),
+            state: post.state as string,
+          };
+        },
+      }),
+      createPost0TextPost: createTool({
+        id: 'createPost0TextPost',
+        description:
+          'Post text with no image or video now, schedule it for later, or save it as a draft on one connected channel, for example a LinkedIn, X, Threads or Facebook post. Platforms that need media, like Instagram, TikTok, YouTube and Pinterest, refuse it; use the photo, video or Pin tools for those. Inspect the channel first for its caption limit and settings. Add firstComment to post a comment right after it. To post the same text to several platforms, call this once per channel.',
+        mcp: {
+          annotations: {
+            title: 'Create Post0 text post',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: false,
+            openWorldHint: true,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          channelId: z.string(),
+          text: z.string().trim().min(1).describe('The post text.'),
+          type: z.enum(['draft', 'schedule', 'now']).default('draft'),
+          date: z.string().datetime().optional(),
+          settings: settingsSchema,
+          firstComment: firstCommentSchema,
+        }),
+        outputSchema: z.object({
+          posts: z.array(
+            z.object({ postId: z.string(), integration: z.string() })
+          ),
+          warning: z
+            .string()
+            .optional()
+            .describe(
+              'Set when the post was saved as a draft but would be refused on publish, for example on a platform that needs media. Tell the user.'
+            ),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          if (input.type === 'schedule' && !input.date)
+            throw new BadRequestException(
+              'A UTC date is required for a scheduled post.'
+            );
+          const channel = await this.integrationService.getIntegrationById(
+            org,
+            input.channelId
+          );
+          if (
+            !channel ||
+            channel.deletedAt ||
+            !isMcpConnectablePlatform(channel.providerIdentifier)
+          )
+            throw new BadRequestException('Post0 channel not found.');
+          if (channel.disabled)
+            throw new BadRequestException('This Post0 channel is disabled.');
+
+          const providerSettings = {
+            ...input.settings,
+            __type: channel.providerIdentifier,
+          } as AllProvidersSettings;
+          const content = contentHtml('', input.text);
+          const comment = firstCommentValue(
+            channel.providerIdentifier,
+            input.firstComment
+          );
+
+          // Same server-side checks as the dashboard and public API; the
+          // channel's media rules refuse text alone where media is required.
+          // Like the photo tool, a draft can be incomplete
+          const [validation] = await this.postsService.validatePosts(org, [
+            {
+              integration: { id: channel.id },
+              settings: providerSettings,
+              value: [{ content, image: [] }],
+            },
+          ]);
+          if (input.type !== 'draft') {
+            if (!validation.valid) {
+              throw new BadRequestException(
+                `${validation.name}: ${
+                  validation.settingsError || 'Please fix your settings'
+                }`
+              );
+            }
+            if (validation.errors !== true) {
+              throw new BadRequestException(
+                `${validation.name}: ${validation.errors}`
+              );
+            }
+            if (validation.tooLong) {
+              throw new BadRequestException(
+                `${validation.name}: The maximum characters is ${validation.maximumCharacters}`
+              );
+            }
+          }
+
+          const posts = await this.postsService.createPost(
+            org,
+            {
+              date: input.date || new Date().toISOString(),
+              type: input.type,
+              shortLink: false,
+              tags: [],
+              posts: [
+                {
+                  integration: channel,
+                  group: makeId(10),
+                  settings: providerSettings,
+                  value: [
+                    { content, id: makeId(10), delay: 0, image: [] },
+                    ...comment,
+                  ],
+                },
+              ],
+            },
+            'MCP'
+          );
+          this.track(org, 'post_scheduled', {
+            provider_count: posts.length,
+            type: input.type,
+            source: 'mcp',
+          });
+          return {
+            posts,
+            ...(validation.errors !== true
+              ? { warning: `${validation.name}: ${validation.errors}` }
               : {}),
           };
         },
@@ -1482,6 +1675,34 @@ export class Post0McpToolsService {
         },
       }),
     };
+  }
+
+  // A main post of the organization that the MCP tools may change or delete
+  private async ownPost(
+    org: string,
+    postId: string,
+    action: 'changed' | 'deleted'
+  ) {
+    const post = await this.postsService.getPostById(postId, org);
+    if (
+      !post ||
+      post.deletedAt ||
+      post.integration?.deletedAt ||
+      !isMcpConnectablePlatform(post.integration?.providerIdentifier)
+    )
+      throw new BadRequestException('Post0 post not found.');
+    // posts change and delete by group, which a comment shares with its post
+    if (post.parentPostId)
+      throw new BadRequestException(
+        'This id is a comment. Pass the postId of the post it belongs to.'
+      );
+    // the posts service refuses iPhone-app batch posts everywhere; say why
+    // here instead of its calendar message
+    if (post.creationMethod === 'POST0')
+      throw new BadRequestException(
+        `This post was scheduled from the Post0 iPhone app as part of a batch, so it cannot be ${action} here.`
+      );
+    return post;
   }
 
   // Only channels that listPost0Channels shows, so a returned id can be used
