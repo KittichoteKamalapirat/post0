@@ -77,6 +77,9 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { ListenerRepository } from '@post0/nestjs-libraries/database/prisma/listeners/listener.repository';
+import { ListenerService } from '@post0/nestjs-libraries/database/prisma/listeners/listener.service';
+import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.manager';
 
 @Global()
 @Module({
@@ -159,6 +162,9 @@ import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.serv
     DataforseoService,
     SeoRepository,
     SeoService,
+    ListenerRepository,
+    ListenerService,
+    ListeningManager,
   ],
   get exports() {
     return this.providers;

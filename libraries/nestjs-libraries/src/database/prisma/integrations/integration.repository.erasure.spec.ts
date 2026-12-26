@@ -14,6 +14,7 @@ function setup(storage: Record<string, unknown> = { removeOrganizationFiles: moc
     post: { updateMany: jest.fn() },
     media: { updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     inspiration: { deleteMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+    listener: { deleteMany: jest.fn() },
     errors: { deleteMany: jest.fn() },
     comments: { deleteMany: jest.fn() },
     notifications: { deleteMany: jest.fn() },
@@ -41,6 +42,7 @@ describe('account removal', () => {
     });
     expect(prisma.oAuthAuthorization.deleteMany).toHaveBeenCalledWith({ where });
     expect(prisma.inspiration.deleteMany).toHaveBeenCalledWith({ where });
+    expect(prisma.listener.deleteMany).toHaveBeenCalledWith({ where });
   });
 
   it('removes the stored covers of saved links when the storage has no workspace prefix', async () => {

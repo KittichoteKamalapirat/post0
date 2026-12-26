@@ -55,5 +55,10 @@ const getErrorMessage = (error: {
         default:
           return 'You have used all the clipping minutes of your subscription for this month. Please upgrade your subscription to clip more videos.';
       }
+    case Sections.AI:
+      switch (error.action) {
+        default:
+          return 'Your subscription does not include AI features. Please upgrade your subscription to use them.';
+      }
   }
 };

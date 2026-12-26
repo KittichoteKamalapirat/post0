@@ -1128,6 +1128,8 @@ export class IntegrationRepository {
       }),
       // nothing else refers to a saved link, its channel rows go with it
       this._prisma.inspiration.deleteMany({ where }),
+      // runs and items go with their listener
+      this._prisma.listener.deleteMany({ where }),
       this._prisma.errors.deleteMany({ where }),
       this._prisma.comments.deleteMany({ where }),
       this._prisma.notifications.deleteMany({ where }),

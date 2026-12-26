@@ -39,8 +39,15 @@ export const asText = (value: unknown, max = MAX_TEXT_LENGTH) => {
     return undefined;
   }
 
-  const text = value.replace(/\s+/g, ' ').trim();
-  return text ? text.slice(0, max) : undefined;
+  // The database refuses a NUL and half of an emoji, which a cut can leave
+  const text = value
+    .split('\0')
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+    .replace(/\p{Surrogate}/gu, '');
+  return text || undefined;
 };
 
 // A cover address counts only as a plain https link on the platform's own

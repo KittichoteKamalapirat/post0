@@ -65,6 +65,7 @@ import { NativeAuthVerifierService } from '@post0/backend/services/auth/native-a
 import { Post0BatchesController } from '@post0/backend/api/routes/post0-batches.controller';
 import { StripeController } from '@post0/backend/api/routes/stripe.controller';
 import { SeoController } from '@post0/backend/api/routes/seo.controller';
+import { ListenersController } from '@post0/backend/api/routes/listeners.controller';
 
 const authenticatedController = [
   UsersController,
@@ -92,6 +93,7 @@ const authenticatedController = [
   AnnouncementsController,
   AdminController,
   SeoController,
+  ListenersController,
 ];
 
 // What a guest workspace may call, every other authenticated controller is
