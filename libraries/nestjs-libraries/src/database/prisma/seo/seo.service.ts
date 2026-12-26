@@ -13,6 +13,8 @@ import {
   otherBrands,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
+  insights,
+  scoreOf,
   summarize,
   tally,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
@@ -311,13 +313,18 @@ export class SeoService {
         label,
       })),
       checks: checks.map(({ answers, ...check }) => {
-        const { answered, named } = tally(
-          answers.map((a) => ({
-            status: a.status,
-            brands: JSON.parse(a.brands || '[]'),
-          }))
-        );
-        return { ...check, answers: answers.length, named, answered };
+        const read = answers.map((a) => ({
+          status: a.status,
+          brands: JSON.parse(a.brands || '[]'),
+        }));
+        const { answered, named } = tally(read);
+        return {
+          ...check,
+          answers: answers.length,
+          named,
+          answered,
+          score: scoreOf(read),
+        };
       }),
     };
   }
@@ -334,17 +341,28 @@ export class SeoService {
     }
 
     const competitors = JSON.parse(check.competitors) as Omit<Brand, 'own'>[];
-    const answers = check.answers.map(({ citations, brands, others, ...answer }) => ({
-      ...answer,
-      citations: JSON.parse(citations || '[]') as AiCitation[],
-      brands: JSON.parse(brands || '[]') as BrandMatch[],
-    }));
+    const read = check.answers.map(
+      ({ citations, brands, others, ...answer }) => ({
+        answer: {
+          ...answer,
+          citations: JSON.parse(citations || '[]') as AiCitation[],
+          brands: JSON.parse(brands || '[]') as BrandMatch[],
+        },
+        others: JSON.parse(others || '[]') as OtherBrand[],
+      })
+    );
+    const answers = read.map((p) => p.answer);
 
     return {
       ...check,
       competitors,
       answers,
       summary: summarize(answers, competitors),
+      insights: insights(
+        read.map(({ answer, others }) => ({ ...answer, others })),
+        check,
+        competitors
+      ),
     };
   }
 

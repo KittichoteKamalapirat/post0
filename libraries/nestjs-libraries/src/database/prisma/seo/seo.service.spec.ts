@@ -551,6 +551,70 @@ describe('SeoService', () => {
       });
     });
 
+    it('sums up what a check found', async () => {
+      const { service, provider, open, recommend } = setup();
+      const { id } = await service.startCheck('org', body);
+      const [first] = body.questions;
+      provider((engine, question) => {
+        if (engine !== 'chatgpt') {
+          return nothing('no_answer');
+        }
+        return question === first
+          ? answered('Try Acme.', 'docs.acme.com')
+          : answered('Rival or Buffer.', 'reddit.com');
+      });
+      recommend.mockImplementation(async (answer) =>
+        answer.includes('Buffer') ? ['Buffer'] : []
+      );
+
+      const check = await open(id);
+
+      expect(check.insights).toEqual({
+        score: { percent: 50, mentioned: 1, answered: 2 },
+        brands: [
+          { name: 'Acme', kind: 'own', count: 1 },
+          { name: 'Rival', kind: 'listed', count: 1 },
+          { name: 'Buffer', kind: 'other', count: 1 },
+        ],
+        sources: [
+          {
+            domain: 'docs.acme.com',
+            kind: 'own',
+            count: 1,
+            url: 'https://docs.acme.com/',
+            title: null,
+          },
+          {
+            domain: 'reddit.com',
+            kind: 'community',
+            count: 1,
+            url: 'https://reddit.com/',
+            title: null,
+          },
+        ],
+        gaps: [{ question: body.questions[1], brands: ['Rival', 'Buffer'] }],
+      });
+      expect(check.answers[0]).not.toHaveProperty('others');
+      expect((await service.getChecks('org')).checks[0]).toMatchObject({
+        score: { percent: 50, mentioned: 1, answered: 2 },
+      });
+    });
+
+    it('shows no score and no other brands for what was stored before', async () => {
+      const { service, provider, open, answers } = setup();
+      const { id } = await service.startCheck('org', body);
+      expect((await service.getChecks('org')).checks[0].score).toBeNull();
+      provider(() => answered('Acme.'));
+      await open(id);
+      for (const answer of answers) {
+        answer.others = null;
+      }
+
+      expect((await open(id)).insights.brands).toEqual([
+        { name: 'Acme', kind: 'own', count: 4 },
+      ]);
+    });
+
     it('gives the credits back when every answer fails', async () => {
       const { service, provider, open, left, checks } = setup();
       const { id } = await service.startCheck('org', body);

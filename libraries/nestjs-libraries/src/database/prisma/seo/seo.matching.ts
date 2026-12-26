@@ -76,6 +76,10 @@ const nameParts = (brand: Brand) =>
     p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
   );
 
+// the domain itself or one of its subdomains
+export const onSite = (host: string, domain: string) =>
+  host === domain || host.endsWith(`.${domain}`);
+
 export const matchBrands = (
   answer: string,
   citations: { domain: string }[],
@@ -109,10 +113,7 @@ export const matchBrands = (
       mentioned: at >= 0,
       cited:
         !!brand.domain &&
-        citations.some(
-          (c) =>
-            c.domain === brand.domain || c.domain.endsWith(`.${brand.domain}`)
-        ),
+        citations.some((c) => onSite(c.domain, brand.domain as string)),
       firstMention: at >= 0 ? at : null,
     };
   });
