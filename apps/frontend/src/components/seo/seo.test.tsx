@@ -601,9 +601,9 @@ it('ranks the brands, marking the customer and the ones found', async () => {
   ).toBeTruthy();
   expect(who.getByText('Buffer').closest('.bg-post0-fill')).toBeNull();
   expect(who.getByText('in 2 answers')).toBeTruthy();
-  expect(who.getAllByText('Found in answers')).toHaveLength(1);
+  expect(who.getAllByText('Not on your rivals list')).toHaveLength(1);
   expect(who.getByText('Later').parentElement!.parentElement!.textContent).toBe(
-    'LaterFound in answers'
+    'LaterNot on your rivals list'
   );
 });
 
@@ -646,9 +646,11 @@ it('says what kind each cited site is and links an example', async () => {
   await openCheck();
   const sites = section('Sites AI reads');
 
-  for (const label of ['Your site', 'Community', 'Website']) {
+  for (const label of ['Your site', 'Community']) {
     expect(sites.getByText(label)).toBeTruthy();
   }
+  // nothing to say about an ordinary website
+  expect(sites.getByText('bad.example').textContent).toBe('bad.example');
   const link = sites.getByRole('link', { name: 'The guide' });
   expect(link.getAttribute('href')).toBe('https://tomandjerry.com/guide');
   expect(link.getAttribute('target')).toBe('_blank');
@@ -666,7 +668,7 @@ it('turns a missed question into a video, a copied idea or a post', async () => 
   await openCheck();
   const missing = section('Where you are missing');
 
-  expect(missing.getByText('AI named: Buffer, Later instead')).toBeTruthy();
+  expect(missing.getByText('AI named Buffer, Later instead')).toBeTruthy();
   const video = missing.getByRole('link', { name: `Make a video: ${CHEAP}` });
   const address = new URL(video.getAttribute('href')!, 'https://post0.test');
   expect(address.pathname).toBe('/create');

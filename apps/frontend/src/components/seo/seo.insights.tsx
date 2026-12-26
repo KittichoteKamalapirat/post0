@@ -65,7 +65,7 @@ const Recommended: FC<{ check: SeoCheck }> = ({ check }) => {
               }
               description={
                 brand.kind === 'other'
-                  ? t('seo_found_in_answers', 'Found in answers')
+                  ? t('seo_not_on_rivals_list', 'Not on your rivals list')
                   : undefined
               }
             >
@@ -82,11 +82,11 @@ const Recommended: FC<{ check: SeoCheck }> = ({ check }) => {
 const Sites: FC<{ check: SeoCheck }> = ({ check }) => {
   const t = useT();
   const inAnswers = useInAnswers();
-  const kinds: Record<SeoSiteKind, string> = {
+  // an ordinary website needs no tag
+  const kinds: Record<Exclude<SeoSiteKind, 'other'>, string> = {
     own: t('seo_site_own', 'Your site'),
     rival: t('seo_site_rival', 'Rival'),
     community: t('seo_site_community', 'Community'),
-    other: t('seo_site_other', 'Website'),
   };
 
   return check.insights.sources.length ? (
@@ -100,16 +100,18 @@ const Sites: FC<{ check: SeoCheck }> = ({ check }) => {
             label={
               <span className="flex flex-wrap items-center gap-[8px] [overflow-wrap:anywhere]">
                 {site.domain}
-                <span
-                  className={clsx(
-                    'inline-flex items-center h-[22px] px-[8px] rounded-full text-[12px] font-[600] whitespace-nowrap',
-                    site.kind === 'own'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-post0-fill-strong text-post0-ink'
-                  )}
-                >
-                  {kinds[site.kind]}
-                </span>
+                {site.kind !== 'other' && (
+                  <span
+                    className={clsx(
+                      'inline-flex items-center h-[22px] px-[8px] rounded-full text-[12px] font-[600] whitespace-nowrap',
+                      site.kind === 'own'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-post0-fill-strong text-post0-ink'
+                    )}
+                  >
+                    {kinds[site.kind]}
+                  </span>
+                )}
               </span>
             }
             description={
@@ -183,7 +185,7 @@ const Gap: FC<{
       {!!gap.brands && (
         <p className="text-[13px] leading-[1.45] text-post0-muted">
           {gap.brands.length
-            ? t('seo_named_instead', 'AI named: {{brands}} instead', {
+            ? t('seo_named_instead', 'AI named {{brands}} instead', {
                 brands: gap.brands.join(', '),
                 interpolation: { escapeValue: false },
               })
