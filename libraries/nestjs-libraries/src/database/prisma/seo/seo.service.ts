@@ -27,7 +27,7 @@ import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 
 dayjs.extend(utc);
 
-const CREDITS_TYPE = 'seo_credits';
+export const SEO_CREDITS_TYPE = 'seo_credits';
 const ANSWER_COST = 1;
 // Proposed numbers, not yet agreed by Shane. Pro gets its credits every UTC
 // calendar month, a free workspace only once
@@ -105,13 +105,13 @@ export class SeoService {
     private _openAi: OpenaiService
   ) {}
 
-  private assertEnabled() {
+  assertEnabled() {
     if (process.env.POST0_SEO_ENABLED !== 'true') {
       throw new HttpException('Not found', 404);
     }
   }
 
-  private async credits(org: string) {
+  async credits(org: string) {
     // an install without Post0 plans has nothing to tell the two apart
     const pro =
       !this._post0AccessService.enabled() ||
@@ -120,20 +120,20 @@ export class SeoService {
     const used = await this._subscriptionService.usedCredits(
       org,
       pro ? dayjs.utc().startOf('month') : dayjs(0),
-      CREDITS_TYPE
+      SEO_CREDITS_TYPE
     );
 
     return { left: Math.max(0, limit - used), limit, monthly: pro };
   }
 
-  private async countToday(what: string, org: string) {
+  async countToday(what: string, org: string) {
     const key = `${what}:${org}:${dayjs.utc().format('YYYY-MM-DD')}`;
     const count = await ioRedis.incr(key);
     await ioRedis.expire(key, 24 * 3600);
     return count;
   }
 
-  private olderThan(row: { createdAt: Date }, minutes: number) {
+  olderThan(row: { createdAt: Date }, minutes: number) {
     return dayjs(row.createdAt).isBefore(dayjs().subtract(minutes, 'minute'));
   }
 
@@ -323,13 +323,20 @@ export class SeoService {
       throw new HttpException(CANNOT_RUN, 503);
     }
 
-    // two starts at the same moment would both see the same credits
+    return this.withStartLock(org, 'Another check is being started', () =>
+      this.createAndSubmit(org, body)
+    );
+  }
+
+  // Everything that spends SEO credits starts under it: two starts at the same
+  // moment would both see the same credits
+  async withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
     if (!(await ioRedis.set(`seoStart:${org}`, '1', 'EX', 30, 'NX'))) {
-      throw new HttpException('Another check is being started', 429);
+      throw new HttpException(busy, 429);
     }
 
     try {
-      return await this.createAndSubmit(org, body);
+      return await work();
     } finally {
       await ioRedis.del(`seoStart:${org}`);
     }
@@ -384,7 +391,7 @@ export class SeoService {
       await this._subscriptionService.chargeCredits(
         id,
         org,
-        CREDITS_TYPE,
+        SEO_CREDITS_TYPE,
         cost
       );
     } catch (err) {

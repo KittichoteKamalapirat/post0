@@ -3,12 +3,15 @@ import {
   PrismaTransaction,
 } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { SeoLookupKind } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 @Injectable()
 export class SeoRepository {
   constructor(
     private _seoCheck: PrismaRepository<'seoCheck'>,
     private _seoAnswer: PrismaRepository<'seoAnswer'>,
+    private _seoLookup: PrismaRepository<'seoLookup'>,
     private _transaction: PrismaTransaction
   ) {}
 
@@ -165,9 +168,31 @@ export class SeoRepository {
     });
   }
 
-  // Only the caller that moves the check off "running" ends it, and the charge
+  // Only the caller that moves a row off "running" ends it, and its charge
   // becomes what was delivered in the same step, so it can't be lost or settled
   // twice. credits is what the customer pays in the end
+  private settle(
+    org: string,
+    id: string,
+    credits: number,
+    close: (tx: Prisma.TransactionClient) => Promise<{ count: number }>
+  ) {
+    return this._transaction.model.$transaction(async (tx) => {
+      const { count } = await close(tx);
+      if (!count) {
+        return;
+      }
+
+      // the charge has the id of the row it pays for
+      const charge = { where: { id, organizationId: org } };
+      if (credits) {
+        await tx.credits.updateMany({ ...charge, data: { credits } });
+      } else {
+        await tx.credits.deleteMany(charge);
+      }
+    });
+  }
+
   endCheck(
     org: string,
     id: string,
@@ -176,29 +201,92 @@ export class SeoRepository {
       | { status: 'failed'; error: string }
     )
   ) {
-    return this._transaction.model.$transaction(async (tx) => {
-      const { count } = await tx.seoCheck.updateMany({
-        where: {
-          id,
-          organizationId: org,
-          status: 'running',
-        },
+    return this.settle(org, id, data.credits, (tx) =>
+      tx.seoCheck.updateMany({
+        where: { id, organizationId: org, status: 'running' },
         data,
-      });
-      if (!count) {
-        return;
-      }
+      })
+    );
+  }
 
-      // the charge has the id of its check
-      const charge = { where: { id, organizationId: org } };
-      if (data.credits) {
-        await tx.credits.updateMany({
-          ...charge,
-          data: { credits: data.credits },
-        });
-      } else {
-        await tx.credits.deleteMany(charge);
-      }
+  createLookup(
+    org: string,
+    data: { kind: SeoLookupKind; input: string; credits: number }
+  ) {
+    return this._seoLookup.model.seoLookup.create({
+      data: { organizationId: org, ...data },
+      select: { id: true },
     });
+  }
+
+  getLookups(org: string, kind: SeoLookupKind) {
+    return this._seoLookup.model.seoLookup.findMany({
+      where: {
+        organizationId: org,
+        kind,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      select: {
+        id: true,
+        kind: true,
+        input: true,
+        status: true,
+        credits: true,
+        result: true,
+        createdAt: true,
+      },
+      take: 20,
+    });
+  }
+
+  getLookup(org: string, id: string) {
+    return this._seoLookup.model.seoLookup.findFirst({
+      where: {
+        id,
+        organizationId: org,
+      },
+      select: {
+        id: true,
+        kind: true,
+        input: true,
+        status: true,
+        credits: true,
+        result: true,
+        error: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  getRunningLookups(org: string) {
+    return this._seoLookup.model.seoLookup.findMany({
+      where: {
+        organizationId: org,
+        status: 'running',
+      },
+      select: {
+        id: true,
+        kind: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  endLookup(
+    org: string,
+    id: string,
+    data: { credits: number; cost?: number } & (
+      | { status: 'done'; result: string }
+      | { status: 'failed'; error: string }
+    )
+  ) {
+    return this.settle(org, id, data.credits, (tx) =>
+      tx.seoLookup.updateMany({
+        where: { id, organizationId: org, status: 'running' },
+        data,
+      })
+    );
   }
 }
