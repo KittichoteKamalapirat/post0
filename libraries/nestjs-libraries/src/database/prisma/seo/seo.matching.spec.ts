@@ -232,6 +232,36 @@ describe('brands an answer recommends besides the known ones', () => {
     }
   );
 
+  // a short or long form of a known name is that brand, not one named instead
+  it.each([
+    ['Blue Bottle Coffee', 'Blue Bottle'],
+    ['Acme', 'Acme Pro'],
+    ['Hootsuite Inc', 'Hootsuite'],
+    ['Hootsuite', 'HOOTSUITE Inc.'],
+  ])('knows %s when the answer says %s', (name, said) => {
+    expect(names(`Use ${said}.`, [said], [{ name, own: true }])).toEqual([]);
+    expect(names(`Use ${said}.`, [said], [{ name, own: false }])).toEqual([]);
+  });
+
+  it.each([
+    ['Blue Bottle Coffee', 'Blue Apron'],
+    ['Blue Bottle Coffee', 'Bottle Coffee'],
+    ['Acme', 'Acmelia'],
+  ])('tells %s from %s', (name, said) => {
+    expect(names(`Use ${said}.`, [said], [{ name, own: true }])).toEqual([
+      said,
+    ]);
+  });
+
+  it.each(['Acme', 'ACME'])(
+    'takes %s for the brand of acme.com whatever its name is',
+    (said) => {
+      const of = [{ name: 'The Anvil Company', domain: 'acme.com', own: true }];
+
+      expect(names(`Use ${said}.`, [said], of)).toEqual([]);
+    }
+  );
+
   it('counts a name once however it is accented or punctuated', () => {
     expect(
       names('Zo\u00eb Post or Zoe-Post or ZOE POST.', [
