@@ -40,11 +40,29 @@ describe('SaveListenerDto', () => {
     ['a blank question', { questions: ['  '] }],
     ['a question that is too long', { questions: ['x'.repeat(201)] }],
     ['questions that are no list', { questions: 'dinner ideas' }],
+    ['a NUL in the name', { name: 'Home\u0000cooks' }],
+    [
+      'a NUL in the description',
+      { description: 'People\u0000stuck on dinner' },
+    ],
+    ['a NUL in a question', { questions: ['dinner\u0000ideas'] }],
+    ['half an emoji in the name', { name: 'Cooks \uD83D' }],
     ['no word on whether it is on', { active: undefined }],
   ])('refuses %s', async (_name, change) => {
     expect(
       (await read(SaveListenerDto, { ...body, ...change })).errors
     ).not.toHaveLength(0);
+  });
+});
+
+describe('SaveListenerDto with an emoji', () => {
+  it('takes a whole one', async () => {
+    const { errors } = await read(SaveListenerDto, {
+      ...body,
+      name: 'Cooks \u{1F373}',
+    });
+
+    expect(errors).toHaveLength(0);
   });
 });
 
@@ -58,6 +76,12 @@ describe('GetMatchesDto', () => {
     });
     expect(errors).toHaveLength(0);
     expect(value).toMatchObject({ page: 2, listenerId: 'l1' });
+  });
+
+  it('refuses a listener id the database cannot read', async () => {
+    expect(
+      (await read(GetMatchesDto, { listenerId: 'l\u00001' })).errors
+    ).not.toHaveLength(0);
   });
 
   it('refuses a page below the first', async () => {
