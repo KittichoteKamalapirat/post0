@@ -17,6 +17,7 @@ import {
 
 interface DeleteAccountInfo {
   hasSubscription: boolean;
+  webSubscriptionBlock?: string | null;
   requiresAppleReauthentication?: boolean;
   requiresAppleManualRevocation?: boolean;
   hasAdditionalMembers: boolean;
@@ -49,6 +50,10 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
 
   const deleteAccount = useCallback(async () => {
     const info = await mutate();
+    if (info?.webSubscriptionBlock) {
+      toaster.show(info.webSubscriptionBlock, 'warning');
+      return;
+    }
     const message =
       info?.hasSubscription && info?.hasAdditionalMembers
         ? t(
