@@ -87,7 +87,19 @@ export const useVideoActions = () => {
             recordingId: recording?.id,
             voiceId: voice?.id,
             pictures: pictures?.map((picture) => picture?.id || ''),
+            pictureIdea: draft.pictureIdea,
           }),
+        })
+      ),
+    []
+  );
+
+  const makePicture = useCallback(
+    (idea: string) =>
+      send<Recording>(
+        fetch('/video-projects/picture', {
+          method: 'POST',
+          body: JSON.stringify({ idea }),
         })
       ),
     []
@@ -101,5 +113,5 @@ export const useVideoActions = () => {
     );
   }, []);
 
-  return { writeScript, makeVideo, saveVoice };
+  return { writeScript, makeVideo, makePicture, saveVoice };
 };

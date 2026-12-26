@@ -32,6 +32,7 @@ interface VariableContextInterface {
   mediaProcessing: boolean;
   createEnabled?: boolean;
   toolsEnabled?: boolean;
+  leagueEnabled?: boolean;
   listeningEnabled?: boolean;
   sentryDsn: string;
   extensionId: string;
@@ -73,6 +74,7 @@ const VariableContext = createContext({
   mediaProcessing: false,
   createEnabled: false,
   toolsEnabled: false,
+  leagueEnabled: false,
   listeningEnabled: false,
   sentryDsn: '',
   extensionId: '',

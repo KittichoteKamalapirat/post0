@@ -24,6 +24,7 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
 jest.mock('@post0/nestjs-libraries/upload/upload.factory', () => ({
   UploadFactory: {
     createStorage: () => ({
+      uploadSimple: async () => 'https://files.example.com/drawn.png',
       uploadStream: async (stream: any, _type: string, extension: string) => {
         stream.on('error', () => undefined).destroy();
         return {
@@ -88,6 +89,7 @@ const setup = ({ pro = true } = {}) => {
     return media;
   });
   const write = jest.fn();
+  const draw = jest.fn(async () => 'cGljdHVyZQ==');
 
   const change = (id: string, data: any) => {
     const project = projects.find((p) => p.id === id && p.status === 'making');
@@ -146,6 +148,9 @@ const setup = ({ pro = true } = {}) => {
       ) => {
         charges.push({ id, org, at: new Date(), credits });
       },
+      refundCredits: async (org: string, id: string) => {
+        charges = charges.filter((c) => c.id !== id || c.org !== org);
+      },
     } as any,
     { enabled: () => true, hasActivePro: async () => pro } as any,
     {
@@ -155,7 +160,7 @@ const setup = ({ pro = true } = {}) => {
       saveMediaInformation,
       deleteMedia: async (_org: string, id: string) => library.delete(id),
     } as any,
-    { writeAppVideoScript: write } as any,
+    { writeAppVideoScript: write, generateImage: draw } as any,
     { render, renderSlides } as any,
     { client: { getRawClient: () => ({ workflow: { start } }) } } as any
   );
@@ -171,6 +176,7 @@ const setup = ({ pro = true } = {}) => {
     library,
     start,
     write,
+    draw,
     render,
     renderSlides,
     saveFile,
@@ -484,6 +490,81 @@ describe('VideoProjectService', () => {
         service.makeVideo('org', { ...body, voiceId: wrong })
       ).rejects.toMatchObject(status(400));
     }
+  });
+
+  describe('a picture for the opening', () => {
+    const idea = 'A kitchen full of phones';
+
+    it('costs 5 credits and opens the video', async () => {
+      const { service, draw, render, left } = setup();
+
+      const picture = await service.makePicture('org', { idea });
+      expect(await left()).toBe(295);
+      expect(draw).toHaveBeenCalledWith(
+        expect.stringContaining(idea),
+        true,
+        expect.any(Number)
+      );
+      const { id } = await service.makeVideo('org', {
+        ...body,
+        format: 'ai',
+        pictures: [picture.id, 'recording'],
+        pictureIdea: idea,
+      });
+      await service.renderVideo(id);
+
+      expect(await left()).toBe(285);
+      expect((render.mock.calls as any)[0][0].picture).toMatch(/picture$/);
+      expect(await service.getProject('org', id)).toMatchObject({
+        pictures: [{ id: picture.id }],
+        pictureIdea: idea,
+      });
+    });
+
+    it('gives the credits back when there is no picture', async () => {
+      const { service, draw, left } = setup();
+      draw.mockRejectedValue(new Error('rejected by the safety system'));
+
+      await expect(service.makePicture('org', { idea })).rejects.toMatchObject(
+        status(422)
+      );
+
+      expect(await left()).toBe(300);
+    });
+
+    it('is not made without the credits for it', async () => {
+      const { service, draw, spend, left } = setup();
+      spend(291);
+
+      const results = await Promise.allSettled([
+        service.makePicture('org', { idea }),
+        service.makePicture('org', { idea }),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      await expect(service.makePicture('org', { idea })).rejects.toMatchObject(
+        status(409)
+      );
+      expect(draw).toHaveBeenCalledTimes(1);
+      expect(await left()).toBe(4);
+    });
+
+    it('is needed for the video, and any other format goes without', async () => {
+      const { service, render, left } = setup();
+      for (const pictures of [undefined, [], ['recording']]) {
+        await expect(
+          service.makeVideo('org', { ...body, format: 'ai', pictures })
+        ).rejects.toMatchObject(status(400));
+      }
+      expect(await left()).toBe(300);
+
+      const { id } = await service.makeVideo('org', body);
+      await service.renderVideo(id);
+      expect((render.mock.calls as any)[0][0].picture).toBeUndefined();
+    });
   });
 
   describe('slides', () => {

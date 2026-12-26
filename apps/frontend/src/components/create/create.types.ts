@@ -6,13 +6,19 @@ import type {
 export type Recording = { id: string; path: string; name: string };
 
 // What the person edits. Nothing of it is saved until a video is made
-export type Draft = Omit<MakeVideoDto, 'recordingId' | 'voiceId' | 'pictures'> & {
+export type Draft = Omit<
+  MakeVideoDto,
+  'recordingId' | 'voiceId' | 'pictures'
+> & {
   recording: Recording | null;
   voice?: Recording | null;
   pictures?: (Recording | null)[];
 };
 
-export type Script = Pick<Draft, 'openings' | 'lines' | 'caption'>;
+export type Script = Pick<
+  Draft,
+  'openings' | 'lines' | 'caption' | 'pictureIdea'
+>;
 
 export type VideoProject = Draft & {
   id: string;
@@ -28,6 +34,7 @@ export type VideoProject = Draft & {
 export type VideoProjects = {
   credits: { left: number; limit: number; monthly: boolean };
   cost: number;
+  pictureCost: number;
   projects: VideoProject[];
 };
 

@@ -181,6 +181,43 @@ withFfmpeg('AppRecordingRenderer', () => {
     expect(off(colour(video, 530, 1500, 2.5), '#ff0000')).toBeLessThan(30);
   }, 90000);
 
+  it('fills the opening with a picture and keeps the app for later', async () => {
+    const recording = join(directory, 'recording');
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=360x640:d=2:r=15'],
+      ...['-pix_fmt', 'yuv420p', '-f', 'mp4', recording],
+    ]);
+    // a blue frame around green, so that coming closer shows less blue
+    const picture = join(directory, 'opening');
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'color=lime:s=1024x1536'],
+      ...['-vf', 'pad=1024:iw*1.5:0:0,drawbox=y=1450:h=86:color=blue:t=fill'],
+      ...['-frames:v', '1', '-f', 'image2', '-c:v', 'png', picture],
+    ]);
+
+    const { video } = await new AppRecordingRenderer().render({
+      ...job(recording),
+      format: 'ai',
+      picture,
+    });
+
+    expect(probe(video).seconds).toBeLessThan(11);
+    expect(off(colour(video, 530, 1500, 0), '#00ff00')).toBeLessThan(30);
+    expect(off(colour(video, 530, 1500, 2.5), '#00ff00')).toBeLessThan(30);
+    expect(off(colour(video, 530, 1840, 0), '#0000ff')).toBeLessThan(30);
+    expect(off(colour(video, 530, 1840, 2.9), '#00ff00')).toBeLessThan(30);
+    expect(off(colour(video, 530, 1500, 4), '#ff0000')).toBeLessThan(30);
+
+    writeFileSync(picture, 'no picture');
+    await expect(
+      new AppRecordingRenderer().render({
+        ...job(recording),
+        format: 'ai',
+        picture,
+      })
+    ).rejects.toBeInstanceOf(UnreadableRecording);
+  }, 90000);
+
   it('makes a picture of each line that Instagram takes in a carousel', async () => {
     const picture = join(directory, 'picture');
     execFileSync('ffmpeg', [

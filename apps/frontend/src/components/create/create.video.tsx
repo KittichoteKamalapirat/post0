@@ -60,7 +60,7 @@ export const CreateVideo: FC = () => {
     data?.projects.find(({ status }) => status === 'making')?.id,
     () => void mutate()
   );
-  const { writeScript, makeVideo } = useVideoActions();
+  const { writeScript, makeVideo, makePicture } = useVideoActions();
   const schedule = useScheduleVideo();
 
   const [step, setStep] = useState<'start' | 'writing' | 'edit'>('start');
@@ -74,6 +74,7 @@ export const CreateVideo: FC = () => {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [drawing, setDrawing] = useState(false);
 
   // each step is a new screen, a phone would stay scrolled down
   useEffect(() => {
@@ -134,13 +135,18 @@ export const CreateVideo: FC = () => {
       return;
     }
     setProjectId(null);
-    setDraft({
+    setDraft((current) => ({
       ...script,
       format,
       idea,
       captionStyle: 'box',
       recording: FORMAT_LOOKS[format].slides ? null : recording,
-    });
+      // the picture of the opening was paid for
+      pictures:
+        current?.format === format && FORMAT_LOOKS[format].picture
+          ? current.pictures
+          : undefined,
+    }));
     setStep('edit');
   };
 
@@ -157,6 +163,28 @@ export const CreateVideo: FC = () => {
     }
     await mutate().catch(() => undefined);
     setStarting(false);
+  };
+
+  const draw = async () => {
+    setDrawing(true);
+    const { data: picture, error: reason } = await makePicture(
+      draft!.pictureIdea!
+    );
+    if (picture) {
+      // it was paid for, so a new script for the same format takes it too
+      setDraft((current) =>
+        current && FORMAT_LOOKS[current.format].picture
+          ? withPicture(current, 0, picture)
+          : current
+      );
+    } else {
+      fail(
+        reason,
+        t('create_picture_failed', 'Could not make the picture. Try again.')
+      );
+    }
+    await mutate().catch(() => undefined);
+    setDrawing(false);
   };
 
   const open = ({ id, ...project }: VideoProject) => {
@@ -176,6 +204,7 @@ export const CreateVideo: FC = () => {
       recording: project.recording,
       voice: project.voice,
       pictures: project.pictures,
+      pictureIdea: project.pictureIdea,
     });
     setStep('edit');
   };
@@ -238,6 +267,8 @@ export const CreateVideo: FC = () => {
           pictureOf.current = { index, openings: draft.openings };
           pictureUpload.add(files);
         }}
+        drawing={drawing}
+        onDraw={() => void draw()}
         onVoice={(voice) =>
           setDraft((current) => current && { ...current, voice })
         }

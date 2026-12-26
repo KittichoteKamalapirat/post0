@@ -61,6 +61,7 @@ model Organization {
   oauthAuthorizations OAuthAuthorization[]
   post0Account        Post0Account?
   post0Batches        Post0Batch[]
+  leagueMember        LeagueMember?
   // Invite link code, made the first time the workspace asks for it
   referralCode        String?              @unique
   // Workspace whose invite link this one signed up with
@@ -1197,4 +1198,31 @@ model AgentNote {
   integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
 
   @@unique([integrationId, day])
+}
+
+// A workspace that joined the League. Its streak and its points are counted
+// from its published posts every time, so nothing here can go stale.
+model LeagueMember {
+  id             String       @id @default(uuid())
+  organizationId String       @unique
+  // The name the other members see, chosen on joining
+  name           String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  weeks          LeagueWeek[]
+}
+
+// Where a member plays in one week: its tier, and its group of up to 30 in
+// that tier. week is the Monday the week starts on (UTC, YYYY-MM-DD).
+model LeagueWeek {
+  id        String       @id @default(uuid())
+  memberId  String
+  week      String
+  tier      Int
+  group     Int
+  createdAt DateTime     @default(now())
+  member    LeagueMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, week])
+  @@index([week, tier, group])
 }
