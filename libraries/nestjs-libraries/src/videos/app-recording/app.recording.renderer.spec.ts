@@ -107,6 +107,45 @@ withFfmpeg('AppRecordingRenderer', () => {
     expect(off(colour(thumbnail, 495, 940), '#1f8a5b')).toBeLessThan(30);
   }, 90000);
 
+  it('puts a voice over the video and keeps the length of the video', async () => {
+    const recording = join(directory, 'recording');
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=360x640:d=2:r=15'],
+      ...['-pix_fmt', 'yuv420p', '-f', 'mp4', recording],
+    ]);
+    const voice = join(directory, 'voice');
+    // quiet, and it ends before the video does
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=5:r=48000,volume=0.2'],
+      ...['-f', 'wav', voice],
+    ]);
+
+    const { video } = await new AppRecordingRenderer().render({
+      ...job(recording),
+      voice,
+    });
+
+    const made = probe(video);
+    expect(made.seconds).toBeGreaterThan(10);
+    expect(made.seconds).toBeLessThan(11);
+    const loudness = (from: number) =>
+      Number(
+        /mean_volume: (\S+) dB/.exec(
+          spawnSync('ffmpeg', [
+            ...['-hide_banner', '-ss', String(from), '-t', '2', '-i', video],
+            ...['-vn', '-af', 'volumedetect', '-f', 'null', '-'],
+          ]).stderr.toString()
+        )![1]
+      );
+    expect(loudness(1)).toBeGreaterThan(-24);
+    expect(loudness(7)).toBeLessThan(-70);
+
+    writeFileSync(voice, 'not a sound');
+    await expect(
+      new AppRecordingRenderer().render({ ...job(recording), voice })
+    ).rejects.toThrow('We could not read your voice recording');
+  }, 90000);
+
   it('makes a picture of each line that Instagram takes in a carousel', async () => {
     const picture = join(directory, 'picture');
     execFileSync('ffmpeg', [

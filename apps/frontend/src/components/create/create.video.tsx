@@ -161,6 +161,7 @@ export const CreateVideo: FC = () => {
       caption: project.caption,
       captionStyle: project.captionStyle,
       recording: project.recording,
+      voice: project.voice,
       pictures: project.pictures,
     });
     setStep('edit');
@@ -224,6 +225,9 @@ export const CreateVideo: FC = () => {
           pictureOf.current = { index, openings: draft.openings };
           pictureUpload.add(files);
         }}
+        onVoice={(voice) =>
+          setDraft((current) => current && { ...current, voice })
+        }
         onBack={() => setStep('start')}
         onMake={() => void make()}
         onSchedule={(project) => void schedule(project)}

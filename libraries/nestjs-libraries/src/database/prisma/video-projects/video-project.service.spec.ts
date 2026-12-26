@@ -460,6 +460,32 @@ describe('VideoProjectService', () => {
     );
   });
 
+  it('puts the voice of the person over the video', async () => {
+    const { service, library, render, renderSlides } = setup();
+    const wav = Buffer.from('RIFF0000WAVEfmt ');
+    const { id: voiceId } = await service.saveVoice('org', wav);
+    const { id } = await service.makeVideo('org', { ...body, voiceId });
+    await service.renderVideo(id);
+
+    expect((render.mock.calls as any)[0][0].voice).toMatch(/voice$/);
+    expect(await service.getProject('org', id)).toMatchObject({
+      voice: { id: voiceId },
+    });
+    expect(renderSlides).not.toHaveBeenCalled();
+
+    await expect(
+      service.saveVoice('org', Buffer.from('<html>'))
+    ).rejects.toMatchObject(status(400));
+    await expect(service.saveVoice('org')).rejects.toMatchObject(status(400));
+    // a voice of another workspace, and a file that is no voice
+    library.delete(voiceId);
+    for (const wrong of [voiceId, 'recording']) {
+      await expect(
+        service.makeVideo('org', { ...body, voiceId: wrong })
+      ).rejects.toMatchObject(status(400));
+    }
+  });
+
   describe('slides', () => {
     const slides: MakeVideoDto = {
       ...body,

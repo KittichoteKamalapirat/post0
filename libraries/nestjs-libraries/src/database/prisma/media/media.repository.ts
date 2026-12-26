@@ -32,7 +32,13 @@ export class MediaRepository {
     return !!post;
   }
 
-  saveFile(org: string, fileName: string, filePath: string, originalName?: string) {
+  saveFile(
+    org: string,
+    fileName: string,
+    filePath: string,
+    originalName?: string,
+    type?: string
+  ) {
     return this._media.model.media.create({
       data: {
         organization: {
@@ -43,6 +49,7 @@ export class MediaRepository {
         name: fileName,
         path: filePath,
         originalName: originalName || null,
+        type,
       },
       select: {
         id: true,
@@ -178,6 +185,8 @@ export class MediaRepository {
           id: org,
         },
         deletedAt: null as Date | null,
+        // no platform takes a post with only sound
+        type: { not: 'audio' },
         status: { not: 'processing' },
         ...searchFilter,
       },
@@ -187,6 +196,7 @@ export class MediaRepository {
       where: {
         organizationId: org,
         deletedAt: null,
+        type: { not: 'audio' },
         // still being normalized: it shows up once the workflow releases it
         status: { not: 'processing' },
         ...searchFilter,
