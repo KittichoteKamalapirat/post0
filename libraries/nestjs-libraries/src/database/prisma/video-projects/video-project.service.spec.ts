@@ -77,7 +77,16 @@ const setup = ({ pro = true } = {}) => {
     video: '/nowhere/video.mp4',
     thumbnail: '/nowhere/cover.jpg',
   }));
+  const renderSlides = jest.fn(async ({ lines }: { lines: string[] }) =>
+    lines.map((_line, index) => `/nowhere/slide${index}.jpg`)
+  );
   const saveMediaInformation = jest.fn(async (): Promise<void> => undefined);
+  let saved = 0;
+  const saveFile = jest.fn(async (_org: string, name: string, path: string) => {
+    const media = { id: `media-${++saved}`, name, path };
+    library.set(media.id, media);
+    return media;
+  });
   const write = jest.fn();
 
   const change = (id: string, data: any) => {
@@ -96,6 +105,7 @@ const setup = ({ pro = true } = {}) => {
           id: `project-${projects.length + 1}`,
           organizationId,
           status: 'making',
+          slides: [],
           createdAt: new Date(),
           ...data,
         };
@@ -141,16 +151,12 @@ const setup = ({ pro = true } = {}) => {
     {
       getOwnMedia: async (org: string, id: string) =>
         (org === 'org' && library.get(id)) || null,
-      saveFile: async (_org: string, name: string, path: string) => {
-        const media = { id: `media-${library.size}`, name, path };
-        library.set(media.id, media);
-        return media;
-      },
+      saveFile,
       saveMediaInformation,
       deleteMedia: async (_org: string, id: string) => library.delete(id),
     } as any,
     { writeAppVideoScript: write } as any,
-    { render } as any,
+    { render, renderSlides } as any,
     { client: { getRawClient: () => ({ workflow: { start } }) } } as any
   );
 
@@ -166,6 +172,8 @@ const setup = ({ pro = true } = {}) => {
     start,
     write,
     render,
+    renderSlides,
+    saveFile,
     saveMediaInformation,
     left,
     spend,
@@ -450,6 +458,106 @@ describe('VideoProjectService', () => {
     expect(render).toHaveBeenCalledWith(
       expect.objectContaining({ format: 'compare' })
     );
+  });
+
+  describe('slides', () => {
+    const slides: MakeVideoDto = {
+      ...body,
+      format: 'tips',
+      recordingId: undefined,
+      pictures: ['', 'shot'],
+    };
+    const shot = { id: 'shot', path: 'https://files.example.com/shot.png' };
+
+    it('saves one picture for each line and needs no recording', async () => {
+      const { service, library, render, renderSlides, left } = setup();
+      library.set('shot', shot);
+
+      const { id } = await service.makeVideo('org', slides);
+      await service.renderVideo(id);
+
+      expect(render).not.toHaveBeenCalled();
+      const { pictures } = renderSlides.mock.calls[0][0] as any;
+      expect(pictures.map((p: string) => !!p)).toEqual([
+        false,
+        true,
+        false,
+        false,
+      ]);
+      const project = await service.getProject('org', id);
+      expect(project).toMatchObject({
+        status: 'completed',
+        recording: null,
+        pictures: [null, { id: 'shot' }],
+      });
+      expect(project.slides).toHaveLength(4);
+      expect(new Set(project.slides.map((p) => p!.id)).size).toBe(4);
+      expect(project.mediaId).toBe(project.slides[0]!.id);
+      expect(await left()).toBe(290);
+
+      library.delete(project.slides[2]!.id);
+      expect(await service.getProject('org', id)).toMatchObject({
+        path: null,
+        slides: [],
+      });
+    });
+
+    it('takes only pictures from the own library', async () => {
+      const { service, library, left } = setup();
+      await expect(service.makeVideo('org', slides)).rejects.toMatchObject(
+        status(400)
+      );
+      library.set('shot', { ...shot, path: 'https://files.example.com/a.mp4' });
+      await expect(service.makeVideo('org', slides)).rejects.toMatchObject(
+        status(400)
+      );
+      expect(await left()).toBe(300);
+    });
+
+    it('takes every slide away when they were made too late', async () => {
+      const { service, library, renderSlides } = setup();
+      library.set('shot', shot);
+      const { id } = await service.makeVideo('org', slides);
+      renderSlides.mockImplementationOnce(async () => {
+        await service.failVideo(id, 'Closed');
+        return ['/nowhere/0.jpg', '/nowhere/1.jpg'];
+      });
+
+      await service.renderVideo(id);
+
+      expect([...library.keys()]).toEqual(['recording', 'shot']);
+    });
+
+    it('leaves nothing behind when saving fails halfway, then makes all four', async () => {
+      const { service, library, saveFile, left } = setup();
+      library.set('shot', shot);
+      const { id } = await service.makeVideo('org', slides);
+      saveFile.mockImplementationOnce(saveFile.getMockImplementation()!);
+      saveFile.mockRejectedValueOnce(new Error('No database'));
+
+      await expect(service.renderVideo(id)).rejects.toThrow('No database');
+      expect([...library.keys()]).toEqual(['recording', 'shot']);
+
+      await service.renderVideo(id);
+      expect((await service.getProject('org', id)).slides).toHaveLength(4);
+      expect(library.size).toBe(6);
+      expect(await left()).toBe(290);
+    });
+
+    it('finishes saved slides on the second attempt, and deletes all of them when it fails', async () => {
+      const { service, library, renderSlides, saveMediaInformation } = setup();
+      library.set('shot', shot);
+      const { id } = await service.makeVideo('org', slides);
+      saveMediaInformation.mockRejectedValue(new Error('No database'));
+
+      await expect(service.renderVideo(id)).rejects.toThrow('No database');
+      await expect(service.renderVideo(id)).rejects.toThrow('No database');
+      expect(renderSlides).toHaveBeenCalledTimes(1);
+      expect(library.size).toBe(6);
+
+      await service.failVideo(id, 'Gave up');
+      expect([...library.keys()]).toEqual(['recording', 'shot']);
+    });
   });
 
   it('hides a project from other workspaces', async () => {

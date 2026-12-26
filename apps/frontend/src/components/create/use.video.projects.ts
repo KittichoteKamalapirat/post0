@@ -72,7 +72,7 @@ export const useVideoActions = () => {
   );
 
   const makeVideo = useCallback(
-    ({ recording, ...draft }: Draft) =>
+    ({ recording, pictures, ...draft }: Draft) =>
       send<Pick<VideoProject, 'id'>>(
         fetch('/video-projects', {
           method: 'POST',
@@ -84,6 +84,7 @@ export const useVideoActions = () => {
             caption: draft.caption,
             captionStyle: draft.captionStyle,
             recordingId: recording?.id,
+            pictures: pictures?.map((picture) => picture?.id || ''),
           }),
         })
       ),

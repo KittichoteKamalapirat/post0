@@ -165,16 +165,18 @@ integration('listening in PostgreSQL', () => {
   // lose everything the run found
   it('saves text whose length limit falls inside an emoji', async () => {
     const emoji = '\u{1F600}';
-    const web = new WebSearchSource({
-      isEnabled: () => true,
-      search: async () => [
-        {
-          url: post('emoji'),
-          title: 'x'.repeat(299) + emoji,
-          snippet: 'y'.repeat(499) + emoji,
-        },
-      ],
-    });
+    const web = new WebSearchSource([
+      {
+        isEnabled: () => true,
+        search: async () => [
+          {
+            url: post('emoji'),
+            title: 'x'.repeat(299) + emoji,
+            snippet: 'y'.repeat(499) + emoji,
+          },
+        ],
+      },
+    ]);
     score.mockImplementationOnce(
       async () =>
         new Map([[0, { score: 90, idea: '\u0000' + 'z'.repeat(299) + emoji }]])
@@ -256,9 +258,9 @@ integration('listening in PostgreSQL', () => {
     const [high] = (await service.matches(orgId, {})).results;
     const used = await service.updateMatch(orgId, high.id, { used: true });
     expect(used.usedAt).not.toBeNull();
-    await expect(
-      service.updateMatch(orgId, high.id, {})
-    ).resolves.toEqual(used);
+    await expect(service.updateMatch(orgId, high.id, {})).resolves.toEqual(
+      used
+    );
     await service.updateMatch(orgId, high.id, { dismissed: true });
     expect(await names()).toEqual(['middle', 'low', 'old']);
 
@@ -312,9 +314,9 @@ integration('listening in PostgreSQL', () => {
     expect(await db.listener.count({ where: { organizationId: orgId } })).toBe(
       2
     );
-    await expect(
-      service.create(orgId, values('Fourth'))
-    ).rejects.toMatchObject({ status: 400 });
+    await expect(service.create(orgId, values('Fourth'))).rejects.toMatchObject(
+      { status: 400 }
+    );
   });
 
   it('frees the slot of a removed listener', async () => {
@@ -404,9 +406,9 @@ integration('listening in PostgreSQL', () => {
     const ids = await due();
 
     expect([fresh, open, yesterday].every((id) => ids.has(id))).toBe(true);
-    expect(
-      [finished, paused, removed, orphan].some((id) => ids.has(id))
-    ).toBe(false);
+    expect([finished, paused, removed, orphan].some((id) => ids.has(id))).toBe(
+      false
+    );
   });
 
   it('scores nothing for a listener paused after its search', async () => {
