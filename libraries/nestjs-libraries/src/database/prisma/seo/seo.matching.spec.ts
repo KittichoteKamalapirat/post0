@@ -290,6 +290,16 @@ describe('brands an answer recommends besides the known ones', () => {
     );
   });
 
+  // every name is searched for in the answer, on the server's only thread
+  it('looks at no more than 50 of the names the model sends', () => {
+    const made = Array.from({ length: 50 }, (_, i) => `Absent${i}`);
+
+    expect(names('Use Buffer.', [...made, 'Buffer'])).toEqual([]);
+    expect(names('Use Buffer.', [...made.slice(1), 'Buffer'])).toEqual([
+      'Buffer',
+    ]);
+  });
+
   it('ignores anything that is not a name', () => {
     expect(
       names('A 1 true null', [null, 1, true, {}, '', '  ', 'A', '...'])

@@ -73,6 +73,9 @@ describe('OpenaiService.listRecommendedBrands', () => {
       'Already known: Acme, Rival\n\nAnswer:\nTry Buffer or Later.'
     );
     expect(response_format.json_schema.strict).toBe(true);
+    expect(
+      response_format.json_schema.schema.properties.brands.maxItems
+    ).toBe(50);
   });
 
   it('fails when the model gives no list', async () => {
