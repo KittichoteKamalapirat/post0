@@ -571,6 +571,24 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(day.waitForExistence(timeout: 5))
     }
 
+    func testCalendarWeekView() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-post0FixtureScenario", "historyLoaded", "-post0CalendarFirst"]
+        app.launch()
+        let week = app.buttons["Week"]
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        week.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["publicationWeek"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["calendarDay.7"].exists)
+        XCTAssertEqual(app.buttons["nextMonthButton"].label, "Next week")
+        attachScreenshot(named: "calendar-week")
+        app.buttons["nextMonthButton"].tap()
+        app.buttons["calendarTodayButton"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["publicationWeek"].exists)
+        app.buttons["Month"].tap()
+        XCTAssertTrue(app.buttons["calendarDay.7"].waitForExistence(timeout: 5))
+    }
+
     func testCalendarAndScheduledPost() {
         let app = launchScenario("historyLoaded")
         let calendar = app.buttons["postsCalendarButton"]
@@ -606,7 +624,7 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(edited.waitForExistence(timeout: 5))
         edited.tap()
         app.buttons["cancelScheduledPost"].tap()
-        app.buttons["Cancel scheduled post"].firstMatch.tap()
+        app.buttons["Delete post"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["publicationHistoryEmpty"].waitForExistence(timeout: 5))
     }
 

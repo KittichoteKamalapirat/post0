@@ -234,10 +234,25 @@ test('moving one web destination keeps web ownership and checks quota on dispatc
   await apply(change);
   assert.equal(replacements[0].name, 'post0WorkflowV113');
   const { where } = updates[0];
-  assert.deepEqual(where.OR[1], { creationMethod: 'WEB', post0BatchId: null });
+  assert.deepEqual(where.OR[1], {
+    creationMethod: { in: ['WEB', 'MCP', 'API', 'CLI'] },
+    post0BatchId: null,
+  });
   assert.equal(where.submittedForOrderId, null);
   assert.deepEqual(where.childrenPost, { none: { deletedAt: null } });
   assert.equal(where.releaseId, null);
+});
+
+test('a post scheduled by an agent can be cancelled from the iPhone', async () => {
+  const { apply, updates, cancellations } = setup({ method: 'MCP' });
+  assert.deepEqual(await apply({ action: 'cancel', version }), {
+    id: post.id,
+    action: 'cancel',
+  });
+  assert.ok(
+    updates[0].where.OR[1].creationMethod.in.includes('MCP')
+  );
+  assert.deepEqual(cancellations, ['post_post-id']);
 });
 
 test('photo edits do not consume monthly video slots', async () => {

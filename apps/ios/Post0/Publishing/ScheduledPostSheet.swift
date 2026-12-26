@@ -73,9 +73,9 @@ struct ScheduledPostSheet: View {
         }
         .presentationBackground(Post0Design.canvas)
         .interactiveDismissDisabled(dirty || saving)
-        .alert("Cancel this \(provider?.displayName ?? "scheduled") post?", isPresented: $confirmCancel,
+        .alert("Delete this \(provider?.displayName ?? "scheduled") post?", isPresented: $confirmCancel,
                presenting: original) { post in
-            Button("Cancel scheduled post", role: .destructive) {
+            Button("Delete post", role: .destructive) {
                 Task { await submit(.cancel, post: post) }
             }
             Button("Keep scheduled", role: .cancel) {}
@@ -137,7 +137,7 @@ struct ScheduledPostSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
                 Button(role: .destructive) { confirmCancel = true } label: {
-                    Text("Cancel scheduled post")
+                    Text("Delete scheduled post")
                         .foregroundStyle(Post0Design.failure)
                         .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight, alignment: .leading)
                         .padding(.horizontal, 16)
