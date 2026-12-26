@@ -263,7 +263,7 @@ export const RisingTopicsFinder: FC<{
                 <p className="text-[13px] leading-[1.45] text-post0-muted">
                   {t(
                     'rising_few',
-                    'Few searches are growing here. Try a broader word or a longer period.'
+                    'Few searches are growing here. Try a broader word or another period.'
                   )}
                 </p>
               )}
@@ -272,7 +272,7 @@ export const RisingTopicsFinder: FC<{
             <p className="text-[15px] leading-[1.45] text-post0-muted [overflow-wrap:anywhere]">
               {t(
                 'rising_none',
-                'No search around {{niche}} is growing enough to show. Try a broader word or a longer period.',
+                'No search around {{niche}} is growing enough to show. Try a broader word or another period.',
                 { niche: result.niche, interpolation: { escapeValue: false } }
               )}
             </p>
