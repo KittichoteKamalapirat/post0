@@ -224,6 +224,25 @@ const value = (label: string) =>
 const disabled = (name: string) =>
   (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
 
+// a start that answers when the test says so
+const held = () => {
+  let finish!: () => void;
+  state.start = () =>
+    new Promise(
+      (resolve) => (finish = () => resolve(reply({ id: 'k1' }, 201)))
+    );
+  return () => act(async () => finish());
+};
+const past = {
+  id: 'k0',
+  status: 'done' as const,
+  createdAt: '2026-12-25T06:00:00.000Z',
+  credits: 5,
+  input: { keyword: 'older', market: 'us' as const },
+  delivered: 4,
+  ranked: 0,
+};
+
 const openKeywords = async () => {
   nav.open('/seo?tab=keywords');
   show();
@@ -436,6 +455,152 @@ it.each([
   expect(await screen.findByText(shown)).toBeTruthy();
   expect(loads('/seo/lookups?kind=keywords')).toBeGreaterThan(before);
   expect(value('A word or short phrase')).toBe('meal prep');
+});
+
+it('leaves a customer who changed tab where they are', async () => {
+  const finish = held();
+  await openKeywords();
+  type('A word or short phrase', 'meal prep');
+  press('Find keywords');
+  press('Google rank');
+  await screen.findByRole('button', { name: 'Check rank' });
+
+  await finish();
+
+  expect(nav.get()).toBe('tab=ranks');
+});
+
+it('only reads the list again when a past result was opened meanwhile', async () => {
+  const finish = held();
+  state.keywords = lookups({ lookups: [past] });
+  state.stored.k0 = { ...keywords, id: 'k0' };
+  await openKeywords();
+  type('A word or short phrase', 'meal prep');
+  press('Find keywords');
+  press('View the search for older');
+  await screen.findByRole('table');
+  const before = loads('/seo/lookups?kind=keywords');
+
+  await finish();
+
+  expect(nav.get()).toBe('tab=keywords&lookup=k0');
+  expect(loads('/seo/lookups?kind=keywords')).toBeGreaterThan(before);
+});
+
+it('sends the customer to past results when the connection drops', async () => {
+  state.start = () => Promise.reject(new TypeError('Failed to fetch'));
+  await openKeywords();
+  type('A word or short phrase', 'meal prep');
+  const before = loads('/seo/lookups?kind=keywords');
+
+  press('Find keywords');
+
+  // the server may carry on and charge, so it must not invite a second run
+  expect(
+    await screen.findByText(
+      'Something went wrong. Look at your past results before you try again.'
+    )
+  ).toBeTruthy();
+  expect(loads('/seo/lookups?kind=keywords')).toBeGreaterThan(before);
+});
+
+it('keeps reading the list while a run in it is still going', async () => {
+  vi.useFakeTimers();
+  const row = {
+    ...past,
+    input: {
+      domain: 'acme.com',
+      keywords: ['calendar'],
+      market: 'us' as const,
+    },
+  };
+  state.ranks = lookups({
+    lookups: [{ ...row, status: 'running', delivered: 0 }],
+  });
+  nav.open('/seo?tab=ranks');
+  show();
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByText('Running')).toBeTruthy();
+
+  state.ranks = lookups({ lookups: [{ ...row, delivered: 1, ranked: 1 }] });
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+
+  expect(screen.getByText('1 of 1 keywords in the top 30')).toBeTruthy();
+  const settled = loads('/seo/lookups?kind=ranks');
+  await act(() => vi.advanceTimersByTimeAsync(20000));
+  expect(loads('/seo/lookups?kind=ranks')).toBe(settled);
+});
+
+it('shows a market that is no longer offered by its code', async () => {
+  const market = 'xx' as never;
+  state.keywords = lookups({
+    lookups: [{ ...past, input: { keyword: 'older', market } }],
+  });
+  state.stored.k0 = {
+    ...keywords,
+    id: 'k0',
+    input: { keyword: 'older', market },
+  };
+  state.stored.r1 = { ...ranks, input: { ...ranks.input, market } };
+  await openKeywords();
+  expect(screen.getByText(/2026 · xx$/)).toBeTruthy();
+
+  press('View the search for older');
+  expect(await screen.findByText(/^xx · /)).toBeTruthy();
+
+  act(() => nav.open('/seo?tab=ranks&lookup=r1'));
+  expect(await screen.findByText(/^xx · .*4 keywords/)).toBeTruthy();
+});
+
+it('writes an id into the address safely', async () => {
+  state.keywords = lookups({ lookups: [{ ...past, id: 'a&b' }] });
+  state.stored['a%26b'] = { ...keywords, id: 'a&b' };
+  await openKeywords();
+
+  press('View the search for older');
+
+  expect(nav.get()).toBe('tab=keywords&lookup=a%26b');
+  expect(await screen.findByRole('table')).toBeTruthy();
+});
+
+it('says when results it could not read may hide the site', async () => {
+  state.stored.r1 = {
+    ...ranks,
+    result: [
+      {
+        keyword: 'calendar',
+        status: 'not_ranked',
+        unread: 2,
+        top: [
+          { domain: null, title: 'Mystery' },
+          { domain: 'second.com', title: 'Second' },
+        ],
+      },
+      { keyword: 'poster', status: 'not_ranked', unread: 1, top: [] },
+    ],
+  };
+  nav.open('/seo?tab=ranks&lookup=r1');
+  show();
+  const block = async (keyword: string) =>
+    within(
+      (await screen.findByRole('heading', { name: keyword })).closest('div')!
+        .parentElement!
+    );
+
+  const first = await block('calendar');
+  expect(first.getByText('Not found in the top 30')).toBeTruthy();
+  expect(
+    first.getByText('We could not read 2 results, so this may be wrong.')
+  ).toBeTruthy();
+  expect(
+    first.getAllByRole('listitem').map((item) => item.textContent)
+  ).toEqual(['1Site we could not read Mystery', '2second.com Second']);
+  expect(
+    (await block('poster')).getByText(
+      'We could not read 1 result, so this may be wrong.'
+    )
+  ).toBeTruthy();
+  expect(screen.queryByText('Not in the top 30')).toBeNull();
 });
 
 it('counts the price from the keywords written', async () => {

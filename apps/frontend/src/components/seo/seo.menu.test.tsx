@@ -33,17 +33,17 @@ beforeEach(() => {
   state.post0Guest = false;
 });
 
-it('has no AI search entry while the switch is off', () => {
+it('has no SEO entry while the switch is off', () => {
   expect(entry()).toBeUndefined();
 });
 
-it('lists AI search when the switch is on', () => {
+it('lists SEO when the switch is on', () => {
   state.seoEnabled = true;
 
-  expect(entry()?.name).toBe('AI search');
+  expect(entry()?.name).toBe('SEO');
 });
 
-it('never lists AI search for a guest workspace', () => {
+it('never lists SEO for a guest workspace', () => {
   state.seoEnabled = true;
   state.post0Guest = true;
 
