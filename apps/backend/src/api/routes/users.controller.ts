@@ -443,6 +443,7 @@ export class UsersController {
     const apple = await this._userService.getAppleIdentity(user.id);
     return {
       ...(await this._userService.getDeleteAccountInfo(user.id)),
+      webSubscriptionBlock: await this.webSubscriptionBlock(user.id),
       requiresAppleReauthentication: !!apple && AppleProvider.canRevokeNative(),
       requiresAppleManualRevocation: !!apple && !AppleProvider.canRevokeNative(),
     };
@@ -475,6 +476,13 @@ export class UsersController {
     // Apple TN3194: if no token/code is available, still honor deletion.
     // Clients show manual revocation instructions based on delete-account-info.
 
+    // A card subscription billed by RevenueCat isn't cancelled below, so it
+    // must end first, the same rule as deleting a workspace
+    const webBlock = await this.webSubscriptionBlock(user.id);
+    if (webBlock) {
+      throw new HttpException(webBlock, 409);
+    }
+
     // Cancel billing before scrubbing the account — once the account is
     // deleted there is no way to retry a failed cancellation
     const ownedOrgs = await this._userService.getOrgsToDeleteForAccount(
@@ -496,6 +504,27 @@ export class UsersController {
     await this._userService.deleteAccount(user.id);
 
     return this.logout(response);
+  }
+
+  // Why the account can't be deleted yet: a workspace it deletes still has a
+  // card (web) subscription, which RevenueCat keeps billing. App Store
+  // subscriptions never block, Apple bills those and the dialog says so.
+  private async webSubscriptionBlock(userId: string): Promise<string | null> {
+    if (!this.post0Access.enabled()) return null;
+    const ownedOrgs = await this._userService.getOrgsToDeleteForAccount(userId);
+    for (const org of ownedOrgs) {
+      if (org.subscription) continue; // cancelled by the payment provider
+      let plan: 'stripe' | 'apple' | 'free';
+      try {
+        plan = await this.post0Access.revenueCatPlan(org.id);
+      } catch {
+        return 'We couldn’t check your subscription. Try again later.';
+      }
+      if (plan === 'stripe') {
+        return 'Cancel your Post0 Pro subscription first (Settings, Plan, Manage), then delete your account once it has ended.';
+      }
+    }
+    return null;
   }
 
   @Post('/logout')
