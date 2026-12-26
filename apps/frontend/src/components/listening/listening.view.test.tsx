@@ -12,11 +12,7 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ModalManagerInner, useModals } from '../layout/new-modal';
 import { ListeningView } from './listening.view';
-import type {
-  Listener,
-  ListenerMatch,
-  ListenerRun,
-} from './listening.types';
+import type { Listener, ListenerMatch, ListenerRun } from './listening.types';
 
 const api = vi.hoisted(() => ({ request: vi.fn(), toast: vi.fn() }));
 
@@ -162,11 +158,14 @@ beforeEach(() => {
   api.toast.mockReset();
   api.request.mockReset();
   api.request.mockImplementation(serve);
-  vi.stubGlobal('ResizeObserver', class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener() {},
@@ -203,8 +202,7 @@ const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const card = (idea: string) =>
-  within(screen.getByText(idea).closest('li')!);
+const card = (idea: string) => within(screen.getByText(idea).closest('li')!);
 const statusText = () =>
   screen
     .getAllByRole('status')
@@ -274,24 +272,27 @@ it.each([
   [400, 'You can have 2 listeners, delete one first.'],
   [409, 'Your listeners just changed, try again.'],
   [503, 'Listening is not turned on.'],
-])('shows the reason of a %i and keeps what was typed', async (status, text) => {
-  refuse['POST /listeners'] = { status, message: text };
-  open();
-  await screen.findByRole('heading', { name: 'Home cooks' });
-  press('Add listener');
-  type('Name', 'Plant people');
-  type('Who do you want to hear from?', 'People whose plants keep dying');
-  type('Question 1', 'why is my plant yellow');
+])(
+  'shows the reason of a %i and keeps what was typed',
+  async (status, text) => {
+    refuse['POST /listeners'] = { status, message: text };
+    open();
+    await screen.findByRole('heading', { name: 'Home cooks' });
+    press('Add listener');
+    type('Name', 'Plant people');
+    type('Who do you want to hear from?', 'People whose plants keep dying');
+    type('Question 1', 'why is my plant yellow');
 
-  press('Save');
+    press('Save');
 
-  await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toBe(text)
-  );
-  expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-    'Plant people'
-  );
-});
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(text)
+    );
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Plant people'
+    );
+  }
+);
 
 it('keeps the words of a crash to itself', async () => {
   refuse['POST /listeners/l1/run'] = { status: 500, message: 'ECONNRESET' };
@@ -480,9 +481,7 @@ it('marks an idea used and not used', async () => {
   fireEvent.click(
     card('Idea 1').getByRole('button', { name: 'Mark not used' })
   );
-  await waitFor(() =>
-    expect(card('Idea 1').queryByText('Used')).toBeNull()
-  );
+  await waitFor(() => expect(card('Idea 1').queryByText('Used')).toBeNull());
   expect(sent('PUT').map((call) => call.body)).toEqual([
     { used: true },
     { used: false },
@@ -547,12 +546,7 @@ it.each([
 
 it('shows the ideas of one listener when picked, and loads more', async () => {
   listeners = [listener(1), listener(2)];
-  matches = [
-    match(1),
-    match(2),
-    match(3),
-    match(4, { listenerId: 'l2' }),
-  ];
+  matches = [match(1), match(2), match(3), match(4, { listenerId: 'l2' })];
   open();
   await screen.findByText('Idea 1');
   expect(screen.queryByText('Idea 3')).toBeNull();

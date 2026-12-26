@@ -191,7 +191,10 @@ export const ListeningView: FC = () => {
     // a check that already ran today comes back finished, nothing started
     if (outcome.kind === 'done' && !outcome.data.running) {
       toaster.show(
-        t('listening_already', 'Already checked today. Next check is tomorrow.'),
+        t(
+          'listening_already',
+          'Already checked today. Next check is tomorrow.'
+        ),
         'success'
       );
     }

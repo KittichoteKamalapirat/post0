@@ -45,8 +45,7 @@ export const ListenerForm: FC<{
   const [error, setError] = useState<string | null>(null);
 
   const dirty =
-    JSON.stringify(toBody(draft)) !==
-    JSON.stringify(toBody(toDraft(listener)));
+    JSON.stringify(toBody(draft)) !== JSON.stringify(toBody(toDraft(listener)));
   const requestClose = useFormClose(modals.closeCurrent, dirty);
 
   const change = (patch: Partial<ListenerDraft>) => {
@@ -69,10 +68,7 @@ export const ListenerForm: FC<{
             'listening_need_description',
             'Say a bit more about who you want to hear from.'
           ),
-          questions: t(
-            'listening_need_question',
-            'Add at least one question.'
-          ),
+          questions: t('listening_need_question', 'Add at least one question.'),
         }[problem]
       );
       return;

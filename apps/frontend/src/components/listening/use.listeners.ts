@@ -27,7 +27,9 @@ export const outcomeOf = async <T>(
   if (response?.ok) {
     return { kind: 'done', data: body as T };
   }
-  const message = Array.isArray(body?.message) ? body.message[0] : body?.message;
+  const message = Array.isArray(body?.message)
+    ? body.message[0]
+    : body?.message;
   return {
     kind: 'refused',
     status: response?.status ?? 0,
@@ -41,13 +43,7 @@ export const outcomeOf = async <T>(
 // What a refusal says when the server's answer carried no words of its own
 export const useRefusalText = () => {
   const t = useT();
-  return ({
-    status,
-    message,
-  }: {
-    status: number;
-    message: string | null;
-  }) =>
+  return ({ status, message }: { status: number; message: string | null }) =>
     message ??
     (status === 402
       ? t('listening_no_plan', 'Your plan does not include listening.')

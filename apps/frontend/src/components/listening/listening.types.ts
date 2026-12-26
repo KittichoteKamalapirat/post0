@@ -70,9 +70,7 @@ export const toDraft = (listener?: Listener): ListenerDraft => ({
 export const toBody = (draft: ListenerDraft): ListenerDraft => ({
   name: draft.name.trim(),
   description: draft.description.trim(),
-  questions: draft.questions
-    .map((question) => question.trim())
-    .filter(Boolean),
+  questions: draft.questions.map((question) => question.trim()).filter(Boolean),
   active: draft.active,
 });
 

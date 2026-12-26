@@ -36,7 +36,10 @@ const changeIn = (pages: Pages, id: string, patch: MatchPatch): Pages =>
 
 // The ideas of every listener or of one, loaded a page at a time. They are
 // asked again when `checked` changes, which is when a check has ended.
-export const useMatches = (listenerId: string | null, checked: string | null) => {
+export const useMatches = (
+  listenerId: string | null,
+  checked: string | null
+) => {
   const fetch = useFetch();
   const load = useLoad();
   const { data, error, size, setSize, mutate, isLoading } = useSWRInfinite<

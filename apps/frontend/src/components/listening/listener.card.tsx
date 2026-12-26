@@ -28,7 +28,10 @@ const CheckStatus: FC<{ run: Listener['lastRun'] }> = ({ run }) => {
             aria-hidden
             className="w-[8px] h-[8px] shrink-0 rounded-full bg-post0-green animate-pulse"
           />
-          {t('listening_checking', 'Checking now. This can take a few minutes.')}
+          {t(
+            'listening_checking',
+            'Checking now. This can take a few minutes.'
+          )}
         </span>
       )}
       {state.kind === 'failed' && (
