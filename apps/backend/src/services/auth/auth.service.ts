@@ -502,7 +502,7 @@ export class AuthService {
         activated: boolean;
         email: string;
       }>(code, 'activate') ||
-      AuthChecker.verifySessionJWT<{
+      AuthChecker.verifyLegacyActivationJWT<{
         id: string;
         activated: boolean;
         email: string;

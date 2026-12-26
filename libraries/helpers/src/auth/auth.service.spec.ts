@@ -41,4 +41,12 @@ describe('AuthService link tokens', () => {
     );
     expect(AuthService.verifyPurposeJWT(expired, 'password-reset')).toBeNull();
   });
+
+  it('never accepts an older activation link as a session, but still lets it activate', () => {
+    const legacyActivation = AuthService.signJWT({ id: 'user-1', email: 'a@b.co', activated: false });
+    expect(AuthService.verifySessionJWT(legacyActivation)).toBeNull();
+    expect(AuthService.verifyLegacyActivationJWT(legacyActivation)).toMatchObject({ id: 'user-1' });
+    expect(AuthService.verifyLegacyActivationJWT(AuthService.signJWT({ id: 'user-1', activated: true }))).toBeNull();
+    expect(AuthService.verifyLegacyActivationJWT('not-a-token')).toBeNull();
+  });
 });
