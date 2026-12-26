@@ -52,8 +52,10 @@ class SeoBrandDto {
   @MaxLength(80)
   brand: string;
 
+  // IsFQDN bounds each label, not the whole name
   @Transform(bareDomain)
   @IsFQDN()
+  @MaxLength(253)
   domain: string;
 }
 
@@ -67,6 +69,7 @@ export class SeoCompetitorDto {
   @Transform(bareDomain)
   @IsOptional()
   @IsFQDN()
+  @MaxLength(253)
   domain?: string;
 }
 

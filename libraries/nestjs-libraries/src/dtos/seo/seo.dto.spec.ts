@@ -42,6 +42,7 @@ describe('StartSeoCheckDto', () => {
       read(StartSeoCheckDto, {
         ...check,
         brand: 'b'.repeat(80),
+        domain: `${'a.'.repeat(125)}com`,
         competitors: Array.from({ length: 5 }, (_, i) => ({ name: `R${i}` })),
         questions: [...questions(9), 'q'.repeat(300)],
       })
@@ -53,6 +54,11 @@ describe('StartSeoCheckDto', () => {
     ['a long brand', { brand: 'b'.repeat(81) }],
     ['no domain', { domain: '' }],
     ['a domain without a suffix', { domain: 'localhost' }],
+    ['a very long domain', { domain: `${'a.'.repeat(20000)}com` }],
+    [
+      'a rival with a very long domain',
+      { competitors: [{ name: 'R', domain: `${'a.'.repeat(20000)}com` }] },
+    ],
     ['an IP address', { domain: 'http://127.0.0.1' }],
     ['words as a domain', { domain: 'not a domain' }],
     ['six rivals', { competitors: questions(6).map((name) => ({ name })) }],
