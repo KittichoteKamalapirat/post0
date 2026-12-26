@@ -33,14 +33,13 @@ const SCREEN = { top: 540, width: 900, height: 1300 };
 // an opening that compares
 const BADGE = 110;
 // a numbered step
-export const NUMBER = 104;
+const NUMBER = 104;
 const HALF = 960;
-const SIZES: Record<
-  string,
-  { height: number; width?: number; sizes: number[] }
-> = {
+const SIZES = {
   opening: { height: 560, sizes: [104, 92, 80, 70, 60, 50] },
   scene: { height: 300, sizes: [84, 76, 68, 60, 52, 44] },
+  // stays clear of its number
+  step: { height: 280, sizes: [84, 76, 68, 60, 52, 44] },
   comment: { height: 460, width: 760, sizes: [84, 76, 68, 60, 52, 44] },
   ending: { height: 700, sizes: [112, 100, 88, 76, 64, 52] },
   // create.slides.tsx
@@ -48,7 +47,7 @@ const SIZES: Record<
   numbered: { height: 910, sizes: [132, 116, 100, 86, 74, 62] },
   titlePicture: { height: 460, sizes: [92, 82, 72, 62, 54, 46] },
   numberedPicture: { height: 330, sizes: [92, 82, 72, 62, 54, 46] },
-};
+} satisfies Record<string, { height: number; width?: number; sizes: number[] }>;
 
 const useIsoLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -57,9 +56,10 @@ const useIsoLayoutEffect =
 export const Words: FC<{
   text: string;
   look: string;
-  kind: string;
+  kind: keyof typeof SIZES;
 }> = ({ text, look, kind }) => {
-  const { height, width = TEXT_WIDTH, sizes } = SIZES[kind];
+  const { height, sizes } = SIZES[kind];
+  const width = kind === 'comment' ? SIZES.comment.width : TEXT_WIDTH;
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(sizes[0]);
 
@@ -114,6 +114,15 @@ const Badge: FC<{ good?: boolean }> = ({ good }) => {
     </div>
   );
 };
+
+export const StepNumber: FC<{ number: number }> = ({ number }) => (
+  <div
+    className="shrink-0 rounded-full bg-[#242b2e] text-white font-[800] flex items-center justify-center"
+    style={{ width: px(NUMBER), height: px(NUMBER), fontSize: px(62) }}
+  >
+    {number}
+  </div>
+);
 
 export const CreatePreview: FC<{
   draft: Draft;
@@ -241,6 +250,7 @@ export const CreatePreview: FC<{
   const commenting = scene === 0 && !!look.comment;
   const comparing = scene === 0 && !!look.before;
   const kind = scene === 0 ? 'opening' : scene === 3 ? 'ending' : 'scene';
+  const captions = look.steps ? 'step' : 'scene';
   const words = CAPTION_LOOK[draft.captionStyle].text;
   const away =
     scene === 0 && look.arrives !== undefined
@@ -324,14 +334,18 @@ export const CreatePreview: FC<{
                 comparing ? HALF - TEXT_TOP - 30 : phone.top - TEXT_TOP
               ),
               paddingBottom: px(
-                comparing ? 0 : kind === 'opening' ? 60 : phone.top - 490
+                comparing
+                  ? 0
+                  : kind === 'opening'
+                  ? 60
+                  : phone.top - TEXT_TOP - SIZES[captions].height
               ),
             }}
           >
             {commenting ? (
               <div className="flex flex-col items-center">
                 <div
-                  className="relative rounded-full bg-post0-ink text-white flex items-end justify-center overflow-hidden"
+                  className="relative rounded-full bg-[#242b2e] text-white flex items-end justify-center overflow-hidden"
                   style={{ width: px(BADGE), height: px(BADGE) }}
                 >
                   <UserRound
@@ -363,23 +377,20 @@ export const CreatePreview: FC<{
                   key={kind}
                   text={draft.lines[scene]}
                   look={words}
-                  kind={kind}
+                  kind={kind === 'scene' ? captions : kind}
                 />
               )
             )}
           </div>
           {look.steps && kind === 'scene' && (
             <div
-              className="z-[1] shrink-0 rounded-full bg-post0-ink text-white font-[800] flex items-center justify-center"
+              className="z-[1]"
               style={{
-                width: px(NUMBER),
-                height: px(NUMBER),
-                fontSize: px(62),
-                marginTop: px(-NUMBER / 2),
-                marginBottom: px(-NUMBER / 2),
+                marginTop: px(-NUMBER / 2 - 5),
+                marginBottom: px(-NUMBER / 2 + 5),
               }}
             >
-              {scene}
+              <StepNumber number={scene} />
             </div>
           )}
           <div
@@ -387,6 +398,7 @@ export const CreatePreview: FC<{
             style={{
               width: px(phone.width),
               height: px(phone.height),
+              marginTop: px(-10),
               borderWidth: px(10),
               borderRadius: px(recording.height > recording.width ? 49 : 29),
               transform: `translateY(${px(arriving * away)})`,

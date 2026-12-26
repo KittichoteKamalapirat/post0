@@ -503,7 +503,8 @@ export class AppRecordingRenderer {
       sharp(this.svg(body)).png({ compressionLevel: 1 });
     const captions = {
       top: TEXT_TOP,
-      height: SCREEN.top - TEXT_TOP - 50,
+      // a number needs some of the room
+      height: SCREEN.top - TEXT_TOP - (look.steps ? 70 : 50),
       width: TEXT_WIDTH,
       middle: true,
     };
@@ -592,7 +593,7 @@ export class AppRecordingRenderer {
     // drawn in rgb: the words are rgb and the recording brings its own colours
     const overlay = (position: string) => `overlay=${position}:format=gbrp`;
     // eases out over 0.9 seconds after a short wait
-    const away = HEIGHT - (look.before ? HALF - BADGE / 2 : rest - 10);
+    const away = HEIGHT - (look.before ? HALF - BADGE / 2 : box.top - 10);
     const slide =
       look.arrives === undefined
         ? '0:0'
