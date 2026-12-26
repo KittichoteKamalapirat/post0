@@ -244,7 +244,10 @@ const Gaps: FC<{ check: SeoCheck }> = ({ check }) => {
         </ul>
       ) : (
         <SettingsEmpty>
-          {t('seo_no_gaps', 'AI named you for every question it answered.')}
+          {t(
+            'seo_no_gaps',
+            'At least one assistant named you for every question.'
+          )}
         </SettingsEmpty>
       )}
     </section>

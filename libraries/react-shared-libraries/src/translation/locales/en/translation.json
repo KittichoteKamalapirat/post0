@@ -1176,7 +1176,7 @@
   "seo_site_other": "Website",
   "seo_example_page": "Example page",
   "seo_where_missing": "Where you are missing",
-  "seo_no_gaps": "AI named you for every question it answered.",
+  "seo_no_gaps": "At least one assistant named you for every question.",
   "seo_named_instead": "AI named: {{brands}} instead",
   "seo_named_nobody": "AI named no brand here.",
   "seo_post_idea": "Answer this question people ask AI: \"{{question}}\". Show how {{brand}} helps.",

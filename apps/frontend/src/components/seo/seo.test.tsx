@@ -742,8 +742,9 @@ it('says so when the customer is missing nowhere', async () => {
   };
   await openCheck();
 
+  // true under a score of 25%: one assistant of three is enough to not be a gap
   expect(
-    screen.getByText('AI named you for every question it answered.')
+    screen.getByText('At least one assistant named you for every question.')
   ).toBeTruthy();
 });
 
