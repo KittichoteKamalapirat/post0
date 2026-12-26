@@ -187,7 +187,7 @@ describe('ToolsService', () => {
       service.gradeAccount(org, { integration: 'tiktok' })
     ).rejects.toMatchObject(status(404));
     await expect(
-      service.findRisingTopics('org', { niche: 'tennis serve' })
+      service.findRisingTopics('org', { niche: 'tennis serve', period: '90' })
     ).rejects.toMatchObject(status(404));
     expect(scoreHook).not.toHaveBeenCalled();
   });
@@ -431,9 +431,13 @@ describe('ToolsService', () => {
     const { service, youtubeTrends } = setup();
 
     expect(
-      await service.findRisingTopics('org', { niche: 'tennis serve' })
+      await service.findRisingTopics('org', {
+        niche: 'tennis serve',
+        period: '90',
+      })
     ).toEqual({
       niche: 'tennis serve',
+      period: '90',
       rising: [
         { query: 'kick serve', growth: 41250, breakout: true },
         { query: 'serve toss', growth: 5000, breakout: false },
@@ -442,25 +446,37 @@ describe('ToolsService', () => {
       left: 4,
       limit: 5,
     });
-    expect(youtubeTrends).toHaveBeenCalledWith('tennis serve', undefined);
+    expect(youtubeTrends).toHaveBeenCalledWith('tennis serve', '90', undefined);
   });
 
   it('pays once for the same topics, and again for another country', async () => {
     const { service, youtubeTrends } = setup();
-    await service.findRisingTopics('org', { niche: 'tennis serve' });
+    await service.findRisingTopics('org', {
+      niche: 'tennis serve',
+      period: '90',
+    });
 
     expect(
-      await service.findRisingTopics('other', { niche: 'Tennis serve' })
+      await service.findRisingTopics('other', {
+        niche: 'Tennis serve',
+        period: '90',
+      })
     ).toMatchObject({ niche: 'Tennis serve', left: 5 });
     expect(youtubeTrends).toHaveBeenCalledTimes(1);
 
     await service.findRisingTopics('org', {
       niche: 'tennis serve',
+      period: '90',
       market: 'th',
     });
-    expect(youtubeTrends).toHaveBeenLastCalledWith('tennis serve', 'th');
+    expect(youtubeTrends).toHaveBeenLastCalledWith('tennis serve', '90', 'th');
+    await service.findRisingTopics('org', {
+      niche: 'tennis serve',
+      period: '365',
+    });
+    expect(youtubeTrends).toHaveBeenCalledTimes(3);
     expect((await service.getTools('org')).rising).toEqual({
-      left: 3,
+      left: 2,
       limit: 5,
     });
   });
@@ -477,7 +493,7 @@ describe('ToolsService', () => {
     );
 
     await expect(
-      service.findRisingTopics('org', { niche: 'tennis serve' })
+      service.findRisingTopics('org', { niche: 'tennis serve', period: '90' })
     ).rejects.toMatchObject(status(424));
     expect((await service.getTools('org')).rising?.left).toBe(5);
     expect([...mockRedis.keys()]).toHaveLength(1);
@@ -499,7 +515,7 @@ describe('ToolsService', () => {
         })
       );
       await expect(
-        service.findRisingTopics('org', { niche: 'tennis serve' })
+        service.findRisingTopics('org', { niche: 'tennis serve', period: '90' })
       ).rejects.toMatchObject(status(424));
       expect((await service.getTools('org')).rising?.left).toBe(4);
     }
@@ -508,11 +524,14 @@ describe('ToolsService', () => {
   it('stops after 5 new topic searches a day', async () => {
     const { service, youtubeTrends } = setup();
     for (let i = 0; i < 5; i++) {
-      await service.findRisingTopics('org', { niche: `niche ${i}` });
+      await service.findRisingTopics('org', {
+        niche: `niche ${i}`,
+        period: '90',
+      });
     }
 
     await expect(
-      service.findRisingTopics('org', { niche: 'one more' })
+      service.findRisingTopics('org', { niche: 'one more', period: '90' })
     ).rejects.toMatchObject(status(429));
     expect(youtubeTrends).toHaveBeenCalledTimes(5);
   });
@@ -529,7 +548,7 @@ describe('ToolsService', () => {
 
     expect((await service.getTools('org')).rising).toBeNull();
     await expect(
-      service.findRisingTopics('org', { niche: 'tennis serve' })
+      service.findRisingTopics('org', { niche: 'tennis serve', period: '90' })
     ).rejects.toMatchObject(status(503));
     expect(youtubeTrends).not.toHaveBeenCalled();
   });

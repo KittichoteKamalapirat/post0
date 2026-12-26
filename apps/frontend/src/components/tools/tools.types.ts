@@ -1,3 +1,4 @@
+import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 import type {
   AdFormat,
   AdPart,
@@ -32,6 +33,7 @@ export interface FormatBreakdown extends Tries {
 
 export interface RisingTopics extends Tries {
   niche: string;
+  period: TrendPeriod;
   rising: { query: string; growth: number; breakout: boolean }[];
   popular: string[];
 }

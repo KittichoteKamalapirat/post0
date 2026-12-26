@@ -66,6 +66,7 @@ let report: unknown;
 
 const topics = {
   niche: 'tennis serve',
+  period: '365',
   rising: [
     { query: 'kick & serve', growth: 41250, breakout: true },
     { query: 'serve toss', growth: 1250, breakout: false },
@@ -442,6 +443,9 @@ const findTopics = async () => {
   fireEvent.change(screen.getByLabelText('What your videos are about'), {
     target: { value: 'tennis serve' },
   });
+  fireEvent.change(screen.getByLabelText('Period'), {
+    target: { value: '365' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Find topics' }));
 };
 
@@ -458,7 +462,10 @@ it('finds rising topics and links each to a script and to YouTube', async () => 
   ]);
   expect(JSON.parse(String(api.request.mock.calls.at(-1)![1].body))).toEqual({
     niche: 'tennis serve',
+    period: '365',
   });
+  expect(screen.getByText(/^Last 12 months\. Growth/)).toBeTruthy();
+  expect(screen.getByText(/Few searches are growing here/)).toBeTruthy();
   expect(screen.getByText('4 of 5 free searches left today')).toBeTruthy();
   expect(
     screen

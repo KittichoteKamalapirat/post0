@@ -18,6 +18,8 @@ import {
 import {
   NICHE,
   NICHE_LENGTH,
+  TREND_PERIODS,
+  type TrendPeriod,
 } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
 import { useRisingTopics } from '@post0/frontend/components/tools/use.tools';
@@ -27,6 +29,9 @@ import type {
 } from '@post0/frontend/components/tools/tools.types';
 
 const labelClassName = 'block mb-[4px] text-[13px] font-[600] text-post0-muted';
+const selectClassName =
+  'h-[44px] w-full ps-[16px] pe-[36px] appearance-none cursor-pointer rounded-full bg-white border border-post0-line text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink';
+const FEW_TOPICS = 5;
 const actionClassName = 'inline-flex shrink-0 h-[44px] px-[16px] text-[13px]';
 
 const Topic: FC<{ query: string; growth?: number; breakout?: boolean }> = ({
@@ -96,8 +101,14 @@ export const RisingTopicsFinder: FC<{
   const findTopics = useRisingTopics();
   const [niche, setNiche] = useState('');
   const [market, setMarket] = useState<SeoMarket | ''>('');
+  const [period, setPeriod] = useState<TrendPeriod>('90');
   const [working, setWorking] = useState(false);
   const [result, setResult] = useState<RisingTopics | null>(null);
+  const periods: Record<TrendPeriod, string> = {
+    '30': t('rising_30', 'Last 30 days'),
+    '90': t('rising_90', 'Last 90 days'),
+    '365': t('rising_365', 'Last 12 months'),
+  };
   // the topics come in under the form, a screen reader is taken to them
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -108,7 +119,11 @@ export const RisingTopicsFinder: FC<{
 
   const run = async () => {
     setWorking(true);
-    const { data, error } = await findTopics(niche, market || undefined);
+    const { data, error } = await findTopics(
+      niche,
+      period,
+      market || undefined
+    );
     setWorking(false);
     if (!data) {
       toaster.show(
@@ -158,12 +173,27 @@ export const RisingTopicsFinder: FC<{
         <div className="mt-[12px] flex flex-wrap items-center gap-[12px]">
           <div className="relative mobile:w-full">
             <select
+              aria-label={t('rising_period', 'Period')}
+              value={period}
+              onChange={(event) => setPeriod(event.target.value as TrendPeriod)}
+              className={selectClassName}
+            >
+              {TREND_PERIODS.map((name) => (
+                <option key={name} value={name}>
+                  {periods[name]}
+                </option>
+              ))}
+            </select>
+            <SelectChevron />
+          </div>
+          <div className="relative mobile:w-full">
+            <select
               aria-label={t('seo_market', 'Country and language')}
               value={market}
               onChange={(event) =>
                 setMarket(event.target.value as SeoMarket | '')
               }
-              className="h-[44px] w-full ps-[16px] pe-[36px] appearance-none cursor-pointer rounded-full bg-white border border-post0-line text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
+              className={selectClassName}
             >
               <option value="">{t('rising_world', 'Worldwide')}</option>
               {Object.entries(SEO_MARKETS).map(([id, { label }]) => (
@@ -213,9 +243,10 @@ export const RisingTopicsFinder: FC<{
                   })}
                 </h3>
                 <p className="mt-[4px] text-[13px] leading-[1.45] text-post0-muted">
+                  {periods[result.period]}.{' '}
                   {t(
                     'rising_note',
-                    'Growth in YouTube searches over the last 90 days, from Google Trends. Breakout means more than 5,000%.'
+                    'Growth in YouTube searches, from Google Trends. Breakout means more than 5,000%.'
                   )}{' '}
                   {t(
                     'rising_look_hint',
@@ -228,12 +259,20 @@ export const RisingTopicsFinder: FC<{
                   <Topic key={topic.query} {...topic} />
                 ))}
               </ul>
+              {result.rising.length < FEW_TOPICS && (
+                <p className="text-[13px] leading-[1.45] text-post0-muted">
+                  {t(
+                    'rising_few',
+                    'Few searches are growing here. Try a broader word or a longer period.'
+                  )}
+                </p>
+              )}
             </>
           ) : (
             <p className="text-[15px] leading-[1.45] text-post0-muted [overflow-wrap:anywhere]">
               {t(
                 'rising_none',
-                'No search around {{niche}} is growing enough to show. Try a broader word, or Worldwide.',
+                'No search around {{niche}} is growing enough to show. Try a broader word or a longer period.',
                 { niche: result.niche, interpolation: { escapeValue: false } }
               )}
             </p>

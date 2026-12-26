@@ -9,6 +9,7 @@ import {
   SeoMarket,
   SeoSite,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 
 // code is the HTTP status, DataForSEO's status code, or 0 when nothing came back.
 // cost is what the provider said it billed, a call that timed out may have been
@@ -135,6 +136,11 @@ const LABS_TIMEOUT = 20 * 1000;
 // Following Google's redirect links can add 40 seconds, and nginx gives a
 // request 60
 const SERP_TIMEOUT = 50 * 1000;
+const TREND_RANGES: Record<TrendPeriod, string> = {
+  30: 'past_30_days',
+  90: 'past_90_days',
+  365: 'past_12_months',
+};
 const TRENDS_TIMEOUT = 50 * 1000;
 // Labs bills each task and each row
 const KEYWORDS_PER_SOURCE = 50;
@@ -493,16 +499,20 @@ export class DataforseoService {
     };
   }
 
-  // What people who search YouTube for a word also search for, over the last 90
-  // days: the searches that grew most, and the ones that are always popular
-  async youtubeTrends(keyword: string, market?: SeoMarket) {
+  // What people who search YouTube for a word also search for, in a period:
+  // the searches that grew most, and the ones that are always popular
+  async youtubeTrends(
+    keyword: string,
+    period: TrendPeriod,
+    market?: SeoMarket
+  ) {
     const path = '/v3/keywords_data/google_trends/explore/live';
     const { result, cost } = await this.live(
       path,
       {
         keywords: [forTrends(keyword)],
         type: 'youtube',
-        time_range: 'past_90_days',
+        time_range: TREND_RANGES[period],
         item_types: ['google_trends_queries_list'],
         ...(market
           ? {
