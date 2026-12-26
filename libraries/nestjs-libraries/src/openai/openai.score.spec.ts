@@ -9,6 +9,8 @@ describe('OpenaiService.scoreConversations', () => {
   let service: OpenaiService;
   let requests: any[];
   let message: Record<string, unknown>;
+  let status: number;
+  let finishReason: string;
   const env = process.env;
 
   beforeAll(async () => {
@@ -17,6 +19,7 @@ describe('OpenaiService.scoreConversations', () => {
       req.on('data', (chunk) => (body += chunk));
       req.on('end', () => {
         requests.push(JSON.parse(body));
+        res.statusCode = status;
         res.setHeader('content-type', 'application/json');
         res.end(
           JSON.stringify({
@@ -24,7 +27,7 @@ describe('OpenaiService.scoreConversations', () => {
             object: 'chat.completion',
             created: 0,
             model: 'gpt-4.1',
-            choices: [{ index: 0, message, finish_reason: 'stop' }],
+            choices: [{ index: 0, message, finish_reason: finishReason }],
           })
         );
       });
@@ -46,6 +49,12 @@ describe('OpenaiService.scoreConversations', () => {
   });
   beforeEach(() => {
     requests = [];
+    status = 200;
+    finishReason = 'stop';
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   const items = [
@@ -87,12 +96,37 @@ describe('OpenaiService.scoreConversations', () => {
     expect(response_format.json_schema.strict).toBe(true);
   });
 
-  it('fails when the model gives no scores, so the items are asked about again', async () => {
-    message = { role: 'assistant', content: null, refusal: 'I cannot.' };
+  const answer = (content: string | null, refusal: string | null = null) => ({
+    role: 'assistant',
+    content,
+    refusal,
+  });
+  const score = () =>
+    service.scoreConversations('People stuck on dinner', items, 70);
 
-    await expect(
-      service.scoreConversations('People stuck on dinner', items, 70)
-    ).rejects.toThrow('did not score');
+  it.each([
+    ['a refusal', answer(null, 'I cannot.'), 'stop'],
+    ['no content', answer(null), 'stop'],
+    ['text that is not JSON', answer('Sorry, no.'), 'stop'],
+    ['JSON of another shape', answer('{"scores":[]}'), 'stop'],
+    ['an answer cut at the length limit', answer('{"conversa'), 'length'],
+    ['an answer the content filter stopped', answer(''), 'content_filter'],
+  ])('gives no scores for %s', async (_name, sent, reason) => {
+    message = sent;
+    finishReason = reason;
+
+    await expect(score()).resolves.toEqual(new Map());
     expect(requests).toHaveLength(1);
   });
+
+  it.each([429, 500])(
+    'fails on a %s, so the items are asked about again',
+    async (code) => {
+      status = code;
+      message = answer(null);
+
+      await expect(score()).rejects.toThrow(`${code}`);
+      expect(requests).toHaveLength(1);
+    }
+  );
 });

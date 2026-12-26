@@ -1,3 +1,5 @@
+import { createServer } from 'http';
+import { AddressInfo } from 'net';
 import { ListenerService } from './listener.service';
 
 jest.mock('@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service', () => ({
@@ -30,6 +32,7 @@ type Options = {
   run?: Record<string, unknown>;
   items?: ReturnType<typeof item>[];
   sources?: ReturnType<typeof source>[];
+  openai?: object;
 };
 
 function setup(options: Options = {}) {
@@ -99,7 +102,7 @@ function setup(options: Options = {}) {
   const service = new ListenerService(
     repository as never,
     { getSources: () => sources, nameOf: (id: string) => id } as never,
-    openai as never,
+    (options.openai ?? openai) as never,
     billing as never,
     { getSubscriptionByOrganizationId: async () => null as null } as never,
     {
@@ -361,6 +364,84 @@ describe('a listener run', () => {
     Object.assign(run, { error: null });
     await service.failRun('r1');
     expect(run.error).toBeNull();
+  });
+});
+
+// The real scoring method against a local server, so that what the model answers
+// and not what a mock throws decides the run
+describe('a batch the model will not score', () => {
+  it('is set aside, and the next batch is still scored', async () => {
+    const asked: number[] = [];
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        const lines = JSON.parse(body)
+          .messages[1].content.split('Conversations:\n')[1]
+          .split('\n');
+        asked.push(lines.length);
+        const conversations = lines.map((_line: string, number: number) => ({
+          number,
+          score: 90,
+          idea: 'A hook',
+        }));
+        res.setHeader('content-type', 'application/json');
+        res.end(
+          JSON.stringify({
+            id: 'chatcmpl-test',
+            object: 'chat.completion',
+            created: 0,
+            model: 'gpt-4.1',
+            choices: [
+              {
+                index: 0,
+                finish_reason: 'stop',
+                message:
+                  asked.length === 1
+                    ? { role: 'assistant', content: null, refusal: 'No.' }
+                    : {
+                        role: 'assistant',
+                        refusal: null,
+                        content: JSON.stringify({ conversations }),
+                      },
+              },
+            ],
+          })
+        );
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    process.env.OPENAI_API_KEY = 'sk-test';
+    process.env.OPENAI_BASE_URL = `http://127.0.0.1:${
+      (server.address() as AddressInfo).port
+    }/v1`;
+    let openai: object;
+    // the client reads its address when the module loads
+    jest.isolateModules(() => {
+      const {
+        OpenaiService,
+      } = require('@post0/nestjs-libraries/openai/openai.service');
+      openai = new OpenaiService();
+    });
+    const { service, run, items } = setup({
+      openai,
+      run: { searchedAt: new Date() },
+      items: Array.from({ length: 30 }, (_, index) => item(index)),
+    });
+
+    try {
+      await service.run('r1');
+    } finally {
+      await new Promise((done) => server.close(done));
+    }
+
+    expect(asked).toEqual([25, 5]);
+    expect(items.map((row) => row.score)).toEqual([
+      ...Array(25).fill(0),
+      ...Array(5).fill(90),
+    ]);
+    expect(run.error).toBeNull();
+    expect(run.finishedAt).not.toBeNull();
   });
 });
 
