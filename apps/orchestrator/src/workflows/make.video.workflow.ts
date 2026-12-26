@@ -5,12 +5,15 @@ import {
   proxyActivities,
 } from '@temporalio/workflow';
 import { VideoProjectActivity } from '@post0/orchestrator/activities/video.project.activity';
+import { videoQueue } from '@post0/nestjs-libraries/temporal/video.queue';
 
-// Videos are rendered one at a time in the worker, so the timeout also covers
-// the wait behind other videos
+// scheduleToClose includes the wait behind other videos and ends before the
+// project counts as stale (STALE_MINUTES in video-project.service.ts)
 const { renderVideoProject } = proxyActivities<VideoProjectActivity>({
   startToCloseTimeout: '15 minute',
-  taskQueue: 'main',
+  scheduleToCloseTimeout: '35 minute',
+  heartbeatTimeout: '2 minute',
+  taskQueue: videoQueue,
   retry: {
     maximumAttempts: 2,
     backoffCoefficient: 1,

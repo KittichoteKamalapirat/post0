@@ -22,6 +22,8 @@ export const VIDEO_LINE_LENGTH = 90;
 // and the end of the recording, the ending
 export const OPENING_SECONDS = 3;
 export const ENDING_SECONDS = 2.5;
+// the frame that becomes the cover, once the app has slid in
+export const COVER_SECONDS = 2;
 const SCENE_SECONDS = 5;
 const MIN_SCENE_SECONDS = 2.5;
 // a longer recording shows its start and its end at this speed

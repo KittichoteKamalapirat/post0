@@ -35,6 +35,10 @@ const stageOf = (
   if (starting || project?.status === 'making') {
     return 'making';
   }
+  // no path means the video was deleted from the media library
+  if (project?.status === 'completed' && !project.path) {
+    return 'draft';
+  }
   if (project?.status === 'completed') {
     return sameVideo(draft, project) ? 'ready' : 'changed';
   }
@@ -76,6 +80,7 @@ export const CreateEditor: FC<{
 }) => {
   const t = useT();
   const [scene, setScene] = useState(0);
+  const [playing, setPlaying] = useState(false);
   const stage = stageOf(draft, project, starting);
   const busy = stage === 'making';
   const emptyLine = draft.lines.some((line) => !line.trim());
@@ -223,7 +228,10 @@ export const CreateEditor: FC<{
                       maxLength={VIDEO_LINE_LENGTH}
                       disabled={busy}
                       value={draft.lines[index]}
-                      onFocus={() => setScene(index)}
+                      onFocus={() => {
+                        setPlaying(false);
+                        setScene(index);
+                      }}
                       onChange={(event) =>
                         setLine(index, withoutEmojis(event.target.value))
                       }
@@ -247,7 +255,13 @@ export const CreateEditor: FC<{
               aria-label={t('create_your_video', 'Your video')}
             />
           ) : (
-            <CreatePreview draft={draft} scene={scene} onScene={setScene} />
+            <CreatePreview
+              draft={draft}
+              scene={scene}
+              onScene={setScene}
+              playing={playing}
+              onPlaying={setPlaying}
+            />
           )}
         </div>
         <div className="flex-[1_1_230px] min-w-0 flex flex-col gap-[24px]">

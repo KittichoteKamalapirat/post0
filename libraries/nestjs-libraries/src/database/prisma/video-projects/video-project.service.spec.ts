@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { MakeVideoDto } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
+import { VideoProjectRepository } from './video-project.repository';
 import { VideoProjectService } from './video-project.service';
 
 const mockRedis = new Map<string, any>();
@@ -21,7 +22,17 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   },
 }));
 jest.mock('@post0/nestjs-libraries/upload/upload.factory', () => ({
-  UploadFactory: { createStorage: () => ({}) },
+  UploadFactory: {
+    createStorage: () => ({
+      uploadStream: async (stream: any, _type: string, extension: string) => {
+        stream.on('error', () => undefined).destroy();
+        return {
+          filename: `made.${extension}`,
+          path: `https://files.example.com/made.${extension}`,
+        };
+      },
+    }),
+  },
 }));
 jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
   OpenaiService: class {},
@@ -60,8 +71,23 @@ const setup = ({ pro = true } = {}) => {
     name: 'app.mov',
     status: 'ready',
   };
+  const library = new Map<string, any>([['recording', recording]]);
   const start = jest.fn(async () => ({}));
+  const render = jest.fn(async () => ({
+    video: '/nowhere/video.mp4',
+    thumbnail: '/nowhere/cover.jpg',
+  }));
+  const saveMediaInformation = jest.fn(async (): Promise<void> => undefined);
   const write = jest.fn();
+
+  const change = (id: string, data: any) => {
+    const project = projects.find((p) => p.id === id && p.status === 'making');
+    return !!project && !!Object.assign(project, data);
+  };
+  // reading the recording is not part of these tests
+  jest
+    .spyOn(VideoProjectService.prototype as any, 'download')
+    .mockResolvedValue(undefined);
 
   const service = new VideoProjectService(
     {
@@ -86,11 +112,15 @@ const setup = ({ pro = true } = {}) => {
         projects.filter(
           (p) => p.organizationId === org && p.status === 'making'
         ),
-      endProject: async (id: string, data: any) => {
-        const project = projects.find(
-          (p) => p.id === id && p.status === 'making'
-        );
-        return !!project && !!Object.assign(project, data);
+      setVideo: async (id: string, data: any) => change(id, data),
+      completeProject: async (id: string) =>
+        change(id, { status: 'completed' }),
+      failProject: async (id: string, error: string) => {
+        const failed = change(id, { status: 'failed', error });
+        if (failed) {
+          charges = charges.filter((c) => c.id !== id);
+        }
+        return failed;
       },
     } as any,
     {
@@ -106,17 +136,21 @@ const setup = ({ pro = true } = {}) => {
       ) => {
         charges.push({ id, org, at: new Date(), credits });
       },
-      refundCredits: async (org: string, id: string) => {
-        charges = charges.filter((c) => c.org !== org || c.id !== id);
-      },
     } as any,
     { enabled: () => true, hasActivePro: async () => pro } as any,
     {
       getOwnMedia: async (org: string, id: string) =>
-        org === 'org' && id === 'recording' ? recording : null,
+        (org === 'org' && library.get(id)) || null,
+      saveFile: async (_org: string, name: string, path: string) => {
+        const media = { id: `media-${library.size}`, name, path };
+        library.set(media.id, media);
+        return media;
+      },
+      saveMediaInformation,
+      deleteMedia: async (_org: string, id: string) => library.delete(id),
     } as any,
     { writeAppVideoScript: write } as any,
-    {} as any,
+    { render } as any,
     { client: { getRawClient: () => ({ workflow: { start } }) } } as any
   );
 
@@ -124,7 +158,18 @@ const setup = ({ pro = true } = {}) => {
   const spend = (credits: number, at = new Date()) =>
     charges.push({ id: `spent-${charges.length}`, org: 'org', at, credits });
 
-  return { service, projects, recording, start, write, left, spend };
+  return {
+    service,
+    projects,
+    recording,
+    library,
+    start,
+    write,
+    render,
+    saveMediaInformation,
+    left,
+    spend,
+  };
 };
 
 describe('VideoProjectService', () => {
@@ -265,6 +310,108 @@ describe('VideoProjectService', () => {
       expect(projects.map((p) => p.status)).toEqual(['making', 'failed']);
       expect(await left()).toBe(290);
     });
+  });
+
+  describe('making', () => {
+    const video = {
+      status: 'completed',
+      mediaId: 'media-1',
+      path: 'https://files.example.com/made.mp4',
+      thumbnail: 'https://files.example.com/made.jpg',
+    };
+
+    it('saves the video in the library and ends the project', async () => {
+      const { service, saveMediaInformation, left } = setup();
+      const { id } = await service.makeVideo('org', body);
+
+      await service.renderVideo(id);
+
+      expect(await service.getProject('org', id)).toMatchObject(video);
+      expect(saveMediaInformation).toHaveBeenCalledWith(
+        'org',
+        expect.objectContaining({ id: 'media-1', thumbnailTimestamp: 2000 })
+      );
+      expect(await left()).toBe(290);
+    });
+
+    it('finishes a saved video on the second attempt instead of making another', async () => {
+      const { service, saveMediaInformation, render, library } = setup();
+      const { id } = await service.makeVideo('org', body);
+      saveMediaInformation.mockRejectedValueOnce(new Error('database away'));
+
+      await expect(service.renderVideo(id)).rejects.toThrow('database away');
+      await service.renderVideo(id);
+
+      expect(render).toHaveBeenCalledTimes(1);
+      expect([...library.keys()]).toEqual(['recording', 'media-1']);
+      expect(await service.getProject('org', id)).toMatchObject(video);
+    });
+
+    it('keeps no video that arrives after the credits went back', async () => {
+      const { service, render, library, left } = setup();
+      const { id } = await service.makeVideo('org', body);
+      render.mockImplementationOnce(async () => {
+        await service.failVideo(id, 'too slow');
+        return { video: '/nowhere/video.mp4', thumbnail: '/nowhere/cover.jpg' };
+      });
+
+      await service.renderVideo(id);
+
+      expect([...library.keys()]).toEqual(['recording']);
+      expect((await service.getProject('org', id)).status).toBe('failed');
+      expect(await left()).toBe(300);
+    });
+
+    it('keeps no saved video when the project fails after it', async () => {
+      const { service, saveMediaInformation, library } = setup();
+      const { id } = await service.makeVideo('org', body);
+      saveMediaInformation.mockRejectedValue(new Error('database away'));
+      await expect(service.renderVideo(id)).rejects.toThrow();
+
+      await service.failVideo(id, 'database away');
+
+      expect([...library.keys()]).toEqual(['recording']);
+      expect(await service.getProject('org', id)).toMatchObject({
+        status: 'failed',
+        path: null,
+      });
+    });
+
+    it('has nothing to post once the video is deleted from the library', async () => {
+      const { service, library } = setup();
+      const { id } = await service.makeVideo('org', body);
+      await service.renderVideo(id);
+
+      library.delete('media-1');
+
+      expect(await service.getProject('org', id)).toMatchObject({
+        status: 'completed',
+        mediaId: null,
+        path: null,
+        thumbnail: null,
+      });
+    });
+  });
+
+  it('gives the credits back in the same step that fails the project', async () => {
+    let count = 1;
+    const tx = {
+      videoProject: { updateMany: jest.fn(async () => ({ count })) },
+      credits: { deleteMany: jest.fn(async () => ({ count: 1 })) },
+    };
+    const repository = new VideoProjectRepository(
+      {} as any,
+      { model: { $transaction: (step: any) => step(tx) } } as any
+    );
+
+    expect(await repository.failProject('project', 'Reason')).toBe(true);
+    expect(tx.credits.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'project' },
+    });
+
+    count = 0;
+    expect(await repository.failProject('project', 'Reason')).toBe(false);
+    expect(tx.credits.deleteMany).toHaveBeenCalledTimes(1);
   });
 
   it('only takes a ready video from the own library', async () => {

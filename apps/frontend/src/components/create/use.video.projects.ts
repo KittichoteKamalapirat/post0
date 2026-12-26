@@ -41,11 +41,19 @@ const useLoad = () => {
 
 export const useVideoProjects = () => {
   const load = useLoad();
-  return useSWR<VideoProjects>('/video-projects', load, {
-    refreshInterval: (data) =>
-      data?.projects.some((project) => project.status === 'making')
-        ? POLL_MS
-        : 0,
+  return useSWR<VideoProjects>('/video-projects', load);
+};
+
+// Asks after the one video being made until it ends
+export const useMakingVideo = (id: string | undefined, onEnd: () => void) => {
+  const load = useLoad();
+  return useSWR<VideoProject>(id ? `/video-projects/${id}` : null, load, {
+    refreshInterval: POLL_MS,
+    onSuccess: ({ status }) => {
+      if (status !== 'making') {
+        onEnd();
+      }
+    },
   });
 };
 

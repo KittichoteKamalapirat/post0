@@ -6,6 +6,7 @@ import { promisify } from 'util';
 import sharp from 'sharp';
 import {
   CaptionStyle,
+  COVER_SECONDS,
   ENDING_SECONDS,
   OPENING_SECONDS,
   recordingHalves,
@@ -33,14 +34,19 @@ const STYLES: Record<CaptionStyle, { fill: string; box?: string }> = {
   shadow: { fill: '#ffffff' },
 };
 
+// 4K fits, anything larger needs more memory than the worker has
+const MAX_SIDE = 4096;
+
 // The file itself can't be used, the message is what the customer reads
 export class UnreadableRecording extends Error {
-  constructor() {
-    super(
-      'We could not read this recording. Try another one. Your credits were given back.'
-    );
+  constructor(reason = 'We could not read this recording. Try another one.') {
+    super(`${reason} Your credits were given back.`);
   }
 }
+
+// ffmpeg looked at the file and gave up. Without an exit code it never started
+// or was killed, which says nothing about the file
+const refusedFile = (err: any) => typeof err?.code === 'number' && !err.killed;
 
 const escape = (text: string) =>
   text
@@ -53,26 +59,22 @@ type Box = { left: number; top: number; width: number; height: number };
 
 @Injectable()
 export class AppRecordingRenderer {
-  // One video at a time: the encoder shares the machine with the API
-  private queue: Promise<unknown> = Promise.resolve();
-
-  render(job: {
-    directory: string;
-    recording: string;
-    lines: string[];
-    captionStyle: CaptionStyle;
-  }) {
-    const result = this.queue.then(() => this.make(job));
-    this.queue = result.catch(() => undefined);
-    return result;
-  }
-
-  private ffmpeg(args: string[]) {
-    return run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], {
-      timeout: 6 * 60 * 1000,
+  // These programs read a file from a stranger, so they get no secrets
+  private run(program: string, args: string[], minutes: number) {
+    return run(program, args, {
+      timeout: minutes * 60 * 1000,
       killSignal: 'SIGKILL',
       maxBuffer: 4 * 1024 * 1024,
+      env: { PATH: process.env.PATH } as NodeJS.ProcessEnv,
     });
+  }
+
+  private ffmpeg(args: string[], minutes = 1) {
+    return this.run(
+      'ffmpeg',
+      ['-hide_banner', '-loglevel', 'error', '-y', ...args],
+      minutes
+    );
   }
 
   // The file comes from the customer: only the mp4 and mov reader may open it,
@@ -82,25 +84,31 @@ export class AppRecordingRenderer {
   }
 
   private async duration(file: string) {
-    try {
-      const { stdout } = await run(
-        'ffprobe',
-        [
-          ...['-v', 'error', '-protocol_whitelist', 'file', '-f', 'mov'],
-          ...['-select_streams', 'v:0', '-show_entries'],
-          ...['stream=duration:format=duration', '-of', 'json', file],
-        ],
-        { timeout: 60 * 1000 }
-      );
-      const { streams, format } = JSON.parse(stdout);
-      const seconds = Number(streams?.[0]?.duration || format?.duration);
-      if (streams?.length && seconds > 0.2) {
-        return seconds;
-      }
-    } catch (err) {
+    const { stdout } = await this.run(
+      'ffprobe',
+      [
+        ...['-v', 'error', '-protocol_whitelist', 'file', '-f', 'mov'],
+        ...['-select_streams', 'v:0', '-show_entries'],
+        ...['stream=width,height,duration:format=duration', '-of', 'json'],
+        file,
+      ],
+      1
+    ).catch((err) => {
       console.error('Could not read a recording:', err);
+      throw refusedFile(err) ? new UnreadableRecording() : err;
+    });
+    const { streams, format } = JSON.parse(stdout);
+    const stream = streams?.[0];
+    const seconds = Number(stream?.duration || format?.duration);
+    if (!stream || !(seconds > 0.2)) {
+      throw new UnreadableRecording();
     }
-    throw new UnreadableRecording();
+    if (Math.max(stream.width, stream.height) > MAX_SIDE) {
+      throw new UnreadableRecording(
+        'This recording is larger than 4K. Export it smaller and try again.'
+      );
+    }
+    return seconds;
   }
 
   private async still(file: string, at: number, output: string) {
@@ -109,11 +117,17 @@ export class AppRecordingRenderer {
         ...['-ss', String(at), ...this.source(file)],
         ...['-frames:v', '1', '-update', '1', output],
       ]);
-      return await sharp(output).png({ compressionLevel: 1 }).toBuffer();
     } catch (err) {
       console.error('Could not read a frame of a recording:', err);
-      throw new UnreadableRecording();
+      throw refusedFile(err) ? new UnreadableRecording() : err;
     }
+    // no frame at that moment leaves no file behind, and no error either
+    return sharp(output)
+      .png({ compressionLevel: 1 })
+      .toBuffer()
+      .catch(() => {
+        throw new UnreadableRecording();
+      });
   }
 
   private async textWidth(text: string, size: number) {
@@ -167,8 +181,8 @@ export class AppRecordingRenderer {
     area: { top: number; height: number; width: number; middle?: boolean },
     sizes: number[]
   ) {
-    let size = sizes[0];
-    let wrapped = await this.wrap(text, size, area.width);
+    let size!: number;
+    let wrapped!: Awaited<ReturnType<AppRecordingRenderer['wrap']>>;
     for (size of sizes) {
       wrapped = await this.wrap(text, size, area.width);
       if (wrapped.fits && wrapped.lines.length * size * 1.36 <= area.height) {
@@ -242,7 +256,7 @@ export class AppRecordingRenderer {
       .toBuffer();
   }
 
-  private async make({
+  async render({
     directory,
     recording,
     lines,
@@ -348,48 +362,53 @@ export class AppRecordingRenderer {
     const scene = (index: number, input: number) =>
       [
         `[${input}:v]setpts=PTS/${speed},fps=${FPS}:start_time=0,scale=${box.width}:${box.height},setsar=1,tpad=stop_mode=clone:stop_duration=${seconds}[r${index}]`,
-        `[still${index}]trim=duration=${seconds},setpts=PTS-STARTPTS[b${index}]`,
-        `[b${index}][r${index}]${overlay(
+        `[${input + 1}:v][r${index}]${overlay(
           `${box.left}:${box.top}:eof_action=pass`
         )}[c${index}]`,
-        `[c${index}][${input + 1}:v]${overlay(
+        `[c${index}][${input + 2}:v]${overlay(
           '0:0'
         )},trim=duration=${seconds},setpts=PTS-STARTPTS,setsar=1[s${index}]`,
       ].join(';');
     const total = OPENING_SECONDS + seconds * 2 + ENDING_SECONDS;
 
-    await this.ffmpeg([
-      ...image('opening.png', OPENING_SECONDS),
-      ...image('phone.png', Math.max(OPENING_SECONDS, seconds)),
-      ...segment(starts[0]),
-      ...image('scene0.png', seconds),
-      ...segment(starts[1]),
-      ...image('scene1.png', seconds),
-      ...image('ending.png', ENDING_SECONDS),
-      // some platforms refuse a video without a sound track
-      ...['-f', 'lavfi', '-t', String(total)],
-      ...['-i', 'anullsrc=channel_layout=stereo:sample_rate=48000'],
-      '-filter_complex',
+    await this.ffmpeg(
       [
-        `[1:v]split=3[phone][still0][still1]`,
-        `[0:v][phone]${overlay(
-          slide
-        )},trim=duration=${OPENING_SECONDS},setpts=PTS-STARTPTS,setsar=1[opening]`,
-        scene(0, 2),
-        scene(1, 4),
-        `[6:v]format=gbrp,setsar=1[ending]`,
-        `[opening][s0][s1][ending]concat=n=4:v=1:a=0,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[video]`,
-      ].join(';'),
-      ...['-map', '[video]', '-map', '7:a', '-t', String(total)],
-      ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20'],
-      ...['-profile:v', 'high', '-threads', '2', '-r', String(FPS)],
-      ...['-colorspace', 'bt709', '-color_primaries', 'bt709'],
-      ...['-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '128k'],
-      ...['-movflags', '+faststart', '-map_metadata', '-1'],
-      file('video.mp4'),
-    ]);
+        ...image('opening.png', OPENING_SECONDS),
+        ...image('phone.png', OPENING_SECONDS),
+        ...segment(starts[0]),
+        ...image('phone.png', seconds),
+        ...image('scene0.png', seconds),
+        ...segment(starts[1]),
+        // its own input each time: one split over the scenes keeps every frame of
+        // the wait in memory
+        ...image('phone.png', seconds),
+        ...image('scene1.png', seconds),
+        ...image('ending.png', ENDING_SECONDS),
+        // some platforms refuse a video without a sound track
+        ...['-f', 'lavfi', '-t', String(total)],
+        ...['-i', 'anullsrc=channel_layout=stereo:sample_rate=48000'],
+        '-filter_complex',
+        [
+          `[0:v][1:v]${overlay(
+            slide
+          )},trim=duration=${OPENING_SECONDS},setpts=PTS-STARTPTS,setsar=1[opening]`,
+          scene(0, 2),
+          scene(1, 5),
+          `[8:v]format=gbrp,setsar=1[ending]`,
+          `[opening][s0][s1][ending]concat=n=4:v=1:a=0,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[video]`,
+        ].join(';'),
+        ...['-map', '[video]', '-map', '9:a', '-t', String(total)],
+        ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20'],
+        ...['-profile:v', 'high', '-threads', '2', '-r', String(FPS)],
+        ...['-colorspace', 'bt709', '-color_primaries', 'bt709'],
+        ...['-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '128k'],
+        ...['-movflags', '+faststart', '-map_metadata', '-1'],
+        file('video.mp4'),
+      ],
+      6
+    );
     await this.ffmpeg([
-      ...['-ss', '2', '-i', file('video.mp4')],
+      ...['-ss', String(COVER_SECONDS), '-i', file('video.mp4')],
       ...['-frames:v', '1', '-update', '1', '-q:v', '3', file('cover.jpg')],
     ]);
 

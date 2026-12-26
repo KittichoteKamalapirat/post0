@@ -90,7 +90,9 @@ export const CreatePreview: FC<{
   // the scene whose words are being edited
   scene: number;
   onScene: (scene: number) => void;
-}> = ({ draft, scene, onScene }) => {
+  playing: boolean;
+  onPlaying: (playing: boolean) => void;
+}> = ({ draft, scene, onScene, playing, onPlaying }) => {
   const t = useT();
   const video = useRef<HTMLVideoElement>(null);
   const [recording, setRecording] = useState({
@@ -99,7 +101,6 @@ export const CreatePreview: FC<{
     height: 19.5,
   });
   const [unplayable, setUnplayable] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const path = draft.recording?.path;
 
@@ -152,7 +153,7 @@ export const CreatePreview: FC<{
     let frame = requestAnimationFrame(function tick() {
       const now = (performance.now() - began) / 1000;
       if (now >= total) {
-        setPlaying(false);
+        onPlaying(false);
         onScene(0);
         return;
       }
@@ -176,8 +177,8 @@ export const CreatePreview: FC<{
     return () => cancelAnimationFrame(frame);
   }, [playing, starts, total]);
 
-  // typing in a scene shows that scene, so it stops the film
-  useEffect(() => setPlaying(false), [draft]);
+  // a changed video starts again from a still
+  useEffect(() => onPlaying(false), [draft]);
 
   const scale = Math.min(
     SCREEN.width / recording.width,
@@ -200,7 +201,7 @@ export const CreatePreview: FC<{
       onScene(0);
       setElapsed(0);
     }
-    setPlaying(!playing);
+    onPlaying(!playing);
   };
   const clock = (seconds: number) =>
     `0:${String(Math.floor(seconds)).padStart(2, '0')}`;

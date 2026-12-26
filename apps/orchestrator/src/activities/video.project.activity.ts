@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Activity, ActivityMethod } from 'nestjs-temporal-core';
+import { withHeartbeat } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
 import { VideoProjectService } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.service';
 
 @Injectable()
@@ -9,7 +10,9 @@ export class VideoProjectActivity {
 
   @ActivityMethod()
   async renderVideoProject({ projectId }: { projectId: string }) {
-    return this._videoProjectService.renderVideo(projectId);
+    return withHeartbeat(() =>
+      this._videoProjectService.renderVideo(projectId)
+    );
   }
 
   // "customer" says the error was written for the customer to read

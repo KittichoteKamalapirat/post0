@@ -37,6 +37,7 @@ export interface AddEditModalProps {
       id: string;
       path: string;
       thumbnail?: string;
+      thumbnailTimestamp?: number;
     }>;
   }>;
 }

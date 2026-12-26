@@ -65,18 +65,41 @@ withFfmpeg('AppRecordingRenderer', () => {
     expect(probe(thumbnail).video).toMatchObject({ width: 1080, height: 1920 });
   }, 90000);
 
-  it('refuses a file that is no recording, and is not stuck after it', async () => {
+  it('refuses a recording larger than 4K before reading it', async () => {
+    const recording = join(directory, 'recording');
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'color=s=4200x64:d=1:r=5'],
+      ...['-pix_fmt', 'yuv420p', '-f', 'mp4', recording],
+    ]);
+
+    await expect(new AppRecordingRenderer().render(job(recording))).rejects.toThrow(
+      /larger than 4K/
+    );
+  });
+
+  it('does not blame the recording when the encoder is missing', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const path = process.env.PATH;
+    process.env.PATH = directory;
+    try {
+      const failure = await new AppRecordingRenderer()
+        .render(job(join(directory, 'recording')))
+        .catch((err) => err);
+      expect(failure).toMatchObject({ code: 'ENOENT' });
+      expect(failure).not.toBeInstanceOf(UnreadableRecording);
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
+  it('refuses a file that is no recording', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const recording = join(directory, 'recording');
     // a playlist could make the encoder open other files
     writeFileSync(recording, '#EXTM3U\n#EXTINF:1,\nfile:///etc/passwd\n');
-    const renderer = new AppRecordingRenderer();
 
-    await expect(renderer.render(job(recording))).rejects.toBeInstanceOf(
-      UnreadableRecording
-    );
-    await expect(renderer.render(job(recording))).rejects.toBeInstanceOf(
-      UnreadableRecording
-    );
+    await expect(
+      new AppRecordingRenderer().render(job(recording))
+    ).rejects.toBeInstanceOf(UnreadableRecording);
   });
 });

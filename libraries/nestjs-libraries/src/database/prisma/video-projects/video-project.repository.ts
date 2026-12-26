@@ -1,4 +1,7 @@
-import { PrismaRepository } from '@post0/nestjs-libraries/database/prisma/prisma.service';
+import {
+  PrismaRepository,
+  PrismaTransaction,
+} from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 
 const project = {
@@ -18,7 +21,10 @@ const project = {
 
 @Injectable()
 export class VideoProjectRepository {
-  constructor(private _videoProject: PrismaRepository<'videoProject'>) {}
+  constructor(
+    private _videoProject: PrismaRepository<'videoProject'>,
+    private _transaction: PrismaTransaction
+  ) {}
 
   createProject(
     org: string,
@@ -85,13 +91,10 @@ export class VideoProjectRepository {
     });
   }
 
-  // Only the caller that moves the project off "making" ends it, so an attempt
-  // that timed out and its retry can't both finish or refund it
-  async endProject(
+  // false when the project ended before its video was there
+  async setVideo(
     id: string,
-    data:
-      | { status: 'completed'; mediaId: string; path: string; thumbnail: string }
-      | { status: 'failed'; error: string }
+    data: { mediaId: string; path: string; thumbnail: string }
   ) {
     const { count } = await this._videoProject.model.videoProject.updateMany({
       where: {
@@ -102,5 +105,45 @@ export class VideoProjectRepository {
     });
 
     return count === 1;
+  }
+
+  completeProject(id: string) {
+    return this._videoProject.model.videoProject.updateMany({
+      where: {
+        id,
+        status: 'making',
+      },
+      data: {
+        status: 'completed',
+      },
+    });
+  }
+
+  // Only the caller that moves the project off "making" fails it, and the
+  // credits go back in the same step, so a refund can't be lost or given twice
+  failProject(id: string, error: string) {
+    return this._transaction.model.$transaction(async (tx) => {
+      const { count } = await tx.videoProject.updateMany({
+        where: {
+          id,
+          status: 'making',
+        },
+        data: {
+          status: 'failed',
+          error,
+        },
+      });
+      if (!count) {
+        return false;
+      }
+
+      // the charge has the id of its project
+      await tx.credits.deleteMany({
+        where: {
+          id,
+        },
+      });
+      return true;
+    });
   }
 }

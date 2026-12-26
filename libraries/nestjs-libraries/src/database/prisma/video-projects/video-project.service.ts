@@ -22,6 +22,7 @@ import {
 } from '@post0/nestjs-libraries/videos/app-recording/app.recording.renderer';
 import {
   CaptionStyle,
+  COVER_SECONDS,
   MakeVideoDto,
   VIDEO_LINE_LENGTH,
   WriteScriptDto,
@@ -92,9 +93,14 @@ export class VideoProjectService {
       ...project
     }: NonNullable<Awaited<ReturnType<VideoProjectRepository['getProject']>>>
   ) {
-    const recording = await this._mediaService.getOwnMedia(org, recordingId);
+    const [recording, video] = await Promise.all([
+      this._mediaService.getOwnMedia(org, recordingId),
+      project.mediaId && this._mediaService.getOwnMedia(org, project.mediaId),
+    ]);
     return {
       ...project,
+      // a video deleted from the media library can't be posted any more
+      ...(video ? {} : { mediaId: null, path: null, thumbnail: null }),
       ...(JSON.parse(script) as Script),
       recording: recording
         ? {
@@ -138,6 +144,7 @@ export class VideoProjectService {
 
   async getProject(org: string, id: string) {
     this.assertEnabled();
+    await this.closeStale(org);
     const project = await this._videoProjectRepository.getProject(org, id);
     if (!project) {
       throw new HttpException('Video not found', 404);
@@ -293,6 +300,21 @@ export class VideoProjectService {
     );
   }
 
+  private async finishVideo(
+    org: string,
+    id: string,
+    title: string,
+    { mediaId, thumbnail }: { mediaId: string; thumbnail: string }
+  ) {
+    await this._mediaService.saveMediaInformation(org, {
+      id: mediaId,
+      alt: title,
+      thumbnail,
+      thumbnailTimestamp: COVER_SECONDS * 1000,
+    });
+    await this._videoProjectRepository.completeProject(id);
+  }
+
   async renderVideo(id: string) {
     const project = await this._videoProjectRepository.getProjectById(id);
     if (project?.status !== 'making') {
@@ -300,6 +322,15 @@ export class VideoProjectService {
     }
 
     const org = project.organizationId;
+    const { lines } = JSON.parse(project.script) as Script;
+    if (project.mediaId) {
+      // an earlier attempt already made and saved the video
+      return this.finishVideo(org, id, lines[0], {
+        mediaId: project.mediaId,
+        thumbnail: project.thumbnail!,
+      });
+    }
+
     const recording = await this._mediaService.getOwnMedia(
       org,
       project.recordingId
@@ -311,7 +342,6 @@ export class VideoProjectService {
       );
     }
 
-    const { lines } = JSON.parse(project.script) as Script;
     const directory = await mkdtemp(join(tmpdir(), 'post0-video-'));
     try {
       const source = join(directory, 'recording');
@@ -341,18 +371,17 @@ export class VideoProjectService {
         uploaded.path,
         `${lines[0].slice(0, 80)}.mp4`
       );
-      await this._mediaService.saveMediaInformation(org, {
-        id: media.id,
-        alt: lines[0],
-        thumbnail: cover.path,
-        thumbnailTimestamp: 0,
-      });
-      await this._videoProjectRepository.endProject(id, {
-        status: 'completed',
+      const made = {
         mediaId: media.id,
         path: uploaded.path,
         thumbnail: cover.path,
-      });
+      };
+      if (!(await this._videoProjectRepository.setVideo(id, made))) {
+        // it was closed and refunded while this attempt was still running
+        await this._mediaService.deleteMedia(org, media.id);
+        return;
+      }
+      await this.finishVideo(org, id, lines[0], made);
     } catch (err) {
       // the same file fails the same way every time
       if (err instanceof UnreadableRecording) {
@@ -373,13 +402,17 @@ export class VideoProjectService {
     }
 
     console.error(`Video ${id} failed:`, error);
-    if (
-      await this._videoProjectRepository.endProject(id, {
-        status: 'failed',
-        error: customer ? error.slice(0, 1000) : SOMETHING_WENT_WRONG,
-      })
-    ) {
-      await this._subscriptionService.refundCredits(project.organizationId, id);
+    const failed = await this._videoProjectRepository.failProject(
+      id,
+      customer ? error.slice(0, 1000) : SOMETHING_WENT_WRONG
+    );
+    if (failed && project.mediaId) {
+      // saved but never finished, and the credits just went back
+      await this._mediaService
+        .deleteMedia(project.organizationId, project.mediaId)
+        .catch((err) =>
+          console.error('Could not delete an unfinished video:', err)
+        );
     }
   }
 }

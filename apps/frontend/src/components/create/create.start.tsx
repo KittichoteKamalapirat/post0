@@ -159,7 +159,9 @@ const Recent: FC<{
               {project.lines[0]}
             </span>
             <span className="mt-[2px] block text-[13px] text-post0-muted">
-              {status[project.status]}
+              {project.status === 'completed' && !project.path
+                ? t('create_status_deleted', 'Video deleted')
+                : status[project.status]}
             </span>
           </button>
         </li>

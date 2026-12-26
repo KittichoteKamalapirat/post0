@@ -1111,6 +1111,7 @@
   "create_status_making": "Making your video",
   "create_status_ready": "Ready",
   "create_status_failed": "Not finished, credits given back",
+  "create_status_deleted": "Video deleted",
   "create_recording_file": "App recording file",
   "uploading": "Uploading",
   "create_add_recording": "Add app recording",

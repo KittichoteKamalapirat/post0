@@ -11,6 +11,7 @@ import { useMediaUpload } from '@post0/frontend/components/new-launch/composer.s
 import { CreateStart } from '@post0/frontend/components/create/create.start';
 import { CreateEditor } from '@post0/frontend/components/create/create.editor';
 import {
+  useMakingVideo,
   useVideoActions,
   useVideoProjects,
 } from '@post0/frontend/components/create/use.video.projects';
@@ -25,6 +26,11 @@ export const CreateVideo: FC = () => {
   const t = useT();
   const toaster = useToaster();
   const { data, error, mutate } = useVideoProjects();
+  // a workspace makes one video at a time
+  useMakingVideo(
+    data?.projects.find(({ status }) => status === 'making')?.id,
+    () => void mutate()
+  );
   const { writeScript, makeVideo } = useVideoActions();
   const schedule = useScheduleVideo();
 
@@ -36,7 +42,9 @@ export const CreateVideo: FC = () => {
   const [starting, setStarting] = useState(false);
 
   // each step is a new screen, a phone would stay scrolled down
-  useEffect(() => window.scrollTo(0, 0), [step]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
 
   const { add, uploading, progress } = useMediaUpload(
     ([media]: (Omit<Recording, 'name'> & {

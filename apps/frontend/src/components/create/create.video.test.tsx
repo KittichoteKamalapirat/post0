@@ -115,9 +115,14 @@ beforeEach(() => {
         projects,
       });
     }
+    const project = projects.find(({ id }) => path === `/video-projects/${id}`);
+    if (project) {
+      return reply(project);
+    }
     throw new Error(`Unexpected request ${path}`);
   });
-  window.scrollTo = vi.fn();
+  // a new Chrome answers with a promise, which must not become an effect cleanup
+  window.scrollTo = vi.fn(() => Promise.resolve()) as any;
   HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
   HTMLMediaElement.prototype.pause = vi.fn();
 });
@@ -214,7 +219,14 @@ it('hands a finished video and its caption to the composer', async () => {
   expect(api.openModal.mock.calls[0][0].children.props.onlyValues).toEqual([
     {
       content: 'Paste a link and cook.',
-      image: [{ id: 'media', path: '/made.mp4', thumbnail: '/made.jpg' }],
+      image: [
+        {
+          id: 'media',
+          path: '/made.mp4',
+          thumbnail: '/made.jpg',
+          thumbnailTimestamp: 2000,
+        },
+      ],
     },
   ]);
 }, 10000);
@@ -235,6 +247,30 @@ it('asks to pay again only while the words differ from the made video', async ()
 
   fireEvent.change(box(/Ending/), { target: { value: 'Try it' } });
   expect(button('Schedule')).toBeTruthy();
+});
+
+it('offers to make a video again after it was deleted from the library', async () => {
+  await toEditor();
+  fireEvent.click(button('Make video, 10 credits'));
+  await screen.findByText(/Making your video/);
+  finish({ mediaId: null, path: null, thumbnail: null });
+  cleanup();
+  show();
+
+  fireEvent.click(await screen.findByRole('button', { name: /Video deleted/ }));
+
+  expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+  expect(button('Make video, 10 credits').disabled).toBe(false);
+});
+
+it('stops the preview when a line gets the focus', async () => {
+  await toEditor();
+  fireEvent.click(button('Play preview'));
+  expect(button('Stop preview')).toBeTruthy();
+
+  fireEvent.focus(box(/Ending/));
+
+  expect(button('Play preview')).toBeTruthy();
 });
 
 it('says why a video failed and lets the person try again', async () => {
