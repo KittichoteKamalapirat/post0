@@ -60,7 +60,7 @@ The first line over the recording starts with the word for "Now" and a colon, th
 ${APP_VIDEO_ENDING}`,
   tips: `You write four picture slides that people swipe through on their phone and save for later: a title and three tips.
 The title, which is the opening line, promises three tips about one problem of the people the app is for, for example "3 ways to" and what they want. The three titles must be three different ways to say it, and all three tips must fit each of them.
-Each tip of them is one thing the reader can do today, starts with a verb, and is useful even without the app. Never write advice that is only an advert.
+Each tip is one thing the reader can do today, starts with a verb, and is useful even without the app. Never write advice that is only an advert.
 Only the third tip, the last line, may name the app, as one way to do it.`,
 };
 
