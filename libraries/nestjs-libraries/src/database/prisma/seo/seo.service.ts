@@ -27,7 +27,7 @@ import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 
 dayjs.extend(utc);
 
-const CREDITS_TYPE = 'seo_credits';
+export const SEO_CREDITS_TYPE = 'seo_credits';
 const ANSWER_COST = 1;
 // Proposed numbers, not yet agreed by Shane. Pro gets its credits every UTC
 // calendar month, a free workspace only once
@@ -40,6 +40,10 @@ const STALE_MINUTES = 60;
 const UNSENT_MINUTES = 2;
 // a read that breaks says nothing about the answer, which is paid for
 const UNREADABLE_MINUTES = 24 * 60;
+// a keyword search or rank check ends within a minute, one still running after
+// this was cut off
+const CUT_OFF_MINUTES = 5;
+const CUT_OFF = 'This did not finish. You were not charged.';
 const CHECK_FAILED =
   'No assistant could answer this time. Your credits were given back.';
 const CANNOT_RUN = 'AI search checks cannot be run right now';
@@ -105,13 +109,47 @@ export class SeoService {
     private _openAi: OpenaiService
   ) {}
 
-  private assertEnabled() {
+  assertEnabled() {
     if (process.env.POST0_SEO_ENABLED !== 'true') {
       throw new HttpException('Not found', 404);
     }
   }
 
-  private async credits(org: string) {
+  // Closes, and gives the credits back for, a lookup the server stopped in the
+  // middle of. Returns the ones still going
+  async closeCutOffLookups(org: string) {
+    const running = await this._seoRepository.getRunningLookups(org);
+    const cutOff = running.filter((p) => this.olderThan(p, CUT_OFF_MINUTES));
+    await Promise.all(
+      cutOff.map((p) =>
+        this._seoRepository.endLookup(org, p.id, {
+          status: 'failed',
+          error: CUT_OFF,
+          credits: 0,
+          cost: 0,
+        })
+      )
+    );
+    return running.filter((p) => !cutOff.includes(p));
+  }
+
+  // closes a check nobody came back to
+  private async closeStaleChecks(org: string) {
+    await Promise.all(
+      (await this._seoRepository.getRunningChecks(org))
+        .filter((check) => this.olderThan(check, STALE_MINUTES))
+        .map((check) => this.collect(org, check))
+    );
+  }
+
+  // Work that stopped half way holds its credits until it is closed. Both tools
+  // read the balance here, so both close all of it, of either tool, first
+  async credits(org: string) {
+    await Promise.all([
+      this.closeCutOffLookups(org),
+      this.closeStaleChecks(org),
+    ]);
+
     // an install without Post0 plans has nothing to tell the two apart
     const pro =
       !this._post0AccessService.enabled() ||
@@ -120,13 +158,13 @@ export class SeoService {
     const used = await this._subscriptionService.usedCredits(
       org,
       pro ? dayjs.utc().startOf('month') : dayjs(0),
-      CREDITS_TYPE
+      SEO_CREDITS_TYPE
     );
 
     return { left: Math.max(0, limit - used), limit, monthly: pro };
   }
 
-  private async countToday(what: string, org: string) {
+  async countToday(what: string, org: string) {
     const key = `${what}:${org}:${dayjs.utc().format('YYYY-MM-DD')}`;
     const count = await ioRedis.incr(key);
     await ioRedis.expire(key, 24 * 3600);
@@ -261,16 +299,9 @@ export class SeoService {
 
   async getChecks(org: string) {
     this.assertEnabled();
-    // closes a check nobody came back to
-    await Promise.all(
-      (await this._seoRepository.getRunningChecks(org))
-        .filter((check) => this.olderThan(check, STALE_MINUTES))
-        .map((check) => this.collect(org, check))
-    );
-    const [credits, checks] = await Promise.all([
-      this.credits(org),
-      this._seoRepository.getChecks(org),
-    ]);
+    // before the list, which must show what reading the balance closed
+    const credits = await this.credits(org);
+    const checks = await this._seoRepository.getChecks(org);
 
     return {
       credits,
@@ -323,13 +354,20 @@ export class SeoService {
       throw new HttpException(CANNOT_RUN, 503);
     }
 
-    // two starts at the same moment would both see the same credits
+    return this.withStartLock(org, 'Another check is being started', () =>
+      this.createAndSubmit(org, body)
+    );
+  }
+
+  // Everything that spends SEO credits starts under it: two starts at the same
+  // moment would both see the same credits
+  async withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
     if (!(await ioRedis.set(`seoStart:${org}`, '1', 'EX', 30, 'NX'))) {
-      throw new HttpException('Another check is being started', 429);
+      throw new HttpException(busy, 429);
     }
 
     try {
-      return await this.createAndSubmit(org, body);
+      return await work();
     } finally {
       await ioRedis.del(`seoStart:${org}`);
     }
@@ -384,7 +422,7 @@ export class SeoService {
       await this._subscriptionService.chargeCredits(
         id,
         org,
-        CREDITS_TYPE,
+        SEO_CREDITS_TYPE,
         cost
       );
     } catch (err) {

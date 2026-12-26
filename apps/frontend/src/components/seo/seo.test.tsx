@@ -341,7 +341,11 @@ it.each([
     'AI search checks cannot be run right now',
     'AI search checks are not available right now. Please try again later.',
   ],
-  [500, 'boom', 'Something went wrong. Please try again.'],
+  [
+    500,
+    'boom',
+    'Something went wrong. Look at your past results before you try again.',
+  ],
 ])('explains a %i when starting', async (status, message, shown) => {
   state.start = () => reply({ message }, status);
   show();
@@ -373,16 +377,41 @@ it('gives one reason when a refused check also turns out short of credits', asyn
   expect(screen.getAllByRole('alert')).toHaveLength(1);
 });
 
-it('says so when the server cannot be reached', async () => {
+it('sends the customer to past checks when the connection drops', async () => {
   state.start = () => Promise.reject(new TypeError('Failed to fetch'));
   show();
   await fill();
+  const loads = () =>
+    api.request.mock.calls.filter(
+      ([path, options]) => path === '/seo/checks' && !options?.method
+    ).length;
+  const before = loads();
 
   press('Start check');
 
+  // the server may carry on and charge, so it must not invite a second check
   expect(
-    await screen.findByText('Could not reach Post0. Check your connection.')
+    await screen.findByText(
+      'Something went wrong. Look at your past results before you try again.'
+    )
   ).toBeTruthy();
+  expect(loads()).toBeGreaterThan(before);
+});
+
+it('leaves a customer who changed tab while a check started', async () => {
+  let finish!: () => void;
+  state.start = () =>
+    new Promise(
+      (resolve) => (finish = () => resolve(reply({ id: 'c1' }, 201)))
+    );
+  show();
+  await fill();
+  press('Start check');
+  press('Keyword ideas');
+
+  await act(async () => finish());
+
+  expect(nav.get()).toBe('tab=keywords');
 });
 
 it('adds suggested questions after the ones already written', async () => {
@@ -426,6 +455,28 @@ it('tells the customer when no questions could be written', async () => {
       'We could not write questions right now. Try again, or write your own.'
     )
   ).toBeTruthy();
+});
+
+it('writes a check id into the address safely', async () => {
+  state.overview = overview({
+    checks: [
+      {
+        id: 'a&b',
+        brand: 'Acme',
+        domain: 'acme.com',
+        status: 'done',
+        createdAt: '2026-12-26T06:00:00.000Z',
+        named: 1,
+        answered: 1,
+      },
+    ],
+  });
+  show();
+  await screen.findByRole('button', { name: 'Start check' });
+
+  press('View the check for Acme');
+
+  expect(nav.get()).toBe('result=a%26b');
 });
 
 it('lists past checks and opens one', async () => {

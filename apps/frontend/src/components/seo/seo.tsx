@@ -1,15 +1,13 @@
 'use client';
 
-import { FC, useState } from 'react';
+import { Dispatch, FC, SetStateAction, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
-  RowButton,
-  SettingsCard,
-  SettingsEmpty,
+  pillOutlineClassName,
+  pillPrimaryClassName,
   SettingsHeader,
-  SettingsRow,
-  SectionLabel,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
 import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
@@ -22,14 +20,47 @@ import {
   SeoResult,
   useNamedIn,
 } from '@post0/frontend/components/seo/seo.result';
-import { SeoOverview } from '@post0/frontend/components/seo/seo.types';
+import {
+  CreditsLeft,
+  LoadFailed,
+  PastLookups,
+  seoDate,
+} from '@post0/frontend/components/seo/seo.lookups';
+import {
+  emptyKeywordDraft,
+  SeoKeywords,
+} from '@post0/frontend/components/seo/seo.keywords';
+import {
+  emptyRankDraft,
+  SeoRanks,
+} from '@post0/frontend/components/seo/seo.ranks';
+import {
+  SeoKeywordInput,
+  SeoOverview,
+  SeoRankInput,
+} from '@post0/frontend/components/seo/seo.types';
 
-const History: FC<{
-  checks: SeoOverview['checks'];
+const TABS = ['ai', 'keywords', 'ranks'] as const;
+type Tab = (typeof TABS)[number];
+
+const address = (tab: Tab, opened?: { result?: string; lookup?: string }) => {
+  const query = new URLSearchParams({
+    ...(tab === 'ai' ? {} : { tab }),
+    ...opened,
+  }).toString();
+  return query ? `/seo?${query}` : '/seo';
+};
+
+const AiSearch: FC<{
+  opened: string | null;
+  draft: SeoDraft;
+  setDraft: Dispatch<SetStateAction<SeoDraft>>;
   onOpen: (id: string) => void;
-}> = ({ checks, onOpen }) => {
+  onBack: () => void;
+}> = ({ opened, draft, setDraft, onOpen, onBack }) => {
   const t = useT();
   const namedIn = useNamedIn();
+  const { data, error, mutate } = useSeoOverview();
   const summary = ({
     status,
     named,
@@ -44,139 +75,138 @@ const History: FC<{
     return namedIn(named, answered);
   };
 
+  if (opened) {
+    return (
+      <SeoResult
+        key={opened}
+        id={opened}
+        onBack={onBack}
+        onFinished={() => mutate()}
+      />
+    );
+  }
+  if (!data) {
+    return error ? (
+      <LoadFailed
+        text={t('seo_load_failed', 'Could not load AI search.')}
+        onRetry={() => mutate()}
+      />
+    ) : (
+      <div className="flex flex-col gap-[16px]" aria-busy="true">
+        <Skeleton className="h-[40px]" />
+        <Skeleton className="h-[120px] rounded-[12px]" />
+        <Skeleton className="h-[240px] rounded-[12px]" />
+      </div>
+    );
+  }
+
   return (
-    <section className="flex flex-col gap-[10px]">
-      <SectionLabel className="px-[4px]">
-        {t('seo_past_checks', 'Past checks')}
-      </SectionLabel>
-      {checks.length ? (
-        <SettingsCard>
-          {checks.map((check) => (
-            <SettingsRow
-              key={check.id}
-              label={
-                <span className="[overflow-wrap:anywhere]">{check.brand}</span>
-              }
-              description={
-                <span className="[overflow-wrap:anywhere]">
-                  {new Date(check.createdAt).toLocaleDateString(undefined, {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                  })}{' '}
-                  · {check.domain}
-                </span>
-              }
-            >
-              <div className="shrink-0 text-end text-[13px] text-post0-muted mobile:max-w-[120px]">
-                {summary(check)}
-              </div>
-              <RowButton
-                aria-label={t(
-                  'seo_view_check',
-                  'View the check for {{brand}}',
-                  {
-                    brand: check.brand,
-                    // React escapes it already
-                    interpolation: { escapeValue: false },
-                  }
-                )}
-                onClick={() => onOpen(check.id)}
-              >
-                {t('seo_view', 'View')}
-              </RowButton>
-            </SettingsRow>
-          ))}
-        </SettingsCard>
-      ) : (
-        <SettingsEmpty>
-          {t('seo_no_checks', 'No checks yet. Your results will show here.')}
-        </SettingsEmpty>
-      )}
-    </section>
+    <>
+      <SettingsHeader
+        description={t(
+          'seo_description_page',
+          'See if ChatGPT, Gemini and Google AI Overviews name your brand when people ask them what to buy.'
+        )}
+        action={<CreditsLeft credits={data.credits} />}
+      />
+      <SeoForm
+        overview={data}
+        draft={draft}
+        setDraft={setDraft}
+        onStarted={(id) => {
+          void mutate();
+          onOpen(id);
+        }}
+        onRefresh={() => void mutate()}
+      />
+      <PastLookups
+        title={t('seo_past_checks', 'Past checks')}
+        empty={t(
+          'seo_no_checks',
+          'No checks yet. Your results will show here.'
+        )}
+        onOpen={onOpen}
+        rows={data.checks.map((check) => ({
+          id: check.id,
+          label: check.brand,
+          description: `${seoDate(check.createdAt)} · ${check.domain}`,
+          summary: summary(check),
+          view: t('seo_view_check', 'View the check for {{brand}}', {
+            brand: check.brand,
+            // React escapes it already
+            interpolation: { escapeValue: false },
+          }),
+        }))}
+      />
+    </>
   );
 };
 
 export const Seo: FC = () => {
   const t = useT();
   const router = useRouter();
-  const opened = useSearchParams().get('result');
-  const { data, error, mutate } = useSeoOverview();
-  // kept here so the form is still filled in after looking at a result
+  const params = useSearchParams();
+  const tab: Tab = TABS.find((p) => p === params.get('tab')) || 'ai';
+  // kept here so the forms are still filled in after looking at a result or
+  // another tab
   const [draft, setDraft] = useState<SeoDraft>(emptyDraft);
-  const open = (id: string) => router.push(`/seo?result=${id}`);
-
-  const content = () => {
-    if (opened) {
-      return (
-        <SeoResult
-          key={opened}
-          id={opened}
-          onBack={() => router.push('/seo')}
-          onFinished={() => mutate()}
-        />
-      );
-    }
-    if (!data) {
-      return error ? (
-        <SettingsEmpty>
-          <div className="flex flex-col items-center gap-[12px]">
-            {t('seo_load_failed', 'Could not load AI search.')}
-            <RowButton onClick={() => mutate()}>
-              {t('seo_try_again', 'Try again')}
-            </RowButton>
-          </div>
-        </SettingsEmpty>
-      ) : (
-        <div className="flex flex-col gap-[16px]" aria-busy="true">
-          <Skeleton className="h-[40px]" />
-          <Skeleton className="h-[120px] rounded-[12px]" />
-          <Skeleton className="h-[240px] rounded-[12px]" />
-        </div>
-      );
-    }
-    const { left, limit, monthly } = data.credits;
-    return (
-      <>
-        <SettingsHeader
-          description={t(
-            'seo_description_page',
-            'See if ChatGPT, Gemini and Google AI Overviews name your brand when people ask them what to buy.'
-          )}
-          action={
-            <div className="rounded-full bg-post0-fill px-[12px] py-[6px] text-[13px] font-[600] tabular-nums">
-              {monthly
-                ? t(
-                    'seo_credits_month',
-                    '{{left}} of {{limit}} credits left this month',
-                    { left, limit }
-                  )
-                : t('seo_credits_once', '{{left}} of {{limit}} credits left', {
-                    left,
-                    limit,
-                  })}
-            </div>
-          }
-        />
-        <SeoForm
-          overview={data}
-          draft={draft}
-          setDraft={setDraft}
-          onStarted={(id) => {
-            void mutate();
-            open(id);
-          }}
-          onRefused={() => void mutate()}
-        />
-        <History checks={data.checks} onOpen={open} />
-      </>
-    );
+  const [keywordDraft, setKeywordDraft] =
+    useState<SeoKeywordInput>(emptyKeywordDraft);
+  const [rankDraft, setRankDraft] = useState<SeoRankInput>(emptyRankDraft);
+  const names: Record<Tab, string> = {
+    ai: t('seo_tab_ai', 'AI search'),
+    keywords: t('seo_tab_keywords', 'Keyword ideas'),
+    ranks: t('seo_tab_ranks', 'Google rank'),
+  };
+  // a stored result of the keyword or rank tab
+  const lookups = {
+    opened: params.get('lookup'),
+    onOpen: (id: string) => router.push(address(tab, { lookup: id })),
+    onBack: () => router.push(address(tab)),
   };
 
   return (
     <div className="flex-1 min-w-0 flex flex-col">
       <div className="w-full max-w-[880px] flex flex-col gap-[20px]">
-        {content()}
+        <div
+          role="group"
+          aria-label={t('seo_tabs', 'SEO tools')}
+          className="flex flex-wrap gap-[8px]"
+        >
+          {TABS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={tab === name}
+              onClick={() => router.push(address(name))}
+              className={clsx(
+                tab === name ? pillPrimaryClassName : pillOutlineClassName,
+                'inline-flex h-[40px] px-[16px] text-[14px] mobile:h-[44px]'
+              )}
+            >
+              {names[name]}
+            </button>
+          ))}
+        </div>
+        {tab === 'ai' && (
+          <AiSearch
+            opened={params.get('result')}
+            draft={draft}
+            setDraft={setDraft}
+            onOpen={(id) => router.push(address('ai', { result: id }))}
+            onBack={() => router.push(address('ai'))}
+          />
+        )}
+        {tab === 'keywords' && (
+          <SeoKeywords
+            draft={keywordDraft}
+            setDraft={setKeywordDraft}
+            {...lookups}
+          />
+        )}
+        {tab === 'ranks' && (
+          <SeoRanks draft={rankDraft} setDraft={setRankDraft} {...lookups} />
+        )}
       </div>
     </div>
   );

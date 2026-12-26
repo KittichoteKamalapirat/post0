@@ -48,6 +48,7 @@ model Organization {
   submittedPost       Post[]               @relation("submittedForOrg")
   sets                Sets[]
   seoChecks           SeoCheck[]
+  seoLookups          SeoLookup[]
   signatures          Signatures[]
   subscription        Subscription?
   tags                Tags[]
@@ -1096,6 +1097,33 @@ model SeoAnswer {
   check     SeoCheck @relation(fields: [checkId], references: [id])
 
   @@index([checkId])
+}
+
+// A keyword search or a Google rank check, run inside one request
+model SeoLookup {
+  id             String       @id @default(uuid())
+  organizationId String
+  // keywords | ranks
+  kind           String
+  // JSON {keyword, market} or {domain, keywords, market}
+  input          String
+  // running -> done | failed
+  status         String       @default("running")
+  credits        Int
+  // what the provider charged us, USD
+  cost           Float        @default(0)
+  // JSON SeoKeyword[] or SeoRank[]
+  result         String?
+  // counted from result when it is saved, so that the list need not read it:
+  // what came back, and for ranks how many the site shows for
+  delivered      Int          @default(0)
+  ranked         Int          @default(0)
+  error          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, kind, createdAt])
 }
 
 model Listener {

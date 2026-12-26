@@ -77,6 +77,7 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { ListenerRepository } from '@post0/nestjs-libraries/database/prisma/listeners/listener.repository';
 import { LeagueRepository } from '@post0/nestjs-libraries/database/prisma/league/league.repository';
 import { LeagueService } from '@post0/nestjs-libraries/database/prisma/league/league.service';
@@ -166,6 +167,7 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     DataforseoService,
     SeoRepository,
     SeoService,
+    SeoLookupService,
     ListenerRepository,
     ListenerService,
     AgentRunRepository,

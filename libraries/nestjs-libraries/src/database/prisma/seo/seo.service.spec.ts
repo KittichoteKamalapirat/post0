@@ -162,6 +162,7 @@ const setup = ({
         owns(org, checkId) ? answersOf(checkId) : [],
       updatePendingAnswer: save,
       endCheck: end,
+      getRunningLookups: async (): Promise<[]> => [],
     } as any,
     client ||
       ({

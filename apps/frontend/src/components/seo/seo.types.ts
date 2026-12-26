@@ -1,4 +1,10 @@
-import type { SeoEngine } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import type {
+  SeoEngine,
+  SeoKeyword,
+  SeoLookupKind,
+  SeoMarket,
+  SeoRank,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 export type SeoCheckStatus = 'running' | 'done' | 'failed';
 
@@ -43,4 +49,47 @@ export type SeoCheck = {
     rivals: { name: string; named: number }[];
     domains: { domain: string; count: number }[];
   };
+};
+
+export type SeoCredits = SeoOverview['credits'];
+
+export type SeoKeywordInput = { keyword: string; market: SeoMarket };
+export type SeoRankInput = {
+  domain: string;
+  keywords: string[];
+  market: SeoMarket;
+};
+
+type SeoLookupOf<Kind, Input, Row> = {
+  id: string;
+  kind: Kind;
+  status: SeoCheckStatus;
+  createdAt: string;
+  credits: number;
+  error: string | null;
+  input: Input;
+  result: Row[] | null;
+};
+
+export type SeoKeywordLookup = SeoLookupOf<
+  'keywords',
+  SeoKeywordInput,
+  SeoKeyword
+>;
+export type SeoRankLookup = SeoLookupOf<'ranks', SeoRankInput, SeoRank>;
+export type SeoLookup = SeoKeywordLookup | SeoRankLookup;
+
+export type SeoLookups = {
+  credits: SeoCredits;
+  prices: Record<SeoLookupKind, number>;
+  markets: { id: SeoMarket; label: string }[];
+  lookups: {
+    id: string;
+    status: SeoCheckStatus;
+    createdAt: string;
+    credits: number;
+    input: SeoKeywordInput | SeoRankInput;
+    delivered: number;
+    ranked: number;
+  }[];
 };

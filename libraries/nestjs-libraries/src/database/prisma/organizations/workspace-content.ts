@@ -30,6 +30,7 @@ export const unusedWorkspace: Prisma.OrganizationWhereInput = {
   submittedPost: { none: {} },
   sets: { none: {} },
   seoChecks: { none: {} },
+  seoLookups: { none: {} },
   signatures: { none: {} },
   tags: { none: {} },
   thirdParty: { none: {} },

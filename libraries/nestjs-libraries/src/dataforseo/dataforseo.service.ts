@@ -1,5 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { SeoEngine } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { orderBy, uniqBy } from 'lodash';
+import {
+  SEO_INTENTS,
+  SEO_MARKETS,
+  SEO_RANK_DEPTH,
+  SeoEngine,
+  SeoKeyword,
+  SeoMarket,
+  SeoSite,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 // code is the HTTP status, DataForSEO's status code, or 0 when nothing came back.
 // cost is what the provider said it billed, a call that timed out may have been
@@ -44,6 +53,8 @@ export type AiAnswer =
       citations: AiCitation[];
       cost?: number;
     };
+
+export type SerpResult = SeoSite & { position: number; url: string | null };
 
 type Reading =
   | { state: 'answered'; answer: string; sources: any[] }
@@ -117,9 +128,32 @@ const TASK_IN_PROGRESS = [TASK_CREATED, 40601, 40602];
 // this long at worst, and reads end inside the 10 seconds of a round's lock
 const SUBMIT_TIMEOUT = 20 * 1000;
 const READ_TIMEOUT = 8 * 1000;
+const LABS_TIMEOUT = 20 * 1000;
+// Following Google's redirect links can add 40 seconds, and nginx gives a
+// request 60
+const SERP_TIMEOUT = 50 * 1000;
+// Labs bills each task and each row
+const KEYWORDS_PER_SOURCE = 50;
+const MAX_KEYWORDS = 80;
+const MAX_TEXT_LENGTH = 300;
+const MAX_URL_LENGTH = 2000;
 
 // Postgres text columns refuse NUL, which scraped pages can carry
 const withoutNul = (text: string) => text.replace(/\0/g, '');
+
+// DataForSEO decodes %-escapes in keywords
+const literal = (keyword: string) =>
+  keyword.replace(/%/g, '%25').replace(/\+/g, '%2B');
+
+const shortText = (value: unknown) =>
+  typeof value === 'string' && value.trim()
+    ? withoutNul(value)
+        .slice(0, MAX_TEXT_LENGTH)
+        .replace(/[\uD800-\uDBFF]$/, '')
+    : null;
+
+const numberOrNull = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
 
 // An answer is a few thousand characters. One far longer is stored, matched and
 // drawn only up to here
@@ -182,6 +216,54 @@ const citationsFrom = (sources: any[]) => {
 
   return [...found.values()];
 };
+
+const keywordFrom = (item: any): SeoKeyword | null => {
+  const keyword = shortText(item?.keyword);
+  const volume = numberOrNull(item?.keyword_info?.search_volume);
+  if (!keyword || !volume || volume < 0) {
+    return null;
+  }
+  return {
+    keyword,
+    volume,
+    difficulty: numberOrNull(item.keyword_properties?.keyword_difficulty),
+    intent:
+      SEO_INTENTS.find((p) => p === item.search_intent_info?.main_intent) ??
+      null,
+    cpc: numberOrNull(item.keyword_info.cpc),
+  };
+};
+
+// Adapted from OpenSEO (MIT), Copyright (c) 2026 Ben Senescu, see
+// database/prisma/seo/OPENSEO-LICENSE
+// A result Google wrapped in a google.com/goto redirect, and DataForSEO could
+// not follow, still names its site in the breadcrumb
+const pageOf = (item: any) => {
+  const url = webUrl(item.url);
+  if (
+    url?.pathname !== '/goto' ||
+    !/^(www\.)?google\.[a-z.]+$/.test(url.hostname)
+  ) {
+    return { url, site: url };
+  }
+  const breadcrumb = String(item.breadcrumb || '');
+  return { url: null, site: webUrl(breadcrumb.split('\u203a')[0].trim()) };
+};
+
+const organicResults = (items: any[]): SerpResult[] =>
+  items
+    .filter(
+      (item) => item?.type === 'organic' && item.rank_group <= SEO_RANK_DEPTH
+    )
+    .map((item) => {
+      const { url, site } = pageOf(item);
+      return {
+        position: item.rank_group,
+        domain: site?.hostname.replace(/^www\./, '') ?? null,
+        url: url && url.href.length <= MAX_URL_LENGTH ? url.href : null,
+        title: shortText(item.title),
+      };
+    });
 
 @Injectable()
 export class DataforseoService {
@@ -261,8 +343,7 @@ export class DataforseoService {
     const created = await this.post(
       `${path}/task_post`,
       {
-        // DataForSEO decodes %-escapes in keywords
-        keyword: question.replace(/%/g, '%25').replace(/\+/g, '%2B'),
+        keyword: literal(question),
         location_code: UNITED_STATES,
         language_code: 'en',
         tag,
@@ -309,5 +390,114 @@ export class DataforseoService {
           ...charged,
         }
       : { state: reading.state, answer: null, citations: [], ...charged };
+  }
+
+  // A live task answers in the same call
+  private async live(path: string, task: object, timeout: number) {
+    const done = await this.post(path, task, { timeout });
+    // an empty page of results, billed like any other
+    if (/no search results/i.test(done.statusMessage || '')) {
+      return { result: { items: [] as any[] }, cost: done.cost };
+    }
+    if (done.statusCode !== OK) {
+      throw new DataforseoError(
+        `DataForSEO ${path}: ${done.statusCode} ${done.statusMessage}`,
+        done.statusCode,
+        done.cost
+      );
+    }
+    return { result: done.result?.[0], cost: done.cost };
+  }
+
+  // Two sources at once: searches that contain the seed, and searches from the
+  // same categories. One that fails still leaves the other's keywords
+  async keywordIdeas(seed: string, market: SeoMarket) {
+    const { locationCode, languageCode } = SEO_MARKETS[market];
+    const options = {
+      location_code: locationCode,
+      language_code: languageCode,
+      limit: KEYWORDS_PER_SOURCE,
+      include_clickstream_data: false,
+      include_serp_info: false,
+      ignore_synonyms: true,
+    };
+    const calls = await Promise.allSettled([
+      this.live(
+        '/v3/dataforseo_labs/google/keyword_suggestions/live',
+        {
+          keyword: literal(seed),
+          ...options,
+          include_seed_keyword: true,
+          exact_match: false,
+        },
+        LABS_TIMEOUT
+      ),
+      this.live(
+        '/v3/dataforseo_labs/google/keyword_ideas/live',
+        { keywords: [literal(seed)], ...options, closely_variants: false },
+        LABS_TIMEOUT
+      ),
+    ]);
+
+    let cost = 0;
+    const items: any[] = [];
+    for (const call of calls) {
+      if (call.status === 'rejected') {
+        console.error(call.reason);
+        cost += call.reason instanceof DataforseoError ? call.reason.cost : 0;
+        continue;
+      }
+      cost += call.value.cost;
+      // the seed's own numbers come beside the rows, not among them
+      items.push(
+        call.value.result?.seed_keyword_data,
+        ...(call.value.result?.items || [])
+      );
+    }
+    const keywords = uniqBy(
+      items.map(keywordFrom).filter((p): p is SeoKeyword => !!p),
+      (p) => p.keyword.toLowerCase()
+    );
+    // with a source gone, no rows does not mean the word finds nothing
+    if (!keywords.length && calls.some((p) => p.status === 'rejected')) {
+      throw new DataforseoError('DataForSEO gave no keywords', 0, cost);
+    }
+
+    // the customer's own word stays, however far below the cut it falls
+    const isSeed = (p: SeoKeyword) =>
+      p.keyword.toLowerCase() === seed.toLowerCase();
+    const kept = orderBy(keywords, [isSeed, 'volume'], ['desc', 'desc']).slice(
+      0,
+      MAX_KEYWORDS
+    );
+    return { keywords: orderBy(kept, 'volume', 'desc'), cost };
+  }
+
+  // Google's organic results for a keyword, down to position 30
+  async googleResults(keyword: string, market: SeoMarket) {
+    const { locationCode, languageCode } = SEO_MARKETS[market];
+    const path = '/v3/serp/google/organic/live/advanced';
+    const { result, cost } = await this.live(
+      path,
+      {
+        keyword: literal(keyword),
+        location_code: locationCode,
+        language_code: languageCode,
+        device: 'desktop',
+        os: 'windows',
+        depth: SEO_RANK_DEPTH,
+        // without it most links come back as google.com/goto redirects
+        resolve_goto_urls: true,
+      },
+      SERP_TIMEOUT
+    );
+    if (!Array.isArray(result?.items)) {
+      throw new DataforseoError(
+        `DataForSEO ${path}: no results page came back`,
+        0,
+        cost
+      );
+    }
+    return { results: organicResults(result.items), cost };
   }
 }
