@@ -1,7 +1,6 @@
 'use client';
 
 import { FC, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -9,7 +8,10 @@ import {
   pillOutlineClassName,
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
-import { ChannelAvatar } from '@post0/frontend/components/ui/channel.avatar.component';
+import {
+  ChannelPicker,
+  ConnectChannel,
+} from '@post0/frontend/components/tools/channel.picker';
 import { useGradeAccount } from '@post0/frontend/components/tools/use.tools';
 import type {
   AccountGrade,
@@ -128,21 +130,13 @@ export const GradeAccount: FC<{
     return (
       <div>
         {heading}
-        <div className="max-w-[760px] mx-auto flex flex-col items-center gap-[14px] p-[24px] rounded-[18px] bg-white border border-post0-line text-center">
-          <p className="text-[15px] text-post0-muted">
-            {t(
-              'grade_no_channels',
-              'Connect a channel first. Grades work for these for now: {{platforms}}.',
-              { platforms: platforms.join(', ') }
-            )}
-          </p>
-          <Link
-            href="/channels"
-            className={`${pillPrimaryClassName} inline-flex h-[44px] px-[20px] text-[14px]`}
-          >
-            {t('grade_connect', 'Connect a channel')}
-          </Link>
-        </div>
+        <ConnectChannel>
+          {t(
+            'grade_no_channels',
+            'Connect a channel first. Grades work for these for now: {{platforms}}.',
+            { platforms: platforms.join(', ') }
+          )}
+        </ConnectChannel>
       </div>
     );
   }
@@ -246,32 +240,11 @@ export const GradeAccount: FC<{
     >
       {heading}
       <div className="max-w-[760px] mx-auto flex flex-col gap-[16px]">
-        <fieldset className="p-[16px] rounded-[18px] bg-white border border-post0-line">
-          <legend className="sr-only">
-            {t('grade_pick', 'Pick a channel')}
-          </legend>
-          <div className="flex flex-wrap gap-[14px]">
-            {channels.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={option.id === channel?.id}
-                aria-label={`${option.name} (${option.identifier})`}
-                title={option.name}
-                onClick={() => setPicked(option.id)}
-                className="rounded-full p-[4px]"
-              >
-                <ChannelAvatar
-                  integration={{ ...option, picture: option.picture || '' }}
-                  on={option.id === channel?.id}
-                />
-              </button>
-            ))}
-          </div>
-          <p className="mt-[10px] text-[15px] font-[600] [overflow-wrap:anywhere]">
-            {channel?.name}
-          </p>
-        </fieldset>
+        <ChannelPicker
+          channels={channels}
+          picked={channel}
+          onPick={setPicked}
+        />
         <div className="flex flex-wrap items-center gap-[8px]">
           <button
             type="submit"
