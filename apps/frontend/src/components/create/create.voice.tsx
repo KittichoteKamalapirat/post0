@@ -12,7 +12,13 @@ import { useVideoActions } from '@post0/frontend/components/create/use.video.pro
 import type { Recording } from '@post0/frontend/components/create/create.types';
 
 // "missing" means that an own voice was picked and not recorded yet
-export type VoiceState = 'idle' | 'missing' | 'recording' | 'saving';
+// and "asking" that the browser asks for the microphone
+export type VoiceState =
+  | 'idle'
+  | 'missing'
+  | 'asking'
+  | 'recording'
+  | 'saving';
 
 const RATE = 48000;
 
@@ -113,12 +119,14 @@ export const CreateVoice: FC<{
 
   const record = async () => {
     onPlaying(false);
-    onState('recording');
-    const stream = await navigator.mediaDevices
-      ?.getUserMedia({ audio: true })
-      .catch((): null => null);
+    onState('asking');
+    const stream =
+      'MediaRecorder' in window &&
+      (await navigator.mediaDevices
+        ?.getUserMedia({ audio: true })
+        .catch((): null => null));
     if (!stream || left.current) {
-      stream?.getTracks().forEach((track) => track.stop());
+      stream && stream.getTracks().forEach((track) => track.stop());
       if (!left.current) {
         onState(rest);
         toaster.show(
@@ -131,12 +139,15 @@ export const CreateVoice: FC<{
       }
       return;
     }
+    onState('recording');
     const chunks: Blob[] = [];
     const current = new MediaRecorder(stream);
     current.ondataavailable = ({ data }) => chunks.push(data);
     current.onstop = () => {
       stream.getTracks().forEach((track) => track.stop());
       if (!left.current) {
+        // the microphone can also be unplugged halfway
+        onPlaying(false);
         void save(new Blob(chunks, { type: current.mimeType }));
       }
     };
@@ -145,7 +156,7 @@ export const CreateVoice: FC<{
     onPlaying(true);
   };
 
-  const busy = disabled || state === 'recording' || state === 'saving';
+  const busy = disabled || !['idle', 'missing'].includes(state);
   const options = [
     {
       name: t('create_voice_none', 'No voice, captions only'),
@@ -199,7 +210,7 @@ export const CreateVoice: FC<{
           <div className="flex flex-wrap gap-[8px]">
             <button
               type="button"
-              disabled={disabled || state === 'saving'}
+              disabled={busy && state !== 'recording'}
               onClick={() =>
                 state === 'recording' ? onPlaying(false) : void record()
               }

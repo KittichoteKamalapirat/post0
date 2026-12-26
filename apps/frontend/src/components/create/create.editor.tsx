@@ -110,6 +110,8 @@ export const CreateEditor: FC<{
   const slides = !!FORMAT_LOOKS[draft.format].slides;
   const stage = stageOf(draft, project, starting);
   const busy = stage === 'making';
+  // a change stops the preview, and with it the voice being recorded
+  const locked = busy || !['idle', 'missing'].includes(voiceState);
   const emptyLine = draft.lines.some((line) => !line.trim());
   const short = data.credits.left < data.cost;
 
@@ -197,12 +199,10 @@ export const CreateEditor: FC<{
             type="button"
             onClick={onMake}
             disabled={
-              busy ||
+              locked ||
               !!problem ||
               upload.uploading ||
-              pictureUpload.uploading ||
-              voiceState === 'recording' ||
-              voiceState === 'saving'
+              pictureUpload.uploading
             }
             className={`${pillPrimaryClassName} inline-flex h-[44px] px-[20px] text-[14px] mobile:w-full`}
           >
@@ -242,7 +242,7 @@ export const CreateEditor: FC<{
                   <button
                     key={opening}
                     type="button"
-                    disabled={busy}
+                    disabled={locked}
                     aria-pressed={draft.lines[0] === opening}
                     onClick={() => {
                       setLine(0, opening);
@@ -283,7 +283,7 @@ export const CreateEditor: FC<{
                       <textarea
                         rows={2}
                         maxLength={VIDEO_LINE_LENGTH}
-                        disabled={busy}
+                        disabled={locked}
                         value={draft.lines[index]}
                         onFocus={() => {
                           setPlaying(false);
@@ -306,7 +306,7 @@ export const CreateEditor: FC<{
                             { number: index + 1 }
                           )}
                           addLabel={t('create_add_picture', 'Add picture')}
-                          disabled={busy || pictureUpload.uploading}
+                          disabled={locked || pictureUpload.uploading}
                           uploading={
                             pictureUpload.uploading &&
                             pictureUpload.index === index
@@ -320,7 +320,7 @@ export const CreateEditor: FC<{
                         {draft.pictures?.[index] && (
                           <button
                             type="button"
-                            disabled={busy}
+                            disabled={locked}
                             onClick={() => onPicture(index, null)}
                             aria-label={t(
                               'create_remove_picture',
@@ -380,7 +380,7 @@ export const CreateEditor: FC<{
                   <button
                     key={style}
                     type="button"
-                    disabled={busy}
+                    disabled={locked}
                     aria-pressed={draft.captionStyle === style}
                     onClick={() => onDraft({ ...draft, captionStyle: style })}
                     className={clsx(
@@ -408,7 +408,7 @@ export const CreateEditor: FC<{
                 <CreateVoice
                   voice={draft.voice || null}
                   onVoice={onVoice}
-                  disabled={busy}
+                  disabled={busy || upload.uploading}
                   playing={playing}
                   onPlaying={(play) => {
                     setScene(0);
@@ -421,7 +421,7 @@ export const CreateEditor: FC<{
               <Block title={t('create_recording', 'App recording')}>
                 <RecordingButton
                   recording={draft.recording}
-                  disabled={busy}
+                  disabled={locked}
                   onFiles={onFiles}
                   {...upload}
                 />
