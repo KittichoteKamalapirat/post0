@@ -14,6 +14,7 @@ import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request
 import { VideoProjectService } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.service';
 import {
   MakePictureDto,
+  MakeSheetDto,
   MakeVideoDto,
   WriteScriptDto,
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
@@ -54,6 +55,14 @@ export class VideoProjectsController {
     @Body() body: MakePictureDto
   ) {
     return this._videoProjectService.makePicture(org.id, body);
+  }
+
+  @Post('/sheet')
+  makeSheet(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: MakeSheetDto
+  ) {
+    return this._videoProjectService.makeSheet(org.id, body);
   }
 
   @Post('/')

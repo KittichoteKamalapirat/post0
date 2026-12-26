@@ -44,6 +44,14 @@ const SIZES = {
   step: { height: 280, sizes: [84, 76, 68, 60, 52, 44] },
   comment: { height: 460, width: 760, sizes: [84, 76, 68, 60, 52, 44] },
   ending: { height: 700, sizes: [112, 100, 88, 76, 64, 52] },
+  // create.list.tsx
+  hook: { height: 1130, sizes: [160, 140, 120, 100, 86, 74, 62] },
+  hookPicture: { height: 510, sizes: [160, 140, 120, 100, 86, 74, 62] },
+  listTitle: { height: 172, width: 940, sizes: [76, 68, 60, 52, 44, 38, 32] },
+  row: { height: 308, width: 94, sizes: [56, 46, 38, 32, 26, 22, 18] },
+  thing: { height: 284, width: 192, sizes: [46, 40, 34, 29, 25, 21] },
+  thingPicture: { height: 74, width: 192, sizes: [30, 27, 24, 21] },
+  listEnding: { height: 112, width: 880, sizes: [50, 44, 38, 33, 28, 24] },
   // create.slides.tsx
   title: { height: 1040, sizes: [132, 116, 100, 86, 74, 62] },
   numbered: { height: 910, sizes: [132, 116, 100, 86, 74, 62] },
@@ -60,8 +68,11 @@ export const Words: FC<{
   look: string;
   kind: keyof typeof SIZES;
 }> = ({ text, look, kind }) => {
-  const { height, sizes } = SIZES[kind];
-  const width = kind === 'comment' ? SIZES.comment.width : TEXT_WIDTH;
+  const {
+    height,
+    width = TEXT_WIDTH,
+    sizes,
+  }: { height: number; width?: number; sizes: number[] } = SIZES[kind];
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(sizes[0]);
 
@@ -69,6 +80,8 @@ export const Words: FC<{
     const element = box.current!;
     const frame =
       element.closest<HTMLElement>('[data-frame]')!.offsetWidth / 1080;
+    // a long word makes the words smaller, and only breaks when nothing fits
+    element.style.overflowWrap = 'normal';
     const fits = sizes.find((candidate) => {
       element.style.fontSize = px(candidate);
       return (
@@ -77,6 +90,7 @@ export const Words: FC<{
       );
     });
     const next = fits ?? sizes[sizes.length - 1];
+    element.style.overflowWrap = fits ? 'normal' : 'anywhere';
     element.style.fontSize = px(next);
     setSize(next);
   }, [text, kind]);
@@ -84,7 +98,7 @@ export const Words: FC<{
   return (
     <div
       ref={box}
-      className="text-center font-[800] leading-[1.36] [overflow-wrap:anywhere]"
+      className="shrink-0 text-center font-[800] leading-[1.36]"
       style={{
         width: `calc(${px(width)} + 0.72em)`,
         fontSize: px(size),
