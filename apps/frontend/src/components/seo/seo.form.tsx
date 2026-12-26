@@ -61,22 +61,19 @@ const toRequest = ({
   engines,
 });
 
-const invalidFields = (
-  dto: typeof StartSeoCheckDto | typeof SuggestSeoQuestionsDto,
-  body: object
-) =>
+export const invalidFields = (dto: new () => object, body: object) =>
   new Set(
     validateSync(plainToInstance<object, object>(dto, body)).map(
       (error) => error.property
     )
   );
 
-const serverMessage = async (response: Response) => {
+export const serverMessage = async (response: Response) => {
   const body = await response.json().catch(() => null);
   return typeof body?.message === 'string' ? body.message : null;
 };
 
-const Problem: FC<{ text?: string | false | null }> = ({ text }) =>
+export const Problem: FC<{ text?: string | false | null }> = ({ text }) =>
   text ? (
     <p role="alert" className="text-[13px] text-post0-accent">
       {text}
