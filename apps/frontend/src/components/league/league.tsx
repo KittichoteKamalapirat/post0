@@ -479,8 +479,9 @@ export const League: FC = () => {
   const toaster = useToaster();
   const { data, error, mutate } = useLeague();
   const { join } = useLeagueActions();
-  const show = (league: LeagueState) =>
+  const show = (league: LeagueState) => {
     void mutate(league, { revalidate: false });
+  };
 
   if (!data) {
     return error ? (
