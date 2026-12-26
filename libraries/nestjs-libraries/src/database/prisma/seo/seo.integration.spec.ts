@@ -36,7 +36,6 @@ integration('AI search checks in PostgreSQL', () => {
   let credits: SubscriptionRepository;
   let service: SeoService;
   let answer: AiAnswer;
-  // engines that answer with a failure while the others give `answer`
   let failing: string[] = [];
 
   beforeAll(() => {

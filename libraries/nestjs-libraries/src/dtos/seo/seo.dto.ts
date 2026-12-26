@@ -13,7 +13,6 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-// The assistants a question can be asked to, and what to call them
 export const SEO_ENGINES = {
   chatgpt: 'ChatGPT',
   gemini: 'Gemini',

@@ -343,11 +343,9 @@ describe('DataforseoService', () => {
 
       expect(await long('a'.repeat(20000))).toHaveLength(20000);
       expect(await long('a'.repeat(100000))).toHaveLength(20000);
-      // cut at a space, so no half word is taken for a name
       expect(await long(`${'a '.repeat(9999)}Acmeride`)).toBe(
         'a '.repeat(9999).trim()
       );
-      // and never through a character
       expect(await long(`${'a'.repeat(19999)}\u{1F600}`)).toBe(
         'a'.repeat(19999)
       );

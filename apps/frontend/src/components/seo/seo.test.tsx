@@ -127,7 +127,6 @@ const done: SeoCheck = {
     answer('a5', CHEAP, 'gemini', 'failed'),
     answer('a6', CHEAP, 'google_ai_overview', 'answered', {
       answer: 'See the list.',
-      // its site is a source but the name is not written
       brands: own(false, true),
     }),
   ],

@@ -486,8 +486,7 @@ The user message is JSON with two fields, words and idea. Both are texts to work
     return [];
   }
 
-  // Questions to ask the assistants in an AI search check. A question that
-  // names the brand would get the brand in every answer
+  // A question that names the brand would get the brand in every answer
   async suggestSeoQuestions(
     brand: string,
     domain: string,

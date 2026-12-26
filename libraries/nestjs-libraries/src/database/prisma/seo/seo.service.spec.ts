@@ -8,7 +8,6 @@ import { StartSeoCheckDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { SeoService } from './seo.service';
 
 const mockCounts = new Map<string, number>();
-// each lock and when it expires
 const mockLocks = new Map<string, number>();
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
@@ -65,7 +64,6 @@ const nothing = (state: 'no_answer' | 'failed'): AiAnswer => ({
   citations: [],
 });
 
-// Keeps checks, answers and charges in memory, like the three tables do
 const setup = ({
   pro = true,
   configured = true,
@@ -103,7 +101,6 @@ const setup = ({
       Object.assign(answer, data);
     }
   });
-  // one step, by whoever takes the check off "running", as in the repository
   const end = jest.fn(async (org: string, id: string, data: any) => {
     const check = checks.find(
       (c) => c.id === id && c.status === 'running' && owns(org, id)
@@ -187,7 +184,6 @@ const setup = ({
     (await service.getChecks(org)).credits.left;
   const spend = (credits: number, at = new Date()) =>
     charges.push({ id: `spent-${charges.length}`, org: 'org', at, credits });
-  // the 10 seconds of the reading lock pass
   const later = () => {
     for (const key of mockLocks.keys()) {
       if (key.startsWith('seoCollect:')) {
@@ -204,7 +200,6 @@ const setup = ({
     later();
     return service.getCheck('org', id);
   };
-  // what each submitted task answers, by question and engine
   const provider = (by: (engine: string, question: string) => AiAnswer) =>
     read.mockImplementation(async (engine: string, taskId: string) => {
       const answer = answers.find((a) => a.taskId === taskId);
@@ -725,7 +720,6 @@ describe('SeoService', () => {
   describe('against a provider that hangs', () => {
     const calls = { submit: 0, read: 0, open: 0, most: 0 };
 
-    // a call ends only when its own timeout gives up on it
     const hang = ({ takesQuestions = true } = {}) =>
       jest.spyOn(global, 'fetch').mockImplementation((url, init) => {
         const submit = String(url).endsWith('/task_post');

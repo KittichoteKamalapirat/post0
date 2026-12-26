@@ -1,6 +1,5 @@
 import type { SeoEngine } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
-// What the /seo endpoints return, see seo.service.ts
 export type SeoCheckStatus = 'running' | 'done' | 'failed';
 
 export type SeoOverview = {

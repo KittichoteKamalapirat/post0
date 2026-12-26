@@ -391,7 +391,6 @@ export const SeoResult: FC<{
   const { data: check, error, mutate } = useSeoCheck(id);
   const status = check?.status;
 
-  // credits and the list of past checks change when a check ends
   useEffect(() => {
     if (status && status !== 'running') {
       onFinished();

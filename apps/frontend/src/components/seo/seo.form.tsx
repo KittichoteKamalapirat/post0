@@ -47,7 +47,6 @@ export const emptyDraft: SeoDraft = {
   engines: Object.keys(SEO_ENGINES) as SeoEngine[],
 };
 
-// rows left empty are not sent, and not counted in the cost
 const toRequest = ({
   brand,
   domain,
@@ -62,7 +61,6 @@ const toRequest = ({
   engines,
 });
 
-// the fields the server would refuse, checked with its own rules
 const invalidFields = (
   dto: typeof StartSeoCheckDto | typeof SuggestSeoQuestionsDto,
   body: object
@@ -90,7 +88,6 @@ export const SeoForm: FC<{
   draft: SeoDraft;
   setDraft: Dispatch<SetStateAction<SeoDraft>>;
   onStarted: (id: string) => void;
-  // credits or the list of checks may have changed
   onRefused: () => void;
 }> = ({ overview, draft, setDraft, onStarted, onRefused }) => {
   const t = useT();
@@ -231,7 +228,6 @@ export const SeoForm: FC<{
       }
       const { questions } = await response.json();
       change({
-        // what the customer typed stays, the suggestions come after it
         questions: uniqBy(
           [...request.questions, ...(questions as string[])],
           (p) => p.toLowerCase()

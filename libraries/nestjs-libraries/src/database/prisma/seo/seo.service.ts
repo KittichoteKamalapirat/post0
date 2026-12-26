@@ -28,7 +28,6 @@ import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 dayjs.extend(utc);
 
 const CREDITS_TYPE = 'seo_credits';
-// one question asked to one assistant
 const ANSWER_COST = 1;
 // Proposed numbers, not yet agreed by Shane. Pro gets its credits every UTC
 // calendar month, a free workspace only once
@@ -37,8 +36,6 @@ const FREE_CREDITS = 30;
 const MAX_CHECKS_PER_DAY = 20;
 // Suggesting questions is free for the customer and not for us
 const MAX_SUGGESTIONS_PER_DAY = 50;
-// An answer the provider says it is still working on is given up after this
-// long, one that was never submitted much sooner
 const STALE_MINUTES = 60;
 const UNSENT_MINUTES = 2;
 // a read that breaks says nothing about the answer, which is paid for
@@ -75,7 +72,6 @@ const summarize = (
   competitors: { name: string }[]
 ) => {
   const answered = answers.filter((a) => a.status === 'answered');
-  // a domain counts once for each answer that cites it
   const domains = countBy(
     answered.flatMap((a) => uniq(a.citations.map((c) => c.domain)))
   );
