@@ -150,6 +150,20 @@ export const CreateVideo: FC = () => {
     setStep('edit');
   };
 
+  // a link can ask for the script too. Only for slides, a video needs a
+  // recording first, and only once: a reload must not write over the script
+  const asked = useRef(search.get('write') === '1');
+  useEffect(() => {
+    if (!asked.current) {
+      return;
+    }
+    asked.current = false;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (FORMAT_LOOKS[format].slides && idea.trim().length > 2) {
+      void write();
+    }
+  }, []);
+
   const make = async () => {
     setStarting(true);
     const { data: made, error: reason } = await makeVideo(draft!);

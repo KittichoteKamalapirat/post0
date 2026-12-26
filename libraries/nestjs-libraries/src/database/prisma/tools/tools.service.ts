@@ -17,6 +17,11 @@ import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/inte
 import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
 import { AnalyticsData } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import { GradeAccountDto } from '@post0/nestjs-libraries/dtos/tools/grade.account.dto';
+import {
+  DataforseoError,
+  DataforseoService,
+} from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { RisingTopicsDto } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 import { FormatBreakdownDto } from '@post0/nestjs-libraries/dtos/tools/format.breakdown.dto';
 
 dayjs.extend(utc);
@@ -34,12 +39,23 @@ const TOOLS = {
     perDay: 5,
     usedUp: 'You used all your breakdowns for today. Come back tomorrow.',
   },
+  rising: {
+    counter: 'risingTopics',
+    perDay: 5,
+    usedUp: 'You used all your topic searches for today. Come back tomorrow.',
+  },
 } as const;
 type Tool = keyof typeof TOOLS;
 
 const STRONGER_VERSIONS = 3;
 const MAX_BEATS = 6;
 const LINE_LENGTH = 200;
+
+const MAX_TOPICS = 15;
+// Google Trends calls a search that grew more than 5,000% a breakout
+const BREAKOUT = 5000;
+// Trends move by the day, and each search is paid for
+const TOPICS_KEPT = 12 * 3600;
 
 // Grade my account uses no model: a channel's own recent numbers are held
 // against fixed steps. Each subject is how many viewers in a hundred did one
@@ -78,7 +94,8 @@ export class ToolsService {
   constructor(
     private _openAi: OpenaiService,
     private _integrationService: IntegrationService,
-    private _integrationManager: IntegrationManager
+    private _integrationManager: IntegrationManager,
+    private _dataforseoService: DataforseoService
   ) {}
 
   private canGrade(channel: {
@@ -138,8 +155,8 @@ export class ToolsService {
 
   async getTools(org: string) {
     this.assertEnabled();
-    const [hookTest, format] = await Promise.all(
-      (['hookTest', 'format'] as const).map(async (tool) =>
+    const [hookTest, format, rising] = await Promise.all(
+      (['hookTest', 'format', 'rising'] as const).map(async (tool) =>
         this.tries(tool, Number(await ioRedis.get(this.key(tool, org))))
       )
     );
@@ -154,6 +171,8 @@ export class ToolsService {
     return {
       hookTest,
       format,
+      // needs a DataForSEO account, which not every install has
+      rising: this._dataforseoService.enabled() ? rising : null,
       grade: {
         channels,
         platforms: this._integrationManager.getGradeAccountPlatforms(),
@@ -209,6 +228,60 @@ export class ToolsService {
     }
 
     return { name, why: text(answer.why, 500), beats, ...tries };
+  }
+
+  async findRisingTopics(org: string, { niche, market }: RisingTopicsDto) {
+    this.assertEnabled();
+    if (!this._dataforseoService.enabled()) {
+      throw new HttpException('This cannot be run right now', 503);
+    }
+
+    // the same search gives everybody the same topics, and is free again
+    const kept = `trends:youtube:${market || 'world'}:${niche.toLowerCase()}`;
+    const known = await ioRedis.get(kept);
+    if (known) {
+      const used = Number(await ioRedis.get(this.key('rising', org)));
+      return { niche, ...JSON.parse(known), ...this.tries('rising', used) };
+    }
+
+    const failed = new HttpException(
+      'Could not read the trends right now. Try again in a moment.',
+      424
+    );
+    const { answer, tries } = await this.use('rising', org, () =>
+      this._dataforseoService.youtubeTrends(niche, market).catch((err) => {
+        console.error('Rising topics failed:', err);
+        // a call that was billed, or got no answer and may have been, counts
+        if (err instanceof DataforseoError && (err.cost > 0 || !err.code)) {
+          return null;
+        }
+        throw failed;
+      })
+    );
+    if (!answer) {
+      throw failed;
+    }
+
+    const isNiche = (query: string) =>
+      query.toLowerCase() === niche.toLowerCase();
+    const rising = answer.rising
+      .filter(({ query }) => !isNiche(query))
+      .slice(0, MAX_TOPICS)
+      .map(({ query, growth }) => ({
+        query,
+        growth,
+        breakout: growth > BREAKOUT,
+      }));
+    const topics = {
+      rising,
+      popular: answer.top
+        .filter(
+          (query) => !isNiche(query) && !rising.some((p) => p.query === query)
+        )
+        .slice(0, MAX_TOPICS),
+    };
+    await ioRedis.set(kept, JSON.stringify(topics), 'EX', TOPICS_KEPT);
+    return { niche, ...topics, ...tries };
   }
 
   async gradeAccount(org: Organization, body: GradeAccountDto) {

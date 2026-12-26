@@ -9,7 +9,11 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Tools } from './tools';
 
-const api = vi.hoisted(() => ({ request: vi.fn(), toast: vi.fn() }));
+const api = vi.hoisted(() => ({
+  request: vi.fn(),
+  toast: vi.fn(),
+  createEnabled: true,
+}));
 
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
@@ -19,6 +23,9 @@ vi.mock('@post0/react/translation/get.transation.service.client', () => ({
     fallback.replace(/\{\{(\w+)\}\}/g, (_match, name) =>
       String(values?.[name])
     ),
+}));
+vi.mock('@post0/react/helpers/variable.context', () => ({
+  useVariables: () => ({ createEnabled: api.createEnabled }),
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: api.toast }),
@@ -47,6 +54,16 @@ const breakdown = {
 let channels: { id: string; name: string; picture: null; identifier: string }[];
 let report: unknown;
 
+const topics = {
+  niche: 'tennis serve',
+  rising: [
+    { query: 'kick & serve', growth: 41250, breakout: true },
+    { query: 'serve toss', growth: 1250, breakout: false },
+  ],
+  popular: ['slow motion serve'],
+};
+
+let rising: { left: number; limit: number } | null;
 let left: number;
 let formatsLeft: number;
 let refuse: { status: number; body: unknown } | null;
@@ -57,6 +74,8 @@ const reply = (body: unknown, status = 200) =>
 // A stand-in for the API with the same answers and the same daily count
 beforeEach(() => {
   left = 10;
+  rising = { left: 5, limit: 5 };
+  api.createEnabled = true;
   channels = [
     { id: 'tiktok', name: 'Andy', picture: null, identifier: 'tiktok' },
     { id: 'insta', name: 'Andy IG', picture: null, identifier: 'instagram' },
@@ -78,6 +97,7 @@ beforeEach(() => {
       return reply({
         hookTest: { left, limit: 10 },
         format: { left: formatsLeft, limit: 5 },
+        rising,
         grade: { channels, platforms: ['TikTok', 'Instagram'] },
       });
     }
@@ -86,6 +106,9 @@ beforeEach(() => {
     }
     if (path === '/creator-tools/grade') {
       return reply(report);
+    }
+    if (path === '/creator-tools/rising') {
+      return reply({ ...topics, left: 4, limit: 5 });
     }
     if (path === '/creator-tools/format') {
       formatsLeft -= 1;
@@ -325,4 +348,50 @@ it('asks for a channel when none can be graded', async () => {
     screen.getByRole('link', { name: 'Connect a channel' }).getAttribute('href')
   ).toBe('/channels');
   expect(screen.queryByRole('button', { name: 'Grade my channel' })).toBeNull();
+});
+
+const findTopics = async () => {
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Rising topics' }));
+  fireEvent.change(screen.getByLabelText('What your videos are about'), {
+    target: { value: 'tennis serve' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Find topics' }));
+};
+
+it('finds rising topics and links each to a script and to YouTube', async () => {
+  await findTopics();
+
+  expect(await screen.findByText('Rising around tennis serve')).toBeTruthy();
+  expect(
+    screen.getAllByRole('listitem').map((item) => item.textContent)
+  ).toEqual([
+    'kick & serveBreakoutSee on YouTubeWrite a script',
+    'serve toss+1,250%See on YouTubeWrite a script',
+    'slow motion serveSee on YouTubeWrite a script',
+  ]);
+  expect(JSON.parse(String(api.request.mock.calls.at(-1)![1].body))).toEqual({
+    niche: 'tennis serve',
+  });
+  expect(screen.getByText('4 of 5 free searches left today')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: 'Write a script: kick & serve' })
+      .getAttribute('href')
+  ).toBe('/create?format=tips&idea=kick%20%26%20serve&write=1');
+});
+
+it('shows topics without a script link while Create is off', async () => {
+  api.createEnabled = false;
+  await findTopics();
+
+  await screen.findByText('Rising around tennis serve');
+  expect(screen.queryByRole('link', { name: /Write a script/ })).toBeNull();
+});
+
+it('has no Rising topics when the server has no source for it', async () => {
+  rising = null;
+  await open();
+
+  expect(screen.queryByRole('button', { name: 'Rising topics' })).toBeNull();
 });

@@ -54,6 +54,9 @@ export type AiAnswer =
       cost?: number;
     };
 
+// growth is in percent, against the time before
+export type RisingSearch = { query: string; growth: number };
+
 export type SerpResult = SeoSite & { position: number; url: string | null };
 
 type Reading =
@@ -132,6 +135,7 @@ const LABS_TIMEOUT = 20 * 1000;
 // Following Google's redirect links can add 40 seconds, and nginx gives a
 // request 60
 const SERP_TIMEOUT = 50 * 1000;
+const TRENDS_TIMEOUT = 50 * 1000;
 // Labs bills each task and each row
 const KEYWORDS_PER_SOURCE = 50;
 const MAX_KEYWORDS = 80;
@@ -144,6 +148,15 @@ const withoutNul = (text: string) => text.replace(/\0/g, '');
 // DataForSEO decodes %-escapes in keywords
 const literal = (keyword: string) =>
   keyword.replace(/%/g, '%25').replace(/\+/g, '%2B');
+
+// Google Trends refuses these characters, and a comma would split the words
+const forTrends = (keyword: string) =>
+  literal(
+    keyword
+      .replace(/[<>\\|"\-+=~!:*()[\]{},]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 
 const shortText = (value: unknown) =>
   typeof value === 'string' && value.trim()
@@ -478,6 +491,49 @@ export class DataforseoService {
       keywords: orderBy(keywords, isSeed, 'desc').slice(0, MAX_KEYWORDS),
       cost,
     };
+  }
+
+  // What people who search YouTube for a word also search for, over the last 90
+  // days: the searches that grew most, and the ones that are always popular
+  async youtubeTrends(keyword: string, market?: SeoMarket) {
+    const path = '/v3/keywords_data/google_trends/explore/live';
+    const { result, cost } = await this.live(
+      path,
+      {
+        keywords: [forTrends(keyword)],
+        type: 'youtube',
+        time_range: 'past_90_days',
+        item_types: ['google_trends_queries_list'],
+        ...(market
+          ? {
+              location_code: SEO_MARKETS[market].locationCode,
+              language_code: SEO_MARKETS[market].languageCode,
+            }
+          : {}),
+      },
+      TRENDS_TIMEOUT
+    );
+    if (!result) {
+      throw new DataforseoError(
+        `DataForSEO ${path}: no trends came back`,
+        0,
+        cost
+      );
+    }
+
+    // a niche few people search for has no list, or an empty one
+    const lists = result.items?.find(
+      (p: any) => p?.type === 'google_trends_queries_list'
+    )?.data;
+    const rising: RisingSearch[] = (lists?.rising || []).flatMap((p: any) => {
+      const query = shortText(p?.query);
+      const growth = numberOrNull(p?.value);
+      return query && growth ? [{ query, growth }] : [];
+    });
+    const top: string[] = (lists?.top || []).flatMap(
+      (p: any) => shortText(p?.query) || []
+    );
+    return { rising: orderBy(rising, 'growth', 'desc'), top, cost };
   }
 
   // Google's organic results for a keyword, down to position 30

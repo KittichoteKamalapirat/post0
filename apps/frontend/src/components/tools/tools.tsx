@@ -11,9 +11,10 @@ import {
 import { HookTest } from '@post0/frontend/components/tools/hook.score';
 import { GradeAccount } from '@post0/frontend/components/tools/grade.account';
 import { FormatBreakdown } from '@post0/frontend/components/tools/format.breakdown';
+import { RisingTopicsFinder } from '@post0/frontend/components/tools/rising.topics';
 import { useCreatorTools } from '@post0/frontend/components/tools/use.tools';
 
-const TOOLS = ['hookTest', 'format', 'grade'] as const;
+const TOOLS = ['hookTest', 'format', 'rising', 'grade'] as const;
 type Tool = (typeof TOOLS)[number];
 
 export const Tools: FC = () => {
@@ -23,6 +24,7 @@ export const Tools: FC = () => {
   const names: Record<Tool, string> = {
     hookTest: t('tools_hook', 'Hook test'),
     format: t('tools_format', 'Steal this format'),
+    rising: t('tools_rising', 'Rising topics'),
     grade: t('tools_grade', 'Grade my account'),
   };
 
@@ -55,7 +57,7 @@ export const Tools: FC = () => {
         aria-label={t('tools', 'Tools')}
         className="flex flex-wrap justify-center gap-[8px]"
       >
-        {TOOLS.map((name) => (
+        {TOOLS.filter((name) => data[name]).map((name) => (
           <button
             key={name}
             type="button"
@@ -70,7 +72,7 @@ export const Tools: FC = () => {
           </button>
         ))}
       </div>
-      {/* both stay on the page, so a switch keeps what was typed and answered */}
+      {/* all stay on the page, so a switch keeps what was typed and answered */}
       <div hidden={tool !== 'hookTest'}>
         <HookTest
           tries={data.hookTest}
@@ -93,6 +95,19 @@ export const Tools: FC = () => {
           onRefused={() => void mutate()}
         />
       </div>
+      {data.rising && (
+        <div hidden={tool !== 'rising'}>
+          <RisingTopicsFinder
+            tries={data.rising}
+            onUsed={(rising) =>
+              void mutate((now) => now && { ...now, rising }, {
+                revalidate: false,
+              })
+            }
+            onRefused={() => void mutate()}
+          />
+        </div>
+      )}
       <div hidden={tool !== 'grade'}>
         <GradeAccount {...data.grade} />
       </div>

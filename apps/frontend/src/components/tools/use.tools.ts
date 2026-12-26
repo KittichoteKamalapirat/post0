@@ -7,11 +7,13 @@ import {
   send,
   useLoad,
 } from '@post0/frontend/components/create/use.video.projects';
+import type { SeoMarket } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type {
   AccountGrade,
   CreatorTools,
   FormatBreakdown,
   HookResult,
+  RisingTopics,
 } from '@post0/frontend/components/tools/tools.types';
 
 export const useCreatorTools = () => {
@@ -41,6 +43,20 @@ export const useFormatBreakdown = () => {
         fetch('/creator-tools/format', {
           method: 'POST',
           body: JSON.stringify({ words, idea }),
+        })
+      ),
+    []
+  );
+};
+
+export const useRisingTopics = () => {
+  const fetch = useFetch();
+  return useCallback(
+    (niche: string, market?: SeoMarket) =>
+      send<RisingTopics>(
+        fetch('/creator-tools/rising', {
+          method: 'POST',
+          body: JSON.stringify({ niche, market }),
         })
       ),
     []

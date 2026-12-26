@@ -1,7 +1,8 @@
 import { LengthFinishReasonError } from 'openai/error';
+import { DataforseoError } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { ToolsService } from './tools.service';
 
-const mockRedis = new Map<string, number>();
+const mockRedis = new Map<string, any>();
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
     get: async (key: string) => mockRedis.get(key) ?? null,
@@ -13,6 +14,7 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
       mockRedis.set(key, (mockRedis.get(key) || 0) - 1);
       return mockRedis.get(key);
     },
+    set: async (key: string, value: string) => mockRedis.set(key, value),
     expire: async () => 1,
   },
 }));
@@ -95,10 +97,22 @@ const channel = ({ id, name, picture, providerIdentifier }: any) => ({
   identifier: providerIdentifier,
 });
 
+const trends = {
+  rising: [
+    { query: 'kick serve', growth: 41250 },
+    { query: 'Tennis Serve', growth: 9000 },
+    { query: 'serve toss', growth: 5000 },
+  ],
+  top: ['tennis serve', 'serve toss', 'slow motion serve'],
+  cost: 0.011,
+};
+
 const setup = (
   scoreHook = jest.fn(async () => answer as any),
   breakDownFormat = jest.fn(async () => breakdown as any),
-  checkAnalytics = jest.fn(async () => [] as any[])
+  checkAnalytics = jest.fn(async () => [] as any[]),
+  youtubeTrends = jest.fn(async () => trends as any),
+  enabled = true
 ) => ({
   service: new ToolsService(
     { scoreHook, breakDownFormat } as any,
@@ -117,11 +131,13 @@ const setup = (
           ? {}
           : undefined,
       getGradeAccountPlatforms: () => ['TikTok', 'Instagram'],
-    } as any
+    } as any,
+    { youtubeTrends, enabled: () => enabled } as any
   ),
   scoreHook,
   breakDownFormat,
   checkAnalytics,
+  youtubeTrends,
 });
 
 const platforms = ['TikTok', 'Instagram'];
@@ -151,6 +167,9 @@ describe('ToolsService', () => {
     );
     await expect(
       service.gradeAccount(org, { integration: 'tiktok' })
+    ).rejects.toMatchObject(status(404));
+    await expect(
+      service.findRisingTopics('org', { niche: 'tennis serve' })
     ).rejects.toMatchObject(status(404));
     expect(scoreHook).not.toHaveBeenCalled();
   });
@@ -186,6 +205,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 0, limit: 10 },
       format: { left: 5, limit: 5 },
+      rising: { left: 5, limit: 5 },
       grade,
     });
     await expect(
@@ -195,6 +215,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('other')).toEqual({
       hookTest: { left: 10, limit: 10 },
       format: { left: 5, limit: 5 },
+      rising: { left: 5, limit: 5 },
       grade: { channels: [], platforms },
     });
   });
@@ -211,6 +232,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 10, limit: 10 },
       format: { left: 5, limit: 5 },
+      rising: { left: 5, limit: 5 },
       grade,
     });
 
@@ -232,6 +254,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 9, limit: 10 },
       format: { left: 5, limit: 5 },
+      rising: { left: 5, limit: 5 },
       grade,
     });
   });
@@ -274,6 +297,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 10, limit: 10 },
       format: { left: 0, limit: 5 },
+      rising: { left: 5, limit: 5 },
       grade,
     });
   });
@@ -307,6 +331,110 @@ describe('ToolsService', () => {
     await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
       status(500)
     );
+  });
+
+  it('finds rising topics, without the niche itself or one topic twice', async () => {
+    const { service, youtubeTrends } = setup();
+
+    expect(
+      await service.findRisingTopics('org', { niche: 'tennis serve' })
+    ).toEqual({
+      niche: 'tennis serve',
+      rising: [
+        { query: 'kick serve', growth: 41250, breakout: true },
+        { query: 'serve toss', growth: 5000, breakout: false },
+      ],
+      popular: ['slow motion serve'],
+      left: 4,
+      limit: 5,
+    });
+    expect(youtubeTrends).toHaveBeenCalledWith('tennis serve', undefined);
+  });
+
+  it('pays once for the same topics, and again for another country', async () => {
+    const { service, youtubeTrends } = setup();
+    await service.findRisingTopics('org', { niche: 'tennis serve' });
+
+    expect(
+      await service.findRisingTopics('other', { niche: 'Tennis serve' })
+    ).toMatchObject({ niche: 'Tennis serve', left: 5 });
+    expect(youtubeTrends).toHaveBeenCalledTimes(1);
+
+    await service.findRisingTopics('org', {
+      niche: 'tennis serve',
+      market: 'th',
+    });
+    expect(youtubeTrends).toHaveBeenLastCalledWith('tennis serve', 'th');
+    expect((await service.getTools('org')).rising).toEqual({
+      left: 3,
+      limit: 5,
+    });
+  });
+
+  it('gives back a topic search that failed, and keeps nothing of it', async () => {
+    const { service } = setup(
+      undefined,
+      undefined,
+      undefined,
+      jest.fn(async () => {
+        throw new Error('timeout');
+      })
+    );
+
+    await expect(
+      service.findRisingTopics('org', { niche: 'tennis serve' })
+    ).rejects.toMatchObject(status(424));
+    expect((await service.getTools('org')).rising?.left).toBe(5);
+    expect([...mockRedis.keys()]).toHaveLength(1);
+  });
+
+  it('counts a failed topic search that may have been billed', async () => {
+    for (const err of [
+      new DataforseoError('timed out', 0),
+      new DataforseoError('no lists', 40501, 0.011),
+    ]) {
+      mockRedis.clear();
+      const { service } = setup(
+        undefined,
+        undefined,
+        undefined,
+        jest.fn(async () => {
+          throw err;
+        })
+      );
+      await expect(
+        service.findRisingTopics('org', { niche: 'tennis serve' })
+      ).rejects.toMatchObject(status(424));
+      expect((await service.getTools('org')).rising?.left).toBe(4);
+    }
+  });
+
+  it('stops after 5 new topic searches a day', async () => {
+    const { service, youtubeTrends } = setup();
+    for (let i = 0; i < 5; i++) {
+      await service.findRisingTopics('org', { niche: `niche ${i}` });
+    }
+
+    await expect(
+      service.findRisingTopics('org', { niche: 'one more' })
+    ).rejects.toMatchObject(status(429));
+    expect(youtubeTrends).toHaveBeenCalledTimes(5);
+  });
+
+  it('leaves rising topics out without a source of trends', async () => {
+    const { service, youtubeTrends } = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false
+    );
+
+    expect((await service.getTools('org')).rising).toBeNull();
+    await expect(
+      service.findRisingTopics('org', { niche: 'tennis serve' })
+    ).rejects.toMatchObject(status(503));
+    expect(youtubeTrends).not.toHaveBeenCalled();
   });
 
   it('grades a channel from what a hundred viewers did', async () => {

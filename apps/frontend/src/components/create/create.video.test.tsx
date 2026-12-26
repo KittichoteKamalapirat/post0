@@ -497,6 +497,30 @@ it('starts from the idea and the format in the link', async () => {
   expect(button(/Hook and app/).getAttribute('aria-pressed')).toBe('true');
 });
 
+it('writes the script at once when the link asks for it, one time', async () => {
+  window.history.replaceState(null, '', '/create?write=1');
+  api.search = 'format=tips&idea=kick%20serve&write=1';
+  show();
+
+  await waitFor(() => expect(window.location.search).toBe(''));
+  const scripts = () =>
+    api.request.mock.calls.filter(
+      ([path]) => path === '/video-projects/script'
+    );
+  expect(scripts()).toHaveLength(1);
+  expect(JSON.parse(String(scripts()[0][1]!.body))).toEqual({
+    format: 'tips',
+    idea: 'kick serve',
+  });
+  cleanup();
+
+  // a video needs a recording first
+  api.search = 'format=hook&idea=kick%20serve&write=1';
+  show();
+  await screen.findByLabelText('Your idea, in one sentence');
+  expect(scripts()).toHaveLength(1);
+});
+
 it('hands a finished video and its caption to the composer', async () => {
   await toEditor();
   fireEvent.click(button('Make video, 10 credits'));
