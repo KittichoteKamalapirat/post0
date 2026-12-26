@@ -146,6 +146,41 @@ withFfmpeg('AppRecordingRenderer', () => {
     ).rejects.toThrow('We could not read your voice recording');
   }, 90000);
 
+  it('shows one feature from the start and numbers its steps', async () => {
+    const recording = join(directory, 'recording');
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=360x640:d=2:r=15'],
+      ...['-pix_fmt', 'yuv420p', '-f', 'mp4', recording],
+    ]);
+
+    const { video } = await new AppRecordingRenderer().render({
+      ...job(recording),
+      format: 'feature',
+    });
+
+    expect(off(colour(video, 530, 1500, 0), '#ff0000')).toBeLessThan(30);
+    // left of the digit, on the upper edge of the app
+    expect(off(colour(video, 492, 525, 4), '#242b2e')).toBeLessThan(30);
+  }, 90000);
+
+  it('opens on the comment of a viewer and brings the app under it', async () => {
+    const recording = join(directory, 'recording');
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=360x640:d=2:r=15'],
+      ...['-pix_fmt', 'yuv420p', '-f', 'mp4', recording],
+    ]);
+
+    const { video } = await new AppRecordingRenderer().render({
+      ...job(recording),
+      format: 'comment',
+    });
+
+    const { background } = FORMAT_LOOKS.comment;
+    expect(off(colour(video, 110, 330, 0.5), '#ffffff')).toBeLessThan(12);
+    expect(off(colour(video, 530, 1500, 0.5), background)).toBeLessThan(12);
+    expect(off(colour(video, 530, 1500, 2.5), '#ff0000')).toBeLessThan(30);
+  }, 90000);
+
   it('makes a picture of each line that Instagram takes in a carousel', async () => {
     const picture = join(directory, 'picture');
     execFileSync('ffmpeg', [

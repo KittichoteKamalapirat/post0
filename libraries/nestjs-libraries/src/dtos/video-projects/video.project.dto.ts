@@ -12,7 +12,13 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
-export const VIDEO_FORMATS = ['hook', 'compare', 'tips'] as const;
+export const VIDEO_FORMATS = [
+  'hook',
+  'compare',
+  'tips',
+  'feature',
+  'comment',
+] as const;
 export type VideoFormat = (typeof VIDEO_FORMATS)[number];
 export const CAPTION_STYLES = ['box', 'yellow', 'shadow'] as const;
 export type CaptionStyle = (typeof CAPTION_STYLES)[number];
@@ -24,14 +30,25 @@ export const IDEA_LENGTH = 500;
 
 // The colours of a format. One with "before" opens on the old way in that
 // colour, and the app covers the lower half of it when it "arrives", in seconds.
+// Without "arrives" the app is there from the start. "steps" numbers the lines
+// over the app, and "comment" shows the opening as a comment of a viewer.
 // "slides" makes a picture of each line instead of a video
 export const FORMAT_LOOKS: Record<
   VideoFormat,
-  { background: string; before?: string; arrives?: number; slides?: boolean }
+  {
+    background: string;
+    before?: string;
+    arrives?: number;
+    steps?: boolean;
+    comment?: boolean;
+    slides?: boolean;
+  }
 > = {
   hook: { background: '#e8b04a', arrives: 0.35 },
   compare: { background: '#9cc4e4', before: '#59636b', arrives: 0.9 },
   tips: { background: '#e8a196', slides: true },
+  feature: { background: '#93c07c', steps: true },
+  comment: { background: '#b7a3de', arrives: 1.1, comment: true },
 };
 
 // What the renderer makes and the free preview imitates: the opening, the start

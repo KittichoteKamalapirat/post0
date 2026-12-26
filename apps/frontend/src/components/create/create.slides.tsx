@@ -5,7 +5,11 @@ import clsx from 'clsx';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { FORMAT_LOOKS } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
-import { px, Words } from '@post0/frontend/components/create/create.preview';
+import {
+  px,
+  StepNumber,
+  Words,
+} from '@post0/frontend/components/create/create.preview';
 import {
   CAPTION_LOOK,
   Draft,
@@ -15,8 +19,9 @@ import {
 // The same places and sizes as renderSlides in app.recording.renderer.ts, in
 // pixels of its 1080x1350 slide
 const EDGE = 90;
-const NUMBER = 104;
 const PICTURE_TOP = 590;
+// says that there is more to the right
+const ARROW = 104;
 
 const buttonClassName =
   'shrink-0 w-[44px] h-[44px] rounded-full bg-post0-ink text-white flex items-center justify-center outline-none transition-opacity hover:opacity-90 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2';
@@ -32,18 +37,7 @@ const Slide: FC<{ draft: Draft; index: number }> = ({ draft, index }) => {
         )}
         style={{ top: px(EDGE), bottom: px(EDGE), gap: px(26) }}
       >
-        {index > 0 && (
-          <div
-            className="shrink-0 rounded-full bg-[#242b2e] text-white font-[800] flex items-center justify-center"
-            style={{
-              width: px(NUMBER),
-              height: px(NUMBER),
-              fontSize: px(62),
-            }}
-          >
-            {index}
-          </div>
-        )}
+        {index > 0 && <StepNumber number={index} />}
         <Words
           key={picture ? 'picture' : 'words'}
           text={draft.lines[index]}
@@ -94,8 +88,8 @@ const Slide: FC<{ draft: Draft; index: number }> = ({ draft, index }) => {
           style={{
             right: px(66),
             bottom: px(66),
-            width: px(NUMBER),
-            height: px(NUMBER),
+            width: px(ARROW),
+            height: px(ARROW),
           }}
         >
           <ArrowRight className="w-[58%] h-[58%]" strokeWidth={3} aria-hidden />

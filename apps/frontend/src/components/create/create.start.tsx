@@ -72,20 +72,22 @@ export const useFormats = (): Format[] => {
       ],
     },
     {
+      id: 'feature',
       name: t('create_format_feature', 'One feature'),
       note: t('create_format_feature_note', 'Show a single thing it does well'),
       line: t('create_format_feature_line', 'One link in, one plan out'),
-      look: 'bg-[#d5e6c9] text-[#22401a]',
+      look: 'bg-[#93c07c] text-[#1c3a14]',
       shapes: [
         `inset-x-[24%] top-[50%] bottom-[-6%] rounded-[16px] bg-white ${outline}`,
         'inset-x-[32%] top-[60%] h-[14%] rounded-[6px] bg-[#4c7a3f]',
       ],
     },
     {
+      id: 'comment',
       name: t('create_format_comment', 'Reply to a comment'),
       note: t('create_format_comment_note', 'Answer a question with your app'),
       line: t('create_format_comment_line', 'Does it work with...?'),
-      look: 'bg-[#e4dcf2] text-[#37245c]',
+      look: 'bg-[#b7a3de] text-[#2c1a50]',
       shapes: [
         `inset-x-[10%] top-[46%] h-[14%] rounded-[14px] bg-white ${outline}`,
         `inset-x-[24%] top-[66%] bottom-[-6%] rounded-[16px] bg-white ${outline}`,
@@ -339,10 +341,17 @@ export const CreateStart: FC<{
             maxLength={IDEA_LENGTH}
             value={idea}
             onChange={(event) => onIdea(event.target.value)}
-            placeholder={t(
-              'create_idea_placeholder',
-              'Show how my app turns a cooking video into a recipe'
-            )}
+            placeholder={
+              FORMAT_LOOKS[format].comment
+                ? t(
+                    'create_idea_comment_placeholder',
+                    'Paste a question somebody asked you, and your answer in one sentence'
+                  )
+                : t(
+                    'create_idea_placeholder',
+                    'Show how my app turns a cooking video into a recipe'
+                  )
+            }
             className="block w-full resize-none bg-transparent text-[17px] leading-[1.45] outline-none placeholder:text-post0-placeholder"
           />
           <div className="mt-[12px] flex flex-wrap items-center gap-[8px]">

@@ -62,6 +62,16 @@ ${APP_VIDEO_ENDING}`,
 The title, which is the opening line, promises three tips about one problem of the people the app is for, for example "3 ways to" and what they want. The three titles must be three different ways to say it, and all three tips must fit each of them.
 Each tip is one thing the reader can do today, starts with a verb, and is useful even without the app. Never write advice that is only an advert.
 Only the third tip, the last line, may name the app, as one way to do it.`,
+  feature: `${APP_VIDEO}
+The video shows one single thing the app does well. If the idea names more than one, pick the one that is easiest to show on a screen and leave the others out.
+The opening line says what goes in and what comes out, the way a person would show it to a friend. The three opening lines must be three different ways to say it, about the same thing.
+The two lines over the recording are step one and step two. Each starts with a verb and says one thing to do or to see. They are numbered on screen, so never write a number for the step.
+${APP_VIDEO_ENDING}`,
+  comment: `${APP_VIDEO}
+The video answers a question that a viewer asked in a comment. The opening line is that question, shown as the comment.
+If the idea holds a question, the first opening line is that question in the words of the person who asked, only made shorter if it is too long. The other two ask the same thing in other words. If the idea holds no question, write the first questions people would ask about it. Every opening line ends with a question mark.
+The first line over the recording answers the question directly, with yes or no if it is that kind of question and the idea says so. The second one says what the viewer is looking at.
+${APP_VIDEO_ENDING}`,
 };
 
 const HookTestPrompt = z.object({
