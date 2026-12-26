@@ -35,6 +35,9 @@ const BADGE = 110;
 const HALF = 960;
 const COMPARED_TOP = HALF + BADGE;
 
+// The comment of a viewer: a white card, with the face on its upper edge
+const COMMENT = { width: 900, wordsWidth: 760, under: 50 };
+
 const STYLES: Record<CaptionStyle, { fill: string; box?: string }> = {
   box: { fill: '#ffffff', box: '#111111' },
   yellow: { fill: '#ffe14a', box: '#111111' },
@@ -212,7 +215,7 @@ export class AppRecordingRenderer {
   // The words of one scene as svg, centred, in the largest size that fits
   private async words(
     text: string,
-    style: { fill: string; box?: string },
+    style: { fill: string; box?: string; flat?: boolean },
     area: { top: number; height: number; width: number; middle?: boolean },
     sizes: number[]
   ) {
@@ -226,7 +229,7 @@ export class AppRecordingRenderer {
     }
 
     const { lines, widths } = wrapped;
-    const row = size * (style.box ? 1.36 : 1.2);
+    const row = size * (style.box || style.flat ? 1.36 : 1.2);
     const top = area.middle
       ? area.top + (area.height - lines.length * row) / 2
       : area.top;
@@ -249,7 +252,7 @@ export class AppRecordingRenderer {
           y + row / 2 + size * 0.36
         }" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="${size}" fill="${
           style.fill
-        }"${style.box ? '' : ' filter="url(#shadow)"'}${squeeze}>${escape(
+        }"${style.box || style.flat ? '' : ' filter="url(#shadow)"'}${squeeze}>${escape(
           line
         )}</text>`;
       })
@@ -261,6 +264,26 @@ export class AppRecordingRenderer {
     return Buffer.from(
       `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${canvas}"><defs><filter id="shadow" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="7" flood-color="#000" flood-opacity=".75"/></filter></defs>${body}</svg>`
     );
+  }
+
+  private number(value: number, top: number) {
+    return `<circle cx="${WIDTH / 2}" cy="${top + NUMBER / 2}" r="${
+      NUMBER / 2
+    }" fill="${INK}"/><text x="${WIDTH / 2}" y="${
+      top + NUMBER / 2 + 22
+    }" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="62" fill="#fff">${value}</text>`;
+  }
+
+  // everything of the comment but its words, which end at "bottom"
+  private comment(bottom: number) {
+    const top = TEXT_TOP + BADGE / 2;
+    return `<rect x="${(WIDTH - COMMENT.width) / 2}" y="${top}" width="${
+      COMMENT.width
+    }" height="${
+      bottom + COMMENT.under - top
+    }" rx="48" fill="#fff"/><g transform="translate(${WIDTH / 2} ${top})"><circle r="${
+      BADGE / 2
+    }" fill="${INK}"/><circle cy="-13" r="17" fill="#fff"/><path d="M-30 32a30 26 0 0 1 60 0z" fill="#fff"/></g>`;
   }
 
   private badge(top: number, color: string, mark: string) {
@@ -377,11 +400,7 @@ export class AppRecordingRenderer {
         added ? [92, 82, 72, 62, 54, 46] : [132, 116, 100, 86, 74, 62]
       );
       const number = index
-        ? `<circle cx="${WIDTH / 2}" cy="${SLIDE_EDGE + NUMBER / 2}" r="${
-            NUMBER / 2
-          }" fill="${INK}"/><text x="${WIDTH / 2}" y="${
-            SLIDE_EDGE + NUMBER / 2 + 22
-          }" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="62" fill="#fff">${index}</text>`
+        ? this.number(index, SLIDE_EDGE)
         : '';
       // words alone sit in the middle of the slide
       const down = added ? 0 : (SLIDE_HEIGHT - SLIDE_EDGE - bottom) / 2;
@@ -484,7 +503,8 @@ export class AppRecordingRenderer {
       sharp(this.svg(body)).png({ compressionLevel: 1 });
     const captions = {
       top: TEXT_TOP,
-      height: SCREEN.top - TEXT_TOP - 50,
+      // a number needs some of the room
+      height: SCREEN.top - TEXT_TOP - (look.steps ? 70 : 50),
       width: TEXT_WIDTH,
       middle: true,
     };
@@ -492,16 +512,17 @@ export class AppRecordingRenderer {
     // opening: the words, and the app arriving from below
     const opening = await this.words(
       lines[0],
-      style,
+      look.comment ? { fill: INK, flat: true } : style,
       {
-        top: TEXT_TOP + (look.before ? BADGE + 30 : 0),
-        height: 560,
-        width: TEXT_WIDTH,
+        top: TEXT_TOP + (look.before || look.comment ? BADGE + 30 : 0),
+        height: look.comment ? 460 : 560,
+        width: look.comment ? COMMENT.wordsWidth : TEXT_WIDTH,
       },
-      [104, 92, 80, 70, 60, 50]
+      look.comment ? [84, 76, 68, 60, 52, 44] : [104, 92, 80, 70, 60, 50]
     );
     await plate(
       fill(look.before || look.background) +
+        (look.comment ? this.comment(opening.bottom) : '') +
         opening.body +
         (look.before
           ? this.badge(TEXT_TOP, '#d1333d', 'M-19 -19L19 19M19 -19L-19 19')
@@ -520,7 +541,10 @@ export class AppRecordingRenderer {
     // the screen
     const rest = look.before
       ? COMPARED_TOP
-      : Math.max(box.top, Math.round(opening.bottom + 60));
+      : Math.max(
+          box.top,
+          Math.round(opening.bottom + (look.comment ? COMMENT.under : 0) + 60)
+        );
     await phone(
       'arriving.png',
       rest,
@@ -543,7 +567,9 @@ export class AppRecordingRenderer {
           box.width - radius * 2
         }a${radius} ${radius} 0 0 1 -${radius} -${radius}v-${
           box.height - radius * 2
-        }a${radius} ${radius} 0 0 1 ${radius} -${radius}z"/>${outline(box.top)}${body}`
+        }a${radius} ${radius} 0 0 1 ${radius} -${radius}z"/>${outline(box.top)}${
+          look.steps ? this.number(scene + 1, box.top - NUMBER / 2 - 5) : ''
+        }${body}`
       ).toFile(file(`scene${scene}.png`));
     }
 
@@ -567,8 +593,11 @@ export class AppRecordingRenderer {
     // drawn in rgb: the words are rgb and the recording brings its own colours
     const overlay = (position: string) => `overlay=${position}:format=gbrp`;
     // eases out over 0.9 seconds after a short wait
-    const away = HEIGHT - (look.before ? HALF - BADGE / 2 : rest);
-    const slide = `x=0:y='${away}*pow(1-min(max(t-${look.arrives || 0},0)/0.9,1),3)'`;
+    const away = HEIGHT - (look.before ? HALF - BADGE / 2 : box.top - 10);
+    const slide =
+      look.arrives === undefined
+        ? '0:0'
+        : `x=0:y='${away}*pow(1-min(max(t-${look.arrives},0)/0.9,1),3)'`;
     const scene = (index: number, input: number) =>
       [
         `[${input}:v]setpts=PTS/${speed},fps=${FPS}:start_time=0,scale=${box.width}:${box.height},setsar=1,tpad=stop_mode=clone:stop_duration=${seconds}[r${index}]`,

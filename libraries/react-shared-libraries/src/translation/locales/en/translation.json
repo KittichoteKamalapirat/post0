@@ -1320,6 +1320,7 @@
   "create_caption_box": "Box",
   "create_caption_yellow": "Yellow",
   "create_caption_shadow": "Shadow",
+  "create_idea_comment_placeholder": "Paste a question somebody asked you, and your answer in one sentence",
   "create_voice_missing": "Record your voice first",
   "create_voice_failed": "Could not use this sound. Try again.",
   "create_voice_no_microphone": "Allow your browser to use the microphone, then try again.",

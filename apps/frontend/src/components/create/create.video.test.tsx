@@ -213,7 +213,7 @@ it('asks for an idea and a recording before it writes a script', async () => {
     target: { value: 'Turn a reel into a recipe' },
   });
   expect(button('Write my script, free').disabled).toBe(true);
-  expect(screen.getAllByText('Coming soon')).toHaveLength(3);
+  expect(screen.getAllByText('Coming soon')).toHaveLength(1);
 });
 
 it('writes, edits and makes a video, and pays only for the video', async () => {
@@ -259,7 +259,7 @@ it('writes, makes and opens again the format that was picked', async () => {
     'false'
   );
   expect(button(/Before and after/).getAttribute('aria-pressed')).toBe('true');
-  expect(button(/One feature/).disabled).toBe(true);
+  expect(button(/AI opening/).disabled).toBe(true);
   cleanup();
 
   await askForScript(/Before and after/);
@@ -288,6 +288,32 @@ it('writes, makes and opens again the format that was picked', async () => {
   expect(
     screen.getByRole('heading', { name: 'Before and after' })
   ).toBeTruthy();
+});
+
+it('shows a question as the comment of a viewer, whatever the caption style', async () => {
+  await askForScript(/Reply to a comment/);
+  await screen.findByRole('heading', { name: 'Reply to a comment' });
+  const words = () =>
+    screen
+      .getByRole('img', { name: /Preview of scene/ })
+      .querySelector('span')!;
+  const comment = words().className;
+  fireEvent.click(button('Yellow'));
+  expect(words().className).toBe(comment);
+  fireEvent.focus(box(/start of your recording/));
+  expect(words().className).not.toBe(comment);
+});
+
+it('numbers the steps of one feature', async () => {
+  await askForScript(/One feature/);
+  await screen.findByRole('heading', { name: 'One feature' });
+  const step = () =>
+    screen.getByRole('img', { name: /Preview of scene/ }).textContent;
+  expect(step()).toBe('Saved 200 recipes');
+  fireEvent.focus(box(/start of your recording/));
+  expect(step()).toBe('Paste a link1');
+  fireEvent.focus(box(/end of your recording/));
+  expect(step()).toBe('Get a recipe2');
 });
 
 it('makes slides with a picture and hands all of them to the composer', async () => {

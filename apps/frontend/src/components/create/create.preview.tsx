@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 import clsx from 'clsx';
-import { Check, Pause, Play, X } from 'lucide-react';
+import { Check, Pause, Play, UserRound, X } from 'lucide-react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   ENDING_SECONDS,
@@ -32,17 +32,22 @@ const TEXT_WIDTH = 860;
 const SCREEN = { top: 540, width: 900, height: 1300 };
 // an opening that compares
 const BADGE = 110;
+// a numbered step
+const NUMBER = 104;
 const HALF = 960;
 const SIZES = {
   opening: { height: 560, sizes: [104, 92, 80, 70, 60, 50] },
   scene: { height: 300, sizes: [84, 76, 68, 60, 52, 44] },
+  // stays clear of its number
+  step: { height: 280, sizes: [84, 76, 68, 60, 52, 44] },
+  comment: { height: 460, width: 760, sizes: [84, 76, 68, 60, 52, 44] },
   ending: { height: 700, sizes: [112, 100, 88, 76, 64, 52] },
   // create.slides.tsx
   title: { height: 1040, sizes: [132, 116, 100, 86, 74, 62] },
   numbered: { height: 910, sizes: [132, 116, 100, 86, 74, 62] },
   titlePicture: { height: 460, sizes: [92, 82, 72, 62, 54, 46] },
   numberedPicture: { height: 330, sizes: [92, 82, 72, 62, 54, 46] },
-};
+} satisfies Record<string, { height: number; width?: number; sizes: number[] }>;
 
 const useIsoLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -54,6 +59,7 @@ export const Words: FC<{
   kind: keyof typeof SIZES;
 }> = ({ text, look, kind }) => {
   const { height, sizes } = SIZES[kind];
+  const width = kind === 'comment' ? SIZES.comment.width : TEXT_WIDTH;
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(sizes[0]);
 
@@ -78,7 +84,7 @@ export const Words: FC<{
       ref={box}
       className="text-center font-[800] leading-[1.36] [overflow-wrap:anywhere]"
       style={{
-        width: `calc(${px(TEXT_WIDTH)} + 0.72em)`,
+        width: `calc(${px(width)} + 0.72em)`,
         fontSize: px(size),
       }}
     >
@@ -108,6 +114,15 @@ const Badge: FC<{ good?: boolean }> = ({ good }) => {
     </div>
   );
 };
+
+export const StepNumber: FC<{ number: number }> = ({ number }) => (
+  <div
+    className="shrink-0 rounded-full bg-[#242b2e] text-white font-[800] flex items-center justify-center"
+    style={{ width: px(NUMBER), height: px(NUMBER), fontSize: px(62) }}
+  >
+    {number}
+  </div>
+);
 
 export const CreatePreview: FC<{
   draft: Draft;
@@ -145,7 +160,11 @@ export const CreatePreview: FC<{
   }, [recording.length]);
 
   // a paused scene shows what it looks like once everything has arrived
-  const time = playing ? elapsed : scene === 0 ? OPENING_SECONDS : starts[scene];
+  const time = playing
+    ? elapsed
+    : scene === 0
+    ? OPENING_SECONDS
+    : starts[scene];
 
   const seek = useCallback(
     (index: number, play: boolean) => {
@@ -228,15 +247,17 @@ export const CreatePreview: FC<{
       SCREEN.top + Math.max(0, SCREEN.height - recording.height * scale) * 0.35,
   };
   const look = FORMAT_LOOKS[draft.format];
+  const commenting = scene === 0 && !!look.comment;
   const comparing = scene === 0 && !!look.before;
   const kind = scene === 0 ? 'opening' : scene === 3 ? 'ending' : 'scene';
+  const captions = look.steps ? 'step' : 'scene';
   const words = CAPTION_LOOK[draft.captionStyle].text;
   const away =
-    scene === 0
-      ? Math.pow(1 - Math.min(Math.max(time - (look.arrives || 0), 0) / 0.9, 1), 3)
+    scene === 0 && look.arrives !== undefined
+      ? Math.pow(1 - Math.min(Math.max(time - look.arrives, 0) / 0.9, 1), 3)
       : 0;
   // how far below its place the app starts
-  const arriving = HEIGHT - (comparing ? HALF - BADGE / 2 : phone.top);
+  const arriving = HEIGHT - (comparing ? HALF - BADGE / 2 : phone.top - 10);
   const toggle = () => {
     if (!playing) {
       onScene(0);
@@ -255,10 +276,14 @@ export const CreatePreview: FC<{
       <div
         role="img"
         data-frame
-        aria-label={t('create_preview_label', 'Preview of scene {{scene}}: {{text}}', {
-          scene: scene + 1,
-          text: draft.lines[scene],
-        })}
+        aria-label={t(
+          'create_preview_label',
+          'Preview of scene {{scene}}: {{text}}',
+          {
+            scene: scene + 1,
+            text: draft.lines[scene],
+          }
+        )}
         className="relative w-full aspect-[9/16] overflow-hidden rounded-[20px] [container-type:inline-size]"
         style={{ background: comparing ? look.before : look.background }}
       >
@@ -306,29 +331,74 @@ export const CreatePreview: FC<{
             )}
             style={{
               minHeight: px(
-                comparing
-                  ? HALF - TEXT_TOP - 30
-                  : phone.top - TEXT_TOP
+                comparing ? HALF - TEXT_TOP - 30 : phone.top - TEXT_TOP
               ),
               paddingBottom: px(
-                comparing ? 0 : kind === 'opening' ? 60 : phone.top - 490
+                comparing
+                  ? 0
+                  : kind === 'opening'
+                  ? 60
+                  : phone.top - TEXT_TOP - SIZES[captions].height
               ),
             }}
           >
-            {kind !== 'ending' && (
-              <Words
-                key={kind}
-                text={draft.lines[scene]}
-                look={words}
-                kind={kind}
-              />
+            {commenting ? (
+              <div className="flex flex-col items-center">
+                <div
+                  className="relative rounded-full bg-[#242b2e] text-white flex items-end justify-center overflow-hidden"
+                  style={{ width: px(BADGE), height: px(BADGE) }}
+                >
+                  <UserRound
+                    className="w-[74%] h-[74%] mb-[10%]"
+                    fill="currentColor"
+                    aria-hidden
+                  />
+                </div>
+                <div
+                  className="flex justify-center bg-white"
+                  style={{
+                    width: px(900),
+                    marginTop: px(-BADGE / 2),
+                    paddingTop: px(BADGE / 2 + 30),
+                    paddingBottom: px(50),
+                    borderRadius: px(48),
+                  }}
+                >
+                  <Words
+                    text={draft.lines[0]}
+                    look="text-[#242b2e]"
+                    kind="comment"
+                  />
+                </div>
+              </div>
+            ) : (
+              kind !== 'ending' && (
+                <Words
+                  key={kind}
+                  text={draft.lines[scene]}
+                  look={words}
+                  kind={kind === 'scene' ? captions : kind}
+                />
+              )
             )}
           </div>
+          {look.steps && kind === 'scene' && (
+            <div
+              className="z-[1]"
+              style={{
+                marginTop: px(-NUMBER / 2 - 5),
+                marginBottom: px(-NUMBER / 2 + 5),
+              }}
+            >
+              <StepNumber number={scene} />
+            </div>
+          )}
           <div
             className="shrink-0 box-content overflow-hidden border-[#242b2e] bg-post0-fill-strong"
             style={{
               width: px(phone.width),
               height: px(phone.height),
+              marginTop: px(-10),
               borderWidth: px(10),
               borderRadius: px(recording.height > recording.width ? 49 : 29),
               transform: `translateY(${px(arriving * away)})`,
