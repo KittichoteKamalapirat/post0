@@ -3,7 +3,8 @@ import { FoundConversation } from '@post0/nestjs-libraries/listening/listening.s
 import { WebSearch } from '@post0/nestjs-libraries/listening/sources/web-search.source';
 
 const UNITED_STATES = 2840;
-const TIMEOUT_MS = 15000;
+// Following Google's redirect links to the real pages takes up to a minute
+const TIMEOUT_MS = 120000;
 // Google's own "past week" filter
 const PAST_WEEK = '&tbs=qdr:w';
 
@@ -30,6 +31,8 @@ export class DataforseoWebSearch implements WebSearch {
         language_code: 'en',
         depth: limit,
         search_param: PAST_WEEK,
+        // without it a result can be a google.com/goto link, not the page
+        resolve_goto_urls: true,
       },
       { timeout: TIMEOUT_MS }
     );

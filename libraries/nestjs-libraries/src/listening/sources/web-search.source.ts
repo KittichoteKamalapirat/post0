@@ -92,6 +92,14 @@ export class WebSearchSource implements ListeningSource {
         : [];
     });
 
+    if (results.length && !conversations.length) {
+      console.error(
+        `A web search found ${results.length} pages, none on ${SITES.join(
+          ' or '
+        )}, the first one: ${results[0].url}`
+      );
+    }
+
     return uniqBy(conversations, 'url');
   }
 }
