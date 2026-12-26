@@ -44,6 +44,9 @@ const breakdown = {
   ],
 };
 
+let channels: { id: string; name: string; picture: null; identifier: string }[];
+let report: unknown;
+
 let left: number;
 let formatsLeft: number;
 let refuse: { status: number; body: unknown } | null;
@@ -54,6 +57,18 @@ const reply = (body: unknown, status = 200) =>
 // A stand-in for the API with the same answers and the same daily count
 beforeEach(() => {
   left = 10;
+  channels = [
+    { id: 'tiktok', name: 'Andy', picture: null, identifier: 'tiktok' },
+    { id: 'insta', name: 'Andy IG', picture: null, identifier: 'instagram' },
+  ];
+  report = {
+    views: 10000,
+    grade: 'C',
+    subjects: [
+      { key: 'likes', per100: 5.2, grade: 'A' },
+      { key: 'shares', per100: 0.1, grade: 'D' },
+    ],
+  };
   formatsLeft = 5;
   refuse = null;
   api.toast.mockReset();
@@ -63,10 +78,14 @@ beforeEach(() => {
       return reply({
         hookTest: { left, limit: 10 },
         format: { left: formatsLeft, limit: 5 },
+        grade: { channels, platforms: ['TikTok', 'Instagram'] },
       });
     }
     if (refuse) {
       return reply(refuse.body, refuse.status);
+    }
+    if (path === '/creator-tools/grade') {
+      return reply(report);
     }
     if (path === '/creator-tools/format') {
       formatsLeft -= 1;
@@ -252,4 +271,58 @@ it('keeps both texts when a breakdown is refused', async () => {
   );
   expect(words.value).toBe('I wasted two hours a week until I did this.');
   expect(idea.value).toBe('A meal planner app');
+});
+
+const openGrade = async () => {
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Grade my account' }));
+};
+
+it('grades the picked channel and says what to try where it is weak', async () => {
+  await openGrade();
+  fireEvent.click(screen.getByRole('button', { name: 'Andy IG (instagram)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Grade my channel' }));
+
+  expect(
+    await screen.findByText('From 10,000 views of your recent posts')
+  ).toBeTruthy();
+  expect(JSON.parse(String(api.request.mock.calls.at(-1)![1].body))).toEqual({
+    integration: 'insta',
+  });
+  expect(screen.getByRole('heading', { name: 'Andy IG' })).toBeTruthy();
+  expect(
+    screen.getAllByRole('listitem').map((item) => item.textContent)
+  ).toEqual([
+    'APeople like it: Grade ALikes for every 100 views: 5.2',
+    'DPeople send it on: Grade DShares for every 100 views: 0.1' +
+      'Try this: make a video for one kind of person, so viewers send it to that person.',
+  ]);
+  expect(screen.getAllByText(/No AI is used/).length).toBeGreaterThan(0);
+});
+
+it('says so when a channel has too few views to grade', async () => {
+  report = { views: 40, grade: null, subjects: [] };
+  await openGrade();
+  fireEvent.click(screen.getByRole('button', { name: 'Grade my channel' }));
+
+  expect(
+    await screen.findByText(
+      'Not enough views to grade yet. Post0 needs 100 views on your recent posts, and it found 40.'
+    )
+  ).toBeTruthy();
+});
+
+it('asks for a channel when none can be graded', async () => {
+  channels = [];
+  await openGrade();
+
+  expect(
+    screen.getByText(
+      'Connect a channel first. Grades work for these for now: TikTok, Instagram.'
+    )
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'Connect a channel' }).getAttribute('href')
+  ).toBe('/channels');
+  expect(screen.queryByRole('button', { name: 'Grade my channel' })).toBeNull();
 });
