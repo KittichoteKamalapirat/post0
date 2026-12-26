@@ -62,6 +62,7 @@ import { OauthProvider } from '@post0/backend/services/auth/providers/oauth.prov
 import { NativeAuthVerifierService } from '@post0/backend/services/auth/native-auth-verifier.service';
 import { Post0BatchesController } from '@post0/backend/api/routes/post0-batches.controller';
 import { StripeController } from '@post0/backend/api/routes/stripe.controller';
+import { SeoController } from '@post0/backend/api/routes/seo.controller';
 
 const authenticatedController = [
   UsersController,
@@ -86,6 +87,7 @@ const authenticatedController = [
   OAuthAuthorizedController,
   AnnouncementsController,
   AdminController,
+  SeoController,
 ];
 
 // What a guest workspace may call, every other authenticated controller is
