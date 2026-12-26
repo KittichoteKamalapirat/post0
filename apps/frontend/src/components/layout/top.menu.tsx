@@ -11,6 +11,8 @@ interface MenuItemInterface {
   path: string;
   role?: string[];
   hide?: boolean;
+  // the phone tab bar is full: there the item sits in the account sheet
+  inAccountSheet?: boolean;
   requireBilling?: boolean;
   onClick?: () => void;
 }
@@ -26,6 +28,8 @@ export const useCalendarLabel = () => {
 export const useMenuItem = () => {
   const t = useT();
   const calendarLabel = useCalendarLabel();
+  const { seoEnabled } = useVariables();
+  const isGuest = !!useUser()?.post0Guest;
 
   const firstMenu = [
     {
@@ -69,6 +73,35 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/analytics',
+    },
+    {
+      name: t('seo_menu', 'AI search'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M9 15.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM13.75 13.75 17.5 17.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M9 5.75c.3 1.9 1.35 2.95 3.25 3.25-1.9.3-2.95 1.35-3.25 3.25C8.7 10.35 7.65 9.3 5.75 9 7.65 8.7 8.7 7.65 9 5.75Z"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/seo',
+      hide: !seoEnabled || isGuest,
+      inAccountSheet: true,
     },
     {
       name: t('media', 'Media'),

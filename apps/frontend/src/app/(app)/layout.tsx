@@ -80,6 +80,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           googleAdsTrialTracking={process.env.NEXT_PUBLIC_TRACKING_TRIAL}
           language={language}
           recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY || ''}
+          seoEnabled={process.env.POST0_SEO_ENABLED === 'true'}
           post0RevenueCatKey={
             process.env.POST0_ENABLED === 'true'
               ? process.env.POST0_REVENUECAT_WEB_API_KEY || ''
