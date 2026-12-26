@@ -865,3 +865,38 @@ it.each(['Cancel', 'Close'])(
     await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
   }
 );
+
+it.each([
+  ['before the second one is sent', true],
+  ['while the second one is on its way', false],
+])(
+  'keeps Undo for a dismiss saved %s when the second fails',
+  async (_name, savedFirst) => {
+    matches = [match(1), match(2), match(3)];
+    holdBack.add('PUT /listeners/matches/m1');
+    holdBack.add('PUT /listeners/matches/m2');
+    refuse['PUT /listeners/matches/m2'] = { status: 500, message: 'boom' };
+    open();
+    await screen.findByText('Idea 2');
+
+    onIdea('Idea 1', 'Dismiss');
+    if (savedFirst) {
+      await answerChange('m1');
+    }
+    onIdea('Idea 2', 'Dismiss');
+    if (!savedFirst) {
+      await answerChange('m1');
+    }
+    await answerChange('m2');
+    expect(await screen.findByText('Idea 2')).toBeTruthy();
+
+    press('Undo');
+
+    expect(await screen.findByText('Idea 1')).toBeTruthy();
+    expect(sent('PUT').at(-1)).toEqual({
+      path: '/listeners/matches/m1',
+      method: 'PUT',
+      body: { dismissed: false },
+    });
+  }
+);

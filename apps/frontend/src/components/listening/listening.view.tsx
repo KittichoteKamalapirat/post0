@@ -295,16 +295,23 @@ export const ListeningView: FC = () => {
   };
 
   const dismiss = async ({ id }: ListenerMatch) => {
+    // an Undo already on offer stays until this dismiss has saved
     setView((current) => ({
       ...current,
-      dismissed: { id, undoable: false },
+      dismissed: current.dismissed?.undoable
+        ? current.dismissed
+        : { id, undoable: false },
     }));
     // Undo is offered once the server has the dismiss, so it cannot be
     // overtaken by it
     const ok = await matches.update(id, { dismissed: true });
     setView((current) => ({
       ...current,
-      dismissed: ok ? { id, undoable: true } : null,
+      dismissed: ok
+        ? { id, undoable: true }
+        : current.dismissed?.id === id
+        ? null
+        : current.dismissed,
     }));
     if (!ok) {
       changeFailed();
