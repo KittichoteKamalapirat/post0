@@ -194,13 +194,15 @@ export class MediaService {
     org: string,
     fileName: string,
     filePath: string,
-    originalName?: string
+    originalName?: string,
+    type?: string
   ) {
     return this._mediaRepository.saveFile(
       org,
       fileName,
       filePath,
-      originalName
+      originalName,
+      type
     );
   }
 

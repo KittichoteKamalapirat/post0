@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, ReactNode, useState } from 'react';
+import { FC, ReactNode, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Type, X } from 'lucide-react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -14,6 +14,10 @@ import {
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
 import { CreateSlides } from '@post0/frontend/components/create/create.slides';
+import {
+  CreateVoice,
+  VoiceState,
+} from '@post0/frontend/components/create/create.voice';
 import { CreatePreview } from '@post0/frontend/components/create/create.preview';
 import {
   creditsText,
@@ -24,6 +28,7 @@ import {
 import {
   CAPTION_LOOK,
   Draft,
+  Recording,
   sameVideo,
   VideoProject,
   VideoProjects,
@@ -71,6 +76,7 @@ export const CreateEditor: FC<{
   pictureUpload: { uploading: boolean; progress: number; index: number };
   // no files takes the picture away
   onPicture: (index: number, files: File[] | null) => void;
+  onVoice: (voice: Recording | null) => void;
   onBack: () => void;
   onMake: () => void;
   onSchedule: (project: VideoProject) => void;
@@ -84,6 +90,7 @@ export const CreateEditor: FC<{
   onFiles,
   pictureUpload,
   onPicture,
+  onVoice,
   onBack,
   onMake,
   onSchedule,
@@ -91,10 +98,20 @@ export const CreateEditor: FC<{
   const t = useT();
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [voiceState, setVoiceState] = useState<VoiceState>('idle');
+  const preview = useRef<HTMLDivElement>(null);
+  // on a phone the lines to read are far above the button that records
+  useEffect(() => {
+    if (voiceState === 'recording') {
+      preview.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [voiceState]);
   const format = useFormats().find(({ id }) => id === draft.format);
   const slides = !!FORMAT_LOOKS[draft.format].slides;
   const stage = stageOf(draft, project, starting);
   const busy = stage === 'making';
+  // a change stops the preview, and with it the voice being recorded
+  const locked = busy || !['idle', 'missing'].includes(voiceState);
   const emptyLine = draft.lines.some((line) => !line.trim());
   const short = data.credits.left < data.cost;
 
@@ -126,6 +143,8 @@ export const CreateEditor: FC<{
   const problem =
     !slides && !draft.recording
       ? t('create_recording_gone', 'Add a recording of your app first')
+      : voiceState === 'missing'
+      ? t('create_voice_missing', 'Record your voice first')
       : emptyLine
       ? t('create_empty_line', 'Every scene needs a line')
       : short
@@ -180,7 +199,10 @@ export const CreateEditor: FC<{
             type="button"
             onClick={onMake}
             disabled={
-              busy || !!problem || upload.uploading || pictureUpload.uploading
+              locked ||
+              !!problem ||
+              upload.uploading ||
+              pictureUpload.uploading
             }
             className={`${pillPrimaryClassName} inline-flex h-[44px] px-[20px] text-[14px] mobile:w-full`}
           >
@@ -220,7 +242,7 @@ export const CreateEditor: FC<{
                   <button
                     key={opening}
                     type="button"
-                    disabled={busy}
+                    disabled={locked}
                     aria-pressed={draft.lines[0] === opening}
                     onClick={() => {
                       setLine(0, opening);
@@ -261,7 +283,7 @@ export const CreateEditor: FC<{
                       <textarea
                         rows={2}
                         maxLength={VIDEO_LINE_LENGTH}
-                        disabled={busy}
+                        disabled={locked}
                         value={draft.lines[index]}
                         onFocus={() => {
                           setPlaying(false);
@@ -284,7 +306,7 @@ export const CreateEditor: FC<{
                             { number: index + 1 }
                           )}
                           addLabel={t('create_add_picture', 'Add picture')}
-                          disabled={busy || pictureUpload.uploading}
+                          disabled={locked || pictureUpload.uploading}
                           uploading={
                             pictureUpload.uploading &&
                             pictureUpload.index === index
@@ -298,7 +320,7 @@ export const CreateEditor: FC<{
                         {draft.pictures?.[index] && (
                           <button
                             type="button"
-                            disabled={busy}
+                            disabled={locked}
                             onClick={() => onPicture(index, null)}
                             aria-label={t(
                               'create_remove_picture',
@@ -318,7 +340,10 @@ export const CreateEditor: FC<{
             </div>
           </Block>
         </div>
-        <div className="flex-[0_1_310px] min-w-[240px] mobile:flex-none mobile:order-first mobile:w-[230px] mobile:self-center">
+        <div
+          ref={preview}
+          className="scroll-mt-[80px] flex-[0_1_310px] min-w-[240px] mobile:flex-none mobile:order-first mobile:w-[230px] mobile:self-center"
+        >
           {slides ? (
             <CreateSlides
               draft={draft}
@@ -343,6 +368,7 @@ export const CreateEditor: FC<{
               onScene={setScene}
               playing={playing}
               onPlaying={setPlaying}
+              quiet={voiceState === 'recording'}
             />
           )}
         </div>
@@ -354,7 +380,7 @@ export const CreateEditor: FC<{
                   <button
                     key={style}
                     type="button"
-                    disabled={busy}
+                    disabled={locked}
                     aria-pressed={draft.captionStyle === style}
                     onClick={() => onDraft({ ...draft, captionStyle: style })}
                     className={clsx(
@@ -379,39 +405,23 @@ export const CreateEditor: FC<{
           {!slides && (
             <>
               <Block title={t('create_voice', 'Voice')}>
-                {[
-                  t('create_voice_none', 'No voice, captions only'),
-                  t('create_voice_own', 'My own recording'),
-                  t('create_voice_ai', 'AI voice'),
-                ].map((voice, index) => (
-                  <label
-                    key={voice}
-                    className={clsx(
-                      'flex items-center gap-[10px] min-h-[44px] border-t border-post0-hair text-[14px]',
-                      index > 0 && 'text-post0-muted'
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="create-voice"
-                      checked={index === 0}
-                      disabled={index > 0}
-                      readOnly
-                      className="w-[18px] h-[18px] accent-[var(--post0-ink)]"
-                    />
-                    {voice}
-                    {index > 0 && (
-                      <span className="ms-auto text-[12px]">
-                        {t('create_coming_soon', 'Coming soon')}
-                      </span>
-                    )}
-                  </label>
-                ))}
+                <CreateVoice
+                  voice={draft.voice || null}
+                  onVoice={onVoice}
+                  disabled={busy || upload.uploading}
+                  playing={playing}
+                  onPlaying={(play) => {
+                    setScene(0);
+                    setPlaying(play);
+                  }}
+                  state={voiceState}
+                  onState={setVoiceState}
+                />
               </Block>
               <Block title={t('create_recording', 'App recording')}>
                 <RecordingButton
                   recording={draft.recording}
-                  disabled={busy}
+                  disabled={locked}
                   onFiles={onFiles}
                   {...upload}
                 />

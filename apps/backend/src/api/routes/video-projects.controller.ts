@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
@@ -7,6 +16,9 @@ import {
   MakeVideoDto,
   WriteScriptDto,
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
+
+// a wav as long as the longest video is 1.5 MB
+const MAX_VOICE = { limits: { fileSize: 3 * 1024 * 1024, files: 1 } };
 
 @ApiTags('Video projects')
 @Controller('/video-projects')
@@ -24,6 +36,15 @@ export class VideoProjectsController {
     @Body() body: WriteScriptDto
   ) {
     return this._videoProjectService.writeScript(org.id, body);
+  }
+
+  @Post('/voice')
+  @UseInterceptors(FileInterceptor('file', MAX_VOICE))
+  saveVoice(
+    @GetOrgFromRequest() org: Organization,
+    @UploadedFile() file?: Express.Multer.File
+  ) {
+    return this._videoProjectService.saveVoice(org.id, file?.buffer);
   }
 
   @Post('/')

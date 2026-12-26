@@ -45,6 +45,9 @@ const MIN_SCENE_SECONDS = 2.5;
 // a longer recording shows its start and its end at this speed
 const MAX_SPEED = 2;
 
+export const LONGEST_VIDEO =
+  OPENING_SECONDS + SCENE_SECONDS * 2 + ENDING_SECONDS;
+
 // How each half of the recording is played. A short one keeps its own speed
 // and holds its last frame if the line still needs time to be read
 export const recordingHalves = (length: number) => {
@@ -107,6 +110,12 @@ export class MakeVideoDto extends WriteScriptDto {
   @IsString()
   @MaxLength(100)
   recordingId?: string;
+
+  // the sound of the person reading the lines
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  voiceId?: string;
 
   // the picture of each slide, empty for a slide with only words
   @IsOptional()

@@ -426,13 +426,40 @@ export class AppRecordingRenderer {
     return files;
   }
 
+  // The voice at the loudness of other videos, as long as the video
+  private async voice(file: string, seconds: number, output: string) {
+    try {
+      await this.ffmpeg([
+        ...['-protocol_whitelist', 'file', '-f', 'wav', '-i', file, '-af'],
+        [
+          'loudnorm=I=-16:TP=-1.5:LRA=11',
+          'aresample=48000',
+          'aformat=channel_layouts=stereo',
+          'apad',
+          `atrim=duration=${seconds}`,
+          `afade=t=out:st=${seconds - 0.2}:d=0.2`,
+        ].join(','),
+        ...[...THREADS, '-t', String(seconds), '-f', 'wav', output],
+      ]);
+    } catch (err) {
+      console.error('Could not read a voice recording:', err);
+      throw refusedFile(err)
+        ? new UnreadableRecording(
+            'We could not read your voice recording. Record it again.'
+          )
+        : err;
+    }
+    return output;
+  }
+
   async render({
     directory,
     recording,
+    voice,
     lines,
     format,
     captionStyle,
-  }: RenderJob & { recording: string }) {
+  }: RenderJob & { recording: string; voice?: string }) {
     const file = (name: string) => join(directory, name);
     const style = STYLES[captionStyle];
     const look = FORMAT_LOOKS[format];
@@ -568,8 +595,12 @@ export class AppRecordingRenderer {
         ...image('scene1.png', seconds),
         ...image('ending.png', ENDING_SECONDS),
         // some platforms refuse a video without a sound track
-        ...['-f', 'lavfi', '-t', String(total)],
-        ...['-i', 'anullsrc=channel_layout=stereo:sample_rate=48000'],
+        ...(voice
+          ? ['-i', await this.voice(voice, total, file('voice.wav'))]
+          : [
+              ...['-f', 'lavfi', '-t', String(total)],
+              ...['-i', 'anullsrc=channel_layout=stereo:sample_rate=48000'],
+            ]),
         '-filter_complex',
         [
           `[0:v][1:v]${overlay(
