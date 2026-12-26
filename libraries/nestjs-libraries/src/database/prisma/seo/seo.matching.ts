@@ -11,6 +11,8 @@ export type BrandMatch = Brand & {
 export type OtherBrand = { name: string; firstMention: number };
 
 const MAX_OTHER_BRANDS = 15;
+// each name is searched for in the answer while the server waits
+export const MAX_MODEL_NAMES = 50;
 const MAX_OTHER_NAME = 80;
 
 // A link whose label is a number or its own host is a source marker, not text
@@ -158,6 +160,7 @@ export const otherBrands = (
       (mine) => begins(mine, words(name)) || begins(words(name), mine)
     );
   const listed = names
+    .slice(0, MAX_MODEL_NAMES)
     .map((name) => (typeof name === 'string' ? name.trim() : ''))
     .filter(
       (name) =>
