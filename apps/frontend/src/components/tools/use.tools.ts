@@ -9,6 +9,7 @@ import {
 } from '@post0/frontend/components/create/use.video.projects';
 import type {
   CreatorTools,
+  FormatBreakdown,
   HookResult,
 } from '@post0/frontend/components/tools/tools.types';
 
@@ -25,6 +26,20 @@ export const useHookTest = () => {
         fetch('/creator-tools/hook-test', {
           method: 'POST',
           body: JSON.stringify({ line }),
+        })
+      ),
+    []
+  );
+};
+
+export const useFormatBreakdown = () => {
+  const fetch = useFetch();
+  return useCallback(
+    (words: string, idea: string) =>
+      send<FormatBreakdown>(
+        fetch('/creator-tools/format', {
+          method: 'POST',
+          body: JSON.stringify({ words, idea }),
         })
       ),
     []
