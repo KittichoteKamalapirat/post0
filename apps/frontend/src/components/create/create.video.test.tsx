@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -14,6 +16,13 @@ const api = vi.hoisted(() => ({
   request: vi.fn(),
   toast: vi.fn(),
   openModal: vi.fn(),
+  search: '',
+  // uploads that wait, while a test holds them back
+  held: null as null | (() => void)[],
+}));
+
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(api.search),
 }));
 
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
@@ -21,7 +30,9 @@ vi.mock('@post0/helpers/utils/custom.fetch', () => ({
 }));
 vi.mock('@post0/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string, values?: Record<string, any>) =>
-    fallback.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(values?.[name])),
+    fallback.replace(/\{\{(\w+)\}\}/g, (_match, name) =>
+      String(values?.[name])
+    ),
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: api.toast }),
@@ -35,14 +46,21 @@ vi.mock('@post0/frontend/components/new-launch/add.edit.modal', () => ({
 // a picked file is in the library at once
 vi.mock('@post0/frontend/components/new-launch/composer.steps', () => ({
   uploadingLabel: (label: string) => label,
-  useMediaUpload: (onUploaded: (media: any[]) => void) => ({
-    uploading: false,
-    progress: 0,
-    add: ([file]: File[]) =>
-      onUploaded([
-        { id: `id-${file.name}`, path: '/x.mp4', originalName: file.name },
-      ]),
-  }),
+  useMediaUpload: (onUploaded: (media: any[]) => void) => {
+    const latest = useRef(onUploaded);
+    latest.current = onUploaded;
+    return {
+      uploading: false,
+      progress: 0,
+      add: ([file]: File[]) => {
+        const arrive = () =>
+          latest.current([
+            { id: `id-${file.name}`, path: '/x.mp4', originalName: file.name },
+          ]);
+        return api.held ? api.held.push(arrive) : arrive();
+      },
+    };
+  },
 }));
 
 const script = {
@@ -68,9 +86,11 @@ const reply = (body: unknown, status = 200) => {
 // A stand-in for the API with the same answers and the same charge
 beforeEach(() => {
   projects = [];
+  api.held = null;
   left = 300;
   made = [];
   refuse = null;
+  api.search = '';
   api.toast.mockReset();
   api.openModal.mockReset();
   api.request.mockReset();
@@ -101,8 +121,14 @@ beforeEach(() => {
           mediaId: null,
           path: null,
           thumbnail: null,
+          slides: [],
           createdAt: '2026-12-26T06:00:00.000Z',
-          recording: { id: recordingId, path: '/x.mp4', name: 'app.mov' },
+          recording: recordingId
+            ? { id: recordingId, path: '/x.mp4', name: 'app.mov' }
+            : null,
+          pictures: (body.pictures || []).map((id: string) =>
+            id ? { id, path: '/x.png', name: 'shot.png' } : null
+          ),
         },
         ...projects,
       ];
@@ -175,7 +201,7 @@ it('asks for an idea and a recording before it writes a script', async () => {
     target: { value: 'Turn a reel into a recipe' },
   });
   expect(button('Write my script, free').disabled).toBe(true);
-  expect(screen.getAllByText('Coming soon')).toHaveLength(4);
+  expect(screen.getAllByText('Coming soon')).toHaveLength(3);
 });
 
 it('writes, edits and makes a video, and pays only for the video', async () => {
@@ -197,7 +223,12 @@ it('writes, edits and makes a video, and pays only for the video', async () => {
       format: 'hook',
       idea: 'Turn a reel into a recipe',
       openings: script.openings,
-      lines: ['Your reels are dinner', 'Paste any link ', 'Get a recipe', 'Try it'],
+      lines: [
+        'Your reels are dinner',
+        'Paste any link ',
+        'Get a recipe',
+        'Try it',
+      ],
       caption: 'Paste a link and cook.',
       captionStyle: 'yellow',
       recordingId: 'id-app.mov',
@@ -209,12 +240,14 @@ it('writes, edits and makes a video, and pays only for the video', async () => {
 
 it('writes, makes and opens again the format that was picked', async () => {
   show();
-  fireEvent.click(await screen.findByRole('button', { name: /Before and after/ }));
-  expect(
-    button(/Hook and app recording/).getAttribute('aria-pressed')
-  ).toBe('false');
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Before and after/ })
+  );
+  expect(button(/Hook and app recording/).getAttribute('aria-pressed')).toBe(
+    'false'
+  );
   expect(button(/Before and after/).getAttribute('aria-pressed')).toBe('true');
-  expect(button(/Three tips/).disabled).toBe(true);
+  expect(button(/One feature/).disabled).toBe(true);
   cleanup();
 
   await askForScript(/Before and after/);
@@ -240,7 +273,104 @@ it('writes, makes and opens again the format that was picked', async () => {
   cleanup();
   show();
   fireEvent.click(await screen.findByRole('button', { name: /Ready/ }));
-  expect(screen.getByRole('heading', { name: 'Before and after' })).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { name: 'Before and after' })
+  ).toBeTruthy();
+});
+
+it('makes slides with a picture and hands all of them to the composer', async () => {
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Three tips/ }));
+  fireEvent.change(box('Your idea, in one sentence'), {
+    target: { value: 'Plan dinner' },
+  });
+  expect(screen.queryByLabelText('App recording file')).toBeNull();
+  fireEvent.click(button('Write my script, free'));
+  await screen.findByRole('heading', { name: 'Three tips' });
+  expect(screen.queryByText('Voice')).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('Picture for slide 2'), {
+    target: { files: [new File(['x'], 'shot.png')] },
+  });
+  expect(screen.getByRole('img', { name: /Slide 2/ })).toBeTruthy();
+  fireEvent.click(button('Remove the picture of slide 2'));
+  expect(screen.queryByText('shot.png')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Picture for slide 3'), {
+    target: { files: [new File(['x'], 'shot.png')] },
+  });
+
+  fireEvent.click(button('Make slides, 10 credits'));
+  await screen.findByText(/290 of 300/);
+  expect(made[0]).toMatchObject({
+    format: 'tips',
+    pictures: ['', '', 'id-shot.png', ''],
+  });
+  const slides = [0, 1, 2, 3].map((index) => ({
+    id: `slide-${index}`,
+    path: `/slide-${index}.jpg`,
+    name: '',
+  }));
+  finish({ mediaId: 'slide-0', path: '/slide-0.jpg', slides });
+
+  await screen.findByText('Your slides are ready', {}, { timeout: 5000 });
+  fireEvent.click(button('Previous slide'));
+  expect(screen.getByRole('img').getAttribute('src')).toBe('/slide-1.jpg');
+  fireEvent.click(button('Schedule'));
+  await waitFor(() => expect(api.openModal).toHaveBeenCalledTimes(1));
+  expect(
+    api.openModal.mock.calls[0][0].children.props.onlyValues[0].image
+  ).toEqual(slides.map(({ id, path }) => ({ id, path })));
+}, 10000);
+
+it('keeps an upload that arrives late out of a script it is not for', async () => {
+  api.held = [];
+  const writeTips = async () => {
+    fireEvent.change(
+      await screen.findByLabelText('Your idea, in one sentence'),
+      {
+        target: { value: 'Plan dinner' },
+      }
+    );
+    fireEvent.click(button(/Three tips/));
+    fireEvent.click(button('Write my script, free'));
+    await screen.findByRole('heading', { name: 'Three tips' });
+  };
+  show();
+  fireEvent.change(await screen.findByLabelText('App recording file'), {
+    target: { files: [new File(['x'], 'app.mov')] },
+  });
+  await writeTips();
+  act(() => api.held!.pop()!());
+  fireEvent.click(button('Make slides, 10 credits'));
+  await screen.findByText(/290 of 300/);
+  finish({ mediaId: 'slide-0', path: '/slide-0.jpg' });
+  await screen.findByText('Your slides are ready', {}, { timeout: 5000 });
+  expect(button('Schedule')).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText('Picture for slide 2'), {
+    target: { files: [new File(['x'], 'shot.png')] },
+  });
+  fireEvent.click(button('Back'));
+  await writeTips();
+  act(() => api.held!.pop()!());
+  expect(screen.queryByText('shot.png')).toBeNull();
+}, 10000);
+
+it('starts from the idea and the format in the link', async () => {
+  api.search = `format=tips&idea=${encodeURIComponent('Dinner? '.repeat(80))}`;
+  show();
+
+  const idea = (await screen.findByLabelText(
+    'Your idea, in one sentence'
+  )) as HTMLTextAreaElement;
+  expect(idea.value).toHaveLength(500);
+  expect(button(/Three tips/).getAttribute('aria-pressed')).toBe('true');
+  cleanup();
+
+  api.search = 'format=nothing';
+  show();
+  await screen.findByLabelText('Your idea, in one sentence');
+  expect(button(/Hook and app/).getAttribute('aria-pressed')).toBe('true');
 });
 
 it('hands a finished video and its caption to the composer', async () => {

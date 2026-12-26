@@ -1,6 +1,7 @@
 'use client';
 
-import { FC, useEffect, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useToaster } from '@post0/react/toaster/toaster';
 import {
@@ -8,6 +9,11 @@ import {
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
 import { useMediaUpload } from '@post0/frontend/components/new-launch/composer.steps';
+import {
+  FORMAT_LOOKS,
+  IDEA_LENGTH,
+  VIDEO_FORMATS,
+} from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 import { CreateStart } from '@post0/frontend/components/create/create.start';
 import { CreateEditor } from '@post0/frontend/components/create/create.editor';
 import {
@@ -22,9 +28,20 @@ import type {
   VideoProject,
 } from '@post0/frontend/components/create/create.types';
 
+const named = (
+  media: { id: string; path: string; name?: string; originalName?: string },
+  fallback: string
+): Recording => ({
+  id: media.id,
+  path: media.path,
+  name: media.originalName || media.name || fallback,
+});
+
 export const CreateVideo: FC = () => {
   const t = useT();
   const toaster = useToaster();
+  // other pages link here with an idea to start from
+  const search = useSearchParams();
   const { data, error, mutate } = useVideoProjects();
   // a workspace makes one video at a time
   useMakingVideo(
@@ -35,8 +52,12 @@ export const CreateVideo: FC = () => {
   const schedule = useScheduleVideo();
 
   const [step, setStep] = useState<'start' | 'writing' | 'edit'>('start');
-  const [format, setFormat] = useState<Draft['format']>('hook');
-  const [idea, setIdea] = useState('');
+  const [format, setFormat] = useState<Draft['format']>(
+    VIDEO_FORMATS.find((name) => name === search.get('format')) || 'hook'
+  );
+  const [idea, setIdea] = useState(
+    (search.get('idea') || '').slice(0, IDEA_LENGTH)
+  );
   const [recording, setRecording] = useState<Recording | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -47,27 +68,43 @@ export const CreateVideo: FC = () => {
     window.scrollTo(0, 0);
   }, [step]);
 
-  const { add, uploading, progress } = useMediaUpload(
-    ([media]: (Omit<Recording, 'name'> & {
-      name?: string;
-      originalName?: string;
-    })[]) => {
-      if (!media) {
-        return;
-      }
-      const added = {
-        id: media.id,
-        path: media.path,
-        name:
-          media.originalName ||
-          media.name ||
-          t('create_recording', 'App recording'),
-      };
-      setRecording(added);
-      setDraft((current) => current && { ...current, recording: added });
+  const { add, uploading, progress } = useMediaUpload(([media]) => {
+    if (!media) {
+      return;
     }
-  );
+    const added = named(media, t('create_recording', 'App recording'));
+    setRecording(added);
+    // it can arrive after the person went on to slides, which have none
+    setDraft(
+      (current) =>
+        current && {
+          ...current,
+          recording: FORMAT_LOOKS[current.format].slides ? null : added,
+        }
+    );
+  });
   const upload = { uploading, progress };
+
+  const setPicture = (index: number, picture: Recording | null) =>
+    setDraft(
+      (current) =>
+        current && {
+          ...current,
+          pictures: current.lines.map((_line, i) =>
+            i === index ? picture : current.pictures?.[i] || null
+          ),
+        }
+    );
+  // the slide whose picture is being uploaded, one at a time, and the script
+  // it is for: another one can be open by the time the picture arrives
+  const pictureOf = useRef<{ index: number; openings?: string[] }>({
+    index: 0,
+  });
+  const pictureUpload = useMediaUpload(([media]) => {
+    if (media && pictureOf.current.openings === draft?.openings) {
+      setPicture(pictureOf.current.index, named(media, t('create_picture', 'Picture')));
+    }
+  });
 
   const fail = (message: string | null | undefined, fallback: string) =>
     toaster.show(message || fallback, 'warning');
@@ -89,7 +126,7 @@ export const CreateVideo: FC = () => {
       format,
       idea,
       captionStyle: 'box',
-      recording,
+      recording: FORMAT_LOOKS[format].slides ? null : recording,
     });
     setStep('edit');
   };
@@ -113,7 +150,9 @@ export const CreateVideo: FC = () => {
     setProjectId(id);
     setFormat(project.format);
     setIdea(project.idea);
-    setRecording(project.recording);
+    if (project.recording) {
+      setRecording(project.recording);
+    }
     setDraft({
       format: project.format,
       idea: project.idea,
@@ -122,6 +161,7 @@ export const CreateVideo: FC = () => {
       caption: project.caption,
       captionStyle: project.captionStyle,
       recording: project.recording,
+      pictures: project.pictures,
     });
     setStep('edit');
   };
@@ -171,6 +211,19 @@ export const CreateVideo: FC = () => {
         data={data}
         upload={upload}
         onFiles={add}
+        pictureUpload={{
+          uploading: pictureUpload.uploading,
+          progress: pictureUpload.progress,
+          index: pictureOf.current.index,
+        }}
+        onPicture={(index, files) => {
+          if (!files) {
+            setPicture(index, null);
+            return;
+          }
+          pictureOf.current = { index, openings: draft.openings };
+          pictureUpload.add(files);
+        }}
         onBack={() => setStep('start')}
         onMake={() => void make()}
         onSchedule={(project) => void schedule(project)}

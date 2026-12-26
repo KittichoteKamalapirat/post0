@@ -9,6 +9,10 @@ import {
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
 import { uploadingLabel } from '@post0/frontend/components/new-launch/composer.steps';
+import {
+  FORMAT_LOOKS,
+  IDEA_LENGTH,
+} from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 import type {
   Draft,
   Recording,
@@ -57,10 +61,11 @@ export const useFormats = (): Format[] => {
       ],
     },
     {
+      id: 'tips',
       name: t('create_format_tips', 'Three tips'),
       note: t('create_format_tips_note', 'Slides people save for later'),
       line: t('create_format_tips_line', '3 ways to save an hour'),
-      look: 'bg-[#f3d3cf] text-[#5c1a1f]',
+      look: 'bg-[#e8a196] text-[#4a1418]',
       shapes: [
         `start-[14%] end-[22%] top-[50%] h-[36%] rounded-[10px] bg-white ${outline}`,
         `start-[22%] end-[14%] top-[55%] h-[36%] rounded-[10px] bg-[#fff6f4] ${outline}`,
@@ -205,13 +210,27 @@ const Recent: FC<{
 // QuickTime is what an iPhone records
 export const RECORDING_ACCEPT = 'video/mp4,video/quicktime';
 
+export const PICTURE_ACCEPT = 'image/jpeg,image/png,image/webp';
+
 export const RecordingButton: FC<{
+  accept?: string;
+  fileLabel?: string;
+  addLabel?: string;
   recording: Recording | null;
   uploading: boolean;
   progress: number;
   disabled?: boolean;
   onFiles: (files: File[]) => void;
-}> = ({ recording, uploading, progress, disabled, onFiles }) => {
+}> = ({
+  recording,
+  uploading,
+  progress,
+  disabled,
+  onFiles,
+  accept = RECORDING_ACCEPT,
+  fileLabel,
+  addLabel,
+}) => {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -219,9 +238,11 @@ export const RecordingButton: FC<{
       <input
         ref={input}
         type="file"
-        accept={RECORDING_ACCEPT}
+        accept={accept}
         className="hidden"
-        aria-label={t('create_recording_file', 'App recording file')}
+        aria-label={
+          fileLabel || t('create_recording_file', 'App recording file')
+        }
         onChange={(event) => {
           onFiles(Array.from(event.target.files || []).slice(0, 1));
           event.target.value = '';
@@ -241,7 +262,9 @@ export const RecordingButton: FC<{
         <span className="truncate">
           {uploading
             ? uploadingLabel(t('uploading', 'Uploading'), progress)
-            : recording?.name || t('create_add_recording', 'Add app recording')}
+            : recording?.name ||
+              addLabel ||
+              t('create_add_recording', 'Add app recording')}
         </span>
       </button>
     </>
@@ -287,7 +310,9 @@ export const CreateStart: FC<{
   onOpen,
 }) => {
   const t = useT();
-  const ready = idea.trim().length > 2 && !!recording && !upload.uploading;
+  const slides = !!FORMAT_LOOKS[format].slides;
+  const ready =
+    idea.trim().length > 2 && (slides || (!!recording && !upload.uploading));
   return (
     <div className="w-full max-w-[1010px] mx-auto flex flex-col gap-[36px] pt-[28px] mobile:pt-[8px] mobile:gap-[28px]">
       <form
@@ -311,7 +336,7 @@ export const CreateStart: FC<{
           <textarea
             id="create-idea"
             rows={2}
-            maxLength={500}
+            maxLength={IDEA_LENGTH}
             value={idea}
             onChange={(event) => onIdea(event.target.value)}
             placeholder={t(
@@ -321,11 +346,13 @@ export const CreateStart: FC<{
             className="block w-full resize-none bg-transparent text-[17px] leading-[1.45] outline-none placeholder:text-post0-placeholder"
           />
           <div className="mt-[12px] flex flex-wrap items-center gap-[8px]">
-            <RecordingButton
-              recording={recording}
-              onFiles={onFiles}
-              {...upload}
-            />
+            {!slides && (
+              <RecordingButton
+                recording={recording}
+                onFiles={onFiles}
+                {...upload}
+              />
+            )}
             <button
               type="submit"
               disabled={!ready}
@@ -335,7 +362,13 @@ export const CreateStart: FC<{
             </button>
           </div>
           <p role="status" className="mt-[10px] text-[13px] text-post0-muted">
-            {recording
+            {slides
+              ? t(
+                  'create_slides_hint',
+                  'You get 4 slides to swipe. You can add a picture to each one in the next step. You only pay when you make them: {{cost}} credits.',
+                  { cost: data.cost }
+                )
+              : recording
               ? t(
                   'create_pay_hint',
                   'You only pay when you make the video: {{cost}} credits.',

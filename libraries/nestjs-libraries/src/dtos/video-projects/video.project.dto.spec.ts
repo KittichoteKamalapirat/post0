@@ -54,7 +54,28 @@ describe('MakeVideoDto', () => {
     expect((await read(change)).wrong).toEqual(['lines']);
   });
 
+  it('needs a recording for a video and none for slides', async () => {
+    const none = { recordingId: undefined as string | undefined };
+    expect((await read(none)).wrong).toEqual(['recordingId']);
+    expect((await read({ ...none, format: 'tips' })).wrong).toEqual([]);
+    expect((await read({ ...none, format: 'unknown' })).wrong).toContain(
+      'recordingId'
+    );
+  });
+
+  it('takes one picture for each slide at most', async () => {
+    const pictures = ['one', '', '', 'four'];
+    const slides = { format: 'tips', pictures };
+    expect((await read(slides)).wrong).toEqual([]);
+    expect(
+      (await read({ ...slides, pictures: [...pictures, 'five'] })).wrong
+    ).toEqual(['pictures']);
+    expect(
+      (await read({ ...slides, pictures: [{ id: 'one' }] })).wrong
+    ).toEqual(['pictures']);
+  });
+
   it('refuses a format that is not ready yet', async () => {
-    expect((await read({ format: 'tips' })).wrong).toEqual(['format']);
+    expect((await read({ format: 'comment' })).wrong).toEqual(['format']);
   });
 });

@@ -2,8 +2,10 @@
 
 import { FC, ReactNode, useState } from 'react';
 import clsx from 'clsx';
+import { Type, X } from 'lucide-react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
+  FORMAT_LOOKS,
   VIDEO_LINE_LENGTH,
   withoutEmojis,
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
@@ -11,9 +13,11 @@ import {
   pillOutlineClassName,
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
+import { CreateSlides } from '@post0/frontend/components/create/create.slides';
 import { CreatePreview } from '@post0/frontend/components/create/create.preview';
 import {
   creditsText,
+  PICTURE_ACCEPT,
   RecordingButton,
   useFormats,
 } from '@post0/frontend/components/create/create.start';
@@ -64,6 +68,9 @@ export const CreateEditor: FC<{
   data: VideoProjects;
   upload: { uploading: boolean; progress: number };
   onFiles: (files: File[]) => void;
+  pictureUpload: { uploading: boolean; progress: number; index: number };
+  // no files takes the picture away
+  onPicture: (index: number, files: File[] | null) => void;
   onBack: () => void;
   onMake: () => void;
   onSchedule: (project: VideoProject) => void;
@@ -75,6 +82,8 @@ export const CreateEditor: FC<{
   data,
   upload,
   onFiles,
+  pictureUpload,
+  onPicture,
   onBack,
   onMake,
   onSchedule,
@@ -83,6 +92,7 @@ export const CreateEditor: FC<{
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(false);
   const format = useFormats().find(({ id }) => id === draft.format);
+  const slides = !!FORMAT_LOOKS[draft.format].slides;
   const stage = stageOf(draft, project, starting);
   const busy = stage === 'making';
   const emptyLine = draft.lines.some((line) => !line.trim());
@@ -96,31 +106,45 @@ export const CreateEditor: FC<{
 
   const status = {
     draft: t('create_free_preview', 'Free preview, no credits used yet'),
-    making: t(
-      'create_making',
-      'Making your video. This takes about a minute, and you can leave this page.'
-    ),
-    ready: t('create_ready', 'Your video is ready'),
-    changed: t(
-      'create_changed',
-      'You changed the script after making the video'
-    ),
+    making: slides
+      ? t(
+          'create_slides_making',
+          'Making your slides. This takes a few seconds.'
+        )
+      : t(
+          'create_making',
+          'Making your video. This takes about a minute, and you can leave this page.'
+        ),
+    ready: slides
+      ? t('create_slides_ready', 'Your slides are ready')
+      : t('create_ready', 'Your video is ready'),
+    changed: slides
+      ? t('create_slides_changed', 'You changed the slides after making them')
+      : t('create_changed', 'You changed the script after making the video'),
     failed: project?.error || '',
   }[stage];
-  const problem = !draft.recording
-    ? t('create_recording_gone', 'Add a recording of your app first')
-    : emptyLine
-    ? t('create_empty_line', 'Every scene needs a line')
-    : short
-    ? t('create_no_credits', 'Not enough credits for this video')
-    : '';
+  const problem =
+    !slides && !draft.recording
+      ? t('create_recording_gone', 'Add a recording of your app first')
+      : emptyLine
+      ? t('create_empty_line', 'Every scene needs a line')
+      : short
+      ? t('create_no_credits', 'Not enough credits for this video')
+      : '';
 
-  const scenes = [
-    t('create_scene_opening', 'Opening line'),
-    t('create_scene_start', 'App: the start of your recording'),
-    t('create_scene_end', 'App: the end of your recording'),
-    t('create_scene_ending', 'Ending'),
-  ];
+  const scenes = slides
+    ? [
+        t('create_slide_title', 'Title'),
+        ...[1, 2, 3].map((number) =>
+          t('create_slide_tip', 'Tip {{number}}', { number })
+        ),
+      ]
+    : [
+        t('create_scene_opening', 'Opening line'),
+        t('create_scene_start', 'App: the start of your recording'),
+        t('create_scene_end', 'App: the end of your recording'),
+        t('create_scene_ending', 'Ending'),
+      ];
 
   return (
     <div className="w-full max-w-[1120px] mx-auto">
@@ -155,13 +179,21 @@ export const CreateEditor: FC<{
           <button
             type="button"
             onClick={onMake}
-            disabled={busy || !!problem || upload.uploading}
+            disabled={
+              busy || !!problem || upload.uploading || pictureUpload.uploading
+            }
             className={`${pillPrimaryClassName} inline-flex h-[44px] px-[20px] text-[14px] mobile:w-full`}
           >
             {busy
-              ? t('create_making_short', 'Making video')
+              ? slides
+                ? t('create_slides_making_short', 'Making slides')
+                : t('create_making_short', 'Making video')
               : stage === 'changed'
               ? t('create_make_again', 'Make again, {{cost}} credits', {
+                  cost: data.cost,
+                })
+              : slides
+              ? t('create_make_slides', 'Make slides, {{cost}} credits', {
                   cost: data.cost,
                 })
               : t('create_make', 'Make video, {{cost}} credits', {
@@ -210,7 +242,7 @@ export const CreateEditor: FC<{
           <Block title={t('create_script', 'Script')}>
             <div className="flex flex-col">
               {scenes.map((name, index) => (
-                <label
+                <div
                   key={name}
                   className={clsx(
                     'flex gap-[12px] p-[12px] mx-[-12px] mobile:mx-0 rounded-[12px] transition-colors',
@@ -221,32 +253,80 @@ export const CreateEditor: FC<{
                     aria-hidden
                     className="shrink-0 w-[36px] h-[36px] rounded-[10px] bg-white border border-post0-line flex items-center justify-center text-[14px] font-[700]"
                   >
-                    {index + 1}
+                    {!slides ? index + 1 : index || <Type size={16} />}
                   </span>
-                  <span className="flex-1 min-w-0 text-[13px] text-post0-muted">
-                    {name}
-                    <textarea
-                      rows={2}
-                      maxLength={VIDEO_LINE_LENGTH}
-                      disabled={busy}
-                      value={draft.lines[index]}
-                      onFocus={() => {
-                        setPlaying(false);
-                        setScene(index);
-                      }}
-                      onChange={(event) =>
-                        setLine(index, withoutEmojis(event.target.value))
-                      }
-                      className="mt-[4px] block w-full resize-none px-[12px] py-[10px] rounded-[8px] border border-post0-line bg-white text-[14px] mobile:text-[16px] leading-[1.4] text-post0-ink outline-none focus-visible:border-post0-ink disabled:opacity-60"
-                    />
-                  </span>
-                </label>
+                  <div className="flex-1 min-w-0">
+                    <label className="block text-[13px] text-post0-muted">
+                      {name}
+                      <textarea
+                        rows={2}
+                        maxLength={VIDEO_LINE_LENGTH}
+                        disabled={busy}
+                        value={draft.lines[index]}
+                        onFocus={() => {
+                          setPlaying(false);
+                          setScene(index);
+                        }}
+                        onChange={(event) =>
+                          setLine(index, withoutEmojis(event.target.value))
+                        }
+                        className="mt-[4px] block w-full resize-none px-[12px] py-[10px] rounded-[8px] border border-post0-line bg-white text-[14px] mobile:text-[16px] leading-[1.4] text-post0-ink outline-none focus-visible:border-post0-ink disabled:opacity-60"
+                      />
+                    </label>
+                    {slides && (
+                      <div className="mt-[8px] flex items-center gap-[8px]">
+                        <RecordingButton
+                          recording={draft.pictures?.[index] || null}
+                          accept={PICTURE_ACCEPT}
+                          fileLabel={t(
+                            'create_picture_file',
+                            'Picture for slide {{number}}',
+                            { number: index + 1 }
+                          )}
+                          addLabel={t('create_add_picture', 'Add picture')}
+                          disabled={busy || pictureUpload.uploading}
+                          uploading={
+                            pictureUpload.uploading &&
+                            pictureUpload.index === index
+                          }
+                          progress={pictureUpload.progress}
+                          onFiles={(files) => {
+                            setScene(index);
+                            onPicture(index, files);
+                          }}
+                        />
+                        {draft.pictures?.[index] && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => onPicture(index, null)}
+                            aria-label={t(
+                              'create_remove_picture',
+                              'Remove the picture of slide {{number}}',
+                              { number: index + 1 }
+                            )}
+                            className="shrink-0 w-[44px] h-[44px] rounded-full flex items-center justify-center text-post0-muted outline-none hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink"
+                          >
+                            <X size={16} aria-hidden />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
               ))}
             </div>
           </Block>
         </div>
         <div className="flex-[0_1_310px] min-w-[240px] mobile:flex-none mobile:order-first mobile:w-[230px] mobile:self-center">
-          {stage === 'ready' ? (
+          {slides ? (
+            <CreateSlides
+              draft={draft}
+              made={stage === 'ready' ? project!.slides : []}
+              scene={scene}
+              onScene={setScene}
+            />
+          ) : stage === 'ready' ? (
             <video
               key={project!.path}
               src={project!.path!}
@@ -269,71 +349,75 @@ export const CreateEditor: FC<{
         <div className="flex-[1_1_230px] min-w-0 flex flex-col gap-[24px]">
           <Block title={t('create_caption_style', 'Caption style')}>
             <div className="grid grid-cols-3 gap-[8px]">
-              {(
-                Object.keys(CAPTION_LOOK) as (keyof typeof CAPTION_LOOK)[]
-              ).map((style) => (
-                <button
-                  key={style}
-                  type="button"
-                  disabled={busy}
-                  aria-pressed={draft.captionStyle === style}
-                  onClick={() => onDraft({ ...draft, captionStyle: style })}
-                  className={clsx(
-                    'h-[52px] rounded-[10px] bg-[#8fa79a] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2 disabled:opacity-60',
-                    draft.captionStyle === style &&
-                      'shadow-[inset_0_0_0_3px_var(--post0-accent)]'
-                  )}
-                >
-                  <span
+              {(Object.keys(CAPTION_LOOK) as (keyof typeof CAPTION_LOOK)[]).map(
+                (style) => (
+                  <button
+                    key={style}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={draft.captionStyle === style}
+                    onClick={() => onDraft({ ...draft, captionStyle: style })}
                     className={clsx(
-                      'px-[6px] py-[2px] rounded-[4px] text-[15px] font-[800]',
-                      CAPTION_LOOK[style].text
+                      'h-[52px] rounded-[10px] bg-[#8fa79a] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2 disabled:opacity-60',
+                      draft.captionStyle === style &&
+                        'shadow-[inset_0_0_0_3px_var(--post0-accent)]'
                     )}
                   >
-                    {t(`create_caption_${style}`, CAPTION_LOOK[style].label)}
-                  </span>
-                </button>
-              ))}
+                    <span
+                      className={clsx(
+                        'px-[6px] py-[2px] rounded-[4px] text-[15px] font-[800]',
+                        CAPTION_LOOK[style].text
+                      )}
+                    >
+                      {t(`create_caption_${style}`, CAPTION_LOOK[style].label)}
+                    </span>
+                  </button>
+                )
+              )}
             </div>
           </Block>
-          <Block title={t('create_voice', 'Voice')}>
-            {[
-              t('create_voice_none', 'No voice, captions only'),
-              t('create_voice_own', 'My own recording'),
-              t('create_voice_ai', 'AI voice'),
-            ].map((voice, index) => (
-              <label
-                key={voice}
-                className={clsx(
-                  'flex items-center gap-[10px] min-h-[44px] border-t border-post0-hair text-[14px]',
-                  index > 0 && 'text-post0-muted'
-                )}
-              >
-                <input
-                  type="radio"
-                  name="create-voice"
-                  checked={index === 0}
-                  disabled={index > 0}
-                  readOnly
-                  className="w-[18px] h-[18px] accent-[var(--post0-ink)]"
+          {!slides && (
+            <>
+              <Block title={t('create_voice', 'Voice')}>
+                {[
+                  t('create_voice_none', 'No voice, captions only'),
+                  t('create_voice_own', 'My own recording'),
+                  t('create_voice_ai', 'AI voice'),
+                ].map((voice, index) => (
+                  <label
+                    key={voice}
+                    className={clsx(
+                      'flex items-center gap-[10px] min-h-[44px] border-t border-post0-hair text-[14px]',
+                      index > 0 && 'text-post0-muted'
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="create-voice"
+                      checked={index === 0}
+                      disabled={index > 0}
+                      readOnly
+                      className="w-[18px] h-[18px] accent-[var(--post0-ink)]"
+                    />
+                    {voice}
+                    {index > 0 && (
+                      <span className="ms-auto text-[12px]">
+                        {t('create_coming_soon', 'Coming soon')}
+                      </span>
+                    )}
+                  </label>
+                ))}
+              </Block>
+              <Block title={t('create_recording', 'App recording')}>
+                <RecordingButton
+                  recording={draft.recording}
+                  disabled={busy}
+                  onFiles={onFiles}
+                  {...upload}
                 />
-                {voice}
-                {index > 0 && (
-                  <span className="ms-auto text-[12px]">
-                    {t('create_coming_soon', 'Coming soon')}
-                  </span>
-                )}
-              </label>
-            ))}
-          </Block>
-          <Block title={t('create_recording', 'App recording')}>
-            <RecordingButton
-              recording={draft.recording}
-              disabled={busy}
-              onFiles={onFiles}
-              {...upload}
-            />
-          </Block>
+              </Block>
+            </>
+          )}
         </div>
       </div>
     </div>
