@@ -130,7 +130,6 @@ export class ListenerRepository {
     });
   }
 
-  // Listeners that have no finished run on this day
   due(day: string, take: number) {
     return this._prisma.listener.findMany({
       where: {

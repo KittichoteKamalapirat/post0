@@ -18,7 +18,7 @@ export interface WebSearch {
   ): Promise<FoundConversation[]>;
 }
 
-// Never X or YouTube, their terms forbid reading them this way
+// Never X or YouTube, this product may not scrape them
 const SITES = ['reddit.com', 'quora.com'];
 // Both sites answer on several hosts with the same page
 const SAME_SITE = /^(?:(?:www|old|new|np|m|amp)\.)?(reddit|quora)\.com$/;
