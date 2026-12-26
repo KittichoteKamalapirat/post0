@@ -962,6 +962,7 @@ private struct CalendarAgenda: View {
     @AppStorage("calendar.month.photo") private var photoChoice = "auto"
     @AppStorage("calendar.month.media") private var showsMedia = true
     @AppStorage("calendar.month.group") private var groupsCrossPosts = true
+    @AppStorage("calendar.week") private var showsWeek = false
     private var showsPhoto: Bool { photoChoice == "auto" ? sharesPlatform : photoChoice == "on" }
 
     private struct MonthRequest: Equatable {
@@ -1003,8 +1004,19 @@ private struct CalendarAgenda: View {
                 .contentMargins(.bottom, bottomInset, for: .scrollContent)
                 .safeAreaInset(edge: .top, spacing: 0) { dayBar(month).post0PinnedBar(.top) }
             } else {
-                header(month).padding(.leading, Post0Design.pagePadding).padding(.trailing, 12)
+                let week = PostsWeek(containing: selection, calendar: calendar)
+                header(month, week: week).padding(.leading, Post0Design.pagePadding).padding(.trailing, 12)
                 if showsMonths { monthStrip(month) }
+                Picker("Calendar view", selection: $showsWeek) {
+                    Text("Month").tag(false)
+                    Text("Week").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 240)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Post0Design.pagePadding)
+                .padding(.vertical, 6)
+                .accessibilityIdentifier("calendarViewMode")
                 if case .failed = source {
                     Button("Couldn’t load posts. Try again") {
                         Task { if covered { await onRefresh() } else { retryID += 1 } }
@@ -1017,33 +1029,37 @@ private struct CalendarAgenda: View {
                 } else if (source.snapshot?.omittedInvalidRowCount ?? 0) > 0 {
                     Text("Some posts couldn’t be displayed").font(.footnote).foregroundStyle(Post0Design.muted)
                 }
-                HStack(spacing: 0) {
-                    ForEach(0..<7, id: \.self) { index in
-                        Text(month.weekdays[index])
-                            .font(.caption.bold())
-                            .foregroundStyle(Post0Design.muted)
-                            .frame(maxWidth: .infinity, minHeight: 30)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                GeometryReader { proxy in
-                    let height = max(56, floor((proxy.size.height - 1) / CGFloat(PostsMonth.visibleWeeks)) - 1)
-                    ScrollView {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 1), count: 7), spacing: 1) {
-                            ForEach(month.visibleDays, id: \.self) { date in
-                                let current = calendar.isDate(date, equalTo: selection, toGranularity: .month)
-                                day(date, posts: agenda[calendar.startOfDay(for: date)] ?? [],
-                                    height: height, inMonth: current)
-                            }
+                if showsWeek {
+                    weekList(week, agenda: agenda)
+                } else {
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { index in
+                            Text(month.weekdays[index])
+                                .font(.caption.bold())
+                                .foregroundStyle(Post0Design.muted)
+                                .frame(maxWidth: .infinity, minHeight: 30)
+                                .accessibilityHidden(true)
                         }
-                        .padding(.vertical, 1)
-                        .background(Post0Design.border)
                     }
-                    .accessibilityIdentifier("publicationHistory")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    GeometryReader { proxy in
+                        let height = max(56, floor((proxy.size.height - 1) / CGFloat(PostsMonth.visibleWeeks)) - 1)
+                        ScrollView {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 1), count: 7), spacing: 1) {
+                                ForEach(month.visibleDays, id: \.self) { date in
+                                    let current = calendar.isDate(date, equalTo: selection, toGranularity: .month)
+                                    day(date, posts: agenda[calendar.startOfDay(for: date)] ?? [],
+                                        height: height, inMonth: current)
+                                }
+                            }
+                            .padding(.vertical, 1)
+                            .background(Post0Design.border)
+                        }
+                        .accessibilityIdentifier("publicationHistory")
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .padding(.bottom, bottomInset)
                 }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .padding(.bottom, bottomInset)
             }
         }
         .refreshable {
@@ -1081,13 +1097,58 @@ private struct CalendarAgenda: View {
         .padding(.horizontal, Post0Design.pagePadding)
     }
 
-    private func header(_ month: PostsMonth) -> some View {
+    private func weekList(_ week: PostsWeek, agenda: [Date: [PublicationRow]]) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 22) {
+                ForEach(week.days, id: \.self) { date in
+                    let posts = agenda[calendar.startOfDay(for: date)] ?? []
+                    let today = calendar.isDateInToday(date)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            Text(date, format: .dateTime.weekday(.wide).month(.abbreviated).day())
+                                .font(.headline)
+                            if today {
+                                Text("Today")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(Post0Design.actionText)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 2)
+                                    .background(Post0Design.actionFill, in: Capsule())
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isHeader)
+                        if posts.isEmpty {
+                            Text("No posts")
+                                .font(.subheadline)
+                                .foregroundStyle(Post0Design.muted)
+                        } else {
+                            PublicationCards(rows: posts, onManage: onManage)
+                        }
+                    }
+                    .accessibilityIdentifier("calendarWeekDay.\(calendar.component(.day, from: date))")
+                }
+            }
+            .frame(maxWidth: 520, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(Post0Design.pagePadding)
+        }
+        .contentMargins(.bottom, bottomInset, for: .scrollContent)
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { drag in
+            let x = drag.translation.width
+            guard abs(x) > 80, abs(x) > abs(drag.translation.height) * 2 else { return }
+            selection = calendar.date(byAdding: .weekOfYear, value: x < 0 ? 1 : -1, to: week.start) ?? selection
+        })
+        .accessibilityIdentifier("publicationWeek")
+    }
+
+    private func header(_ month: PostsMonth, week: PostsWeek) -> some View {
         let large = typeSize.isAccessibilitySize
         let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             Button { showsMonths.toggle() } label: {
                 HStack(spacing: 6) {
-                    Text(month.title()).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(showsWeek ? week.title() : month.title()).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     Image(systemName: showsMonths ? "chevron.up" : "chevron.down")
                         .font(.caption.bold()).accessibilityHidden(true)
                 }
@@ -1116,16 +1177,22 @@ private struct CalendarAgenda: View {
                 .accessibilityIdentifier("calendarTodayButton")
                 if large { Spacer() }
                 Button {
-                    selection = calendar.date(byAdding: .month, value: -1, to: month.interval.start) ?? selection
+                    selection = showsWeek
+                        ? calendar.date(byAdding: .weekOfYear, value: -1, to: week.start) ?? selection
+                        : calendar.date(byAdding: .month, value: -1, to: month.interval.start) ?? selection
                 } label: {
                     headerIcon("chevron.backward")
                 }
-                .accessibilityLabel("Previous month")
+                .accessibilityLabel(showsWeek ? "Previous week" : "Previous month")
                 .accessibilityIdentifier("previousMonthButton")
-                Button { selection = month.interval.end } label: {
+                Button {
+                    selection = showsWeek
+                        ? calendar.date(byAdding: .weekOfYear, value: 1, to: week.start) ?? selection
+                        : month.interval.end
+                } label: {
                     headerIcon("chevron.forward")
                 }
-                .accessibilityLabel("Next month")
+                .accessibilityLabel(showsWeek ? "Next week" : "Next month")
                 .accessibilityIdentifier("nextMonthButton")
             }
         }

@@ -124,4 +124,28 @@ final class PostsCalendarTests: XCTestCase {
         XCTAssertEqual(PostsFilter.published.publications(in: rows), [published])
         XCTAssertEqual(PostsFilter.drafts.publications(in: rows), [])
     }
+
+    func testWeekStartsOnTheFirstWeekdayAtLocalMidnight() {
+        let week = PostsWeek(containing: date("2026-12-26T10:00:00Z"), calendar: calendar("Asia/Bangkok"))
+        XCTAssertEqual(week.days.count, 7)
+        XCTAssertEqual(week.start, date("2026-12-20T17:00:00Z"))
+        XCTAssertEqual(week.days.last, date("2026-12-26T17:00:00Z"))
+    }
+
+    func testWeekAcrossTwoMonthsNamesBoth() {
+        let week = PostsWeek(containing: date("2026-12-31T10:00:00Z"), calendar: calendar("Asia/Bangkok"))
+        XCTAssertEqual(week.start, date("2026-12-27T17:00:00Z"))
+        XCTAssertTrue(week.title().contains("Dec"))
+        XCTAssertTrue(week.title().contains("Jan"))
+    }
+
+    func testEveryWeekOfAMonthIsInsideTheMonthGrid() {
+        let display = calendar("America/New_York")
+        let month = PostsMonth(containing: date("2026-03-15T12:00:00Z"), calendar: display)
+        for day in month.days {
+            let week = PostsWeek(containing: day, calendar: display)
+            XCTAssertTrue(month.gridWindow.start <= week.start)
+            XCTAssertTrue(week.days[6] < month.gridWindow.end)
+        }
+    }
 }

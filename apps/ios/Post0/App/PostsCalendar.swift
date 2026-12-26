@@ -101,3 +101,27 @@ struct PostsMonth {
         }
     }
 }
+
+/// The seven days of the week that holds a date, starting on the calendar's first weekday.
+struct PostsWeek {
+    let calendar: Calendar
+    let days: [Date]
+
+    init(containing date: Date, calendar: Calendar) {
+        self.calendar = calendar
+        let start = calendar.dateInterval(of: .weekOfYear, for: date)!.start
+        days = (0..<7).map { calendar.date(byAdding: .day, value: $0, to: start)! }
+    }
+
+    var start: Date { days[0] }
+
+    /// "Dec 21 – 27", or "Dec 28 – Jan 3" across months.
+    func title() -> String {
+        let formatter = DateIntervalFormatter()
+        formatter.calendar = calendar
+        formatter.locale = calendar.locale
+        formatter.timeZone = calendar.timeZone
+        formatter.dateTemplate = "MMMd"
+        return formatter.string(from: days[0], to: days[6])
+    }
+}

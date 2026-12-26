@@ -405,7 +405,11 @@ export class PostsRepository {
           creationMethod: 'POST0',
           post0Batch: { organizationId, userId, mode: 'schedule' },
         },
-        { creationMethod: 'WEB', post0BatchId: null },
+        // posts made on the web, by an agent (MCP) or through the public API
+        {
+          creationMethod: { in: ['WEB', 'MCP', 'API', 'CLI'] },
+          post0BatchId: null,
+        },
       ],
       submittedForOrderId: null,
       submittedForOrganizationId: null,

@@ -44,7 +44,7 @@ enum ScheduleError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .permission: "You don’t have permission to change this post in the current workspace."
-        case .tooLate: "Edits close one minute before publishing. You can still cancel this post."
+        case .tooLate: "Edits close one minute before publishing. You can still delete this post."
         case .invalid: "Check the caption and choose a time more than a minute from now."
         case .stale: "This post changed or is no longer scheduled. Close this sheet and refresh your posts."
         case .proRequired: "That month is full. Choose another month or upgrade to Post0 Pro."
