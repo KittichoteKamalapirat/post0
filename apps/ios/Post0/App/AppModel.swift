@@ -125,6 +125,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var connectingProvider: Provider?
     @Published var providerFlow: ProviderWebFlow?
     @Published var errorMessage: String?
+    /// A signed-in session is saved but Post0 couldn't be reached at launch.
+    /// The welcome screen must not show then: "Get started" would start a guest.
+    @Published private(set) var cannotReachPost0 = false
     @Published var showsEmailSignIn = false
     @Published var guestWorkspaceToOffer: String?
     private(set) var canMergeGuest = false
@@ -397,14 +400,25 @@ final class AppModel: ObservableObject {
         if !hasSession { widgets?.clear() }
         guard session.state == .signedOut else { return }
         guard hasSession else { return await session.discardSharedSession() }
+        cannotReachPost0 = false
         do {
             try await session.restore()
             try await refreshAccounts()
         } catch SessionError.authenticationRequired {
             return
         } catch {
-            errorMessage = "Post0 could not be reached. Check your connection and try again."
+            if session.state == .signedOut {
+                cannotReachPost0 = true
+            } else {
+                errorMessage = "Post0 could not be reached. Check your connection and try again."
+            }
         }
+    }
+
+    /// Tries the saved session again after a launch that couldn't reach Post0.
+    func retryUnreachableLaunch() async {
+        guard cannotReachPost0 else { return }
+        await start()
     }
 
     func beginSignIn() {
