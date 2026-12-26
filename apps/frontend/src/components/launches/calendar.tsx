@@ -955,10 +955,18 @@ export const CalendarColumn: FC<{
 
       // Find the post to check its state
       const post = posts.find((p) => p.id === item.id);
-      // a week column is a whole day, the post keeps its time of day
-      const time = post && display === 'week' ? postDates.get(post) : undefined;
+      // a week column or a month cell is a whole day, the post keeps its
+      // time of day
+      const time =
+        post && (display === 'week' || display === 'month')
+          ? postDates.get(post)
+          : undefined;
+      // the current hour's slot starts in the past: the post moves to a
+      // little from now instead of going out right away
       const date = time
         ? getDate.hour(time.hour()).minute(time.minute())
+        : getDate.isBefore(newDayjs())
+        ? newDayjs().add(10, 'minute')
         : getDate;
       if (time && date.isBefore(newDayjs())) {
         toaster.show(
@@ -1135,12 +1143,12 @@ export const CalendarColumn: FC<{
               }
             : {})}
           date={
-            randomHour
-              ? getDate.hour(Math.floor(Math.random() * 24))
-              : display === 'week'
+            // a month cell or week column is a whole day: today starts a
+            // little from now, other days at 9 AM
+            randomHour || display === 'week'
               ? getDate.isSame(newDayjs(), 'day')
                 ? newDayjs().add(10, 'minute')
-                : getDate.hour(9)
+                : getDate.hour(9).startOf('hour')
               : getDate.format('YYYY-MM-DDTHH:mm:ss') ===
                 newDayjs().startOf('hour').format('YYYY-MM-DDTHH:mm:ss')
               ? newDayjs().add(10, 'minute')
