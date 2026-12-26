@@ -5,13 +5,13 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { TypedSearchAttributes } from '@temporalio/common';
 import { TemporalService } from 'nestjs-temporal-core';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import {
   FoundItem,
+  isWriteConflict,
   JobListener,
   ListenerMatchRow,
   ListenerRepository,
@@ -34,6 +34,10 @@ import { organizationId } from '@post0/nestjs-libraries/temporal/temporal.search
 dayjs.extend(utc);
 
 const MAX_LISTENERS = 2;
+// A day's runs of a workspace: each listener once, and once more for each that
+// was removed and added again
+const MAX_RUNS_PER_DAY = 2 * MAX_LISTENERS;
+const NO_RUNS_LEFT = "You have used today's checks, try again tomorrow.";
 // A first guess, to be set from real results
 const KEEP_SCORE = 70;
 const SCORE_BATCH = 25;
@@ -45,6 +49,13 @@ const DUE_PER_SWEEP = 100;
 const PAUSED = 'Listening is paused.';
 
 const today = () => dayjs.utc().format('YYYY-MM-DD');
+
+const asConflict = (error: unknown): never => {
+  if (isWriteConflict(error)) {
+    throw new ConflictException('Your listeners just changed, try again.');
+  }
+  throw error;
+};
 
 export type ListenerRun = {
   running: boolean;
@@ -136,6 +147,9 @@ export class ListenerService {
 
   async create(orgId: string, body: SaveListenerDto) {
     this.assertEnabled();
+    if (body.active) {
+      await this.assertRunsLeft(orgId);
+    }
     const created = await this.createWithinLimit(orgId, body);
     if (body.active) {
       await this.start(orgId, created.id);
@@ -147,8 +161,12 @@ export class ListenerService {
   async update(orgId: string, id: string, body: SaveListenerDto) {
     this.assertEnabled();
     const current = await this.existing(orgId, id);
+    const turnedOn = body.active && !current.active;
+    if (turnedOn && current.runs[0]?.day !== today()) {
+      await this.assertRunsLeft(orgId);
+    }
     await this._listenerRepository.update(orgId, id, toValues(body));
-    if (body.active && !current.active) {
+    if (turnedOn) {
       await this.start(orgId, id);
     }
 
@@ -171,7 +189,12 @@ export class ListenerService {
       throw new BadRequestException('Turn this listener on first.');
     }
 
-    return this.toRun(await this.start(orgId, id));
+    const run = await this.start(orgId, id);
+    if (!run) {
+      throw new BadRequestException(NO_RUNS_LEFT);
+    }
+
+    return this.toRun(run);
   }
 
   async matches(orgId: string, query: GetMatchesDto) {
@@ -271,8 +294,10 @@ export class ListenerService {
   // The only way a run begins. A start that Temporal refuses is not an error:
   // the run stays open and the next sweep starts it.
   private async start(orgId: string, listenerId: string) {
-    const run = await this._listenerRepository.openRun(listenerId, today());
-    if (!run.finishedAt) {
+    const run = await this._listenerRepository
+      .openRun(orgId, listenerId, today(), MAX_RUNS_PER_DAY)
+      .catch(asConflict);
+    if (run && !run.finishedAt) {
       try {
         await this._temporalService.client
           .getRawClient()
@@ -365,23 +390,9 @@ export class ListenerService {
   }
 
   private async createWithinLimit(orgId: string, body: SaveListenerDto) {
-    let created: ListenerRow | undefined;
-    try {
-      created = await this._listenerRepository.create(
-        orgId,
-        toValues(body),
-        MAX_LISTENERS
-      );
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2034'
-      ) {
-        throw new ConflictException('Your listeners just changed, try again.');
-      }
-      throw error;
-    }
-
+    const created = await this._listenerRepository
+      .create(orgId, toValues(body), MAX_LISTENERS)
+      .catch(asConflict);
     if (!created) {
       throw new BadRequestException(
         `You can have ${MAX_LISTENERS} listeners, delete one first.`
@@ -420,6 +431,13 @@ export class ListenerService {
       throw new NotFoundException('Match not found.');
     }
     return row;
+  }
+
+  private async assertRunsLeft(orgId: string) {
+    const runs = await this._listenerRepository.countRuns(orgId, today());
+    if (runs >= MAX_RUNS_PER_DAY) {
+      throw new BadRequestException(NO_RUNS_LEFT);
+    }
   }
 
   private assertEnabled() {

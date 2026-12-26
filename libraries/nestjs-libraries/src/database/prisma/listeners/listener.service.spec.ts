@@ -61,6 +61,7 @@ function setup(options: Options = {}) {
     getRun: jest.fn(async () => ({ ...run, listener })),
     getById: jest.fn(async () => ({ id: 'l1', ...listener, runs: [] as never[] })),
     openRun: jest.fn(async () => ({ ...run, _count: { items: items.length } })),
+    countRuns: jest.fn(async () => 0),
     due: jest.fn(async () => [{ id: 'l1', organizationId: 'o1' }]),
     saveFound: jest.fn(async (_run, rows, unavailable: string[]) => {
       items.push(
@@ -511,6 +512,18 @@ describe('starting runs', () => {
       running: false,
       checkedAt: '2026-12-26T00:04:10.000Z',
     });
+    expect(startWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('refuses a run once the day has none left, and the sweep skips it', async () => {
+    const { service, repository, startWorkflow } = setup();
+    repository.openRun.mockResolvedValue(null);
+
+    await expect(service.runNow('o1', 'l1')).rejects.toMatchObject({
+      status: 400,
+      message: "You have used today's checks, try again tomorrow.",
+    });
+    await expect(service.startDue()).resolves.toBeUndefined();
     expect(startWorkflow).not.toHaveBeenCalled();
   });
 

@@ -5,8 +5,31 @@ import { FoundConversation } from '@post0/nestjs-libraries/listening/listening.s
 
 const PAGE_SIZE = 30;
 
+export const isWriteConflict = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2034';
+
+// The database refuses one of two serializable writes made side by side, also
+// for different workspaces while the tables are small. The pause is random so
+// that the two do not meet again.
+const retryOnConflict = async <T>(
+  write: () => Promise<T>,
+  retries: number
+): Promise<T> => {
+  try {
+    return await write();
+  } catch (error) {
+    if (!retries || !isWriteConflict(error)) {
+      throw error;
+    }
+    await new Promise((done) => setTimeout(done, Math.random() * 25));
+    return retryOnConflict(write, retries - 1);
+  }
+};
+
 const runSelect = {
   id: true,
+  day: true,
   finishedAt: true,
   error: true,
   unavailable: true,
@@ -144,22 +167,55 @@ export class ListenerRepository {
     });
   }
 
-  // The day's run: created, found, or reopened when it had failed. Calls at
-  // the same time get the same row.
-  async openRun(listenerId: string, day: string) {
-    await this._prisma.listenerRun.createMany({
-      data: [{ listenerId, day }],
-      skipDuplicates: true,
+  // Runs a workspace opened that day, removed listeners included, so removing
+  // one and adding it again buys nothing
+  countRuns(
+    organizationId: string,
+    day: string,
+    db: Prisma.TransactionClient = this._prisma
+  ) {
+    return db.listenerRun.count({
+      where: { day, listener: { organizationId } },
     });
+  }
+
+  // The day's run: created, found, or reopened when it had failed. Calls at
+  // the same time get the same row. None once the workspace has `limit` runs.
+  async openRun(
+    organizationId: string,
+    listenerId: string,
+    day: string,
+    limit: number
+  ) {
+    const where = { listenerId_day: { listenerId, day } };
+    await retryOnConflict(async () => {
+      if (
+        await this._prisma.listenerRun.findUnique({
+          where,
+          select: { id: true },
+        })
+      ) {
+        return;
+      }
+
+      await this._prisma.$transaction(
+        async (tx) => {
+          if ((await this.countRuns(organizationId, day, tx)) < limit) {
+            await tx.listenerRun.createMany({
+              data: [{ listenerId, day }],
+              skipDuplicates: true,
+            });
+          }
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+      );
+    }, 3);
     await this._prisma.listenerRun.updateMany({
       where: { listenerId, day, error: { not: null } },
       data: { finishedAt: null, error: null },
     });
 
-    return this._prisma.listenerRun.findUniqueOrThrow({
-      where: { listenerId_day: { listenerId, day } },
-      select: runSelect,
-    });
+    return this._prisma.listenerRun.findUnique({ where, select: runSelect });
   }
 
   getRun(id: string) {

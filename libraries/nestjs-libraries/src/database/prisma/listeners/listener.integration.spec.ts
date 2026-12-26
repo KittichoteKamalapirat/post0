@@ -110,6 +110,15 @@ integration('listening in PostgreSQL', () => {
   const runOf = (listenerId: string) =>
     db.listenerRun.findFirstOrThrow({ where: { listenerId } });
 
+  // the day's run of a listener, with the daily limit out of the way
+  const openRun = async (listenerId: string, runDay: string) => {
+    const { organizationId } = await db.listener.findUniqueOrThrow({
+      where: { id: listenerId },
+      select: { organizationId: true },
+    });
+    return (await repository.openRun(organizationId, listenerId, runDay, 100))!;
+  };
+
   const items = (listenerId: string) =>
     db.listenerItem.findMany({
       where: { listenerId },
@@ -168,13 +177,11 @@ integration('listening in PostgreSQL', () => {
     });
     score.mockImplementationOnce(
       async () =>
-        new Map([
-          [0, { score: 90, idea: '\u0000' + 'z'.repeat(299) + emoji }],
-        ])
+        new Map([[0, { score: 90, idea: '\u0000' + 'z'.repeat(299) + emoji }]])
     );
     const orgId = await workspace();
     const { id } = await listener(orgId);
-    const run = await repository.openRun(id, day());
+    const run = await openRun(id, day());
 
     await serviceWith(web).run(run.id);
 
@@ -191,12 +198,12 @@ integration('listening in PostgreSQL', () => {
   it('asks the model only about what is new the next day', async () => {
     const orgId = await workspace();
     const { id } = await listener(orgId);
-    const yesterday = await repository.openRun(id, '2026-12-01');
+    const yesterday = await openRun(id, '2026-12-01');
     await service.run(yesterday.id);
     score.mockClear();
     asked['quick dinner'] = ['a', 'b', 'c'];
 
-    const today = await repository.openRun(id, '2026-12-02');
+    const today = await openRun(id, '2026-12-02');
     await service.run(today.id);
 
     expect(score).toHaveBeenCalledTimes(1);
@@ -218,7 +225,7 @@ integration('listening in PostgreSQL', () => {
       runDay: string,
       scores: Record<string, number>
     ) => {
-      const run = await repository.openRun(listenerId, runDay);
+      const run = await openRun(listenerId, runDay);
       await repository.saveFound(
         { id: run.id, listenerId },
         Object.keys(scores).map((name) => ({
@@ -326,10 +333,11 @@ integration('listening in PostgreSQL', () => {
   });
 
   it('opens one run a day, however many ask at once', async () => {
-    const { id } = await listener(await workspace());
+    const orgId = await workspace();
+    const { id } = await listener(orgId);
 
     const runs = await Promise.all(
-      Array.from({ length: 8 }, () => repository.openRun(id, day()))
+      Array.from({ length: 8 }, () => repository.openRun(orgId, id, day(), 4))
     );
 
     expect(new Set(runs.map((run) => run.id)).size).toBe(1);
@@ -339,7 +347,7 @@ integration('listening in PostgreSQL', () => {
   it('reopens a failed run where it stopped, and leaves a finished one', async () => {
     const orgId = await workspace();
     const { id } = await listener(orgId);
-    const run = await repository.openRun(id, day());
+    const run = await openRun(id, day());
     score.mockRejectedValueOnce(new Error('overloaded'));
     await expect(service.run(run.id)).rejects.toThrow('overloaded');
     await service.failRun(run.id);
@@ -380,10 +388,10 @@ integration('listening in PostgreSQL', () => {
       await create(orgId),
       await create(gone),
     ];
-    await repository.openRun(open, day());
-    const done = await repository.openRun(finished, day());
+    await openRun(open, day());
+    const done = await openRun(finished, day());
     await repository.finishRun(done.id, 'We could not check today. Try again.');
-    const old = await repository.openRun(yesterday, '2026-12-01');
+    const old = await openRun(yesterday, '2026-12-01');
     await repository.finishRun(old.id, null);
     await repository.update(orgId, paused, { ...values(), active: false });
     await repository.remove(orgId, removed);
@@ -403,7 +411,7 @@ integration('listening in PostgreSQL', () => {
   it('scores nothing for a listener paused after its search', async () => {
     const orgId = await workspace();
     const { id } = await listener(orgId);
-    const run = await repository.openRun(id, day());
+    const run = await openRun(id, day());
     await repository.saveFound(
       { id: run.id, listenerId: id },
       [{ ...conversation('a'), source: 'web' }],
@@ -443,10 +451,100 @@ integration('listening in PostgreSQL', () => {
     expect(search).toHaveBeenCalledTimes(2);
   });
 
+  const usedUp = {
+    status: 400,
+    message: "You have used today's checks, try again tomorrow.",
+  };
+  // A day's run of a listener that was removed again, `times` times over
+  const useRuns = async (orgId: string, times: number) => {
+    for (let index = 0; index < times; index++) {
+      const { id } = await service.create(orgId, values(`Again ${index}`));
+      await service.run((await runOf(id)).id);
+      await service.remove(orgId, id);
+    }
+  };
+  const runsOf = (organizationId: string) =>
+    db.listenerRun.count({ where: { listener: { organizationId } } });
+
+  it('stops checking after 4 runs in a day, removed listeners included', async () => {
+    const orgId = await workspace();
+    await useRuns(orgId, 4);
+
+    await expect(service.create(orgId, values('Fifth'))).rejects.toMatchObject(
+      usedUp
+    );
+
+    expect((await service.list(orgId)).listeners).toEqual([]);
+    expect(search).toHaveBeenCalledTimes(8);
+    await service.create(await workspace(), values('Elsewhere'));
+  });
+
+  it('refuses a fifth run by any request, and the sweep passes it by', async () => {
+    const orgId = await workspace();
+    const waiting = await listener(orgId, 'Since yesterday');
+    const off = (await repository.create(
+      orgId,
+      { ...values('Off'), active: false },
+      2
+    ))!;
+    await service.remove(orgId, off.id);
+    await useRuns(orgId, 3);
+    const checked = await service.create(orgId, values('Checked'));
+    await service.run((await runOf(checked.id)).id);
+    const paused = { ...values('Checked'), active: false };
+
+    await expect(service.runNow(orgId, waiting.id)).rejects.toMatchObject(
+      usedUp
+    );
+    // only this one, other tests leave listeners in the database
+    const due = jest
+      .spyOn(repository, 'due')
+      .mockResolvedValueOnce([{ id: waiting.id, organizationId: orgId }]);
+    await service.startDue();
+    due.mockRestore();
+    expect(
+      await db.listenerRun.count({ where: { listenerId: waiting.id } })
+    ).toBe(0);
+    await service.update(orgId, waiting.id, { ...values(), active: false });
+    await expect(
+      service.update(orgId, waiting.id, values())
+    ).rejects.toMatchObject(usedUp);
+
+    // a listener that has its run of the day is not asking for another
+    await expect(service.runNow(orgId, checked.id)).resolves.toMatchObject({
+      running: false,
+    });
+    await service.update(orgId, checked.id, paused);
+    await service.update(orgId, checked.id, values('Checked'));
+    expect(await runsOf(orgId)).toBe(4);
+  });
+
+  it('keeps to 4 runs when many are asked for at once', async () => {
+    const orgId = await workspace();
+    const ids: string[] = [];
+    for (let index = 0; index < 8; index++) {
+      ids.push((await repository.create(orgId, values(), 100))!.id);
+    }
+
+    const results = await Promise.allSettled(
+      ids.map((id) => service.runNow(orgId, id))
+    );
+
+    expect(await runsOf(orgId)).toBeLessThanOrEqual(4);
+    expect(
+      results.filter((one) => one.status === 'fulfilled').length
+    ).toBeLessThanOrEqual(4);
+    for (const one of results) {
+      if (one.status === 'rejected') {
+        expect([400, 409]).toContain(one.reason.status);
+      }
+    }
+  });
+
   it('forgets rejected conversations after 30 days, and keeps matches', async () => {
     const orgId = await workspace();
     const { id } = await listener(orgId);
-    const run = await repository.openRun(id, '2026-11-01');
+    const run = await openRun(id, '2026-11-01');
     const long = dayjs().subtract(31, 'day').toDate();
     await db.listenerItem.createMany({
       data: [
@@ -494,7 +592,7 @@ integration('listening in PostgreSQL', () => {
     expect(await isWorkspaceEmpty(db, gone)).toBe(true);
     for (const orgId of [gone, kept]) {
       const { id } = await listener(orgId);
-      const run = await repository.openRun(id, day());
+      const run = await openRun(id, day());
       await service.run(run.id);
     }
     expect(await isWorkspaceEmpty(db, gone)).toBe(false);
