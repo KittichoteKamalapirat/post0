@@ -49,6 +49,50 @@ export class AuthService {
     return verify(token, process.env.JWT_SECRET!);
   }
 
+  // Signs a token that is good for one job only (an emailed link). The
+  // purpose claim keeps it from ever being accepted as a sign-in session.
+  static signPurposeJWT(purpose: string, value: object, expiresIn: string) {
+    return sign({ ...value, purpose }, process.env.JWT_SECRET!, {
+      expiresIn,
+    } as any);
+  }
+
+  static verifyPurposeJWT<T>(token: string, purpose: string): T | null {
+    try {
+      const payload = verify(token, process.env.JWT_SECRET!) as any;
+      return payload?.purpose === purpose ? (payload as T) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // A session token is a signed user. Tokens made for an emailed link (a
+  // purpose claim, the older reset links that carried an expires date, or the
+  // older activation links that carried a not-yet-activated user) are
+  // refused, so a link can never be used as a login. A not-yet-activated
+  // user can't use the app anyway, and activating hands out a new session.
+  static verifySessionJWT<T extends { id?: unknown }>(token: string): T | null {
+    const payload = verify(token, process.env.JWT_SECRET!) as any;
+    if (!payload || typeof payload !== 'object') return null;
+    if ('purpose' in payload || 'expires' in payload) return null;
+    if (payload.activated === false) return null;
+    return payload as T;
+  }
+
+  // Activation links sent before they had their own token carried the whole
+  // signed, not-yet-activated user. They still activate, once.
+  static verifyLegacyActivationJWT<T>(token: string): T | null {
+    try {
+      const payload = verify(token, process.env.JWT_SECRET!) as any;
+      if (!payload || typeof payload !== 'object' || 'purpose' in payload) {
+        return null;
+      }
+      return payload.activated === false ? (payload as T) : null;
+    } catch {
+      return null;
+    }
+  }
+
   static fixedEncryption(value: string) {
     return encrypt_legacy_using_IV(value);
   }

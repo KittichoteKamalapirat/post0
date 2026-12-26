@@ -26,7 +26,8 @@ export class EnterpriseController {
       'providerName' in payload ||
       'activated' in payload ||
       'orgId' in payload || // team invite token
-      'expires' in payload // password reset token
+      'expires' in payload || // older password reset token
+      'purpose' in payload // emailed link token
     ) {
       throw new Error('Invalid enterprise token');
     }
