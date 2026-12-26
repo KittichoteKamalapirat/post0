@@ -28,7 +28,8 @@ export const useCalendarLabel = () => {
 export const useMenuItem = () => {
   const t = useT();
   const user = useUser();
-  const { createEnabled, toolsEnabled, seoEnabled } = useVariables();
+  const { createEnabled, toolsEnabled, leagueEnabled, seoEnabled } =
+    useVariables();
   const calendarLabel = useCalendarLabel();
 
   const firstMenu = [
@@ -97,6 +98,29 @@ export const useMenuItem = () => {
       ),
       path: '/creator-tools',
       hide: !toolsEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
+    },
+    {
+      name: t('league', 'League'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M6.5 3.5H13.5V8C13.5 9.933 11.933 11.5 10 11.5C8.067 11.5 6.5 9.933 6.5 8V3.5ZM6.5 5H4V6C4 7.38 5.12 8.5 6.5 8.5M13.5 5H16V6C16 7.38 14.88 8.5 13.5 8.5M10 11.5V14.5M7 16.5H13"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/league',
+      hide: !leagueEnabled || !!user?.post0Guest,
       inAccountSheet: true,
     },
     {
