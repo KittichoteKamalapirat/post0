@@ -246,18 +246,28 @@ export class ToolsService {
     return { name, why: text(answer.why, 500), beats, ...tries };
   }
 
-  async findRisingTopics(org: string, { niche, market }: RisingTopicsDto) {
+  async findRisingTopics(
+    org: string,
+    { niche, period, market }: RisingTopicsDto
+  ) {
     this.assertEnabled();
     if (!this._dataforseoService.enabled()) {
       throw new HttpException('This cannot be run right now', 503);
     }
 
     // the same search gives everybody the same topics, and is free again
-    const kept = `trends:youtube:${market || 'world'}:${niche.toLowerCase()}`;
+    const kept = `trends:youtube:${period}:${
+      market || 'world'
+    }:${niche.toLowerCase()}`;
     const known = await ioRedis.get(kept);
     if (known) {
       const used = Number(await ioRedis.get(this.key('rising', org)));
-      return { niche, ...JSON.parse(known), ...this.tries('rising', used) };
+      return {
+        niche,
+        period,
+        ...JSON.parse(known),
+        ...this.tries('rising', used),
+      };
     }
 
     const failed = new HttpException(
@@ -265,14 +275,16 @@ export class ToolsService {
       424
     );
     const { answer, tries } = await this.use('rising', org, () =>
-      this._dataforseoService.youtubeTrends(niche, market).catch((err) => {
-        console.error('Rising topics failed:', err);
-        // a call that was billed, or got no answer and may have been, counts
-        if (err instanceof DataforseoError && (err.cost > 0 || !err.code)) {
-          return null;
-        }
-        throw failed;
-      })
+      this._dataforseoService
+        .youtubeTrends(niche, period, market)
+        .catch((err) => {
+          console.error('Rising topics failed:', err);
+          // a call that was billed, or got no answer and may have been, counts
+          if (err instanceof DataforseoError && (err.cost > 0 || !err.code)) {
+            return null;
+          }
+          throw failed;
+        })
     );
     if (!answer) {
       throw failed;
@@ -297,7 +309,7 @@ export class ToolsService {
         .slice(0, MAX_TOPICS),
     };
     await ioRedis.set(kept, JSON.stringify(topics), 'EX', TOPICS_KEPT);
-    return { niche, ...topics, ...tries };
+    return { niche, period, ...topics, ...tries };
   }
 
   // Made small enough to send, and without what the camera wrote in the file

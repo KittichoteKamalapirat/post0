@@ -789,7 +789,7 @@ describe('DataforseoService', () => {
     it('asks for the searches around one word on YouTube, worldwide', async () => {
       lists({ top: [], rising: [] });
 
-      expect(await service.youtubeTrends('  cook-ware, "easy"  ')).toEqual({
+      expect(await service.youtubeTrends('  cook-ware, "easy"  ', '30')).toEqual({
         rising: [],
         top: [],
         cost: 0.011,
@@ -801,7 +801,7 @@ describe('DataforseoService', () => {
         {
           keywords: ['cook ware easy'],
           type: 'youtube',
-          time_range: 'past_90_days',
+          time_range: 'past_30_days',
           item_types: ['google_trends_queries_list'],
         },
       ]);
@@ -818,7 +818,7 @@ describe('DataforseoService', () => {
         ],
       });
 
-      expect(await service.youtubeTrends('tennis serve', 'th')).toEqual({
+      expect(await service.youtubeTrends('tennis serve', '365', 'th')).toEqual({
         rising: [
           { query: 'kick serve', growth: 41250 },
           { query: 'serve toss', growth: 90 },
@@ -827,6 +827,7 @@ describe('DataforseoService', () => {
         cost: 0.011,
       });
       expect(sent()[0]).toMatchObject({
+        time_range: 'past_12_months',
         location_code: 2764,
         language_code: 'th',
       });
@@ -834,13 +835,13 @@ describe('DataforseoService', () => {
 
     it('takes a niche without lists as empty, and no result as a failure', async () => {
       answer(envelope({ result: [{ items: null }] }));
-      expect(await service.youtubeTrends('tiny')).toMatchObject({
+      expect(await service.youtubeTrends('tiny', '90')).toMatchObject({
         rising: [],
         top: [],
       });
 
       answer(envelope({ result: null }));
-      await expect(service.youtubeTrends('tiny')).rejects.toThrow('no trends');
+      await expect(service.youtubeTrends('tiny', '90')).rejects.toThrow('no trends');
     });
   });
 });

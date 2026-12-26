@@ -7,6 +7,7 @@ import {
   send,
   useLoad,
 } from '@post0/frontend/components/create/use.video.projects';
+import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 import type { SeoMarket } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type {
   AccountGrade,
@@ -53,11 +54,11 @@ export const useFormatBreakdown = () => {
 export const useRisingTopics = () => {
   const fetch = useFetch();
   return useCallback(
-    (niche: string, market?: SeoMarket) =>
+    (niche: string, period: TrendPeriod, market?: SeoMarket) =>
       send<RisingTopics>(
         fetch('/creator-tools/rising', {
           method: 'POST',
-          body: JSON.stringify({ niche, market }),
+          body: JSON.stringify({ niche, period, market }),
         })
       ),
     []
