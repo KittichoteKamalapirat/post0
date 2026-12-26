@@ -108,3 +108,27 @@ describe('Agent discovery', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 });
+
+describe('AI search switch', () => {
+  it.each(['', 'false'])(
+    'answers 404 for the page when the switch is "%s"',
+    async (value) => {
+      vi.stubEnv('POST0_SEO_ENABLED', value);
+      const response = await request('/seo');
+      expect(response.status).toBe(404);
+    }
+  );
+
+  it('serves the page when the switch is on', async () => {
+    vi.stubEnv('POST0_SEO_ENABLED', 'true');
+    const response = await request('/seo');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+  });
+
+  it('sends a signed out visitor to log in as for any app page', async () => {
+    vi.stubEnv('POST0_SEO_ENABLED', 'false');
+    const response = await request('/seo', false);
+    expect(response.headers.get('location')).toBe('https://dev.post0.ai/auth');
+  });
+});

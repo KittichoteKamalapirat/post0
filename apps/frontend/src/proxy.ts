@@ -223,6 +223,12 @@ export async function proxy(request: NextRequest) {
     );
   }
 
+  // The page's notFound() cannot set the status: the signed in shell renders
+  // pages in the browser only.
+  if (nextUrl.pathname === '/seo' && process.env.POST0_SEO_ENABLED !== 'true') {
+    return NextResponse.rewrite(new URL('/404', nextUrl.href), { status: 404 });
+  }
+
   const dashboard = process.env.IS_GENERAL ? '/launches' : '/analytics';
   // Login reloads the auth page after setting its cookie.
   if (nextUrl.pathname.startsWith('/auth') && authCookie) {
