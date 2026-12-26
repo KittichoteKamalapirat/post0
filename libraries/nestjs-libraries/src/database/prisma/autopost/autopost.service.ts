@@ -1,3 +1,4 @@
+import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { Injectable } from '@nestjs/common';
 import { AutopostRepository } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.repository';
 import { AutopostDto } from '@post0/nestjs-libraries/dtos/autopost/autopost.dto';
@@ -136,9 +137,18 @@ export class AutopostService {
     return data;
   }
 
+  private safeFetch(url: string) {
+    return fetch(url, {
+      // @ts-ignore — undici option, not in lib.dom fetch types
+      dispatcher: getSsrfSafeDispatcher(),
+    });
+  }
+
   async loadXML(url: string) {
     try {
-      const { items } = await parser.parseURL(url);
+      const { items } = await parser.parseString(
+        await (await this.safeFetch(url)).text()
+      );
       const findLast = items.reduce(
         (all: any, current: any) => {
           if (dayjs(current.pubDate).isAfter(all.pubDate)) {
@@ -188,7 +198,7 @@ export class AutopostService {
 
   async loadUrl(url: string) {
     try {
-      const loadDom = new JSDOM(await (await fetch(url)).text());
+      const loadDom = new JSDOM(await (await this.safeFetch(url)).text());
       loadDom.window.document
         .querySelectorAll('script')
         .forEach((s) => s.remove());
