@@ -39,6 +39,7 @@ model Organization {
   github              GitHub[]
   Integration         Integration[]
   inspirations        Inspiration[]
+  listeners           Listener[]
   media               Media[]
   buyerOrganization   MessagesGroup[]
   notifications       Notifications[]
@@ -1022,4 +1023,62 @@ model Announcement {
   description String
   color       AnnouncementColor @default(INFO)
   createdAt   DateTime          @default(now())
+}
+
+model Listener {
+  id             String         @id @default(uuid())
+  organizationId String
+  name           String
+  // What the customer wants to hear about, in their own words
+  description    String
+  questions      String[]
+  active         Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  runs           ListenerRun[]
+  items          ListenerItem[]
+
+  @@index([organizationId])
+}
+
+// One run per listener per UTC day. finishedAt empty: open. error set: failed.
+model ListenerRun {
+  id          String         @id @default(uuid())
+  listenerId  String
+  day         String
+  searchedAt  DateTime?
+  finishedAt  DateTime?
+  // Written for the customer to read
+  error       String?
+  // Sources that did not answer
+  unavailable String[]       @default([])
+  createdAt   DateTime       @default(now())
+  listener    Listener       @relation(fields: [listenerId], references: [id], onDelete: Cascade)
+  items       ListenerItem[]
+
+  @@unique([listenerId, day])
+}
+
+// Everything a listener has read, kept or not, so nothing is scored twice.
+// score empty: waiting. idea set: a match. score without idea: rejected.
+model ListenerItem {
+  id          String      @id @default(uuid())
+  listenerId  String
+  runId       String
+  source      String
+  url         String
+  title       String
+  snippet     String
+  score       Int?
+  idea        String?
+  usedAt      DateTime?
+  dismissedAt DateTime?
+  createdAt   DateTime    @default(now())
+  listener    Listener    @relation(fields: [listenerId], references: [id], onDelete: Cascade)
+  run         ListenerRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([listenerId, url])
+  @@index([runId])
 }
