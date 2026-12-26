@@ -128,21 +128,40 @@ export const brandKey = (name: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 
+const words = (name: string) => name.split(/\s+/).map(brandKey).filter(Boolean);
+
+// whether one name begins with the whole words of the other
+const begins = (name: string[], start: string[]) =>
+  start.length > 0 && start.every((word, index) => word === name[index]);
+
 // The names come from a model and are not trusted: one stays only if the answer
-// says it and it is not a brand we already follow
+// says it and it is not a brand we already follow. "Blue Bottle" is Blue Bottle
+// Coffee, so a shorter or longer form of a known name is left out too, and so is
+// the "acme" of acme.com
 export const otherBrands = (
   answer: string,
   names: unknown[],
   known: Brand[]
 ): OtherBrand[] => {
-  const ours = new Set(known.flatMap(spellings).map(brandKey));
+  const ours = new Set(
+    known
+      .flatMap((brand) => [
+        ...spellings(brand),
+        (brand.domain && domainStem(brand.domain)) || '',
+      ])
+      .map(brandKey)
+  );
+  const ourWords = known.map((brand) => words(brand.name));
+  const isOurs = (name: string) =>
+    ours.has(brandKey(name)) ||
+    ourWords.some(
+      (mine) => begins(mine, words(name)) || begins(words(name), mine)
+    );
   const listed = names
     .map((name) => (typeof name === 'string' ? name.trim() : ''))
     .filter(
       (name) =>
-        name.length <= MAX_OTHER_NAME &&
-        !!brandKey(name) &&
-        !ours.has(brandKey(name))
+        name.length <= MAX_OTHER_NAME && !!brandKey(name) && !isOurs(name)
     )
     .map((name) => ({ name, own: false }));
   const said = matchBrands(answer, [], listed).filter((p) => p.mentioned);
