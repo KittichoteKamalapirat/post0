@@ -1,3 +1,8 @@
+import type {
+  AdFormat,
+  AdPart,
+} from '@post0/nestjs-libraries/dtos/tools/ad.score.dto';
+
 export interface HookVersion {
   line: string;
   score: number;
@@ -25,9 +30,18 @@ export interface FormatBreakdown extends Tries {
   beats: FormatBeat[];
 }
 
+export interface AdScore extends Tries {
+  // the sum of the points of the parts
+  score: number;
+  format: AdFormat;
+  parts: { key: AdPart; points: number; note: string }[];
+  fixes: string[];
+}
+
 export interface CreatorTools {
   hookTest: Tries;
   format: Tries;
+  ad: Tries;
   grade: { channels: GradeChannel[]; platforms: string[] };
 }
 
