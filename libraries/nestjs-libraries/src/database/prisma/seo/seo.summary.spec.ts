@@ -11,7 +11,7 @@ const answer = ({
   own = false,
   cited = false,
   listed = [] as string[],
-  others = [] as string[],
+  others = [] as string[] | null,
   sites = [] as string[],
 } = {}): Answer => ({
   question,
@@ -26,7 +26,7 @@ const answer = ({
       firstMention: null,
     })),
   ],
-  others: others.map((name) => ({ name, firstMention: 0 })),
+  others: others && others.map((name) => ({ name, firstMention: 0 })),
   citations: sites.map((url, index) => ({
     url: `https://${url}`,
     domain: url.split('/')[0],
@@ -178,6 +178,41 @@ describe('where the customer is missing', () => {
       // three at most, the most named first
       { question: 'B?', brands: ['Buffer', 'Later', 'Rival'] },
       { question: 'A?', brands: [] },
+    ]);
+  });
+});
+
+describe('an answer nobody could be read from', () => {
+  it('does not turn a gap into one that named nobody', () => {
+    expect(
+      of(
+        answer({ question: 'A?', others: null }),
+        answer({ question: 'B?', others: null }),
+        answer({ question: 'B?' }),
+        answer({ question: 'C?', others: null, listed: ['Rival'] }),
+        answer({ question: 'D?', others: null }),
+        answer({ question: 'D?', others: ['Buffer'] }),
+        answer({ question: 'E?' })
+      ).gaps
+    ).toEqual([
+      { question: 'A?', brands: null },
+      { question: 'B?', brands: null },
+      // a name we do know is still a name it gave
+      { question: 'C?', brands: ['Rival'] },
+      { question: 'D?', brands: ['Buffer'] },
+      { question: 'E?', brands: [] },
+    ]);
+  });
+
+  it('adds no found brand to the ranking', () => {
+    expect(
+      of(
+        answer({ others: null, listed: ['Rival'] }),
+        answer({ others: ['Buffer'] })
+      ).brands.filter((p) => p.count)
+    ).toEqual([
+      { name: 'Rival', kind: 'listed', count: 1 },
+      { name: 'Buffer', kind: 'other', count: 1 },
     ]);
   });
 });

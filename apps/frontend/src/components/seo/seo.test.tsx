@@ -674,6 +674,24 @@ it('turns a missed question into a video, a copied idea or a post', async () => 
   expect(api.compose).toHaveBeenCalledWith([{ content: CHEAP }]);
 });
 
+it('says nothing about who was named where that is unknown', async () => {
+  state.checks.c1 = {
+    ...done,
+    insights: {
+      ...done.insights,
+      gaps: [{ question: CHEAP, brands: null }],
+    },
+  };
+  await openCheck();
+  const missing = section('Where you are missing');
+
+  expect(missing.getByText(CHEAP)).toBeTruthy();
+  expect(missing.queryByText(/AI named/)).toBeNull();
+  expect(
+    missing.getByRole('button', { name: `Write a post: ${CHEAP}` })
+  ).toBeTruthy();
+});
+
 it('writes a long or odd question into the address and the post safely', async () => {
   const question = `Is <b>this</b> & that ${'x'.repeat(430)}\u{1F600}`;
   state.checks.c1 = {

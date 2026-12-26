@@ -842,6 +842,10 @@ describe('SeoService', () => {
     it.each([
       ['the model fails', () => Promise.reject(new Error('429'))],
       ['the model sends garbage', () => Promise.resolve({} as any)],
+      [
+        'there is no key',
+        () => Promise.reject(new Error('OPENAI_API_KEY is not set')),
+      ],
     ])(
       'keeps the answer and the charge when %s',
       async (_, reply) => {
@@ -857,7 +861,11 @@ describe('SeoService', () => {
           status: 'answered',
           answer: 'Buffer.',
         });
-        expect(answers[0].others).toBe('[]');
+        // unknown, which is not the same as nobody
+        expect(answers[0].others).toBeNull();
+        expect(check.insights.gaps).toEqual([
+          { question: one.questions[0], brands: null },
+        ]);
         expect(await left()).toBe(299);
         expect(console.error).toHaveBeenCalledWith(
           expect.stringContaining('other brands'),
@@ -865,6 +873,19 @@ describe('SeoService', () => {
         );
       }
     );
+
+    it('says nobody was named only when the model said so', async () => {
+      const { service, provider, open, answers } = setup();
+      const { id } = await service.startCheck('org', one);
+      provider(() => answered('Nothing to recommend.'));
+
+      const check = await open(id);
+
+      expect(answers[0].others).toBe('[]');
+      expect(check.insights.gaps).toEqual([
+        { question: one.questions[0], brands: [] },
+      ]);
+    });
 
     it('keeps the answer and the charge when the names cannot be saved', async () => {
       const { service, provider, open, left, saveOthers } = setup();
