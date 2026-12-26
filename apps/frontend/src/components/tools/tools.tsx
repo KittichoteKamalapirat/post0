@@ -9,34 +9,21 @@ import {
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
 import { HookTest } from '@post0/frontend/components/tools/hook.score';
+import { GradeAccount } from '@post0/frontend/components/tools/grade.account';
 import { FormatBreakdown } from '@post0/frontend/components/tools/format.breakdown';
 import { useCreatorTools } from '@post0/frontend/components/tools/use.tools';
 
-const TOOLS = ['hookTest', 'format'] as const;
+const TOOLS = ['hookTest', 'format', 'grade'] as const;
 type Tool = (typeof TOOLS)[number];
-
-// The tools that do not work yet show what comes next
-const useComingSoon = () => {
-  const t = useT();
-  return [
-    {
-      name: t('tools_grade', 'Grade my account'),
-      note: t(
-        'tools_grade_note',
-        'A report card for your channel, with what to fix first'
-      ),
-    },
-  ];
-};
 
 export const Tools: FC = () => {
   const t = useT();
   const { data, error, mutate } = useCreatorTools();
-  const comingSoon = useComingSoon();
   const [tool, setTool] = useState<Tool>('hookTest');
   const names: Record<Tool, string> = {
     hookTest: t('tools_hook', 'Hook test'),
     format: t('tools_format', 'Steal this format'),
+    grade: t('tools_grade', 'Grade my account'),
   };
 
   if (!data) {
@@ -106,27 +93,9 @@ export const Tools: FC = () => {
           onRefused={() => void mutate()}
         />
       </div>
-      <section className="w-full max-w-[760px] mx-auto">
-        <h3 className="mb-[14px] text-[18px] font-[700]">
-          {t('tools_more', 'More tools')}
-        </h3>
-        <ul className="grid grid-cols-1 gap-[12px]">
-          {comingSoon.map(({ name, note }) => (
-            <li
-              key={name}
-              className="p-[16px] rounded-[16px] border border-post0-line bg-white"
-            >
-              <span className="inline-block h-[24px] px-[10px] rounded-full bg-post0-fill text-post0-ink text-[12px] font-[600] leading-[24px]">
-                {t('create_coming_soon', 'Coming soon')}
-              </span>
-              <div className="mt-[10px] text-[15px] font-[600]">{name}</div>
-              <div className="mt-[2px] text-[13px] leading-[1.4] text-post0-muted">
-                {note}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div hidden={tool !== 'grade'}>
+        <GradeAccount {...data.grade} />
+      </div>
     </div>
   );
 };

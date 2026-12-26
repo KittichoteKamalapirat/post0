@@ -1,0 +1,99 @@
+import { ValidationPipe } from '@nestjs/common';
+import { StartSeoCheckDto, SuggestSeoQuestionsDto } from './seo.dto';
+
+// the same pipe the backend runs every body through
+const pipe = new ValidationPipe({ transform: true });
+const read = (metatype: any, body: object) =>
+  pipe.transform(body, { type: 'body', metatype });
+
+const check = {
+  brand: ' Acme ',
+  domain: 'https://www.Acme.com/pricing?ref=1',
+  competitors: [{ name: 'Rival', domain: 'http://rival.io/' }, { name: 'Other' }],
+  questions: [' What is the best tool? ', 'Which tool is cheapest?'],
+  engines: ['chatgpt', 'gemini', 'google_ai_overview'],
+};
+
+describe('StartSeoCheckDto', () => {
+  it('stores bare domains and trimmed text', async () => {
+    const body = await read(StartSeoCheckDto, {
+      ...check,
+      competitors: [...check.competitors, { name: 'Blank', domain: '  ' }],
+    });
+
+    expect(body).toMatchObject({
+      brand: 'Acme',
+      domain: 'acme.com',
+      competitors: [
+        { name: 'Rival', domain: 'rival.io' },
+        { name: 'Other' },
+        { name: 'Blank' },
+      ],
+      questions: ['What is the best tool?', 'Which tool is cheapest?'],
+    });
+    expect(body.competitors[2].domain).toBeUndefined();
+  });
+
+  const questions = (count: number) =>
+    Array.from({ length: count }, (_, i) => `Question number ${i}`);
+
+  it('accepts the largest request', async () => {
+    await expect(
+      read(StartSeoCheckDto, {
+        ...check,
+        brand: 'b'.repeat(80),
+        domain: `${'a.'.repeat(125)}com`,
+        competitors: Array.from({ length: 5 }, (_, i) => ({ name: `R${i}` })),
+        questions: [...questions(9), 'q'.repeat(300)],
+      })
+    ).resolves.toBeDefined();
+  });
+
+  it.each([
+    ['no brand', { brand: '  ' }],
+    ['a long brand', { brand: 'b'.repeat(81) }],
+    ['no domain', { domain: '' }],
+    ['a domain without a suffix', { domain: 'localhost' }],
+    ['a very long domain', { domain: `${'a.'.repeat(20000)}com` }],
+    [
+      'a rival with a very long domain',
+      { competitors: [{ name: 'R', domain: `${'a.'.repeat(20000)}com` }] },
+    ],
+    ['an IP address', { domain: 'http://127.0.0.1' }],
+    ['words as a domain', { domain: 'not a domain' }],
+    ['six rivals', { competitors: questions(6).map((name) => ({ name })) }],
+    ['a rival without a name', { competitors: [{ domain: 'rival.io' }] }],
+    ['a rival with a bad domain', { competitors: [{ name: 'R', domain: 'x' }] }],
+    ['no questions', { questions: [] }],
+    ['eleven questions', { questions: questions(11) }],
+    ['a short question', { questions: ['why?'] }],
+    ['a long question', { questions: ['q'.repeat(301)] }],
+    ['the same question twice', { questions: ['Which one?', 'which one? '] }],
+    ['no engines', { engines: [] }],
+    ['an unknown engine', { engines: ['copilot'] }],
+    ['the same engine twice', { engines: ['gemini', 'gemini'] }],
+  ])('rejects %s', async (_, change) => {
+    await expect(
+      read(StartSeoCheckDto, { ...check, ...change })
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('SuggestSeoQuestionsDto', () => {
+  const ask = {
+    brand: 'Acme',
+    domain: 'www.acme.com',
+    description: 'Schedules social posts',
+  };
+
+  it('takes a description of 10 to 600 characters', async () => {
+    await expect(read(SuggestSeoQuestionsDto, ask)).resolves.toMatchObject({
+      domain: 'acme.com',
+    });
+    for (const description of ['too short', 'd'.repeat(601)]) {
+      await expect(
+        read(SuggestSeoQuestionsDto, { ...ask, description })
+      ).rejects.toMatchObject({ status: 400 });
+    }
+  });
+});

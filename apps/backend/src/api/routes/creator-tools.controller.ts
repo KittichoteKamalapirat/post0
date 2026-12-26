@@ -4,6 +4,7 @@ import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { ToolsService } from '@post0/nestjs-libraries/database/prisma/tools/tools.service';
 import { HookTestDto } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
+import { GradeAccountDto } from '@post0/nestjs-libraries/dtos/tools/grade.account.dto';
 import { FormatBreakdownDto } from '@post0/nestjs-libraries/dtos/tools/format.breakdown.dto';
 
 @ApiTags('Creator tools')
@@ -27,5 +28,13 @@ export class CreatorToolsController {
     @Body() body: FormatBreakdownDto
   ) {
     return this._toolsService.breakDownFormat(org.id, body);
+  }
+
+  @Post('/grade')
+  gradeAccount(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: GradeAccountDto
+  ) {
+    return this._toolsService.gradeAccount(org, body);
   }
 }

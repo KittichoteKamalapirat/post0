@@ -64,6 +64,7 @@ import { OauthProvider } from '@post0/backend/services/auth/providers/oauth.prov
 import { NativeAuthVerifierService } from '@post0/backend/services/auth/native-auth-verifier.service';
 import { Post0BatchesController } from '@post0/backend/api/routes/post0-batches.controller';
 import { StripeController } from '@post0/backend/api/routes/stripe.controller';
+import { SeoController } from '@post0/backend/api/routes/seo.controller';
 import { ListenersController } from '@post0/backend/api/routes/listeners.controller';
 
 const authenticatedController = [
@@ -91,6 +92,7 @@ const authenticatedController = [
   OAuthAuthorizedController,
   AnnouncementsController,
   AdminController,
+  SeoController,
   ListenersController,
 ];
 

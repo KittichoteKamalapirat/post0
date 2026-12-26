@@ -8,6 +8,7 @@ import {
   useLoad,
 } from '@post0/frontend/components/create/use.video.projects';
 import type {
+  AccountGrade,
   CreatorTools,
   FormatBreakdown,
   HookResult,
@@ -40,6 +41,20 @@ export const useFormatBreakdown = () => {
         fetch('/creator-tools/format', {
           method: 'POST',
           body: JSON.stringify({ words, idea }),
+        })
+      ),
+    []
+  );
+};
+
+export const useGradeAccount = () => {
+  const fetch = useFetch();
+  return useCallback(
+    (integration: string) =>
+      send<AccountGrade>(
+        fetch('/creator-tools/grade', {
+          method: 'POST',
+          body: JSON.stringify({ integration }),
         })
       ),
     []

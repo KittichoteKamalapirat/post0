@@ -100,6 +100,7 @@ export class InstagramStandaloneProvider
   dto = InstagramDto;
 
   editor = 'normal' as const;
+  gradeAccount = true;
   maxLength() {
     return 2200;
   }

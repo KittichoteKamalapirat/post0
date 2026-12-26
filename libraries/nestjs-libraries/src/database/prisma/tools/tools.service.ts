@@ -1,4 +1,5 @@
 import { HttpException, Injectable } from '@nestjs/common';
+import { Organization } from '@prisma/client';
 import dayjs from 'dayjs';
 import {
   ContentFilterFinishReasonError,
@@ -12,6 +13,10 @@ import {
   HOOK_LENGTH,
   HookTestDto,
 } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
+import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
+import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
+import { AnalyticsData } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { GradeAccountDto } from '@post0/nestjs-libraries/dtos/tools/grade.account.dto';
 import { FormatBreakdownDto } from '@post0/nestjs-libraries/dtos/tools/format.breakdown.dto';
 
 dayjs.extend(utc);
@@ -36,6 +41,32 @@ const STRONGER_VERSIONS = 3;
 const MAX_BEATS = 6;
 const LINE_LENGTH = 200;
 
+// Grade my account uses no model: a channel's own recent numbers are held
+// against fixed steps. Each subject is how many viewers in a hundred did one
+// thing, and `steps` are the lowest numbers for an A, B, C and D. The steps
+// are Post0's rule of thumb, and the page says so.
+const GRADES = ['A', 'B', 'C', 'D', 'F'] as const;
+const SUBJECTS = [
+  { key: 'likes', label: /^(recent )?likes$/i, steps: [5, 3, 1.5, 0.75] },
+  {
+    key: 'comments',
+    label: /^(recent )?comments$/i,
+    steps: [0.5, 0.25, 0.1, 0.05],
+  },
+  { key: 'shares', label: /^(recent )?shares$/i, steps: [1, 0.5, 0.25, 0.1] },
+] as const;
+const VIEWS = /^views$/i;
+// Fewer views than this say nothing yet
+const VIEWS_TO_GRADE = 100;
+const GRADE_DAYS = 30;
+
+const total = (analytics: AnalyticsData[], label: RegExp) => {
+  const found = analytics.find((metric) => label.test(metric.label));
+  return found
+    ? found.data.reduce((sum, point) => sum + (Number(point.total) || 0), 0)
+    : undefined;
+};
+
 const score = (value: unknown) =>
   Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
 
@@ -44,7 +75,27 @@ const text = (value: unknown, length: number) =>
 
 @Injectable()
 export class ToolsService {
-  constructor(private _openAi: OpenaiService) {}
+  constructor(
+    private _openAi: OpenaiService,
+    private _integrationService: IntegrationService,
+    private _integrationManager: IntegrationManager
+  ) {}
+
+  private canGrade(channel: {
+    type: string;
+    disabled: boolean;
+    deletedAt: Date | null;
+    providerIdentifier: string;
+  }) {
+    return (
+      channel.type === 'social' &&
+      !channel.disabled &&
+      !channel.deletedAt &&
+      !!this._integrationManager.getSocialIntegration(
+        channel.providerIdentifier
+      )?.gradeAccount
+    );
+  }
 
   private assertEnabled() {
     if (process.env.POST0_TOOLS_ENABLED !== 'true') {
@@ -92,7 +143,22 @@ export class ToolsService {
         this.tries(tool, Number(await ioRedis.get(this.key(tool, org))))
       )
     );
-    return { hookTest, format };
+    const channels = (await this._integrationService.getIntegrationsList(org))
+      .filter((channel) => this.canGrade(channel))
+      .map(({ id, name, picture, providerIdentifier }) => ({
+        id,
+        name,
+        picture,
+        identifier: providerIdentifier,
+      }));
+    return {
+      hookTest,
+      format,
+      grade: {
+        channels,
+        platforms: this._integrationManager.getGradeAccountPlatforms(),
+      },
+    };
   }
 
   async testHook(org: string, body: HookTestDto) {
@@ -143,5 +209,64 @@ export class ToolsService {
     }
 
     return { name, why: text(answer.why, 500), beats, ...tries };
+  }
+
+  async gradeAccount(org: Organization, body: GradeAccountDto) {
+    this.assertEnabled();
+    const channel = await this._integrationService.getIntegrationById(
+      org.id,
+      body.integration
+    );
+    if (!channel || !this.canGrade(channel)) {
+      throw new HttpException('This channel cannot be graded', 404);
+    }
+
+    const analytics = await this._integrationService.checkAnalytics(
+      org,
+      channel.id,
+      String(GRADE_DAYS)
+    );
+    // no numbers at all is a platform that did not answer, not a quiet channel
+    if (!analytics.length) {
+      throw new HttpException(
+        'Could not read this channel. Try again later, or reconnect it.',
+        424
+      );
+    }
+    const views = total(analytics, VIEWS) || 0;
+    const subjects =
+      views < VIEWS_TO_GRADE
+        ? []
+        : SUBJECTS.flatMap(({ key, label, steps }) => {
+            const count = total(analytics, label);
+            if (count === undefined) {
+              return [];
+            }
+            const per100 = (count / views) * 100;
+            const step = steps.findIndex((lowest) => per100 >= lowest);
+            return [
+              {
+                key,
+                per100: Math.round(per100 * 100) / 100,
+                grade: GRADES.at(step)!,
+              },
+            ];
+          });
+
+    return {
+      views,
+      subjects,
+      // the middle of the subjects, null when there is too little to grade
+      grade: subjects.length
+        ? GRADES[
+            Math.round(
+              subjects.reduce(
+                (sum, subject) => sum + GRADES.indexOf(subject.grade),
+                0
+              ) / subjects.length
+            )
+          ]
+        : null,
+    };
   }
 }
