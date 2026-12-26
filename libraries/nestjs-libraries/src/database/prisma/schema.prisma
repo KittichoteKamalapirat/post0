@@ -1092,6 +1092,8 @@ model SeoAnswer {
   citations String?
   // JSON [{name, domain, own, mentioned, cited, firstMention}]
   brands    String?
+  // JSON [{name, firstMention}] of brands the customer did not list
+  others    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   check     SeoCheck @relation(fields: [checkId], references: [id])
