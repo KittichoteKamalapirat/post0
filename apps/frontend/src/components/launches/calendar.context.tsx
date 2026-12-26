@@ -40,6 +40,8 @@ export const CalendarContext = createContext({
   endDate: newDayjs().endOf('isoWeek').format('YYYY-MM-DD'),
   customer: null as string | null,
   loading: true,
+  // the posts of the view in sight could not be loaded
+  loadError: false,
   sets: [] as { name: string; id: string; content: string[] }[],
   signature: undefined as any,
   comments: [] as Array<{
@@ -285,9 +287,12 @@ export const CalendarWeekProvider: FC<{
     endDate: newDayjs(range.endDate).endOf('day').utc().format(),
   }).toString();
 
+  // a failed load throws, so SWR keeps it as an error instead of an empty
+  // calendar
   const loadData = useCallback(async () => {
-    const data = await (await fetch(`/posts?${params}`)).json();
-    return expandPosts(data);
+    const response = await fetch(`/posts?${params}`);
+    if (!response.ok) throw new Error(`Could not load posts (${response.status})`);
+    return expandPosts(await response.json());
   }, [fetch, params]);
 
   // List view data fetcher
@@ -303,12 +308,14 @@ export const CalendarWeekProvider: FC<{
 
   const loadListData = useCallback(async () => {
     const response = await fetch(`/posts/list?${listParams}`);
+    if (!response.ok) throw new Error(`Could not load posts (${response.status})`);
     return expandPostsList(await response.json());
   }, [listParams]);
 
   // SWR for calendar view
   const {
     data: calendarData,
+    error: calendarError,
     isLoading: calendarIsLoading,
     mutate: mutateCalendar,
   } = useSWR(!pagedList ? `/posts-${params}` : null, loadData, {
@@ -322,6 +329,7 @@ export const CalendarWeekProvider: FC<{
   // SWR for list view
   const {
     data: listData,
+    error: listError,
     isLoading: listIsLoading,
     mutate: mutateList,
   } = useSWR(
@@ -469,6 +477,9 @@ export const CalendarWeekProvider: FC<{
 
   // Determine loading state based on current view
   const loading = pagedList ? listIsLoading : calendarIsLoading;
+  const loadError = pagedList
+    ? !!listError && !listData
+    : !!calendarError && !calendarData;
 
 
   // every calendar cell looks for its posts in the whole list, so the dates
@@ -495,6 +506,7 @@ export const CalendarWeekProvider: FC<{
         posts: calendarIsLoading ? [] : filterPosts(internalData),
         postDates,
         loading,
+        loadError,
         integrations,
         dayOrigin,
         resumeCalendar,
