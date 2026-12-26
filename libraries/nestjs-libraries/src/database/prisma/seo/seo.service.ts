@@ -214,32 +214,26 @@ export class SeoService {
   }
 
   // Who the answer recommends that the customer did not list. An extra on top of
-  // a saved answer: it never fails it and costs no credits
+  // a saved answer: it never fails it and costs no credits. One that did not
+  // work saves nothing, which reads as unknown rather than as nobody
   private async findOtherBrands(
     org: string,
     id: string,
     answer: string,
     brands: Brand[]
   ) {
-    let others: OtherBrand[] = [];
     try {
       const names = await this._openAi.listRecommendedBrands(
         answer,
         brands.map((p) => p.name)
       );
-      others = otherBrands(answer, names, brands);
-    } catch (err) {
-      console.error(`SEO answer ${id}: no other brands found:`, err);
-    }
-
-    try {
       await this._seoRepository.saveOtherBrands(
         org,
         id,
-        JSON.stringify(others)
+        JSON.stringify(otherBrands(answer, names, brands))
       );
     } catch (err) {
-      console.error(`SEO answer ${id}: other brands were not saved:`, err);
+      console.error(`SEO answer ${id}: no other brands saved:`, err);
     }
   }
 
@@ -348,7 +342,7 @@ export class SeoService {
           citations: JSON.parse(citations || '[]') as AiCitation[],
           brands: JSON.parse(brands || '[]') as BrandMatch[],
         },
-        others: JSON.parse(others || '[]') as OtherBrand[],
+        others: others ? (JSON.parse(others) as OtherBrand[]) : null,
       })
     );
     const answers = read.map((p) => p.answer);

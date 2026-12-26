@@ -180,14 +180,16 @@ const Gap: FC<{
   return (
     <li className="min-w-0 flex flex-col gap-[10px] p-[16px] rounded-[12px] bg-white border border-post0-line [overflow-wrap:anywhere]">
       <p className="text-[16px] leading-[1.4] font-[600]">{gap.question}</p>
-      <p className="text-[13px] leading-[1.45] text-post0-muted">
-        {gap.brands.length
-          ? t('seo_named_instead', 'AI named: {{brands}} instead', {
-              brands: gap.brands.join(', '),
-              interpolation: { escapeValue: false },
-            })
-          : t('seo_named_nobody', 'AI named no brand here.')}
-      </p>
+      {!!gap.brands && (
+        <p className="text-[13px] leading-[1.45] text-post0-muted">
+          {gap.brands.length
+            ? t('seo_named_instead', 'AI named: {{brands}} instead', {
+                brands: gap.brands.join(', '),
+                interpolation: { escapeValue: false },
+              })
+            : t('seo_named_nobody', 'AI named no brand here.')}
+        </p>
+      )}
       <div className="flex flex-wrap gap-[8px]">
         {createEnabled && (
           <Link

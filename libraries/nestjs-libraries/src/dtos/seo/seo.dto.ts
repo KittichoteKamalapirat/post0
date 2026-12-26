@@ -101,7 +101,8 @@ export type SeoInsights = {
     url: string;
     title: string | null;
   }[];
-  gaps: { question: string; brands: string[] }[];
+  // brands is null when who was named instead is not known
+  gaps: { question: string; brands: string[] | null }[];
 };
 
 export const SEO_RANK_DEPTH = 30;

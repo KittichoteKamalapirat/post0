@@ -17,7 +17,8 @@ type Answered = { status: string; brands: BrandMatch[] };
 type ReadAnswer = Answered & {
   question: string;
   citations: AiCitation[];
-  others: OtherBrand[];
+  // null when it could not be told
+  others: OtherBrand[] | null;
 };
 
 // places a creator can post on or answer in
@@ -100,7 +101,10 @@ const rivalsNamed = ({ brands, others }: ReadAnswer) =>
       ...brands
         .filter((p) => !p.own && p.mentioned)
         .map(({ name }) => ({ name, kind: 'listed' as SeoBrandKind })),
-      ...others.map(({ name }) => ({ name, kind: 'other' as SeoBrandKind })),
+      ...(others || []).map(({ name }) => ({
+        name,
+        kind: 'other' as SeoBrandKind,
+      })),
     ],
     (p) => brandKey(p.name)
   );
@@ -169,16 +173,15 @@ export const insights = (
       }),
     gaps: uniq(answered.map((a) => a.question)).flatMap((question) => {
       const asked = answered.filter((a) => a.question === question);
-      return tally(asked).named
-        ? []
-        : [
-            {
-              question,
-              brands: rank(asked)
-                .slice(0, MAX_NAMED_INSTEAD)
-                .map((p) => p.name),
-            },
-          ];
+      if (tally(asked).named) {
+        return [];
+      }
+      const names = rank(asked)
+        .slice(0, MAX_NAMED_INSTEAD)
+        .map((p) => p.name);
+      // no name is not "named nobody" while an answer could not be read for them
+      const unknown = !names.length && asked.some((a) => !a.others);
+      return [{ question, brands: unknown ? null : names }];
     }),
   };
 };
