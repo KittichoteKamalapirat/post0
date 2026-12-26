@@ -122,3 +122,18 @@ it('shows listening in place of the board at its address', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
   await waitFor(() => expect(window.location.search).toBe(''));
 });
+
+it.each([
+  ['Saved', ''],
+  ['Listening', 'view=listening'],
+])('adds no history entry when %s is already showing', async (name, search) => {
+  state.listeningEnabled = true;
+  state.search = search;
+  window.history.replaceState(null, '', `/inspiration?${search}`);
+  open(<InspirationViews />);
+  const entries = window.history.length;
+
+  fireEvent.click(await screen.findByRole('button', { name }));
+
+  expect(window.history.length).toBe(entries);
+});

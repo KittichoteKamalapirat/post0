@@ -43,7 +43,11 @@ export const InspirationViews: FC = () => {
             { value: 'saved', label: t('listening_saved', 'Saved') },
             { value: 'listening', label: t('listening_tab', 'Listening') },
           ]}
-          onChange={select}
+          onChange={(picked) => {
+            if (picked !== view) {
+              select(picked);
+            }
+          }}
         />
       </div>
       {view === 'listening' ? <ListeningView /> : <InspirationBoard />}
