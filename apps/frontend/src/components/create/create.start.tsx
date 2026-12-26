@@ -22,9 +22,8 @@ import type {
 
 const outline = 'border-2 border-[#242b2e]/85';
 
-// A format without an id can't be made yet, it shows what comes next
 type Format = {
-  id?: Draft['format'];
+  id: Draft['format'];
   name: string;
   note: string;
   line: string;
@@ -94,6 +93,7 @@ export const useFormats = (): Format[] => {
       ],
     },
     {
+      id: 'ai',
       name: t('create_format_ai', 'AI opening'),
       note: t('create_format_ai_note', 'An AI scene first, then your app'),
       line: t('create_format_ai_line', 'What if your fridge had ideas?'),
@@ -120,9 +120,8 @@ const Formats: FC<{
         <li key={name}>
           <button
             type="button"
-            disabled={!id}
-            aria-pressed={id ? id === format : undefined}
-            onClick={() => id && onFormat(id)}
+            aria-pressed={id === format}
+            onClick={() => onFormat(id)}
             className="w-full text-start rounded-[14px] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[8px] focus-visible:outline-post0-ink"
           >
             <span
@@ -146,11 +145,6 @@ const Formats: FC<{
                   aria-hidden
                 />
               ))}
-              {!id && (
-                <span className="absolute start-[8px] bottom-[8px] h-[24px] px-[10px] rounded-full bg-white text-post0-ink text-[12px] font-[600] leading-[24px]">
-                  {t('create_coming_soon', 'Coming soon')}
-                </span>
-              )}
             </span>
             <span className="mt-[10px] block text-[14px] font-[600]">
               {name}

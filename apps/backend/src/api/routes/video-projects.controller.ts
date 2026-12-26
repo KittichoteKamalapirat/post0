@@ -13,6 +13,7 @@ import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { VideoProjectService } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.service';
 import {
+  MakePictureDto,
   MakeVideoDto,
   WriteScriptDto,
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
@@ -45,6 +46,14 @@ export class VideoProjectsController {
     @UploadedFile() file?: Express.Multer.File
   ) {
     return this._videoProjectService.saveVoice(org.id, file?.buffer);
+  }
+
+  @Post('/picture')
+  makePicture(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: MakePictureDto
+  ) {
+    return this._videoProjectService.makePicture(org.id, body);
   }
 
   @Post('/')

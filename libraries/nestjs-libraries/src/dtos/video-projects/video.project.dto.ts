@@ -18,6 +18,7 @@ export const VIDEO_FORMATS = [
   'tips',
   'feature',
   'comment',
+  'ai',
 ] as const;
 export type VideoFormat = (typeof VIDEO_FORMATS)[number];
 export const CAPTION_STYLES = ['box', 'yellow', 'shadow'] as const;
@@ -32,6 +33,7 @@ export const IDEA_LENGTH = 500;
 // colour, and the app covers the lower half of it when it "arrives", in seconds.
 // Without "arrives" the app is there from the start. "steps" numbers the lines
 // over the app, and "comment" shows the opening as a comment of a viewer.
+// "picture" opens on a picture that fills the screen, before the app.
 // "slides" makes a picture of each line instead of a video
 export const FORMAT_LOOKS: Record<
   VideoFormat,
@@ -41,6 +43,7 @@ export const FORMAT_LOOKS: Record<
     arrives?: number;
     steps?: boolean;
     comment?: boolean;
+    picture?: boolean;
     slides?: boolean;
   }
 > = {
@@ -49,6 +52,7 @@ export const FORMAT_LOOKS: Record<
   tips: { background: '#e8a196', slides: true },
   feature: { background: '#93c07c', steps: true },
   comment: { background: '#b7a3de', arrives: 1.1, comment: true },
+  ai: { background: '#8fb7d6', picture: true },
 };
 
 // What the renderer makes and the free preview imitates: the opening, the start
@@ -96,6 +100,13 @@ export class WriteScriptDto {
   idea: string;
 }
 
+export class MakePictureDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(IDEA_LENGTH)
+  idea: string;
+}
+
 export class MakeVideoDto extends WriteScriptDto {
   @Transform(({ value }) =>
     Array.isArray(value)
@@ -134,11 +145,18 @@ export class MakeVideoDto extends WriteScriptDto {
   @MaxLength(100)
   voiceId?: string;
 
-  // the picture of each slide, empty for a slide with only words
+  // the picture of each slide, empty for a slide with only words, or the one
+  // of the opening
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(VIDEO_LINES)
   @IsString({ each: true })
   @MaxLength(100, { each: true })
   pictures?: string[];
+
+  // what the picture of the opening shows
+  @IsOptional()
+  @IsString()
+  @MaxLength(IDEA_LENGTH)
+  pictureIdea?: string;
 }

@@ -114,8 +114,16 @@ beforeEach(() => {
         name: 'Voice.wav',
       });
     }
+    if (path === '/video-projects/picture') {
+      left -= 5;
+      return reply({ id: 'drawn', path: '/drawn.png', name: 'AI picture.png' });
+    }
     if (path === '/video-projects/script') {
-      return reply(script);
+      return reply(
+        JSON.parse(options.body as string).format === 'ai'
+          ? { ...script, pictureIdea: 'A kitchen full of phones' }
+          : script
+      );
     }
     if (path === '/video-projects' && post) {
       const { recordingId, ...body } = JSON.parse(options.body as string);
@@ -150,6 +158,7 @@ beforeEach(() => {
       return reply({
         credits: { left, limit: 300, monthly: true },
         cost: 10,
+        pictureCost: 5,
         projects,
       });
     }
@@ -213,7 +222,6 @@ it('asks for an idea and a recording before it writes a script', async () => {
     target: { value: 'Turn a reel into a recipe' },
   });
   expect(button('Write my script, free').disabled).toBe(true);
-  expect(screen.getAllByText('Coming soon')).toHaveLength(1);
 });
 
 it('writes, edits and makes a video, and pays only for the video', async () => {
@@ -259,7 +267,6 @@ it('writes, makes and opens again the format that was picked', async () => {
     'false'
   );
   expect(button(/Before and after/).getAttribute('aria-pressed')).toBe('true');
-  expect(button(/AI opening/).disabled).toBe(true);
   cleanup();
 
   await askForScript(/Before and after/);
@@ -616,4 +623,57 @@ it('keeps the idea when the script could not be written', async () => {
     'Turn a reel into a recipe'
   );
   expect(button('app.mov')).toBeTruthy();
+});
+
+it('makes the picture of an AI opening before the video', async () => {
+  await askForScript(/AI opening/);
+  const idea = await screen.findByLabelText<HTMLTextAreaElement>(
+    'What the picture shows'
+  );
+  expect(idea.value).toBe('A kitchen full of phones');
+  screen.getByText('Add a picture for the opening first');
+  expect(button('Make video, 10 credits').disabled).toBe(true);
+
+  fireEvent.change(idea, { target: { value: 'A fridge full of phones' } });
+  fireEvent.click(button('Make AI picture, 5 credits'));
+  expect(button('Make video, 10 credits').disabled).toBe(true);
+  await screen.findByRole('button', { name: 'Make another, 5 credits' });
+  await screen.findByText(/295 of 300 credits left/);
+  expect(document.querySelector('[data-frame] img')).toHaveProperty(
+    'src',
+    expect.stringContaining('/drawn.png')
+  );
+
+  fireEvent.click(button('Make video, 10 credits'));
+  await waitFor(() => expect(made).toHaveLength(1));
+  expect(made[0]).toMatchObject({
+    format: 'ai',
+    pictures: ['drawn', '', '', ''],
+    pictureIdea: 'A fridge full of phones',
+  });
+
+  // a new script keeps the picture that was paid for
+  fireEvent.click(button('Back'));
+  fireEvent.click(button('Write my script, free'));
+  await screen.findByRole('button', { name: 'Make another, 5 credits' });
+});
+
+it('says why there is no AI picture and keeps the credits', async () => {
+  await askForScript(/AI opening/);
+  refuse = {
+    path: '/video-projects/picture',
+    status: 422,
+    body: { message: 'Please adjust your prompt' },
+  };
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Make AI picture, 5 credits' })
+  );
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenCalledWith(
+      'Please adjust your prompt',
+      'warning'
+    )
+  );
+  expect(button('Make AI picture, 5 credits').disabled).toBe(false);
+  screen.getByText(/300 of 300 credits left/);
 });
