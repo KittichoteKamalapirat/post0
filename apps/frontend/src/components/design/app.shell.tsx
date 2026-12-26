@@ -340,7 +340,10 @@ export const AppShell: FC<AppShellProps> = ({ title, utilities, children }) => {
           {children}
         </div>
       </div>
-      <TabBar primary={primary} secondary={links} />
+      <TabBar
+        primary={primary.filter((item) => !item.inAccountSheet)}
+        secondary={[...primary.filter((item) => item.inAccountSheet), ...links]}
+      />
     </div>
   );
 };
