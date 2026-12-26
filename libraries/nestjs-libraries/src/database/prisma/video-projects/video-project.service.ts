@@ -85,7 +85,10 @@ type Script = Pick<
 >;
 
 const shortened = (text: string, length = VIDEO_LINE_LENGTH) =>
-  withoutEmojis(text).trim().slice(0, length);
+  withoutEmojis(text)
+    .replace(/[\s,;:]+$/, '')
+    .trim()
+    .slice(0, length);
 
 @Injectable()
 export class VideoProjectService {

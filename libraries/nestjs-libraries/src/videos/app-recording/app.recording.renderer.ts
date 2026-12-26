@@ -80,6 +80,8 @@ const HOOK_PICTURE = { top: 640, size: 300, gap: 36 };
 // the picture that holds everything in a list, as the browser reads it
 const SHEET_CELL = 320;
 const SHEET_PADDING = 12;
+// how far from the colour of the paper still counts as paper
+const PAPER = 14;
 // the grid the AI is asked to draw
 const DRAWN = { columns: 3, rows: 4 };
 
@@ -461,7 +463,7 @@ export class AppRecordingRenderer {
     const ink = new Uint8Array(width * height);
     for (let at = 0; at < ink.length; at++) {
       ink[at] = Number(
-        paper.some((p, i) => Math.abs(p - data[at * channels + i]) > 14)
+        paper.some((p, i) => Math.abs(p - data[at * channels + i]) > PAPER)
       );
     }
     // how much is drawn in each column or row of a part
@@ -536,9 +538,9 @@ export class AppRecordingRenderer {
           raw: { width, height, channels },
         })
           .extract(box || cells[index])
-          // what is nearly white becomes the white of the list
+          // all that counts as paper becomes the white of the list
           .linear(
-            paper.map((p) => 255 / p),
+            paper.map((p) => 255 / (p - PAPER)),
             [0, 0, 0]
           )
           .resize(
@@ -677,11 +679,11 @@ export class AppRecordingRenderer {
           {
             top: LIST.top + row * height,
             height,
-            width: LIST.row - 16,
+            width: LIST.row - 26,
             center: LIST.left + LIST.row / 2,
             middle: true,
           },
-          [56, 46, 38, 32, 26, 22, 18]
+          [34, 30, 26, 22, 18]
         )
       ),
       ...things.map(({ name }, index) => {
@@ -698,7 +700,7 @@ export class AppRecordingRenderer {
             center: cellsLeft + ((index % LIST_COLUMNS) + 0.5) * LIST.cell,
             middle: true,
           },
-          sheet ? [30, 27, 24, 21] : [46, 40, 34, 29, 25, 21]
+          sheet ? [27, 24, 21] : [46, 40, 34, 29, 25, 21]
         );
       }),
       ...(ending.trim()

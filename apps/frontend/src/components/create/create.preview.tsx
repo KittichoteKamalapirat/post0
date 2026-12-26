@@ -48,9 +48,9 @@ const SIZES = {
   hook: { height: 1130, sizes: [160, 140, 120, 100, 86, 74, 62] },
   hookPicture: { height: 510, sizes: [160, 140, 120, 100, 86, 74, 62] },
   listTitle: { height: 172, width: 940, sizes: [76, 68, 60, 52, 44, 38, 32] },
-  row: { height: 308, width: 94, sizes: [56, 46, 38, 32, 26, 22, 18] },
+  row: { height: 308, width: 84, sizes: [34, 30, 26, 22, 18] },
   thing: { height: 284, width: 192, sizes: [46, 40, 34, 29, 25, 21] },
-  thingPicture: { height: 74, width: 192, sizes: [30, 27, 24, 21] },
+  thingPicture: { height: 74, width: 192, sizes: [27, 24, 21] },
   listEnding: { height: 112, width: 880, sizes: [50, 44, 38, 33, 28, 24] },
   // create.slides.tsx
   title: { height: 1040, sizes: [132, 116, 100, 86, 74, 62] },
