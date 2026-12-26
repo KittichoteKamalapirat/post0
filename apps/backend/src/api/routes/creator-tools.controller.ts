@@ -66,4 +66,12 @@ export class CreatorToolsController {
   ) {
     return this._toolsService.gradeAccount(org, body);
   }
+
+  @Post('/next')
+  whatNext(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: GradeAccountDto
+  ) {
+    return this._toolsService.whatNext(org, body);
+  }
 }

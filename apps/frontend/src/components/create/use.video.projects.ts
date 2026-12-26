@@ -3,13 +3,17 @@
 import { useCallback } from 'react';
 import useSWR from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
-import type {
+import {
   Draft,
+  pickTopic,
   Recording,
   Script,
   VideoProject,
   VideoProjects,
 } from '@post0/frontend/components/create/create.types';
+
+const idsOf = (pictures: Draft['pictures']) =>
+  pictures?.map((picture) => picture?.id || '');
 
 const POLL_MS = 3000;
 
@@ -73,7 +77,7 @@ export const useVideoActions = () => {
   );
 
   const makeVideo = useCallback(
-    ({ recording, voice, pictures, ...draft }: Draft) =>
+    (draft: Draft) =>
       send<Pick<VideoProject, 'id'>>(
         fetch('/video-projects', {
           method: 'POST',
@@ -84,10 +88,18 @@ export const useVideoActions = () => {
             lines: draft.lines,
             caption: draft.caption,
             captionStyle: draft.captionStyle,
-            recordingId: recording?.id,
-            voiceId: voice?.id,
-            pictures: pictures?.map((picture) => picture?.id || ''),
+            recordingId: draft.recording?.id,
+            voiceId: draft.voice?.id,
+            pictures: idsOf(draft.pictures),
             pictureIdea: draft.pictureIdea,
+            list: draft.list,
+            topic: draft.topic,
+            topics:
+              draft.topics &&
+              pickTopic(draft, draft.topic!).topics!.map((topic) => ({
+                ...topic,
+                pictures: idsOf(topic.pictures),
+              })),
           }),
         })
       ),
@@ -105,6 +117,17 @@ export const useVideoActions = () => {
     []
   );
 
+  const makeSheet = useCallback(
+    (things: string[]) =>
+      send<Recording>(
+        fetch('/video-projects/sheet', {
+          method: 'POST',
+          body: JSON.stringify({ things }),
+        })
+      ),
+    []
+  );
+
   const saveVoice = useCallback((sound: Blob) => {
     const body = new FormData();
     body.append('file', sound, 'voice.wav');
@@ -113,5 +136,5 @@ export const useVideoActions = () => {
     );
   }, []);
 
-  return { writeScript, makeVideo, makePicture, saveVoice };
+  return { writeScript, makeVideo, makePicture, makeSheet, saveVoice };
 };

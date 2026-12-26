@@ -10,6 +10,7 @@ import {
   StepNumber,
   Words,
 } from '@post0/frontend/components/create/create.preview';
+import { ListSlide } from '@post0/frontend/components/create/create.list';
 import {
   CAPTION_LOOK,
   Draft,
@@ -26,7 +27,7 @@ const ARROW = 104;
 const buttonClassName =
   'shrink-0 w-[44px] h-[44px] rounded-full bg-post0-ink text-white flex items-center justify-center outline-none transition-opacity hover:opacity-90 disabled:opacity-30 focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2';
 
-const Slide: FC<{ draft: Draft; index: number }> = ({ draft, index }) => {
+const WordsSlide: FC<{ draft: Draft; index: number }> = ({ draft, index }) => {
   const picture = draft.pictures?.[index];
   return (
     <>
@@ -82,6 +83,15 @@ const Slide: FC<{ draft: Draft; index: number }> = ({ draft, index }) => {
           />
         </div>
       )}
+    </>
+  );
+};
+
+const Slide: FC<{ draft: Draft; index: number }> = ({ draft, index }) => {
+  const Content = draft.list ? ListSlide : WordsSlide;
+  return (
+    <>
+      <Content draft={draft} index={index} />
       {index < draft.lines.length - 1 && (
         <div
           className="absolute rounded-full bg-[#242b2e] text-white flex items-center justify-center"

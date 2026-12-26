@@ -63,6 +63,22 @@ const adScore = {
 
 let channels: { id: string; name: string; picture: null; identifier: string }[];
 let report: unknown;
+let next: Record<string, unknown>;
+
+const nextPost = (
+  hook: string,
+  views: number,
+  shares: number | null,
+  mark: string | null = null
+) => ({
+  id: String(views),
+  hook,
+  publishDate: '2026-12-01T12:00:00.000Z',
+  url: `https://tiktok.test/${views}`,
+  views,
+  shares,
+  mark,
+});
 
 const topics = {
   niche: 'tennis serve',
@@ -99,6 +115,17 @@ beforeEach(() => {
       { key: 'shares', per100: 0.1, grade: 'D' },
     ],
   };
+  next = {
+    usual: { views: 1000, shares: 2.5 },
+    missing: 0,
+    unread: 1,
+    posts: [
+      nextPost('Three serve mistakes', 24000, 6.1, 'repeat'),
+      nextPost('My warm-up', 1000, 2),
+      nextPost('Why your toss drifts', 600, 50, 'newHook'),
+      nextPost('', 300, null, 'stop'),
+    ],
+  };
   formatsLeft = 5;
   refuse = null;
   api.toast.mockReset();
@@ -115,6 +142,9 @@ beforeEach(() => {
     }
     if (refuse) {
       return reply(refuse.body, refuse.status);
+    }
+    if (path === '/creator-tools/next') {
+      return reply(next);
     }
     if (path === '/creator-tools/grade') {
       return reply(report);
@@ -487,4 +517,83 @@ it('has no Rising topics when the server has no source for it', async () => {
   await open();
 
   expect(screen.queryByRole('button', { name: 'Rising topics' })).toBeNull();
+});
+
+const openNext = async () => {
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'What to post next' }));
+  fireEvent.click(
+    screen.getAllByRole('button', { name: 'Andy IG (instagram)' })[0]
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Show me what to post' }));
+};
+
+it('says what to post next and groups the posts by what to do', async () => {
+  await openNext();
+
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Make another one like “Three serve mistakes”',
+    })
+  ).toBeTruthy();
+  expect(JSON.parse(String(api.request.mock.calls.at(-1)![1].body))).toEqual({
+    integration: 'insta',
+  });
+  expect(
+    screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent)
+  ).toEqual(['Repeat', 'New hook', 'Stop', 'No clear sign']);
+  expect(
+    screen.getAllByRole('listitem').map((item) => item.textContent)
+  ).toEqual([
+    expect.stringMatching(
+      /^Three serve mistakes.*24,000 views6.1 shares per 1,000 views$/
+    ),
+    expect.stringMatching(/^Why your toss drifts.*600 views50 shares/),
+    expect.stringMatching(/^A post without words.*300 views$/),
+    expect.stringMatching(/^My warm-up.*1,000 views2 shares/),
+  ]);
+  expect(
+    screen
+      .getByRole('link', { name: 'Three serve mistakes' })
+      .getAttribute('href')
+  ).toBe('https://tiktok.test/24000');
+  expect(screen.getByText(/platform gave no numbers: 1\./)).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Test a new hook' }));
+  expect(
+    screen
+      .getByRole('button', { name: 'Hook test' })
+      .getAttribute('aria-pressed')
+  ).toBe('true');
+});
+
+it('shows the posts without marks while there are too few', async () => {
+  next = {
+    ...next,
+    missing: 8,
+    unread: 0,
+    posts: [nextPost('My warm-up', 1000, 2), nextPost('Second', 90, 0)],
+  };
+  await openNext();
+
+  expect(
+    await screen.findByRole('heading', { name: 'Too early to tell' })
+  ).toBeTruthy();
+  expect(screen.getByText(/It found 2\./)).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
+});
+
+it('says why when the posts could not be read', async () => {
+  refuse = { status: 424, body: { message: 'Could not read the posts.' } };
+  await openNext();
+
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenCalledWith(
+      'Could not read the posts.',
+      'warning'
+    )
+  );
 });

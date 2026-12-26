@@ -64,6 +64,29 @@ export interface GradeChannel {
 
 export type Grade = 'A' | 'B' | 'C' | 'D' | 'F';
 
+export type NextMark = 'repeat' | 'newHook' | 'stop';
+
+export interface NextPost {
+  id: string;
+  hook: string;
+  publishDate: string;
+  url: string;
+  views: number;
+  // for every 1,000 views, null when the platform gives no shares
+  shares: number | null;
+  // null when the post fits none of the marks
+  mark: NextMark | null;
+}
+
+export interface WhatNext {
+  usual: { views: number; shares: number };
+  // how many more posts it takes before any of them gets a mark
+  missing: number;
+  // posts the platform gave no numbers for
+  unread: number;
+  posts: NextPost[];
+}
+
 export interface AccountGrade {
   views: number;
   // null when the channel has too few views to grade

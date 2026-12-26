@@ -13,9 +13,10 @@ import { GradeAccount } from '@post0/frontend/components/tools/grade.account';
 import { FormatBreakdown } from '@post0/frontend/components/tools/format.breakdown';
 import { RisingTopicsFinder } from '@post0/frontend/components/tools/rising.topics';
 import { AdScorer } from '@post0/frontend/components/tools/ad.score';
+import { WhatNext } from '@post0/frontend/components/tools/what.next';
 import { useCreatorTools } from '@post0/frontend/components/tools/use.tools';
 
-const TOOLS = ['hookTest', 'format', 'rising', 'ad', 'grade'] as const;
+const TOOLS = ['hookTest', 'format', 'rising', 'ad', 'next', 'grade'] as const;
 type Tool = (typeof TOOLS)[number];
 
 export const Tools: FC = () => {
@@ -27,6 +28,7 @@ export const Tools: FC = () => {
     format: t('tools_format', 'Steal this format'),
     rising: t('tools_rising', 'Rising topics'),
     ad: t('tools_ad', 'Score my ad'),
+    next: t('tools_next', 'What to post next'),
     grade: t('tools_grade', 'Grade my account'),
   };
 
@@ -59,20 +61,22 @@ export const Tools: FC = () => {
         aria-label={t('tools', 'Tools')}
         className="flex flex-wrap justify-center gap-[8px]"
       >
-        {TOOLS.filter((name) => data[name]).map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={tool === name}
-            onClick={() => setTool(name)}
-            className={clsx(
-              tool === name ? pillPrimaryClassName : pillOutlineClassName,
-              'inline-flex h-[44px] px-[18px] text-[14px]'
-            )}
-          >
-            {names[name]}
-          </button>
-        ))}
+        {TOOLS.filter((name) => name !== 'rising' || data.rising).map(
+          (name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={tool === name}
+              onClick={() => setTool(name)}
+              className={clsx(
+                tool === name ? pillPrimaryClassName : pillOutlineClassName,
+                'inline-flex h-[44px] px-[18px] text-[14px]'
+              )}
+            >
+              {names[name]}
+            </button>
+          )
+        )}
       </div>
       {/* all stay on the page, so a switch keeps what was typed and answered */}
       <div hidden={tool !== 'hookTest'}>
@@ -118,6 +122,9 @@ export const Tools: FC = () => {
           }
           onRefused={() => void mutate()}
         />
+      </div>
+      <div hidden={tool !== 'next'}>
+        <WhatNext {...data.grade} onTestHook={() => setTool('hookTest')} />
       </div>
       <div hidden={tool !== 'grade'}>
         <GradeAccount {...data.grade} />

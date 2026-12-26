@@ -15,6 +15,8 @@ import {
   HookTestDto,
 } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
+import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
+import { hook } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.service';
 import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
 import { AnalyticsData } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import { GradeAccountDto } from '@post0/nestjs-libraries/dtos/tools/grade.account.dto';
@@ -87,9 +89,38 @@ const SUBJECTS = [
   { key: 'shares', label: /^(recent )?shares$/i, steps: [1, 0.5, 0.25, 0.1] },
 ] as const;
 const VIEWS = /^views$/i;
+const SHARES = /^shares$/i;
 // Fewer views than this say nothing yet
 const VIEWS_TO_GRADE = 100;
 const GRADE_DAYS = 30;
+
+// What to post next uses no model either. A post is held against the usual
+// numbers of its own channel, so a small channel gets answers too. All the
+// numbers here are Post0's rule of thumb, and the page says so.
+const NEXT_DAYS = 90;
+const NEXT_POSTS = 30;
+// A newer post is still collecting its views
+const SETTLED_DAYS = 3;
+// With fewer posts than this, "usual" means nothing yet
+const POSTS_TO_JUDGE = 10;
+const REPEAT = { timesUsual: 2, views: 1000 };
+const STOP = { timesUsual: 0.5 };
+// Each answer asks the platform about every post, so it is kept this long
+const NEXT_KEPT = 15 * 60;
+const NEW_HOOK = { timesUsual: 1.5, shares: 5 };
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[middle]
+    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+};
+
+const oneDecimal = (value: number) => Math.round(value * 10) / 10;
+
+const perThousand = (shares: number, views: number) =>
+  views ? (shares / views) * 1000 : 0;
 
 const total = (analytics: AnalyticsData[], label: RegExp) => {
   const found = analytics.find((metric) => label.test(metric.label));
@@ -110,7 +141,8 @@ export class ToolsService {
     private _openAi: OpenaiService,
     private _integrationService: IntegrationService,
     private _integrationManager: IntegrationManager,
-    private _dataforseoService: DataforseoService
+    private _dataforseoService: DataforseoService,
+    private _postsService: PostsService
   ) {}
 
   private canGrade(channel: {
@@ -423,5 +455,112 @@ export class ToolsService {
           ]
         : null,
     };
+  }
+
+  // Marks each post of a channel: repeat it, give it a new hook, or stop.
+  // The numbers are kept in Redis for a short while, never in the database.
+  async whatNext(org: Organization, body: GradeAccountDto) {
+    this.assertEnabled();
+    const channel = await this._integrationService.getIntegrationById(
+      org.id,
+      body.integration
+    );
+    if (!channel || !this.canGrade(channel)) {
+      throw new HttpException('This channel cannot be read', 404);
+    }
+
+    const kept = `whatNext:${org.id}:${channel.id}`;
+    const known = await ioRedis.get(kept);
+    if (known) {
+      return JSON.parse(known);
+    }
+
+    const published = await this._postsService.getPublishedPosts(
+      org.id,
+      channel.id,
+      dayjs.utc().subtract(NEXT_DAYS, 'day').toDate(),
+      dayjs.utc().subtract(SETTLED_DAYS, 'day').toDate(),
+      NEXT_POSTS
+    );
+    // the channel is asked before its posts, so that a token that ran out is
+    // renewed once and not once for every post
+    if (published.length) {
+      await this._integrationService
+        .checkAnalytics(org, channel.id, '7')
+        .catch(() => []);
+    }
+    const posts = (
+      await Promise.all(
+        published.map(async ({ id, content, publishDate, releaseURL }) => {
+          const analytics = await this._postsService
+            .checkPostAnalytics(org.id, id, NEXT_DAYS)
+            .catch(() => []);
+          const numbers = Array.isArray(analytics) ? analytics : [];
+          return {
+            id,
+            hook: hook(content),
+            publishDate,
+            url: releaseURL!,
+            views: total(numbers, VIEWS),
+            shares: total(numbers, SHARES),
+          };
+        })
+      )
+    ).flatMap(({ views, ...post }) =>
+      views === undefined ? [] : [{ ...post, views }]
+    );
+    if (published.length && !posts.length) {
+      throw new HttpException(
+        'Could not read the posts of this channel. Try again later, or reconnect it.',
+        424
+      );
+    }
+
+    const usualViews = median(posts.map(({ views }) => views));
+    // all shares over all views: the middle post of a small channel has none
+    const shared = posts.filter(({ shares }) => shares !== undefined);
+    const usualShares = perThousand(
+      shared.reduce((sum, { shares }) => sum + shares!, 0),
+      shared.reduce((sum, { views }) => sum + views, 0)
+    );
+    const enough = posts.length >= POSTS_TO_JUDGE;
+
+    const mark = (views: number, shares?: number) => {
+      if (views >= REPEAT.views && views >= usualViews * REPEAT.timesUsual) {
+        return 'repeat' as const;
+      }
+      if (shares === undefined || views >= usualViews) {
+        return null;
+      }
+      const rate = perThousand(shares, views);
+      if (
+        shares >= NEW_HOOK.shares &&
+        rate >= usualShares * NEW_HOOK.timesUsual
+      ) {
+        return 'newHook' as const;
+      }
+      return views <= usualViews * STOP.timesUsual && rate <= usualShares
+        ? ('stop' as const)
+        : null;
+    };
+
+    const next = {
+      usual: { views: Math.round(usualViews), shares: oneDecimal(usualShares) },
+      // how many more posts it takes before any of them gets a mark
+      missing: Math.max(0, POSTS_TO_JUDGE - posts.length),
+      unread: published.length - posts.length,
+      posts: posts
+        .map(({ shares, ...post }) => ({
+          ...post,
+          shares:
+            shares === undefined
+              ? null
+              : oneDecimal(perThousand(shares, post.views)),
+          mark: enough ? mark(post.views, shares) : null,
+        }))
+        .sort((a, b) => b.views - a.views),
+    };
+    await ioRedis.set(kept, JSON.stringify(next), 'EX', NEXT_KEPT);
+    return next;
   }
 }

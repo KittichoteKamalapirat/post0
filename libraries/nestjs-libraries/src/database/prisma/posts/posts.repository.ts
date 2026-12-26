@@ -133,6 +133,37 @@ export class PostsRepository {
     });
   }
 
+  // The newest posts of a channel that went public on their platform
+  getPublishedPosts(
+    orgId: string,
+    integration: string,
+    from: Date,
+    to: Date,
+    take: number
+  ) {
+    return this._post.model.post.findMany({
+      where: {
+        organizationId: orgId,
+        integrationId: integration,
+        state: 'PUBLISHED',
+        parentPostId: null,
+        deletedAt: null,
+        releaseURL: { not: null },
+        // 'missing' is a post that never became public on its platform
+        releaseId: { not: 'missing' },
+        publishDate: { gte: from, lte: to },
+      },
+      select: {
+        id: true,
+        content: true,
+        publishDate: true,
+        releaseURL: true,
+      },
+      orderBy: { publishDate: 'desc' },
+      take,
+    });
+  }
+
   // Post.error persists the raw serialized workflow failure; only curated
   // provider messages are surfaced to the calendar and the public API —
   // bad_body failures whose message came from a provider handleErrors

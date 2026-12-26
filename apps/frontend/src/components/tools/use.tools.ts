@@ -16,6 +16,7 @@ import type {
   FormatBreakdown,
   HookResult,
   RisingTopics,
+  WhatNext,
 } from '@post0/frontend/components/tools/tools.types';
 
 export const useCreatorTools = () => {
@@ -82,6 +83,20 @@ export const useGradeAccount = () => {
     (integration: string) =>
       send<AccountGrade>(
         fetch('/creator-tools/grade', {
+          method: 'POST',
+          body: JSON.stringify({ integration }),
+        })
+      ),
+    []
+  );
+};
+
+export const useWhatNext = () => {
+  const fetch = useFetch();
+  return useCallback(
+    (integration: string) =>
+      send<WhatNext>(
+        fetch('/creator-tools/next', {
           method: 'POST',
           body: JSON.stringify({ integration }),
         })

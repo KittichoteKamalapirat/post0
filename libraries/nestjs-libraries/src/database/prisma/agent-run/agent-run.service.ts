@@ -43,7 +43,7 @@ const latest = (analytics: AnalyticsData[], label: RegExp) => {
 };
 
 // The first paragraph of a post, which is what a viewer reads first
-const hook = (content: string) => {
+export const hook = (content: string) => {
   const line =
     content
       .split(/<\/p>|<br\s*\/?>|\n/)

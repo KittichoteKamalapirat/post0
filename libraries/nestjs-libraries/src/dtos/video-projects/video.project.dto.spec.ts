@@ -80,6 +80,68 @@ describe('MakeVideoDto', () => {
     ).toEqual(['pictures']);
   });
 
+  describe('a ranking', () => {
+    const things = Array.from({ length: 12 }, (_value, cell) => ({
+      name: `Thing ${cell}`,
+      shows: 'a pan',
+      cell,
+    }));
+    const list = { rows: ['Best 🍳', 'Fine', 'Never'], things, ending: '' };
+    const topic = { lines: ['Ranked', 'Dinner habits'], caption: '', list };
+    const ranking = {
+      format: 'ranking',
+      recordingId: undefined as string | undefined,
+      openings: [] as string[],
+      ...topic,
+      topics: [topic, { ...topic, pictures: ['sheet', ''] }],
+      topic: 1,
+    };
+
+    it('is two lines and a full list', async () => {
+      const { value, wrong } = await read(ranking);
+      expect(wrong).toEqual([]);
+      expect(value.list!.rows[0]).toBe('Best ');
+    });
+
+    it.each([
+      ['four lines', 'lines', { lines: ['1', '2', '3', '4'] }],
+      ['no list', 'list', { list: undefined }],
+      [
+        'a thing too few',
+        'list',
+        { list: { ...list, things: things.slice(1) } },
+      ],
+      [
+        'a thing without a name',
+        'list',
+        {
+          list: {
+            ...list,
+            things: [{ ...things[0], name: ' ' }, ...things.slice(1)],
+          },
+        },
+      ],
+      [
+        'a picture outside the sheet',
+        'list',
+        {
+          list: {
+            ...list,
+            things: [{ ...things[0], cell: 12 }, ...things.slice(1)],
+          },
+        },
+      ],
+      [
+        'a topic without a list',
+        'topics',
+        { topics: [{ ...topic, list: undefined }] },
+      ],
+      ['more than five topics', 'topics', { topics: Array(6).fill(topic) }],
+    ])('refuses %s', async (_name, property, change) => {
+      expect((await read({ ...ranking, ...change })).wrong).toEqual([property]);
+    });
+  });
+
   it('refuses a format that is not ready yet', async () => {
     expect((await read({ format: 'film' })).wrong).toEqual(['format']);
   });
