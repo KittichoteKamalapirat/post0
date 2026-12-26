@@ -78,6 +78,8 @@ import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { ListenerRepository } from '@post0/nestjs-libraries/database/prisma/listeners/listener.repository';
+import { LeagueRepository } from '@post0/nestjs-libraries/database/prisma/league/league.repository';
+import { LeagueService } from '@post0/nestjs-libraries/database/prisma/league/league.service';
 import { AgentRunRepository } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.repository';
 import { AgentRunService } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.service';
 import { ListenerService } from '@post0/nestjs-libraries/database/prisma/listeners/listener.service';
@@ -168,6 +170,8 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     ListenerService,
     AgentRunRepository,
     AgentRunService,
+    LeagueRepository,
+    LeagueService,
     ListeningManager,
   ],
   get exports() {
