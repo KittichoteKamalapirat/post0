@@ -469,13 +469,37 @@ export class PostsRepository {
     });
   }
 
-  async deletePost(orgId: string, group: string) {
+  // A post made on the iPhone is changed through its batch while it waits to
+  // go out. Once it has failed or been published nothing runs for it any
+  // more, so that one channel's post (iphonePostId) can be deleted like a web
+  // post. Its other channels share the group and stay.
+  private deletablePosts(
+    orgId: string,
+    group: string,
+    iphonePostId?: string
+  ): Prisma.PostWhereInput {
+    return {
+      organizationId: orgId,
+      group,
+      OR: [
+        { creationMethod: { not: 'POST0' } },
+        ...(iphonePostId
+          ? [
+              {
+                creationMethod: 'POST0' as const,
+                id: iphonePostId,
+                state: { in: ['ERROR' as const, 'PUBLISHED' as const] },
+                intervalInDays: null,
+              },
+            ]
+          : []),
+      ],
+    };
+  }
+
+  async deletePost(orgId: string, group: string, iphonePostId?: string) {
     const result = await this._post.model.post.updateMany({
-      where: {
-        organizationId: orgId,
-        group,
-        creationMethod: { not: 'POST0' },
-      },
+      where: this.deletablePosts(orgId, group, iphonePostId),
       data: {
         deletedAt: new Date(),
       },
@@ -487,9 +511,7 @@ export class PostsRepository {
       );
     return this._post.model.post.findFirst({
       where: {
-        organizationId: orgId,
-        group,
-        creationMethod: { not: 'POST0' },
+        ...this.deletablePosts(orgId, group, iphonePostId),
         parentPostId: null,
       },
       select: {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canDeleteCalendarPost,
   canModifyCalendarPost,
   getPublicationRefreshInterval,
   getPublicationStatus,
@@ -158,5 +159,28 @@ describe('canModifyCalendarPost', () => {
 
   it('keeps retry and delete for failed web posts', () => {
     expect(canModifyCalendarPost({ creationMethod: 'WEB', state: 'ERROR' })).toBe(true);
+  });
+});
+
+describe('canDeleteCalendarPost', () => {
+  const mobile = { creationMethod: 'POST0', canEditSchedule: false } as const;
+
+  it.each(['ERROR', 'PUBLISHED'] as const)(
+    'lets a finished (%s) iPhone post be deleted',
+    (state) => expect(canDeleteCalendarPost({ ...mobile, state })).toBe(true)
+  );
+
+  it.each(['QUEUE', 'BLOCKED', 'DRAFT'] as const)(
+    'leaves a %s iPhone post to its batch',
+    (state) => expect(canDeleteCalendarPost({ ...mobile, state })).toBe(false)
+  );
+
+  it('leaves repeating iPhone posts alone', () => {
+    expect(canDeleteCalendarPost({ ...mobile, state: 'PUBLISHED', intervalInDays: 7 })).toBe(false);
+  });
+
+  it('still allows what can be modified', () => {
+    expect(canDeleteCalendarPost({ creationMethod: 'WEB', state: 'QUEUE' })).toBe(true);
+    expect(canDeleteCalendarPost({ ...mobile, state: 'QUEUE', canEditSchedule: true })).toBe(true);
   });
 });
