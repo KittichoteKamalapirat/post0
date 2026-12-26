@@ -2,7 +2,11 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useVisibleMenu } from './top.menu';
 
-const state = vi.hoisted(() => ({ createEnabled: false, post0Guest: false }));
+const state = vi.hoisted(() => ({
+  createEnabled: false,
+  toolsEnabled: false,
+  post0Guest: false,
+}));
 
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
   useUser: () => ({
@@ -17,6 +21,7 @@ vi.mock('@post0/react/helpers/variable.context', () => ({
     isGeneral: false,
     billingEnabled: false,
     createEnabled: state.createEnabled,
+    toolsEnabled: state.toolsEnabled,
   }),
 }));
 vi.mock('@post0/react/translation/get.transation.service.client', () => ({
@@ -44,6 +49,7 @@ const paths = () =>
 
 beforeEach(() => {
   state.createEnabled = false;
+  state.toolsEnabled = false;
   state.post0Guest = false;
 });
 
@@ -55,4 +61,14 @@ it('shows Create only while its beta is on, and never to a guest', () => {
 
   state.post0Guest = true;
   expect(paths()).not.toContain('/create');
+});
+
+it('shows Tools only while its beta is on, and never to a guest', () => {
+  expect(paths()).not.toContain('/creator-tools');
+
+  state.toolsEnabled = true;
+  expect(paths()).toContain('/creator-tools');
+
+  state.post0Guest = true;
+  expect(paths()).not.toContain('/creator-tools');
 });
