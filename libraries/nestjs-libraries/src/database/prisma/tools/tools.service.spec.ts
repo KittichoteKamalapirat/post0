@@ -1,3 +1,4 @@
+import { LengthFinishReasonError } from 'openai/error';
 import { ToolsService } from './tools.service';
 
 const mockRedis = new Map<string, number>();
@@ -33,9 +34,28 @@ const answer = {
   ],
 };
 
-const setup = (scoreHook = jest.fn(async () => answer as any)) => ({
-  service: new ToolsService({ scoreHook } as any),
+const breakdown = {
+  name: 'Mistake then fix',
+  why: 'It names a mistake the viewer makes, so they stay for the fix.',
+  beats: [
+    { part: 'Hook', does: 'Names a mistake.', line: ' You plan meals wrong ' },
+    { part: 'Fix', does: 'Shows the fix.', line: 'Paste one link instead' },
+    { part: '', does: 'Nothing.', line: 'Dropped' },
+  ],
+};
+
+const body = {
+  words: 'Stop stretching before you run. Do this instead.',
+  idea: 'My app turns a recipe video into a shopping list',
+};
+
+const setup = (
+  scoreHook = jest.fn(async () => answer as any),
+  breakDownFormat = jest.fn(async () => breakdown as any)
+) => ({
+  service: new ToolsService({ scoreHook, breakDownFormat } as any),
   scoreHook,
+  breakDownFormat,
 });
 
 describe('ToolsService', () => {
@@ -57,6 +77,9 @@ describe('ToolsService', () => {
     await expect(
       service.testHook('org', { line: 'A line' })
     ).rejects.toMatchObject(status(404));
+    await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
+      status(404)
+    );
     expect(scoreHook).not.toHaveBeenCalled();
   });
 
@@ -90,6 +113,7 @@ describe('ToolsService', () => {
 
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 0, limit: 10 },
+      format: { left: 5, limit: 5 },
     });
     await expect(
       service.testHook('org', { line: 'A line' })
@@ -97,6 +121,7 @@ describe('ToolsService', () => {
     expect(scoreHook).toHaveBeenCalledTimes(10);
     expect(await service.getTools('other')).toEqual({
       hookTest: { left: 10, limit: 10 },
+      format: { left: 5, limit: 5 },
     });
   });
 
@@ -111,6 +136,7 @@ describe('ToolsService', () => {
     ).rejects.toMatchObject(status(500));
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 10, limit: 10 },
+      format: { left: 5, limit: 5 },
     });
 
     mockRedis.set([...mockRedis.keys()][0], 10);
@@ -130,6 +156,79 @@ describe('ToolsService', () => {
     ).rejects.toMatchObject(status(500));
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 9, limit: 10 },
+      format: { left: 5, limit: 5 },
     });
+  });
+
+  it('gives the format of a video and a script for the idea', async () => {
+    const { service, breakDownFormat } = setup();
+
+    const result = await service.breakDownFormat('org', {
+      words: `  ${body.words}  `,
+      idea: body.idea,
+    });
+
+    expect(breakDownFormat).toHaveBeenCalledWith(body.words, body.idea);
+    expect(result).toEqual({
+      name: 'Mistake then fix',
+      why: breakdown.why,
+      beats: [
+        {
+          part: 'Hook',
+          does: 'Names a mistake.',
+          line: 'You plan meals wrong',
+        },
+        { part: 'Fix', does: 'Shows the fix.', line: 'Paste one link instead' },
+      ],
+      left: 4,
+      limit: 5,
+    });
+  });
+
+  it('gives a workspace 5 breakdowns a day, apart from its hook tests', async () => {
+    const { service, breakDownFormat } = setup();
+    for (let i = 0; i < 5; i++) {
+      await service.breakDownFormat('org', body);
+    }
+
+    await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
+      status(429)
+    );
+    expect(breakDownFormat).toHaveBeenCalledTimes(5);
+    expect(await service.getTools('org')).toEqual({
+      hookTest: { left: 10, limit: 10 },
+      format: { left: 0, limit: 5 },
+    });
+  });
+
+  it('counts a breakdown whose answer was cut off', async () => {
+    const { service } = setup(
+      undefined,
+      jest.fn(async () => {
+        throw new LengthFinishReasonError();
+      })
+    );
+
+    await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
+      status(500)
+    );
+    expect((await service.getTools('org')).format).toEqual({
+      left: 4,
+      limit: 5,
+    });
+  });
+
+  it('refuses a breakdown with fewer than two parts', async () => {
+    const { service } = setup(
+      undefined,
+      jest.fn(async () => ({
+        ...breakdown,
+        beats: breakdown.beats.slice(0, 1),
+      }))
+    );
+
+    await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
+      status(500)
+    );
   });
 });
