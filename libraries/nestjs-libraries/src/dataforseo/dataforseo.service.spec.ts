@@ -776,4 +776,71 @@ describe('DataforseoService', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('youtubeTrends', () => {
+    const lists = (data: unknown) =>
+      answer(
+        envelope({
+          cost: 0.011,
+          result: [{ items: [{ type: 'google_trends_queries_list', data }] }],
+        })
+      );
+
+    it('asks for the searches around one word on YouTube, worldwide', async () => {
+      lists({ top: [], rising: [] });
+
+      expect(await service.youtubeTrends('  cook-ware, "easy"  ')).toEqual({
+        rising: [],
+        top: [],
+        cost: 0.011,
+      });
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://api.dataforseo.com/v3/keywords_data/google_trends/explore/live'
+      );
+      expect(sent()).toEqual([
+        {
+          keywords: ['cook ware easy'],
+          type: 'youtube',
+          time_range: 'past_90_days',
+          item_types: ['google_trends_queries_list'],
+        },
+      ]);
+    });
+
+    it('reads both lists, most growth first, and skips broken rows', async () => {
+      lists({
+        top: [{ query: 'tennis serve', value: 100 }, { value: 3 }],
+        rising: [
+          { query: 'serve toss', value: 90 },
+          { query: 'kick serve', value: 41250 },
+          { query: null, value: 70 },
+          { query: 'no number', value: null },
+        ],
+      });
+
+      expect(await service.youtubeTrends('tennis serve', 'th')).toEqual({
+        rising: [
+          { query: 'kick serve', growth: 41250 },
+          { query: 'serve toss', growth: 90 },
+        ],
+        top: ['tennis serve'],
+        cost: 0.011,
+      });
+      expect(sent()[0]).toMatchObject({
+        location_code: 2764,
+        language_code: 'th',
+      });
+    });
+
+    it('takes a niche without lists as empty, and no result as a failure', async () => {
+      answer(envelope({ result: [{ items: null }] }));
+      expect(await service.youtubeTrends('tiny')).toMatchObject({
+        rising: [],
+        top: [],
+      });
+
+      answer(envelope({ result: null }));
+      await expect(service.youtubeTrends('tiny')).rejects.toThrow('no trends');
+    });
+  });
 });

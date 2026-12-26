@@ -13,6 +13,7 @@ import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request
 import { ToolsService } from '@post0/nestjs-libraries/database/prisma/tools/tools.service';
 import { HookTestDto } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import { GradeAccountDto } from '@post0/nestjs-libraries/dtos/tools/grade.account.dto';
+import { RisingTopicsDto } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 import { FormatBreakdownDto } from '@post0/nestjs-libraries/dtos/tools/format.breakdown.dto';
 import { AD_PICTURE_SIZE } from '@post0/nestjs-libraries/dtos/tools/ad.score.dto';
 
@@ -39,6 +40,14 @@ export class CreatorToolsController {
     @Body() body: FormatBreakdownDto
   ) {
     return this._toolsService.breakDownFormat(org.id, body);
+  }
+
+  @Post('/rising')
+  findRisingTopics(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: RisingTopicsDto
+  ) {
+    return this._toolsService.findRisingTopics(org.id, body);
   }
 
   @Post('/ad-score')

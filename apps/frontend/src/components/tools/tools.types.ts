@@ -30,6 +30,12 @@ export interface FormatBreakdown extends Tries {
   beats: FormatBeat[];
 }
 
+export interface RisingTopics extends Tries {
+  niche: string;
+  rising: { query: string; growth: number; breakout: boolean }[];
+  popular: string[];
+}
+
 export interface AdScore extends Tries {
   // the sum of the points of the parts
   score: number;
@@ -41,6 +47,8 @@ export interface AdScore extends Tries {
 export interface CreatorTools {
   hookTest: Tries;
   format: Tries;
+  // null when the server has no source of trends
+  rising: Tries | null;
   ad: Tries;
   grade: { channels: GradeChannel[]; platforms: string[] };
 }
