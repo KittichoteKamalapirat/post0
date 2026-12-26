@@ -47,13 +47,25 @@ export function Login() {
   const onSubmit: SubmitHandler<Inputs> = async (data) => {
     setLoading(true);
     setNotActivated(false);
-    const login = await fetchData('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...data,
-        provider: 'LOCAL',
-      }),
-    });
+    let login: Response;
+    try {
+      login = await fetchData('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...data,
+          provider: 'LOCAL',
+        }),
+      });
+    } catch {
+      form.setError('email', {
+        message: t(
+          'login_network_error',
+          "We couldn't reach Post0. Check your connection and try again."
+        ),
+      });
+      setLoading(false);
+      return;
+    }
     if (login.status === 400) {
       const errorMessage = await login.text();
       if (errorMessage === 'User is not activated') {
@@ -63,6 +75,19 @@ export function Login() {
           message: errorMessage,
         });
       }
+      setLoading(false);
+      return;
+    }
+    if (!login.ok) {
+      form.setError('email', {
+        message:
+          login.status === 429
+            ? t(
+                'login_too_many_attempts',
+                'Too many sign-in attempts. Wait a few minutes and try again.'
+              )
+            : t('login_failed_try_again', "We couldn't sign you in. Please try again."),
+      });
       setLoading(false);
     }
   };
