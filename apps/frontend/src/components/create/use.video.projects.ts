@@ -14,7 +14,7 @@ const POLL_MS = 3000;
 
 // The server's reason is only kept when it was written for the person: a
 // refusal, and not a crash or a list of invalid fields
-const send = async <T>(request: Promise<Response>) => {
+export const send = async <T>(request: Promise<Response>) => {
   const response = await request.catch((): null => null);
   const body = await response?.json().catch((): null => null);
   if (response?.ok) {
@@ -28,7 +28,7 @@ const send = async <T>(request: Promise<Response>) => {
   };
 };
 
-const useLoad = () => {
+export const useLoad = () => {
   const fetch = useFetch();
   return useCallback(async (path: string) => {
     const response = await fetch(path);

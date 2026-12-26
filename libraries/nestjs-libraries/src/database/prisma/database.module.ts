@@ -43,6 +43,7 @@ import { SignatureRepository } from '@post0/nestjs-libraries/database/prisma/sig
 import { SignatureService } from '@post0/nestjs-libraries/database/prisma/signatures/signature.service';
 import { VideoProjectRepository } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.repository';
 import { VideoProjectService } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.service';
+import { ToolsService } from '@post0/nestjs-libraries/database/prisma/tools/tools.service';
 import { AppRecordingRenderer } from '@post0/nestjs-libraries/videos/app-recording/app.recording.renderer';
 import { InspirationRepository } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.repository';
 import { InspirationService } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.service';
@@ -123,6 +124,7 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     ClippingRepository,
     VideoProjectService,
     VideoProjectRepository,
+    ToolsService,
     AppRecordingRenderer,
     FalService,
     EmailService,

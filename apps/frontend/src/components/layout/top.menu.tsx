@@ -28,7 +28,7 @@ export const useCalendarLabel = () => {
 export const useMenuItem = () => {
   const t = useT();
   const user = useUser();
-  const { createEnabled } = useVariables();
+  const { createEnabled, toolsEnabled } = useVariables();
   const calendarLabel = useCalendarLabel();
 
   const firstMenu = [
@@ -74,6 +74,29 @@ export const useMenuItem = () => {
       ),
       path: '/create',
       hide: !createEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
+    },
+    {
+      name: t('tools', 'Tools'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M3.5 3.5H8.5V8.5H3.5V3.5ZM11.5 3.5H16.5V8.5H11.5V3.5ZM3.5 11.5H8.5V16.5H3.5V11.5ZM14 11.5V16.5M11.5 14H16.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/creator-tools',
+      hide: !toolsEnabled || !!user?.post0Guest,
       inAccountSheet: true,
     },
     {
