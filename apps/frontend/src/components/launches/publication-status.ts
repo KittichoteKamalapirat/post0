@@ -23,6 +23,22 @@ export function canModifyCalendarPost(post: {
   );
 }
 
+// A failed or published iPhone post has nothing left running for it, so its
+// channel's post can be deleted even though it can't be edited here.
+export function canDeleteCalendarPost(post: {
+  creationMethod?: string | null;
+  state: State;
+  canEditSchedule?: boolean;
+  intervalInDays?: number | null;
+}): boolean {
+  return (
+    canModifyCalendarPost(post) ||
+    (post.creationMethod === 'POST0' &&
+      (post.state === 'ERROR' || post.state === 'PUBLISHED') &&
+      !post.intervalInDays)
+  );
+}
+
 const publicationStatuses = {
   draft: {
     phase: 'draft',
