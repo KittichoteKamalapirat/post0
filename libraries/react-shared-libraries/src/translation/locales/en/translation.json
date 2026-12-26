@@ -1465,5 +1465,16 @@
   "league_leave_sure": "You leave your group and lose your league. Your posts stay as they are.",
   "league_leave": "Leave the League",
   "league_load_failed": "Could not load the League.",
-  "league": "League"
+  "league": "League",
+  "password_reset_link_invalid": "This reset link has expired or is no longer valid. Ask for a new one from \"Forgot password\".",
+  "password_reset_done": "Your password was reset. You can now sign in with your new password.",
+  "get_a_new_reset_link": "Get a new reset link",
+  "login_network_error": "We couldn't reach Post0. Check your connection and try again.",
+  "login_too_many_attempts": "Too many sign-in attempts. Wait a few minutes and try again.",
+  "login_failed_try_again": "We couldn't sign you in. Please try again.",
+  "activation_link_not_valid": "This link has already been used or has expired. If your account is active, sign in. Otherwise, ask for a new link.",
+  "send_a_new_activation_link": "Send a new activation link",
+  "forgot_too_many_attempts": "Too many reset requests. Wait a while and try again.",
+  "forgot_failed": "We couldn't send the email. Please try again.",
+  "forgot_email_sent_if_password": "If this email has a Post0 password, we sent it a link to reset it. If you signed up with Google or Apple, go back and sign in with that instead."
 }

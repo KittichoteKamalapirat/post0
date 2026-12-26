@@ -25,15 +25,37 @@ export function Forgot() {
   const fetchData = useFetch();
   const onSubmit: SubmitHandler<Inputs> = async (data) => {
     setLoading(true);
-    await fetchData('/auth/forgot', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...data,
-        provider: 'LOCAL',
-      }),
-    });
-    setState(true);
-    setLoading(false);
+    try {
+      const response = await fetchData('/auth/forgot', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...data,
+          provider: 'LOCAL',
+        }),
+      });
+      if (!response.ok) {
+        form.setError('email', {
+          message:
+            response.status === 429
+              ? t(
+                  'forgot_too_many_attempts',
+                  'Too many reset requests. Wait a while and try again.'
+                )
+              : t('forgot_failed', "We couldn't send the email. Please try again."),
+        });
+        return;
+      }
+      setState(true);
+    } catch {
+      form.setError('email', {
+        message: t(
+          'login_network_error',
+          "We couldn't reach Post0. Check your connection and try again."
+        ),
+      });
+    } finally {
+      setLoading(false);
+    }
   };
   return (
     <div className="flex flex-1 flex-col">
@@ -78,8 +100,8 @@ export function Forgot() {
             <>
               <div className="text-start mt-6">
                 {t(
-                  'we_have_send_you_an_email_with_a_link_to_reset_your_password',
-                  'We sent you an email with a link to reset your password.'
+                  'forgot_email_sent_if_password',
+                  'If this email has a Post0 password, we sent it a link to reset it. If you signed up with Google or Apple, go back and sign in with that instead.'
                 )}
               </div>
               <p className="mt-2 text-sm">
