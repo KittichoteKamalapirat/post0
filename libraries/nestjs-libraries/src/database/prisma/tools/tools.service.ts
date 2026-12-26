@@ -52,15 +52,21 @@ export class ToolsService {
     const used = await ioRedis.incr(key);
     await ioRedis.expire(key, 24 * 3600);
     if (used > HOOK_TESTS_PER_DAY) {
+      await ioRedis.decr(key);
       throw new HttpException(
         'You used all your hook tests for today. Come back tomorrow.',
         429
       );
     }
 
+    const line = body.line.trim();
+    // only a test that got no answer is given back: an answer was paid for,
+    // and a line can be written to make the answer useless
+    const result = await this._openAi.scoreHook(line).catch(async (err) => {
+      await ioRedis.decr(key);
+      throw generationError(err);
+    });
     try {
-      const line = body.line.trim();
-      const result = await this._openAi.scoreHook(line);
       const stronger = (result?.stronger || [])
         .map((version) => ({
           line: (version.line || '').trim().slice(0, HOOK_LENGTH),
@@ -81,8 +87,6 @@ export class ToolsService {
         ...this.left(used),
       };
     } catch (err) {
-      // a test that gave nothing is not one of today's tests
-      await ioRedis.decr(key);
       throw generationError(err);
     }
   }

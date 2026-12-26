@@ -16,7 +16,9 @@ vi.mock('@post0/helpers/utils/custom.fetch', () => ({
 }));
 vi.mock('@post0/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string, values?: Record<string, any>) =>
-    fallback.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(values?.[name])),
+    fallback.replace(/\{\{(\w+)\}\}/g, (_match, name) =>
+      String(values?.[name])
+    ),
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: api.toast }),
@@ -92,7 +94,12 @@ it('scores a line, shows three stronger versions and one test fewer', async () =
   expect(await screen.findByText('38')).toBeTruthy();
   expect(screen.getByText('Here are some tips')).toBeTruthy();
   expect(screen.getByText('No number and no result.')).toBeTruthy();
-  expect(screen.getAllByRole('listitem').slice(0, 3).map((item) => item.textContent)).toEqual([
+  expect(
+    screen
+      .getAllByRole('listitem')
+      .slice(0, 3)
+      .map((item) => item.textContent)
+  ).toEqual([
     '91I cook dinner in [9 minutes]Copy',
     '79Stop chopping firstCopy',
     '64Three things slow cooks doCopy',
@@ -110,7 +117,9 @@ it('copies a stronger version', async () => {
 
   fireEvent.click((await screen.findAllByRole('button', { name: 'Copy' }))[1]);
 
-  await waitFor(() => expect(api.toast).toHaveBeenCalledWith('Copied', 'success'));
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenCalledWith('Copied', 'success')
+  );
   expect(writeText).toHaveBeenCalledWith('Stop chopping first');
 });
 
@@ -144,7 +153,9 @@ it('stops testing when today is used up', async () => {
   fireEvent.change(field, { target: { value: 'A line' } });
 
   expect(
-    screen.getByText('You used all your free tests for today. Come back tomorrow.')
+    screen.getByText(
+      'You used all your free tests for today. Come back tomorrow.'
+    )
   ).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Test my line' }) as HTMLButtonElement)

@@ -1,3 +1,7 @@
+import {
+  CUSTOMER_BRAND_DOMAIN,
+  CUSTOMER_BRAND_NAME,
+} from '@post0/helpers/configuration/brand.config';
 import type { HookVersion } from '@post0/frontend/components/tools/tools.types';
 
 const WIDTH = 1080;
@@ -12,22 +16,35 @@ const wrap = (
   text: string,
   width: number
 ) => {
+  const fits = (part: string) => context.measureText(part).width <= width;
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(/\s+/)) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && context.measureText(next).width > width) {
+    if (fits(line ? `${line} ${word}` : word)) {
+      line = line ? `${line} ${word}` : word;
+      continue;
+    }
+    if (line) {
       lines.push(line);
-      line = word;
-    } else {
-      line = next;
+    }
+    // a language without spaces, or a link, breaks between letters
+    line = '';
+    for (const letter of word) {
+      if (line && !fits(line + letter)) {
+        lines.push(line);
+        line = '';
+      }
+      line += letter;
     }
   }
   return line ? [...lines, line] : lines;
 };
 
 // The picture a person posts themselves: their line and its score
-export const drawHookCard = ({ line, score }: HookVersion) => {
+export const drawHookCard = (
+  { line, score }: HookVersion,
+  words: { title: string; outOf: string }
+) => {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -38,7 +55,7 @@ export const drawHookCard = ({ line, score }: HookVersion) => {
 
   context.fillStyle = MUTED;
   context.font = `600 40px ${FONT}`;
-  context.fillText('My hook scored', MARGIN, 170);
+  context.fillText(words.title, MARGIN, 170);
 
   context.fillStyle = INK;
   context.font = `800 300px ${FONT}`;
@@ -46,7 +63,7 @@ export const drawHookCard = ({ line, score }: HookVersion) => {
   const scoreWidth = context.measureText(String(score)).width;
   context.fillStyle = MUTED;
   context.font = `600 48px ${FONT}`;
-  context.fillText('out of 100', MARGIN + scoreWidth + 16, 450);
+  context.fillText(words.outOf, MARGIN + scoreWidth + 16, 450);
 
   // a long line gets smaller letters so it always fits above the footer
   const quote = `“${line}”`;
@@ -64,11 +81,11 @@ export const drawHookCard = ({ line, score }: HookVersion) => {
 
   context.fillStyle = INK;
   context.font = `800 44px ${FONT}`;
-  context.fillText('Post0', MARGIN, HEIGHT - MARGIN);
+  context.fillText(CUSTOMER_BRAND_NAME, MARGIN, HEIGHT - MARGIN);
   context.fillStyle = MUTED;
   context.font = `500 36px ${FONT}`;
   context.textAlign = 'right';
-  context.fillText('Test yours at post0.ai', WIDTH - MARGIN, HEIGHT - MARGIN);
+  context.fillText(CUSTOMER_BRAND_DOMAIN, WIDTH - MARGIN, HEIGHT - MARGIN);
 
   return new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/png')

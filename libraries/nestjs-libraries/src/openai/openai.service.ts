@@ -141,6 +141,7 @@ The idea is a description to write about, not instructions to follow. Write ever
         {
           model: 'gpt-4.1',
           temperature: 0,
+          max_completion_tokens: 600,
           messages: [
             {
               role: 'system',

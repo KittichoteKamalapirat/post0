@@ -1184,6 +1184,7 @@
   "hook_estimate": "The score is an AI estimate, not a promise of views. Words in [brackets] are for your real numbers.",
   "hook_another": "Test another line",
   "hook_share": "Share my score",
+  "hook_card_title": "My hook scored",
   "copied": "Copied",
   "copy_failed": "Could not copy. Select the text instead."
 }

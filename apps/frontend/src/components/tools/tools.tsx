@@ -61,7 +61,10 @@ export const Tools: FC = () => {
     <div className="w-full max-w-[1010px] mx-auto flex flex-col gap-[36px] pt-[28px] mobile:pt-[8px] mobile:gap-[28px]">
       <HookTest
         tries={data.hookTest}
-        onTested={(hookTest) => void mutate({ hookTest }, { revalidate: false })}
+        onTested={(hookTest) =>
+          void mutate({ hookTest }, { revalidate: false })
+        }
+        onRefused={() => void mutate()}
       />
       <section className="w-full max-w-[760px] mx-auto">
         <h3 className="mb-[14px] text-[18px] font-[700]">
@@ -71,9 +74,9 @@ export const Tools: FC = () => {
           {comingSoon.map(({ name, note }) => (
             <li
               key={name}
-              className="p-[16px] rounded-[16px] border border-post0-line bg-post0-fill"
+              className="p-[16px] rounded-[16px] border border-post0-line bg-white"
             >
-              <span className="inline-block h-[24px] px-[10px] rounded-full bg-white text-post0-ink text-[12px] font-[600] leading-[24px]">
+              <span className="inline-block h-[24px] px-[10px] rounded-full bg-post0-fill text-post0-ink text-[12px] font-[600] leading-[24px]">
                 {t('create_coming_soon', 'Coming soon')}
               </span>
               <div className="mt-[10px] text-[15px] font-[600]">{name}</div>

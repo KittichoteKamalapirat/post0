@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -10,18 +10,17 @@ import {
 } from '@post0/frontend/components/design/primitives';
 import { useHookTest } from '@post0/frontend/components/tools/use.tools';
 import { drawHookCard } from '@post0/frontend/components/tools/hook.card';
+import { HOOK_LENGTH } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import type {
   HookResult,
   HookTries,
   HookVersion,
 } from '@post0/frontend/components/tools/tools.types';
 
-const MAX_LENGTH = 200;
-
 // The number says it too, the colour is only a second sign
 const scoreLook = (score: number) =>
   score >= 70
-    ? 'bg-[#e6f6ef] text-[#006045]'
+    ? 'bg-[#e6f6ef] text-post0-green-ink'
     : score >= 40
     ? 'bg-[#fbefd2] text-[#6b4a00]'
     : 'bg-[#fbe4e2] text-[#8f1d24]';
@@ -38,6 +37,7 @@ const Version: FC<{ version: HookVersion; onCopy: () => void }> = ({
           'shrink-0 flex items-center justify-center w-[44px] h-[44px] rounded-[12px] text-[17px] font-[800]',
           scoreLook(version.score)
         )}
+        role="img"
         aria-label={t('hook_score_label', '{{score}} out of 100', {
           score: version.score,
         })}
@@ -61,13 +61,19 @@ const Version: FC<{ version: HookVersion; onCopy: () => void }> = ({
 export const HookTest: FC<{
   tries: HookTries;
   onTested: (tries: HookTries) => void;
-}> = ({ tries, onTested }) => {
+  onRefused: () => void;
+}> = ({ tries, onTested, onRefused }) => {
   const t = useT();
   const toaster = useToaster();
   const testHook = useHookTest();
   const [line, setLine] = useState('');
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<HookResult | null>(null);
+  // the result takes the place of the form, a screen reader is taken to it
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    resultRef.current?.focus();
+  }, [result]);
 
   const ready = !!line.trim() && !testing && tries.left > 0;
 
@@ -80,6 +86,8 @@ export const HookTest: FC<{
         error || t('hook_failed', 'Could not test this line. Try again.'),
         'warning'
       );
+      // another tab or a teammate may have used today's tests
+      onRefused();
       return;
     }
     setResult(data);
@@ -91,12 +99,18 @@ export const HookTest: FC<{
       await navigator.clipboard.writeText(text);
       toaster.show(t('copied', 'Copied'), 'success');
     } catch {
-      toaster.show(t('copy_failed', 'Could not copy. Select the text instead.'), 'warning');
+      toaster.show(
+        t('copy_failed', 'Could not copy. Select the text instead.'),
+        'warning'
+      );
     }
   };
 
   const share = async () => {
-    const blob = await drawHookCard(result!);
+    const blob = await drawHookCard(result!, {
+      title: t('hook_card_title', 'My hook scored'),
+      outOf: t('hook_out_of', 'out of 100'),
+    });
     if (!blob) {
       return;
     }
@@ -106,11 +120,14 @@ export const HookTest: FC<{
       await navigator.share({ files: [file] }).catch(() => undefined);
       return;
     }
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    link.href = url;
     link.download = file.name;
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(link.href);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const triesText = t(
@@ -121,7 +138,11 @@ export const HookTest: FC<{
 
   if (result) {
     return (
-      <div className="max-w-[760px] mx-auto flex flex-col gap-[16px]">
+      <div
+        ref={resultRef}
+        tabIndex={-1}
+        className="max-w-[760px] mx-auto flex flex-col gap-[16px] outline-none"
+      >
         <div className="flex items-center gap-[16px]">
           <div className="shrink-0 flex flex-col items-center justify-center w-[96px] h-[96px] rounded-[24px] bg-post0-ink text-white">
             <span className="text-[40px] leading-none font-[800]">
@@ -173,7 +194,10 @@ export const HookTest: FC<{
           >
             {t('hook_share', 'Share my score')}
           </button>
-          <span role="status" className="ms-auto text-[13px] text-post0-muted mobile:ms-0">
+          <span
+            role="status"
+            className="ms-auto text-[13px] text-post0-muted mobile:ms-0"
+          >
             {triesText}
           </span>
         </div>
@@ -199,7 +223,7 @@ export const HookTest: FC<{
           'Get a score out of 100 and three stronger versions.'
         )}
       </p>
-      <div className="max-w-[760px] mx-auto p-[16px] rounded-[18px] bg-white border border-post0-line shadow-[0_12px_32px_rgba(36,43,46,0.07)]">
+      <div className="max-w-[760px] mx-auto p-[16px] rounded-[18px] bg-white border border-post0-line shadow-[0_12px_32px_rgba(36,43,46,0.07)] focus-within:ring-2 focus-within:ring-post0-ink">
         <label
           htmlFor="hook-line"
           className="block mb-[4px] text-[13px] font-[600] text-post0-muted"
@@ -209,7 +233,7 @@ export const HookTest: FC<{
         <textarea
           id="hook-line"
           rows={2}
-          maxLength={MAX_LENGTH}
+          maxLength={HOOK_LENGTH}
           value={line}
           onChange={(event) => setLine(event.target.value)}
           placeholder={t(

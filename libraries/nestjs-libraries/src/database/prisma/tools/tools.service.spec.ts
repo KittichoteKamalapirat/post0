@@ -100,23 +100,36 @@ describe('ToolsService', () => {
     });
   });
 
-  it('does not count a test that failed or came back empty', async () => {
-    const failing = setup(
+  it('gives back a test that got no answer, and a refused one', async () => {
+    const { service } = setup(
       jest.fn(async () => {
         throw new Error('timeout');
       })
     );
     await expect(
-      failing.service.testHook('org', { line: 'A line' })
+      service.testHook('org', { line: 'A line' })
     ).rejects.toMatchObject(status(500));
-
-    const empty = setup(jest.fn(async () => ({ ...answer, stronger: [] })));
-    await expect(
-      empty.service.testHook('org', { line: 'A line' })
-    ).rejects.toMatchObject(status(500));
-
-    expect(await empty.service.getTools('org')).toEqual({
+    expect(await service.getTools('org')).toEqual({
       hookTest: { left: 10, limit: 10 },
+    });
+
+    mockRedis.set([...mockRedis.keys()][0], 10);
+    await expect(
+      service.testHook('org', { line: 'A line' })
+    ).rejects.toMatchObject(status(429));
+    expect([...mockRedis.values()]).toEqual([10]);
+  });
+
+  it('counts a test whose answer was paid for and came back empty', async () => {
+    const { service } = setup(
+      jest.fn(async () => ({ ...answer, stronger: [] }))
+    );
+
+    await expect(
+      service.testHook('org', { line: 'A line' })
+    ).rejects.toMatchObject(status(500));
+    expect(await service.getTools('org')).toEqual({
+      hookTest: { left: 9, limit: 10 },
     });
   });
 });
