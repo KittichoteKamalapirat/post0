@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, FormEvent, useState } from 'react';
+import { FC, FormEvent, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
@@ -46,6 +46,18 @@ export const ListenerForm: FC<{
   const dirty =
     JSON.stringify(toBody(draft)) !== JSON.stringify(toBody(toDraft(listener)));
   const requestClose = useFormClose(modals.closeCurrent, dirty);
+  const panel = useRef<HTMLFormElement>(null);
+
+  // Keyboard focus moves into the dialog and comes back to what opened it
+  useEffect(() => {
+    const opener = document.activeElement;
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus();
+      }
+    };
+  }, []);
 
   const change = (patch: Partial<ListenerDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -85,9 +97,16 @@ export const ListenerForm: FC<{
 
   return (
     <form
+      ref={panel}
+      tabIndex={-1}
+      aria-label={
+        listener
+          ? t('listening_edit', 'Edit listener')
+          : t('listening_new', 'New listener')
+      }
       onSubmit={(event) => void submit(event)}
       noValidate
-      className="flex flex-col gap-[18px] text-post0-ink"
+      className="outline-none flex flex-col gap-[18px] text-post0-ink"
     >
       <label className="flex flex-col gap-[8px]">
         <span className={labelClassName}>{t('listening_name', 'Name')}</span>

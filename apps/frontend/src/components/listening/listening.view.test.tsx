@@ -831,3 +831,18 @@ it('brings back only the idea whose dismiss did not save', async () => {
   expect(await screen.findByText('Idea 3')).toBeTruthy();
   expect(firstCameBack()).toBe(false);
 });
+
+it('moves focus into the form and back to what opened it', async () => {
+  open();
+  await screen.findByRole('heading', { name: 'Home cooks' });
+  const opener = button('Edit');
+  opener.focus();
+
+  fireEvent.click(opener);
+  const form = screen.getByLabelText('Name').closest('form')!;
+  expect(document.activeElement).toBe(form);
+
+  press('Cancel');
+  await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
+  expect(document.activeElement).toBe(opener);
+});
