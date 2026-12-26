@@ -1210,6 +1210,65 @@ export class Post0McpToolsService {
           };
         },
       }),
+      deletePost0Post: createTool({
+        id: 'deletePost0Post',
+        description:
+          'Delete one Post0 post: a draft, a scheduled post, or a published or failed one. Use listPost0Posts to find the postId. It deletes the post on its one channel with its first comment; a post made for several channels has a separate postId on each. A deleted scheduled post is never published. Deleting a published post only removes it from Post0: it stays live on the platform. This cannot be undone, so only delete a post the user asked to delete.',
+        mcp: {
+          annotations: {
+            title: 'Delete Post0 post',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          postId: z.string().describe('Post id from listPost0Posts or a create tool.'),
+        }),
+        outputSchema: z.object({
+          postId: z.string(),
+          deleted: z.literal(true),
+          note: z.string().optional(),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          const post = await this.postsService.getPostById(input.postId, org);
+          if (
+            !post ||
+            post.deletedAt ||
+            post.integration?.deletedAt ||
+            !isMcpConnectablePlatform(post.integration?.providerIdentifier)
+          )
+            throw new BadRequestException('Post0 post not found.');
+          // deleting goes by group, which a comment shares with its post
+          if (post.parentPostId)
+            throw new BadRequestException(
+              'This id is a comment. Pass the postId of the post it belongs to.'
+            );
+          // deletePost refuses iPhone-app batch posts everywhere; say why here
+          // instead of its calendar message
+          if (post.creationMethod === 'POST0')
+            throw new BadRequestException(
+              'This post was scheduled from the Post0 iPhone app as part of a batch, so it cannot be deleted here.'
+            );
+          await this.postsService.deletePost(org, post.group);
+          return {
+            postId: post.id,
+            deleted: true as const,
+            ...(post.releaseURL || post.state === 'PUBLISHED'
+              ? {
+                  note: 'Removed from Post0 only. The post is still live on the platform; delete it there to take it down.',
+                }
+              : {}),
+          };
+        },
+      }),
       createPost0UploadUrl: createTool({
         id: 'createPost0UploadUrl',
         description:

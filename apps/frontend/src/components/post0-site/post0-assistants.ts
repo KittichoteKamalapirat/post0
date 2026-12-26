@@ -315,6 +315,11 @@ export const POST0_MCP_TOOLS: { name: string; description: string }[] = [
       'Reads a published post’s live numbers from its platform: views, likes, comments, shares and saves, plus watch time and 3-second hold rate for Instagram Reels, retention for YouTube and video stats for Pinterest.',
   },
   {
+    name: 'deletePost0Post',
+    description:
+      'Deletes a draft, scheduled or published post from Post0. A scheduled post is then never published; a published one stays live on its platform.',
+  },
+  {
     name: 'createPost0UploadUrl',
     description:
       'Gives the assistant a temporary upload link for a file on your computer, so tools like Codex and Claude Code can post local images and videos. The link expires after 3 hours.',
