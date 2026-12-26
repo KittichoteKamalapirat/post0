@@ -432,6 +432,26 @@ describe('VideoProjectService', () => {
     expect(await left()).toBe(300);
   });
 
+  it('writes and draws the format that was picked', async () => {
+    const { service, write, render } = setup();
+    write.mockResolvedValue({
+      openings: ['Before: screenshots'],
+      first: 'Now: paste a link',
+      second: 'Get a recipe',
+      ending: 'Try it',
+      caption: '',
+    });
+
+    await service.writeScript('org', { format: 'compare', idea: 'An idea' });
+    const { id } = await service.makeVideo('org', { ...body, format: 'compare' });
+    await service.renderVideo(id);
+
+    expect(write).toHaveBeenCalledWith('compare', 'An idea');
+    expect(render).toHaveBeenCalledWith(
+      expect.objectContaining({ format: 'compare' })
+    );
+  });
+
   it('hides a project from other workspaces', async () => {
     const { service } = setup();
     const { id } = await service.makeVideo('org', body);

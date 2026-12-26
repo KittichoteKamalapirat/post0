@@ -10,10 +10,11 @@ import {
   useState,
 } from 'react';
 import clsx from 'clsx';
-import { Pause, Play } from 'lucide-react';
+import { Check, Pause, Play, X } from 'lucide-react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   ENDING_SECONDS,
+  FORMAT_LOOKS,
   OPENING_SECONDS,
   recordingHalves,
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
@@ -29,6 +30,9 @@ const HEIGHT = 1920;
 const TEXT_TOP = 190;
 const TEXT_WIDTH = 860;
 const SCREEN = { top: 540, width: 900, height: 1300 };
+// an opening that compares
+const BADGE = 110;
+const HALF = 960;
 const SIZES = {
   opening: { height: 560, sizes: [104, 92, 80, 70, 60, 50] },
   scene: { height: 300, sizes: [84, 76, 68, 60, 52, 44] },
@@ -81,6 +85,21 @@ const Words: FC<{
       >
         {text}
       </span>
+    </div>
+  );
+};
+
+const Badge: FC<{ good?: boolean }> = ({ good }) => {
+  const Mark = good ? Check : X;
+  return (
+    <div
+      className={clsx(
+        'rounded-full flex items-center justify-center text-white',
+        good ? 'bg-[#1f8a5b]' : 'bg-[#d1333d]'
+      )}
+      style={{ width: px(BADGE), height: px(BADGE) }}
+    >
+      <Mark className="w-[66%] h-[66%]" strokeWidth={4} aria-hidden />
     </div>
   );
 };
@@ -190,12 +209,16 @@ export const CreatePreview: FC<{
     top:
       SCREEN.top + Math.max(0, SCREEN.height - recording.height * scale) * 0.35,
   };
+  const look = FORMAT_LOOKS[draft.format];
+  const comparing = scene === 0 && !!look.before;
   const kind = scene === 0 ? 'opening' : scene === 3 ? 'ending' : 'scene';
-  const look = CAPTION_LOOK[draft.captionStyle].text;
+  const words = CAPTION_LOOK[draft.captionStyle].text;
   const away =
     scene === 0
-      ? Math.pow(1 - Math.min(Math.max(time - 0.35, 0) / 0.9, 1), 3)
+      ? Math.pow(1 - Math.min(Math.max(time - look.arrives, 0) / 0.9, 1), 3)
       : 0;
+  // how far below its place the app starts
+  const arriving = HEIGHT - (comparing ? HALF - BADGE / 2 : phone.top);
   const toggle = () => {
     if (!playing) {
       onScene(0);
@@ -215,22 +238,45 @@ export const CreatePreview: FC<{
           scene: scene + 1,
           text: draft.lines[scene],
         })}
-        className="relative w-full aspect-[9/16] overflow-hidden rounded-[20px] bg-[#e8b04a] [container-type:inline-size]"
+        className="relative w-full aspect-[9/16] overflow-hidden rounded-[20px] [container-type:inline-size]"
+        style={{ background: comparing ? look.before : look.background }}
       >
         {kind === 'ending' && (
           <div
             className="absolute inset-x-0 flex items-center justify-center"
             style={{ top: px(560), height: px(SIZES.ending.height) }}
           >
-            <Words text={draft.lines[3]} look={look} kind="ending" />
+            <Words text={draft.lines[3]} look={words} kind="ending" />
           </div>
+        )}
+        {comparing && (
+          <>
+            <div
+              className="absolute inset-x-0 flex justify-center"
+              style={{ top: px(TEXT_TOP) }}
+            >
+              <Badge />
+            </div>
+            <div
+              className="absolute inset-x-0 bottom-0 flex justify-center"
+              style={{
+                top: px(HALF),
+                background: look.background,
+                transform: `translateY(${px(arriving * away)})`,
+              }}
+            >
+              <div style={{ marginTop: px(-BADGE / 2) }}>
+                <Badge good />
+              </div>
+            </div>
+          </>
         )}
         <div
           className={clsx(
             'absolute inset-x-0 flex flex-col items-center',
             kind === 'ending' && 'invisible'
           )}
-          style={{ top: px(TEXT_TOP) }}
+          style={{ top: px(TEXT_TOP + (comparing ? BADGE + 30 : 0)) }}
         >
           <div
             className={clsx(
@@ -238,15 +284,21 @@ export const CreatePreview: FC<{
               kind === 'scene' ? 'items-center' : 'items-start'
             )}
             style={{
-              minHeight: px(phone.top - TEXT_TOP),
-              paddingBottom: px(kind === 'opening' ? 60 : phone.top - 490),
+              minHeight: px(
+                comparing
+                  ? HALF - TEXT_TOP - 30
+                  : phone.top - TEXT_TOP
+              ),
+              paddingBottom: px(
+                comparing ? 0 : kind === 'opening' ? 60 : phone.top - 490
+              ),
             }}
           >
             {kind !== 'ending' && (
               <Words
                 key={kind}
                 text={draft.lines[scene]}
-                look={look}
+                look={words}
                 kind={kind}
               />
             )}
@@ -258,7 +310,7 @@ export const CreatePreview: FC<{
               height: px(phone.height),
               borderWidth: px(10),
               borderRadius: px(recording.height > recording.width ? 49 : 29),
-              transform: `translateY(${px((HEIGHT - phone.top) * away)})`,
+              transform: `translateY(${px(arriving * away)})`,
             }}
           >
             {path && !unplayable && (

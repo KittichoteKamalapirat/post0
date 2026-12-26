@@ -13,7 +13,7 @@ import { drawHookCard } from '@post0/frontend/components/tools/hook.card';
 import { HOOK_LENGTH } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import type {
   HookResult,
-  HookTries,
+  Tries,
   HookVersion,
 } from '@post0/frontend/components/tools/tools.types';
 
@@ -59,8 +59,8 @@ const Version: FC<{ version: HookVersion; onCopy: () => void }> = ({
 };
 
 export const HookTest: FC<{
-  tries: HookTries;
-  onTested: (tries: HookTries) => void;
+  tries: Tries;
+  onTested: (tries: Tries) => void;
   onRefused: () => void;
 }> = ({ tries, onTested, onRefused }) => {
   const t = useT();

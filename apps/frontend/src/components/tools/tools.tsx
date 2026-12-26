@@ -1,25 +1,24 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, useState } from 'react';
+import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   pillOutlineClassName,
+  pillPrimaryClassName,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
 import { HookTest } from '@post0/frontend/components/tools/hook.score';
+import { FormatBreakdown } from '@post0/frontend/components/tools/format.breakdown';
 import { useCreatorTools } from '@post0/frontend/components/tools/use.tools';
 
-// Only the first tool works today, the others show what comes next
+const TOOLS = ['hookTest', 'format'] as const;
+type Tool = (typeof TOOLS)[number];
+
+// The tools that do not work yet show what comes next
 const useComingSoon = () => {
   const t = useT();
   return [
-    {
-      name: t('tools_format', 'Steal this format'),
-      note: t(
-        'tools_format_note',
-        'See why a video worked, and get the same shape for your idea'
-      ),
-    },
     {
       name: t('tools_grade', 'Grade my account'),
       note: t(
@@ -34,6 +33,11 @@ export const Tools: FC = () => {
   const t = useT();
   const { data, error, mutate } = useCreatorTools();
   const comingSoon = useComingSoon();
+  const [tool, setTool] = useState<Tool>('hookTest');
+  const names: Record<Tool, string> = {
+    hookTest: t('tools_hook', 'Hook test'),
+    format: t('tools_format', 'Steal this format'),
+  };
 
   if (!data) {
     return error ? (
@@ -59,18 +63,54 @@ export const Tools: FC = () => {
 
   return (
     <div className="w-full max-w-[1010px] mx-auto flex flex-col gap-[36px] pt-[28px] mobile:pt-[8px] mobile:gap-[28px]">
-      <HookTest
-        tries={data.hookTest}
-        onTested={(hookTest) =>
-          void mutate({ hookTest }, { revalidate: false })
-        }
-        onRefused={() => void mutate()}
-      />
+      <div
+        role="group"
+        aria-label={t('tools', 'Tools')}
+        className="flex flex-wrap justify-center gap-[8px]"
+      >
+        {TOOLS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={tool === name}
+            onClick={() => setTool(name)}
+            className={clsx(
+              tool === name ? pillPrimaryClassName : pillOutlineClassName,
+              'inline-flex h-[44px] px-[18px] text-[14px]'
+            )}
+          >
+            {names[name]}
+          </button>
+        ))}
+      </div>
+      {/* both stay on the page, so a switch keeps what was typed and answered */}
+      <div hidden={tool !== 'hookTest'}>
+        <HookTest
+          tries={data.hookTest}
+          onTested={(hookTest) =>
+            void mutate((now) => now && { ...now, hookTest }, {
+              revalidate: false,
+            })
+          }
+          onRefused={() => void mutate()}
+        />
+      </div>
+      <div hidden={tool !== 'format'}>
+        <FormatBreakdown
+          tries={data.format}
+          onUsed={(format) =>
+            void mutate((now) => now && { ...now, format }, {
+              revalidate: false,
+            })
+          }
+          onRefused={() => void mutate()}
+        />
+      </div>
       <section className="w-full max-w-[760px] mx-auto">
         <h3 className="mb-[14px] text-[18px] font-[700]">
           {t('tools_more', 'More tools')}
         </h3>
-        <ul className="grid grid-cols-2 gap-[12px] mobile:grid-cols-1">
+        <ul className="grid grid-cols-1 gap-[12px]">
           {comingSoon.map(({ name, note }) => (
             <li
               key={name}

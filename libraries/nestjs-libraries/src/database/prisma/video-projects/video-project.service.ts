@@ -25,6 +25,7 @@ import {
   COVER_SECONDS,
   MakeVideoDto,
   VIDEO_LINE_LENGTH,
+  VideoFormat,
   WriteScriptDto,
   withoutEmojis,
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
@@ -166,7 +167,10 @@ export class VideoProjectService {
     }
 
     try {
-      const script = await this._openAi.writeAppVideoScript(body.idea);
+      const script = await this._openAi.writeAppVideoScript(
+        body.format,
+        body.idea
+      );
       const line = (text: string) =>
         withoutEmojis(text).trim().slice(0, VIDEO_LINE_LENGTH);
       const openings = (script?.openings || [])
@@ -350,6 +354,7 @@ export class VideoProjectService {
         directory,
         recording: source,
         lines,
+        format: project.format as VideoFormat,
         captionStyle: project.captionStyle as CaptionStyle,
       });
 

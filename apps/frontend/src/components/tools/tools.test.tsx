@@ -35,7 +35,17 @@ const result = {
   ],
 };
 
+const breakdown = {
+  name: 'Mistake, then fix',
+  why: 'It opens on a mistake the viewer makes.',
+  beats: [
+    { part: 'Hook', does: 'Names a mistake', line: 'You plan meals wrong' },
+    { part: 'Fix', does: 'Shows the fix', line: 'Plan [3] dinners, not 7' },
+  ],
+};
+
 let left: number;
+let formatsLeft: number;
 let refuse: { status: number; body: unknown } | null;
 
 const reply = (body: unknown, status = 200) =>
@@ -44,15 +54,23 @@ const reply = (body: unknown, status = 200) =>
 // A stand-in for the API with the same answers and the same daily count
 beforeEach(() => {
   left = 10;
+  formatsLeft = 5;
   refuse = null;
   api.toast.mockReset();
   api.request.mockReset();
   api.request.mockImplementation((path: string, init?: RequestInit) => {
     if (!init) {
-      return reply({ hookTest: { left, limit: 10 } });
+      return reply({
+        hookTest: { left, limit: 10 },
+        format: { left: formatsLeft, limit: 5 },
+      });
     }
     if (refuse) {
       return reply(refuse.body, refuse.status);
+    }
+    if (path === '/creator-tools/format') {
+      formatsLeft -= 1;
+      return reply({ ...breakdown, left: formatsLeft, limit: 5 });
     }
     left -= 1;
     return reply({
@@ -161,4 +179,77 @@ it('stops testing when today is used up', async () => {
     (screen.getByRole('button', { name: 'Test my line' }) as HTMLButtonElement)
       .disabled
   ).toBe(true);
+});
+
+const openFormat = async () => {
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Steal this format' }));
+  return {
+    words: screen.getByLabelText('What the video says') as HTMLTextAreaElement,
+    idea: screen.getByLabelText(
+      'What your video is about'
+    ) as HTMLTextAreaElement,
+    run: screen.getByRole('button', {
+      name: 'Get the format',
+    }) as HTMLButtonElement,
+  };
+};
+
+it('breaks a video down and writes the same format for the idea', async () => {
+  const writeText = vi.fn(async () => undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  const { words, idea, run } = await openFormat();
+  expect(screen.getByText('5 of 5 free breakdowns left today')).toBeTruthy();
+
+  fireEvent.change(words, { target: { value: 'Too short' } });
+  fireEvent.change(idea, { target: { value: 'A meal planner app' } });
+  expect(run.disabled).toBe(true);
+
+  fireEvent.change(words, {
+    target: { value: 'I wasted two hours a week until I did this.' },
+  });
+  fireEvent.click(run);
+
+  expect(await screen.findByText('Mistake, then fix')).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('listitem')
+      .slice(0, 2)
+      .map((item) => item.textContent)
+  ).toEqual([
+    'Hook · Names a mistakeYou plan meals wrong',
+    'Fix · Shows the fixPlan [3] dinners, not 7',
+  ]);
+  expect(screen.getByText('4 of 5 free breakdowns left today')).toBeTruthy();
+  expect(JSON.parse(String(api.request.mock.calls.at(-1)![1].body))).toEqual({
+    words: 'I wasted two hours a week until I did this.',
+    idea: 'A meal planner app',
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Copy my script' }));
+  await waitFor(() =>
+    expect(writeText).toHaveBeenCalledWith(
+      'You plan meals wrong\nPlan [3] dinners, not 7'
+    )
+  );
+
+  // the hook test keeps its own count
+  fireEvent.click(screen.getByRole('button', { name: 'Hook test' }));
+  expect(screen.getByText('10 of 10 free tests left today')).toBeTruthy();
+});
+
+it('keeps both texts when a breakdown is refused', async () => {
+  refuse = { status: 429, body: { message: 'Come back tomorrow.' } };
+  const { words, idea, run } = await openFormat();
+  fireEvent.change(words, {
+    target: { value: 'I wasted two hours a week until I did this.' },
+  });
+  fireEvent.change(idea, { target: { value: 'A meal planner app' } });
+  fireEvent.click(run);
+
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenCalledWith('Come back tomorrow.', 'warning')
+  );
+  expect(words.value).toBe('I wasted two hours a week until I did this.');
+  expect(idea.value).toBe('A meal planner app');
 });

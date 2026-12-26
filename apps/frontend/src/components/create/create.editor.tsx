@@ -15,6 +15,7 @@ import { CreatePreview } from '@post0/frontend/components/create/create.preview'
 import {
   creditsText,
   RecordingButton,
+  useFormats,
 } from '@post0/frontend/components/create/create.start';
 import {
   CAPTION_LOOK,
@@ -81,6 +82,7 @@ export const CreateEditor: FC<{
   const t = useT();
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const format = useFormats().find(({ id }) => id === draft.format);
   const stage = stageOf(draft, project, starting);
   const busy = stage === 'making';
   const emptyLine = draft.lines.some((line) => !line.trim());
@@ -131,7 +133,7 @@ export const CreateEditor: FC<{
           {t('create_back', 'Back')}
         </button>
         <h2 className="flex-1 min-w-[180px] text-[18px] font-[600]">
-          {t('create_format_hook', 'Hook and app recording')}
+          {format?.name}
         </h2>
         <div className="text-end mobile:text-start mobile:w-full">
           <p role="status" className="text-[13px] leading-[1.4]">
