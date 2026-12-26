@@ -440,7 +440,8 @@ export class DataforseoService {
     ]);
 
     let cost = 0;
-    const items: any[] = [];
+    // suggestions first, so a keyword both sources hold counts as one of theirs
+    const sources: SeoKeyword[][] = [];
     for (const call of calls) {
       if (call.status === 'rejected') {
         console.error(call.reason);
@@ -449,28 +450,34 @@ export class DataforseoService {
       }
       cost += call.value.cost;
       // the seed's own numbers come beside the rows, not among them
-      items.push(
-        call.value.result?.seed_keyword_data,
-        ...(call.value.result?.items || [])
+      sources.push(
+        orderBy(
+          [
+            call.value.result?.seed_keyword_data,
+            ...(call.value.result?.items || []),
+          ]
+            .map(keywordFrom)
+            .filter((p): p is SeoKeyword => !!p),
+          'volume',
+          'desc'
+        )
       );
     }
-    const keywords = uniqBy(
-      items.map(keywordFrom).filter((p): p is SeoKeyword => !!p),
-      (p) => p.keyword.toLowerCase()
-    );
     // with a source gone, no rows does not mean the word finds nothing
-    if (!keywords.length && calls.some((p) => p.status === 'rejected')) {
+    if (!sources.flat().length && calls.some((p) => p.status === 'rejected')) {
       throw new DataforseoError('DataForSEO gave no keywords', 0, cost);
     }
 
-    // the customer's own word stays, however far below the cut it falls
+    // The customer's own word leads. Searches that contain it come before the
+    // ones from its categories, which drift far from it ("faa web scheduler"
+    // for "social media scheduler")
     const isSeed = (p: SeoKeyword) =>
       p.keyword.toLowerCase() === seed.toLowerCase();
-    const kept = orderBy(keywords, [isSeed, 'volume'], ['desc', 'desc']).slice(
-      0,
-      MAX_KEYWORDS
-    );
-    return { keywords: orderBy(kept, 'volume', 'desc'), cost };
+    const keywords = uniqBy(sources.flat(), (p) => p.keyword.toLowerCase());
+    return {
+      keywords: orderBy(keywords, isSeed, 'desc').slice(0, MAX_KEYWORDS),
+      cost,
+    };
   }
 
   // Google's organic results for a keyword, down to position 30
@@ -486,8 +493,8 @@ export class DataforseoService {
         device: 'desktop',
         os: 'windows',
         depth: SEO_RANK_DEPTH,
-        // without it most links come back as google.com/goto redirects
-        resolve_goto_urls: true,
+        // no resolve_goto_urls: it adds up to 40 seconds, and the two real
+        // checks made with it both ran past the timeout
       },
       SERP_TIMEOUT
     );

@@ -430,7 +430,7 @@ describe('DataforseoService', () => {
       timeout.mockRestore();
     });
 
-    it('merges the seed and both lists into typed rows, most searched first', async () => {
+    it('merges both lists into typed rows: the seed, then searches that hold it, then the rest', async () => {
       route({
         [suggestions]: found(
           {
@@ -464,6 +464,13 @@ describe('DataforseoService', () => {
 
       expect(keywords).toEqual([
         {
+          keyword: 'Scheduler',
+          volume: 500,
+          difficulty: 42,
+          intent: 'commercial',
+          cpc: 1.5,
+        },
+        {
           keyword: 'free scheduler',
           volume: 900,
           difficulty: 42,
@@ -476,13 +483,6 @@ describe('DataforseoService', () => {
           difficulty: null,
           intent: null,
           cpc: null,
-        },
-        {
-          keyword: 'Scheduler',
-          volume: 500,
-          difficulty: 42,
-          intent: 'commercial',
-          cpc: 1.5,
         },
       ]);
       expect(cost).toBeCloseTo(0.02436);
@@ -509,7 +509,7 @@ describe('DataforseoService', () => {
       expect(keywords.map((p) => p.keyword)).toEqual(['a number']);
     });
 
-    it('keeps the word searched for when it falls below the cut', async () => {
+    it('puts the word searched for first, however few its searches', async () => {
       const many = (from: number) =>
         Array.from({ length: 50 }, (_, i) =>
           row(`k${from + i}`, from + i + 100)
@@ -525,8 +525,10 @@ describe('DataforseoService', () => {
       const { keywords } = await service.keywordIdeas('Meal Prep', 'us');
 
       expect(keywords).toHaveLength(80);
-      expect(keywords[79]).toMatchObject({ keyword: 'meal prep', volume: 3 });
-      expect([keywords[0].volume, keywords[78].volume]).toEqual([200, 122]);
+      expect(keywords[0]).toMatchObject({ keyword: 'meal prep', volume: 3 });
+      expect(
+        [1, 50, 51, 79].map((index) => keywords[index].volume)
+      ).toEqual([150, 101, 200, 172]);
     });
 
     it('keeps at most 80 rows', async () => {
@@ -540,7 +542,7 @@ describe('DataforseoService', () => {
       const { keywords } = await service.keywordIdeas('k', 'us');
 
       expect(keywords).toHaveLength(80);
-      expect([keywords[0].volume, keywords[79].volume]).toEqual([100, 21]);
+      expect([keywords[0].volume, keywords[79].volume]).toEqual([50, 71]);
     });
 
     it.each([
@@ -643,7 +645,7 @@ describe('DataforseoService', () => {
       ...extra,
     });
 
-    it('asks for 30 desktop results with the redirect links followed', async () => {
+    it('asks for 30 desktop results, redirect links left as they are', async () => {
       route({ [serp]: found({ items: [] }, 0.008) });
       const timeout = jest.spyOn(AbortSignal, 'timeout');
 
@@ -659,7 +661,6 @@ describe('DataforseoService', () => {
         device: 'desktop',
         os: 'windows',
         depth: 30,
-        resolve_goto_urls: true,
       });
       expect(timeout.mock.calls).toEqual([[50000]]);
       timeout.mockRestore();
