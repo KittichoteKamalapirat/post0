@@ -10,13 +10,24 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
-export const VIDEO_FORMATS = ['hook'] as const;
+export const VIDEO_FORMATS = ['hook', 'compare'] as const;
+export type VideoFormat = (typeof VIDEO_FORMATS)[number];
 export const CAPTION_STYLES = ['box', 'yellow', 'shadow'] as const;
 export type CaptionStyle = (typeof CAPTION_STYLES)[number];
 
 // One line on screen for each scene of the video
 export const VIDEO_LINES = 4;
 export const VIDEO_LINE_LENGTH = 90;
+
+// The colours of a format. One with "before" opens on the old way in that
+// colour, and the app covers the lower half of it when it "arrives", in seconds
+export const FORMAT_LOOKS: Record<
+  VideoFormat,
+  { background: string; before?: string; arrives: number }
+> = {
+  hook: { background: '#e8b04a', arrives: 0.35 },
+  compare: { background: '#9cc4e4', before: '#59636b', arrives: 0.9 },
+};
 
 // What the renderer makes and the free preview imitates: the opening, the start
 // and the end of the recording, the ending
@@ -52,7 +63,7 @@ export const withoutEmojis = (text: string) =>
 
 export class WriteScriptDto {
   @IsIn(VIDEO_FORMATS)
-  format: (typeof VIDEO_FORMATS)[number];
+  format: VideoFormat;
 
   @IsString()
   @MinLength(3)

@@ -8,8 +8,10 @@ import {
   CaptionStyle,
   COVER_SECONDS,
   ENDING_SECONDS,
+  FORMAT_LOOKS,
   OPENING_SECONDS,
   recordingHalves,
+  VideoFormat,
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 
 const run = promisify(execFile);
@@ -17,7 +19,6 @@ const run = promisify(execFile);
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const FPS = 30;
-const BACKGROUND = '#e8b04a';
 const INK = '#242b2e';
 const FONT =
   "Inter, 'Noto Sans', 'Noto Sans Thai', 'Noto Sans CJK SC', sans-serif";
@@ -27,6 +28,12 @@ const FONT =
 const TEXT_WIDTH = 860;
 const TEXT_TOP = 190;
 const SCREEN = { top: 540, width: 900, height: 1300 };
+
+// An opening that compares: a cross over the words of the old way, and the app
+// covering everything under HALF with a tick on the edge
+const BADGE = 110;
+const HALF = 960;
+const COMPARED_TOP = HALF + BADGE;
 
 const STYLES: Record<CaptionStyle, { fill: string; box?: string }> = {
   box: { fill: '#ffffff', box: '#111111' },
@@ -239,6 +246,14 @@ export class AppRecordingRenderer {
     );
   }
 
+  private badge(top: number, color: string, mark: string) {
+    return `<g transform="translate(${WIDTH / 2} ${
+      top + BADGE / 2
+    })" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><circle r="${
+      BADGE / 2
+    }" fill="${color}" stroke="none"/><path d="${mark}"/></g>`;
+  }
+
   private fit(width: number, height: number, top: number): Box {
     const scale = Math.min(SCREEN.width / width, SCREEN.height / height);
     // the encoder needs even sizes
@@ -271,15 +286,18 @@ export class AppRecordingRenderer {
     directory,
     recording,
     lines,
+    format,
     captionStyle,
   }: {
     directory: string;
     recording: string;
     lines: string[];
+    format: VideoFormat;
     captionStyle: CaptionStyle;
   }) {
     const file = (name: string) => join(directory, name);
     const style = STYLES[captionStyle];
+    const look = FORMAT_LOOKS[format];
     const { speed, seconds, used, starts } = recordingHalves(
       await this.duration(recording)
     );
@@ -288,12 +306,15 @@ export class AppRecordingRenderer {
     const { width = 0, height = 0 } = await sharp(still).metadata();
     const box = this.fit(width, height, SCREEN.top);
     const radius = height > width ? 44 : 24;
-    const frame = `<rect x="${box.left - 5}" y="${box.top - 5}" width="${
+    const outline = (top: number) => `<rect x="${box.left - 5}" y="${top - 5}" width="${
       box.width + 10
     }" height="${box.height + 10}" rx="${
       radius + 5
     }" fill="none" stroke="${INK}" stroke-width="10"/>`;
-    const background = `<rect width="${WIDTH}" height="${HEIGHT}" fill="${BACKGROUND}"/>`;
+    const fill = (color: string, top = 0) =>
+      `<rect y="${top}" width="${WIDTH}" height="${
+        HEIGHT - top
+      }" fill="${color}"/>`;
     const plate = (body: string) =>
       sharp(this.svg(body)).png({ compressionLevel: 1 });
     const captions = {
@@ -303,32 +324,45 @@ export class AppRecordingRenderer {
       middle: true,
     };
 
-    // opening: the words, and the app sliding in from below
+    // opening: the words, and the app arriving from below
     const opening = await this.words(
       lines[0],
       style,
-      { top: TEXT_TOP, height: 560, width: TEXT_WIDTH },
+      {
+        top: TEXT_TOP + (look.before ? BADGE + 30 : 0),
+        height: 560,
+        width: TEXT_WIDTH,
+      },
       [104, 92, 80, 70, 60, 50]
     );
-    await plate(background + opening.body).toFile(file('opening.png'));
-    await sharp({
-      create: {
-        width: WIDTH,
-        height: HEIGHT,
-        channels: 4,
-        background: { r: 0, g: 0, b: 0, alpha: 0 },
-      },
-    })
-      .composite([
-        {
-          input: await this.screen(still, box, radius),
-          left: box.left,
-          top: box.top,
-        },
-        { input: this.svg(frame) },
-      ])
-      .png({ compressionLevel: 1 })
-      .toFile(file('phone.png'));
+    await plate(
+      fill(look.before || look.background) +
+        opening.body +
+        (look.before
+          ? this.badge(TEXT_TOP, '#d1333d', 'M-19 -19L19 19M19 -19L-19 19')
+          : '')
+    ).toFile(file('opening.png'));
+    const screen = await this.screen(still, box, radius);
+    const phone = (name: string, top: number, behind = '') =>
+      plate(behind)
+        .composite([
+          { input: screen, left: box.left, top },
+          { input: this.svg(outline(top)) },
+        ])
+        .toFile(file(name));
+    await phone('phone.png', box.top);
+    // it stops under the words even if that leaves the end of the phone off
+    // the screen
+    const rest = look.before
+      ? COMPARED_TOP
+      : Math.max(box.top, Math.round(opening.bottom + 60));
+    await phone(
+      'arriving.png',
+      rest,
+      look.before &&
+        fill(look.background, HALF) +
+          this.badge(HALF - BADGE / 2, '#1f8a5b', 'M-23 2L-7 18L23 -15')
+    );
 
     // the recording plays under a plate with a rounded hole cut into it
     for (const scene of [0, 1]) {
@@ -336,7 +370,7 @@ export class AppRecordingRenderer {
         84, 76, 68, 60, 52, 44,
       ]);
       await plate(
-        `<path fill-rule="evenodd" fill="${BACKGROUND}" d="M0 0H${WIDTH}V${HEIGHT}H0ZM${
+        `<path fill-rule="evenodd" fill="${look.background}" d="M0 0H${WIDTH}V${HEIGHT}H0ZM${
           box.left + radius
         } ${box.top}h${box.width - radius * 2}a${radius} ${radius} 0 0 1 ${radius} ${radius}v${
           box.height - radius * 2
@@ -344,7 +378,7 @@ export class AppRecordingRenderer {
           box.width - radius * 2
         }a${radius} ${radius} 0 0 1 -${radius} -${radius}v-${
           box.height - radius * 2
-        }a${radius} ${radius} 0 0 1 ${radius} -${radius}z"/>${frame}${body}`
+        }a${radius} ${radius} 0 0 1 ${radius} -${radius}z"/>${outline(box.top)}${body}`
       ).toFile(file(`scene${scene}.png`));
     }
 
@@ -354,7 +388,7 @@ export class AppRecordingRenderer {
       { top: 560, height: 700, width: TEXT_WIDTH, middle: true },
       [112, 100, 88, 76, 64, 52]
     );
-    await plate(background + ending.body).toFile(file('ending.png'));
+    await plate(fill(look.background) + ending.body).toFile(file('ending.png'));
 
     const image = (name: string, duration: number) => [
       ...THREADS,
@@ -367,10 +401,9 @@ export class AppRecordingRenderer {
     ];
     // drawn in rgb: the words are rgb and the recording brings its own colours
     const overlay = (position: string) => `overlay=${position}:format=gbrp`;
-    // eases out over the first 0.9 seconds after a short wait, and stops under
-    // the words even if that leaves the end of the phone off the screen
-    const rest = Math.max(0, Math.round(opening.bottom + 60 - box.top));
-    const slide = `x=0:y='${rest}+${HEIGHT - box.top - rest}*pow(1-min(max(t-0.35,0)/0.9,1),3)'`;
+    // eases out over 0.9 seconds after a short wait
+    const away = HEIGHT - (look.before ? HALF - BADGE / 2 : rest);
+    const slide = `x=0:y='${away}*pow(1-min(max(t-${look.arrives},0)/0.9,1),3)'`;
     const scene = (index: number, input: number) =>
       [
         `[${input}:v]setpts=PTS/${speed},fps=${FPS}:start_time=0,scale=${box.width}:${box.height},setsar=1,tpad=stop_mode=clone:stop_duration=${seconds}[r${index}]`,
@@ -386,7 +419,7 @@ export class AppRecordingRenderer {
     await this.ffmpeg(
       [
         ...image('opening.png', OPENING_SECONDS),
-        ...image('phone.png', OPENING_SECONDS),
+        ...image('arriving.png', OPENING_SECONDS),
         ...segment(starts[0]),
         ...image('phone.png', seconds),
         ...image('scene0.png', seconds),
