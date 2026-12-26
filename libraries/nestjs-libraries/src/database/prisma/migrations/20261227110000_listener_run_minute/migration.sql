@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Listener" ADD COLUMN "runMinute" INTEGER NOT NULL DEFAULT 0;

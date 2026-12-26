@@ -112,7 +112,7 @@ describe('web search source', () => {
     const found = await source.search('anything');
 
     expect(found.map((item) => item.url)).toEqual([
-      'https://www.reddit.com/r/Cooking/comments/a1/plan',
+      'https://www.reddit.com/r/Cooking/comments/a1',
       'https://fr.quora.com/Comment-planifier',
     ]);
   });
@@ -133,8 +133,56 @@ describe('web search source', () => {
     const found = await source.search('anything');
 
     expect(new Set(found.map((item) => item.url))).toEqual(
-      new Set(['https://www.reddit.com/r/Cooking/comments/a1/plan'])
+      new Set(['https://www.reddit.com/r/Cooking/comments/a1'])
     );
+  });
+
+  const THREAD = 'https://www.reddit.com/r/Cooking/comments/a1';
+
+  it.each([
+    [`${THREAD}/plan/k9x2/`, THREAD],
+    [`${THREAD}/plan/k9x2/z7?context=3`, THREAD],
+    [`${THREAD}/comment/k9x2/`, THREAD],
+    [`${THREAD}/_/k9x2`, THREAD],
+    [`${THREAD}/`, THREAD],
+    // a title is dropped too, whatever the word
+    [`${THREAD}/comment/`, THREAD],
+  ])('saves a link into a thread, %s, as the thread', async (link, address) => {
+    tavily(200, answer([result(link)]));
+
+    const found = await source.search('anything');
+
+    expect(found.map((item) => item.url)).toEqual([address]);
+  });
+
+  it.each([
+    'https://www.reddit.com/r/Cooking/wiki/index/faq/dinners',
+    'https://www.reddit.com/user/someone/comments/a1/plan/k9x2',
+    'https://www.quora.com/r/Cooking/comments/a1/plan/k9x2',
+  ])('keeps the whole path of %s, which is not a thread', async (link) => {
+    tavily(200, answer([result(link)]));
+
+    const found = await source.search('anything');
+
+    expect(found.map((item) => item.url)).toEqual([link]);
+  });
+
+  it('brings back a conversation once, as it was first found', async () => {
+    tavily(
+      200,
+      answer([
+        result(`${THREAD}/plan/k9x2`, { title: 'A comment' }),
+        result(`${THREAD}/plan`, { title: 'The thread' }),
+        result('https://www.quora.com/A', { title: 'Another' }),
+      ])
+    );
+
+    const found = await source.search('anything');
+
+    expect(found.map((item) => [item.url, item.title])).toEqual([
+      [THREAD, 'A comment'],
+      ['https://www.quora.com/A', 'Another'],
+    ]);
   });
 
   it('never passes on half of an emoji, cut here or sent that way', async () => {
@@ -264,7 +312,7 @@ describe('DataForSEO web search', () => {
 
     expect(await dataforseo.search('meal plan')).toEqual([
       {
-        url: 'https://www.reddit.com/r/MealPrepSunday/comments/1abc/help',
+        url: 'https://www.reddit.com/r/MealPrepSunday/comments/1abc',
         title: 'Help me plan a week',
         snippet: 'I never know what to cook.',
       },

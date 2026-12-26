@@ -46,9 +46,17 @@ const MAX_BATCHES = 8;
 // How long a rejected conversation is remembered
 const REJECTED_DAYS = 30;
 const DUE_PER_SWEEP = 100;
+// The sweep looks every 15 minutes, a later minute could be passed by until
+// the day is over
+const LAST_RUN_MINUTE = 23 * 60 + 30;
 const PAUSED = 'Listening is paused.';
 
 const today = () => dayjs.utc().format('YYYY-MM-DD');
+
+const minuteOfDay = () => {
+  const now = dayjs.utc();
+  return now.diff(now.startOf('day'), 'minute');
+};
 
 const asConflict = (error: unknown): never => {
   if (isWriteConflict(error)) {
@@ -228,6 +236,7 @@ export class ListenerService {
 
     for (const listener of await this._listenerRepository.due(
       today(),
+      minuteOfDay(),
       DUE_PER_SWEEP
     )) {
       await this.start(listener.organizationId, listener.id);
@@ -390,8 +399,9 @@ export class ListenerService {
   }
 
   private async createWithinLimit(orgId: string, body: SaveListenerDto) {
+    const runMinute = Math.min(minuteOfDay(), LAST_RUN_MINUTE);
     const created = await this._listenerRepository
-      .create(orgId, toValues(body), MAX_LISTENERS)
+      .create(orgId, { ...toValues(body), runMinute }, MAX_LISTENERS)
       .catch(asConflict);
     if (!created) {
       throw new BadRequestException(

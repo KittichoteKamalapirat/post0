@@ -24,13 +24,17 @@ const app = vi.hoisted(() => ({
   ai: true,
   workspacePlan: undefined as string | undefined,
   paywallKey: undefined as string | undefined,
+  createEnabled: false,
 }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: api.push }),
 }));
 vi.mock('@post0/react/helpers/variable.context', () => ({
-  useVariables: () => ({ post0RevenueCatKey: app.paywallKey }),
+  useVariables: () => ({
+    post0RevenueCatKey: app.paywallKey,
+    createEnabled: app.createEnabled,
+  }),
 }));
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
   useUser: () => ({
@@ -202,6 +206,7 @@ beforeEach(() => {
     ai: true,
     workspacePlan: undefined,
     paywallKey: undefined,
+    createEnabled: false,
   });
   api.push.mockReset();
   api.toast.mockReset();
@@ -513,6 +518,41 @@ it('shows the idea with its source, and opens only a web link', async () => {
   expect(link.getAttribute('target')).toBe('_blank');
   expect(link.getAttribute('rel')).toBe('noreferrer');
   expect(card('Idea 2').queryByRole('link')).toBeNull();
+});
+
+// What a "Make a video" link carries to the Create page
+const videoIdea = async (idea: string) => {
+  app.createEnabled = true;
+  matches = [match(1, { idea })];
+  open();
+  const link = await screen.findByRole('link', { name: /^Make a video:/ });
+  const address = new URL(link.getAttribute('href')!, 'https://app.test');
+  expect(address.pathname).toBe('/create');
+  expect(address.searchParams.get('format')).toBe('tips');
+  return address.searchParams.get('idea');
+};
+
+it.each([
+  'Dinner & dessert? #1 tip: 100% = done + more',
+  'Dinner in 10 minutes \u{1F35D}',
+  'a'.repeat(500),
+])('takes the idea to the Create page as it is (%#)', async (idea) => {
+  expect(await videoIdea(idea)).toBe(idea);
+});
+
+it.each([
+  ['a'.repeat(500) + 'tail', 'a'.repeat(500)],
+  // the cut falls inside the emoji, and half of one has no place in an address
+  ['a'.repeat(499) + '\u{1F35D} tail', 'a'.repeat(499)],
+])('cuts a long idea to 500 characters (%#)', async (idea, carried) => {
+  expect(await videoIdea(idea)).toBe(carried);
+});
+
+it('offers no video while the Create page is off', async () => {
+  open();
+  await screen.findByText('Idea 1');
+
+  expect(screen.queryByRole('link', { name: /^Make a video:/ })).toBeNull();
 });
 
 it('copies an idea', async () => {
