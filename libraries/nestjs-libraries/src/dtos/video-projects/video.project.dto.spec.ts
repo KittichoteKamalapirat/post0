@@ -76,6 +76,6 @@ describe('MakeVideoDto', () => {
   });
 
   it('refuses a format that is not ready yet', async () => {
-    expect((await read({ format: 'comment' })).wrong).toEqual(['format']);
+    expect((await read({ format: 'ai' })).wrong).toEqual(['format']);
   });
 });
