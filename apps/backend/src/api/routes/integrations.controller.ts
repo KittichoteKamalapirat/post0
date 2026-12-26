@@ -7,6 +7,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpException,
   Param,
   Post,
   Put,
@@ -312,6 +313,11 @@ export class IntegrationsController {
 
     if (integrationProvider.externalUrl && !externalUrl) {
       throw new Error('Missing external url');
+    }
+
+    // The browser is sent here after connecting: a web page or the app.
+    if (redirectUrl && !/^(https?:\/\/|post0:\/\/)/i.test(redirectUrl)) {
+      throw new HttpException('Invalid redirect url', 400);
     }
 
     try {

@@ -8,63 +8,72 @@ export const customerTestimonialVideoChecklist: Post0BlogPost = {
   keyword: 'customer testimonial video',
   publishAt: '2027-05-14T14:00:00Z',
   answer:
-    'Use testimonial videos only when the customer has appropriately agreed to the intended publication and the edit accurately represents their experience. Check relationship disclosures, claims, and reuse permissions instead of treating a positive quote as permission for every marketing use.',
-  shareLine: 'A positive comment is not a blanket permission.',
+    "Before you post a customer testimonial video, agree in writing where it will be used and for how long, check it says only what the customer actually experienced, and disclose anything you gave them, like a discount or a free product. If you show your best result, the FTC says you need proof it's typical, or a clear statement of what people usually get.",
+  shareLine: 'Permission, honest scope, disclosed incentives.',
   body: `
-## Agree on the intended use
+## Agree on where it will be used
 
-Explain where the video may appear, whether it will be edited, and whether paid promotion is involved. Keep a record of the permission appropriate to your situation. A public comment or private thank-you message is not automatically approval for a video advertisement.
+| Agree on | Example |
+|---|---|
+| Where | Instagram, TikTok, YouTube and our website |
+| Ads? | Organic posts only, or paid ads too |
+| How long | 2 years, then we ask again |
+| What's shown | First name and city, no surname |
+| How to remove it | "Email us and we'll take it down within 7 days" |
 
-Use the customer's own experience. Do not script a result they did not have or ask them to say something they cannot honestly support.
+Get it in writing: a short form or an email reply saying yes is enough for a small business. Keep it with the video file.
 
 ## Review the content and context
 
-| Check | Question |
-|---|---|
-| Permission | Does the intended use match what was agreed? |
-| Accuracy | Does the edit preserve the customer's meaning? |
-| Relationship | Was there a payment, gift, discount, or other relevant connection? |
-| Claims | Are objective outcomes supported and appropriately described? |
-| Scope | Could viewers mistake an individual result for a general promise? |
-| Rights | Are footage, music, and other materials cleared for this use? |
+- Does the customer say only what happened to them?
+- Is anything cut so it means something else? "It was fine, not amazing" can't become "amazing".
+- Is anything private in the frame: their home, their kids, a screen with their account?
+- Do they look and sound how they'd want to? Send them the final cut before posting.
 
-This is a practical checklist, not legal advice. Requirements differ by jurisdiction and product category; use appropriate professional guidance for your business.
+## Don't turn one person's praise into a bigger claim
 
-## Avoid turning praise into a broader claim
+| What the customer said | Too broad | Fair |
+|---|---|---|
+| "I lost 5 kg in 2 months" | "Lose 5 kg in 2 months!" | "Results vary. Most clients lose less." |
+| "Saved me hours every week" | "Save 10 hours a week" | "One customer's experience" |
+| "Best bakery in town" | "Voted best bakery" | Show it as their quote |
 
-"I found the setup straightforward" describes a person's experience. "Everyone can set this up instantly" is a different claim. Do not transform the first into the second through a title or on-screen caption.
+The FTC says that if you feature a customer's above-average result, you need proof it's typical, or you must clearly say what people can generally expect.
 
-If a customer mentions a measurable outcome, verify what the statement means before using it. A disclaimer does not automatically solve an unsupported or misleading message.
+## Disclose material connections
 
-## Handle material connections clearly
-
-The FTC's [endorsement guidance](https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking) explains why relevant connections matter for US advertising. If you provide an incentive or another connection exists, assess how it should be disclosed in the actual post.
-
-Do not require a positive review as the condition for an incentive. Review the applicable rules rather than assuming a disclosure makes every arrangement acceptable.
+If the customer got something for the testimonial, like a discount, a free product, a refund or a gift card, say so in the video and caption: "Sarah received a free session for sharing her experience." The FTC's guidance says a free or discounted product needs to be disclosed however it was given. Never offer a reward only for positive reviews.
 
 ## Check the final version
 
-Show the permitted final edit where appropriate, confirm name and role spelling, and keep the approved file with the permission record. If the customer's circumstances or the product change, review whether the testimonial remains accurate in context.
+Watch it on a phone, muted and with sound:
 
-Use the [publishing workflow](/blog/creator-publishing-workflow) to check every destination and record live links. Testimonial review and distribution are separate responsibilities; a successful upload does not establish a truthful advertisement.
+- The disclosure, if any, is in the video, not only the caption.
+- Captions spell the customer's name and the product right.
+- The caption doesn't add claims the customer didn't make.
+
+Schedule it with a [publishing workflow](/blog/creator-publishing-workflow), and note the permission end date in your calendar.
 `,
   faq: [
     {
-      question:
-        'Can I turn a private thank-you message into a testimonial video?',
+      question: 'Do I need written permission for a testimonial video?',
       answer:
-        "Do not assume so. Obtain appropriate permission and make sure the final presentation accurately reflects the person's experience and intended use.",
+        'Yes. A short form or an email saying where and how long you can use it is enough for most small businesses.',
     },
     {
-      question:
-        'Does a disclaimer make an exceptional result safe to advertise?',
+      question: 'Can I give customers a discount for a testimonial?',
       answer:
-        'Not automatically. Review the overall message, evidence, and applicable guidance rather than relying on fine print to correct a misleading impression.',
+        'You can offer something for an honest review, not a positive one, and it must be disclosed in the video.',
+    },
+    {
+      question: "Can I show my best customer's results?",
+      answer:
+        "Only with proof they're typical, or a clear statement of what people usually get.",
     },
   ],
   sources: [
     {
-      label: 'FTC endorsement guidance',
+      label: 'FTC: Endorsement Guides, what people are asking',
       url: 'https://www.ftc.gov/business-guidance/resources/ftcs-endorsement-guides-what-people-are-asking',
     },
   ],

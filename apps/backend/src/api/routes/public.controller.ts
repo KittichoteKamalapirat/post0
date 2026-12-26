@@ -26,6 +26,7 @@ import { promisify } from 'util';
 import { OnlyURL } from '@post0/nestjs-libraries/dtos/webhooks/webhooks.dto';
 import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { AgentRunService } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.service';
 import { CreatePublicCommentDto } from '@post0/nestjs-libraries/dtos/comments/add.comment.dto';
 
 const pump = promisify(pipeline);
@@ -37,7 +38,8 @@ export class PublicController {
     private _trackService: TrackService,
     private _agentGraphInsertService: AgentGraphInsertService,
     private _postsService: PostsService,
-    private _subscriptionService: SubscriptionService
+    private _subscriptionService: SubscriptionService,
+    private _agentRunService: AgentRunService
   ) {}
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
@@ -49,6 +51,12 @@ export class PublicController {
       return;
     }
     return this._agentGraphInsertService.newPost(body.text);
+  }
+
+  // The run shown on the public /agent page, `run` empty while none is set up
+  @Get('/agent-run')
+  async getAgentRun() {
+    return { run: await this._agentRunService.getRun() };
   }
 
   @Get(`/posts/:id`)

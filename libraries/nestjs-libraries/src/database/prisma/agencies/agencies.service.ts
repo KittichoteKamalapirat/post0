@@ -8,6 +8,11 @@ import {
   CUSTOMER_BRAND_URL,
   CUSTOMER_CONTACT_EMAIL,
 } from '@post0/helpers/configuration/brand.config';
+import {
+  emailButton,
+  emailParagraph,
+  escapeHtml,
+} from '@post0/nestjs-libraries/emails/email.templates';
 
 @Injectable()
 export class AgenciesService {
@@ -42,23 +47,16 @@ export class AgenciesService {
     if (action === 'approve') {
       await this._notificationService.sendEmail(
         agency?.user?.email!,
-        'Your Agency has been approved and added to Post0 🚀',
-        `
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Your Agency has been approved and added to Post0 🚀</title>
-</head>
-
-<body style="font-family: Arial, sans-serif; margin: 0; padding: 0;">
-  Hi there, <br /><br />
-  Your agency ${agency?.name} has been added to Post0!<br />
-  You can <a href="${CUSTOMER_BRAND_URL}/agencies/${agency?.slug}">check it here</a><br />
-  It will appear on the main agency of Post0 in the next 24 hours.<br /><br />
-</body>
-</html>`
+        'Your agency is now listed on Post0',
+        emailParagraph(
+          `Your agency ${escapeHtml(
+            agency?.name || ''
+          )} has been added to Post0. It will appear in the agency directory within 24 hours.`
+        ) +
+          emailButton(
+            'View your agency',
+            `${CUSTOMER_BRAND_URL}/agencies/${agency?.slug}`
+          )
       );
 
       return;
@@ -66,22 +64,15 @@ export class AgenciesService {
 
     await this._notificationService.sendEmail(
       agency?.user?.email!,
-      'Your Agency has been declined 😔',
-      `
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Your Agency has been declined</title>
-</head>
-
-<body style="font-family: Arial, sans-serif; margin: 0; padding: 0;">
-  Hi there, <br /><br />
-  Your agency ${agency?.name} has been declined to Post0!<br />
-  If you think we have made a mistake, please reply to this email and let us know
-</body>
-</html>`
+      'Your agency was not approved',
+      emailParagraph(
+        `Your agency ${escapeHtml(
+          agency?.name || ''
+        )} was not approved for the Post0 agency directory.`
+      ) +
+        emailParagraph(
+          'If you think we made a mistake, reply to this email and let us know.'
+        )
     );
 
     return;

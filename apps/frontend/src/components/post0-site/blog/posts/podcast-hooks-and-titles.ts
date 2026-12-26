@@ -8,55 +8,61 @@ export const podcastHooksAndTitles: Post0BlogPost = {
   keyword: 'podcast clip titles',
   publishAt: '2027-03-19T14:00:00Z',
   answer:
-    'Title a podcast clip around the specific question or insight it actually delivers. Use an accurate opening line or brief context card to orient a new viewer, then let the excerpt supply the promised explanation.',
-  shareLine: 'Name the insight without exaggerating it.',
+    'Write the clip\'s answer in one sentence, then make the title the question it answers, using the guest\'s own scope. "Why most first podcasts stop at episode 7" beats "This changed everything". Put the same question on screen for the first 3 seconds. TikTok\'s ad guide found over 63% of its highest click-through videos show the key message in the first 3 seconds.',
+  shareLine: 'The title is the question the clip answers.',
   body: `
 ## Find the clip's one-sentence answer
 
-Before writing a title, summarize the excerpt in ordinary language. "The guest explains why she reduced custom orders to focus on repeatable products" is a clearer starting point than "an inspiring business story."
-
-If you cannot summarize a distinct answer, revisit the [selection process](/blog/podcast-clips-for-social-media). A title cannot create substance that the excerpt does not contain.
+Before writing a title, write what the speaker actually says, in one sentence: "Most first podcasts stop around episode 7 because the host runs out of guests they already know." If you can't write that sentence, the clip isn't complete yet.
 
 ## Rewrite vague or inflated titles
 
-| Weak title | More specific alternative |
+| Weak title | Problem | Better title |
+|---|---|---|
+| "This changed everything" | Says nothing about the content | "Why most first podcasts stop at episode 7" |
+| "The only marketing advice you need" | Promises more than the clip | "One way to book guests you don't know yet" |
+| "She destroyed this myth" | Overstates the tone | "Do you need a big audience to get guests?" |
+| "Episode 42 clip" | No reason to watch | "How to ask a guest for a clip they'll share" |
+
+## Add context without a long intro
+
+The clip's first 3 seconds do the work an intro would:
+
+| Seconds | On screen |
 |---|---|
-| This changed everything | Why she stopped accepting one-off custom orders |
-| The secret nobody tells you | What a first market stall taught him about packing |
-| You are doing marketing wrong | Why this founder explains the customer problem before the feature |
-| An incredible journey | How one host chose a narrower topic for her show |
-| Never make this mistake | Check the guest's name before exporting your clips |
-
-These are illustrative titles, not claims about real guests. The right version depends on the words and context of your actual excerpt.
-
-## Add context without a long introduction
-
-A new viewer may not know the guest or show. A short identifier can help: "A ceramics maker on preparing for her first market." Include only the credentials that matter to the point, and verify them.
-
-Avoid a long branded intro before the answer. The excerpt should begin doing the work promised by the title. If you need to record a host introduction, keep it accurate and distinguish it from the original conversation.
+| 0 to 3 | The question as text: "Why do first podcasts stop at episode 7?" |
+| 0 to 3 | Speaker's name and role, small: "Maya, host of a 200-episode show" (example) |
+| 3 onward | The answer, captioned |
 
 ## Match the title to the scope
 
-A personal account should not become a universal rule. "How I plan recording days" is different from "The only recording schedule that works." Preserve the speaker's uncertainty and conditions when they matter.
+If the speaker says "for interview shows", the title shouldn't say "for podcasts". If they say "usually", the title can't say "always". Run the [clip context checklist](/blog/podcast-clip-context-checklist) before you post.
 
-Check names, numbers, and quoted phrases manually. Do not put quotation marks around a paraphrase. If the exact quote is too long or unclear, write a descriptive title instead.
+## Review after posting
 
-## Review after publication
-
-Look at whether audience questions relate to the promised subject. A high-view clip that consistently disappoints people may have an overbroad opening. A lower-view clip that reaches the right listeners may need a clearer title rather than a different topic.
-
-Use the [context checklist](/blog/podcast-clip-context-checklist) as a final gate. Titles, on-screen text, and captions should all describe the same excerpt, not three different promises competing for attention.
+After 7 days, compare clips by average watch time and episode-link clicks, not views alone. If a clear title gets fewer views but more listens, it's doing its job. For choosing clips in the first place, see [podcast clips for social media](/blog/podcast-clips-for-social-media).
 `,
   faq: [
     {
-      question: "Should the title include the guest's name?",
+      question: 'How long should a podcast clip title be?',
       answer:
-        'Include it when the name helps the intended audience recognize the relevance. A useful subject description may matter more for a guest viewers do not know yet.',
+        'Short enough to read in 3 seconds on screen, about 6 to 10 words. YouTube allows up to 100 characters, but the first 40 or so matter most.',
     },
     {
-      question: 'Can I use a question as the title?',
+      question: 'Are clickbait titles worth it?',
       answer:
-        'Yes, if the excerpt actually answers it. Avoid asking a broad question when the clip covers only a narrow part of the answer.',
+        'They may bring views, but viewers who feel misled leave early and rarely click to the episode. Guests may not share them either.',
+    },
+    {
+      question: 'Should the title and on-screen hook match?',
+      answer:
+        'Yes. The on-screen text is the title for anyone watching in the feed.',
+    },
+  ],
+  sources: [
+    {
+      label: 'TikTok for Business: creative tips for auction ad performance',
+      url: 'https://ads.tiktok.com/business/en-US/blog/9-creative-tips-to-drive-auction-ad-performance',
     },
   ],
 };

@@ -135,7 +135,8 @@ final class SharedSessionTransport: InspirationTransport {
         let result = try await executor.execute(CookiePolicy.authenticating(request, with: applicable))
         guard result.1.url == url else { throw SessionError.untrustedURL }
         let status = result.1.statusCode
-        if status == 401 || status == 403 || result.1.value(forHTTPHeaderField: "logout")?.lowercased() == "true" {
+        // A plain 403 is a refusal of this request, not an ended session.
+        if status == 401 || result.1.value(forHTTPHeaderField: "logout")?.lowercased() == "true" {
             throw SessionError.authenticationRequired
         }
         return result

@@ -8,54 +8,69 @@ export const beforeAfterVideoExamples: Post0BlogPost = {
   keyword: 'before and after video examples',
   publishAt: '2027-04-05T14:00:00Z',
   answer:
-    'A useful before-and-after video shows what changed under understandable conditions and explains the decision behind the work. Keep the comparison fair, label edits or samples clearly, and avoid attributing business results to a visual difference without evidence.',
-  shareLine: 'Make the comparison clear enough to judge.',
+    "A fair before-and-after video keeps everything the same except the change: the same angle, distance, light and time of day. Show the before for 2 to 3 seconds, the decision that changed it for 5 to 10, then the after for 3 to 5. Only claim what the comparison shows, and get the client's written permission before posting their work.",
+  shareLine: 'Same angle, same light. Only the change changes.',
   body: `
-## Decide what the comparison demonstrates
+## Decide what the comparison shows
 
-A lighting adjustment, layout revision, edit, and complete redesign are different kinds of change. Name the one you are showing. If several factors changed, do not describe the whole difference as the result of one minor action.
+A before-and-after proves one thing. Name it first:
 
-For a service buyer, the explanation often matters as much as the reveal. They need to understand why the change helps their task, not merely which version looks more dramatic.
-
-## Use consistent comparison conditions
-
-| Subject | Keep understandable | Explain |
+| Business | What changed | What the comparison shows |
 |---|---|---|
-| Product photography | Same product and relevant viewing angle | Lighting, framing, and editing changes |
-| Graphic layout | Same core information | Hierarchy and reading-order decisions |
-| Video editing | Same source material where possible | Pacing, captions, and clarity choices |
-| Workspace organization | Actual starting and ending states | What moved and what remains a limitation |
+| Painter | One wall repainted | The colour and finish |
+| Web designer | A checkout page redesigned | Fewer steps to pay |
+| Photo editor | A product photo retouched | Cleaner background, true colour |
+| Gardener | A front yard cleared | The space after one day's work |
 
-Do not deliberately degrade the first version to make the second seem impressive. If the "before" is a fictional teaching example, label it as such.
+## Keep the conditions the same
 
-## Show the decision between the two states
+| Keep the same | Why |
+|---|---|
+| Camera position and lens | A wider or lower shot changes how big things look |
+| Light and time of day | Morning sun makes anything look better |
+| Distance and zoom | So sizes match |
+| Phone settings | No filter on the after only |
 
-Use a simple sequence: original state, problem, adjustment, result. Pause on the detail the viewer should notice. A fast transition may look polished while making the work impossible to inspect.
+Mark the camera spot with tape, or take a photo of the setup, so you can match it on the second day.
 
-Explain a tradeoff. A cleaner layout may fit less supporting information; a tighter crop may lose environmental context. Good work involves choosing what matters under constraints.
+## Show the decision between the two
+
+A swipe from before to after is satisfying, but the middle is what clients hire you for.
+
+| Seconds | Shot |
+|---|---|
+| 0 to 3 | The before |
+| 3 to 12 | The one decision: "We moved the pay button above the fold" |
+| 12 to 17 | The after, same angle |
+| 17 to 20 | One line on what it means for the client |
 
 ## Keep claims within the evidence
 
-A clearer image does not by itself prove more sales. A cleaner interface does not prove a conversion improvement. State an intended benefit and observed changes separately from measured outcomes.
-
-If you have valid measurements, explain what was measured and the relevant conditions. Avoid adding a percentage just to make the case study feel complete.
+A redesigned page looks cleaner; that's visible. "Sales doubled" isn't visible in the video. Say it only with the client's real numbers and permission. A cleaner page also isn't proof of a better result by itself.
 
 ## Check rights and client context
 
-Obtain appropriate permission for work, names, feedback, and source materials. Credit collaborators and describe your role. Do not publish private drafts that the client expected to remain confidential.
+- Get written permission before posting a client's home, product or website.
+- Remove house numbers, licence plates, faces and private data.
+- If the before looks bad, think about how the client feels seeing it in public.
 
-Use the [case study structure](/blog/portfolio-case-study-video) when the comparison needs more context. A before-and-after clip can be one part of a useful project explanation rather than the entire story.
+For telling the full story of a project, see the [portfolio case study video](/blog/portfolio-case-study-video).
 `,
   faq: [
     {
-      question: 'Can I show a bad example I made myself?',
+      question: 'How do I make a fair before-and-after?',
       answer:
-        "Yes, if you label it as a constructed teaching example. Do not imply it was a real client's starting point.",
+        "Use the same camera position, lens, light and settings for both shots. Change only what you're showing.",
     },
     {
-      question: 'Does a before-and-after video need a dramatic transition?',
+      question: "Can I post a client's before-and-after?",
       answer:
-        'No. A clear side-by-side or sequential comparison can make the decision easier to understand than a fast reveal.',
+        'With written permission, and with private details like addresses removed.',
+    },
+    {
+      question: 'Should I add a result like "sales doubled"?',
+      answer:
+        "Only with the client's real numbers and permission. The video itself shows the change, not the result.",
     },
   ],
 };

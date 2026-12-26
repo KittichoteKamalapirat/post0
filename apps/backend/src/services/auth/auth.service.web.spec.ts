@@ -1,4 +1,5 @@
 import { NewsletterService } from '@post0/nestjs-libraries/newsletter/newsletter.service';
+import { CustomerIoService } from '@post0/nestjs-libraries/customer-io/customer-io.service';
 import { Provider } from '@prisma/client';
 import { AuthService as TokenService } from '@post0/helpers/auth/auth.service';
 import { AuthService } from './auth.service';
@@ -32,6 +33,7 @@ describe('AuthService web provider authentication', () => {
       claimGuestForUser: jest.fn(),
     };
     const attribution = { lead: jest.fn().mockResolvedValue(undefined) };
+    const access = { attachReferral: jest.fn().mockResolvedValue(null) };
     const organizations = { getOrgsByUserId: jest.fn().mockResolvedValue([
       { id: 'original', users: [{ disabled: false }], _count: { Integration: 1 } },
     ]) };
@@ -42,9 +44,10 @@ describe('AuthService web provider authentication', () => {
       { getProvider: jest.fn().mockReturnValue(provider) } as any,
       {} as any,
       resolver as any,
-      attribution as any
+      attribution as any,
+      access as any
     );
-    return { service, resolver, providerIdentity, provider, attribution };
+    return { service, resolver, providerIdentity, provider, attribution, access };
   };
 
   const signup = { providerToken: 'provider-token', company: 'Acorn', attribution: {} } as any;
@@ -53,6 +56,7 @@ describe('AuthService web provider authentication', () => {
     const { service, resolver, provider, attribution } = makeService({ outcome: 'registrationRequired' });
     jest.spyOn(service, 'canRegister').mockResolvedValue(true);
     jest.spyOn(NewsletterService, 'register').mockResolvedValue(undefined);
+    jest.spyOn(CustomerIoService, 'track').mockResolvedValue(undefined);
     const user = { id: 'guest', email: 'person@gmail.com' };
     resolver.claimGuest.mockResolvedValue({ created: true, organizationId: 'guest-org', user });
     const result = await service.routeAuth(Provider.GOOGLE, signup, 'ip', 'agent', false, 'guest');
@@ -65,6 +69,27 @@ describe('AuthService web provider authentication', () => {
     expect(attribution.lead).toHaveBeenCalledWith(user, signup.attribution);
     expect(provider.postRegistration).toHaveBeenCalledWith('provider-token', 'guest-org');
     expect(NewsletterService.register).toHaveBeenCalledWith(user.email);
+    expect(CustomerIoService.track).toHaveBeenCalledWith(
+      { ...user, createdAt: expect.any(Date), post0Guest: false },
+      'signed_up',
+      { source: 'web', method: Provider.GOOGLE },
+      { signup_source: 'web' }
+    );
+  });
+
+  it('links a provider sign-up to the workspace whose invite link it came from', async () => {
+    const { service, resolver, access } = makeService({ outcome: 'registrationRequired' });
+    jest.spyOn(service, 'canRegister').mockResolvedValue(true);
+    jest.spyOn(NewsletterService, 'register').mockResolvedValue(undefined);
+    jest.spyOn(CustomerIoService, 'track').mockResolvedValue(undefined);
+    const user = { id: 'guest', email: 'person@gmail.com' };
+    resolver.claimGuest.mockResolvedValue({ created: true, organizationId: 'guest-org', user });
+    await service.routeAuth(
+      Provider.GOOGLE,
+      { ...signup, attribution: { ref: 'inviteCode1' } },
+      'ip', 'agent', false, 'guest'
+    );
+    expect(access.attachReferral).toHaveBeenCalledWith('guest-org', 'inviteCode1');
   });
 
   it.each([

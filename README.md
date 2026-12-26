@@ -108,11 +108,11 @@ Self-hosting? Each platform needs its own developer app and OAuth callback at `$
 
 > Post this recipe video to TikTok and Reels tomorrow at 6 PM, and write a shorter caption for YouTube Shorts.
 
-Post0 is also listed in the ChatGPT app directory. To build your own tools, use the [Node SDK](apps/sdk), the [CLI](https://github.com/KittichoteKamalapirat/post0/tree/develop/integrations/cli) or the [n8n node](https://github.com/KittichoteKamalapirat/post0/tree/develop/integrations/n8n).
+Post0 is also listed in the ChatGPT app directory. To build your own tools, use the [Node SDK](apps/sdk), the [CLI](integrations/cli) or the [n8n node](integrations/n8n).
 
 ### Free slideshow skill for AI agents
 
-[`post0-slideshow`](https://github.com/KittichoteKamalapirat/post0/tree/develop/skills/post0-slideshow/SKILL.md) lets Claude Code, Codex and other agents turn one idea into a photo slideshow, write the captions and save it as a draft in Post0. Connect the MCP server, then install it:
+[`post0-slideshow`](skills/post0-slideshow/SKILL.md) lets Claude Code, Codex and other agents turn one idea into a photo slideshow, write the captions and save it as a draft in Post0. Connect the MCP server, then install it:
 
 ```bash
 npx skills add KittichoteKamalapirat/post0 --skill post0-slideshow
@@ -193,8 +193,8 @@ A post is saved by the API, then a Temporal workflow in the orchestrator uploads
 | [`apps/orchestrator`](apps/orchestrator) | Temporal workflows that publish and refresh posts (NestJS) |
 | [`apps/ios`](apps/ios) | Post0 for iPhone (SwiftUI) |
 | [`libraries`](libraries) | Shared server code, platform providers and Prisma schema |
-| [`apps/sdk`](apps/sdk), [`integrations`](https://github.com/KittichoteKamalapirat/post0/tree/develop/integrations) | Node SDK, CLI and n8n node |
-| [`plugins`](plugins), [`skills`](https://github.com/KittichoteKamalapirat/post0/tree/develop/skills) | ChatGPT and Claude plugin, agent skills |
+| [`apps/sdk`](apps/sdk), [`integrations`](integrations) | Node SDK, CLI and n8n node |
+| [`plugins`](plugins), [`skills`](skills) | ChatGPT and Claude plugin, agent skills |
 
 <sub>Next.js · NestJS · Prisma + PostgreSQL · Temporal · Redis · SwiftUI · pnpm workspaces</sub>
 

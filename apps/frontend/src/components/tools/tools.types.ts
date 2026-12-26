@@ -1,0 +1,52 @@
+export interface HookVersion {
+  line: string;
+  score: number;
+}
+
+export interface Tries {
+  left: number;
+  limit: number;
+}
+
+export interface HookResult extends HookVersion, Tries {
+  reason: string;
+  stronger: HookVersion[];
+}
+
+export interface FormatBeat {
+  part: string;
+  does: string;
+  line: string;
+}
+
+export interface FormatBreakdown extends Tries {
+  name: string;
+  why: string;
+  beats: FormatBeat[];
+}
+
+export interface CreatorTools {
+  hookTest: Tries;
+  format: Tries;
+  grade: { channels: GradeChannel[]; platforms: string[] };
+}
+
+export interface GradeChannel {
+  id: string;
+  name: string;
+  picture: string | null;
+  identifier: string;
+}
+
+export type Grade = 'A' | 'B' | 'C' | 'D' | 'F';
+
+export interface AccountGrade {
+  views: number;
+  // null when the channel has too few views to grade
+  grade: Grade | null;
+  subjects: {
+    key: 'likes' | 'comments' | 'shares';
+    per100: number;
+    grade: Grade;
+  }[];
+}

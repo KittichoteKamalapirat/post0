@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, UserOrganization } from '@prisma/client';
 import { AuthService } from '@post0/helpers/auth/auth.service';
 import { PrismaService } from '@post0/nestjs-libraries/database/prisma/prisma.service';
-import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import { isWorkspaceEmpty } from '../organizations/workspace-content';
 import {
   AccountResolution,
@@ -264,7 +264,7 @@ export class AuthIdentityRepository {
         const organization = await transaction.organization.create({
           data: {
             name: creation.company,
-            apiKey: AuthService.fixedEncryption(makeId(20)),
+            apiKey: AuthService.fixedEncryption(makeSecureId(20)),
             allowTrial: true,
             isTrailing: true,
             users: {

@@ -11,53 +11,53 @@ struct SaveLinkSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 12) {
-                TextField("Instagram, TikTok or YouTube link", text: $text)
-                    .keyboardType(.URL)
-                    .textContentType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.done)
-                    .focused($focused)
-                    .onSubmit(save)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: Post0Design.actionHeight)
-                    .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Post0Design.border))
-                    .accessibilityLabel("Link")
-                    .accessibilityIdentifier("saveLinkField")
-                if let message {
-                    Text(message)
-                        .font(.subheadline)
-                        .foregroundStyle(Post0Design.failure)
-                        .padding(.horizontal, 4)
-                        .accessibilityIdentifier("saveLinkMessage")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("Instagram, TikTok or YouTube link", text: $text)
+                        .keyboardType(.URL)
+                        .textContentType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .focused($focused)
+                        .onSubmit(save)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: Post0Design.actionHeight)
+                        .post0Field()
+                        .accessibilityLabel("Link")
+                        .accessibilityIdentifier("saveLinkField")
+                    if let message {
+                        Text(message)
+                            .font(.subheadline)
+                            .foregroundStyle(Post0Design.failure)
+                            .accessibilityIdentifier("saveLinkMessage")
+                    }
                 }
-                Spacer(minLength: 0)
+                .padding(Post0Design.pagePadding)
             }
-            .padding(Post0Design.pagePadding)
             .background(Post0Design.canvas.ignoresSafeArea())
             .navigationTitle("Save a link")
             .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .safeAreaInset(edge: .bottom) {
                 Button(action: save) {
                     Text(isSaving ? "Saving…" : "Save")
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
                 }
                 .buttonStyle(Post0PrimaryButtonStyle())
                 .disabled(isSaving || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .padding(.horizontal, Post0Design.pagePadding)
-                .padding(.bottom, 8)
                 .accessibilityIdentifier("saveLinkSubmit")
+                .padding(.horizontal, Post0Design.pagePadding)
+                .padding(.vertical, 8)
+                .post0PinnedBar(.bottom)
             }
         }
         .foregroundStyle(Post0Design.ink)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .presentationBackground(Post0Design.canvas)
         .onAppear { focused = true }
     }
 
@@ -92,6 +92,7 @@ struct InspirationDetailSheet: View {
     let id: String
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var noteNotSaved = false
 
     private var item: Inspiration? { library.items.first { $0.id == id } }
@@ -108,20 +109,18 @@ struct InspirationDetailSheet: View {
             .background(Post0Design.canvas.ignoresSafeArea())
             .navigationTitle("Saved video")
             .navigationBarTitleDisplayMode(.inline)
+            .post0NavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .destructive) {
-                        dismiss()
-                        Task { await library.remove(id) }
-                    } label: {
-                        Text("Remove").foregroundStyle(Post0Design.failure)
-                    }
-                    .accessibilityIdentifier("inspirationRemove")
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", action: finish)
+                        .tint(Post0Design.ink)
+                        .accessibilityIdentifier("inspirationDone")
                 }
             }
         }
         .foregroundStyle(Post0Design.ink)
         .presentationDragIndicator(.visible)
+        .presentationBackground(Post0Design.canvas)
         .onDisappear { Task { await library.flushNote(id) } }
     }
 
@@ -131,39 +130,38 @@ struct InspirationDetailSheet: View {
                 summary(item)
                 noteField(item)
                 if !channels.isEmpty { channelTiles(item) }
-                HStack(spacing: 12) {
-                    Button { openURL(item.url) } label: {
-                        Text("Open video").frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
-                    }
-                    .accessibilityIdentifier("inspirationOpenVideo")
-                    Button {
-                        Task { await library.setUsed(id, !item.isUsed) }
-                    } label: {
-                        Text(item.isUsed ? "Mark as not used" : "Mark as used")
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
-                    }
-                    .accessibilityIdentifier("inspirationToggleUsed")
+                actions(item)
+                Button(role: .destructive) {
+                    dismiss()
+                    Task { await library.remove(id) }
+                } label: {
+                    Text("Remove")
+                        .foregroundStyle(Post0Design.failure)
+                        .frame(maxWidth: .infinity, minHeight: Post0Design.touchTarget)
+                        .contentShape(Rectangle())
                 }
-                .font(.system(size: 16, weight: .semibold))
-                .buttonStyle(Post0SecondaryButtonStyle())
+                .accessibilityIdentifier("inspirationRemove")
             }
             .padding(Post0Design.pagePadding)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
-            Button(action: finish) {
-                Text("Done")
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
+    }
+
+    private func actions(_ item: Inspiration) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Button("Open video") { openURL(item.url) }
+                .accessibilityIdentifier("inspirationOpenVideo")
+            Button(item.isUsed ? "Mark as not used" : "Mark as used") {
+                Task { await library.setUsed(id, !item.isUsed) }
             }
-            .buttonStyle(Post0PrimaryButtonStyle())
-            .padding(.horizontal, Post0Design.pagePadding)
-            .padding(.bottom, 8)
-            .accessibilityIdentifier("inspirationDone")
+            .accessibilityIdentifier("inspirationToggleUsed")
         }
+        .buttonStyle(Post0SecondaryButtonStyle())
     }
 
     private func summary(_ item: Inspiration) -> some View {
@@ -213,6 +211,7 @@ private struct InspirationNoteEditor: View {
     let id: String
     let onEdit: () -> Void
     @State private var text: String
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 112
 
     init(library: InspirationLibrary, id: String, initial: String, onEdit: @escaping () -> Void) {
         self.library = library
@@ -225,13 +224,12 @@ private struct InspirationNoteEditor: View {
         TextEditor(text: $text)
             .scrollContentBackground(.hidden)
             .padding(8)
-            .frame(minHeight: 112)
-            .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Post0Design.border))
+            .frame(minHeight: minHeight)
+            .post0Field()
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text("What do you want to borrow from this video?")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Post0Design.muted)
                         .padding(.horizontal, 13)
                         .padding(.vertical, 16)
                         .allowsHitTesting(false)

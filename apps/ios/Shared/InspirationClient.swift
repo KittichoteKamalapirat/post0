@@ -97,7 +97,8 @@ struct InspirationClient {
         }
         switch response.statusCode {
         case 200...299: break
-        case 401, 403: throw InspirationError.signedOut
+        case 401: throw InspirationError.signedOut
+        case 403: throw InspirationError.rejected(Self.message(in: data))
         case 404: throw InspirationError.notFound
         case 400, 422: throw InspirationError.rejected(Self.message(in: data))
         default: throw InspirationError.unreachable

@@ -307,7 +307,7 @@ export const withProvider = function <T extends object>(params: {
       setOpenChannel(props.id);
       document
         .getElementById(`channel-row-${props.id}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
     useImperativeHandle(

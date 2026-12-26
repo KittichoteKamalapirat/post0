@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { ImageResponse } from 'next/og';
+import sharp from 'sharp';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 
 // 1200×630 share image (Open Graph and X cards) in the site's style. Used by
@@ -14,73 +17,128 @@ const POST0_LOGO_PATHS = [
 
 const chips = ['Photos and videos', 'Scheduling', 'Channel analytics'];
 
+// The photo panel on the right of a share image.
+const PHOTO_WIDTH = 520;
+
+// A site photo (post0-art.ts) as a JPEG data URL sized for the photo panel.
+// ImageResponse can't draw WebP, so it is converted here. Returns undefined
+// when the file is missing, and the share image is drawn without a photo.
+export const post0SharePhoto = async (src: string) => {
+  try {
+    const file = await readFile(path.join(process.cwd(), 'public', src));
+    const jpeg = await sharp(file)
+      .resize(PHOTO_WIDTH * 2, POST0_SHARE_IMAGE_SIZE.height * 2, {
+        fit: 'cover',
+        // The og/ photos keep their subject on the right; others centre it.
+        position: src.includes('/art/og/') ? 'right' : 'centre',
+      })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+  } catch {
+    return undefined;
+  }
+};
+
 export const post0ShareImageResponse = ({
   headline,
   subline,
+  photo,
 }: {
   headline: string;
   subline: string;
+  // JPEG data URL from post0SharePhoto, drawn on the right.
+  photo?: string;
 }) => {
-  const headlineSize = headline.length > 70 ? 56 : headline.length > 45 ? 66 : 76;
+  const headlineSize = photo
+    ? headline.length > 60
+      ? 46
+      : headline.length > 35
+      ? 54
+      : 62
+    : headline.length > 70
+    ? 56
+    : headline.length > 45
+    ? 66
+    : 76;
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: '72px 80px',
-          background:
-            'linear-gradient(110deg, #fff7ed 0%, #fbfaf7 45%, #ecfeff 100%)',
-          color: '#151515',
-          fontFamily: 'sans-serif',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <svg width={80} height={80} viewBox="0 0 1024 1024">
-            {POST0_LOGO_PATHS.map((d) => (
-              <path key={d} d={d} fill="#151515" />
-            ))}
-          </svg>
-          <div style={{ fontSize: 40, fontWeight: 700 }}>{POST0_SITE.name}</div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-          <div
-            style={{
-              fontSize: headlineSize,
-              fontWeight: 700,
-              lineHeight: 1.05,
-              maxWidth: 980,
-            }}
-          >
-            {headline}
+      <div style={{ width: '100%', height: '100%', display: 'flex' }}>
+        <div
+          style={{
+            flex: 1,
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            padding: photo ? '64px 56px 64px 72px' : '72px 80px',
+            background:
+              'linear-gradient(110deg, #fff7ed 0%, #fbfaf7 45%, #ecfeff 100%)',
+            color: '#151515',
+            fontFamily: 'sans-serif',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <svg width={80} height={80} viewBox="0 0 1024 1024">
+              {POST0_LOGO_PATHS.map((d) => (
+                <path key={d} d={d} fill="#151515" />
+              ))}
+            </svg>
+            <div style={{ fontSize: 40, fontWeight: 700 }}>
+              {POST0_SITE.name}
+            </div>
           </div>
-          <div style={{ fontSize: 32, color: '#625f58', maxWidth: 900 }}>
-            {subline}
-          </div>
-        </div>
 
-        <div style={{ display: 'flex', gap: 16 }}>
-          {chips.map((chip) => (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
             <div
-              key={chip}
               style={{
-                display: 'flex',
-                padding: '12px 24px',
-                borderRadius: 999,
-                border: '2px solid #ded8ce',
-                background: '#ffffff',
-                fontSize: 26,
-                color: '#3f3b35',
+                fontSize: headlineSize,
+                fontWeight: 700,
+                lineHeight: 1.05,
+                maxWidth: photo ? 640 : 980,
               }}
             >
-              {chip}
+              {headline}
             </div>
-          ))}
+            <div
+              style={{
+                fontSize: photo ? 28 : 32,
+                color: '#625f58',
+                maxWidth: photo ? 640 : 900,
+              }}
+            >
+              {subline}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: photo ? 12 : 16 }}>
+            {(photo ? chips.slice(0, 2) : chips).map((chip) => (
+              <div
+                key={chip}
+                style={{
+                  display: 'flex',
+                  padding: '12px 24px',
+                  borderRadius: 999,
+                  border: '2px solid #ded8ce',
+                  background: '#ffffff',
+                  fontSize: photo ? 22 : 26,
+                  color: '#3f3b35',
+                }}
+              >
+                {chip}
+              </div>
+            ))}
+          </div>
         </div>
+        {photo && (
+          <img
+            src={photo}
+            alt=""
+            width={PHOTO_WIDTH}
+            height={POST0_SHARE_IMAGE_SIZE.height}
+            style={{ objectFit: 'cover' }}
+          />
+        )}
       </div>
     ),
     POST0_SHARE_IMAGE_SIZE

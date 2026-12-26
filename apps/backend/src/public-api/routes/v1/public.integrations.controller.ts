@@ -60,6 +60,8 @@ import { GetOrgActivityDto } from '@post0/nestjs-libraries/dtos/analytics/get.or
 import { ResetCreditsDto } from '@post0/nestjs-libraries/dtos/billing/reset.credits.dto';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import dayjs from 'dayjs';
+import { AgentRunService } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.service';
+import { AgentNoteDto } from '@post0/nestjs-libraries/dtos/agent-run/agent.note.dto';
 
 @ApiTags('Public API')
 @Controller('/public/v1')
@@ -75,7 +77,8 @@ export class PublicIntegrationsController {
     private _adminStatsService: AdminStatsService,
     private _organizationService: OrganizationService,
     private _clippingService: ClippingService,
-    private _subscriptionService: SubscriptionService
+    private _subscriptionService: SubscriptionService,
+    private _agentRunService: AgentRunService
   ) {}
 
   @Post('/upload')
@@ -696,6 +699,16 @@ export class PublicIntegrationsController {
   ) {
     Sentry.metrics.count('public_api-request', 1);
     return this._postsService.checkPostAnalytics(org.id, postId, +date);
+  }
+
+  // The AI's note for one day of the run on the public /agent page
+  @Post('/agent-notes')
+  saveAgentNote(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: AgentNoteDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._agentRunService.saveNote(org.id, body);
   }
 
   @Post('/integration-trigger/:id')

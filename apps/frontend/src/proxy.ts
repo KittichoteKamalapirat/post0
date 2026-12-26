@@ -52,9 +52,7 @@ export async function proxy(request: NextRequest) {
       : NextResponse.next();
   }
   const authCookie =
-    request.cookies.get('auth') ||
-    request.headers.get('auth') ||
-    nextUrl.searchParams.get('loggedAuth');
+    request.cookies.get('auth') || request.headers.get('auth');
   const lng = request.cookies.has(cookieName)
     ? acceptLanguage.get(request.cookies.get(cookieName).value)
     : acceptLanguage.get(
@@ -122,10 +120,14 @@ export async function proxy(request: NextRequest) {
     // app review (they scrape these URLs and look for the operator's legal name).
     nextUrl.pathname === '/terms' ||
     nextUrl.pathname === '/privacy' ||
+    // Public page that stays out of the sitemap: it answers 404 unless
+    // POST0_AGENT_PAGE_ENABLED is on (src/app/(app)/agent/page.tsx).
+    nextUrl.pathname === '/agent' ||
     // Public marketing pages, also listed in src/app/sitemap.ts.
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||
     nextUrl.pathname === '/mcp' ||
+    nextUrl.pathname === '/developers' ||
     nextUrl.pathname.startsWith('/mcp/') ||
     nextUrl.pathname === '/schedule' ||
     nextUrl.pathname.startsWith('/schedule/') ||
@@ -226,6 +228,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(
       new URL(`/auth${url}${additional}`, nextUrl.href)
     );
+  }
+
+  // The page's notFound() cannot set the status: the signed in shell renders
+  // pages in the browser only.
+  if (nextUrl.pathname === '/seo' && process.env.POST0_SEO_ENABLED !== 'true') {
+    return NextResponse.rewrite(new URL('/404', nextUrl.href), { status: 404 });
   }
 
   const dashboard = process.env.IS_GENERAL ? '/launches' : '/analytics';

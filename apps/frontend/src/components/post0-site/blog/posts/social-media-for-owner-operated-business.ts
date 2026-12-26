@@ -8,56 +8,67 @@ export const socialMediaForOwnerOperatedBusiness: Post0BlogPost = {
   keyword: 'social media for small business',
   publishAt: '2027-01-20T14:00:00Z',
   answer:
-    'For an owner-operated business, start with videos that answer buying questions and show the product or service clearly. Use a small repeatable schedule, keep availability and contact details accurate, and judge the work by relevant customer interest as well as views.',
-  shareLine: "Answer the customer's next question.",
+    "When the owner does the posting, make each video help a customer decide something: whether a product fits, which option to pick, what they're paying for or how to book. Film in quiet hours, 3 videos in about an hour, once a week. Keep your Google Business Profile photos current too: Google says businesses with photos get 42% more requests for directions and 35% more website clicks.",
+  shareLine: 'Each video helps a customer decide one thing.',
   body: `
-## Choose the customer decision
+## Start from the customer's decision
 
-A local café, handmade shop, and small product brand do not need identical content. They do share a practical question: what does a customer need to know before choosing us?
+A video that "builds the brand" is hard to judge. A video that answers "will this fit in my car?" either works or it doesn't. List the 10 questions customers ask most at the counter, on the phone or in DMs. Those are your first 10 videos.
 
-List the questions you hear repeatedly. What is included? How is it used? Where are you? What should someone bring? What makes one option suitable for a particular need? Those questions are a stronger starting point than a calendar of unrelated awareness days.
+## Four video types
 
-## Use four useful video types
-
-| Type | Example | Customer decision |
+| Type | Example (a small furniture maker) | Customer decision |
 |---|---|---|
-| Demonstration | Show how a storage product opens and closes | Will it work for my use case? |
-| Buying answer | Explain the size difference between two options | Which should I choose? |
-| Process | Show an appropriate step in making an item | What am I paying for? |
-| Practical information | Explain collection or appointment preparation | How do I take the next step? |
+| Demonstration | Opening and closing the storage bench, full speed | Will it work for me? |
+| Buying answer | The 90 cm and 120 cm tables side by side, with a person for scale | Which size should I choose? |
+| Process | Oiling the oak top, sped up | What am I paying for? |
+| Practical info | How collection works: hours, parking, loading help | How do I take the next step? |
 
-Use the formats your business can support accurately. A process video should not reveal private customer details or interfere with safe work.
+## Fit filming around the business
 
-## Fit content around operations
+| When | What | Time |
+|---|---|---|
+| A quiet hour (before opening, or Monday) | Film 3 videos in the same spot and light | 45 to 60 min |
+| Same day | Trim, add captions and schedule all three | 30 min |
 
-Try recording two simple explanations in one quiet session. Capture additional footage only when it is safe and practical. Do not depend on filming during the busiest service period.
+Keep a phone stand and a clip-on mic at the counter, so filming takes no setup. Write the three questions on a sticky note the day before.
 
-A realistic week might include one demonstration, one customer question, and one timely update if there is something real to announce. This is an example, not a universal posting requirement.
+## Keep the changing details current
 
-## Keep changing details maintained
+Opening hours, prices, stock and booking links change. A video showing last season's price keeps getting found for months.
 
-Stock, opening hours, prices, delivery options, and booking availability can change. Point viewers to a maintained destination and include dates when the information is time-sensitive.
+- Say "prices on our site" instead of a price, unless the video is about the price.
+- Update your Google Business Profile when hours change. Google says businesses that add photos to their profile get 42% more requests for directions on Maps and 35% more clicks through to their website than those without.
+- Once a month, scroll back through your last 12 videos and archive any that are now wrong.
 
-Review the scheduled queue when an item sells out or an event moves. A video can continue circulating after the original campaign, so avoid context that becomes misleading without a date.
+## Check the next step works
 
-## Check the next step
+Before posting, tap the link or follow the instruction yourself. "Book in bio" fails if the booking page has no free slots. A practical info video is only as good as the page it sends people to.
 
-A customer should know whether to visit, order, reserve, or inquire. Open the link route yourself and confirm the destination works. Match the request to the video rather than adding every possible action.
-
-If you publish your own videos across platforms, Post0's [guides](/guides) explain the distribution workflow. Check the [FAQ](/faq) for current limits; you can connect several accounts on the same platform, but there are no client approval chains.
-
-Record relevant questions, visits or inquiries where measurable, and the time content takes. If the workload disrupts the business, simplify the format before increasing the calendar.
+When the video is ready, one upload can go to TikTok, Instagram Reels and YouTube Shorts. See [Post0's guides](/guides) and the [FAQ](/faq).
 `,
   faq: [
     {
-      question: 'Does a small business need to be on every social platform?',
+      question: 'How much time should the owner spend on social media?',
       answer:
-        'No. Start where your intended customers are likely to find the content and where you can maintain accurate information and a manageable workflow.',
+        "About 90 minutes a week is enough for 3 short videos: an hour to film in a quiet slot and 30 minutes to edit and schedule. Protect that block rather than posting whenever there's a spare minute.",
     },
     {
-      question: 'Should every video promote a discount?',
+      question: 'Do I need to show my face?',
       answer:
-        'No. Demonstrations, buying answers, and practical information can help customers decide without training them to wait for an offer.',
+        'No. Hands, products and the workspace work well. A voice-over or on-screen text can carry the explanation.',
+    },
+    {
+      question: 'Should I post prices in videos?',
+      answer:
+        "Only when the video is about price, and then add the date or say prices may change. Otherwise point to your site, so old videos don't show wrong prices.",
+    },
+  ],
+  sources: [
+    {
+      label:
+        'Google Business Profile Help: about Business Profile (photo stats)',
+      url: 'https://support.google.com/business/answer/3038169',
     },
   ],
 };

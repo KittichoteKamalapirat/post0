@@ -1,0 +1,217 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsFQDN,
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+
+export const SEO_ENGINES = {
+  chatgpt: 'ChatGPT',
+  gemini: 'Gemini',
+  google_ai_overview: 'Google AI Overviews',
+} as const;
+export type SeoEngine = keyof typeof SEO_ENGINES;
+
+// DataForSEO codes. Its keyword database and its Google results both take each
+// pair, see the location lists in its docs before adding one
+export const SEO_MARKETS = {
+  us: {
+    label: 'United States (English)',
+    locationCode: 2840,
+    languageCode: 'en',
+  },
+  gb: {
+    label: 'United Kingdom (English)',
+    locationCode: 2826,
+    languageCode: 'en',
+  },
+  ca: { label: 'Canada (English)', locationCode: 2124, languageCode: 'en' },
+  au: { label: 'Australia (English)', locationCode: 2036, languageCode: 'en' },
+  in: { label: 'India (English)', locationCode: 2356, languageCode: 'en' },
+  de: { label: 'Germany (German)', locationCode: 2276, languageCode: 'de' },
+  fr: { label: 'France (French)', locationCode: 2250, languageCode: 'fr' },
+  es: { label: 'Spain (Spanish)', locationCode: 2724, languageCode: 'es' },
+  br: { label: 'Brazil (Portuguese)', locationCode: 2076, languageCode: 'pt' },
+  jp: { label: 'Japan (Japanese)', locationCode: 2392, languageCode: 'ja' },
+  th: { label: 'Thailand (Thai)', locationCode: 2764, languageCode: 'th' },
+  id: {
+    label: 'Indonesia (Indonesian)',
+    locationCode: 2360,
+    languageCode: 'id',
+  },
+} as const;
+export type SeoMarket = keyof typeof SEO_MARKETS;
+
+export const SEO_LOOKUP_KINDS = ['keywords', 'ranks'] as const;
+export type SeoLookupKind = (typeof SEO_LOOKUP_KINDS)[number];
+
+export const SEO_INTENTS = [
+  'informational',
+  'navigational',
+  'commercial',
+  'transactional',
+] as const;
+
+export type SeoKeyword = {
+  keyword: string;
+  // searches a month
+  volume: number;
+  // 0 to 100
+  difficulty: number | null;
+  intent: (typeof SEO_INTENTS)[number] | null;
+  // US dollars
+  cpc: number | null;
+};
+
+export type SeoSite = { domain: string | null; title: string | null };
+
+export type SeoRank = { keyword: string } & (
+  | {
+      status: 'ranked';
+      position: number;
+      url: string | null;
+      title: string | null;
+      top: SeoSite[];
+    }
+  // unread counts results whose site could not be read, any could be theirs
+  | { status: 'not_ranked'; top: SeoSite[]; unread?: number }
+  | { status: 'failed' }
+);
+
+export const SEO_RANK_DEPTH = 30;
+export const SEO_MAX_RANK_KEYWORDS = 10;
+
+// DataForSEO bills a keyword holding one of these operators five times over
+const NO_SEARCH_OPERATOR =
+  /^(?![\s\S]*(?<![a-z])(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):)/i;
+
+const trim = (value: unknown) =>
+  typeof value === 'string' ? value.trim() : value;
+
+// "https://www.Acme.com/pricing" is stored as "acme.com", the same form a cited
+// page's host takes
+const bareDomain = ({ value }: { value: unknown }) => {
+  const text = trim(value);
+  if (typeof text !== 'string') {
+    return text;
+  }
+  if (!text) {
+    return undefined;
+  }
+  try {
+    return new URL(
+      /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`
+    ).hostname
+      .replace(/^www\./, '')
+      .replace(/\.$/, '');
+  } catch {
+    return text;
+  }
+};
+
+class SeoBrandDto {
+  @Transform(({ value }) => trim(value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  brand: string;
+
+  // IsFQDN bounds each label, not the whole name
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
+}
+
+export class SeoCompetitorDto {
+  @Transform(({ value }) => trim(value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name: string;
+
+  @Transform(bareDomain)
+  @IsOptional()
+  @IsFQDN()
+  @MaxLength(253)
+  domain?: string;
+}
+
+export class StartSeoCheckDto extends SeoBrandDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => SeoCompetitorDto)
+  competitors?: SeoCompetitorDto[];
+
+  @Transform(({ value }) => (Array.isArray(value) ? value.map(trim) : value))
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @ArrayUnique((question) => String(question).toLowerCase())
+  @IsString({ each: true })
+  @MinLength(5, { each: true })
+  @MaxLength(300, { each: true })
+  questions: string[];
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsIn(Object.keys(SEO_ENGINES), { each: true })
+  engines: SeoEngine[];
+}
+
+export class SuggestSeoQuestionsDto extends SeoBrandDto {
+  @Transform(({ value }) => trim(value))
+  @IsString()
+  @MinLength(10)
+  @MaxLength(600)
+  description: string;
+}
+
+export class SearchSeoKeywordsDto {
+  @Transform(({ value }) => trim(value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  keyword: string;
+
+  @IsIn(Object.keys(SEO_MARKETS))
+  market: SeoMarket;
+}
+
+export class CheckSeoRanksDto {
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
+
+  @Transform(({ value }) => (Array.isArray(value) ? value.map(trim) : value))
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(SEO_MAX_RANK_KEYWORDS)
+  @ArrayUnique((keyword) => String(keyword).toLowerCase())
+  @IsString({ each: true })
+  @MinLength(2, { each: true })
+  @MaxLength(80, { each: true })
+  @Matches(NO_SEARCH_OPERATOR, { each: true })
+  keywords: string[];
+
+  @IsIn(Object.keys(SEO_MARKETS))
+  market: SeoMarket;
+}
+
+export class ListSeoLookupsDto {
+  @IsIn(SEO_LOOKUP_KINDS)
+  kind: SeoLookupKind;
+}

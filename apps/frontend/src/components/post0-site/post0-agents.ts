@@ -11,7 +11,10 @@ import {
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
-import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import {
+  POST0_BEST_TIME_PLATFORMS,
+  POST0_TOOLS,
+} from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import {
@@ -185,6 +188,11 @@ export const post0SearchIndex = (): Post0SearchEntry[] => {
       title: item.title,
       url: url(`/tools/${item.slug}`),
       summary: item.summary,
+    })),
+    ...POST0_BEST_TIME_PLATFORMS.map((item) => ({
+      title: item.title,
+      url: url(`/tools/best-time-to-post/${item.slug}`),
+      summary: item.description,
     })),
     ...POST0_COMPARISONS.map((item) => ({
       title: `Post0 vs ${item.name}`,

@@ -29,13 +29,18 @@ export const unusedWorkspace: Prisma.OrganizationWhereInput = {
   post: { none: {} },
   submittedPost: { none: {} },
   sets: { none: {} },
+  seoChecks: { none: {} },
+  seoLookups: { none: {} },
   signatures: { none: {} },
   tags: { none: {} },
   thirdParty: { none: {} },
   usedCodes: { none: {} },
+  videoProjects: { none: {} },
   webhooks: { none: {} },
   oauthApp: { none: {} },
   oauthAuthorizations: { none: {} },
+  listeners: { none: {} },
+  leagueMember: null,
 };
 
 // What a guest workspace brings along when it is merged into an account: the

@@ -6,56 +6,72 @@ export const soloCreatorContentCalendar: Post0BlogPost = {
   description:
     'Build a three-post weekly content calendar with a copyable planning table, realistic production limits, and a review routine for solo video creators.',
   keyword: 'social media content calendar for creators',
-  publishAt: '2027-01-08T14:00:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
-    'Start with three videos a week: one useful answer, one demonstration, and one story. Plan the idea, filming task, destination, and next step in one table, then reserve time to review results before filling the following week.',
-  shareLine: 'Three useful videos. One manageable week.',
+    'Start from the hours you can really spend each week, not from an empty month. With 2 hours, plan videos you can record in one setup. With 6 hours, add demos or location footage. Then build each week in four passes: choose 3 questions, record them together, edit and review, and publish and check. Keep one spare evergreen video for a week when a shoot falls through.',
+  shareLine: 'Plan from your hours, not an empty month.',
   body: `
-## Start with capacity, not an empty month
+## Start with your hours
 
-A calendar fails when it assumes you can film every day. Before choosing topics, count the hours you can reliably spend after client work, your job, or family responsibilities. Reserve some of that time for editing, publishing checks, and responding to people. A three-video week is a starting experiment, not a platform requirement.
+A calendar fails when it assumes you can film every day. First count the hours you can reliably spend each week after work, clients or family. Then take out time for editing, checking posts and replying to people.
 
-If you have two hours, choose videos you can record in one setup. If you have six, add demonstrations or location footage. Increase output only after you can finish the current plan without borrowing time from the next week.
+| Hours a week | What fits | Videos a week |
+|---|---|---|
+| 2 | One setup, one location, talking to camera or a simple demo | 3 |
+| 4 | Two setups, some B-roll | 3 to 4 |
+| 6 | Demos, location footage, a second camera angle | 4 to 5 |
+
+These are starting points, not rules. Raise the number only after you have finished the current plan for 4 weeks in a row without borrowing time from the next week.
+
+Why 3 a week is a good floor: Buffer studied more than 2 million Instagram posts from 102,000 accounts. Moving from 1 to 2 posts a week up to 3 to 5 gave about 12% more reach per post, and more than doubled the follower growth rate. More posts helped further, but 3 to 5 was the point Buffer called sustainable. For TikTok, see [how often to post on TikTok](/blog/how-often-to-post-on-tiktok).
 
 ## Copy this planning table
 
-| Slot | Viewer question | What to record | Next step | Status |
-|---|---|---|---|---|
-| Monday: answer | Why does my phone footage look dark? | Window-light comparison | Try the setup | Idea |
-| Wednesday: demonstration | How do I frame a talking-head clip? | One framing adjustment | Save the example | Filming |
-| Friday: story | What went wrong on my first shoot? | Mistake and practical fix | Share a similar problem | Editing |
+| Slot | Viewer question | What to record | Status |
+|---|---|---|---|
+| Monday: answer | Why does my phone footage look dark? | Window-light comparison, 2 shots | Needs opening shot |
+| Wednesday: demo | How do I frame a talking-head clip? | One framing change, before and after | Filming Sunday |
+| Friday: story | What went wrong on my first shoot? | The mistake and the fix | Editing |
 
-Replace the example questions with questions from your audience. Keep one row per original video. Put each platform's caption and publication time beside that row rather than making three unrelated production tasks for the same file.
-
-A status should describe the next action. "In progress" is vague; "needs opening shot" tells you what to do when you have ten minutes.
+Use one row per video, and put each app's caption and post time in the same row. A status should name the next action. "In progress" is vague. "Needs opening shot" tells you what to do when you have 10 minutes.
 
 ## Build the week in four passes
 
-1. Choose three questions on Sunday. Write the answer in one sentence before writing a hook.
-2. Record together when the location, lighting, and energy match. Use the [batch-filming guide](/blog/batch-film-short-videos) for the production session.
-3. Edit and review the original files. Read captions with the sound off and check that the opening delivers the promised topic.
-4. Publish or schedule, then check the result on every destination. Put the live links back in your table.
+1. **Choose 3 questions** (Sunday, 20 minutes). Write each answer in one sentence before you write a hook.
+2. **Record together** (60 to 90 minutes). Film all three while the light and location match. The [batch filming guide](/blog/batch-film-short-videos) has a timed plan.
+3. **Edit and review** (about 20 minutes per video). Watch with the sound off to check the captions, and make sure the first second shows the promised topic.
+4. **Publish and check** (15 minutes). Schedule all three, then open each post after it goes out and paste the live link into your table.
 
-Keep a spare evergreen answer for a week when a shoot falls through. Do not fill an empty slot with something you would not watch simply to preserve a streak.
+Keep one spare evergreen video, such as an answer to a question you get every month. Post it the week a shoot falls through, instead of filling the slot with something you wouldn't watch.
 
-## Review the plan after four weeks
+## Review after 4 weeks
 
-Track finished videos, production time, and a useful audience action such as saves, substantive replies, or newsletter visits. Compare similar videos on the same platform; raw views across platforms are not a clean comparison.
+Count three things: videos finished, hours spent, and one useful audience action, such as saves, real questions or link clicks. Compare similar videos on the same app. Raw views across apps don't compare cleanly.
 
-If you finish only half the calendar, reduce the number of slots or simplify the format. If you finish everything but attract the wrong questions, change the topics before increasing frequency. The calendar is a way to make better decisions, not a scoreboard for effort.
-
-Use [Post0's publishing guides](/guides) when the finished video is ready to go to your own accounts. Planning the work and distributing it are separate parts of the week.
+If you finished only 6 of 12 videos, cut to 2 a week or simplify the format. If you finished all 12 but get the wrong questions, change the topics before you post more. When the videos are ready, [Post0's guides](/guides) show how to send each one to TikTok, Reels and Shorts at once.
 `,
   faq: [
     {
       question: 'How far ahead should a solo creator plan?',
       answer:
-        'Plan the next week in detail and keep later ideas as a loose backlog. This leaves room for new audience questions without throwing away finished work.',
+        'Plan the next week in detail and keep everything after that as a loose list of ideas. That leaves room for new questions from your audience without wasting finished work.',
     },
     {
-      question: 'Do I need a different content calendar for each platform?',
+      question: 'Do I need a separate calendar for each platform?',
       answer:
-        'Usually you can keep one production calendar and add separate captions, dates, and live links for each destination. Make a separate plan only when the content itself is different.',
+        'No. Keep one row per video, with a caption, time and live link for each app. Only plan separately when the video itself is different.',
+    },
+    {
+      question: 'How many videos a week should I start with?',
+      answer:
+        "Three, if you can keep it up for 3 months. Buffer's study of 2 million Instagram posts found 3 to 5 a week gave clearly more reach per post than 1 to 2.",
+    },
+  ],
+  sources: [
+    {
+      label:
+        'Buffer: how often to post on Instagram, data from 2 million posts',
+      url: 'https://buffer.com/resources/how-often-to-post-on-instagram/',
     },
   ],
 };

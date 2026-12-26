@@ -12,7 +12,10 @@ import {
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
-import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import {
+  POST0_BEST_TIME_PLATFORMS,
+  POST0_TOOLS,
+} from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
@@ -76,6 +79,9 @@ No signup; everything runs in the browser.
 
 ${POST0_TOOLS.map(
   (tool) => `- [${tool.title}](${POST0_SITE.url}/tools/${tool.slug}): ${tool.summary}`
+).join('\n')}
+${POST0_BEST_TIME_PLATFORMS.map(
+  (item) => `- [${item.title}](${POST0_SITE.url}/tools/best-time-to-post/${item.slug}): ${item.description}`
 ).join('\n')}
 
 ## Comparisons

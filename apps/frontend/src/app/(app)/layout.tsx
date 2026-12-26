@@ -80,11 +80,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           googleAdsTrialTracking={process.env.NEXT_PUBLIC_TRACKING_TRIAL}
           language={language}
           recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY || ''}
+          seoEnabled={process.env.POST0_SEO_ENABLED === 'true'}
           post0RevenueCatKey={
             process.env.POST0_ENABLED === 'true'
               ? process.env.POST0_REVENUECAT_WEB_API_KEY || ''
               : ''
           }
+          createEnabled={process.env.POST0_CREATE_ENABLED === 'true'}
+          toolsEnabled={process.env.POST0_TOOLS_ENABLED === 'true'}
+          leagueEnabled={process.env.POST0_LEAGUE_ENABLED === 'true'}
+          listeningEnabled={process.env.POST0_LISTENING_ENABLED === 'true'}
           mediaProcessing={
             process.env.STORAGE_PROVIDER === 'cloudflare' &&
             !!process.env.RUNPOD_API_KEY &&

@@ -8,54 +8,66 @@ export const bRollShotListForCreators: Post0BlogPost = {
   keyword: 'b roll shot list',
   publishAt: '2027-02-19T14:00:00Z',
   answer:
-    'B-roll is supporting footage that shows the action, object, or setting your main explanation refers to. Plan it around the sentences that need visual proof, then record a wide view, a close detail, and the result while the setup is still available.',
-  shareLine: 'Film the shots your explanation needs.',
+    "For each talking-head video, film 6 B-roll shots that show what you're saying: a wide establishing shot, your hands doing the task, a close detail, the before, the after and a reaction or result. Film each one for 5 to 8 seconds, so you have room to cut. Label the files the same day, and the next edit takes minutes instead of a search.",
+  shareLine: 'Six shots, 5 to 8 seconds each, labelled the same day.',
   body: `
-## Start from the explanation
+## Start from the script
 
-Write a rough voiceover before making a shot list. Underline every sentence that mentions an action or visible detail. "I moved the light" needs a shot of the move or the difference. "This was frustrating" might work better with your face than an unrelated montage.
-
-The purpose is not to hide every talking-head cut. Supporting footage should make the viewer understand something faster or believe what you are showing.
+B-roll shows what your words describe. Read your script and underline every noun or action a viewer would want to see: "the dark corner", "move the lamp", "the texture shows up". Each underline is a shot.
 
 ## Copy this six-shot list
 
-| Shot | What it establishes | Desk tutorial example |
-|---|---|---|
-| Wide view | Where the work happens | Desk, window, and camera position |
-| Medium action | What you are doing | Moving the lamp beside the desk |
-| Close detail | The important adjustment | Lamp angle and distance |
-| Point of view | What the user sees | Phone screen with the framing |
-| Before and after | What changed | Same object under both setups |
-| Finished result | What success looks like | Clean final talking-head frame |
+| Shot | What it shows | Example (a video about desk lighting) | Hold for |
+|---|---|---|---|
+| 1. Wide | Where it happens | The whole desk, from the doorway | 6 s |
+| 2. Hands | The action, close | A hand sliding the lamp to the left | 8 s |
+| 3. Detail | The thing that matters | Light catching the grain of a wooden box | 5 s |
+| 4. Before | The problem | The box flat and shadowed | 5 s |
+| 5. After | The fix | The same box, side-lit | 5 s |
+| 6. Result | The payoff | The final shot on the monitor, or a nod to camera | 5 s |
 
-Record a little stillness before and after each action so you have room to cut. Keep movements deliberate and repeatable. If the action cannot be repeated, capture a safe wider view first rather than risking the only take for a close-up.
+That's about 34 seconds of footage, which covers a 60 to 90 second video with cutaways. Film every shot in 9:16 at 1080 × 1920, and keep the subject inside the [safe zone](/blog/safe-zones-tiktok-reels-shorts), away from the app's buttons.
 
-## Film efficiently when you are alone
+## Film it alone, quickly
 
-Lock the camera in a stable position and check focus on the subject, not an empty background. Record all shots needing one setup before moving the phone. Repeating one movement from different distances often gives you enough coverage for an explanation.
+- **Lock the phone on a stand,** and move yourself, not the camera. Hand-held B-roll shot alone is usually shaky.
+- **Film in shot-list order,** but group shots by camera position. All the close-ups from one spot, then the wide shot.
+- **Start recording 2 seconds before the action,** and stop 2 seconds after. You'll want the handles in the edit.
+- **Use the same light for before and after,** and change only the thing you're showing. Otherwise the comparison isn't fair.
 
-For a task involving heat, sharp tools, heights, or traffic, keep the filming setup outside the working area. A shot is optional; safe control of the task is not. Use a separate demonstration if recording the real task would split your attention.
+A full six-shot list takes 15 to 20 minutes once the set is up. Do it right after the talking-head take, while the set is still lit.
 
-You do not need a drawer full of generic coffee pours. Build a small library of footage you actually explain: your workspace, common tools, and repeatable steps.
+## Label it the same day
 
-## Label footage for the next edit
+Rename the files before you close the laptop:
 
-Use names such as "lamp-position-before" and "lamp-position-result" rather than relying on camera numbers. Keep the original clip and exported video in separate folders. Add a note if a shot contains a date, customer information, or a product version that will become outdated.
+| File name | Shot |
+|---|---|
+| 2027-02-19_desk-light_01-wide.mov | Wide |
+| 2027-02-19_desk-light_02-hands.mov | Hands |
+| 2027-02-19_desk-light_04-before.mov | Before |
 
-During editing, remove a supporting shot if it contradicts the narration or makes small details impossible to see. For vertical videos, check the [safe-zone guide](/blog/safe-zones-tiktok-reels-shorts) before placing important text over your footage.
+Date, topic, number and shot type. Months later, a search for "before" finds every before shot you've filmed.
 
-Add this shot list to your [weekly content calendar](/blog/solo-creator-content-calendar) so B-roll becomes a planned task instead of an editing emergency.
+## Build a reusable library
+
+Some shots work in many videos: your desk wide, hands typing, a coffee being poured, the view out the window. Keep a folder of them. On a busy week, the library saves the edit. Plan the filming days with the [solo creator content calendar](/blog/solo-creator-content-calendar).
 `,
   faq: [
     {
-      question: 'Can I reuse B-roll in several videos?',
+      question: 'How much B-roll do I need for a short video?',
       answer:
-        'Yes, if it still represents what you are explaining and you have the rights to use it. Avoid reusing footage that suggests a different date, customer, or result.',
+        'About 30 to 40 seconds of usable footage for a 60 to 90 second video. Six shots of 5 to 8 seconds each covers it with room to trim.',
     },
     {
-      question: 'Should I film B-roll before or after the main video?',
+      question: 'Can I use stock footage as B-roll?',
       answer:
-        'Record difficult-to-repeat actions while they happen. For a repeatable tutorial, film the main explanation first and use it to identify the supporting shots you still need.',
+        'Yes, for general shots, if the licence covers social media. But your own hands doing the actual task are more convincing than stock.',
+    },
+    {
+      question: 'Should I film B-roll before or after the talking part?',
+      answer:
+        'Straight after, while the set and the light are the same. Then the B-roll matches what you said.',
     },
   ],
 };

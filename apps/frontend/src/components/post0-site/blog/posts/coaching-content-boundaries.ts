@@ -8,54 +8,64 @@ export const coachingContentBoundaries: Post0BlogPost = {
   keyword: 'educational content boundaries',
   publishAt: '2027-04-09T14:00:00Z',
   answer:
-    'State who the lesson is for, the conditions under which it applies, and when someone needs individualized help. Use specific limits in the explanation rather than relying on a generic disclaimer to correct an overbroad promise.',
-  shareLine: 'Teach clearly about where the advice stops.',
+    'Put the limit right next to the advice, in the same video: who it\'s for, who should get other help, and that it\'s general information. Rewrite "this will fix your anxiety" as "this is one thing that helped my clients wind down at night". Use clearly made-up examples, and when a viewer shares something personal, point them to the right professional instead of diagnosing them in the comments.',
+  shareLine: 'Put the limit right next to the advice.',
   body: `
 ## Put the boundary beside the advice
 
-A lesson that says "always do this" followed by "results may vary" is still difficult to interpret. Explain the actual condition: "For a first draft, this checklist helps you organize the conversation; a workplace dispute may need your organization's formal process."
+A disclaimer in your bio doesn't travel with the video. Put the limit in the video itself, right where it applies.
 
-The boundary should help the viewer decide, not merely protect the creator. A person needs to know whether the example resembles their situation and what would make the advice inappropriate.
+| Advice | Limit, said in the same breath |
+|---|---|
+| "Try a 10-minute walk after lunch." | "If you have a heart condition, check with your doctor first." |
+| "Write down three worries before bed." | "If worry is stopping you from sleeping most nights, talk to a GP or therapist." |
+| "Pay off the smallest debt first." | "This is general information, not advice for your situation." |
 
 ## Rewrite broad claims
 
-| Broad statement | More useful framing |
+| Too broad | Better |
 |---|---|
-| This fixes every difficult conversation | This gives you an opening for a routine feedback discussion |
-| Everyone should use this study method | Try this for checking recall of material you have already studied |
-| This is the only way to price your work | Here are factors to consider for this type of project |
-| One session changes everything | Here is what we can cover in an initial session |
+| "This will fix your anxiety." | "This helped some of my clients wind down at night." |
+| "You'll double your income." | "Here's how one client priced their first package." |
+| "Everyone should do this." | "This suits people who work from home." |
+| "Doctors won't tell you this." | Leave it out. |
 
-These are writing examples, not a substitute for the professional rules governing a specific subject. Medical, legal, financial, and other regulated areas require their own review.
+If a claim needs a study to back it, cite the study, or don't make the claim.
 
-## Use fictional scenarios carefully
+## Use made-up examples carefully
 
-A fictional example lets you teach without exposing a client. Label it clearly and keep the details plausible. Do not attach invented results or call it a case study if no such case occurred.
+- Say "example" or "a made-up client" on screen.
+- Don't base a "made-up" story so closely on a real client that they'd recognize it.
+- Change details that matter: job, age, city and situation.
+- For real client stories, use [the client-questions approach](/blog/turn-client-questions-into-content): answer the question, not the person.
 
-If a real story is necessary, obtain appropriate permission and assess whether people can still be identified from context. Permission to provide a service is not the same as permission to use a story in marketing.
+## Handle personal questions in comments
 
-## Handle personal questions without improvising a diagnosis
+When a viewer shares something serious, don't diagnose or coach them in public. A short, kind reply:
 
-A viewer may post a sensitive question in a public comment. Acknowledge the general concern without requesting additional private information in the thread. Explain the limits of what you can responsibly answer publicly and point to an appropriate next step.
+"Thank you for sharing. I can't advise on your situation in a comment. A doctor or a licensed therapist is the right person for this."
 
-You can turn the general topic into a future lesson using the [client-question workflow](/blog/turn-client-questions-into-content). Do not reproduce the comment if doing so would expose or embarrass the person.
+If someone mentions harming themselves, point them to a local crisis line.
 
 ## Check the opening and caption together
 
-A careful explanation can be undermined by an exaggerated headline. Review the title, spoken hook, on-screen text, caption, and closing request as one message. Make sure the strongest claim is supported by what you actually teach.
-
-If viewers repeatedly misunderstand the scope, rewrite the lesson. Adding another line of small text is less useful than changing the sentence that creates the misunderstanding.
+The first 3 seconds and the caption are what most people see. If the hook says "fix" and the limit comes 40 seconds later, many viewers never hear the limit. Put the scope in the hook: "One thing that helps some people sleep."
 `,
   faq: [
     {
-      question: 'Can a disclaimer make any educational claim acceptable?',
+      question: 'Do I need a disclaimer on every coaching video?',
       answer:
-        'No. The underlying explanation still needs to be accurate and appropriately limited. A broad claim is better rewritten than contradicted in fine print.',
+        'Put a short limit in each video where the advice applies, not only in your bio. One sentence is usually enough.',
     },
     {
-      question: 'Should I answer personal questions in comments?',
+      question: 'Can I share client stories?',
       answer:
-        'Answer only within your competence and the limits of a public setting. Avoid collecting sensitive details or presenting general content as an individualized assessment.',
+        'Only with written permission, or as a clearly labelled made-up example with the details changed.',
+    },
+    {
+      question: 'What if someone asks for personal advice in comments?',
+      answer:
+        "Reply kindly, say you can't advise on their situation in a comment, and point them to the right professional.",
     },
   ],
 };

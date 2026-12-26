@@ -218,6 +218,9 @@ export class PostsRepository {
         creationMethod: true,
         settings: true,
         image: includeMedia,
+        // the calendar shows a post saved for several channels as one item;
+        // the public API and agent tools keep their response as it was
+        batchId: includeMedia,
         tags: {
           where: {
             tag: {
@@ -402,7 +405,11 @@ export class PostsRepository {
           creationMethod: 'POST0',
           post0Batch: { organizationId, userId, mode: 'schedule' },
         },
-        { creationMethod: 'WEB', post0BatchId: null },
+        // posts made on the web, by an agent (MCP) or through the public API
+        {
+          creationMethod: { in: ['WEB', 'MCP', 'API', 'CLI'] },
+          post0BatchId: null,
+        },
       ],
       submittedForOrderId: null,
       submittedForOrganizationId: null,
@@ -653,6 +660,40 @@ export class PostsRepository {
     });
   }
 
+  // What a publish or failure email shows about a post. The owner's time zone
+  // formats the publish time, the integration only gives its display fields.
+  getPostForNotification(id: string, orgId: string) {
+    return this._post.model.post.findFirst({
+      where: {
+        id,
+        organizationId: orgId,
+      },
+      select: {
+        id: true,
+        content: true,
+        image: true,
+        publishDate: true,
+        releaseURL: true,
+        integration: {
+          select: {
+            name: true,
+            providerIdentifier: true,
+          },
+        },
+        organization: {
+          select: {
+            users: {
+              where: { role: 'SUPERADMIN', disabled: false },
+              orderBy: { createdAt: 'asc' },
+              take: 1,
+              select: { user: { select: { timezoneName: true } } },
+            },
+          },
+        },
+      },
+    });
+  }
+
   updateResolvedRelease(
     id: string,
     orgId: string,
@@ -773,13 +814,25 @@ export class PostsRepository {
     });
   }
 
-  async saveTogether<T>(write: (tx: Prisma.TransactionClient) => Promise<T>) {
+  async saveTogether<T>(
+    write: (tx: Prisma.TransactionClient) => Promise<T>,
+    retries = 3
+  ): Promise<T> {
     try {
       return await this.transactions.model.$transaction(write, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         timeout: 15000,
       });
     } catch (error) {
+      // Two people saving at the same moment can collide without touching the
+      // same post. Nothing was written, so run it again.
+      if (
+        retries > 0 &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        return this.saveTogether(write, retries - 1);
+      }
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         ['P2025', 'P2034'].includes(error.code)
@@ -1315,6 +1368,7 @@ export class PostsRepository {
     return this._tags.model.tags.update({
       where: {
         id,
+        orgId,
       },
       data: {
         name: body.name,

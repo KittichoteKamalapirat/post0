@@ -79,6 +79,9 @@ struct PublicationRow: Identifiable, Equatable, Sendable {
     var previewURL: URL?
     var mediaCount: Int = 0
     var hasVideo: Bool = false
+    /// Shared by the posts saved together for several channels (the web's batch, or the group of a phone
+    /// or agent batch), so the calendar can show them as one item.
+    var batch: String?
 }
 
 struct PublicationChannel: Equatable, Sendable {
@@ -508,4 +511,58 @@ extension ChannelGroupsSnapshot {
         }
         return true
     }
+}
+
+/// The answers to "How did you hear about Post0?". Raw values match `heardFromSources` on the server.
+enum HeardFromSource: String, CaseIterable, Sendable {
+    case google, chatgpt, claude, tiktok, instagram, youtube, x, reddit
+    case appStore = "app_store"
+    case directory, friend, message, other
+
+    var title: String {
+        switch self {
+        case .google: "Google or another search"
+        case .chatgpt: "ChatGPT"
+        case .claude: "Claude"
+        case .tiktok: "TikTok"
+        case .instagram: "Instagram"
+        case .youtube: "YouTube"
+        case .x: "X"
+        case .reddit: "Reddit"
+        case .appStore: "App Store"
+        case .directory: "A list of tools or apps"
+        case .friend: "A friend or colleague"
+        case .message: "An email or message from us"
+        case .other: "Somewhere else"
+        }
+    }
+
+    /// The answer's logo. Platforms use their app-icon tile, AI apps and Google their mark,
+    /// and the answers with no brand a neutral symbol.
+    var icon: HeardFromIcon {
+        switch self {
+        case .google: .mark("GoogleG")
+        case .chatgpt: .mark("ClientChatGPT")
+        case .claude: .mark("ClientClaude")
+        case .tiktok: .tile("PlatformTikTok")
+        case .instagram: .tile("PlatformInstagram")
+        case .youtube: .tile("PlatformYouTube")
+        case .x: .tile("PlatformX")
+        case .reddit: .tile("PlatformReddit")
+        case .appStore: .symbol("apps.iphone")
+        case .directory: .symbol("list.bullet")
+        case .friend: .symbol("person.2")
+        case .message: .symbol("envelope")
+        case .other: .symbol("ellipsis")
+        }
+    }
+}
+
+enum HeardFromIcon: Equatable, Sendable {
+    /// A full app-icon tile, drawn by `ChannelIcon`.
+    case tile(String)
+    /// A bare logo, drawn on a neutral tile.
+    case mark(String)
+    /// An SF Symbol, drawn on a neutral tile.
+    case symbol(String)
 }

@@ -1,6 +1,7 @@
 import { TemporalModule } from 'nestjs-temporal-core';
 import { socialIntegrationList } from '@post0/nestjs-libraries/integrations/integration.manager';
 import { emailQueues } from '@post0/nestjs-libraries/temporal/email.queues';
+import { videoQueue } from '@post0/nestjs-libraries/temporal/video.queue';
 
 export const getTemporalModule = (
   isWorkers: boolean,
@@ -94,6 +95,17 @@ export const getTemporalModule = (
                 workerOptions: {
                   maxConcurrentActivityTaskExecutions: 10,
                   maxTaskQueueActivitiesPerSecond: perSecond,
+                },
+              })),
+            ...[videoQueue]
+              .filter((taskQueue) => !excludeQueues.includes(taskQueue))
+              .map((taskQueue) => ({
+                taskQueue,
+                activityClasses: activityClasses!,
+                autoStart: true,
+                workerOptions: {
+                  maxConcurrentActivityTaskExecutions: 1,
+                  maxHeartbeatThrottleInterval: '15s',
                 },
               })),
           ],

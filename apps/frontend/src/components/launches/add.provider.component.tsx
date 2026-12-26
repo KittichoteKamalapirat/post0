@@ -370,6 +370,15 @@ export const AddProviderComponent: FC<{
   const modal = useModals();
   const [pinterestConnection, setPinterestConnection] =
     useState<PinterestConnection>({ status: 'idle' });
+  // the platform whose sign-in page is on its way
+  const [connecting, setConnecting] = useState('');
+
+  // coming back with the browser's back button can restore this page as it was
+  useEffect(() => {
+    const restored = () => setConnecting('');
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
 
   useEffect(() => {
     if (
@@ -569,6 +578,7 @@ export const AddProviderComponent: FC<{
           }
 
           window.location.href = url;
+          return true;
         };
         if (isWeb3) {
           openWeb3();
@@ -715,9 +725,16 @@ export const AddProviderComponent: FC<{
           });
           return;
         }
-        await gotoIntegration();
+        if (connecting) {
+          return;
+        }
+        setConnecting(identifier);
+        // stays on until the browser leaves for the platform
+        if (!(await gotoIntegration())) {
+          setConnecting('');
+        }
       },
-    [onboarding, pinterestConnection]
+    [onboarding, pinterestConnection, connecting]
   );
 
   const t = useT();
@@ -781,7 +798,9 @@ export const AddProviderComponent: FC<{
                       )}
                       className="ms-auto h-[32px] px-[16px] rounded-full bg-white border border-post0-line text-post0-ink text-[13px] font-[600] outline-none hover:bg-post0-fill focus-visible:ring-2 focus-visible:ring-post0-ink after:content-[''] after:absolute after:inset-0 after:rounded-[12px]"
                     >
-                      {t('connect', 'Connect')}
+                      {connecting === item.identifier
+                        ? t('opening', 'Opening…')
+                        : t('connect', 'Connect')}
                     </button>
                   </div>
                 </div>
@@ -812,7 +831,9 @@ export const AddProviderComponent: FC<{
                   item.isChromeExtension,
                   item.customFields
                 )}
+                aria-busy={connecting === item.identifier}
                 className={clsx(
+                  !!connecting && connecting !== item.identifier && 'opacity-50',
                   isMobile
                     ? 'flex-row h-[72px] p-[16px]'
                     : 'flex-col p-[10px] h-[100px] justify-center mobile:text-[13px] mobile:leading-[1.2]',
@@ -832,7 +853,9 @@ export const AddProviderComponent: FC<{
                     'text-center'
                   )}
                 >
-                  {item.name}
+                  {connecting === item.identifier
+                    ? t('opening', 'Opening…')
+                    : item.name}
                 </div>
               </div>
             ))}

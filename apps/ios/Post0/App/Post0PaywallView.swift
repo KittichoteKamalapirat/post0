@@ -69,24 +69,15 @@ struct Post0PaywallView: View {
                         .foregroundStyle(Post0Design.muted)
                         .accessibilityIdentifier("post0SubscriptionNotice")
                 }
-                if typeSize.isAccessibilitySize { actions }
+                actions
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, Post0Design.pagePadding)
             .padding(.vertical, 12)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier(isReview ? "post0TrialTimeline" : "post0Paywall")
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !typeSize.isAccessibilitySize {
-                actions
-                    .padding(.horizontal, 22)
-                    .frame(maxWidth: 520)
-                    .frame(maxWidth: .infinity)
-                    .background(.white)
-            }
-        }
-        .background(.white)
+        .background(Post0Design.canvas)
         .tint(Post0Design.ink)
         .foregroundStyle(Post0Design.ink)
         .onChange(of: reminderEnabled) { _, enabled in
@@ -110,32 +101,40 @@ struct Post0PaywallView: View {
     private var header: some View {
         HStack(spacing: 8) {
             if isReview {
-                Button("Plans", systemImage: "chevron.left") { reviewingTrial = false }
-                    .disabled(store.isPurchasing)
+                Button { reviewingTrial = false } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.body.weight(.semibold))
+                        .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .disabled(store.isPurchasing)
+                .accessibilityLabel("Back")
             } else {
                 Text("POST0").font(.system(.headline, design: .rounded, weight: .heavy)).tracking(2)
+                    .lineLimit(1).fixedSize()
                 Text("PRO")
                     .font(.caption.bold())
-                    .foregroundStyle(.white)
+                    .lineLimit(1).fixedSize()
+                    .foregroundStyle(Post0Design.actionText)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(Post0Design.ink, in: Capsule())
             }
             Spacer(minLength: 4)
             if preview {
-                Text("US preview").font(.caption).foregroundStyle(Post0Design.muted)
+                Text("US preview").font(.caption).foregroundStyle(Post0Design.muted).lineLimit(1)
             }
             Button(action: onFreePost) {
                 Image(systemName: "xmark")
-                    .font(.subheadline.bold())
-                    .frame(width: 36, height: 36)
-                    .background(Post0Design.canvas, in: Circle())
-                    .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
+                    .font(.body.weight(.semibold))
+                    .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget, alignment: .trailing)
+                    .contentShape(Rectangle())
             }
             .disabled(store.isPurchasing)
-            .accessibilityLabel(returningUser ? "Close" : "Continue without Pro")
+            .accessibilityLabel("Close")
             .accessibilityIdentifier("post0FreePostTopButton")
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func hero(_ title: String) -> some View {
@@ -198,9 +197,9 @@ struct Post0PaywallView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 15)
             .padding(.vertical, 13)
-            .background(chosen ? Post0Design.selectedFill : Color.white, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+            .background(chosen ? Post0Design.selectedFill : Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: Post0Design.cardRadius)
+                RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous)
                     .strokeBorder(chosen ? Post0Design.ink : Post0Design.border, lineWidth: chosen ? 2 : 1)
             }
             .contentShape(Rectangle())
@@ -223,18 +222,21 @@ struct Post0PaywallView: View {
                       symbol: "creditcard", last: true)
         }
         .padding(18)
-        .background(Post0Design.canvas, in: RoundedRectangle(cornerRadius: 22))
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
         Text("Dates are estimates. Manage or cancel in the App Store.")
             .font(.footnote)
             .foregroundStyle(Post0Design.muted)
     }
 
     private func milestone(_ title: String, _ detail: String, symbol: String, last: Bool = false, reminder: Binding<Bool>? = nil) -> some View {
-        HStack(alignment: .top, spacing: 14) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+        return layout {
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .frame(width: 38, height: 38)
-                .background(.white, in: Circle())
+                .background(Post0Design.quietFill, in: Circle())
                 .foregroundStyle(Post0Design.ink)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
@@ -245,7 +247,7 @@ struct Post0PaywallView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let reminder {
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Toggle("Remind me on " + title, isOn: reminder)
                     .labelsHidden()
                     .disabled(store.isPurchasing)
@@ -255,7 +257,7 @@ struct Post0PaywallView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, last ? 0 : 24)
         .background(alignment: .leading) {
-            if !last {
+            if !last && !typeSize.isAccessibilitySize {
                 Rectangle().fill(Post0Design.border)
                     .frame(width: 2)
                     .padding(.top, 38)
@@ -285,12 +287,8 @@ struct Post0PaywallView: View {
             }
             Button(action: proceed) {
                 Text(buttonTitle)
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(Post0Design.ink, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Post0PrimaryButtonStyle())
             .disabled(store.isPurchasing || checkingPrices || (preview && isReview))
             .accessibilityIdentifier("post0PaywallPrimaryButton")
             if !returningUser {
@@ -318,7 +316,6 @@ struct Post0PaywallView: View {
             .font(.footnote)
             .frame(minHeight: 44)
         }
-        .padding(.top, 10)
     }
 
     private func loadForAccount() async {

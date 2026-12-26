@@ -20,11 +20,11 @@ final class PostsCalendarTests: XCTestCase {
         let display = PostsMonth.displayCalendar(from: device)
         let today = date("2026-12-14T00:00:00Z")
         let december = PostsMonth(containing: today, calendar: display)
-        XCTAssertEqual(december.title(today: today), "December")
+        XCTAssertEqual(december.title(), "December 2026")
         XCTAssertEqual(december.interval.end, date("2026-12-31T17:00:00Z"))
         XCTAssertEqual(december.leadingSpaces, 1)
         let january = PostsMonth(containing: december.interval.end, calendar: display)
-        XCTAssertEqual(january.title(today: today), "January 2027")
+        XCTAssertEqual(january.title(), "January 2027")
     }
 
     private func row(_ iso: String, status: PublicationStatus? = nil) throws -> PublicationRow {
@@ -34,6 +34,22 @@ final class PostsCalendarTests: XCTestCase {
             channel: PublicationChannel(id: try AccountID("test"), name: "Test", platform: .supported(.youtube), picture: nil),
             preview: "Test", publishTime: time, status: status ?? .pending(scheduledFor: time), isRecurring: false
         )
+    }
+
+    func testItemsGroupPostsSavedTogetherAtTheSameTime() throws {
+        func post(_ id: String, _ iso: String, batch: String?) throws -> PublicationRow {
+            var value = try row(iso)
+            value = PublicationRow(id: try PostID(id), channel: value.channel, preview: value.preview, publishTime: value.publishTime,
+                                   status: value.status, isRecurring: false, batch: batch)
+            return value
+        }
+        let a = try post("a", "2026-12-23T05:00:00Z", batch: "x")
+        let b = try post("b", "2026-12-23T05:00:00Z", batch: "x")
+        let later = try post("c", "2026-12-23T09:00:00Z", batch: "x")
+        let alone = try post("d", "2026-12-23T05:00:00Z", batch: nil)
+        let posts = [a, alone, b, later]
+        XCTAssertEqual(PostsMonth.items(in: posts, grouped: true).map { $0.map(\.id.rawValue) }, [["a", "b"], ["d"], ["c"]])
+        XCTAssertEqual(PostsMonth.items(in: posts, grouped: false).count, 4)
     }
 
     func testBangkokMonthHasMondayFirstAndExcludesMidnightOfTheNextMonth() throws {
@@ -107,5 +123,29 @@ final class PostsCalendarTests: XCTestCase {
         XCTAssertEqual(PostsFilter.failed.publications(in: rows), [failed])
         XCTAssertEqual(PostsFilter.published.publications(in: rows), [published])
         XCTAssertEqual(PostsFilter.drafts.publications(in: rows), [])
+    }
+
+    func testWeekStartsOnTheFirstWeekdayAtLocalMidnight() {
+        let week = PostsWeek(containing: date("2026-12-26T10:00:00Z"), calendar: calendar("Asia/Bangkok"))
+        XCTAssertEqual(week.days.count, 7)
+        XCTAssertEqual(week.start, date("2026-12-20T17:00:00Z"))
+        XCTAssertEqual(week.days.last, date("2026-12-26T17:00:00Z"))
+    }
+
+    func testWeekAcrossTwoMonthsNamesBoth() {
+        let week = PostsWeek(containing: date("2026-12-31T10:00:00Z"), calendar: calendar("Asia/Bangkok"))
+        XCTAssertEqual(week.start, date("2026-12-27T17:00:00Z"))
+        XCTAssertTrue(week.title().contains("Dec"))
+        XCTAssertTrue(week.title().contains("Jan"))
+    }
+
+    func testEveryWeekOfAMonthIsInsideTheMonthGrid() {
+        let display = calendar("America/New_York")
+        let month = PostsMonth(containing: date("2026-03-15T12:00:00Z"), calendar: display)
+        for day in month.days {
+            let week = PostsWeek(containing: day, calendar: display)
+            XCTAssertTrue(month.gridWindow.start <= week.start)
+            XCTAssertTrue(week.days[6] < month.gridWindow.end)
+        }
     }
 }

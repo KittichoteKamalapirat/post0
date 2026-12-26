@@ -21,6 +21,7 @@ const POST_ITEM_KEYS: Record<string, string> = {
   releaseId: 'ri',
   state: 's',
   group: 'g',
+  batchId: 'b',
   tags: 'tg',
   integration: 'n',
   intervalInDays: 'iv',

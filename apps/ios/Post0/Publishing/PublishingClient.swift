@@ -572,7 +572,8 @@ enum PublishingWire {
                 previewURL: safeProfileImageURL(row.thumbnailPath, configuration: configuration)
                     ?? safeProfileImageURL(row.mediaPath, configuration: configuration),
                 mediaCount: row.mediaCount ?? (row.mediaPath == nil ? 0 : 1),
-                hasVideo: URL(string: row.mediaPath ?? "")?.pathExtension.lowercased() == "mp4"
+                hasVideo: URL(string: row.mediaPath ?? "")?.pathExtension.lowercased() == "mp4",
+                batch: row.b ?? row.g
             ))
         }
 
@@ -611,7 +612,8 @@ enum PublishingWire {
                 postURL: status == .published ? representative.postURL : nil,
                 previewURL: representative.previewURL,
                 mediaCount: representative.mediaCount,
-                hasVideo: representative.hasVideo
+                hasVideo: representative.hasVideo,
+                batch: representative.batch
             ))
         }
 
@@ -787,6 +789,8 @@ private struct HistoryCalendarPostDTO: Decodable {
     let thumbnailPath: String?
     let mediaPath: String?
     let mediaCount: Int?
+    let g: String?
+    let b: String?
 }
 private struct HistoryCalendarAccountDTO: Decodable {
     let i: String
@@ -807,6 +811,7 @@ private struct HistoryCandidate: Equatable {
     let previewURL: URL?
     let mediaCount: Int
     let hasVideo: Bool
+    let batch: String?
 }
 struct TikTokCreatorInfoDTO: Decodable, Sendable {
     let nickname: String?

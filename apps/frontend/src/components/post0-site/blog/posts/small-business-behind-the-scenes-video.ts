@@ -8,56 +8,64 @@ export const smallBusinessBehindTheScenesVideo: Post0BlogPost = {
   keyword: 'behind the scenes content',
   publishAt: '2027-03-26T14:00:00Z',
   answer:
-    'A useful behind-the-scenes video explains a decision or step the customer benefits from understanding. Choose a clear question, show an appropriate part of the work, and protect people, private information, and safe operations while filming.',
-  shareLine: 'Show why the work happens that way.',
+    'Pick a customer question first, like "why does delivery take 3 days?" or "what happens after I order?", then film the one action behind the answer. A 20 to 40 second clip of a real step, like packing an order or proofing dough at 5 AM, explains more than a tour. Keep staff, customer details and trade secrets out of frame, and don\'t stage what you don\'t do.',
+  shareLine: 'Answer one customer question with one real action.',
   body: `
-## Choose the purpose before recording
+## Choose the purpose before you film
 
-"A day in my life" can become a collection of unrelated moments. A more specific subject is "how I check the order before packing" or "why this item needs a separate drying stage."
+Behind-the-scenes clips work when they answer something. Pick the purpose first:
 
-The viewer should learn something about the product, service, or process. You do not need to reveal private operations merely to make the business feel authentic.
-
-## Use a customer-question map
-
-| Customer question | Behind-the-scenes subject | Useful explanation |
+| Purpose | Customer question | What to film |
 |---|---|---|
-| What happens after I order? | A sample order moving through preparation | The actual stages and dependencies |
-| Why does this take time? | One necessary production step | What the step accomplishes |
-| How do you check the work? | A real quality check | What you inspect and its limits |
-| What should I bring? | Appointment preparation | How preparation supports the service |
+| Explain the price | "Why is it $8 a loaf?" | The 18-hour proof, start and end |
+| Explain the wait | "Why 3 days to ship?" | The order queue, packing, the courier pickup |
+| Build trust | "Is this really handmade?" | Hands doing the step, real speed |
+| Set expectations | "What happens after I book?" | The prep you do before a client arrives |
 
-Use a sample order with fictional details. Do not film customer labels, payment information, messages, or private schedules.
+The times and prices are examples. Use your own.
+
+## Map questions to clips
+
+Collect 10 questions customers ask in the shop, by phone or in messages. Put each next to the step in your day that answers it. You'll usually find 3 or 4 good clips within a normal day's work.
 
 ## Show one meaningful action
 
-Capture the start, the action, and the result. Explain what would be different if the step were skipped, without exaggerating the consequences. A quality-check video should not imply a guarantee that the process cannot provide.
+One step, filmed well, beats a 3-minute walk-through.
 
-Use the [B-roll guide](/blog/b-roll-shot-list-for-creators) for practical coverage. A few clear shots often explain more than a fast montage of everything in the workspace.
+| Seconds | Shot |
+|---|---|
+| 0 to 3 | The question as text: "Why does our bread cost $8?" |
+| 3 to 25 | The step: shaping dough at 5 AM, then the 18-hour proof |
+| 25 to 35 | The result, and the answer in one line |
 
-## Protect the actual work
+For more shot ideas, use the [B-roll shot list](/blog/b-roll-shot-list-for-creators).
 
-Keep filming equipment out of working paths. Do not record while handling a task that needs full attention. Ask appropriate permission before featuring staff, customers, or another person's premises.
+## Protect the real work
 
-Review reflections, screens, labels, and background audio in the export. Private information can appear outside the main subject.
+- Ask staff before filming them, and respect a no.
+- Keep order screens, addresses and receipts out of frame.
+- Skip recipes or methods you consider trade secrets.
+- Check food safety and hygiene rules look right on camera: hairnets, gloves, clean surfaces.
 
-## Avoid staged proof
+## Don't stage proof
 
-A recreated demonstration can be useful, but label it when the distinction matters. Do not present a sample order as a real customer's purchase or a rehearsed reaction as a spontaneous testimonial.
-
-Connect the video to a practical next step such as checking preparation instructions or product details. Use the [small-business plan](/blog/social-media-for-owner-operated-business) to balance process stories with direct buying answers.
-
-After publication, ask whether the video clarified the intended question. If viewers only comment on the editing, you may need to make the customer relevance more explicit.
+If you only hand-finish some products, don't film every product as hand-finished. Viewers who visit and see something different stop trusting the videos. Film what you do on a normal day. More ideas for small shops: [social media for an owner-operated business](/blog/social-media-for-owner-operated-business).
 `,
   faq: [
     {
-      question: 'Do behind-the-scenes videos need to be spontaneous?',
+      question: 'What behind-the-scenes videos work for a small business?',
       answer:
-        'No. Planned, accurate demonstrations can be clearer and safer. Be honest about staged examples when viewers might otherwise misunderstand them.',
+        'Ones that answer a customer question: why it costs what it does, why it takes as long as it does, and what happens after they order.',
     },
     {
-      question: 'Should I film customers to make the business feel real?',
+      question: 'Do I need to show staff?',
       answer:
-        'Not necessarily. Products, processes, original samples, and owner explanations can provide useful context without featuring customers.',
+        'No. Hands and the work are enough. Only film staff who agree to it.',
+    },
+    {
+      question: 'How long should a behind-the-scenes video be?',
+      answer:
+        '20 to 40 seconds for one step. Save longer walk-throughs for YouTube.',
     },
   ],
 };

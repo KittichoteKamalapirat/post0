@@ -8,56 +8,66 @@ export const saasDemoVideoScript: Post0BlogPost = {
   keyword: 'saas demo video',
   publishAt: '2027-02-12T14:00:00Z',
   answer:
-    'A short SaaS demo should show one user completing one meaningful task. Open with the problem, show the necessary actions in the actual product, and finish with the result and any limit that affects whether the workflow fits.',
-  shareLine: 'Show the task from start to result.',
+    "Script a SaaS demo around one task a user finishes, start to end, in 30 to 90 seconds. Show the problem in 5 seconds, then the task in real time on the real product, then the result. Record in a clean demo workspace with made-up data. In Wyzowl's 2027 survey, 75% of people said they had bought or downloaded an app after watching a demo video.",
+  shareLine: 'One task, real product, start to finish.',
   body: `
-## Choose a task small enough to finish
+## Pick a task small enough to finish on camera
 
-"Tour our platform" invites a feature list. "Turn a saved draft into a scheduled post" gives the viewer an observable result. Choose a task that matters to your buyer and can be shown without skipping essential steps.
+"Here's our dashboard" isn't a task. "Post one video to 3 TikTok accounts at 9 AM tomorrow" is. A good demo task has a clear start, a clear end, and fits in under 90 seconds of real use. If it needs settings changed first, do that before you record and say so.
 
-Write the prerequisite first. Does the user need a connected account, an uploaded file, a particular plan, or an administrator's permission? You do not need to demonstrate every setup step, but you should not hide a prerequisite that changes the buying decision.
+## Copy this script
 
-## Copy this script pattern
+| Part | Seconds | What's on screen | What you say |
+|---|---|---|---|
+| 1. Problem | 5 | The old way: 3 apps open side by side | "Posting one video to 3 accounts used to mean 3 uploads." |
+| 2. Start | 5 | The product's start screen | "Here's the same job in [product]." |
+| 3. Task | 30 to 60 | Every click, in real time | Narrate only what's not obvious: "This step picks the accounts." |
+| 4. Result | 5 to 10 | The finished thing: the scheduled posts | "Three posts, one upload, scheduled." |
+| 5. Next step | 5 | The URL or the in-app button | "Free for 5 videos a month. Link below." |
 
-| Part | What to say or show |
-|---|---|
-| Problem | Here is the repetitive task this user needs to finish |
-| Starting state | The account is connected and the draft is ready |
-| Action | Show the necessary clicks or taps with a brief explanation |
-| Result | Show the confirmation and what it means |
-| Limit | Explain what is still manual or unavailable |
-| Next step | Point to the current product details or a suitable trial path |
-
-Use your actual product behavior. This is a generic script structure, not a description of features available in every SaaS app.
+Total: about 50 to 85 seconds. Under 3 minutes, one file fits TikTok, Reels and YouTube Shorts.
 
 ## Record a clean environment
 
-Create realistic test data and remove private accounts, credentials, browser tabs, and notifications. Set the screen size so the important controls remain readable when the recording becomes a vertical video.
+- Use a demo account with made-up names, like "Acme Bakery", never customer data.
+- Hide bookmarks, notifications and other tabs. Turn on Do Not Disturb.
+- Set the browser to 100% zoom, and record at 1080 × 1920 for vertical, or crop a 1920 × 1080 recording around the active area.
+- Clear test data from earlier takes, so the screen matches the story.
 
-Move deliberately. A cursor racing through the interface may demonstrate that you know the product, but it does not help a new viewer understand the steps. Cut waiting time when appropriate and disclose a sped-up sequence if it would otherwise imply unrealistic performance.
+## Keep the words tied to the screen
 
-## Keep the explanation tied to the screen
+Say what the viewer is looking at, as it happens. If you describe a step that isn't on screen yet, viewers lose their place. Put key labels as on-screen text too, for people watching muted.
 
-Say what the action accomplishes, not only the name of the button. "Choose the destination account" helps more than "click this." Show the result long enough for someone to recognize it.
+## Check the promise against the product
 
-Do not replace a real error with a successful mockup. Re-record a normal successful path, or make a separate troubleshooting video that explains the failure accurately.
+Before posting, watch the video and ask:
+- Does every feature shown work for a new user today, on the plan you mention?
+- Is anything sped up? If so, say "sped up" on screen.
+- Is anything in beta? Label it.
 
-## Review the promise against the product
-
-Watch the export with someone unfamiliar with the workflow, if possible. Ask them what the product just did and what they would need to do next. Misunderstanding may reveal a missing step or an overbroad opening.
-
-Use the [founder-led content plan](/blog/founder-led-video-marketing) to connect demos to actual customer questions. A clear demonstration is a better asset than a montage of features that never reaches a result.
+Wyzowl's 2027 survey found 51% of businesses now make product demos. The ones people trust show the real product, at real speed. For the bigger picture, see [founder-led video marketing](/blog/founder-led-video-marketing).
 `,
   faq: [
     {
-      question: 'Should I show the entire onboarding flow?',
+      question: 'How long should a SaaS demo video be?',
       answer:
-        'Only when onboarding is the subject. For a task demo, state important prerequisites and show the task completely rather than compressing every product step into one clip.',
+        '30 to 90 seconds for one task on social media. Keep it under 3 minutes so it fits YouTube Shorts. A full product tour belongs on your site or YouTube as a longer video.',
     },
     {
-      question: 'Can I use a prototype for a demo?',
+      question: 'Should I speed up the recording?',
       answer:
-        'Yes, if you clearly label it as a prototype and do not imply the behavior is available in the released product.',
+        'Only for waiting time, like an upload bar, and say "sped up" on screen. Speeding up clicks hides how long the task really takes.',
+    },
+    {
+      question: 'Can I use mockups instead of the real product?',
+      answer:
+        'Not for a demo. A mockup is fine for a "coming soon" teaser if it\'s labelled as one. A demo should show what a user gets today.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Wyzowl: video marketing statistics 2027',
+      url: 'https://wyzowl.com/video-marketing-statistics/',
     },
   ],
 };

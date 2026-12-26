@@ -497,7 +497,8 @@ export class IntegrationRepository {
     timezone?: number,
     customInstanceDetails?: string
   ) {
-    const postTimes = timezone
+    // 0 is a real offset (UTC), only a missing one falls back to the defaults
+    const postTimes = Number.isFinite(timezone)
       ? {
           postingTimes: JSON.stringify([
             { time: 560 - timezone },
@@ -1127,6 +1128,12 @@ export class IntegrationRepository {
       }),
       // nothing else refers to a saved link, its channel rows go with it
       this._prisma.inspiration.deleteMany({ where }),
+      // runs and items go with their listener
+      this._prisma.listener.deleteMany({ where }),
+      // its weeks go with it, and it leaves the boards of the other members
+      this._prisma.leagueMember.deleteMany({ where }),
+      // the channel rows stay as tombstones, their public notes do not
+      this._prisma.agentNote.deleteMany({ where: { integration: where } }),
       this._prisma.errors.deleteMany({ where }),
       this._prisma.comments.deleteMany({ where }),
       this._prisma.notifications.deleteMany({ where }),

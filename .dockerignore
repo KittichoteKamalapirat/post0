@@ -23,6 +23,8 @@ dist
 reports
 # Claude Code skills and agents (not needed in images)
 .claude
+# Skills people install from GitHub (not needed in images)
+skills
 # Excluded from web deployments
 apps/ios
 docs

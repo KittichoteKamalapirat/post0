@@ -3,7 +3,8 @@
 import React, { FC, useCallback, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import clsx from 'clsx';
-import { usePost0Usage } from './use-post0-usage';
+import copy from 'copy-to-clipboard';
+import { usePost0Referral, usePost0Usage } from './use-post0-usage';
 import { BillingSkeleton } from './billing-skeleton';
 import { PlanSummary, subscriptionDetails } from './plan-summary';
 import { canPurchase } from './purchase-access';
@@ -189,6 +190,60 @@ const UsageMeter: FC<{ used: number; limit: number; resetsAt: string }> = ({
           )}
         </p>
       )}
+    </div>
+  );
+};
+
+// The workspace's invite link and what it has earned so far.
+const InviteCard: FC = () => {
+  const t = useT();
+  const toaster = useToaster();
+  const { data } = usePost0Referral();
+  if (!data?.code || !data.perFriend) return null;
+  const link = `${window.location.origin}/auth?ref=${data.code}`;
+  return (
+    <div className="flex flex-col gap-[10px] p-[18px] rounded-[12px] border border-post0-line bg-white">
+      <span className="text-[14px] font-[600] text-post0-ink">
+        {t('post0_invite_title', 'Invite a friend, get more free videos')}
+      </span>
+      <p className="text-[13px] text-post0-muted">
+        {t(
+          'post0_invite_body',
+          'When a friend signs up with your link and publishes their first post, you both get {{count}} more free videos every month, up to {{max}} extra.',
+          { count: data.perFriend, max: data.max }
+        )}
+      </p>
+      <div className="flex flex-wrap items-center gap-[10px]">
+        <input
+          readOnly
+          value={link}
+          aria-label={t('post0_invite_link', 'Your invite link')}
+          onFocus={(e) => e.currentTarget.select()}
+          className="min-w-0 flex-1 h-[40px] px-[12px] rounded-[8px] border border-post0-line bg-post0-fill text-[13px] text-post0-ink"
+        />
+        <button
+          type="button"
+          className={pillOutlineClassName + ' min-h-[40px] px-[16px] text-[13px]'}
+          onClick={() => {
+            copy(link);
+            toaster.show(t('link_copied_to_clipboard', 'Link copied to clipboard'));
+          }}
+        >
+          {t('copy_link', 'Copy Link')}
+        </button>
+      </div>
+      <p className="text-[13px] tabular-nums text-post0-muted">
+        {t(
+          'post0_invite_progress',
+          '{{joined}} joined, {{posted}} posted. You earned {{bonus}} of {{max}} extra videos a month.',
+          {
+            joined: data.joined,
+            posted: data.posted,
+            bonus: data.bonus,
+            max: data.max,
+          }
+        )}
+      </p>
     </div>
   );
 };
@@ -390,6 +445,7 @@ const SignedInPaywall: FC = () => {
         )}
       />
       {!!usage && <UsageMeter {...usage} />}
+      <InviteCard />
       <Post0PricingCards
         prices={{
           monthly: {

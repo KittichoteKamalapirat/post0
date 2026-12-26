@@ -8,57 +8,62 @@ export const founderVideoIdeaCapture: Post0BlogPost = {
   keyword: 'founder content ideas',
   publishAt: '2027-04-14T14:00:00Z',
   answer:
-    'Capture the customer question and product decision while the context is fresh, then choose a few ideas during a weekly review. A short structured note is enough; you do not need to film every event or maintain a daily public diary.',
-  shareLine: 'Collect the decision while you remember why.',
+    "Capture video ideas in a single note as they happen, using five fields: the customer task, the moment it came up, what you'd show, what you'd say in one line, and anything to keep private. It takes about 30 seconds each. Review the list for 15 minutes once a week, and turn the top 2 into filming tasks with a date.",
+  shareLine: 'Five fields, 30 seconds, review weekly.',
   body: `
-## Capture moments that explain a customer task
+## Capture moments about a customer task
 
-Look for a repeated question, a confusing screen, a meaningful tradeoff, or a released improvement. These moments can become useful content because they already connect the product to a person's work.
+The best founder videos start from a real moment: a support question, a sales call, a bug you just fixed. Write it down then, not on Friday when you've forgotten the details.
 
-Avoid collecting every coding detail. An idea backlog should reduce decisions later, not become a second archive of your entire working day.
+| Moment | Video idea |
+|---|---|
+| A customer asks how to undo a scheduled post | "How to undo a scheduled post in 10 seconds" |
+| A sales call where someone didn't get the pricing | "What the free plan includes, in 30 seconds" |
+| You fix a bug that annoyed users | "We fixed the thing that logged you out" |
 
 ## Use a five-field note
 
 | Field | Example |
 |---|---|
-| Question | How do I know whether all destinations published? |
-| Person | A solo creator checking a finished batch |
-| Evidence | Clean test account showing separate results |
-| Teaching point | Scheduled, successful, and failed states mean different things |
-| Boundary | The video must match the actual current product |
+| Customer task | Undo a scheduled post |
+| When it came up | Support email, March 14 |
+| What to show | Calendar, click the post, Delete |
+| One line | "You can undo any scheduled post until it goes out." |
+| Keep private | The customer's name and account |
 
-This is an illustrative product-content note. Use the supported behavior of your own app rather than borrowing the claim unchanged.
+Keep it in one place: a notes app, a sheet or an issue tracker. Not in 4 places.
 
 ## Keep private material out
 
-Write the general question in your own words. Do not paste customer emails, private dashboards, recordings, or credentials into a marketing idea tool. Keep any source reference in the appropriate private system and use fictional data in public demonstrations.
+Write the idea in your own words. Don't paste customer emails, names, screenshots of their accounts, or internal numbers into the note. When you film, recreate it in a demo account.
 
-If the idea depends on a customer's story, assess permission and confidentiality before developing it. Many useful lessons can be taught without publishing the original situation.
+## Review once a week
 
-## Review the backlog once a week
+Every week, spend 15 minutes on the list:
 
-Choose ideas that are relevant, accurate, demonstrable, and timely enough to matter. Archive those tied to a problem the product no longer has. Move roadmap ideas to a separate list so they are not accidentally presented as released features.
+1. Delete ideas that no longer apply.
+2. Merge duplicates. Three notes on the same question means it's important.
+3. Pick the top 2 to film this week.
 
-Select one idea you can explain simply and one that deserves a demonstration. Use the [SaaS demo script](/blog/saas-demo-video-script) for the latter. Keep a realistic limit on recording time so the system supports the product work.
+## Turn the note into a task
 
-## Turn the note into a production task
-
-Write the opening answer, the shots needed, the next step, and the fact you need to verify. A good note should make filming easier; if it still says only "talk about onboarding," refine the question before recording.
-
-After publication, store the link beside the note and record the questions it produced. The best follow-up may be a clarification of that video rather than a completely new topic.
-
-Over a month, compare the system's effort with the usefulness of the resulting content. Simplify fields you do not use, but keep the audience, evidence, and scope visible.
+Move the 2 picks into your task list with a date: "Film undo video, Thursday 4 PM, 20 minutes." Use the [SaaS demo video script](/blog/saas-demo-video-script) when you film. An idea without a date usually stays an idea.
 `,
   faq: [
     {
-      question: 'Do I need a special content planning app?',
+      question: 'Where should founders keep video ideas?',
       answer:
-        'No. A small table or notes document can work if it is easy to capture ideas and review them consistently.',
+        'In one place you already open daily: a notes app, a sheet or your task tracker. Not spread across several.',
     },
     {
-      question: 'Should I film while I am building?',
+      question: 'How many video ideas do I need?',
       answer:
-        'Only when it is convenient, safe, and appropriate. Capturing a short idea note and recording later often gives you a clearer explanation with fewer interruptions.',
+        'Enough to film 2 a week. A list of 10 to 20 fresh ideas is plenty.',
+    },
+    {
+      question: 'What makes a good founder video idea?',
+      answer:
+        'A real customer task or question, recent enough that you remember the details.',
     },
   ],
 };

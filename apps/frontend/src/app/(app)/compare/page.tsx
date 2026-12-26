@@ -13,6 +13,7 @@ import {
   post0ComparisonLogo,
 } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { Post0SchedulerPicker } from '@post0/frontend/components/post0-site/post0-scheduler-picker';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Post0 Alternatives and Comparisons',
@@ -34,12 +35,8 @@ const ToolName = ({ logo, name }: { logo: string; name: string }) => (
   </span>
 );
 
-const Badge = ({ children, dark }: { children: string; dark?: boolean }) => (
-  <span
-    className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-      dark ? 'bg-[#151515] text-white' : 'bg-[#f4f1ea] text-[#3f3b35]'
-    }`}
-  >
+const Badge = ({ children }: { children: string }) => (
+  <span className="inline-flex whitespace-nowrap rounded-full bg-[#f4f1ea] px-2.5 py-1 text-xs font-semibold text-[#3f3b35]">
     {children}
   </span>
 );
@@ -87,6 +84,15 @@ export default function Post0CompareIndex() {
           <h2 className="mt-12 text-2xl font-semibold">
             Which one should I pick?
           </h2>
+          <p className="mt-3 leading-7 text-[#625f58]">
+            Answer a few questions and we’ll name the tool that fits, with the
+            reasons.
+          </p>
+          <div className="mt-6">
+            <Post0SchedulerPicker />
+          </div>
+
+          <h2 className="mt-14 text-2xl font-semibold">Every tool, in short</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {TOOLS.map((tool) => {
               const isPost0 = !tool.slug;
@@ -100,13 +106,9 @@ export default function Post0CompareIndex() {
                       : 'border border-[#e5dfd5]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <ToolName logo={tool.logo} name={tool.name} />
-                    <Badge dark={isPost0}>
-                      {isPost0
-                        ? 'Recommended for solo creators'
-                        : tool.overview.badge}
-                    </Badge>
+                  <ToolName logo={tool.logo} name={tool.name} />
+                  <div className="mt-3">
+                    <Badge>{tool.overview.badge}</Badge>
                   </div>
                   <p className="mt-4 text-xs uppercase text-[#78716c]">
                     Best for

@@ -192,7 +192,7 @@ const Checks: FC<{ checks: Check[]; attempted: boolean }> = ({
     setOpenChannel(id);
     document
       .getElementById(`channel-row-${id}`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   if (!checks.length) {
@@ -392,7 +392,7 @@ export const ActionStatus: FC<{ checks: Check[]; attempted: boolean }> = ({
       setOpenChannel(first.channel);
       document
         .getElementById(`channel-row-${first.channel}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -401,7 +401,7 @@ export const ActionStatus: FC<{ checks: Check[]; attempted: boolean }> = ({
       type="button"
       onClick={jump}
       className={clsx(
-        'flex items-center gap-[8px] min-w-0 text-[13px] text-start mobile:hidden',
+        'flex items-center gap-[8px] min-w-0 text-[13px] text-start mobile:w-full',
         attempted ? 'text-post0-accent' : 'text-post0-ink'
       )}
     >

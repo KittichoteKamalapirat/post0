@@ -41,6 +41,10 @@ import { WebhooksRepository } from '@post0/nestjs-libraries/database/prisma/webh
 import { WebhooksService } from '@post0/nestjs-libraries/database/prisma/webhooks/webhooks.service';
 import { SignatureRepository } from '@post0/nestjs-libraries/database/prisma/signatures/signature.repository';
 import { SignatureService } from '@post0/nestjs-libraries/database/prisma/signatures/signature.service';
+import { VideoProjectRepository } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.repository';
+import { VideoProjectService } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.service';
+import { ToolsService } from '@post0/nestjs-libraries/database/prisma/tools/tools.service';
+import { AppRecordingRenderer } from '@post0/nestjs-libraries/videos/app-recording/app.recording.renderer';
 import { InspirationRepository } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.repository';
 import { InspirationService } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.service';
 import { AutopostRepository } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.repository';
@@ -64,11 +68,23 @@ import { AuthIdentityRepository } from '@post0/nestjs-libraries/database/prisma/
 import { AuthIdentityService } from '@post0/nestjs-libraries/database/prisma/auth-identities/auth-identity.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import { Post0BatchRepository } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.repository';
+import { Post0ReferralRepository } from '@post0/nestjs-libraries/database/prisma/post0/post0-referral.repository';
 import { SharedDraftService } from './post0/shared-draft.service';
 import { SharedDraftRepository } from './post0/shared-draft.repository';
 import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
 import { AdminStatsRepository } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
 import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
+import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
+import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
+import { ListenerRepository } from '@post0/nestjs-libraries/database/prisma/listeners/listener.repository';
+import { LeagueRepository } from '@post0/nestjs-libraries/database/prisma/league/league.repository';
+import { LeagueService } from '@post0/nestjs-libraries/database/prisma/league/league.service';
+import { AgentRunRepository } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.repository';
+import { AgentRunService } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.service';
+import { ListenerService } from '@post0/nestjs-libraries/database/prisma/listeners/listener.service';
+import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.manager';
 
 @Global()
 @Module({
@@ -117,6 +133,10 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     DeepgramService,
     ClippingService,
     ClippingRepository,
+    VideoProjectService,
+    VideoProjectRepository,
+    ToolsService,
+    AppRecordingRenderer,
     FalService,
     EmailService,
     TrackService,
@@ -138,11 +158,23 @@ import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin
     AuthIdentityService,
     Post0AccessService,
     Post0BatchRepository,
+    Post0ReferralRepository,
     Post0BatchService,
     SharedDraftService,
     SharedDraftRepository,
     AdminStatsRepository,
     AdminStatsService,
+    DataforseoService,
+    SeoRepository,
+    SeoService,
+    SeoLookupService,
+    ListenerRepository,
+    ListenerService,
+    AgentRunRepository,
+    AgentRunService,
+    LeagueRepository,
+    LeagueService,
+    ListeningManager,
   ],
   get exports() {
     return this.providers;

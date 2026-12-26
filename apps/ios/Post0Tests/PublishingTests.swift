@@ -593,6 +593,21 @@ final class PublishingTests: XCTestCase {
         XCTAssertThrowsError(try PublishingWire.history(Data("{\"p\":[42]}".utf8), window: window, observedAt: date, configuration: config()))
     }
 
+    func testHistoryKeepsTheBatchAndFallsBackToTheGroup() throws {
+        let window = try PublicationWindow(start: date.addingTimeInterval(-1_000), end: date.addingTimeInterval(1_000))
+        let published = ISO8601DateFormatter().string(from: date)
+        let data = Data("""
+        {"p":[
+          {"i":"web","c":"A","d":"\(published)","s":"QUEUE","g":"g1","b":"batch","n":{"i":"ig","pi":"instagram","n":"A"}},
+          {"i":"phone","c":"B","d":"\(published)","s":"QUEUE","g":"g2","n":{"i":"tt","pi":"tiktok","n":"B"}},
+          {"i":"old","c":"C","d":"\(published)","s":"QUEUE","n":{"i":"yt","pi":"youtube","n":"C"}}
+        ]}
+        """.utf8)
+
+        let rows = try PublishingWire.history(data, window: window, observedAt: date, configuration: config()).rows
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: rows.map { ($0.id.rawValue, $0.batch) }), ["web": "batch", "phone": "g2", "old": nil])
+    }
+
     func testHistoryChoosesConservativeRecurringRepresentativeAndRejectsConflicts() throws {
         let window = try PublicationWindow(start: date.addingTimeInterval(-1_000), end: date.addingTimeInterval(1_000))
         let format = ISO8601DateFormatter()

@@ -9,56 +9,65 @@ export const socialMediaForDesigners: Post0BlogPost = {
   keyword: 'social media for designers',
   publishAt: '2027-02-15T14:00:00Z',
   answer:
-    "A designer can demonstrate judgment by explaining a specific decision and showing the alternatives. Use permitted client work or clearly labeled fictional briefs, and connect the design choice to the user's task rather than presenting taste as a universal rule.",
-  shareLine: 'Show why the design choice helps.',
+    'Show one design decision per video: the problem, two options, and why you chose one. When client work is under NDA, use a made-up brief and label it as a sample. Before posting any screen recording, check it for client names, emails and file names. Three short videos a week from one recording session is enough to show how you think.',
+  shareLine: 'One design decision per video.',
   body: `
-## Start with a task, not a decoration
+## Start from a task, not decoration
 
-"I made this page look better" gives a potential client little basis for judgment. "I made the primary booking action easier to identify" explains a problem you can show.
+A speed-run of a pretty poster shows skill, but it doesn't tell a client how you'd solve their problem. Start from a task they'd recognize: "The sign-up button was getting lost on mobile." Then show what you changed and why.
 
-Describe the audience, constraint, and intended action. Then demonstrate the decision. Keep the scope realistic: one short video can explain a hierarchy choice more clearly than an entire brand strategy.
-
-## Use a fictional brief when needed
-
-Create an original sample such as a class booking page for a fictional pottery studio. State that it is self-initiated work, not a commissioned project or measured case study.
-
-| Video idea | What to compare | What to explain |
+| Video | What to show | Seconds |
 |---|---|---|
-| Information hierarchy | Two arrangements of the same content | Which task should be easiest to find |
-| Form clarity | Vague and specific field labels | What information the user needs to provide |
-| Mobile layout | Desktop content adapted to a small screen | What changes when space is limited |
-| Handoff process | A sample delivery checklist | What a client receives and can use |
+| 1. The problem | The original screen, with the issue circled | 5 to 10 |
+| 2. Two options | Option A and option B side by side | 15 to 20 |
+| 3. The decision | The chosen one, and the reason in one sentence | 10 to 15 |
+| 4. The result | Before and after, full screen | 5 |
 
-Do not attach invented conversion lifts to the redesign. You can state an intended improvement and the reasoning without claiming it was measured.
+About 35 to 50 seconds.
+
+## Use a made-up brief when you need to
+
+Most client work can't be shown, and some can't be shown for months. Write a fictional brief that matches the work you want: "A local bakery wants online pre-orders to feel as friendly as the shop." Put "Sample project, not a client" on screen in the first 2 seconds.
 
 ## Keep comparisons fair
 
-Use the same content and clearly explain the constraints. Avoid making the "before" version deliberately unusable so the "after" seems more impressive. A good explanation should survive a reasonable comparison.
+When you show "before" and "after", change one thing at a time, and use the same content in both. Don't put the old version in grey placeholder text and the new one with real photos, because that makes the change look bigger than it is.
 
-When showing an existing public design for critique, consider rights, attribution, and professional context. An original sample often lets you teach the same point without turning another person's work into a spectacle.
+## Check what the screen recording shows
 
-## Review what the screen recording reveals
+Screen recordings leak more than you think. Before you post, pause on every frame and look for:
 
-Use a clean file and workspace. Client names, private components, comments, unreleased screens, and browser tabs can appear briefly. Watch the exported video, including transitions and menus.
+| Where | What can leak |
+|---|---|
+| Tabs and bookmarks | Client names, internal tools |
+| The layers panel | File names like "Acme_Rebrand_CONFIDENTIAL" |
+| Comments in the design file | Teammates' names, client feedback |
+| Notifications | Messages popping up mid-recording |
+| Prototype URLs | Links someone could open |
 
-Describe the role you actually played. If a project involved research, writing, development, or other design contributors, credit them rather than implying you created every part.
+Record in a separate design file that holds only the sample, with Do Not Disturb on.
 
-## Make the next step relevant
+## Make the next step fit
 
-A buyer watching a handoff explanation may want to see your service scope. A peer watching a layout comparison may want to discuss an alternative. Choose a next action that fits the intended audience.
+End with one action that matches the video: "I do landing page reviews for small shops. Link in bio." A portfolio page that lists your services, your process and a starting price saves you a call with every visitor who isn't a fit.
 
-Use the [freelancer plan](/blog/social-media-for-freelancers) to keep a balance between visible craft and practical hiring information. Good work becomes easier to choose when people understand how you approach it.
+For a weekly posting plan that fits around client work, see [social media for freelancers](/blog/social-media-for-freelancers).
 `,
   faq: [
     {
-      question: 'Can a fictional project belong in a portfolio?',
+      question: 'Can I post client work after the project ends?',
       answer:
-        'Yes, if it is clearly labeled and honestly describes your role and purpose. Do not invent a client, testimonial, or measured business outcome.',
+        "Only if your contract allows it, or the client agrees in writing. Many clients say yes after their launch. Ask early, and note the date they're happy for you to post.",
     },
     {
-      question: 'Should every design video show a dramatic before and after?',
+      question: 'Will people steal my design ideas?',
       answer:
-        'No. A small decision explained well can demonstrate more judgment than an exaggerated transformation.',
+        'A decision video shows your reasoning, not a file anyone can copy. Clients hire the reasoning.',
+    },
+    {
+      question: 'Should I show Figma, or only the final design?',
+      answer:
+        'Show both: the final for the result, and a short clip of the working file for the process. Clean the file first.',
     },
   ],
 };

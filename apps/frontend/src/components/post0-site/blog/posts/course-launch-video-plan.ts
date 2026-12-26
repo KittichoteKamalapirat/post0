@@ -8,56 +8,63 @@ export const courseLaunchVideoPlan: Post0BlogPost = {
   keyword: 'online course launch content',
   publishAt: '2027-05-07T14:00:00Z',
   answer:
-    "A useful course launch explains the learner's problem, demonstrates a small part of your teaching, and makes the course's scope and enrollment details clear. Organize videos around those decisions instead of repeating an enrollment announcement for two weeks.",
-  shareLine: 'Help learners decide before asking them to enroll.',
+    'For a solo course launch, write one promise ("in 4 weeks you\'ll be able to...") and plan 2 weeks of videos: 3 short lessons that are complete on their own, 1 full sample lesson, 1 "who it\'s for and who it isn\'t", 1 answers video, and the open and close dates. Schedule them all before launch, then check the queue the day before doors open.',
+  shareLine: 'One narrow promise, two weeks, a complete sample lesson.',
   body: `
-## State the course promise narrowly
+## State the promise narrowly
 
-Write who the course serves, what learners will practice, what they need before starting, and what is outside its scope. "Learn to sew a simple tote bag" is easier to assess than "become a creative entrepreneur."
+A narrow promise is easier to believe and to deliver:
 
-Check that the sales page and videos describe the same curriculum. If dates, support, materials, or access periods change, update every affected draft before scheduling.
+| Too broad | Narrow |
+|---|---|
+| "Master watercolour" | "In 4 weeks, paint a loose landscape you'd frame" |
+| "Learn Excel" | "Build a monthly budget sheet with 5 formulas" |
+| "Grow on YouTube" | "Plan, film and post your first 8 Shorts" |
 
 ## Use this two-week example
 
-| Stage | Video | What it helps the learner decide |
+| Day | Video | Job |
 |---|---|---|
-| Week 1, first post | Demonstrate a common beginner mistake | Do I recognize this problem? |
-| Week 1, second post | Teach one complete mini-lesson | Does this teaching style work for me? |
-| Week 1, third post | Show prerequisites and materials | Am I ready for this course? |
-| Week 2, first post | Walk through one practice exercise | What work will I actually do? |
-| Week 2, second post | Answer a genuine enrollment question | Does the format fit my situation? |
-| Week 2, third post | Explain enrollment and the next date | What is the next step? |
+| 1 | Short lesson 1: one quick technique | Show how you teach |
+| 3 | Short lesson 2 | Same |
+| 5 | Short lesson 3 | Same |
+| 7 | "Doors open": what's in it, the price, the close date | The offer |
+| 8 | Full sample lesson, 3 to 6 minutes | Proof of the course quality |
+| 10 | Who it's for, who should wait | Fit |
+| 12 | Your questions, answered | Remove doubts |
+| 14 | "Closes tonight", with the time and time zone | The deadline |
 
-This is a planning example, not an optimal launch frequency. Adjust it to your production capacity and how much information the audience needs.
+Plan each short lesson with the [educational video script template](/blog/educational-video-script-template).
 
 ## Make the sample lesson complete
 
-Choose a bounded skill that viewers can try without enrolling. Show the result, explain the important step, and include a practice prompt. A sample teaches people what your instruction feels like; it should not merely list module names.
-
-Use the [lesson script template](/blog/educational-video-script-template) to keep it focused. Leave room to explain what the full course adds: practice, feedback, a sequence, or depth. Avoid implying that the free clip is deliberately incomplete.
+A sample lesson that ends with "the rest is in the course" feels like an ad. Teach one full skill from the course, start to end. Viewers who learn something real trust the rest more.
 
 ## Explain fit and limits
 
-Say when the course is not appropriate. A beginner course may not fit advanced learners; a self-paced course may not provide live individual feedback. Clear boundaries can reduce mismatched enrollments.
+| Good fit | Should wait |
+|---|---|
+| "You've painted a few times and want to loosen up" | "You've never held a brush: start with the free basics video" |
+| "You can spend 2 hours a week" | "You need it done in a weekend" |
 
-If you share student work, obtain permission and describe it accurately. Do not imply a result is typical or guaranteed without support. Prefer showing the actual task and feedback process over making broad income or transformation claims.
+## Check the scheduled queue
 
-## Audit the scheduled queue
-
-Check dates, prices, availability, captions, and landing-page links. Time-sensitive videos should have a reminder for review or removal after the launch. An old "doors close tonight" clip is misleading when discovered later without context.
-
-Keep a master checklist of published URLs and revise it when enrollment details change. The [publishing workflow](/blog/creator-publishing-workflow) covers final-file and destination checks; make sure launch urgency does not skip them.
+Schedule all 8 videos before launch, using a [publishing workflow](/blog/creator-publishing-workflow). The day before doors open, check every one: the price, the dates, the time zone, and the link. If the close date moves, change the last two videos.
 `,
   faq: [
     {
-      question: 'How many launch videos do I need?',
+      question: 'How long before launch should I post course videos?',
       answer:
-        'Enough to answer the important purchase questions clearly. The six-video example is a manageable plan, not a requirement or a guarantee of enrollments.',
+        'Start short lessons about a week before doors open. Two weeks of videos in total is enough for a small launch.',
     },
     {
-      question: 'Should every launch video ask viewers to buy?',
+      question: 'Should I give away a full lesson?',
+      answer: "Yes, one complete lesson. It's the best proof of what's inside.",
+    },
+    {
+      question: 'Is a deadline necessary?',
       answer:
-        "No. Match the next step to the video's purpose. A practice lesson can invite an exercise; an enrollment explanation can point to the course details.",
+        'A real close date helps people decide. Only say it closes if it actually does.',
     },
   ],
 };

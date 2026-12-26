@@ -28,6 +28,7 @@ struct ShareRootView: View {
         }
         .background(Post0Design.canvas.ignoresSafeArea())
         .foregroundStyle(Post0Design.ink)
+        .tint(Post0Design.ink)
         .preferredColorScheme(.light)
     }
 
@@ -56,6 +57,8 @@ private struct ShareFrame<Content: View>: View {
             .padding(.horizontal, Post0Design.pagePadding)
             // Like a navigation bar, the title row stops growing before Cancel and the title would collide.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .post0PinnedBar(.top)
+            .zIndex(1)
             content
         }
     }
@@ -71,15 +74,14 @@ private struct ShareEditor: View {
                 VStack(alignment: .leading, spacing: 20) {
                     row
                     if model.alreadySaved != nil {
-                        Text("Already saved. You can update the note.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Already saved. You can update the note.").font(.footnote).foregroundStyle(Post0Design.muted)
                     }
                     TextField("Why did you save it? Optional", text: Binding(get: { model.note }, set: model.setNote),
                               axis: .vertical)
                         .lineLimit(3...6)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Post0Design.border))
+                        .post0Field()
                     if !model.channels.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Channels").font(.subheadline.weight(.semibold))
@@ -98,18 +100,14 @@ private struct ShareEditor: View {
         }
         .safeAreaInset(edge: .bottom) {
             Button { Task { await model.save() } } label: {
-                Group {
-                    if model.stage == .saving { ProgressView().accessibilityLabel("Saving") }
-                    else { Text(model.alreadySaved == nil ? "Save" : "Update") }
-                }
-                .font(.system(size: 16, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
+                if model.stage == .saving { ProgressView().accessibilityLabel("Saving") }
+                else { Text(model.alreadySaved == nil ? "Save" : "Update") }
             }
             .buttonStyle(Post0PrimaryButtonStyle())
             .disabled(model.stage == .saving)
             .padding(.horizontal, Post0Design.pagePadding)
             .padding(.vertical, 8)
-            .background(Post0Design.canvas)
+            .post0PinnedBar(.bottom)
         }
     }
 
@@ -150,7 +148,7 @@ private struct ShareStatus: View {
                 Image(systemName: symbol).font(.system(size: 44)).foregroundStyle(color).accessibilityHidden(true)
                     .padding(.bottom, 6)
                 Text(title).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                Text(message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(message).font(.subheadline).foregroundStyle(Post0Design.muted).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .padding(Post0Design.pagePadding)
@@ -170,30 +168,23 @@ private struct ShareStatus: View {
     private var footer: some View {
         VStack(spacing: 8) {
             if let problem {
-                Text(problem).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(problem).font(.footnote).foregroundStyle(Post0Design.failure).multilineTextAlignment(.center)
             }
             if opensPost0 {
                 Button(action: open) {
-                    Group {
-                        if attempt == nil { Text("Open Post0") } else { ProgressView().accessibilityLabel("Opening Post0") }
-                    }
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
+                    if attempt == nil { Text("Open Post0") } else { ProgressView().accessibilityLabel("Opening Post0") }
                 }
                 .buttonStyle(Post0PrimaryButtonStyle())
                 .disabled(attempt != nil)
                 Button(closeTitle, action: close).frame(minHeight: Post0Design.touchTarget)
             } else {
-                Button(action: close) {
-                    Text(closeTitle)
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight)
-                }
-                .buttonStyle(Post0PrimaryButtonStyle())
+                Button(closeTitle, action: close)
+                    .buttonStyle(Post0PrimaryButtonStyle())
             }
         }
         .padding(.horizontal, Post0Design.pagePadding)
-        .padding(.bottom, 8)
+        .padding(.vertical, 8)
+        .post0PinnedBar(.bottom)
     }
 
     private func open() {

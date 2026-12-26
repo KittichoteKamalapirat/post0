@@ -39,6 +39,7 @@ model Organization {
   github              GitHub[]
   Integration         Integration[]
   inspirations        Inspiration[]
+  listeners           Listener[]
   media               Media[]
   buyerOrganization   MessagesGroup[]
   notifications       Notifications[]
@@ -46,18 +47,32 @@ model Organization {
   post                Post[]               @relation("organization")
   submittedPost       Post[]               @relation("submittedForOrg")
   sets                Sets[]
+  seoChecks           SeoCheck[]
+  seoLookups          SeoLookup[]
   signatures          Signatures[]
   subscription        Subscription?
   tags                Tags[]
   thirdParty          ThirdParty[]
   usedCodes           UsedCodes[]
   users               UserOrganization[]
+  videoProjects       VideoProject[]
   webhooks            Webhooks[]
   oauthApp            OAuthApp[]
   oauthAuthorizations OAuthAuthorization[]
   post0Account        Post0Account?
   post0Batches        Post0Batch[]
+  leagueMember        LeagueMember?
+  // Invite link code, made the first time the workspace asks for it
+  referralCode        String?              @unique
+  // Workspace whose invite link this one signed up with
+  referredById        String?
+  // When this invited workspace first had a published post. Set once, so
+  // deleting that post later doesn't take back either side's bonus.
+  referralQualifiedAt DateTime?
+  referredBy          Organization?        @relation("referrals", fields: [referredById], references: [id])
+  referrals           Organization[]       @relation("referrals")
 
+  @@index([referredById])
   @@index([apiKey])
   @@index([streakSince])
   @@index([paymentId])
@@ -362,6 +377,32 @@ model ClippingClip {
   @@index([clippingId])
 }
 
+// A video made on the Create page. Making it again is a new row, so every
+// finished video keeps the script it was made from
+model VideoProject {
+  id             String       @id @default(uuid())
+  organizationId String
+  format         String
+  idea           String
+  // the lines on screen in order, the opening lines offered, the post caption
+  // and the media id of the picture on each slide
+  script         String
+  captionStyle   String
+  recordingId    String
+  status         String       @default("making")
+  error          String?
+  mediaId        String?
+  path           String?
+  thumbnail      String?
+  // the media ids of a format that makes slides, mediaId is the first one
+  slides         String[]     @default([])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt])
+}
+
 model Subscription {
   id               String           @id @default(cuid())
   organizationId   String           @unique
@@ -426,6 +467,7 @@ model Integration {
   orderItems            OrderItems[]
   plugs                 Plugs[]
   posts                 Post[]
+  agentNotes            AgentNote[]
 
   @@unique([organizationId, internalId])
   @@index([rootInternalId])
@@ -1012,4 +1054,175 @@ model Announcement {
   description String
   color       AnnouncementColor @default(INFO)
   createdAt   DateTime          @default(now())
+}
+
+model SeoCheck {
+  id             String       @id @default(uuid())
+  organizationId String
+  brand          String
+  domain         String
+  // JSON [{name, domain?}]
+  competitors    String
+  // running -> done | failed
+  status         String       @default("running")
+  credits        Int
+  error          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  answers        SeoAnswer[]
+
+  @@index([organizationId, createdAt])
+}
+
+model SeoAnswer {
+  id        String   @id @default(uuid())
+  checkId   String
+  question  String
+  // chatgpt | gemini | google_ai_overview
+  engine    String
+  // pending -> answered | no_answer | failed
+  status    String   @default("pending")
+  taskId    String?
+  // what the provider charged us, USD
+  cost      Float    @default(0)
+  // markdown
+  answer    String?
+  // JSON [{url, domain, title, position}]
+  citations String?
+  // JSON [{name, domain, own, mentioned, cited, firstMention}]
+  brands    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  check     SeoCheck @relation(fields: [checkId], references: [id])
+
+  @@index([checkId])
+}
+
+// A keyword search or a Google rank check, run inside one request
+model SeoLookup {
+  id             String       @id @default(uuid())
+  organizationId String
+  // keywords | ranks
+  kind           String
+  // JSON {keyword, market} or {domain, keywords, market}
+  input          String
+  // running -> done | failed
+  status         String       @default("running")
+  credits        Int
+  // what the provider charged us, USD
+  cost           Float        @default(0)
+  // JSON SeoKeyword[] or SeoRank[]
+  result         String?
+  // counted from result when it is saved, so that the list need not read it:
+  // what came back, and for ranks how many the site shows for
+  delivered      Int          @default(0)
+  ranked         Int          @default(0)
+  error          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, kind, createdAt])
+}
+
+model Listener {
+  id             String         @id @default(uuid())
+  organizationId String
+  name           String
+  // What the customer wants to hear about, in their own words
+  description    String
+  questions      String[]
+  active         Boolean        @default(true)
+  // The minute of the UTC day from which the daily check is due, so that
+  // listeners are not all checked at midnight
+  runMinute      Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  runs           ListenerRun[]
+  items          ListenerItem[]
+
+  @@index([organizationId])
+}
+
+// One run per listener per UTC day. finishedAt empty: open. error set: failed.
+model ListenerRun {
+  id          String         @id @default(uuid())
+  listenerId  String
+  day         String
+  searchedAt  DateTime?
+  finishedAt  DateTime?
+  // Written for the customer to read
+  error       String?
+  // Sources that did not answer
+  unavailable String[]       @default([])
+  createdAt   DateTime       @default(now())
+  listener    Listener       @relation(fields: [listenerId], references: [id], onDelete: Cascade)
+  items       ListenerItem[]
+
+  @@unique([listenerId, day])
+}
+
+// Everything a listener has read, kept or not, so nothing is scored twice.
+// score empty: waiting. idea set: a match. score without idea: rejected.
+model ListenerItem {
+  id          String      @id @default(uuid())
+  listenerId  String
+  runId       String
+  source      String
+  url         String
+  title       String
+  snippet     String
+  score       Int?
+  idea        String?
+  usedAt      DateTime?
+  dismissedAt DateTime?
+  createdAt   DateTime    @default(now())
+  listener    Listener    @relation(fields: [listenerId], references: [id], onDelete: Cascade)
+  run         ListenerRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([listenerId, url])
+  @@index([runId])
+}
+
+// What the AI wrote on one day of the run shown on the public /agent page
+model AgentNote {
+  id            String      @id @default(uuid())
+  integrationId String
+  day           Int
+  text          String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, day])
+}
+
+// A workspace that joined the League. Its streak and its points are counted
+// from its published posts every time, so nothing here can go stale.
+model LeagueMember {
+  id             String       @id @default(uuid())
+  organizationId String       @unique
+  // The name the other members see, chosen on joining
+  name           String
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  weeks          LeagueWeek[]
+}
+
+// Where a member plays in one week: its tier, and its group of up to 30 in
+// that tier. week is the Monday the week starts on (UTC, YYYY-MM-DD).
+model LeagueWeek {
+  id        String       @id @default(uuid())
+  memberId  String
+  week      String
+  tier      Int
+  group     Int
+  createdAt DateTime     @default(now())
+  member    LeagueMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, week])
+  @@index([week, tier, group])
 }

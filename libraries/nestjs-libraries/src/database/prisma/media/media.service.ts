@@ -117,6 +117,11 @@ export class MediaService {
     return this._mediaRepository.getMediaByPath(org, path);
   }
 
+  // null when the file was deleted or belongs to another workspace
+  getOwnMedia(org: string, id: string) {
+    return this._mediaRepository.getMediaStatus(org, id);
+  }
+
   getMediaById(id: string) {
     return this._mediaRepository.getMediaById(id);
   }
@@ -189,13 +194,15 @@ export class MediaService {
     org: string,
     fileName: string,
     filePath: string,
-    originalName?: string
+    originalName?: string,
+    type?: string
   ) {
     return this._mediaRepository.saveFile(
       org,
       fileName,
       filePath,
-      originalName
+      originalName,
+      type
     );
   }
 

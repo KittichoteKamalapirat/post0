@@ -30,7 +30,22 @@ describe('GoogleProvider', () => {
     ).toBe('consent');
   });
 
+  it('refuses a token that was issued to another app', async () => {
+    jest
+      .spyOn(google.auth.OAuth2.prototype, 'getTokenInfo')
+      .mockResolvedValue({ aud: 'another-client' } as any);
+    const userinfo = jest.spyOn(google, 'oauth2');
+
+    await expect(new GoogleProvider().getUser('access-token')).rejects.toThrow(
+      'Google sign-in failed'
+    );
+    expect(userinfo).not.toHaveBeenCalled();
+  });
+
   it('preserves verified-email and hosted-domain evidence from Google', async () => {
+    jest
+      .spyOn(google.auth.OAuth2.prototype, 'getTokenInfo')
+      .mockResolvedValue({ aud: 'google-client' } as any);
     jest.spyOn(google, 'oauth2').mockReturnValue({
       userinfo: {
         get: jest.fn().mockResolvedValue({

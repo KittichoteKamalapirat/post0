@@ -45,10 +45,9 @@ struct PostsMonth {
         TodayCalendar.display(from: device)
     }
 
-    func title(today: Date = .now) -> String {
+    func title() -> String {
         let date = interval.start
         let name = calendar.standaloneMonthSymbols[calendar.component(.month, from: date) - 1]
-        if calendar.isDate(date, equalTo: today, toGranularity: .year) { return name }
         return "\(name) \(calendar.component(.year, from: date))"
     }
 
@@ -82,10 +81,47 @@ struct PostsMonth {
         return Dictionary(grouping: posts) { calendar.startOfDay(for: $0.publishTime) }
     }
 
+    /// A day's calendar items: posts saved together for several channels at the same time are one item.
+    static func items(in posts: [PublicationRow], grouped: Bool) -> [[PublicationRow]] {
+        guard grouped else { return posts.map { [$0] } }
+        var items: [[PublicationRow]] = []
+        var index: [String: Int] = [:]
+        for post in posts {
+            guard let batch = post.batch else { items.append([post]); continue }
+            let key = "\(batch)|\(post.publishTime.timeIntervalSince1970)"
+            if let at = index[key] { items[at].append(post) } else { index[key] = items.count; items.append([post]) }
+        }
+        return items
+    }
+
     static func platforms(in posts: [PublicationRow]) -> [PublicationPlatform] {
         posts.reduce(into: []) { platforms, post in
             let platform = post.channel.platform
             if !platforms.contains(platform) { platforms.append(platform) }
         }
+    }
+}
+
+/// The seven days of the week that holds a date, starting on the calendar's first weekday.
+struct PostsWeek {
+    let calendar: Calendar
+    let days: [Date]
+
+    init(containing date: Date, calendar: Calendar) {
+        self.calendar = calendar
+        let start = calendar.dateInterval(of: .weekOfYear, for: date)!.start
+        days = (0..<7).map { calendar.date(byAdding: .day, value: $0, to: start)! }
+    }
+
+    var start: Date { days[0] }
+
+    /// "Dec 21 – 27", or "Dec 28 – Jan 3" across months.
+    func title() -> String {
+        let formatter = DateIntervalFormatter()
+        formatter.calendar = calendar
+        formatter.locale = calendar.locale
+        formatter.timeZone = calendar.timeZone
+        formatter.dateTemplate = "MMMd"
+        return formatter.string(from: days[0], to: days[6])
     }
 }

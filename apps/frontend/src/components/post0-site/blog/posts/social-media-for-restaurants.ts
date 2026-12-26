@@ -8,54 +8,74 @@ export const socialMediaForRestaurants: Post0BlogPost = {
   keyword: 'social media for restaurants',
   publishAt: '2027-02-17T14:00:00Z',
   answer:
-    'An owner-run restaurant can make useful videos by showing a dish clearly, answering ordering questions, and keeping visit details accurate. Record in a safe, planned window instead of relying on filming during service, and avoid exposing guests or staff without appropriate permission.',
-  shareLine: 'Make the next visit easier to plan.',
+    "Film in one quiet hour a week and make 3 videos that answer what a guest needs to decide: what the signature dish looks like, what's new this week, and how to book or order. Keep hours and offers current, and never film guests without asking. In MGH's 2022 survey of 1,139 US TikTok users, 38% had visited or ordered from a restaurant after seeing it on TikTok.",
+  shareLine: 'One quiet hour, three videos a guest can act on.',
   body: `
-## Choose what a guest needs to know
+## Show what a guest needs to decide
 
-A beautiful dish can attract attention, but a potential guest may also need to understand portion style, ordering options, location, or how to book. Build the content around those practical decisions.
+People choose a restaurant on a few questions: what's the food like, is it for my occasion, can I get a table, and how much is it. Each video should answer one.
 
-Do not make dietary or allergen claims casually. Keep such information in an appropriate maintained source and use the business's established process for answering individual questions.
+In MGH's 2022 survey, 72% of TikTok users who visited a restaurant after seeing it said appetizing-looking food was the reason. So the plate comes first.
 
-## Four useful video formats
+## Four formats that work
 
-| Format | What to show | Practical purpose |
+| Format | What to film | Guest question | Length |
+|---|---|---|---|
+| The dish | One plate, plated in real time, then a slow close-up | What is it like? | 10 to 20 s |
+| What's new | This week's special, with the price on screen | Is there a reason to come now? | 15 s |
+| The room | A 10-second pan at the time you want to fill (a quiet Tuesday lunch) | Is it right for my occasion? | 10 s |
+| How to book | The booking page or the counter, step by step | How do I get a table? | 15 to 20 s |
+
+## Plan one quiet hour
+
+| When | What | Time |
 |---|---|---|
-| Dish introduction | A clear finished plate and what is included | Helps someone understand the menu item |
-| Ordering answer | Explain a genuine ordering option | Reduces confusion before purchase |
-| Preparation glimpse | A safe, permitted step before service | Shows craft without disrupting work |
-| Visit guide | Entrance, location context, and booking route | Makes the visit easier to plan |
+| Before service (e.g. 3 to 4 PM) | Plate and film 2 dishes, pan the room once | 40 min |
+| Same day | Trim, add the dish name and price as text, schedule 3 posts | 20 min |
 
-These are examples. Choose formats that fit your actual operation and rules rather than staging an unsafe or unrealistic process for the camera.
-
-## Plan a quiet recording window
-
-Create a short shot list before entering the workspace. Keep the phone and support equipment out of food preparation paths and follow applicable hygiene practices. Do not ask staff to divide attention between filming and a safety-critical task.
-
-A simple setup can produce a dish introduction and an ordering explanation together. Record the explanation separately if kitchen noise makes the audio unclear.
+Window light from the side makes food look best. A phone on a small tripod at plate height beats a handheld shot from above.
 
 ## Protect people and private details
 
-Check permission before featuring staff or guests, and respect anyone who does not want to appear. Background conversations, order screens, receipts, and reservation lists can expose personal information.
+- Ask before filming any guest, and don't post a recognizable face without a clear yes.
+- Keep staff who'd rather not be on camera out of frame.
+- Check the background for booking screens, receipts or a whiteboard with staff names.
 
-Use a controlled setup rather than assuming a busy dining-room shot is harmless because people are in a public-facing space.
+## Keep offers and hours right
 
-## Keep offers and hours accurate
+A video showing last month's special keeps getting found for months. Put "this week" plus the date on screen for specials, and point to your site for prices that change.
 
-Use specific dates for limited events and point to a maintained menu or booking page. Review scheduled content if ingredients, opening hours, or availability change. An old video should not promise an item that is no longer offered without context.
+Update your Google Business Profile at the same time as your hours. Google says businesses that add photos to their profile get 42% more requests for directions on Maps and 35% more website clicks than those without.
 
-A clear next step might be "check the current menu" or "use the booking page," not a list of every possible action. Use the [small-business content plan](/blog/social-media-for-owner-operated-business) to balance appealing footage with useful visit information.
+More ideas for owner-run shops: [social media for an owner-operated business](/blog/social-media-for-owner-operated-business).
 `,
   faq: [
     {
-      question: 'Should I film during a busy service?',
+      question: 'Which platform should a restaurant start with?',
       answer:
-        'Only if it can be done safely, appropriately, and without disrupting staff or guests. A planned quiet session is often more practical.',
+        'TikTok or Instagram Reels for reach, plus an up-to-date Google Business Profile for people already searching nearby. One short video can go to TikTok, Reels and Shorts at once.',
     },
     {
-      question: 'Can I answer allergen questions in a general video?',
+      question: 'How often should a restaurant post?',
       answer:
-        'Be careful with claims that affect safety. Use your established allergen-information process and direct individual questions to an appropriate, current source.',
+        'Three short videos a week is a realistic start from one filming hour. A steady three beats a burst of daily posts that stops after a fortnight.',
+    },
+    {
+      question: 'Do I need to show prices?',
+      answer:
+        "For specials, yes, with the date. For the regular menu, link to the menu on your site so old videos don't show old prices.",
+    },
+  ],
+  sources: [
+    {
+      label:
+        'MGH via PR Newswire: TikTok users visiting restaurants they saw on the app (2022)',
+      url: 'https://prnewswire.com/news-releases/new-survey-reveals-more-than-half-of-millennial-tiktok-users-have-visited-or-ordered-food-from-a-restaurant-after-seeing-the-eatery-on-tiktok-301658395.html',
+    },
+    {
+      label:
+        'Google Business Profile Help: about Business Profile (photo stats)',
+      url: 'https://support.google.com/business/answer/3038169',
     },
   ],
 };

@@ -117,7 +117,7 @@ export class Post0BatchService {
     try {
       batch = await this.repository.create(
         organizationId, userId, idempotencyKey, requestHash, body, hasPro,
-        this.access.freeVideosPerMonth(), source.data
+        await this.access.freeVideosFor(organizationId), source.data
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -133,7 +133,7 @@ export class Post0BatchService {
       const integration = body.posts.find((item) => item.integration.id === post.integrationId)!;
       await this.posts.startWorkflow(
         (integration.settings as any).__type, post.id, organizationId, post.state,
-        'post0WorkflowV112'
+        'post0WorkflowV113'
       );
     }
     return this.result(batch);
@@ -161,7 +161,8 @@ export class Post0BatchService {
     // Legacy posts from before batch IDs were introduced have no reservation.
     if (!batchId) return nativeBatch ? 'inactive' : 'allowed';
     if (post.post0Batch?.state !== 'FAILED' && await this.repository.hasFreeSlot(
-      post.organizationId, post.publishDate, batchId, this.access.freeVideosPerMonth()
+      post.organizationId, post.publishDate, batchId,
+      await this.access.freeVideosFor(post.organizationId)
     )) return 'allowed';
     try {
       return await this.access.hasActivePro(post.organizationId) ? 'allowed' : 'inactive';

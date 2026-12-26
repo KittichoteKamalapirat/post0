@@ -11,6 +11,8 @@ interface MenuItemInterface {
   path: string;
   role?: string[];
   hide?: boolean;
+  // the phone tab bar is full: there the item sits in the account sheet
+  inAccountSheet?: boolean;
   requireBilling?: boolean;
   onClick?: () => void;
 }
@@ -25,6 +27,9 @@ export const useCalendarLabel = () => {
 
 export const useMenuItem = () => {
   const t = useT();
+  const user = useUser();
+  const { createEnabled, toolsEnabled, leagueEnabled, seoEnabled } =
+    useVariables();
   const calendarLabel = useCalendarLabel();
 
   const firstMenu = [
@@ -50,6 +55,75 @@ export const useMenuItem = () => {
       path: '/launches',
     },
     {
+      name: t('create', 'Create'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M8.25 7.25L12.75 10L8.25 12.75V7.25ZM6.25 17.5H13.75C15.8211 17.5 17.5 15.8211 17.5 13.75V6.25C17.5 4.17893 15.8211 2.5 13.75 2.5H6.25C4.17893 2.5 2.5 4.17893 2.5 6.25V13.75C2.5 15.8211 4.17893 17.5 6.25 17.5Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/create',
+      hide: !createEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
+    },
+    {
+      name: t('tools', 'Tools'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M3.5 3.5H8.5V8.5H3.5V3.5ZM11.5 3.5H16.5V8.5H11.5V3.5ZM3.5 11.5H8.5V16.5H3.5V11.5ZM14 11.5V16.5M11.5 14H16.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/creator-tools',
+      hide: !toolsEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
+    },
+    {
+      name: t('league', 'League'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M6.5 3.5H13.5V8C13.5 9.933 11.933 11.5 10 11.5C8.067 11.5 6.5 9.933 6.5 8V3.5ZM6.5 5H4V6C4 7.38 5.12 8.5 6.5 8.5M13.5 5H16V6C16 7.38 14.88 8.5 13.5 8.5M10 11.5V14.5M7 16.5H13"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/league',
+      hide: !leagueEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
+    },
+    {
       name: t('analytics', 'Analytics'),
       icon: (
         <svg
@@ -69,6 +143,35 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/analytics',
+    },
+    {
+      name: t('seo_menu', 'SEO'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M9 15.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM13.75 13.75 17.5 17.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M9 5.75c.3 1.9 1.35 2.95 3.25 3.25-1.9.3-2.95 1.35-3.25 3.25C8.7 10.35 7.65 9.3 5.75 9 7.65 8.7 8.7 7.65 9 5.75Z"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/seo',
+      hide: !seoEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
     },
     {
       name: t('media', 'Media'),

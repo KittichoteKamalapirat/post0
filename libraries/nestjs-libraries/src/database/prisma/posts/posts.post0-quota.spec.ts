@@ -41,7 +41,7 @@ describe('PostsService Post0 free quota', () => {
           ).size
       ),
     };
-    const access = new Post0AccessService(batches as any, {} as any);
+    const access = new Post0AccessService(batches as any, {} as any, { stats: async () => ({ joined: 0, posted: 0, invitedAndPosted: false }) } as any);
     const pro = jest
       .spyOn(access, 'hasActivePro')
       .mockImplementation(hasActivePro);
@@ -173,12 +173,12 @@ describe('PostsService Post0 free quota', () => {
     await move(lastId(), '2026-12-28T10:00:00Z');
     expect(service.startWorkflow).toHaveBeenCalledTimes(2);
     expect(service.startWorkflow).toHaveBeenNthCalledWith(
-      1, 'tiktok', lastId(), 'org-1', 'QUEUE', 'post0WorkflowV112'
+      1, 'tiktok', lastId(), 'org-1', 'QUEUE', 'post0WorkflowV113'
     );
     expect(service.startWorkflow).toHaveBeenNthCalledWith(
-      2, 'tiktok', lastId(), 'org-1', 'QUEUE', 'post0WorkflowV112'
+      2, 'tiktok', lastId(), 'org-1', 'QUEUE', 'post0WorkflowV113'
     );
-    expect(service.workflowFor('MCP')).toBe('post0WorkflowV112');
+    expect(service.workflowFor('MCP')).toBe('post0WorkflowV113');
     expect(service.workflowFor('AUTOPOST')).toBe('postWorkflowV112');
     expect(setup({ enabled: false }).service.workflowFor('WEB')).toBe('postWorkflowV112');
   });

@@ -8,56 +8,67 @@ export const socialMediaForFreelancers: Post0BlogPost = {
   keyword: 'social media for freelancers',
   publishAt: '2027-01-18T14:00:00Z',
   answer:
-    "A freelancer's social videos should help a potential client understand the service, judge the work, and know what a suitable inquiry looks like. Focus on process, decisions, and clear project examples rather than turning your feed into a stream of generic productivity advice.",
-  shareLine: 'Make your service easier to choose.',
+    "Use short videos to show how you work: your process, one decision you made on a project and what a client should prepare. Skip generic productivity tips. Post 3 a week from one recording session. Wyzowl's 2027 survey found 59% of people would most like to learn about a product or service by watching a short video, so a 60-second walkthrough of a real (or clearly fictional) brief does more than a polished portfolio grid.",
+  shareLine: 'Show the work behind the service.',
   body: `
-## Start with the buying questions
+## Answer the questions a client asks before hiring
 
-A potential client often needs to know what you do, who you help, how a project works, and what they need before starting. Those questions provide a useful content plan even if you do not have a large portfolio.
+Before someone books you, they want to know four things: what happens during a project, how you make decisions, whether you've done something like their job, and what they need to send you. Each one is a video.
 
-Choose one service and client type for a video. "I help everyone with creative work" is difficult to demonstrate. "I photograph handmade products for independent shop owners" gives you a task and a buyer to address.
-
-## Use four practical formats
-
-| Format | Example | Buyer question answered |
+| Format | Example (a freelance video editor) | Client question it answers |
 |---|---|---|
-| Process | Show how you prepare a shot list | What happens during the project? |
-| Decision | Explain a composition choice | How do you think about the work? |
-| Project walkthrough | Show the brief, work, and deliverable | Can you handle a similar task? |
-| Preparation guide | Explain what a client should provide | Am I ready to hire you? |
-
-Use original samples when client work is unavailable or confidential. Label samples clearly so they are not mistaken for commissioned campaigns.
+| Process | How I turn 2 hours of footage into a 90-second cut | What happens during the project? |
+| Decision | Why I cut this interview on the breath, not the word | How do you think about the work? |
+| Walkthrough | The brief, the draft, the final, and what changed | Can you handle a job like mine? |
+| Preparation | The 5 files I need before I start | Am I ready to hire you? |
 
 ## Keep the proof honest
 
-A polished result does not establish that you increased a client's sales or revenue. If you discuss outcomes, distinguish what you directly delivered from what you can actually measure.
+Client work often can't be shown. Three honest options:
 
-Get appropriate permission before showing client materials, names, screens, or feedback. A public website can still include work you are not permitted to reuse in your own marketing under the project agreement.
+1. **Ask.** Many clients say yes to a credited clip after launch. Get it in writing.
+2. **Make a sample.** Edit your own footage to a made-up brief, and label it "sample project" on screen.
+3. **Show the method, not the deliverable.** Explain a decision on blurred or replaced footage.
 
-## Plan a small weekly routine
+Never imply a sample was paid client work. A viewer who finds out stops trusting the whole feed.
 
-Record one process explanation and one buying-question answer. Add a portfolio example when you have suitable work to show. Capture clean test footage rather than interrupting sensitive client work for content.
+## A weekly plan that fits around client deadlines
 
-Use [batch filming](/blog/batch-film-short-videos) for explanations that share a setup. Keep time for editing and inquiry follow-up; a full calendar is not useful if it leaves no capacity to serve clients.
+| Day | Video | Prep |
+|---|---|---|
+| Monday | Process | Screen-record part of a real edit (with permission) or a sample |
+| Wednesday | Decision | One before-and-after, 30 to 60 seconds |
+| Friday | Preparation or walkthrough | Talk to camera with an on-screen checklist |
 
-## Give inquiries a clear destination
+Record all three in one 60 to 90 minute block with the [batch filming guide](/blog/batch-film-short-videos). In a heavy client week, post one and move on.
 
-A profile or service page should explain the service, typical fit, required information, and contact route. In the video, invite the next step that matches the subject: review a project guide, compare examples, or send a suitable brief.
+## Give inquiries a clear place to go
 
-Measure relevant conversations and qualified inquiries alongside views. If you attract mostly other freelancers, decide whether you want a peer audience or need to explain the buyer's problem more directly.
+End each video with one step that fits it. A process video can point to "how a project with me works" on your site. A preparation video can point to a short inquiry form that asks for the budget range, deadline and files. That filters out the poor-fit leads before the first call.
 
-Post0 can help distribute finished video to every account you connect, including several on the same platform; check its [FAQ](/faq) for current scope. Client approval chains are a separate workflow.
+One upload can go to TikTok, Reels and Shorts at once. See the [FAQ](/faq) for how Post0 handles several accounts.
 `,
   faq: [
     {
-      question: 'Should freelancers teach everything they know for free?',
+      question: "Won't teaching my process let clients do it themselves?",
       answer:
-        'Teach enough to demonstrate judgment and help the right client make a decision. A useful explanation does not need to become a complete training program.',
+        'A few might. Most hire freelancers for judgment and time, not secret steps. Showing how you decide is what makes them trust you with their project.',
     },
     {
-      question: 'What if I cannot show client work?',
+      question: 'What if my client work is under NDA?',
       answer:
-        'Create clearly labeled original samples, explain general process decisions, or demonstrate with fictional briefs and your own materials.',
+        "Make labelled sample projects from your own material, or explain a decision on replaced footage. Don't show NDA work, even blurred, without written permission.",
+    },
+    {
+      question: 'How often should a freelancer post?',
+      answer:
+        'Three short videos a week from one recording session is a sustainable start. Cut to one in heavy client weeks rather than stopping completely.',
+    },
+  ],
+  sources: [
+    {
+      label: 'Wyzowl: video marketing statistics 2027',
+      url: 'https://wyzowl.com/video-marketing-statistics/',
     },
   ],
 };

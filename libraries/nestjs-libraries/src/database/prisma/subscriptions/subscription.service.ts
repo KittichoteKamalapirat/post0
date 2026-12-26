@@ -352,6 +352,14 @@ export class SubscriptionService {
     );
   }
 
+  usedCredits(organizationId: string, from: dayjs.Dayjs, type: string) {
+    return this._subscriptionRepository.getCreditsFrom(
+      organizationId,
+      from,
+      type
+    );
+  }
+
   refundCredits(organizationId: string, id: string) {
     return this._subscriptionRepository.refundCredits(organizationId, id);
   }

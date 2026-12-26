@@ -8,63 +8,69 @@ export const captionEducationalVideos: Post0BlogPost = {
   keyword: 'captions for educational videos',
   publishAt: '2027-03-31T14:00:00Z',
   answer:
-    'Use captions to represent the spoken lesson accurately, then add only the extra labels needed to understand the example. Review automatic transcription manually, especially for technical terms, numbers, and words that change the meaning of the instruction.',
-  shareLine: 'Make the words support the lesson.',
+    'Caption every educational video, and check by hand the words that carry the lesson: numbers, units, names, technical terms and negatives like "don\'t". Keep captions separate from teaching labels (the step names or formulas on screen), and keep both inside the safe zone. In a 2019 Verizon Media and Publicis survey of 5,616 US adults, 80% said they were more likely to finish a video when captions were available.',
+  shareLine: 'Check the words that carry the lesson, by hand.',
   body: `
-## Separate captions from teaching labels
+## Keep captions and teaching labels apart
 
-Captions follow the speech and include speaker identification and meaningful non-speech sounds when those are needed to understand the lesson. A teaching label identifies a diagram, step, or important distinction. If both fill the same space, the viewer may struggle to decide what to read.
+Educational videos often have two kinds of on-screen text. Treat them differently:
 
-Keep captions close enough to the action to follow comfortably, but clear of essential details and interface controls. Use the [safe-zone guide](/blog/safe-zones-tiktok-reels-shorts) as a starting reference, then check the actual preview on each destination.
+| Type | What it is | Where | Stays on screen |
+|---|---|---|---|
+| Captions | What you say, word for word | Lower middle, inside the safe zone | 1 to 2 seconds per line |
+| Teaching labels | Step names, formulas, key terms | Top third, or beside the thing they label | As long as the step lasts |
 
-## Review the words that carry the meaning
+If captions and labels share a spot, viewers lose both. Keep them in different places, and out of the app's buttons. See the [safe zones guide](/blog/safe-zones-tiktok-reels-shorts).
 
-Automatic transcription can produce a fluent sentence that is wrong. A missing "not," a misplaced decimal point, or a confused subject term can reverse the lesson. Names, formulas, units, and specialized vocabulary deserve a deliberate review.
+## Check the words that carry meaning
 
-| Check | Example of a consequential error |
-|---|---|
-| Negation | "Do not tighten" becomes "do tighten" |
-| Numbers | 0.5 becomes 5 |
-| Units | Millimeters become centimeters |
-| Subject terms | A technical word becomes a common similar-sounding word |
-| Speaker attribution | A learner question appears to be the teacher's instruction |
+Auto-captions get most words right and miss the ones that matter most in a lesson. Check these by hand on every video:
 
-Read the export while listening to the speech. Then watch silently to make sure the explanation remains understandable and the text stays on screen long enough to read.
+| Word type | Common auto-caption error | Example |
+|---|---|---|
+| Numbers | "15" heard as "50" | "Simmer for 15 minutes" |
+| Units | "mg" and "g" mixed up | "500 mg" |
+| Negatives | "can" and "can't" | "You can't skip this step" |
+| Technical terms | Spelled like everyday words | "Mitosis" as "my toes is" |
+| Names | Misspelled | A tool, author or place |
 
-## Edit the speech before decorating the text
+## Edit the speech before styling the text
 
-If a sentence is too dense to caption comfortably, simplify the script or slow the delivery. Rapid word-by-word animation does not make a complicated explanation easier to understand by itself.
+Long sentences make long captions. If a caption needs 3 lines, re-record or trim the sentence. Aim for 1 or 2 short lines, about 5 to 8 words each.
 
-Use emphasis sparingly. Highlighting every noun makes nothing stand out. One important term or contrast may be enough, especially when the viewer also needs to inspect a demonstration.
+## Check how it looks
 
-## Check the visual conditions
-
-Use readable text and strong contrast against changing footage. A caption that is visible over a dark shirt may disappear when a white sheet of paper enters the frame. Preview the entire clip, not just the first frame.
-
-Do not use color alone to distinguish correct and incorrect answers. Label them in words or use another clear visual distinction. Keep essential text away from the edges so a crop does not remove part of the answer.
+- Contrast: white text with a dark outline or a semi-dark box, readable on any background.
+- Size: at least about 60 px tall in a 1080-wide frame, so it's readable at arm's length.
+- Timing: a line appears with the words, not before.
+- Mute test: watch the whole video muted. Can you still follow the lesson?
 
 ## Keep a corrected transcript
 
-Save the final wording with the lesson. It helps you revise a future version and identify whether an error came from the script or the caption tool. For more complex material, offer an accessible written explanation alongside the video where appropriate.
-
-The [W3C caption guidance](https://www.w3.org/WAI/media/av/captions/) explains the role of captions in accessible media. A short-video style choice should not make the information harder to follow.
+Save the corrected captions as an SRT file with the video. YouTube accepts uploaded caption files. You can also paste the transcript into a blog post or a lesson page, and you'll have it ready if you re-edit the video later.
 `,
   faq: [
     {
-      question: 'Are automatic captions enough?',
+      question: 'Are auto-captions good enough for educational videos?',
       answer:
-        'They are a useful draft, but review them manually. Errors in numbers, technical vocabulary, and negation can materially change an educational explanation.',
+        'As a first draft. Check numbers, units, negatives, technical terms and names by hand, because those are the words auto-captions miss most.',
     },
     {
-      question: 'Should I put every key point on screen at once?',
+      question: 'How long should a caption line be?',
       answer:
-        'Usually a sequence is easier to follow. Show the relevant label when you explain it and avoid competing blocks of text.',
+        'About 5 to 8 words, one or two lines at a time, so a viewer can read it while watching.',
+    },
+    {
+      question: 'Should I caption if I already have on-screen labels?',
+      answer:
+        'Yes. Labels show the key points; captions carry everything you say. Many people watch muted.',
     },
   ],
   sources: [
     {
-      label: 'W3C captions guidance',
-      url: 'https://www.w3.org/WAI/media/av/captions/',
+      label:
+        '3Play Media: Verizon Media and Publicis find viewers want captions (2019)',
+      url: 'https://www.3playmedia.com/blog/verizon-media-and-publicis-media-find-viewers-want-captions/',
     },
   ],
 };

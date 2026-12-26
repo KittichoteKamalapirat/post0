@@ -368,8 +368,9 @@ export default function SchedulerCostGuide() {
         ]}
       />
       <P>
-        Want more detail on one tool? Read the{' '}
-        <A href="/compare">side-by-side comparisons</A>.
+        Still not sure? Answer a few questions in the{' '}
+        <A href="/tools/social-media-scheduler-quiz">scheduler quiz</A>, or read
+        the <A href="/compare">side-by-side comparisons</A>.
       </P>
     </Post0Article>
   );

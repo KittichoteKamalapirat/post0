@@ -8,56 +8,61 @@ export const productSizeComparisonVideo: Post0BlogPost = {
   keyword: 'product size comparison video',
   publishAt: '2027-03-15T14:00:00Z',
   answer:
-    'Show product size with actual dimensions, a relevant use case, and a reliable reference rather than perspective alone. Keep the camera position understandable and make clear which variant the viewer is seeing.',
-  shareLine: 'Let the buyer judge the scale.',
+    "Show size in one 15 to 25 second video with four views: the product in a hand, next to an everyday object everyone knows (a phone, a can, an A4 sheet), in the place it'll be used, and with a ruler or tape measure. Use the same camera distance and no wide-angle lens for the comparison shots, and put the exact measurements on screen.",
+  shareLine: 'A hand, a known object, the real place, a ruler.',
   body: `
 ## Start with the size question
 
-"Is it big enough?" depends on the task. A pouch may need to fit a specific set of tools; a notebook may need to fit a bag; a storage container may need to fit a shelf.
+Buyers ask different size questions: "Will it fit in my bag?", "Is it big enough for 4 people?", "Will it look tiny on my wall?". Pick the one your buyers ask most, and build the video around it.
 
-Choose one real use case and show the items involved. A vague hand-held shot may create an impression of scale without answering whether the product fits.
+## Plan four views
 
-## Plan four useful views
+| View | What to film | Answers | Seconds |
+|---|---|---|---|
+| 1. In a hand | The product held naturally | "How big is it really?" | 3 to 5 |
+| 2. Next to a known object | Beside a phone, a soda can or an A4 sheet | "Bigger or smaller than...?" | 4 to 6 |
+| 3. In use | In the bag, on the shelf, on the wall | "Will it fit my space?" | 5 to 8 |
+| 4. Measured | A tape measure along the longest side | "Exactly how big?" | 3 to 5 |
 
-| View | Purpose |
-|---|---|
-| Full product | Establishes shape and overall appearance |
-| Measurement | Shows the relevant dimensions clearly |
-| Reference | Relates the size to something recognizable |
-| Use case | Shows what fits or how it occupies the intended space |
-
-Use an accurate reference object and identify it when necessary. Hands, screens, and unlabelled furniture vary in size and may be poor substitutes for dimensions.
+Total: 15 to 25 seconds.
 
 ## Keep the comparison fair
 
-Use consistent camera angles when comparing variants. Moving one item closer to the lens can make it look disproportionately large. Put items on the same plane when that helps the comparison and explain any important difference in capacity or usable space.
-
-Do not imply that exterior dimensions equal interior capacity. Closures, padding, curved shapes, and dividers can change what actually fits.
+- **Same distance:** put the product and the comparison object side by side, the same distance from the camera.
+- **No wide angle:** use the phone's 1x or 2x lens, not 0.5x. Wide lenses make close objects look bigger.
+- **Real objects:** a standard 330 ml can or a printed A4 sheet, not a mini version.
+- **Straight on:** shoot level with the product, not from above, which shrinks height.
 
 ## Write a simple script
 
-An example: "This is the medium pouch. Here are its outside dimensions. Inside, it fits these three items with the closure shut. If you carry the larger tool, check the larger version instead."
+| Seconds | On screen text |
+|---|---|
+| 0 to 4 | "How big is the 1 L bottle?" |
+| 4 to 9 | "Next to a phone" |
+| 9 to 17 | "In a standard backpack side pocket" |
+| 17 to 22 | "26 cm tall, 7.5 cm wide" |
 
-Use your actual measurements and products. Avoid saying "fits everything" when you have demonstrated only a small set of objects.
+The sizes here are an example. Use your product's measured numbers, and match them to the listing.
 
-## Connect to maintained details
+## Link to details you keep up to date
 
-Point to the current listing for dimensions, variants, and compatibility information. If a design changes, review the video and identify which version it shows.
-
-Pair this with a [product demonstration](/blog/product-demonstration-video-shot-list) so the buyer sees both scale and operation. Size clarity is part of helping someone choose, not just a way to make the product look impressive.
-
-After publication, note the remaining fit questions. If people repeatedly ask about the same item or space, create a specific follow-up or improve the product page. Do not guess at compatibility from a comment when a measurement is needed.
+If a size changes, the video and the listing can disagree. Put the measurements in the listing as the main source, and say "full sizes on the product page" in the caption. For the other shots in a product video, see the [product demonstration shot list](/blog/product-demonstration-video-shot-list).
 `,
   faq: [
     {
-      question: 'Is holding a product in my hand enough to show size?',
+      question: 'What should I compare my product to?',
       answer:
-        'It can help, but hand size and perspective vary. Include actual dimensions and a relevant use case when fit affects the purchase.',
+        'Something nearly everyone owns in the same size: a phone, a soda can, an A4 or letter sheet, a credit card for small items.',
     },
     {
-      question: 'Should I compare every product variant in one video?',
+      question: 'Why does my product look bigger on camera?',
       answer:
-        'Only when viewers can still see the differences clearly. Separate comparisons may be more useful for several sizes or complex specifications.',
+        'A wide-angle lens close up exaggerates size. Use the 1x or 2x lens and step back.',
+    },
+    {
+      question: 'Should I add measurements as text?',
+      answer:
+        'Yes. Many people watch muted, and exact numbers answer the question better than any comparison.',
     },
   ],
 };

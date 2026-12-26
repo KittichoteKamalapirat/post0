@@ -10,6 +10,11 @@ import dayjs from 'dayjs';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { Organization, ShortLinkPreference, User } from '@prisma/client';
 import { AutopostService } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.service';
+import {
+  emailButton,
+  emailParagraph,
+  escapeHtml,
+} from '@post0/nestjs-libraries/emails/email.templates';
 
 @Injectable()
 export class OrganizationService {
@@ -142,7 +147,13 @@ export class OrganizationService {
       await this._notificationsService.sendEmail(
         body.email,
         `${user.name || user.email} invited you to join "${org.name}"`,
-        `${inviter} has invited you to join the "${org.name}" team.<br /><a href="${url}">Accept the invitation</a> to get started.<br />The link will expire in 2 days.`
+        emailParagraph(
+          `${escapeHtml(inviter)} invited you to join the <strong>${escapeHtml(
+            org.name
+          )}</strong> workspace on Post0, where you can schedule posts together.`
+        ) +
+          emailButton('Accept invitation', url) +
+          emailParagraph('The invitation expires in 2 days.')
       );
     }
     return { url };

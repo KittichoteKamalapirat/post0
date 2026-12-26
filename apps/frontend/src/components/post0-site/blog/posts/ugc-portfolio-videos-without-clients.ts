@@ -8,59 +8,70 @@ export const ugcPortfolioVideosWithoutClients: Post0BlogPost = {
   keyword: 'ugc portfolio examples',
   publishAt: '2027-03-03T14:00:00Z',
   answer:
-    'Make a small set of clearly labeled sample videos using products you already own and can discuss honestly. Show different skills such as demonstrating a product, explaining a use case, and telling a concise story, without implying a brand hired you.',
-  shareLine: 'Show the work without inventing a client.',
+    'Make 3 sample videos for products you already own, each showing a different skill: a hook-led product demo, an unboxing with honest first impressions, and a problem-and-fix testimonial. Write a short brief for each, as if a brand sent it. Label them "sample, not sponsored", and deliver each as a clean vertical file without music, the way brands usually ask.',
+  shareLine: 'Three samples, three skills, labelled as samples.',
   body: `
 ## Build samples around skills
 
-A starter portfolio should help a potential client judge your work. It does not need to imply a campaign history. Choose a product you understand, keep your claims narrow, and mark the piece "self-initiated sample, not commissioned by the brand."
+A brand looking at a UGC portfolio asks: can this person hook, demo and sound believable? Make one sample per skill, not three of the same kind.
 
-Do not call a practice video a testimonial from a paying customer unless that description is accurate. If a product was gifted or a relationship exists, a sample label does not replace an appropriate disclosure.
+| Sample | Skill it proves | Length |
+|---|---|---|
+| 1. Hook and demo | Getting attention in 3 seconds, then showing the product working | 20 to 30 s |
+| 2. Unboxing and first impressions | Natural talking to camera, honest reactions | 30 to 45 s |
+| 3. Problem and fix | Telling a short story a viewer recognizes | 30 to 45 s |
+
+TikTok's ad guide notes that more than 63% of its highest click-through ads show the key message or product in the first 3 seconds, so put the hook first in every sample.
 
 ## Three briefs you can film at home
 
-| Sample | Brief | Skill it demonstrates |
-|---|---|---|
-| Product demonstration | Show how you pack a reusable lunch container | Clear action and detail shots |
-| Use-case explanation | Explain which notebook layout fits your own planning routine | Audience understanding and tradeoffs |
-| Problem-to-solution story | Show how a cable organizer changed your desk setup | Structure, before-and-after continuity |
+Write each brief in 4 lines, like a real one:
 
-Give each sample one job. A demonstration does not also need your life story and a list of ten product features. Use your own voice and footage. Do not borrow another creator's review or imitate a brand's customer results.
+| Brief line | Example (a refillable water bottle you own) |
+|---|---|
+| Product | 750 ml steel bottle |
+| Audience | Commuters who forget to drink water |
+| Key message | Keeps water cold for a full workday |
+| Must show | The lid opening one-handed, the bottle in a bag |
 
-## Plan the evidence
+Do the same for a kitchen tool and a skincare or desk item, so your samples cover 3 categories.
 
-For a product demonstration, write the claim first: "The divider keeps these two foods separate in my packed lunch." Film the exact action that supports it. Avoid jumping from an observable feature to an unsupported health, safety, or durability claim.
+## Plan the proof
 
-Record a clean opening, a close view of the action, and the finished result. Keep the product name readable without turning every frame into a logo shot. Watch with the sound off to check whether the demonstration is understandable.
+Each claim in the video needs something on screen that shows it. "Still cold at 5 PM" needs ice still in the bottle on a clock or phone screen showing 5 PM. If you can't show it, don't say it.
 
 ## Present the work clearly
 
-Put your best three samples first, with a short note under each: audience, objective, your role, and what was self-initiated. If you edited and filmed everything yourself, say so. If someone helped, credit that contribution.
+- One page, three videos, each with its brief above it.
+- Say "Sample, not sponsored" on the page and in the first frame of each video.
+- Offer the clean file: 1080 × 1920, no music, no captions burned in, plus a captioned version. Brands often add their own music and text.
+- List turnaround time and what's included, like "2 hooks per video".
 
-A brand needs to know how to contact you and what kind of work you want. A focused portfolio with reliable contact information is more useful than a large gallery of unrelated practice clips.
+## Post carefully
 
-## Publish samples carefully
-
-Check the product and platform rules before publishing promotional work. The [FTC's influencer guidance](https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers) explains material connections for US audiences; requirements elsewhere can differ. Keep disclosure and usage-rights questions separate: permission to show a product is not a license for music or another person's footage.
-
-Use your [creator calendar](/blog/solo-creator-content-calendar) to publish a sample and a process explanation in different slots. The second video can show your working decisions without pretending the sample produced a client outcome.
+Don't use a brand's logo in a way that suggests they hired you. Don't tag the brand as if it were paid work. If you post samples on your own account, a plan of [2 or 3 posts a week](/blog/solo-creator-content-calendar) is enough to show you deliver on a schedule.
 `,
   faq: [
     {
-      question: 'Can I use products I bought myself?',
+      question: "Can I show a brand's product without being paid?",
       answer:
-        'Yes, for an honest self-initiated sample. Clearly explain that the brand did not commission it, and avoid implying a partnership or results you cannot substantiate.',
+        "Yes, for a product you bought, as long as you label it as a sample and don't suggest the brand hired you.",
     },
     {
-      question: 'Do I need ten portfolio videos?',
+      question: 'How many portfolio videos do I need?',
       answer:
-        'No. A few polished samples that show distinct skills are a useful starting point. Add work when it improves the range or quality of the portfolio.',
+        'Three good ones, each showing a different skill, are enough to start pitching. Add more once you know which categories you want.',
+    },
+    {
+      question: 'Should portfolio videos have music?',
+      answer:
+        "Deliver a version without music. Brands add their own, and licensed music can't always be reused in ads.",
     },
   ],
   sources: [
     {
-      label: 'FTC influencer disclosure guidance',
-      url: 'https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers',
+      label: 'TikTok for Business: creative tips for auction ad performance',
+      url: 'https://ads.tiktok.com/business/en-US/blog/9-creative-tips-to-drive-auction-ad-performance',
     },
   ],
 };

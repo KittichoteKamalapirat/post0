@@ -48,7 +48,7 @@ enum ComposerValidationIssue: Error, Equatable {
         case .tiktokCommercialIdentityRequired:
             "Choose Your brand, Branded content, or both for commercial content."
         case .tiktokBrandedContentCannotBePrivate:
-            "TikTok branded content cannot use Self only visibility."
+            "TikTok branded content can’t be set to Only me."
         }
     }
 }
@@ -71,7 +71,7 @@ struct ComposerFormState: Equatable, Codable {
     var tiktokYourBrand = false
     var tiktokBrandedContent = false
     var tiktokAIGenerated = false
-    var youtubeVisibility: YouTubeVisibility = .private
+    var youtubeVisibility: YouTubeVisibility = .public
     var youtubeMadeForKids = false
 
     func isSelected(_ account: ConnectedAccount) -> Bool {
@@ -215,10 +215,10 @@ struct ComposerFormState: Equatable, Codable {
 extension TikTokPrivacy {
     var composerLabel: String {
         switch self {
-        case .publicToEveryone: "Public to everyone"
-        case .mutualFollowFriends: "Mutual follow friends"
+        case .publicToEveryone: "Everyone"
+        case .mutualFollowFriends: "Friends"
         case .followerOfCreator: "Followers"
-        case .selfOnly: "Self only"
+        case .selfOnly: "Only me"
         }
     }
 }

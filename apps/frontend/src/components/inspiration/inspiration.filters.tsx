@@ -15,11 +15,12 @@ import {
 // show an empty one.
 const ALL_CHANNELS = 'all';
 
-const Chip: FC<{ on: boolean; onClick: () => void; children: string }> = ({
-  on,
-  onClick,
-  children,
-}) => (
+export const Chip: FC<{
+  on: boolean;
+  onClick: () => void;
+  className?: string;
+  children: string;
+}> = ({ on, onClick, className, children }) => (
   <button
     type="button"
     aria-pressed={on}
@@ -28,7 +29,8 @@ const Chip: FC<{ on: boolean; onClick: () => void; children: string }> = ({
       'shrink-0 whitespace-nowrap h-[34px] mobile:h-[40px] px-[14px] rounded-full border text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink',
       on
         ? 'bg-post0-fill-strong border-post0-fill-strong font-[700] text-post0-ink'
-        : 'bg-white border-post0-line font-[500] text-post0-ink hover:bg-post0-hover'
+        : 'bg-white border-post0-line font-[500] text-post0-ink hover:bg-post0-hover',
+      className
     )}
   >
     {children}

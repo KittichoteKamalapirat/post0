@@ -98,6 +98,31 @@ final class SessionTests: XCTestCase {
         } catch SessionError.staleSession {}
     }
 
+    func testHeardFromSendsTheServersValue() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        do {
+            try await session.sendHeardFrom(.reddit)
+            XCTFail("Should need a session")
+        } catch SessionError.authenticationRequired {}
+        try await session.restore()
+        try await session.sendHeardFrom(.appStore)
+        let request = try XCTUnwrap(executor.requests.last)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/user/heard-from")
+        let payload = try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: String]
+        XCTAssertEqual(payload, ["source": "app_store"])
+        XCTAssertEqual(HeardFromSource.allCases.map(\.rawValue), [
+            "google", "chatgpt", "claude", "tiktok", "instagram", "youtube", "x", "reddit",
+            "app_store", "directory", "friend", "message", "other"
+        ])
+        executor.status = 500
+        do {
+            try await session.sendHeardFrom(.other)
+            XCTFail("Should report a failure")
+        } catch SessionError.invalidResponse {}
+    }
+
     func testPurchaseAndRestoreAreBlockedWithoutAnAccount() async {
         let store = Post0SubscriptionStore.shared
         let purchased = await store.purchase(.monthly, userID: nil)
@@ -416,7 +441,7 @@ final class SessionTests: XCTestCase {
 
     func testUnauthorizedFirstLaunchRemainsSignedOut() async throws {
         let executor = StubSessionExecutor()
-        executor.status = 403
+        executor.status = 401
         let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
         do { try await session.restore(); XCTFail("Expected authentication failure") }
         catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
@@ -428,10 +453,33 @@ final class SessionTests: XCTestCase {
         let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
         try await session.restore()
         XCTAssertEqual(session.state, .authenticated)
-        executor.status = 403
+        executor.status = 401
         do { try await session.restore(); XCTFail("Expected authentication failure") }
         catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
         XCTAssertEqual(session.state, .expired)
+    }
+
+    func testLogoutHeaderExpiresAuthenticatedSession() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        try await session.restore()
+        executor.status = 403
+        executor.headers = ["logout": "true"]
+        do { try await session.restore(); XCTFail("Expected authentication failure") }
+        catch { XCTAssertEqual(error as? SessionError, .authenticationRequired) }
+        XCTAssertEqual(session.state, .expired)
+    }
+
+    func testAPlainForbiddenResponseKeepsTheSession() async throws {
+        let executor = StubSessionExecutor()
+        let session = Post0Session(configuration: try configuration(), executor: executor, cookieStore: MemorySessionCookieStore())
+        try await session.restore()
+        XCTAssertEqual(session.state, .authenticated)
+        executor.status = 403
+        do { try await session.restore() } catch {
+            XCTAssertNotEqual(error as? SessionError, .authenticationRequired)
+        }
+        XCTAssertNotEqual(session.state, .expired)
     }
 
     func testMalformedSuccessfulResponseDoesNotAuthenticate() async throws {

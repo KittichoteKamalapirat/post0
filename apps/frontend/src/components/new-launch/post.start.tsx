@@ -7,6 +7,8 @@ import { useLaunchStore } from '@post0/frontend/components/new-launch/store';
 import {
   Chip,
   isVideo,
+  MEDIA_ACCEPT,
+  uploadingLabel,
   useMediaUpload,
   useOpenMediaLibrary,
 } from '@post0/frontend/components/new-launch/composer.steps';
@@ -46,7 +48,7 @@ export const PostStart: FC<{
     setGlobalValueMedia(0, media);
     onStart();
   }, []);
-  const { add, uploading } = useMediaUpload(start);
+  const { add, uploading, progress } = useMediaUpload(start);
 
   return (
     <div className="flex-1 flex justify-center px-[28px] pt-[100px] pb-[60px] mobile:px-[16px] mobile:pt-[40px] overflow-y-auto">
@@ -66,8 +68,11 @@ export const PostStart: FC<{
           type="file"
           multiple
           className="hidden"
-          accept="image/*,video/mp4"
-          onChange={(e) => add(Array.from(e.target.files || []))}
+          accept={MEDIA_ACCEPT}
+          onChange={(e) => {
+            add(Array.from(e.target.files || []));
+            e.target.value = '';
+          }}
         />
         <DropFiles disabled={uploading} onDrop={add} className="mt-[26px]">
           <button
@@ -83,15 +88,29 @@ export const PostStart: FC<{
               )}
             </span>
             <b className="text-[17px] font-[600]">
-              {uploading
-                ? t('uploading', 'Uploading…')
-                : t('drop_a_video_or_photos', 'Drop a video or photos')}
+              {uploading ? (
+                uploadingLabel(t('uploading', 'Uploading…'), progress)
+              ) : (
+                <>
+                  <span className="mobile:hidden">
+                    {t('drop_a_video_or_photos', 'Drop a video or photos')}
+                  </span>
+                  <span className="hidden mobile:inline">
+                    {t('choose_a_video_or_photos', 'Choose a video or photos')}
+                  </span>
+                </>
+              )}
             </b>
             <span className="text-[13px] text-post0-muted">
-              {t(
-                'or_click_to_browse',
-                'or click to browse · MP4, JPG, PNG · up to 1 GB'
-              )}
+              <span className="mobile:hidden">
+                {t(
+                  'or_click_to_browse',
+                  'or click to browse · MP4, JPG, PNG · up to 1 GB'
+                )}
+              </span>
+              <span className="hidden mobile:inline">
+                {t('media_formats', 'MP4, JPG, PNG · up to 1 GB')}
+              </span>
             </span>
           </button>
         </DropFiles>

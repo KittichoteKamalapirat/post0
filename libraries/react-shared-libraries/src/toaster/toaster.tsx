@@ -26,7 +26,7 @@ export const Toaster = () => {
   }, [notice, hovered, focused, warning]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(28px+env(safe-area-inset-bottom))] z-[900] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(28px+env(safe-area-inset-bottom))] mobile:bottom-auto mobile:top-[calc(68px+env(safe-area-inset-top))] z-[900] flex justify-center px-4">
       <div role={warning ? 'alert' : 'status'} aria-atomic="true">
         {notice && (
           <div

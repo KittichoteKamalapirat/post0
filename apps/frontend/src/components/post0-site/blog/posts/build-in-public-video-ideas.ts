@@ -8,58 +8,70 @@ export const buildInPublicVideoIdeas: Post0BlogPost = {
   keyword: 'build in public',
   publishAt: '2027-01-29T14:00:00Z',
   answer:
-    'Useful build-in-public videos connect a real product decision to a customer problem. Show what changed, why it matters, and what remains limited, rather than relying on daily progress updates or private revenue screenshots to create interest.',
-  shareLine: 'Share decisions customers can understand.',
+    'Make build-in-public videos about what changes for the customer, not about your metrics. Show a task you watched someone repeat, a label you rewrote, or a feature you chose not to build, and always show the real current product. Post 1 to 2 a week from real decisions, and label anything unreleased.',
+  shareLine: 'Build in public for customers, not other founders.',
   body: `
-## Distinguish the two audiences
+## Two audiences, two kinds of post
 
-Other builders may care about your tools, deployment setup, or coding process. Potential customers may care more about completing a task reliably. Both audiences can be valuable, but a video should know which one it serves.
+| | Other founders | Potential customers |
+|---|---|---|
+| They want | MRR, growth tactics, lessons | Will this solve my problem? |
+| Good post | "How we got to $5k MRR" | "Why scheduling 3 TikTok accounts took 12 steps, and how it takes 3 now" |
+| Risk | Builds a following that never buys | None, if it's honest |
 
-If your goal is customer acquisition, make the user's situation visible before discussing how you built the solution. This helps you avoid attracting only peers who enjoy the process but do not need the product.
+Both are fine. But only the second kind brings users. Keep founder-audience posts for X or LinkedIn, and make short videos for the people who'd use the product.
 
-## Ten prompts to adapt
+## 10 prompts to adapt
 
-| Prompt | Customer connection |
+| Prompt | What it shows the customer |
 |---|---|
-| A task I watched someone repeat | Shows the workflow problem |
-| A confusing label we rewrote | Explains a simpler decision |
-| A feature we chose not to build | Clarifies who the product serves |
-| A default we changed | Shows the consequence for ordinary use |
-| A failure state we made clearer | Explains what users can recover from |
-| A question that changed our onboarding | Addresses a real point of confusion |
-| A limitation we now explain earlier | Helps buyers assess fit |
-| A manual workaround we reduced | Shows the before-and-after task |
-| A prototype we rejected | Explains the tradeoff without promising availability |
-| A small release worth demonstrating | Shows actual current behavior |
+| A task I watched a user repeat 5 times | The problem in their own workflow |
+| A confusing label we rewrote | A decision got simpler |
+| A feature we chose not to build | Who the product is for |
+| A default we changed | What happens in normal use now |
+| An error message we made clearer | What they can recover from |
+| A question that changed our onboarding | A real point of confusion, fixed |
+| A limit we now explain earlier | Whether it fits them |
+| A manual workaround we removed | The before-and-after task |
+| A prototype we threw away | The tradeoff, with no promise |
+| A small release worth showing | What actually works today |
 
-Use fictional test data or appropriately permitted examples. A support ticket is not automatically public content because it inspired a feature.
+## Turn a prompt into a 45-second video
 
-## Turn a prompt into a short story
-
-Use a simple sequence: the task, the friction, the decision, and the current result. For example, a scheduling app founder might explain why "scheduled" and "published" need separate labels. Show the actual behavior and the remaining responsibility to check results.
-
-Avoid invented metrics such as "saved users hours" unless you have evidence for the stated number and scope. You can explain the mechanism without pretending to have measured an outcome.
+1. **The moment** (10 s): "A user sent us this screenshot: 12 steps to post one video to 3 accounts."
+2. **The change** (20 s): screen-record the new flow, in real time.
+3. **Why** (10 s): the tradeoff. "We dropped per-account captions from step 1. You can still edit them after."
+4. **Status** (5 s): "Live today for everyone," or "In beta, not released."
 
 ## Label the state of the work
 
-Say whether you are showing a sketch, prototype, beta, or released feature. If the interface changes later, update the caption or reference page when needed. A viewer discovering an old video should not be misled about what is currently available.
-
-Do not publish credentials, private dashboards, customer names, or confidential business details for the sake of proof. A clean demonstration can often communicate the point more clearly.
+Viewers can't tell a Figma mockup from a shipped feature. Put one of these on screen every time: **Live**, **Beta**, **Prototype, may not ship**. Showing an unreleased feature as if it were live is the quickest way to lose trust, and in some places it can count as misleading advertising.
 
 ## Keep the habit small
 
-Capture ideas during normal work and choose a few worth explaining. Use the [founder-led plan](/blog/founder-led-video-marketing) to protect building time. A daily streak is less important than a consistent relationship between what you say and what the product actually does.
+| When | What | Time |
+|---|---|---|
+| During the week | Note any user question or decision worth showing, in one line | 1 min each |
+| Friday | Pick 2, record both | 40 min |
+| Next week | Post on Tuesday and Thursday | 10 min to schedule |
+
+See [founder-led video marketing](/blog/founder-led-video-marketing) for the three formats to rotate.
 `,
   faq: [
     {
-      question: 'Is build in public only for developers?',
+      question: 'Should I share revenue numbers?',
       answer:
-        'No. Designers, makers, educators, and other founders can explain decisions and work in progress. The useful question is whether the audience benefits from seeing the process.',
+        "Only if you're comfortable with it, and know who it's for. Revenue posts attract other founders. Customers care about what the product does for them.",
     },
     {
-      question: 'Do I have to share revenue?',
+      question: "Can I show features that aren't released yet?",
       answer:
-        'No. Share information you are comfortable making public and that is relevant to the story. Product decisions can be informative without private financial details.',
+        "Yes, if every frame is labelled Prototype or Beta, and you don't promise a date you can't keep.",
+    },
+    {
+      question: 'How often should I post build-in-public videos?',
+      answer:
+        'One to two a week, from real decisions. If nothing changed for the customer that week, skip it rather than inventing an update.',
     },
   ],
 };

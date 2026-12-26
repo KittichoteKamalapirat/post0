@@ -1,3 +1,4 @@
+import { AnalyticsUnavailable } from '@post0/nestjs-libraries/integrations/social.abstract';
 import { InstagramProvider } from './instagram.provider';
 import { InstagramStandaloneProvider } from './instagram.standalone.provider';
 
@@ -79,6 +80,27 @@ describe('Instagram aspect ratio check', () => {
         post_type: 'post',
       })
     ).resolves.toContain('Image 1 is 721x142');
+  });
+});
+
+describe('Instagram account analytics', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('reports analytics as unavailable when Meta refuses the insights permission', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      json: async () => ({
+        error: {
+          message: 'Application does not have permission for this action',
+          code: 10,
+        },
+      }),
+    } as any);
+
+    await expect(
+      new InstagramStandaloneProvider().analytics('account-1', 'token', 7)
+    ).rejects.toBeInstanceOf(AnalyticsUnavailable);
   });
 });
 

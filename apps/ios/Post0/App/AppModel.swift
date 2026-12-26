@@ -20,14 +20,9 @@ enum FixtureScenario: String {
     case composerResults
     case postResultSuccess, postResultFailed, postResultPartial
     case onboardingWelcome
+    case onboardingHeardFrom
     case onboardingConnect
     case onboardingConnectEmpty
-    case onboardingCompose
-    case onboardingSchedule
-    case onboardingReview
-    case onboardingResult
-    case onboardingResultSuccess
-    case onboardingResultFailed
     case inspirationLoaded
     case inspirationEmpty
     case inspirationLoading
@@ -57,9 +52,7 @@ enum FixtureScenario: String {
     var isComposer: Bool {
         switch self {
         case .postResultSuccess, .postResultFailed, .postResultPartial,
-             .composerBlank, .composerPhotos, .composerPrepared, .composerUploading, .composerResults,
-             .onboardingCompose, .onboardingSchedule, .onboardingReview, .onboardingResult,
-             .onboardingResultSuccess, .onboardingResultFailed: true
+             .composerBlank, .composerPhotos, .composerPrepared, .composerUploading, .composerResults: true
         default: false
         }
     }
@@ -149,6 +142,13 @@ final class AppModel: ObservableObject {
     private var draftRefresh: Task<Void, Never>?
     private var syncingID: UUID?
     private var draftClient: DraftClient { DraftClient(configuration: session.configuration, transport: session) }
+
+    /// One channel's numbers for the Analytics tab, read live from the server each time.
+    func analytics(channelID: String, days: Int) async throws -> [ChannelMetric] {
+        guard !isFixture else { return [] }
+        return try await AnalyticsClient(configuration: session.configuration, transport: session)
+            .metrics(channelID: channelID, days: days)
+    }
     private let fixtureDraftScope = "fixture-" + UUID().uuidString
     private var isFixture = false
     @Published private(set) var draftRefreshError: String?
@@ -328,7 +328,7 @@ final class AppModel: ObservableObject {
                 let photos = try LocalMedia(id: VideoID("fixture-photos"), photos: files)
                 model.composer = ComposerViewModel(accounts: accounts, video: photos, form: form)
             } else if scenario.isComposer {
-                let prepared = scenario != .composerBlank && scenario != .onboardingCompose
+                let prepared = scenario != .composerBlank
                 let video = prepared ? try LocalVideo(
                     id: VideoID("fixture-video"),
                     fileURL: URL(fileURLWithPath: "/tmp/court-highlights.mp4"),
@@ -344,7 +344,6 @@ final class AppModel: ObservableObject {
                     form.selectedAccountIDs = Set(accounts.map(\.id))
                 }
                 let hasSubmitted = scenario.isPostResult || scenario == .composerUploading || scenario == .composerResults
-                    || scenario == .onboardingResult || scenario == .onboardingResultSuccess || scenario == .onboardingResultFailed
                 var publishState: PublishState?
                 if let video, hasSubmitted {
                     var state = PublishState(draft: try form.makeDraft(video: video, accounts: accounts))
@@ -357,11 +356,11 @@ final class AppModel: ObservableObject {
                             try state.apply(.submissionStarted(account.id))
                             try state.apply(.accepted(account.id, try PostID("fixture-result-\(account.provider.rawValue)")))
                         }
-                        if scenario == .onboardingResultFailed || scenario == .postResultFailed {
+                        if scenario == .postResultFailed {
                             for account in accounts {
                                 try state.apply(.failed(account.id, "The channel rejected this video.", .editDraft))
                             }
-                        } else if scenario == .onboardingResultSuccess || scenario == .postResultSuccess {
+                        } else if scenario == .postResultSuccess {
                             for account in accounts {
                                 try state.apply(.published(account.id))
                             }
@@ -534,6 +533,12 @@ final class AppModel: ObservableObject {
         } catch {
             errorMessage = "Post0 could not start your workspace. Check your connection and try again."
         }
+    }
+
+    /// The answer is only for our own numbers, so setup never waits for it and a failure stays silent.
+    func sendHeardFrom(_ source: HeardFromSource) {
+        guard !isFixture else { return }
+        Task { try? await session.sendHeardFrom(source) }
     }
 
     func finishWebSignIn() async {

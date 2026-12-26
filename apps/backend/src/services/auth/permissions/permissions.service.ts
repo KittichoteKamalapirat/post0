@@ -27,11 +27,7 @@ export class PermissionsService {
     const subscription =
       await this._subscriptionService.getSubscriptionByOrganizationId(orgId);
 
-    const tier =
-      subscription?.subscriptionTier ||
-      (!process.env.STRIPE_PUBLISHABLE_KEY ||
-        (this.post0Access.enabled() && await this.post0Access.revenueCatPlan(orgId) !== 'free')
-        ? 'PRO' : 'FREE');
+    const tier = await this.post0Access.planTier(orgId, subscription);
 
     const { channel, ...all } = pricing[tier];
     return {
@@ -61,6 +57,13 @@ export class PermissionsService {
       (!process.env.STRIPE_PUBLISHABLE_KEY && !isPost0Guest)
     ) {
       for (const [action, section] of requestedPermission) {
+        // roles are not a plan feature, they apply without billing too
+        if (
+          section === Sections.ADMIN &&
+          !['ADMIN', 'SUPERADMIN'].includes(permission)
+        ) {
+          continue;
+        }
         can(action, section);
       }
       return build({

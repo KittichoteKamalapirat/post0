@@ -1,9 +1,13 @@
-import React, { FC, useCallback, useEffect, useState } from 'react';
+import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
 import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
-import { useCalendar } from '@post0/frontend/components/launches/calendar.context';
+import {
+  useCalendar,
+  usePostsListHead,
+} from '@post0/frontend/components/launches/calendar.context';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
@@ -56,17 +60,14 @@ export const SetSelectionModal: FC<{
   );
 };
 
-// secondary: an outline pill, for where the page already has its black New post
-export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
-  compact,
-  secondary,
-}) => {
+// Opens the composer on the next free slot
+export const useNewPost = () => {
   const fetch = useFetch();
   const modal = useModals();
   const { integrations, reloadCalendarView, sets, selectedChannels } = useCalendar();
   const t = useT();
 
-  const createAPost = useCallback(async () => {
+  const createAPost: () => Promise<void> = useCallback(async () => {
     const date = (await (await fetch('/posts/find-slot')).json()).date;
 
     const set: any = !sets.length
@@ -126,6 +127,18 @@ export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
       title: ``,
     });
   }, [integrations, sets, selectedChannels]);
+
+  return createAPost;
+};
+
+// secondary: an outline pill, for where the page already has its black New post
+export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
+  compact,
+  secondary,
+}) => {
+  const createAPost = useNewPost();
+  const t = useT();
+
   return (
     <button
       type="button"
@@ -150,6 +163,65 @@ export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
       </span>
       {t('new_post', 'New post')}
     </button>
+  );
+};
+
+// Setup ends on /launches?newPost=true, which opens the composer once
+export const OpenNewPost: FC = () => {
+  const search = useSearchParams();
+  const router = useRouter();
+  const createAPost = useNewPost();
+  const opened = useRef(false);
+  const wanted = search.get('newPost') === 'true';
+
+  useEffect(() => {
+    if (!wanted) {
+      opened.current = false;
+      return;
+    }
+    if (opened.current) {
+      return;
+    }
+    opened.current = true;
+    router.replace('/launches');
+    createAPost();
+  }, [wanted, router, createAPost]);
+
+  return null;
+};
+
+// A channel is connected but nothing was ever posted, scheduled or drafted
+export const FirstPost: FC = () => {
+  const t = useT();
+  const { customer, posts, loading } = useCalendar();
+  const { data: scheduled } = usePostsListHead('scheduled', customer);
+  const { data: draft } = usePostsListHead('draft', customer);
+  const { data: published } = usePostsListHead('published', customer);
+
+  if (
+    customer ||
+    loading ||
+    posts.length ||
+    [scheduled, draft, published].some((list) => list?.total !== 0)
+  ) {
+    return null;
+  }
+
+  return (
+    <div className="flex items-center gap-[16px] p-[16px] rounded-[12px] bg-white border border-post0-line mobile:flex-col mobile:items-stretch">
+      <div className="flex-1 min-w-0">
+        <div className="text-[15px] font-[600]">
+          {t('make_your_first_post', 'Make your first post')}
+        </div>
+        <div className="mt-[2px] text-[13px] leading-[1.4] text-post0-muted">
+          {t(
+            'first_post_hint',
+            'Pick a video and a time, and it goes out on its own.'
+          )}
+        </div>
+      </div>
+      <NewPost secondary />
+    </div>
   );
 };
 

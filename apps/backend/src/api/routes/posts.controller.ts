@@ -37,6 +37,7 @@ import {
   ResolveCommentDto,
 } from '@post0/nestjs-libraries/dtos/comments/add.comment.dto';
 import { RealIP } from 'nestjs-real-ip';
+import { CustomerIoService } from '@post0/nestjs-libraries/customer-io/customer-io.service';
 import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
 
 @ApiTags('Posts')
@@ -311,6 +312,13 @@ export class PostsController {
       false,
       user.id
     );
+    if (posts.length && (body.type === 'schedule' || body.type === 'now')) {
+      CustomerIoService.track(user, 'post_scheduled', {
+        source: 'web',
+        type: body.type,
+        channels: posts.length,
+      });
+    }
     if (posts.length) {
       PostHogService.capture(user.id, 'post_scheduled', {
         provider_count: posts.length,

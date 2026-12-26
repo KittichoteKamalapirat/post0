@@ -6,57 +6,84 @@ export const creatorPublishingWorkflow: Post0BlogPost = {
   description:
     'Use a final-file checklist, per-platform settings review, and live-link log to publish short videos without confusing scheduled, failed, and published posts.',
   keyword: 'social media publishing workflow',
-  publishAt: '2027-05-05T14:00:00Z',
+  publishAt: '2026-12-23T04:50:00Z',
   answer:
-    'Treat publishing as a sequence of separate checks: approve the final file, review each destination, send or schedule it, and verify the result. Keep a live link for every successful destination so you can fix a failed post without duplicating the others.',
-  shareLine: 'Scheduled is a state. Published needs a check.',
+    'Treat publishing as its own lane after the edit. Watch the final export once, check five things for every destination (account, caption, privacy, time and crop), then publish or schedule. Open each post afterwards to confirm it went live. If one destination fails, retry only that one. Give every video a status of ready for review, scheduled, published or needs attention, never just "done".',
+  shareLine: 'A finished edit is not a finished post.',
   body: `
-## Separate production from publishing
+## Two lanes, not one checklist
 
-A finished edit is not a finished publishing task. You still need the correct account, caption, cover or title where applicable, rights, commercial disclosures, and publication time. Put those details beside the original video in your calendar.
+| Lane | Steps | Done when |
+|---|---|---|
+| Production | 1. Film, 2. Edit, 3. Watch the export | You have one approved file |
+| Publishing | 1. Check each destination, 2. Publish or schedule, 3. Check it went live, 4. Retry only what failed | Every destination has a live link |
 
-Use distinct states such as "ready for review," "scheduled," "published," and "needs attention." A single "done" checkbox hides whether the video was exported or actually appeared online.
+A single "done" box hides which lane a video is in. Use four statuses instead:
 
-## Check the final file once
+- **Ready for review:** the export is approved, nothing is scheduled yet.
+- **Scheduled:** every destination has a time.
+- **Published:** every destination has a live link saved.
+- **Needs attention:** at least one destination failed or looks wrong.
 
-Watch the export rather than relying on the editing timeline. Listen for clipped audio, read captions, check the opening and ending, and make sure the file is the version you approved. Confirm that all footage and audio can be used for the intended destinations.
+## Watch the export once, on a phone
 
-Keep an unwatermarked original. If you need a platform's native editor for a particular feature, plan that as a separate finishing step rather than assuming every publishing route supports it.
+Play the actual file, not the editing timeline. Listen for clipped audio, read every caption and check the first and last second. Keep a copy without a watermark. A video saved from TikTok carries one, and Instagram has said watermarked Reels from other apps are less discoverable. See [how to post a TikTok without the watermark](/blog/post-tiktok-without-watermark).
 
-## Review every destination
+## Check five things per destination
 
-| Check | What can go wrong |
-|---|---|
-| Account | A personal and business profile have similar names |
-| Caption and title | A copied caption refers to a link or feature that is absent |
-| Privacy and disclosure | Settings do not fit the content or account |
-| Timing | A local time is confused with another time zone |
-| Media | The crop or text placement hides the important detail |
+| Check | What goes wrong | Example |
+|---|---|---|
+| Account | Two profiles with similar names | Posting to @studio.test instead of @studio |
+| Caption | Text copied from another app | "Link in bio" on YouTube, which has no bio link |
+| Privacy | The setting doesn't match the post | A TikTok left on "Only me" |
+| Time | A local time read as another time zone | 9 AM Bangkok scheduled as 9 AM UTC, which is 4 PM in Bangkok |
+| Crop | Text sits under the app's buttons | A caption hidden behind the TikTok sidebar |
 
-Use the [video spec checker](/tools/video-spec-checker) for a preliminary media check, then inspect the actual publishing screen. A file check cannot verify every account-level restriction or permission.
+Run the file through the [video spec checker](/tools/video-spec-checker) first. It checks size and length, but it can't see your account settings.
 
-## Verify the result before retrying
+If a tool's posts keep coming out private, that is often the platform's rule, not your setting. TikTok restricts every post from an app that hasn't passed its Content Posting API audit to private. YouTube locks videos uploaded through unaudited API projects created after July 28, 2020 to private.
 
-After an immediate post or scheduled publication time, look at the result for each destination. Record the URL when it succeeds. If a response is unclear, check the platform before pressing publish again; an uncertain response is not proof that nothing appeared.
+## Check it went live, then retry only what failed
 
-For a failed destination, note the message, fix that issue, and retry only the affected post where your tool permits it. Avoid resending a successful video to every platform because one upload failed.
+After the post time, open each destination and copy the live link into your log. If the result is unclear, look at the account before you press publish again. A timeout doesn't prove nothing was posted, and posting twice is worse than waiting a minute.
 
-## Fit the tool to your work
+If 1 of 3 destinations fails, write down the error, fix that one issue, and retry only that post. Don't resend the video to all three. In Post0, each channel reports back on its own, so a failed Threads post can be retried without touching the TikTok that already went out.
 
-Post0 sends one finished video to TikTok, Reels, and Shorts, including several accounts on the same platform. See the [FAQ](/faq) for current account and destination limits and the [pricing page](/pricing) for scheduling availability. If you need client approval chains, evaluate a workflow built for that need.
+## Keep it short enough to use every time
 
-Keep this checklist short enough to use for every batch. Its value comes from preventing a missed setting or duplicate post, not from adding more administration.
+This list takes about 5 minutes per video. Post0 sends one finished video to TikTok, Instagram Reels and YouTube Shorts, including several accounts on the same platform. See the [FAQ](/faq) for current limits and [pricing](/pricing) for scheduling.
 `,
   faq: [
     {
       question: 'Is a scheduled post the same as a published post?',
       answer:
-        'No. Scheduling records an intention to publish later. Check the result after the scheduled time and save the live link when it succeeds.',
+        'No. Scheduled means a post is set to go out. Check each destination after the time, and save the live link once it is there.',
     },
     {
-      question: 'What should I do if I cannot tell whether a post published?',
+      question: "What should I do if I can't tell whether a post went out?",
       answer:
-        "Check the destination account before retrying. If it is present, record the link; if it is absent, use the tool's status or error details to decide the next step.",
+        "Open the account before you retry. If the post is there, save the link. If it isn't, use the tool's status or error message to decide what to fix.",
+    },
+    {
+      question:
+        'Why did my scheduled TikTok or YouTube video come out private?',
+      answer:
+        'Check the privacy setting first. If it was public, the tool may not be audited: TikTok makes posts from unaudited tools private, and YouTube locks uploads from unaudited API projects created after July 28, 2020 to private.',
+    },
+  ],
+  sources: [
+    {
+      label: 'TikTok for Developers: Content Posting API, get started',
+      url: 'https://developers.tiktok.com/doc/content-posting-api-get-started',
+    },
+    {
+      label: 'YouTube Data API: videos.insert',
+      url: 'https://developers.google.com/youtube/v3/docs/videos/insert',
+    },
+    {
+      label:
+        'Tubefilter: Instagram makes Reels with a TikTok watermark less discoverable (2021)',
+      url: 'https://tubefilter.com/2021/02/10/instagram-reels-with-tiktok-watermark-less-discoverable/',
     },
   ],
 };

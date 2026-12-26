@@ -8,56 +8,69 @@ export const smallBusinessVideoRoiReview: Post0BlogPost = {
   keyword: 'small business social media roi',
   publishAt: '2027-05-26T14:00:00Z',
   answer:
-    "Review whether videos help customers understand the offer and take useful next steps, then compare that evidence with the time and money spent. Keep measured sales separate from inferred influence and use the review to simplify or improve the next month's plan.",
-  shareLine: 'Measure what you can support, then choose the next step.',
+    'Review video marketing monthly against one business purpose (orders, bookings or fewer repeat questions), and put a rough cost on it: your hours times your hourly rate, plus any spend. Count results you can trace (codes, link clicks, "found you on TikTok"), and list the operational wins too, like fewer phone calls. Then plan a smaller, clearer next month.',
+  shareLine: 'One purpose, a rough cost, results you can trace.',
   body: `
 ## Start with the business purpose
 
-A location guide, product demonstration, and limited-stock announcement have different jobs. Write the intended action for each: plan a visit, assess fit, or check current availability.
+| Purpose | What to count |
+|---|---|
+| More orders | Orders with your video discount code, link clicks to the shop |
+| More bookings | Bookings that say "found you on Instagram" |
+| Fewer repeat questions | Calls and messages asking the same thing |
+| More foot traffic | Google direction requests, "saw your video" at the counter |
 
-Do not decide success only after seeing which metric is largest. A clear purpose helps you distinguish useful attention from attention unrelated to the business.
+Pick one main purpose for the month.
 
 ## Use this review table
 
-| Area | What to record |
+| Item | This month (example) |
 |---|---|
-| Customer clarity | Questions answered and remaining confusion |
-| Useful action | Relevant inquiries, visits, bookings, or product-page activity |
-| Sales evidence | Orders or bookings with a supportable source connection |
-| Cost | Production time, external costs, and follow-up effort |
-| Accuracy | Outdated stock, dates, hours, or product details |
-| Decision | Keep, revise, simplify, or retire the format |
+| Videos posted | 10 |
+| Hours spent | 8 |
+| Cost of time (8 h × $25) | $200 |
+| Other spend | $0 |
+| Orders with code VIDEO10 | 14 |
+| Average order | $42 |
+| Revenue traced to video | $588 |
+| Calls about opening hours | 6, down from 15 |
 
-A view is not revenue. A customer saying they saw a video is useful evidence, but it may not identify the only influence on the purchase.
+All numbers are examples. Use your own hourly rate, even if you pay yourself nothing, so you can compare video with other uses of your time.
 
 ## Use attribution carefully
 
-Where appropriate, use campaign links, a voluntary source question, or available commerce reporting. Keep definitions and measurement periods consistent. Do not add sales from different systems if they may describe the same order.
+Traced revenue is the minimum, not the total. Many people see a video, then come in or search for you a week later without a code. And some code users would have bought anyway. Treat the number as a rough guide, and compare month to month using the same method.
 
-If attribution is incomplete, say so in your notes. You can still assess whether the content answers repeated customer questions and whether the workload is sustainable.
+## Count operational benefits too
 
-## Look for operational benefits too
+| Benefit | How to notice |
+|---|---|
+| Fewer repeat questions | Fewer calls about hours, parking or prices |
+| Faster staff training | New staff watch the "how we pack" video |
+| Better-fit customers | Fewer returns because sizes were shown |
 
-A preparation video may reduce repeated explanations. A size demonstration may help buyers ask better questions. Track those observations without inventing a precise time saving you did not measure.
+## Plan a smaller, clearer next month
 
-If a video creates confusion, fix the explanation and the product page. More distribution will not solve an inaccurate or incomplete answer.
+| Keep | Drop | Change |
+|---|---|---|
+| The 2 video types that brought codes | Long behind-the-scenes clips with no clicks | Put the code on screen, not only in the caption |
 
-## Choose a smaller, clearer next month
-
-Keep a useful demonstration format, improve one buying question, and review time-sensitive material. Stop formats that take substantial effort without a clear role. If filming disrupts service, move to a quiet batch session or simplify the shots.
-
-Use the [small-business plan](/blog/social-media-for-owner-operated-business) as the base calendar and the [seasonal review](/blog/seasonal-product-video-calendar) for expiring campaigns. The goal is a manageable system that helps customers, not a constant obligation to create more posts.
+Plan any seasonal pushes with the [seasonal product video calendar](/blog/seasonal-product-video-calendar). More for one-person shops: [social media for an owner-operated business](/blog/social-media-for-owner-operated-business).
 `,
   faq: [
     {
-      question: 'Can I calculate ROI from views alone?',
+      question: 'How do I measure ROI on social media videos?',
       answer:
-        'No. Financial ROI needs a defensible connection between benefits and costs. Views are an attention signal, not a monetary return.',
+        'Count your hours times an hourly rate plus spend, against results you can trace, like discount codes and link clicks. Treat it as a minimum.',
     },
     {
-      question: 'What if I cannot track sales from individual videos?',
+      question: "What if I can't trace sales to videos?",
       answer:
-        'Acknowledge the limitation and review customer clarity, relevant inquiries, and effort. Improve measurement where practical without pretending incomplete data proves a revenue result.',
+        'Use a video-only discount code, ask customers how they found you for a month, and track Google direction requests.',
+    },
+    {
+      question: 'How often should a small business review its videos?',
+      answer: 'Monthly. It takes about 30 minutes with a simple table.',
     },
   ],
 };

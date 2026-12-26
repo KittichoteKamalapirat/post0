@@ -6,6 +6,7 @@ import { useSWRConfig } from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useToaster } from '@post0/react/toaster/toaster';
 import type { Integrations } from './calendar.context';
+import { pillOutlineClassName } from '@post0/frontend/components/design/primitives';
 
 type Channel = Pick<
   Integrations,
@@ -70,10 +71,11 @@ export function RefreshChannels({ rows }: { rows: Channel[] }) {
       type="button"
       onClick={refreshAll}
       disabled={busy || !ready.length}
-      className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-post0-line bg-white px-3 py-2 mb-2 text-[13px] font-semibold hover:bg-post0-hover disabled:opacity-60 mobile:min-h-[44px]"
+      aria-label="Refresh all channels"
+      className={`self-start inline-flex h-[34px] gap-[7px] ps-[12px] pe-[14px] text-[13.5px] whitespace-nowrap mobile:h-[44px] ${pillOutlineClassName}`}
     >
-      <RefreshCw size={15} aria-hidden className={busy ? 'animate-spin' : ''} />
-      <span role="status">{busy ? 'Refreshing…' : 'Refresh all channels'}</span>
+      <RefreshCw size={14} aria-hidden className={busy ? 'animate-spin' : ''} />
+      <span role="status">{busy ? 'Refreshing…' : 'Refresh all'}</span>
     </button>
   );
 }

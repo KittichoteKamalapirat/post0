@@ -21,9 +21,10 @@ const makeRepository = (existing: { id: string; deletedAt: Date | null } | null,
     {} as never, {} as never, {} as never, {} as never,
     {} as never, {} as never, prisma as never
   );
-  const connect = (id = 'platform-id') => repository.createOrUpdateIntegration(
+  const connect = (id = 'platform-id', timezone?: number) => repository.createOrUpdateIntegration(
     undefined, false, 'guest-org', 'Channel', undefined, 'social',
-    id, 'youtube', 'token'
+    id, 'youtube', 'token', undefined, undefined, undefined, undefined,
+    undefined, timezone
   );
   return { connect, transaction, prisma };
 };
@@ -39,6 +40,25 @@ describe('guest channel connections', () => {
     const { connect, transaction } = makeRepository(null, 3);
     await Promise.all([connect('first'), connect('second')]);
     expect(transaction.integration.upsert).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('first posting times', () => {
+  const times = async (timezone?: number) => {
+    const { connect, transaction } = makeRepository(null, 0);
+    await connect('platform-id', timezone);
+    const { postingTimes } = transaction.integration.upsert.mock.calls[0][0].create;
+    return postingTimes && JSON.parse(postingTimes).map((p: { time: number }) => p.time);
+  };
+
+  it('starts in the daytime for someone in UTC, where the offset is 0', async () => {
+    expect(await times(0)).toEqual([560, 850, 1140]);
+  });
+
+  it('shifts the times by the offset, and keeps the defaults without one', async () => {
+    expect(await times(420)).toEqual([140, 430, 720]);
+    expect(await times(NaN)).toBeUndefined();
+    expect(await times()).toBeUndefined();
   });
 });
 

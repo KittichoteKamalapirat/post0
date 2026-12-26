@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import Post0PublicHome from '../../app/(app)/page';
@@ -5,6 +7,10 @@ import Post0PublicHome from '../../app/(app)/page';
 import { getSiteAccount } from './site-account';
 
 vi.mock('./site-account', () => ({ getSiteAccount: vi.fn(async () => null) }));
+const userAgent = vi.hoisted(() => ({ value: '' }));
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers({ 'user-agent': userAgent.value }),
+}));
 
 const renderHome = async () => {
   const html = await renderToReadableStream(await Post0PublicHome());
@@ -90,6 +96,18 @@ describe('Public homepage', () => {
       expect(page.textContent).toContain(item.acceptedAnswer.text);
     }
   });
+  it('only points images at files that exist in public/', async () => {
+    const page = document.createElement('div');
+    page.innerHTML = await renderHome();
+    const sources = [...page.querySelectorAll('img')]
+      .map((image) => image.getAttribute('src') ?? '')
+      .filter((src) => src.startsWith('/') && !src.startsWith('/_next'));
+    expect(sources.length).toBeGreaterThan(0);
+    const missing = sources.filter(
+      (src) => !existsSync(join(__dirname, '../../../public', src))
+    );
+    expect(missing).toEqual([]);
+  });
   it('links every compared price to the pricing page it came from', async () => {
     const page = document.createElement('div');
     page.innerHTML = await renderHome();
@@ -98,5 +116,30 @@ describe('Public homepage', () => {
     expect(
       page.querySelectorAll('#compare tbody a[href^="https://"]').length
     ).toBe(5);
+  });
+  it('shows the App Store badge with a campaign link and Apple credit', async () => {
+    const page = document.createElement('div');
+    page.innerHTML = await renderHome();
+    const badges = page.querySelectorAll('a[href*="apps.apple.com"]');
+    expect(badges.length).toBe(2);
+    expect(badges[0].getAttribute('href')).toContain('pt=125566149&ct=web_');
+    expect(page.textContent).toContain('Post0 for iPhone');
+    expect(page.textContent).toContain('App Store is a service mark');
+    expect(page.textContent).toContain('Try Post0 free');
+  });
+  it('leads with the App Store on iPhone and hides the badge on Android', async () => {
+    try {
+      userAgent.value =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15';
+      const iPhone = document.createElement('div');
+      iPhone.innerHTML = await renderHome();
+      expect(iPhone.textContent).toContain('Or try Post0 free on the web');
+      userAgent.value = 'Mozilla/5.0 (Linux; Android 16; Pixel 10)';
+      const android = document.createElement('div');
+      android.innerHTML = await renderHome();
+      expect(android.querySelector('a[href*="apps.apple.com"]')).toBeNull();
+    } finally {
+      userAgent.value = '';
+    }
   });
 });

@@ -8,56 +8,68 @@ export const seasonalProductVideoCalendar: Post0BlogPost = {
   keyword: 'seasonal social media content',
   publishAt: '2027-04-19T14:00:00Z',
   answer:
-    "Build seasonal content around the customer's planning questions, then attach review dates to stock, deadlines, and offers. Keep reusable product explanations separate from time-sensitive announcements so old videos do not imply an expired promise is still available.",
-  shareLine: 'Plan the season and the cleanup afterward.',
+    "Plan seasonal product videos backwards from the customer's deadline, not the holiday. If your last shipping date for Mother's Day is May 4, start 3 to 4 weeks earlier. Split the plan into evergreen videos (how it's made, sizes) you can reuse every year, and dated videos (offer, last order day) you delete or archive after. Check every scheduled video when a price, stock level or date changes.",
+  shareLine: "Start from the customer's deadline, not the holiday.",
   body: `
 ## Start from the customer's deadline
 
-A seasonal buyer may need to know when to order, which option fits, how collection works, or what preparation is required. Those are more useful planning anchors than posting a generic holiday greeting every day.
+Customers don't buy on the holiday. They buy before your last shipping date. Count back from that:
 
-Use the real operational constraints of your business. Do not invent an ordering deadline to create urgency if there is no genuine reason for it.
+| Holiday | Holiday date | Example last order date | Start posting |
+|---|---|---|---|
+| Valentine's Day | Feb 14 | Feb 8 | Jan 18 |
+| Mother's Day (US) | May 9, 2027 | May 4 | Apr 12 |
+| Back to school | Late August | Aug 10 | Jul 19 |
+| Christmas | Dec 25 | Dec 15 | Nov 17 |
+
+The order dates are examples. Use your own courier's cut-offs.
 
 ## Separate two kinds of content
 
-| Content | Example | Maintenance needed |
+| Kind | Examples | After the season |
 |---|---|---|
-| Reusable explanation | Show product size or care | Review when the product changes |
-| Seasonal context | Explain a dated gift collection | Review after the season |
-| Availability update | State current stock or ordering capacity | Check before publishing |
-| Deadline announcement | Explain an actual order cutoff | Review immediately after the date |
+| Evergreen | How it's made, sizes, gift wrapping, care | Reuse next year |
+| Dated | This year's offer, last order day, stock left | Archive or delete |
 
-A reusable demonstration can support a seasonal campaign without being rewritten as an expiring offer. Keep the caption accurate about what is current.
+Film the evergreen ones once. Next year you only need new dated videos.
 
 ## Plan a simple sequence
 
-Begin with product fit and practical details. Follow with a demonstration or comparison. Publish an availability or deadline update only when the information is confirmed. Leave room to answer the questions people actually ask.
+| Week before last order date | Video |
+|---|---|
+| 3 weeks | "Gift idea": the product in use. See the [product demo shot list](/blog/product-demonstration-video-shot-list). |
+| 2 weeks | Size and options: the [size comparison video](/blog/product-size-comparison-video) |
+| 1 week | Gift wrapping and the card |
+| 3 days | "Last day to order for delivery by...", with the date on screen |
+| After the deadline | "Too late to ship? Here's a digital gift card." |
 
-Use a [size-comparison video](/blog/product-size-comparison-video) or [product demonstration](/blog/product-demonstration-video-shot-list) to make the buying decision clearer. These assets may remain useful after the seasonal announcement expires.
+## Check the queue when facts change
 
-## Audit the queue when facts change
+Scheduled videos keep posting even when stock runs out. When a price, product or date changes:
 
-Before each time-sensitive post, confirm stock, dates, prices, delivery or collection terms, and destination links. If operations change, update or pause scheduled posts rather than letting an old plan make promises the business cannot keep.
+1. Open your scheduler and filter to the season's posts.
+2. Check each one for the old fact, on screen and in the caption.
+3. Edit, swap or remove before it goes out.
 
-Use actual dates and relevant time zones for cutoffs. "Tomorrow" becomes ambiguous when someone discovers a repost later.
+## Review after the season
 
-## Schedule the post-campaign review
-
-After the season, inspect videos with expired offers or deadlines. Update context where possible and remove or replace material that remains misleading. Keep useful evergreen explanations linked to current product information.
-
-Record questions, suitable inquiries or orders where measurable, and the production effort. Do not attribute every seasonal sale to social videos; existing customers, email, search, and in-person visits can overlap.
-
-A seasonal calendar is complete only when it includes what happens after the campaign. That maintenance protects future readers and saves you from answering avoidable availability questions.
+A week after, note which videos led to orders (link clicks, discount codes, "where did you hear about us?"). Write 3 lines for next year: what to film again, what to skip, and the date you should have started.
 `,
   faq: [
     {
-      question: 'Should I delete all seasonal videos afterward?',
+      question: 'How early should I post seasonal product videos?',
       answer:
-        'No. Keep accurate, useful explanations. Review or remove content that would mislead viewers about expired dates, offers, or availability.',
+        '3 to 4 weeks before your last order date, not the holiday itself.',
     },
     {
-      question: 'Can I schedule the whole campaign in advance?',
+      question: 'Can I reuse seasonal videos next year?',
       answer:
-        'You can prepare it, but time-sensitive facts need checks near publication. Leave a clear way to pause or update the queue if operations change.',
+        "The evergreen ones, like how it's made and sizes. Remake anything with a date, price or offer.",
+    },
+    {
+      question: 'What if a product sells out?',
+      answer:
+        'Check your scheduled posts that day, and swap or remove any that show it.',
     },
   ],
 };

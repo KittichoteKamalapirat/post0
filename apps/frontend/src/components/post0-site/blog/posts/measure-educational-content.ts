@@ -8,55 +8,69 @@ export const measureEducationalContent: Post0BlogPost = {
   keyword: 'educational content metrics',
   publishAt: '2027-05-17T14:00:00Z',
   answer:
-    'Measure whether educational content helps the intended audience understand and use an idea, alongside its reach. Track the questions it produces, the next actions it invites, and the effort needed to make it, while avoiding claims that engagement proves learning.',
-  shareLine: 'Look for understanding, not just attention.',
+    'Decide what each lesson should help someone do, then measure that, not views. Saves, shares, "this worked" comments, questions that show confusion, and clicks to the next lesson tell you more. Review 8 to 10 lessons a month in one table, compare lessons of similar length and topic, and change one thing for next month.',
+  shareLine: 'Measure what the lesson helps people do.',
   body: `
-## Decide what the lesson is supposed to do
+## Decide what the lesson should do
 
-A beginner lesson may aim to clarify a concept. A course preview may help learners assess the teaching style. A service explanation may help suitable people inquire. These are different jobs, so one universal success score will be misleading.
-
-Write the purpose beside the video before filming. It is easier to interpret the result when you know what you were trying to achieve.
+| Lesson goal | What shows it worked |
+|---|---|
+| Teach a quick technique | Saves, "tried it" comments |
+| Explain a concept | Fewer confused questions, shares |
+| Lead to a longer course | Clicks to the next lesson or the course page |
+| Answer a common question | Fewer people asking it again |
 
 ## Use a small review table
 
-| Purpose | Useful signal | Important limitation |
-|---|---|---|
-| Clarify a distinction | Viewers explain it correctly in replies | Commenters are a small, self-selected group |
-| Encourage practice | People describe trying the exercise | Self-reports do not prove skill mastery |
-| Provide a resource | Relevant visits or downloads | A download does not mean it was used |
-| Explain a course | Questions about fit and prerequisites | Interest is not an enrollment |
-| Invite service inquiries | Inquiries matching your scope | Attribution may be incomplete |
+| Lesson | Length | Avg watch % | Saves per 1,000 | Confused questions | Clicks to next |
+|---|---|---|---|---|---|
+| Fractions: common denominators | 60 s | 62% | 21 | 1 | 14 |
+| Fractions: dividing | 75 s | 48% | 9 | 6 | 5 |
+| Percent of a number | 55 s | 66% | 25 | 0 | 18 |
 
-Views and retention still matter as attention signals. They do not independently establish that the viewer understood or benefited from the lesson.
+All numbers are examples. Here, "dividing" got the most confused questions and the lowest watch percentage. That's the lesson to re-explain, not the one with the fewest views.
+
+Use the same five columns as the [video review scorecard](/blog/creator-video-review-scorecard), adjusted to teaching.
 
 ## Read the questions closely
 
-A repeated question can mean the topic is valuable, but it can also mean the explanation was unclear. Distinguish "How would this change in my situation?" from "What did that word mean?" The first may suggest a follow-up; the second may suggest a revision.
+Questions show where a lesson didn't land. Sort them:
 
-Keep examples of misunderstanding without storing identifying information unnecessarily. Use a general description such as "three people confused the two labels" rather than copying sensitive comments into your planning document.
+| Kind | Example | What to change |
+|---|---|---|
+| Missing step | "Where did the 4 come from?" | Add the step on screen |
+| Wrong term | "What's a reciprocal?" | Define it, or use a simpler word |
+| Next step | "How do I do it with mixed numbers?" | That's next month's lesson |
 
 ## Compare like with like
 
-Review similar lessons on the same platform over a comparable period. Note whether a video was promoted, shared by a large account, or tied to a timely event. Do not add platform view totals and describe the sum as unique learners.
-
-For a small account, use the review to choose a practical test rather than claim statistical certainty. "Try a simpler example next time" is a reasonable decision even when the audience is too small for a reliable performance forecast.
+A 30-second tip and a 3-minute explanation aren't comparable on watch percentage. Compare lessons of similar length, topic and app. On YouTube Shorts, also note that views count every play or replay since March 31, 2025, so check "engaged views" when comparing with older Shorts.
 
 ## Decide what changes next month
 
-Choose one improvement: narrow the learning outcome, show the example earlier, clarify a technical term, or make the resource easier to find. Keep the rest of the format stable enough to observe whether the change helps.
-
-The [video review scorecard](/blog/creator-video-review-scorecard) can hold your notes. Make sure production effort is part of the review; a lesson that takes days to produce may be difficult to sustain even when it performs well.
+Pick one change for next month: re-record the most confusing lesson, add an on-screen step, or answer the top next-step question. Note it at the top of next month's table, so you can see whether it helped.
 `,
   faq: [
     {
-      question: 'Do saves prove that people learned something?',
+      question: 'What metrics matter for educational content?',
       answer:
-        'No. A save suggests interest or possible future use. Use it as one signal alongside the actual questions and actions you observe.',
+        "Saves, shares, completion, clicks to the next lesson, and the kind of questions people ask. Views alone don't show learning.",
     },
     {
-      question: 'What if I cannot track course enrollments back to a video?',
+      question: 'How often should I review educational videos?',
       answer:
-        'Describe attribution as incomplete. Ask a voluntary source question or use appropriate campaign links where available, without presenting uncertain associations as proven conversions.',
+        'Monthly, 8 to 10 lessons at a time, with one change for next month.',
+    },
+    {
+      question: 'Are comments useful data?',
+      answer:
+        'Yes. Sort questions into missing steps, unclear terms and next steps. Each kind points to a different fix.',
+    },
+  ],
+  sources: [
+    {
+      label: 'TechCrunch: YouTube changes how it counts Shorts views (2025)',
+      url: 'https://techcrunch.com/2025/03/26/youtube-is-changing-how-youtube-shorts-views-are-counted',
     },
   ],
 };

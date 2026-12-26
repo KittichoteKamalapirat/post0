@@ -1,0 +1,29 @@
+{
+  "name": "@post0/cli",
+  "version": "0.1.0",
+  "description": "Post0 from your terminal: list channels, upload media, schedule and publish posts.",
+  "type": "module",
+  "bin": {
+    "post0": "bin/post0.mjs"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "post0",
+    "social media",
+    "scheduling",
+    "cli"
+  ],
+  "homepage": "https://post0.ai/developers#cli",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KittichoteKamalapirat/post0",
+    "directory": "integrations/cli"
+  },
+  "license": "AGPL-3.0"
+}

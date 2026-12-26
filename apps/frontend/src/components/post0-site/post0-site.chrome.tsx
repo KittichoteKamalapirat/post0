@@ -217,6 +217,7 @@ const footerColumns = [
       title: 'AI assistants',
       links: [
         { href: '/mcp', label: 'MCP server' },
+        { href: '/developers', label: 'API, CLI and n8n' },
         ...POST0_ASSISTANTS.map((item) => ({
           href: `/mcp/${item.slug}`,
           label: `Post from ${item.name}`,
@@ -339,6 +340,14 @@ export const Post0SiteFooter = async () => {
         </a>
         .
       </p>
+      {POST0_SITE.appStoreUrl && (
+        // Apple's credit line, required wherever its App Store badge appears.
+        <p className="mx-auto mt-3 max-w-7xl text-xs leading-5 text-[#78716c]">
+          Apple and the Apple logo are trademarks of Apple Inc., registered in
+          the U.S. and other countries and regions. App Store is a service mark
+          of Apple Inc., registered in the U.S. and other countries and regions.
+        </p>
+      )}
     </footer>
   );
 };

@@ -31,7 +31,9 @@ import {
   SectionLabel,
   SettingsCard,
   Switch,
+  pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
+import { PlusIcon } from '@post0/frontend/components/ui/icons';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 
@@ -289,27 +291,28 @@ export const ChannelsComponent = () => {
         </button>
         {!!sorted.length && (
           <section className="flex flex-col gap-[10px]">
-            <div className="flex items-baseline justify-between px-[4px]">
+            <div className="flex flex-wrap items-center justify-between gap-[10px] px-[4px]">
               <SectionLabel>
                 {t('connected_channels', 'Connected')}
               </SectionLabel>
-              <span className="flex items-baseline gap-[12px] text-[12.5px] text-post0-muted">
+              <span className="flex flex-wrap items-center gap-[10px] text-[12.5px] text-post0-muted">
                 {!!social.length &&
                   t('platforms_connected', '{{count}} of {{total}} platforms', {
                     count: social.filter((p) => connected.has(p.identifier))
                       .length,
                     total: social.length,
                   })}
+                <RefreshChannels rows={sorted} />
                 <button
                   type="button"
                   onClick={addAccount}
-                  className="font-[600] text-post0-ink hover:underline mobile:py-[11px] mobile:-my-[11px]"
+                  className={`inline-flex h-[34px] gap-[7px] ps-[12px] pe-[14px] text-[13.5px] whitespace-nowrap mobile:h-[44px] ${pillPrimaryClassName}`}
                 >
-                  + {t('add_account', 'Add an account')}
+                  <PlusIcon size={15} />
+                  {t('add_channel', 'Add channel')}
                 </button>
               </span>
             </div>
-            <RefreshChannels rows={sorted} />
             <SettingsCard>
               {sorted.map((integration: any) => (
                 <ChannelRow

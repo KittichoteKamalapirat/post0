@@ -1,0 +1,67 @@
+name: iOS
+
+# Builds the iPhone app and runs its unit tests (and a few calendar UI tests)
+# on a simulator. Build ignores apps/ios/**, so this is the only CI for iOS.
+on:
+  pull_request:
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        # bash -eo pipefail, so a failing xcodebuild fails the step through | tail
+        shell: bash
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick a simulator
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          id=$(xcrun simctl list devices available -j \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          # Sign to run locally: no certificate, but the keychain group entitlement still applies
+          echo "SIGNING=CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: |
+          xcodebuild test -project Post0.xcodeproj -scheme Post0 \
+            -destination "id=$SIMULATOR" -only-testing:Post0Tests \
+            -resultBundlePath "$RUNNER_TEMP/unit.xcresult" $SIGNING | tail -n 80
+
+      - name: Calendar UI tests
+        run: |
+          xcodebuild test -project Post0.xcodeproj -scheme Post0 \
+            -destination "id=$SIMULATOR" \
+            -only-testing:Post0UITests/Post0UITests/testCalendarWeekView \
+            -only-testing:Post0UITests/Post0UITests/testCalendarOpensDayAgenda \
+            -only-testing:Post0UITests/Post0UITests/testCalendarAndScheduledPost \
+            -resultBundlePath "$RUNNER_TEMP/ui.xcresult" $SIGNING | tail -n 80
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          [ -d "$RUNNER_TEMP/ui.xcresult" ] && xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/ui.xcresult" --output-path "$RUNNER_TEMP/shots" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-results
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/*.xcresult
+          if-no-files-found: ignore

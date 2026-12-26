@@ -32,6 +32,7 @@ import { AllProvidersSettings } from '@post0/nestjs-libraries/dtos/posts/provide
 import { PinterestProvider } from '@post0/nestjs-libraries/integrations/social/pinterest.provider';
 import { PinterestSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 import { GetPostsDto } from '@post0/nestjs-libraries/dtos/posts/get.posts.dto';
+import { HOME_WIDGET_URI } from '@post0/nestjs-libraries/chat/ui/home.widget';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 
@@ -85,6 +86,16 @@ const publicPinterestMediaParameterSchema = z
     file_name: z.string().optional(),
   })
   .strict();
+
+const homePostSchema = z.object({
+  id: z.string(),
+  channel: z.object({ id: z.string(), name: z.string(), platform: z.string() }),
+  publishDate: z.string(),
+  state: z.string(),
+  url: z.string().optional(),
+  isTrialReel: z.boolean(),
+  text: z.string(),
+});
 
 /**
  * chatgpt: the ChatGPT plugin surface. Its tools and schemas are what OpenAI
@@ -369,6 +380,71 @@ export class Post0McpToolsService {
           };
         },
       }),
+      openPost0Home: createTool({
+        id: 'openPost0Home',
+        description:
+          'Open the Post0 home: the connected channels, the posts coming up in the next 30 days and the posts of the last 7 days. ChatGPT also opens it from its sidebar. Use it when the user wants to see their Post0 calendar or what is scheduled.',
+        mcp: {
+          annotations: {
+            title: 'Post0',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: {
+            ui: { resourceUri: HOME_WIDGET_URI },
+            // the ChatGPT sidebar shortcut, opened fullscreen with {} as input
+            'openai/ui': { entrypoints: [{ type: 'global' }] },
+            securitySchemes: [{ type: 'oauth2', scopes: ['mcp:read'] }],
+          },
+        },
+        inputSchema: z.object({}),
+        outputSchema: z.object({
+          account: z.object({ name: z.string().optional() }),
+          appUrl: z.string().optional(),
+          // display name of each platform id, for the labels
+          platforms: z.record(z.string()),
+          channels: z.array(
+            z.object({
+              id: z.string(),
+              name: z.string(),
+              platform: z.string(),
+              disabled: z.boolean(),
+            })
+          ),
+          upcoming: z.array(homePostSchema),
+          recent: z.array(homePostSchema),
+        }),
+        execute: async (input, context) => {
+          const organization = authenticatedOrganization(input, context);
+          const now = dayjs.utc();
+          const [channels, upcoming, recent] = await Promise.all([
+            this.channels(organization.id),
+            this.postsBetween(organization.id, now, now.add(30, 'day')),
+            this.postsBetween(organization.id, now.subtract(7, 'day'), now),
+          ]);
+          return {
+            account: organization.name?.trim()
+              ? { name: organization.name.trim() }
+              : {},
+            ...(process.env.FRONTEND_URL
+              ? { appUrl: process.env.FRONTEND_URL }
+              : {}),
+            platforms: Object.fromEntries(
+              socialIntegrationList
+                .filter((provider) =>
+                  isMcpConnectablePlatform(provider.identifier)
+                )
+                .map((provider) => [provider.identifier, provider.name])
+            ),
+            channels,
+            // soonest first, the way a calendar reads
+            upcoming: upcoming.reverse(),
+            recent,
+          };
+        },
+      }),
       listPost0Channels: createTool({
         id: 'listPost0Channels',
         description:
@@ -396,24 +472,9 @@ export class Post0McpToolsService {
             })
           ),
         }),
-        execute: async (input, context) => {
-          const org = organizationId(input, context);
-          const channels = await this.integrationService.getIntegrationsList(
-            org
-          );
-          return {
-            channels: channels
-              .filter((channel) =>
-                isMcpConnectablePlatform(channel.providerIdentifier)
-              )
-              .map((channel) => ({
-                id: channel.id,
-                name: channel.name,
-                platform: channel.providerIdentifier,
-                disabled: channel.disabled,
-              })),
-          };
-        },
+        execute: async (input, context) => ({
+          channels: await this.channels(organizationId(input, context)),
+        }),
       }),
       inspectPost0Channel: createTool({
         id: 'inspectPost0Channel',
@@ -956,6 +1017,58 @@ export class Post0McpToolsService {
     };
   }
 
+  // Connected channels on platforms the MCP tools can reach
+  private async channels(org: string) {
+    const channels = await this.integrationService.getIntegrationsList(org);
+    return channels
+      .filter((channel) => isMcpConnectablePlatform(channel.providerIdentifier))
+      .map((channel) => ({
+        id: channel.id,
+        name: channel.name,
+        platform: channel.providerIdentifier,
+        disabled: channel.disabled,
+      }));
+  }
+
+  // The organization's posts dated in [startDate, endDate], newest first,
+  // on platforms the MCP tools can reach
+  private async postsBetween(
+    org: string,
+    startDate: dayjs.Dayjs,
+    endDate: dayjs.Dayjs,
+    channelId?: string
+  ) {
+    const posts = await this.postsService.getPosts(org, {
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+    } as GetPostsDto);
+    return (posts as any[])
+      .filter(
+        (post) =>
+          // repeating posts come back whatever their date
+          !dayjs.utc(post.publishDate).isBefore(startDate) &&
+          !dayjs.utc(post.publishDate).isAfter(endDate) &&
+          isMcpConnectablePlatform(post.integration.providerIdentifier) &&
+          (!channelId || post.integration.id === channelId)
+      )
+      .sort(
+        (a, b) => dayjs(b.publishDate).valueOf() - dayjs(a.publishDate).valueOf()
+      )
+      .map((post) => ({
+        id: post.id,
+        channel: {
+          id: post.integration.id,
+          name: post.integration.name,
+          platform: post.integration.providerIdentifier,
+        },
+        publishDate: dayjs(post.publishDate).toISOString(),
+        state: post.state as string,
+        ...(post.releaseURL ? { url: post.releaseURL as string } : {}),
+        isTrialReel: isTrialReel(post.settings),
+        text: plainText(post.content),
+      }));
+  }
+
   private publicOnlyTools() {
     return {
       listPost0Posts: createTool({
@@ -1021,40 +1134,13 @@ export class Post0McpToolsService {
             throw new BadRequestException(
               'The date range can be at most 92 days.'
             );
-          const posts = await this.postsService.getPosts(org, {
-            startDate: startDate.toISOString(),
-            endDate: endDate.toISOString(),
-          } as GetPostsDto);
           return {
-            posts: (posts as any[])
-              .filter(
-                (post) =>
-                  // repeating posts come back whatever their date
-                  !dayjs.utc(post.publishDate).isBefore(startDate) &&
-                  !dayjs.utc(post.publishDate).isAfter(endDate) &&
-                  isMcpConnectablePlatform(
-                    post.integration.providerIdentifier
-                  ) &&
-                  (!input.channelId || post.integration.id === input.channelId)
-              )
-              .sort(
-                (a, b) =>
-                  dayjs(b.publishDate).valueOf() -
-                  dayjs(a.publishDate).valueOf()
-              )
-              .map((post) => ({
-                id: post.id,
-                channel: {
-                  id: post.integration.id,
-                  name: post.integration.name,
-                  platform: post.integration.providerIdentifier,
-                },
-                publishDate: dayjs(post.publishDate).toISOString(),
-                state: post.state,
-                ...(post.releaseURL ? { url: post.releaseURL } : {}),
-                isTrialReel: isTrialReel(post.settings),
-                text: plainText(post.content),
-              })),
+            posts: await this.postsBetween(
+              org,
+              startDate,
+              endDate,
+              input.channelId
+            ),
           };
         },
       }),
@@ -1121,6 +1207,258 @@ export class Post0McpToolsService {
               : {
                   note: 'No insights yet. The post may not be published, the platform may not have reported numbers yet (Instagram can take up to 48 hours), or the platform does not share insights for it.',
                 }),
+          };
+        },
+      }),
+      deletePost0Post: createTool({
+        id: 'deletePost0Post',
+        description:
+          'Delete one Post0 post: a draft, a scheduled post, or a published or failed one. Use listPost0Posts to find the postId. It deletes the post on its one channel with its first comment; a post made for several channels has a separate postId on each. A deleted scheduled post is never published. Deleting a published post only removes it from Post0: it stays live on the platform. This cannot be undone, so only delete a post the user asked to delete.',
+        mcp: {
+          annotations: {
+            title: 'Delete Post0 post',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          postId: z.string().describe('Post id from listPost0Posts or a create tool.'),
+        }),
+        outputSchema: z.object({
+          postId: z.string(),
+          deleted: z.literal(true),
+          note: z.string().optional(),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          const post = await this.ownPost(org, input.postId, 'deleted');
+          await this.postsService.deletePost(org, post.group);
+          return {
+            postId: post.id,
+            deleted: true as const,
+            ...(post.releaseURL || post.state === 'PUBLISHED'
+              ? {
+                  note: 'Removed from Post0 only. The post is still live on the platform; delete it there to take it down.',
+                }
+              : {}),
+          };
+        },
+      }),
+      updatePost0Post: createTool({
+        id: 'updatePost0Post',
+        description:
+          'Change a draft or a scheduled post that is not published yet: replace its caption, move it to another time, or both. Use listPost0Posts to find the postId. Its media, first comment and channel settings stay as they are. A scheduled post keeps being scheduled at the new time; a draft stays a draft. Published and failed posts cannot be changed here.',
+        mcp: {
+          annotations: {
+            title: 'Edit or reschedule Post0 post',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          postId: z.string().describe('Post id from listPost0Posts or a create tool.'),
+          text: z
+            .string()
+            .trim()
+            .min(1)
+            .optional()
+            .describe('The new caption, replacing the whole current one.'),
+          date: z
+            .string()
+            .datetime()
+            .optional()
+            .describe('The new publish time, a UTC ISO date in the future.'),
+        }),
+        outputSchema: z.object({
+          postId: z.string(),
+          publishDate: z.string(),
+          state: z.string(),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          if (input.text === undefined && !input.date)
+            throw new BadRequestException('Pass text, date or both.');
+          if (input.date && !dayjs.utc(input.date).isAfter(dayjs.utc()))
+            throw new BadRequestException('date must be in the future.');
+          const post = await this.ownPost(org, input.postId, 'changed');
+          if (post.state !== 'QUEUE' && post.state !== 'DRAFT')
+            throw new BadRequestException(
+              'Only drafts and scheduled posts that are not published yet can be changed.'
+            );
+          // it may be publishing right now
+          if (
+            post.state === 'QUEUE' &&
+            !dayjs.utc(post.publishDate).isAfter(dayjs.utc())
+          )
+            throw new BadRequestException(
+              'The publish time of this post already passed, so it cannot be changed.'
+            );
+          // The text first: it refuses a post whose time already passed, and
+          // leaves the publish workflow as it is
+          if (input.text !== undefined)
+            await this.postsService.updatePostContent(
+              org,
+              post.id,
+              contentHtml('', input.text),
+              'MCP'
+            );
+          // Like moving it on the calendar: a scheduled post is queued again at
+          // the new time, a draft keeps its state
+          if (input.date)
+            await this.postsService.changeDate(
+              org,
+              post.id,
+              input.date,
+              'schedule'
+            );
+          return {
+            postId: post.id,
+            publishDate: dayjs.utc(input.date || post.publishDate).toISOString(),
+            state: post.state as string,
+          };
+        },
+      }),
+      createPost0TextPost: createTool({
+        id: 'createPost0TextPost',
+        description:
+          'Post text with no image or video now, schedule it for later, or save it as a draft on one connected channel, for example a LinkedIn, X, Threads or Facebook post. Platforms that need media, like Instagram, TikTok, YouTube and Pinterest, refuse it; use the photo, video or Pin tools for those. Inspect the channel first for its caption limit and settings. Add firstComment to post a comment right after it. To post the same text to several platforms, call this once per channel.',
+        mcp: {
+          annotations: {
+            title: 'Create Post0 text post',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: false,
+            openWorldHint: true,
+          },
+          _meta: {
+            securitySchemes: [
+              { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+            ],
+          },
+        },
+        inputSchema: z.object({
+          channelId: z.string(),
+          text: z.string().trim().min(1).describe('The post text.'),
+          type: z.enum(['draft', 'schedule', 'now']).default('draft'),
+          date: z.string().datetime().optional(),
+          settings: settingsSchema,
+          firstComment: firstCommentSchema,
+        }),
+        outputSchema: z.object({
+          posts: z.array(
+            z.object({ postId: z.string(), integration: z.string() })
+          ),
+          warning: z
+            .string()
+            .optional()
+            .describe(
+              'Set when the post was saved as a draft but would be refused on publish, for example on a platform that needs media. Tell the user.'
+            ),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          if (input.type === 'schedule' && !input.date)
+            throw new BadRequestException(
+              'A UTC date is required for a scheduled post.'
+            );
+          const channel = await this.integrationService.getIntegrationById(
+            org,
+            input.channelId
+          );
+          if (
+            !channel ||
+            channel.deletedAt ||
+            !isMcpConnectablePlatform(channel.providerIdentifier)
+          )
+            throw new BadRequestException('Post0 channel not found.');
+          if (channel.disabled)
+            throw new BadRequestException('This Post0 channel is disabled.');
+
+          const providerSettings = {
+            ...input.settings,
+            __type: channel.providerIdentifier,
+          } as AllProvidersSettings;
+          const content = contentHtml('', input.text);
+          const comment = firstCommentValue(
+            channel.providerIdentifier,
+            input.firstComment
+          );
+
+          // Same server-side checks as the dashboard and public API; the
+          // channel's media rules refuse text alone where media is required.
+          // Like the photo tool, a draft can be incomplete
+          const [validation] = await this.postsService.validatePosts(org, [
+            {
+              integration: { id: channel.id },
+              settings: providerSettings,
+              value: [{ content, image: [] }],
+            },
+          ]);
+          if (input.type !== 'draft') {
+            if (!validation.valid) {
+              throw new BadRequestException(
+                `${validation.name}: ${
+                  validation.settingsError || 'Please fix your settings'
+                }`
+              );
+            }
+            if (validation.errors !== true) {
+              throw new BadRequestException(
+                `${validation.name}: ${validation.errors}`
+              );
+            }
+            if (validation.tooLong) {
+              throw new BadRequestException(
+                `${validation.name}: The maximum characters is ${validation.maximumCharacters}`
+              );
+            }
+          }
+
+          const posts = await this.postsService.createPost(
+            org,
+            {
+              date: input.date || new Date().toISOString(),
+              type: input.type,
+              shortLink: false,
+              tags: [],
+              posts: [
+                {
+                  integration: channel,
+                  group: makeId(10),
+                  settings: providerSettings,
+                  value: [
+                    { content, id: makeId(10), delay: 0, image: [] },
+                    ...comment,
+                  ],
+                },
+              ],
+            },
+            'MCP'
+          );
+          this.track(org, 'post_scheduled', {
+            provider_count: posts.length,
+            type: input.type,
+            source: 'mcp',
+          });
+          return {
+            posts,
+            ...(validation.errors !== true
+              ? { warning: `${validation.name}: ${validation.errors}` }
+              : {}),
           };
         },
       }),
@@ -1337,6 +1675,34 @@ export class Post0McpToolsService {
         },
       }),
     };
+  }
+
+  // A main post of the organization that the MCP tools may change or delete
+  private async ownPost(
+    org: string,
+    postId: string,
+    action: 'changed' | 'deleted'
+  ) {
+    const post = await this.postsService.getPostById(postId, org);
+    if (
+      !post ||
+      post.deletedAt ||
+      post.integration?.deletedAt ||
+      !isMcpConnectablePlatform(post.integration?.providerIdentifier)
+    )
+      throw new BadRequestException('Post0 post not found.');
+    // posts change and delete by group, which a comment shares with its post
+    if (post.parentPostId)
+      throw new BadRequestException(
+        'This id is a comment. Pass the postId of the post it belongs to.'
+      );
+    // the posts service refuses iPhone-app batch posts everywhere; say why
+    // here instead of its calendar message
+    if (post.creationMethod === 'POST0')
+      throw new BadRequestException(
+        `This post was scheduled from the Post0 iPhone app as part of a batch, so it cannot be ${action} here.`
+      );
+    return post;
   }
 
   // Only channels that listPost0Channels shows, so a returned id can be used

@@ -205,6 +205,9 @@ export interface SocialProvider
     ISocialMediaIntegration {
   identifier: string;
   refreshWait?: boolean;
+  // Its analytics() numbers may be turned into a grade that Post0 works out.
+  // Not every platform allows a score of our own made from its numbers.
+  gradeAccount?: boolean;
   convertToJPEG?: boolean;
   stripLinks?: () => boolean;
   refreshCron?: boolean;

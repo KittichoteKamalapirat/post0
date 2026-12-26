@@ -9,7 +9,7 @@ import {
 // Update ASSISTANTS_CHECKED_ON when a client's menus change.
 
 export const POST0_MCP_URL = `${POST0_SITE.url}/api/mcp-oauth-dynamic`;
-export const ASSISTANTS_CHECKED_ON = '2026-12-19';
+export const ASSISTANTS_CHECKED_ON = '2026-12-23';
 
 export type Post0Assistant = {
   slug: string;
@@ -189,9 +189,12 @@ export const POST0_ASSISTANTS: Post0Assistant[] = [
     description:
       'Connect the Post0 MCP server to OpenAI Codex to post and schedule images and videos to TikTok, Instagram, YouTube and more, including automated runs.',
     answer:
-      'Add two lines to your Codex config, run codex mcp login post0, and Codex can upload files and post or schedule them to your Post0 channels. Use a workspace API key instead of signing in for unattended automations.',
+      'In the Codex app, add Post0 under Settings, MCP servers. In the Codex CLI, add two lines to your config and run codex mcp login post0. Codex can then upload files and post or schedule them to your Post0 channels. Use a workspace API key instead of signing in for unattended automations.',
     steps: [
-      'Add the lines below to `~/.codex/config.toml`.',
+      'In the Codex app, open Settings, then MCP servers, and select Add server.',
+      'Name it Post0, choose Streamable HTTP, paste the MCP server URL above and save.',
+      'Select Restart, then Authenticate next to Post0, and select Authorize on the Post0 page.',
+      'Using the Codex CLI instead? Add the lines below to `~/.codex/config.toml`.',
       'Run `codex mcp login post0` and sign in to Post0 in the browser.',
     ],
     codeLabel: 'config.toml',
@@ -310,6 +313,21 @@ export const POST0_MCP_TOOLS: { name: string; description: string }[] = [
     name: 'getPost0PostInsights',
     description:
       'Reads a published post’s live numbers from its platform: views, likes, comments, shares and saves, plus watch time and 3-second hold rate for Instagram Reels, retention for YouTube and video stats for Pinterest.',
+  },
+  {
+    name: 'createPost0TextPost',
+    description:
+      'Posts text with no image or video to LinkedIn, X, Threads or Facebook, as a draft, scheduled or right away.',
+  },
+  {
+    name: 'updatePost0Post',
+    description:
+      'Changes the caption of a draft or scheduled post, or moves it to another time.',
+  },
+  {
+    name: 'deletePost0Post',
+    description:
+      'Deletes a draft, scheduled or published post from Post0. A scheduled post is then never published; a published one stays live on its platform.',
   },
   {
     name: 'createPost0UploadUrl',

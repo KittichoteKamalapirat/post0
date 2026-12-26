@@ -6,9 +6,15 @@ struct InspirationView: View {
     let channels: [ChannelSummary]
     let bottomInset: CGFloat
     @State private var selected: Inspiration?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private let columns = [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), alignment: .top)]
     private let platforms: [Provider] = [.instagram, .tiktok, .youtube]
+
+    private var columns: [GridItem] {
+        typeSize.isAccessibilitySize
+            ? [GridItem(.flexible(), alignment: .top)]
+            : [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), alignment: .top)]
+    }
 
     var body: some View {
         ScrollView {
@@ -140,7 +146,7 @@ struct InspirationView: View {
                     Capsule().frame(height: 14)
                     Capsule().frame(width: 80, height: 12)
                 }
-                .foregroundStyle(.black.opacity(0.065))
+                .foregroundStyle(Post0Design.quietFill)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -151,7 +157,10 @@ struct InspirationView: View {
     @ViewBuilder
     private var banner: some View {
         if let banner = library.banner {
-            HStack(spacing: 8) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
                 Text(banner.message).font(.subheadline).lineLimit(3).padding(.vertical, 10)
                 if banner.undo != nil {
                     Button("Undo") { Task { await library.undoRemoval() } }
@@ -162,8 +171,8 @@ struct InspirationView: View {
             }
             .padding(.leading, 16)
             .padding(.trailing, 4)
-            .foregroundStyle(.white)
-            .background(Post0Design.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .foregroundStyle(Post0Design.actionText)
+            .background(Post0Design.ink, in: RoundedRectangle(cornerRadius: Post0Design.fieldRadius, style: .continuous))
             .padding(.leading, Post0Design.pagePadding)
             .padding(.trailing, Post0Design.pagePadding + 56 + 12)
             .padding(.bottom, 10)
@@ -191,7 +200,7 @@ struct InspirationChannelMenu: View {
             Picker("Channel", selection: choice) {
                 Text("All channels").tag(String?.none)
                 ForEach(channels) { channel in
-                    Text("\(channel.name) · \(channel.provider.displayName)").tag(String?.some(channel.id))
+                    Text("\(channel.name) (\(channel.provider.displayName))").tag(String?.some(channel.id))
                 }
             }
         } label: {
@@ -220,16 +229,18 @@ private struct InspirationCard: View {
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 4)
-                                .background(.white, in: Capsule())
+                                .background(Post0Design.card, in: Capsule())
                                 .padding(10)
                         }
                     }
                 HStack(alignment: .top, spacing: 9) {
-                    if let provider = item.provider { ChannelIcon(asset: provider.badgeAssetName, size: 30) }
+                    if item.cover != nil, let provider = item.provider {
+                        ChannelIcon(asset: provider.badgeAssetName, size: 30)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(2)
                         if let creator = item.creatorName {
-                            Text(creator).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(creator).font(.caption).foregroundStyle(Post0Design.muted).lineLimit(1)
                         }
                         if let note, !note.isEmpty {
                             Text(note).font(.caption).lineLimit(2).padding(.top, 2)

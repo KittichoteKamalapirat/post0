@@ -43,6 +43,7 @@ struct ConnectedAppsView: View {
     let profile: SettingsProfile
     let fixture: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var expanded: Set<String> = []
     @State private var apps: [AppAuthorization]?
     @State private var selection: AppAuthorization?
@@ -65,7 +66,7 @@ struct ConnectedAppsView: View {
                     .font(.subheadline).foregroundStyle(Post0Design.muted)
                 if failed {
                     Text("Couldn’t load connected apps.")
-                    Button("Try again") { Task { await load() } }.frame(minHeight: 44)
+                    Button("Try again") { Task { await load() } }.buttonStyle(Post0SecondaryButtonStyle())
                 } else if let apps {
                     if apps.isEmpty {
                         Text("No connected apps").font(.headline).padding(.vertical, 16)
@@ -76,11 +77,12 @@ struct ConnectedAppsView: View {
                     }
                 } else { ProgressView() }
             }
-            .frame(maxWidth: 520, alignment: .leading).padding(20)
+            .frame(maxWidth: 520, alignment: .leading).padding(Post0Design.pagePadding)
         }
         .background(Post0Design.canvas.ignoresSafeArea())
         .navigationTitle("Connected apps")
         .navigationBarTitleDisplayMode(.inline)
+        .post0NavigationBar()
         .task(id: scope) { await load() }
         .alert("Revoke access?", isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } }),
                presenting: selection) { app in
@@ -98,18 +100,26 @@ struct ConnectedAppsView: View {
                 if expanded.contains(name) { expanded.remove(name) } else { expanded.insert(name) }
             } label: {
                 HStack(spacing: 12) {
-                    if ["ChatGPT", "Codex", "Claude", "Claude Code"].contains(name) {
-                        Image("Client" + (name == "Claude Code" ? "Claude" : name))
-                            .resizable().scaledToFit().frame(width: 26, height: 26).accessibilityHidden(true)
-                    } else {
-                        Image(systemName: "app").frame(width: 26).accessibilityHidden(true)
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 12))
+                    layout {
+                        if ["ChatGPT", "Codex", "Claude", "Claude Code"].contains(name) {
+                            Image("Client" + (name == "Claude Code" ? "Claude" : name))
+                                .resizable().scaledToFit().frame(width: 26, height: 26).accessibilityHidden(true)
+                        } else {
+                            Image(systemName: "app").frame(width: 26).accessibilityHidden(true)
+                        }
+                        Text(name)
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        Text(grants.count, format: .number).foregroundStyle(Post0Design.muted)
                     }
-                    Text(name)
-                    Spacer()
-                    Text(grants.count, format: .number).foregroundStyle(Post0Design.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: expanded.contains(name) ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold)).foregroundStyle(Post0Design.muted)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
+                .padding(.vertical, 10)
                 .frame(minHeight: 60).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -126,19 +136,22 @@ struct ConnectedAppsView: View {
                             Text("Connected \(date.formatted(style))")
                                 .font(.footnote).foregroundStyle(Post0Design.muted)
                         }
-                        Button(role: .destructive) { selection = app } label: {
-                            Text(revoking == app.id ? "Revoking…" : "Revoke access")
-                                .foregroundStyle(Post0Design.attention).frame(minHeight: 44)
-                        }
-                        .disabled(revoking != nil)
-                        .accessibilityIdentifier("revoke." + app.id)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
+                    Divider()
+                    Button(role: .destructive) { selection = app } label: {
+                        Text(revoking == app.id ? "Revoking…" : "Revoke access")
+                            .foregroundStyle(Post0Design.failure)
+                            .frame(maxWidth: .infinity, minHeight: Post0Design.actionHeight, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(revoking != nil)
+                    .accessibilityIdentifier("revoke." + app.id)
                 }
             }
         }
         .padding(.horizontal, 16)
-        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius))
+        .background(Post0Design.card, in: RoundedRectangle(cornerRadius: Post0Design.cardRadius, style: .continuous))
     }
 
     private func load() async {

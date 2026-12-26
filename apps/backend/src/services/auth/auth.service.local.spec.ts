@@ -22,8 +22,9 @@ describe('AuthService local authentication', () => {
         {} as any,
         {} as any,
         {} as any,
-        {} as any
-      ),
+        {} as any,
+      { attachReferral: jest.fn().mockResolvedValue(null) } as any
+    ),
     };
   };
 

@@ -485,6 +485,46 @@ export class PostActivity {
     );
   }
 
+  // Same as inAppNotification, but the email shows the post as a card (its
+  // thumbnail, caption, channel, time and a link to the live post)
+  @ActivityMethod()
+  async postNotification(
+    orgId: string,
+    postId: string,
+    subject: string,
+    message: string,
+    digest = false,
+    type: NotificationType = 'success'
+  ) {
+    let emailHtml: string | undefined;
+    try {
+      const email = await this._postService.notificationEmail(
+        orgId,
+        postId,
+        type,
+        message
+      );
+      emailHtml = email.html;
+      if (email.platform) {
+        subject = email.platform.rename(subject);
+        message = email.platform.rename(message);
+      }
+    } catch (err) {
+      // the plain message still goes out if the card can't be built
+      console.log('Could not build the post notification email', err);
+    }
+
+    await this._notificationService.inAppNotification(
+      orgId,
+      subject,
+      message,
+      true,
+      digest,
+      type,
+      emailHtml
+    );
+  }
+
   @ActivityMethod()
   async globalPlugs(integration: Integration) {
     return this._postService.checkPlugs(

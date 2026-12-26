@@ -43,6 +43,7 @@ describe('Post0BatchService.create', () => {
     const access = {
       assertEnabled: jest.fn(),
       freeVideosPerMonth: jest.fn().mockReturnValue(5),
+      freeVideosFor: jest.fn().mockResolvedValue(5),
       withinFreeQuota: jest.fn().mockResolvedValue(withinFreeQuota),
       hasActivePro: jest.fn(() => hasActivePro),
     };
@@ -240,7 +241,7 @@ describe('Post0BatchService.dispatchDecision', () => {
         post0Batch: method === 'POST0' ? { userId: 'user-1', ...post0Batch } : null,
       }),
     };
-    const access = { enabled: () => true, hasActivePro: jest.fn(hasActivePro), freeVideosPerMonth: () => 5 };
+    const access = { enabled: () => true, hasActivePro: jest.fn(hasActivePro), freeVideosPerMonth: () => 5, freeVideosFor: async () => 5 };
     const service = new Post0BatchService(repository as any, access as any, {} as any);
     return service.dispatchDecision('post-1');
   };

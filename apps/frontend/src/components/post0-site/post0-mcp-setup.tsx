@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { Post0CopyButton } from '@post0/frontend/components/post0-site/post0-copy-button';
 import { POST0_MCP_URL } from '@post0/frontend/components/post0-site/post0-assistants';
 
@@ -83,4 +84,39 @@ export const Post0SetupSteps = ({
     </ol>
     {code && <Post0CodeBlock label={codeLabel || 'Code'} code={code} />}
   </>
+);
+
+// The AI apps Post0 has setup steps for, fanned around the Post0 mark
+// (after honeydewcook.com's banner). Used on the homepage and on /mcp.
+const fanApps = [
+  { name: 'Claude', src: '/post0/ai/claude.svg', tilt: '-rotate-6' },
+  { name: 'ChatGPT', src: '/post0/ai/openai.svg', tilt: 'rotate-3 z-10' },
+  { name: 'Codex', src: '/post0/ai/codex.svg', tilt: '-rotate-3 z-10' },
+  { name: 'Cursor', src: '/post0/ai/cursor.svg', tilt: 'rotate-6' },
+];
+const fanShadow = 'shadow-[0_1px_2px_rgba(21,21,21,0.06),0_4px_12px_rgba(21,21,21,0.08)]';
+const FanTile = ({ src, tilt }: Pick<(typeof fanApps)[number], 'src' | 'tilt'>) => (
+  <span
+    className={`relative -ml-3 grid h-14 w-14 flex-none place-items-center rounded-[15px] bg-white first:ml-0 ${fanShadow} ${tilt}`}
+  >
+    <Image src={src} alt="" width={28} height={28} className="h-7 w-7" />
+  </span>
+);
+
+export const Post0AssistantLogos = ({ className = '' }: { className?: string }) => (
+  <div
+    role="img"
+    aria-label={`Works with ${fanApps.map((app) => app.name).join(', ')}`}
+    className={`flex items-center ${className}`}
+  >
+    {fanApps.slice(0, 2).map((app) => (
+      <FanTile key={app.name} src={app.src} tilt={app.tilt} />
+    ))}
+    <span className="relative z-20 -ml-3 grid h-[76px] w-[76px] flex-none place-items-center overflow-hidden rounded-[21px] bg-white shadow-[0_1px_3px_rgba(21,21,21,0.08),0_8px_20px_rgba(21,21,21,0.10)]">
+      <Image src="/post0/logo.svg" alt="" width={76} height={76} className="h-full w-full" />
+    </span>
+    {fanApps.slice(2).map((app) => (
+      <FanTile key={app.name} src={app.src} tilt={app.tilt} />
+    ))}
+  </div>
 );

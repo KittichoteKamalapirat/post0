@@ -200,6 +200,18 @@ export class IntegrationManager {
   getAllowedSocialsIntegrations() {
     return socialIntegrationList.map((p) => p.identifier);
   }
+  // Names of the platforms whose channels Post0 may grade, each once
+  getGradeAccountPlatforms() {
+    return [
+      ...new Set(
+        socialIntegrationList
+          .filter(
+            (p) => !!p.gradeAccount && !this.isHiddenProvider(p.identifier)
+          )
+          .map((p) => p.name)
+      ),
+    ];
+  }
   getChannelInformationProviders() {
     return socialIntegrationList
       .filter((p) => !!p.channelInformation)

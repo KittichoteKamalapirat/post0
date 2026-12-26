@@ -61,14 +61,14 @@ private struct UnfoldArtwork: View {
             route(from: origin, to: point, delay: delay, duration: 0.85)
             ChannelIcon(asset: provider.badgeAssetName, size: diameter * 0.54)
                 .frame(width: diameter, height: diameter)
-                .background(.white, in: Circle())
+                .background(Post0Design.card, in: Circle())
                 .overlay(Circle().strokeBorder(.black.opacity(0.055)))
                 .shadow(color: .black.opacity(0.12), radius: 6, y: 4)
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.white, Post0Design.connected)
-                        .background(.white, in: Circle())
+                        .foregroundStyle(Post0Design.card, Post0Design.connected)
+                        .background(Post0Design.card, in: Circle())
                         .scaleEffect(ease(arrival / 0.22) * (1 - ease((time - 4.35) / 0.4)))
                 }
                 .scaleEffect((0.55 + 0.45 * reveal) * (1 + 0.14 * bounce))
@@ -101,18 +101,18 @@ private struct UnfoldArtwork: View {
             }
             cover(0, width: 101 + 39 * spread)
                 .rotationEffect(.degrees(-3 * progress))
-            SeagullMascot(pose: .flying, size: 55 + 30 * spread)
+            SeagullMascot(pose: .flying, size: 46 + 39 * spread)
                 .rotationEffect(.degrees(10 - 18 * sin(.pi * progress)))
-                .offset(x: 64 + 41 * spread, y: -112 - 7 * spread - 9 * sin(.pi * progress))
+                .offset(x: 51 + 54 * spread, y: -122 + 3 * spread - 9 * sin(.pi * progress))
         }
     }
 
     private func cover(_ side: Int, width: CGFloat) -> some View {
-        let first = side == 0 ? "CreatorLifestyle" : side < 0 ? "CreatorFood" : "CreatorGaming"
-        let second = side == 0 ? "CreatorBeauty" : side < 0 ? "CreatorFitness" : "CreatorTravel"
+        let first = side == 0 ? "DishKimchiSoup" : side < 0 ? "DishCurryPot" : "DishTomYumShrimp"
+        let second = side == 0 ? "DishChristmasSoup" : side < 0 ? "DishSakuraSoup" : "DishMushroomMeatball"
         let mix = ease((time - 5.35) / 0.65)
         let shape = RoundedRectangle(cornerRadius: width * 0.16, style: .continuous)
-        return Color.white
+        return Post0Design.card
             .frame(width: width, height: width / Post0Design.storyAspect)
             .overlay {
                 ZStack {
@@ -121,13 +121,13 @@ private struct UnfoldArtwork: View {
                 }
             }
             .clipShape(shape)
-            .overlay(shape.strokeBorder(.white, lineWidth: 4))
+            .overlay(shape.strokeBorder(Post0Design.card, lineWidth: 4))
             .shadow(color: .black.opacity(0.16), radius: 9, y: 6)
             .overlay(alignment: .bottom) {
                 if progress < 0.4 {
-                    Image(side == 0 ? "PlatformTikTok" : side < 0 ? "PlatformInstagram" : "PlatformYouTube")
-                        .resizable().scaledToFit().frame(width: 23, height: 23)
-                        .padding(8).background(.white, in: Circle())
+                    ChannelIcon(asset: side == 0 ? "PlatformTikTok" : side < 0 ? "PlatformInstagram" : "PlatformYouTube", size: 23)
+                        .frame(width: 39, height: 39)
+                        .background(Post0Design.card, in: Circle())
                         .shadow(color: .black.opacity(0.1), radius: 5, y: 3)
                         .offset(x: CGFloat(side) * 25, y: 12)
                         .opacity(1 - ease(progress / 0.4))

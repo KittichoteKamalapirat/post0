@@ -116,7 +116,20 @@ export class ThirdPartyController {
       throw new HttpException('Invalid identifier', 400);
     }
 
-    return thirdPartyInstance?.instance?.[functionName](
+    // only a method the provider class declares itself, never one inherited
+    // from Object or the constructor
+    const callable =
+      functionName !== 'constructor' &&
+      Object.prototype.hasOwnProperty.call(
+        Object.getPrototypeOf(thirdPartyInstance.instance),
+        functionName
+      ) &&
+      typeof thirdPartyInstance.instance[functionName] === 'function';
+    if (!callable) {
+      throw new HttpException('Function not found', 404);
+    }
+
+    return thirdPartyInstance.instance[functionName](
       AuthService.fixedDecryption(thirdParty.apiKey),
       data
     );

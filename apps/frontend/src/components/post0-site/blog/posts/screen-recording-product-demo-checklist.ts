@@ -8,59 +8,69 @@ export const screenRecordingProductDemoChecklist: Post0BlogPost = {
   keyword: 'screen recording checklist',
   publishAt: '2027-03-22T14:00:00Z',
   answer:
-    'Prepare a product screen recording with realistic test data, a readable task path, and a clean desktop. Review the exported file for private information, missing steps, and claims that the actual interface does not support before publishing it.',
-  shareLine: 'Record the workflow, not your private workspace.',
+    'Set up a demo account with made-up data, write the clicks down as a numbered list, then record at 100% browser zoom with notifications off. Crop the active area to 1080 × 1920 for vertical apps, and keep text at least about 40 px tall in the final frame. Mark anything sped up. Then watch the export twice: once for the story, once frame by frame for private data.',
+  shareLine: 'A clean demo account, a written click list, two review passes.',
   body: `
-## Prepare a dedicated demonstration state
+## Set up a demo state
 
-Use a test account and original sample data that resemble the real task. Remove real customer records, internal dashboards, tokens, browser tabs, saved passwords, and notifications from the recording environment.
-
-Do not rely on cropping as your only protection. A window move, menu, tooltip, or final frame can expose material outside the area you expected to show.
-
-## Write the action list first
-
-Choose one completed task using the [SaaS demo script](/blog/saas-demo-video-script). Write the starting state, required actions, and result. Decide which prerequisites need to be stated even if they are not shown.
-
-| Preparation check | What to confirm |
+| Item | What to set up |
 |---|---|
-| Account | Correct role, plan, and permissions for the demonstrated task |
-| Data | Fictional or properly permitted material only |
-| Interface | Important text remains readable at the final display size |
-| Desktop | No sensitive tabs, notifications, or files in view |
-| Script | Necessary steps are included and claims match current behavior |
-| Result | The final state can be shown clearly |
+| Account | A separate demo account, never your own or a customer's |
+| Data | Made-up names: "Acme Bakery", "Sam Example", "demo@example.com" |
+| Browser | A fresh profile: no bookmarks, extensions or other tabs |
+| System | Do Not Disturb on, desktop cleared, clock hidden if you can |
+| Zoom | 100% browser zoom, a window of 1280 × 800 or similar |
 
-## Record for the viewer's screen
+Reset the demo data between takes, so every take starts the same.
 
-A wide desktop recording shrunk into vertical video can make controls unreadable. Consider recording a narrower workflow area, rebuilding the layout with separate context and detail views, or choosing a mobile demonstration when that is the real use case.
+## Write the click list first
 
-Move the cursor deliberately and pause at the important state. Do not circle every button or add constant zooms; direct attention where the explanation needs it.
+Before recording, write each step as a numbered line. For a scheduling demo:
+
+1. Click "New post".
+2. Drag in the video file.
+3. Tick 3 accounts.
+4. Pick tomorrow, 9 AM.
+5. Click "Schedule".
+
+If a step needs explaining, write the line you'll say next to it. Use the [SaaS demo video script](/blog/saas-demo-video-script) for the words around the clicks.
+
+## Record for a phone screen
+
+Most viewers will watch on a phone. A full desktop screen shrunk to a 1080-wide frame makes 14 px text unreadable.
+
+| Problem | Fix |
+|---|---|
+| Text too small | Record a smaller window, or crop to the active area and zoom in |
+| Cursor hard to follow | Turn on a larger cursor or a click highlight |
+| Quick jumps between screens | Pause 1 second on each new screen |
+| Dead time while uploading | Cut it, and say "sped up" if you shorten waiting |
 
 ## Be honest about editing
 
-Removing a wait can help pacing. Do not let it imply a processing speed or automation that users will not experience. If a sequence is sped up or steps are condensed, make that clear when the difference matters.
+Cutting a loading spinner is fine. Cutting out a step the user has to do isn't. If anything is sped up, put "sped up" on screen. If a feature is in beta, say so.
 
-A demo should show the released behavior. Label beta or prototype screens explicitly. If an error occurs, re-record a valid path or explain the error as the subject of a separate video.
+## Review the export twice
 
-## Review the export in two passes
+**Pass 1, the story:** watch at normal speed. Does each step follow? Can you read every label on a phone?
 
-First watch for explanation quality: can someone see the action and result? Then inspect for exposure: names, emails, credentials, notifications, URLs with sensitive parameters, and hidden panels that briefly appear.
-
-Check captions and narration against the final interface. A late edit can leave a spoken instruction pointing to a button that is no longer visible.
-
-Save the final file, product version or recording date, and source project together. When the interface changes, you can identify which demo needs review rather than leaving outdated instructions in circulation.
+**Pass 2, private data:** scrub frame by frame. Look for real emails, names in a dropdown, browser autofill, notification pop-ups and anything in a corner of the screen.
 `,
   faq: [
     {
-      question: 'Is blurring enough to protect sensitive information?',
+      question: 'What resolution should I record a demo in?',
       answer:
-        'Avoid recording sensitive information in the first place. If blurring is necessary, review every relevant frame and the exported file, including transitions and menus.',
+        'Record at full resolution, then crop to the active area. For vertical apps, export 1080 × 1920 with readable text.',
     },
     {
-      question:
-        'Should I use a real customer account to make the demo credible?',
+      question: 'Can I speed up a screen recording?',
       answer:
-        'Use realistic sample data instead. A demonstration can be credible without exposing private customer information.',
+        "Speed up waiting, like uploads, and say so on screen. Don't hide steps the user has to do.",
+    },
+    {
+      question: 'How do I stop private data showing?',
+      answer:
+        'Use a separate demo account with made-up data, a clean browser profile, and check the export frame by frame.',
     },
   ],
 };

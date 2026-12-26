@@ -38,6 +38,8 @@ import { ShortLinkService } from '@post0/nestjs-libraries/short-linking/short.li
 import { WebhookController } from '@post0/backend/api/routes/webhooks.controller';
 import { SignatureController } from '@post0/backend/api/routes/signature.controller';
 import { InspirationsController } from '@post0/backend/api/routes/inspirations.controller';
+import { VideoProjectsController } from '@post0/backend/api/routes/video-projects.controller';
+import { CreatorToolsController } from '@post0/backend/api/routes/creator-tools.controller';
 import { AutopostController } from '@post0/backend/api/routes/autopost.controller';
 import { SetsController } from '@post0/backend/api/routes/sets.controller';
 import { ThirdPartyController } from '@post0/backend/api/routes/third-party.controller';
@@ -62,6 +64,9 @@ import { OauthProvider } from '@post0/backend/services/auth/providers/oauth.prov
 import { NativeAuthVerifierService } from '@post0/backend/services/auth/native-auth-verifier.service';
 import { Post0BatchesController } from '@post0/backend/api/routes/post0-batches.controller';
 import { StripeController } from '@post0/backend/api/routes/stripe.controller';
+import { SeoController } from '@post0/backend/api/routes/seo.controller';
+import { LeagueController } from '@post0/backend/api/routes/league.controller';
+import { ListenersController } from '@post0/backend/api/routes/listeners.controller';
 
 const authenticatedController = [
   UsersController,
@@ -78,6 +83,8 @@ const authenticatedController = [
   WebhookController,
   SignatureController,
   InspirationsController,
+  VideoProjectsController,
+  CreatorToolsController,
   AutopostController,
   SetsController,
   ThirdPartyController,
@@ -86,6 +93,9 @@ const authenticatedController = [
   OAuthAuthorizedController,
   AnnouncementsController,
   AdminController,
+  SeoController,
+  ListenersController,
+  LeagueController,
 ];
 
 // What a guest workspace may call, every other authenticated controller is

@@ -2,6 +2,7 @@ import { Provider } from '@prisma/client';
 import { AuthService as TokenService } from '@post0/helpers/auth/auth.service';
 import { AuthService } from './auth.service';
 import { NewsletterService } from '@post0/nestjs-libraries/newsletter/newsletter.service';
+import { CustomerIoService } from '@post0/nestjs-libraries/customer-io/customer-io.service';
 import { AUTH_IDENTITY_NAMESPACES } from '@post0/nestjs-libraries/database/prisma/auth-identities/external-identity';
 
 describe('AuthService native authentication', () => {
@@ -28,7 +29,8 @@ describe('AuthService native authentication', () => {
       {} as any,
       { verify: jest.fn().mockResolvedValue(identity) } as any,
       resolver as any,
-      {} as any
+      {} as any,
+      { attachReferral: jest.fn().mockResolvedValue(null) } as any
     );
     return { service, resolver };
   };
@@ -46,7 +48,8 @@ describe('AuthService native authentication', () => {
       {} as any, {} as any,
       { verify: async () => ({}) } as any,
       { claimGuest: async () => ({ user: existing, created: false, organizationId: claimed }) } as any,
-      {} as any
+      {} as any,
+      { attachReferral: jest.fn().mockResolvedValue(null) } as any
     );
     const result = await service.routeNativeAuth({} as any, '127.0.0.1', 'iPhone', 'temporary');
     expect(result.organizationId).toBe('company');
@@ -98,6 +101,7 @@ describe('AuthService native authentication', () => {
       },
     ]);
     jest.spyOn(NewsletterService, 'register').mockResolvedValue(undefined);
+    jest.spyOn(CustomerIoService, 'track').mockResolvedValue(undefined);
 
     const result = await service.routeNativeAuth(
       {
@@ -120,6 +124,12 @@ describe('AuthService native authentication', () => {
       userAgent: 'Post0 iOS',
     });
     expect(NewsletterService.register).toHaveBeenCalledTimes(1);
+    expect(CustomerIoService.track).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'new-user-id', post0Guest: false }),
+      'signed_up',
+      { source: 'ios', method: Provider.APPLE },
+      { signup_source: 'ios' }
+    );
   });
 
   it('returns the canonical user when a second authoritative provider is linked', async () => {

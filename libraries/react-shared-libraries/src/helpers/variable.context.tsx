@@ -30,12 +30,17 @@ interface VariableContextInterface {
   dub: boolean;
   transloadit: string[];
   mediaProcessing: boolean;
+  createEnabled?: boolean;
+  toolsEnabled?: boolean;
+  leagueEnabled?: boolean;
+  listeningEnabled?: boolean;
   sentryDsn: string;
   extensionId: string;
   googleAdsId?: string;
   googleAdsTrialTracking?: string;
   recaptchaSiteKey?: string;
   post0RevenueCatKey?: string;
+  seoEnabled?: boolean;
 }
 const VariableContext = createContext({
   stripeClient: '',
@@ -67,10 +72,15 @@ const VariableContext = createContext({
   dub: false,
   transloadit: [],
   mediaProcessing: false,
+  createEnabled: false,
+  toolsEnabled: false,
+  leagueEnabled: false,
+  listeningEnabled: false,
   sentryDsn: '',
   extensionId: '',
   recaptchaSiteKey: '',
   post0RevenueCatKey: '',
+  seoEnabled: false,
 } as VariableContextInterface);
 export const VariableContextComponent: FC<
   VariableContextInterface & {
