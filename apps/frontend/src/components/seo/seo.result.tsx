@@ -24,6 +24,7 @@ import {
 import { webUrl } from '@post0/frontend/components/inspiration/inspiration.types';
 import { SEO_ENGINES } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { useSeoCheck } from '@post0/frontend/components/seo/use.seo';
+import { SeoInsightSections } from '@post0/frontend/components/seo/seo.insights';
 import { SeoAnswer, SeoCheck } from '@post0/frontend/components/seo/seo.types';
 
 type AnswerState =
@@ -290,17 +291,29 @@ export const useNamedIn = () => {
 
 const Score: FC<{ check: SeoCheck }> = ({ check }) => {
   const t = useT();
-  const namedIn = useNamedIn();
-  const { answered, named, cited } = check.summary.overall;
+  const { score } = check.insights;
+  const { cited } = check.summary.overall;
 
   return (
     <div className="flex flex-col gap-[6px] bg-white border border-post0-line rounded-[12px] p-[18px]">
+      {!!score && (
+        <div className="text-[40px] leading-[1] font-[700] tracking-[-0.03em] tabular-nums">
+          {t('seo_percent', '{{percent}}%', { percent: score.percent })}
+        </div>
+      )}
       <h3 className="text-[24px] leading-[1.2] font-[700] tracking-[-0.01em]">
-        {answered
-          ? namedIn(named, answered)
+        {score
+          ? t(
+              'seo_ai_named',
+              'AI named you in {{named}} of {{count}} answers',
+              {
+                named: score.mentioned,
+                count: score.answered,
+              }
+            )
           : t('seo_no_score', 'No assistant gave an answer this time')}
       </h3>
-      {!!answered && (
+      {!!score && (
         <p className="text-[13px] leading-[1.45] text-post0-muted">
           {t(
             'seo_score_explained',
@@ -333,51 +346,6 @@ const Assistants: FC<{ check: SeoCheck }> = ({ check }) => {
         </SettingsRow>
       ))}
     </SettingsSection>
-  );
-};
-
-const RivalsAndSites: FC<{ check: SeoCheck }> = ({ check }) => {
-  const t = useT();
-  const namedIn = useNamedIn();
-  const { rivals, domains, overall } = check.summary;
-
-  return (
-    <>
-      {!!rivals.length && (
-        <SettingsSection title={t('seo_you_and_rivals', 'You and your rivals')}>
-          {[
-            {
-              name: t('seo_you', '{{brand}} (you)', {
-                brand: check.brand,
-                // React escapes it already
-                interpolation: { escapeValue: false },
-              }),
-              named: overall.named,
-            },
-            ...rivals,
-          ].map((rival, index) => (
-            <SettingsRow key={index} label={rival.name}>
-              <Value>{namedIn(rival.named, overall.answered)}</Value>
-            </SettingsRow>
-          ))}
-        </SettingsSection>
-      )}
-      {!!domains.length && (
-        <SettingsSection
-          title={t('seo_top_sites', 'Sites the assistants used most')}
-        >
-          {domains.map((p) => (
-            <SettingsRow key={p.domain} label={p.domain}>
-              <Value>
-                {t('seo_in_answers', 'in {{count}} answers', {
-                  count: p.count,
-                })}
-              </Value>
-            </SettingsRow>
-          ))}
-        </SettingsSection>
-      )}
-    </>
   );
 };
 
@@ -463,8 +431,8 @@ export const SeoResult: FC<{
             <>
               <Score check={check} />
               <Assistants check={check} />
+              <SeoInsightSections check={check} />
               <Questions check={check} />
-              <RivalsAndSites check={check} />
             </>
           )}
         </>

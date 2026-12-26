@@ -11,7 +11,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Seo } from './seo';
 import type { SeoAnswer, SeoCheck, SeoOverview } from './seo.types';
 
-const api = vi.hoisted(() => ({ request: vi.fn() }));
+const api = vi.hoisted(() => ({
+  request: vi.fn(),
+  compose: vi.fn(),
+  toast: vi.fn(),
+  createEnabled: true,
+}));
 const nav = vi.hoisted(() => {
   let search = '';
   const listeners = new Set<() => void>();
@@ -32,6 +37,17 @@ const nav = vi.hoisted(() => {
 
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
+}));
+// its own behaviour is covered where the Create page uses it
+vi.mock(
+  '@post0/frontend/components/launches/helpers/use.open.composer',
+  () => ({ useOpenComposer: () => api.compose })
+);
+vi.mock('@post0/react/helpers/variable.context', () => ({
+  useVariables: () => ({ createEnabled: api.createEnabled }),
+}));
+vi.mock('@post0/react/toaster/toaster', () => ({
+  useToaster: () => ({ show: api.toast }),
 }));
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
@@ -91,7 +107,7 @@ const own = (mentioned: boolean, cited = false) => [
 ];
 
 const BEST = 'Which tool schedules posts?';
-const SCORE = 'Named in 2 of 4 answers';
+const SCORE = 'AI named you in 1 of 4 answers';
 const CHEAP = 'What is the cheapest scheduler?';
 
 const done: SeoCheck = {
@@ -131,17 +147,49 @@ const done: SeoCheck = {
     }),
   ],
   summary: {
-    overall: { answered: 4, named: 2, cited: 2 },
+    overall: { answered: 4, named: 1, cited: 2 },
     engines: [
       { engine: 'chatgpt', answered: 2, named: 1, cited: 1 },
       { engine: 'gemini', answered: 1, named: 0, cited: 0 },
-      { engine: 'google_ai_overview', answered: 1, named: 1, cited: 1 },
+      { engine: 'google_ai_overview', answered: 1, named: 0, cited: 1 },
     ],
     rivals: [{ name: 'Buffer', named: 2 }],
     domains: [
       { domain: 'tomandjerry.com', count: 2 },
       { domain: 'bad.example', count: 1 },
     ],
+  },
+  insights: {
+    score: { percent: 25, mentioned: 1, answered: 4 },
+    brands: [
+      { name: 'Buffer', kind: 'listed', count: 2 },
+      { name: 'Tom & Jerry', kind: 'own', count: 1 },
+      { name: 'Later', kind: 'other', count: 1 },
+    ],
+    sources: [
+      {
+        domain: 'tomandjerry.com',
+        kind: 'own',
+        count: 2,
+        url: 'https://tomandjerry.com/guide',
+        title: 'A guide they cite',
+      },
+      {
+        domain: 'reddit.com',
+        kind: 'community',
+        count: 1,
+        url: 'https://reddit.com/r/scheduling',
+        title: null,
+      },
+      {
+        domain: 'bad.example',
+        kind: 'other',
+        count: 1,
+        url: 'javascript:alert(1)',
+        title: 'A bad page',
+      },
+    ],
+    gaps: [{ question: CHEAP, brands: ['Buffer', 'Later'] }],
   },
 };
 
@@ -182,6 +230,9 @@ beforeEach(() => {
     questions: () => reply({ questions: [] }),
   };
   api.request.mockReset();
+  api.compose.mockReset();
+  api.toast.mockReset();
+  api.createEnabled = true;
   api.request.mockImplementation((path: string, options: RequestInit = {}) => {
     if (path === '/seo/checks') {
       return options.method === 'POST' ? state.start() : reply(state.overview);
@@ -468,6 +519,7 @@ it('writes a check id into the address safely', async () => {
         createdAt: '2026-12-26T06:00:00.000Z',
         named: 1,
         answered: 1,
+        score: { percent: 100, mentioned: 1, answered: 1 },
       },
     ],
   });
@@ -490,6 +542,7 @@ it('lists past checks and opens one', async () => {
         createdAt: '2026-12-26T06:00:00.000Z',
         named: 2,
         answered: 4,
+        score: { percent: 50, mentioned: 2, answered: 4 },
       },
     ],
   });
@@ -528,12 +581,162 @@ it('shows each question and assistant as named, not named, no answer or failed',
   ]);
 
   expect(screen.getByRole('heading', { name: SCORE })).toBeTruthy();
+  expect(screen.getByText('25%')).toBeTruthy();
   expect(
     screen.getByText(/Your website was a source in 2 answers\./)
   ).toBeTruthy();
-  expect(screen.getByText('Tom & Jerry (you)')).toBeTruthy();
-  expect(screen.getByText('Buffer')).toBeTruthy();
-  expect(screen.getByText('in 1 answer')).toBeTruthy();
+});
+
+const section = (title: string) =>
+  within(screen.getByText(title).closest('section')!);
+const openCheck = async () => {
+  nav.push('/seo?result=c1');
+  show();
+  await screen.findByRole('heading', { name: SCORE });
+};
+
+it('ranks the brands, marking the customer and the ones found', async () => {
+  await openCheck();
+  const who = section('Who AI recommends');
+
+  expect(
+    who.getByText('Tom & Jerry (you)').closest('.bg-post0-fill')
+  ).toBeTruthy();
+  expect(who.getByText('Buffer').closest('.bg-post0-fill')).toBeNull();
+  expect(who.getByText('in 2 answers')).toBeTruthy();
+  expect(who.getAllByText('Found in answers')).toHaveLength(1);
+  expect(who.getByText('Later').parentElement!.parentElement!.textContent).toBe(
+    'LaterFound in answers'
+  );
+});
+
+it('keeps every rival and only ten of the brands found', async () => {
+  const found = Array.from({ length: 14 }, (_, i) => ({
+    name: `Found ${i + 1}`,
+    kind: 'other' as const,
+    count: 3,
+  }));
+  state.checks.c1 = {
+    ...done,
+    insights: {
+      ...done.insights,
+      brands: [...found, ...done.insights.brands],
+    },
+  };
+  await openCheck();
+  const who = section('Who AI recommends');
+
+  expect(who.getByText('Found 10')).toBeTruthy();
+  expect(who.queryByText('Found 11')).toBeNull();
+  expect(who.getByText('Buffer')).toBeTruthy();
+  expect(who.getByText('Tom & Jerry (you)')).toBeTruthy();
+});
+
+it('says what kind each cited site is and links an example', async () => {
+  await openCheck();
+  const sites = section('Sites AI reads');
+
+  for (const label of ['Your site', 'Community', 'Website']) {
+    expect(sites.getByText(label)).toBeTruthy();
+  }
+  const link = sites.getByRole('link', { name: 'A guide they cite' });
+  expect(link.getAttribute('href')).toBe('https://tomandjerry.com/guide');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+  expect(sites.getByRole('link', { name: 'Example page' })).toBeTruthy();
+  expect(sites.getByText('A bad page')).toBeTruthy();
+  expect(sites.queryByRole('link', { name: 'A bad page' })).toBeNull();
+});
+
+const IDEA = `Answer this question people ask AI: "${CHEAP}". Show how Tom & Jerry helps.`;
+
+it('turns a missed question into a video, a copied idea or a post', async () => {
+  const writeText = vi.fn(async () => undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  await openCheck();
+  const missing = section('Where you are missing');
+
+  expect(missing.getByText('AI named: Buffer, Later instead')).toBeTruthy();
+  const video = missing.getByRole('link', { name: `Make a video: ${CHEAP}` });
+  const address = new URL(video.getAttribute('href')!, 'https://post0.test');
+  expect(address.pathname).toBe('/create');
+  expect(Object.fromEntries(address.searchParams)).toEqual({
+    format: 'tips',
+    idea: IDEA,
+    write: '1',
+  });
+
+  await act(async () => press(`Copy post idea: ${CHEAP}`));
+  expect(writeText).toHaveBeenCalledWith(IDEA);
+  expect(api.toast).toHaveBeenCalledWith('Copied', 'success');
+
+  press(`Write a post: ${CHEAP}`);
+  expect(api.compose).toHaveBeenCalledWith([{ content: CHEAP }]);
+});
+
+it('writes a long or odd question into the address and the post safely', async () => {
+  const question = `Is <b>this</b> & that ${'x'.repeat(430)}\u{1F600}`;
+  state.checks.c1 = {
+    ...done,
+    insights: { ...done.insights, gaps: [{ question, brands: [] }] },
+  };
+  await openCheck();
+  const missing = section('Where you are missing');
+
+  expect(missing.getByText('AI named no brand here.')).toBeTruthy();
+  const href = missing.getByRole('link').getAttribute('href')!;
+  const idea = new URL(href, 'https://post0.test').searchParams.get('idea')!;
+  expect(idea.length).toBeLessThanOrEqual(500);
+  expect(idea).not.toMatch(/\p{Surrogate}/u);
+
+  press(`Write a post: ${question}`);
+  expect(api.compose.mock.calls[0][0][0].content).toContain(
+    'Is &lt;b&gt;this&lt;/b&gt; &amp; that'
+  );
+});
+
+it('offers no video where Create is switched off', async () => {
+  api.createEnabled = false;
+  await openCheck();
+
+  expect(screen.queryByRole('link', { name: /Make a video/ })).toBeNull();
+  expect(
+    screen.getByRole('button', { name: `Write a post: ${CHEAP}` })
+  ).toBeTruthy();
+});
+
+it('says so when the customer is missing nowhere', async () => {
+  state.checks.c1 = {
+    ...done,
+    insights: { ...done.insights, gaps: [] },
+  };
+  await openCheck();
+
+  expect(
+    screen.getByText('AI named you for every question it answered.')
+  ).toBeTruthy();
+});
+
+it('shows no insights when nothing was answered', async () => {
+  state.checks.c1 = {
+    ...done,
+    insights: {
+      score: null,
+      brands: [{ name: 'Tom & Jerry', kind: 'own', count: 0 }],
+      sources: [],
+      gaps: [],
+    },
+  };
+  nav.push('/seo?result=c1');
+  show();
+
+  expect(
+    await screen.findByRole('heading', {
+      name: 'No assistant gave an answer this time',
+    })
+  ).toBeTruthy();
+  expect(screen.queryByText('Who AI recommends')).toBeNull();
+  expect(screen.queryByText('Where you are missing')).toBeNull();
 });
 
 it('opens an answer as plain text and links only web sources', async () => {
