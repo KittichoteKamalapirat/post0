@@ -38,6 +38,7 @@ import { ShortLinkService } from '@post0/nestjs-libraries/short-linking/short.li
 import { WebhookController } from '@post0/backend/api/routes/webhooks.controller';
 import { SignatureController } from '@post0/backend/api/routes/signature.controller';
 import { InspirationsController } from '@post0/backend/api/routes/inspirations.controller';
+import { VideoProjectsController } from '@post0/backend/api/routes/video-projects.controller';
 import { AutopostController } from '@post0/backend/api/routes/autopost.controller';
 import { SetsController } from '@post0/backend/api/routes/sets.controller';
 import { ThirdPartyController } from '@post0/backend/api/routes/third-party.controller';
@@ -79,6 +80,7 @@ const authenticatedController = [
   WebhookController,
   SignatureController,
   InspirationsController,
+  VideoProjectsController,
   AutopostController,
   SetsController,
   ThirdPartyController,

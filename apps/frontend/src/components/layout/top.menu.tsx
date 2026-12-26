@@ -11,6 +11,8 @@ interface MenuItemInterface {
   path: string;
   role?: string[];
   hide?: boolean;
+  // the phone tab bar is full: there the item sits in the account sheet
+  inAccountSheet?: boolean;
   requireBilling?: boolean;
   onClick?: () => void;
 }
@@ -25,6 +27,8 @@ export const useCalendarLabel = () => {
 
 export const useMenuItem = () => {
   const t = useT();
+  const user = useUser();
+  const { createEnabled } = useVariables();
   const calendarLabel = useCalendarLabel();
 
   const firstMenu = [
@@ -48,6 +52,29 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/launches',
+    },
+    {
+      name: t('create', 'Create'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M8.25 7.25L12.75 10L8.25 12.75V7.25ZM6.25 17.5H13.75C15.8211 17.5 17.5 15.8211 17.5 13.75V6.25C17.5 4.17893 15.8211 2.5 13.75 2.5H6.25C4.17893 2.5 2.5 4.17893 2.5 6.25V13.75C2.5 15.8211 4.17893 17.5 6.25 17.5Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/create',
+      hide: !createEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
     },
     {
       name: t('analytics', 'Analytics'),

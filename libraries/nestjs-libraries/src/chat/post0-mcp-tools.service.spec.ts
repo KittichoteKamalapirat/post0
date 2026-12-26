@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { Post0McpToolsService } from './post0-mcp-tools.service';
 import { runWithContext } from './async.storage';
 import { PostHogService } from '@post0/nestjs-libraries/posthog/posthog.service';
@@ -96,6 +97,8 @@ describe('Post0McpToolsService', () => {
       'listPost0Posts',
       'getPost0PostInsights',
       'deletePost0Post',
+      'updatePost0Post',
+      'createPost0TextPost',
       'createPost0UploadUrl',
       'listPost0Inspiration',
       'savePost0Inspiration',
@@ -1149,6 +1152,188 @@ describe('Post0McpToolsService', () => {
         }).execute({ postId: 'post-1' }, context)
       ).rejects.toThrow(message);
       expect(deletePost).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('editing and rescheduling a post', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1' } } },
+      requestContext: new Map<string, string>(),
+    };
+    const future = dayjs().add(2, 'day').toISOString();
+    const scheduled = {
+      id: 'post-1',
+      group: 'group-1',
+      state: 'QUEUE',
+      publishDate: dayjs().add(1, 'day').toDate(),
+      parentPostId: null,
+      creationMethod: 'MCP',
+      deletedAt: null,
+      integration: { providerIdentifier: 'linkedin', deletedAt: null },
+    };
+    const setup = (post: unknown) => {
+      const postsService = {
+        getPostById: jest.fn().mockResolvedValue(post),
+        updatePostContent: jest.fn().mockResolvedValue({ postId: 'post-1' }),
+        changeDate: jest.fn().mockResolvedValue({}),
+      };
+      const tool = new Post0McpToolsService(
+        null!,
+        null!,
+        postsService as any,
+        null!,
+        null!
+      ).tools('public').updatePost0Post as any;
+      return { tool, postsService };
+    };
+
+    it('stays off the reviewed ChatGPT surface', () => {
+      expect(Object.keys(tools)).not.toContain('updatePost0Post');
+    });
+
+    it('replaces the caption and leaves the time alone', async () => {
+      const { tool, postsService } = setup(scheduled);
+      const result = await tool.execute(
+        tool.inputSchema.parse({ postId: 'post-1', text: 'New & better' }),
+        context
+      );
+      expect(postsService.getPostById).toHaveBeenCalledWith('post-1', 'org-1');
+      expect(postsService.updatePostContent).toHaveBeenCalledWith(
+        'org-1',
+        'post-1',
+        '<p>New &amp; better</p>',
+        'MCP'
+      );
+      expect(postsService.changeDate).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        postId: 'post-1',
+        publishDate: scheduled.publishDate.toISOString(),
+        state: 'QUEUE',
+      });
+    });
+
+    it('moves a post like the calendar does', async () => {
+      const { tool, postsService } = setup({ ...scheduled, state: 'DRAFT' });
+      const result = await tool.execute(
+        tool.inputSchema.parse({ postId: 'post-1', date: future }),
+        context
+      );
+      expect(postsService.updatePostContent).not.toHaveBeenCalled();
+      expect(postsService.changeDate).toHaveBeenCalledWith(
+        'org-1',
+        'post-1',
+        future,
+        'schedule'
+      );
+      expect(result).toMatchObject({ publishDate: future, state: 'DRAFT' });
+    });
+
+    it.each([
+      ['nothing to change', scheduled, {}, 'Pass text, date or both.'],
+      ['a time in the past', scheduled, { date: '2020-01-01T00:00:00Z' }, 'date must be in the future.'],
+      ['a published post', { ...scheduled, state: 'PUBLISHED' }, { text: 'x' }, 'Only drafts and scheduled posts'],
+      ['a failed post', { ...scheduled, state: 'ERROR' }, { text: 'x' }, 'Only drafts and scheduled posts'],
+      [
+        'a scheduled post whose time passed',
+        { ...scheduled, publishDate: dayjs().subtract(1, 'minute').toDate() },
+        { text: 'x' },
+        'already passed',
+      ],
+      ['a comment', { ...scheduled, parentPostId: 'post-0' }, { text: 'x' }, 'This id is a comment'],
+      ['an iPhone app batch post', { ...scheduled, creationMethod: 'POST0' }, { text: 'x' }, 'cannot be changed here'],
+      ['another organization', null, { text: 'x' }, 'Post0 post not found.'],
+    ])('refuses %s', async (_name, post, changes, message) => {
+      const { tool, postsService } = setup(post);
+      await expect(
+        tool.execute(tool.inputSchema.parse({ postId: 'post-1', ...changes }), context)
+      ).rejects.toThrow(message);
+      expect(postsService.updatePostContent).not.toHaveBeenCalled();
+      expect(postsService.changeDate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('text posts', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org' } } },
+      requestContext: new Map(),
+    };
+    const setup = (validation: Record<string, unknown> = {}) => {
+      const integrationService = {
+        getIntegrationById: jest.fn().mockResolvedValue({
+          id: 'li',
+          providerIdentifier: 'linkedin',
+          disabled: false,
+        }),
+      };
+      const postsService = {
+        validatePosts: jest.fn().mockResolvedValue([
+          {
+            name: 'Shane',
+            valid: true,
+            errors: true,
+            tooLong: false,
+            emptyContent: false,
+            ...validation,
+          },
+        ]),
+        createPost: jest
+          .fn()
+          .mockResolvedValue([{ postId: 'p1', integration: 'li' }]),
+      };
+      const tool = new Post0McpToolsService(
+        integrationService as any,
+        null!,
+        postsService as any,
+        null!,
+        null!
+      ).tools('public').createPost0TextPost as any;
+      return { tool, postsService };
+    };
+
+    it('stays off the reviewed ChatGPT surface', () => {
+      expect(Object.keys(tools)).not.toContain('createPost0TextPost');
+    });
+
+    it('creates a post with the text and no media', async () => {
+      const { tool, postsService } = setup();
+      const result = await tool.execute(
+        tool.inputSchema.parse({
+          channelId: 'li',
+          text: 'Line one\nLine two',
+          type: 'schedule',
+          date: '2027-01-02T03:00:00Z',
+        }),
+        context
+      );
+      const [org, body, method] = postsService.createPost.mock.calls[0];
+      expect(org).toBe('org');
+      expect(method).toBe('MCP');
+      expect(body.type).toBe('schedule');
+      expect(body.posts[0].settings.__type).toBe('linkedin');
+      expect(body.posts[0].value).toEqual([
+        expect.objectContaining({ content: '<p>Line one\nLine two</p>', image: [] }),
+      ]);
+      expect(result).toEqual({ posts: [{ postId: 'p1', integration: 'li' }] });
+    });
+
+    it('refuses to publish where the channel needs media', async () => {
+      const { tool, postsService } = setup({ errors: 'Instagram needs media' });
+      await expect(
+        tool.execute(
+          tool.inputSchema.parse({ channelId: 'li', text: 'Hi', type: 'now' }),
+          context
+        )
+      ).rejects.toThrow('Shane: Instagram needs media');
+      expect(postsService.createPost).not.toHaveBeenCalled();
+    });
+
+    it('saves such a draft anyway, with a warning', async () => {
+      const { tool } = setup({ errors: 'Instagram needs media' });
+      const result = await tool.execute(
+        tool.inputSchema.parse({ channelId: 'li', text: 'Hi' }),
+        context
+      );
+      expect(result.warning).toBe('Shane: Instagram needs media');
     });
   });
 

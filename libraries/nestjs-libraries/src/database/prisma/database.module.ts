@@ -41,6 +41,9 @@ import { WebhooksRepository } from '@post0/nestjs-libraries/database/prisma/webh
 import { WebhooksService } from '@post0/nestjs-libraries/database/prisma/webhooks/webhooks.service';
 import { SignatureRepository } from '@post0/nestjs-libraries/database/prisma/signatures/signature.repository';
 import { SignatureService } from '@post0/nestjs-libraries/database/prisma/signatures/signature.service';
+import { VideoProjectRepository } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.repository';
+import { VideoProjectService } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.service';
+import { AppRecordingRenderer } from '@post0/nestjs-libraries/videos/app-recording/app.recording.renderer';
 import { InspirationRepository } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.repository';
 import { InspirationService } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.service';
 import { AutopostRepository } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.repository';
@@ -121,6 +124,9 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     DeepgramService,
     ClippingService,
     ClippingRepository,
+    VideoProjectService,
+    VideoProjectRepository,
+    AppRecordingRenderer,
     FalService,
     EmailService,
     TrackService,

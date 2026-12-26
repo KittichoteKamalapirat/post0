@@ -53,6 +53,7 @@ model Organization {
   thirdParty          ThirdParty[]
   usedCodes           UsedCodes[]
   users               UserOrganization[]
+  videoProjects       VideoProject[]
   webhooks            Webhooks[]
   oauthApp            OAuthApp[]
   oauthAuthorizations OAuthAuthorization[]
@@ -371,6 +372,29 @@ model ClippingClip {
   clipping   Clipping  @relation(fields: [clippingId], references: [id])
 
   @@index([clippingId])
+}
+
+// A video made on the Create page. Making it again is a new row, so every
+// finished video keeps the script it was made from
+model VideoProject {
+  id             String       @id @default(uuid())
+  organizationId String
+  format         String
+  idea           String
+  // the lines on screen in order, the opening lines offered and the post caption
+  script         String
+  captionStyle   String
+  recordingId    String
+  status         String       @default("making")
+  error          String?
+  mediaId        String?
+  path           String?
+  thumbnail      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt])
 }
 
 model Subscription {

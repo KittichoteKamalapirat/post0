@@ -8,6 +8,7 @@ import { IntegrationsActivity } from '@post0/orchestrator/activities/integration
 import { VideoActivity } from '@post0/orchestrator/activities/video.activity';
 import { MediaActivity } from '@post0/orchestrator/activities/media.activity';
 import { ClippingActivity } from '@post0/orchestrator/activities/clipping.activity';
+import { VideoProjectActivity } from '@post0/orchestrator/activities/video.project.activity';
 import { VideoModule } from '@post0/nestjs-libraries/videos/video.module';
 import { HealthController } from '@post0/orchestrator/health.controller';
 import { ListeningActivity } from '@post0/orchestrator/activities/listening.activity';
@@ -20,6 +21,7 @@ const activities = [
   VideoActivity,
   MediaActivity,
   ClippingActivity,
+  VideoProjectActivity,
   ListeningActivity,
 ];
 @Module({

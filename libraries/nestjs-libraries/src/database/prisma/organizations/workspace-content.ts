@@ -33,6 +33,7 @@ export const unusedWorkspace: Prisma.OrganizationWhereInput = {
   tags: { none: {} },
   thirdParty: { none: {} },
   usedCodes: { none: {} },
+  videoProjects: { none: {} },
   webhooks: { none: {} },
   oauthApp: { none: {} },
   oauthAuthorizations: { none: {} },
