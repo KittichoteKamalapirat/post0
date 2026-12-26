@@ -137,6 +137,54 @@ describe('web search source', () => {
     );
   });
 
+  const THREAD = 'https://www.reddit.com/r/Cooking/comments/a1';
+
+  it.each([
+    [`${THREAD}/plan/k9x2/`, `${THREAD}/plan`],
+    [`${THREAD}/plan/k9x2/z7?context=3`, `${THREAD}/plan`],
+    [`${THREAD}/comment/k9x2/`, THREAD],
+    [`${THREAD}/_/k9x2`, THREAD],
+    [`${THREAD}/`, THREAD],
+    // a title can be the word itself
+    [`${THREAD}/comment/`, `${THREAD}/comment`],
+  ])('saves a link into a thread, %s, as the thread', async (link, address) => {
+    tavily(200, answer([result(link)]));
+
+    const found = await source.search('anything');
+
+    expect(found.map((item) => item.url)).toEqual([address]);
+  });
+
+  it.each([
+    'https://www.reddit.com/r/Cooking/wiki/index/faq/dinners',
+    'https://www.reddit.com/user/someone/comments/a1/plan/k9x2',
+    'https://www.quora.com/r/Cooking/comments/a1/plan/k9x2',
+  ])('keeps the whole path of %s, which is not a thread', async (link) => {
+    tavily(200, answer([result(link)]));
+
+    const found = await source.search('anything');
+
+    expect(found.map((item) => item.url)).toEqual([link]);
+  });
+
+  it('brings back a conversation once, as it was first found', async () => {
+    tavily(
+      200,
+      answer([
+        result(`${THREAD}/plan/k9x2`, { title: 'A comment' }),
+        result(`${THREAD}/plan`, { title: 'The thread' }),
+        result('https://www.quora.com/A', { title: 'Another' }),
+      ])
+    );
+
+    const found = await source.search('anything');
+
+    expect(found.map((item) => [item.url, item.title])).toEqual([
+      [`${THREAD}/plan`, 'A comment'],
+      ['https://www.quora.com/A', 'Another'],
+    ]);
+  });
+
   it('never passes on half of an emoji, cut here or sent that way', async () => {
     tavily(
       200,
