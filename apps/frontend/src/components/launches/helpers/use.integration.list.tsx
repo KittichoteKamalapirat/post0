@@ -8,7 +8,10 @@ export const useIntegrationList = () => {
   const fetch = useFetch();
 
   const load = useCallback(async (path: string) => {
-    return (await (await fetch(path)).json()).integrations;
+    const response = await fetch(path);
+    // a failed load is an error, not an account with no channels
+    if (!response.ok) throw new Error(`Could not load channels (${response.status})`);
+    return (await response.json()).integrations;
   }, []);
 
   return useSWR('/integrations/list', load, {
