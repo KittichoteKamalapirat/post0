@@ -1,7 +1,7 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { chunk, countBy, uniq, uniqBy } from 'lodash';
+import { countBy, uniq, uniqBy } from 'lodash';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
@@ -37,12 +37,12 @@ const FREE_CREDITS = 30;
 const MAX_CHECKS_PER_DAY = 20;
 // Suggesting questions is free for the customer and not for us
 const MAX_SUGGESTIONS_PER_DAY = 50;
-// An answer the provider still has not produced is given up after this long,
-// one that was never submitted much sooner
+// An answer the provider says it is still working on is given up after this
+// long, one that was never submitted much sooner
 const STALE_MINUTES = 60;
 const UNSENT_MINUTES = 2;
-// with the submit timeout, the largest check is submitted within UNSENT_MINUTES
-const CALLS_AT_ONCE = 10;
+// a read that breaks says nothing about the answer, which is paid for
+const UNREADABLE_MINUTES = 24 * 60;
 const CHECK_FAILED =
   'No assistant could answer this time. Your credits were given back.';
 const CANNOT_RUN = 'AI search checks cannot be run right now';
@@ -147,18 +147,16 @@ export class SeoService {
       return;
     }
 
-    if (answers.every((a) => a.status === 'failed')) {
-      // before the check ends: after a crash here it is still running, and the
-      // next reader refunds again, which gives nothing twice
-      await this._subscriptionService.refundCredits(org, id);
-      await this._seoRepository.endCheck(org, id, {
-        status: 'failed',
-        error: CHECK_FAILED,
-      });
-      return;
-    }
-
-    await this._seoRepository.endCheck(org, id, { status: 'done' });
+    // an answer that failed is not paid for
+    const credits =
+      answers.filter((a) => a.status !== 'failed').length * ANSWER_COST;
+    await this._seoRepository.endCheck(
+      org,
+      id,
+      credits
+        ? { status: 'done', credits }
+        : { status: 'failed', error: CHECK_FAILED, credits }
+    );
   }
 
   private async read(
@@ -194,8 +192,11 @@ export class SeoService {
           return;
         }
       } catch (err) {
-        // the next reader asks again
         console.error(`SEO answer ${answer.id} could not be read:`, err);
+        // the next reader asks again
+        if (!this.olderThan(answer, UNREADABLE_MINUTES)) {
+          return;
+        }
       }
     }
 
@@ -224,9 +225,8 @@ export class SeoService {
       })),
     ];
     const pending = await this._seoRepository.getPendingAnswers(org, check.id);
-    for (const group of chunk(pending, CALLS_AT_ONCE)) {
-      await Promise.all(group.map((answer) => this.read(org, answer, brands)));
-    }
+    // all at once, so that a round ends before its lock does
+    await Promise.all(pending.map((answer) => this.read(org, answer, brands)));
 
     await this.finish(org, check.id);
   }
@@ -235,30 +235,42 @@ export class SeoService {
     org: string,
     { id, question, engine }: { id: string; question: string; engine: string }
   ) {
+    let task: { taskId: string; cost: number };
     try {
-      const { taskId, cost } = await this._dataforseoService.submitAiAnswer(
+      task = await this._dataforseoService.submitAiAnswer(
         engine as SeoEngine,
         question,
         id
       );
-      await this._seoRepository.updatePendingAnswer(org, id, { taskId, cost });
     } catch (err) {
+      // never sent again, a call that timed out may have been billed
       console.error(`SEO answer ${id} could not be submitted:`, err);
       await this._seoRepository.updatePendingAnswer(org, id, {
         status: 'failed',
         cost: err instanceof DataforseoError ? err.cost : 0,
       });
+      return;
+    }
+
+    try {
+      await this._seoRepository.updatePendingAnswer(org, id, task);
+    } catch (err) {
+      // the question is paid for, so it is not recorded as refused
+      console.error(
+        `SEO answer ${id}: task ${task.taskId}, cost ${task.cost}, was not saved:`,
+        err
+      );
     }
   }
 
   async getChecks(org: string) {
     this.assertEnabled();
     // closes a check nobody came back to
-    for (const check of await this._seoRepository.getRunningChecks(org)) {
-      if (this.olderThan(check, STALE_MINUTES)) {
-        await this.collect(org, check);
-      }
-    }
+    await Promise.all(
+      (await this._seoRepository.getRunningChecks(org))
+        .filter((check) => this.olderThan(check, STALE_MINUTES))
+        .map((check) => this.collect(org, check))
+    );
     const [credits, checks] = await Promise.all([
       this.credits(org),
       this._seoRepository.getChecks(org),
@@ -332,9 +344,11 @@ export class SeoService {
     { brand, domain, competitors, questions, engines }: StartSeoCheckDto
   ) {
     // one that has its answers but was never opened must not block the next
-    for (const check of await this._seoRepository.getRunningChecks(org)) {
-      await this.collect(org, check);
-    }
+    await Promise.all(
+      (await this._seoRepository.getRunningChecks(org)).map((check) =>
+        this.collect(org, check)
+      )
+    );
     if ((await this._seoRepository.getRunningChecks(org)).length) {
       throw new HttpException(
         'A check is already running. Wait for it to finish.',
@@ -390,9 +404,8 @@ export class SeoService {
       throw new HttpException(CANNOT_RUN, 503);
     }
 
-    for (const group of chunk(answers, CALLS_AT_ONCE)) {
-      await Promise.all(group.map((answer) => this.submit(org, answer)));
-    }
+    // at most 30, and all at once so that a start stays short
+    await Promise.all(answers.map((answer) => this.submit(org, answer)));
     // every question may have been refused
     await this.finish(org, id);
 

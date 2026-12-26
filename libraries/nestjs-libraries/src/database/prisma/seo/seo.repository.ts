@@ -1,11 +1,15 @@
-import { PrismaRepository } from '@post0/nestjs-libraries/database/prisma/prisma.service';
+import {
+  PrismaRepository,
+  PrismaTransaction,
+} from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class SeoRepository {
   constructor(
     private _seoCheck: PrismaRepository<'seoCheck'>,
-    private _seoAnswer: PrismaRepository<'seoAnswer'>
+    private _seoAnswer: PrismaRepository<'seoAnswer'>,
+    private _transaction: PrismaTransaction
   ) {}
 
   createCheck(
@@ -46,7 +50,6 @@ export class SeoRepository {
     return this._seoCheck.model.seoCheck.findMany({
       where: {
         organizationId: org,
-        deletedAt: null,
       },
       orderBy: {
         createdAt: 'desc',
@@ -69,7 +72,6 @@ export class SeoRepository {
       where: {
         id,
         organizationId: org,
-        deletedAt: null,
       },
       select: {
         id: true,
@@ -101,7 +103,6 @@ export class SeoRepository {
       where: {
         organizationId: org,
         status: 'running',
-        deletedAt: null,
       },
       select: {
         id: true,
@@ -164,20 +165,40 @@ export class SeoRepository {
     });
   }
 
-  async endCheck(
+  // Only the caller that moves the check off "running" ends it, and the charge
+  // becomes what was delivered in the same step, so it can't be lost or settled
+  // twice. credits is what the customer pays in the end
+  endCheck(
     org: string,
     id: string,
-    data: { status: 'done' } | { status: 'failed'; error: string }
+    data: { credits: number } & (
+      | { status: 'done' }
+      | { status: 'failed'; error: string }
+    )
   ) {
-    const { count } = await this._seoCheck.model.seoCheck.updateMany({
-      where: {
-        id,
-        organizationId: org,
-        status: 'running',
-      },
-      data,
-    });
+    return this._transaction.model.$transaction(async (tx) => {
+      const { count } = await tx.seoCheck.updateMany({
+        where: {
+          id,
+          organizationId: org,
+          status: 'running',
+        },
+        data,
+      });
+      if (!count) {
+        return;
+      }
 
-    return count === 1;
+      // the charge has the id of its check
+      const charge = { where: { id, organizationId: org } };
+      if (data.credits) {
+        await tx.credits.updateMany({
+          ...charge,
+          data: { credits: data.credits },
+        });
+      } else {
+        await tx.credits.deleteMany(charge);
+      }
+    });
   }
 }

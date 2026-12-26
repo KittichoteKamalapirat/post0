@@ -1156,7 +1156,7 @@
   "seo_state_no_answer": "No answer",
   "seo_state_pending": "Waiting",
   "seo_by_question": "By question",
-  "seo_states_explained": "Choose a result to read the answer. \"No answer\" means the assistant showed no AI answer for that question. \"Failed\" means we could not get one. Neither counts against you.",
+  "seo_states_explained": "Choose a result to read the answer. \"No answer\" means the assistant showed no AI answer for that question. \"Failed\" means we could not get one, and it costs you no credits. Neither counts against your score.",
   "seo_question": "Question",
   "seo_progress": "{{done}} of {{total}} answers in",
   "seo_progress_hint": "This page updates by itself. It can take a few minutes, and you can leave and come back.",

@@ -36,11 +36,13 @@ integration('AI search checks in PostgreSQL', () => {
   let credits: SubscriptionRepository;
   let service: SeoService;
   let answer: AiAnswer;
+  // engines that answer with a failure while the others give `answer`
+  let failing: string[] = [];
 
   beforeAll(() => {
     db = new PrismaClient({ datasourceUrl: url });
     const model = { model: db } as never;
-    repository = new SeoRepository(model, model);
+    repository = new SeoRepository(model, model, model);
     credits = new SubscriptionRepository(model, model, model, model, model);
     service = new SeoService(
       repository,
@@ -50,12 +52,14 @@ integration('AI search checks in PostgreSQL', () => {
           taskId: tag,
           cost: 0.0012,
         }),
-        readAiAnswer: async () => answer,
+        readAiAnswer: async (engine: string) =>
+          failing.includes(engine)
+            ? { state: 'failed', answer: null, citations: [] }
+            : answer,
       } as never,
       {
         usedCredits: credits.getCreditsFrom.bind(credits),
         chargeCredits: credits.chargeCredits.bind(credits),
-        refundCredits: credits.refundCredits.bind(credits),
       } as never,
       { enabled: () => false } as never,
       {} as never
@@ -67,8 +71,18 @@ integration('AI search checks in PostgreSQL', () => {
     await db.$disconnect();
   });
 
+  beforeEach(() => {
+    failing = [];
+  });
+
   const workspace = async () =>
     (await db.organization.create({ data: { name: 'SEO test' } })).id;
+
+  const charged = (org: string) =>
+    db.credits.findMany({
+      where: { organizationId: org },
+      select: { id: true, credits: true, type: true },
+    });
 
   const create = (org: string) =>
     repository.createCheck(
@@ -122,13 +136,34 @@ integration('AI search checks in PostgreSQL', () => {
     const org = await workspace();
     const { id } = await create(org);
 
-    expect(
-      await repository.endCheck(await workspace(), id, { status: 'done' })
-    ).toBe(false);
-    expect(await repository.endCheck(org, id, { status: 'done' })).toBe(true);
-    expect(
-      await repository.endCheck(org, id, { status: 'failed', error: 'no' })
-    ).toBe(false);
+    await credits.chargeCredits(id, org, 'seo_credits', 3);
+    const state = async () => ({
+      check: await db.seoCheck.findUnique({
+        where: { id },
+        select: { status: true, credits: true },
+      }),
+      charges: (await charged(org)).map((c) => c.credits),
+    });
+
+    await repository.endCheck(await workspace(), id, {
+      status: 'done',
+      credits: 1,
+    });
+    expect(await state()).toEqual({
+      check: { status: 'running', credits: 3 },
+      charges: [3],
+    });
+
+    await repository.endCheck(org, id, { status: 'done', credits: 1 });
+    await repository.endCheck(org, id, {
+      status: 'failed',
+      error: 'no',
+      credits: 0,
+    });
+    expect(await state()).toEqual({
+      check: { status: 'done', credits: 1 },
+      charges: [1],
+    });
   });
 
   const body = {
@@ -137,11 +172,6 @@ integration('AI search checks in PostgreSQL', () => {
     questions: ['Which tool schedules posts?', 'Which one is cheapest?'],
     engines: ['chatgpt' as const, 'gemini' as const],
   };
-  const charged = (org: string) =>
-    db.credits.findMany({
-      where: { organizationId: org },
-      select: { id: true, credits: true, type: true },
-    });
 
   it('charges a check once and keeps the charge when it is answered', async () => {
     const org = await workspace();
@@ -166,6 +196,55 @@ integration('AI search checks in PostgreSQL', () => {
 
     expect((await service.getCheck(org, id)).status).toBe('failed');
     expect(await charged(org)).toEqual([]);
+  });
+
+  it('charges only the answers that did not fail', async () => {
+    const org = await workspace();
+    answer = { state: 'answered', answer: 'Acme.', citations: [] };
+    failing = ['gemini'];
+
+    const { id } = await service.startCheck(org, body);
+
+    expect((await service.getCheck(org, id)).status).toBe('done');
+    expect(await charged(org)).toEqual([
+      { id, credits: 2, type: 'seo_credits' },
+    ]);
+    const { checks, credits: left } = await service.getChecks(org);
+    expect(checks[0].credits).toBe(2);
+    expect(left.left).toBe(298);
+  });
+
+  it('ends a check and settles its charge together, or neither', async () => {
+    const org = await workspace();
+    answer = { state: 'answered', answer: 'Acme.', citations: [] };
+    failing = ['gemini'];
+    const { id } = await service.startCheck(org, body);
+    const crashing = db.$extends({
+      query: {
+        credits: {
+          updateMany: async () => {
+            throw new Error('crash');
+          },
+        },
+      },
+    });
+    const model = { model: db } as never;
+
+    await expect(
+      new SeoRepository(model, model, { model: crashing } as never).endCheck(
+        org,
+        id,
+        { status: 'done', credits: 2 }
+      )
+    ).rejects.toThrow('crash');
+
+    expect(await db.seoCheck.findUnique({ where: { id } })).toMatchObject({
+      status: 'running',
+      credits: 4,
+    });
+    expect((await charged(org)).map((c) => c.credits)).toEqual([4]);
+    expect((await service.getCheck(org, id)).status).toBe('done');
+    expect((await charged(org)).map((c) => c.credits)).toEqual([2]);
   });
 
   it('counts a workspace with a check as used', async () => {

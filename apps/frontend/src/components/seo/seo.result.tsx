@@ -168,7 +168,7 @@ const Questions: FC<{ check: SeoCheck }> = ({ check }) => {
       <p className="px-[18px] py-[12px] text-[13px] leading-[1.45] text-post0-muted">
         {t(
           'seo_states_explained',
-          'Choose a result to read the answer. "No answer" means the assistant showed no AI answer for that question. "Failed" means we could not get one. Neither counts against you.'
+          'Choose a result to read the answer. "No answer" means the assistant showed no AI answer for that question. "Failed" means we could not get one, and it costs you no credits. Neither counts against your score.'
         )}
       </p>
       <table className="w-full table-fixed mobile:block">

@@ -2,26 +2,29 @@ import dayjs from 'dayjs';
 import {
   AiAnswer,
   DataforseoError,
+  DataforseoService,
 } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { StartSeoCheckDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { SeoService } from './seo.service';
 
-const mockRedis = new Map<string, any>();
+const mockCounts = new Map<string, number>();
+// each lock and when it expires
+const mockLocks = new Map<string, number>();
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
     incr: async (key: string) => {
-      mockRedis.set(key, (mockRedis.get(key) || 0) + 1);
-      return mockRedis.get(key);
+      mockCounts.set(key, (mockCounts.get(key) || 0) + 1);
+      return mockCounts.get(key);
     },
     expire: async () => 1,
-    set: async (key: string, value: string) => {
-      if (mockRedis.has(key)) {
+    set: async (key: string, _: string, __: 'EX', seconds: number) => {
+      if ((mockLocks.get(key) || 0) > Date.now()) {
         return null;
       }
-      mockRedis.set(key, value);
+      mockLocks.set(key, Date.now() + seconds * 1000);
       return 'OK';
     },
-    del: async (key: string) => mockRedis.delete(key),
+    del: async (key: string) => mockLocks.delete(key),
   },
 }));
 jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
@@ -63,11 +66,14 @@ const nothing = (state: 'no_answer' | 'failed'): AiAnswer => ({
 });
 
 // Keeps checks, answers and charges in memory, like the three tables do
-const setup = ({ pro = true, configured = true } = {}) => {
+const setup = ({
+  pro = true,
+  configured = true,
+  provider: client = undefined as DataforseoService | undefined,
+} = {}) => {
   const checks: any[] = [];
   const answers: any[] = [];
   let charges: { id: string; org: string; at: Date; credits: number }[] = [];
-  let refunds = 0;
 
   const owns = (org: string, checkId: string) =>
     checks.some((c) => c.id === checkId && c.organizationId === org);
@@ -89,6 +95,27 @@ const setup = ({ pro = true, configured = true } = {}) => {
       charges.push({ id, org, at: new Date(), credits });
     }
   );
+  const save = jest.fn(async (org: string, id: string, data: any) => {
+    const answer = answers.find(
+      (a) => a.id === id && a.status === 'pending' && owns(org, a.checkId)
+    );
+    if (answer) {
+      Object.assign(answer, data);
+    }
+  });
+  // one step, by whoever takes the check off "running", as in the repository
+  const end = jest.fn(async (org: string, id: string, data: any) => {
+    const check = checks.find(
+      (c) => c.id === id && c.status === 'running' && owns(org, id)
+    );
+    if (!check) {
+      return;
+    }
+    Object.assign(check, data);
+    charges = charges.flatMap((c) =>
+      c.id !== id ? [c] : data.credits ? [{ ...c, credits: data.credits }] : []
+    );
+  });
 
   const service = new SeoService(
     {
@@ -136,36 +163,21 @@ const setup = ({ pro = true, configured = true } = {}) => {
           : [],
       getAnswerStatuses: async (org: string, checkId: string) =>
         owns(org, checkId) ? answersOf(checkId) : [],
-      updatePendingAnswer: async (org: string, id: string, data: any) => {
-        const answer = answers.find(
-          (a) => a.id === id && a.status === 'pending' && owns(org, a.checkId)
-        );
-        if (answer) {
-          Object.assign(answer, data);
-        }
-      },
-      endCheck: async (org: string, id: string, data: any) => {
-        const check = checks.find(
-          (c) => c.id === id && c.status === 'running' && owns(org, id)
-        );
-        return !!check && !!Object.assign(check, data);
-      },
+      updatePendingAnswer: save,
+      endCheck: end,
     } as any,
-    {
-      enabled: () => configured,
-      submitAiAnswer: submit,
-      readAiAnswer: read,
-    } as any,
+    client ||
+      ({
+        enabled: () => configured,
+        submitAiAnswer: submit,
+        readAiAnswer: read,
+      } as any),
     {
       usedCredits: async (org: string, from: dayjs.Dayjs) =>
         charges
           .filter((c) => c.org === org && !from.isAfter(c.at))
           .reduce((all, c) => all + c.credits, 0),
       chargeCredits: charge,
-      refundCredits: async (org: string, id: string) => {
-        refunds += charges.filter((c) => c.org === org && c.id === id).length;
-        charges = charges.filter((c) => c.org !== org || c.id !== id);
-      },
     } as any,
     { enabled: () => true, hasActivePro: async () => pro } as any,
     { suggestSeoQuestions: suggest } as any
@@ -177,9 +189,9 @@ const setup = ({ pro = true, configured = true } = {}) => {
     charges.push({ id: `spent-${charges.length}`, org: 'org', at, credits });
   // the 10 seconds of the reading lock pass
   const later = () => {
-    for (const key of mockRedis.keys()) {
+    for (const key of mockLocks.keys()) {
       if (key.startsWith('seoCollect:')) {
-        mockRedis.delete(key);
+        mockLocks.delete(key);
       }
     }
   };
@@ -213,18 +225,24 @@ const setup = ({ pro = true, configured = true } = {}) => {
     age,
     open,
     provider,
-    refunds: () => refunds,
+    save,
+    end,
   };
 };
 
 describe('SeoService', () => {
   beforeEach(() => {
-    mockRedis.clear();
+    mockCounts.clear();
+    mockLocks.clear();
     process.env.POST0_SEO_ENABLED = 'true';
+    process.env.DATAFORSEO_LOGIN = 'me@example.com';
+    process.env.DATAFORSEO_PASSWORD = 'secret';
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => {
     delete process.env.POST0_SEO_ENABLED;
+    delete process.env.DATAFORSEO_LOGIN;
+    delete process.env.DATAFORSEO_PASSWORD;
     jest.restoreAllMocks();
   });
 
@@ -336,7 +354,7 @@ describe('SeoService', () => {
       await enough.service.startCheck('org', body);
       expect(await enough.left()).toBe(0);
 
-      mockRedis.clear();
+      mockLocks.clear();
       const short = setup();
       short.spend(297);
       await expect(
@@ -426,7 +444,7 @@ describe('SeoService', () => {
         'answered',
         'answered',
       ]);
-      expect(await left()).toBe(296);
+      expect(await left()).toBe(297);
     });
 
     it('gives the credits back at once when every question is refused', async () => {
@@ -514,8 +532,8 @@ describe('SeoService', () => {
       });
     });
 
-    it('gives the credits back once when every answer fails', async () => {
-      const { service, provider, open, left, refunds } = setup();
+    it('gives the credits back when every answer fails', async () => {
+      const { service, provider, open, left, checks } = setup();
       const { id } = await service.startCheck('org', body);
       provider(() => nothing('failed'));
 
@@ -523,7 +541,55 @@ describe('SeoService', () => {
       expect((await open(id)).status).toBe('failed');
 
       expect(await left()).toBe(300);
-      expect(refunds()).toBe(1);
+      expect(checks[0].credits).toBe(0);
+    });
+
+    it('charges only the answers that did not fail', async () => {
+      const { service, provider, open, left } = setup();
+      const questions = Array.from({ length: 10 }, (_, i) => `Question ${i}?`);
+      const { id } = await service.startCheck('org', {
+        ...body,
+        questions,
+        engines: ['chatgpt', 'gemini', 'google_ai_overview'],
+      });
+      expect(await left()).toBe(270);
+      provider((engine, question) =>
+        engine === 'chatgpt' && question === questions[0]
+          ? answered('Acme.')
+          : nothing('failed')
+      );
+
+      expect((await open(id)).status).toBe('done');
+      await open(id);
+
+      expect(await left()).toBe(299);
+      expect((await service.getChecks('org')).checks[0].credits).toBe(1);
+    });
+
+    it('lets the next reader settle a check whose ending crashed', async () => {
+      const { service, provider, open, left, end, checks } = setup();
+      const { id } = await service.startCheck('org', body);
+      provider((engine) =>
+        engine === 'chatgpt' ? answered('Acme.') : nothing('failed')
+      );
+      end.mockRejectedValueOnce(new Error('database down'));
+
+      await expect(open(id)).rejects.toThrow('database down');
+      expect(checks[0].status).toBe('running');
+      expect(await left()).toBe(296);
+
+      expect((await open(id)).status).toBe('done');
+      expect(await left()).toBe(298);
+    });
+
+    it('does not fail a paid question because its task id was not saved', async () => {
+      const { service, save, answers } = setup();
+      save.mockRejectedValueOnce(new Error('database down'));
+
+      await service.startCheck('org', body);
+
+      expect(answers[0].status).toBe('pending');
+      expect(answers.slice(1).every((a) => a.taskId)).toBe(true);
     });
 
     it('keeps the charge when an assistant had nothing to say', async () => {
@@ -573,15 +639,32 @@ describe('SeoService', () => {
       });
     });
 
-    it('asks again after a reading error, and gives up after an hour', async () => {
+    it('keeps an answer whose late read fails, and takes it on the next', async () => {
+      const { service, read, provider, open, age, left } = setup();
+      const { id } = await service.startCheck('org', body);
+      age(5 * 60);
+      read.mockRejectedValue(new DataforseoError('down', 500));
+
+      expect((await open(id)).status).toBe('running');
+
+      provider(() => answered('Acme.'));
+      const check = await open(id);
+      expect(check.status).toBe('done');
+      expect(check.answers.map((a) => a.status)).toEqual(
+        Array(4).fill('answered')
+      );
+      expect(await left()).toBe(296);
+    });
+
+    it('gives up an answer that cannot be read only after a day', async () => {
       const { service, read, open, age, left } = setup();
       const { id } = await service.startCheck('org', body);
       read.mockRejectedValue(new DataforseoError('down', 500));
 
-      age(59);
+      age(23 * 60);
       expect((await open(id)).status).toBe('running');
 
-      age(2);
+      age(2 * 60);
       expect((await open(id)).status).toBe('failed');
       expect(await left()).toBe(300);
     });
@@ -636,6 +719,138 @@ describe('SeoService', () => {
 
       expect(await left()).toBe(300);
       expect(checks[0].status).toBe('failed');
+    });
+  });
+
+  describe('against a provider that hangs', () => {
+    const calls = { submit: 0, read: 0, open: 0, most: 0 };
+
+    // a call ends only when its own timeout gives up on it
+    const hang = ({ takesQuestions = true } = {}) =>
+      jest.spyOn(global, 'fetch').mockImplementation((url, init) => {
+        const submit = String(url).endsWith('/task_post');
+        calls[submit ? 'submit' : 'read']++;
+        if (submit && takesQuestions) {
+          const [{ tag }] = JSON.parse(init!.body as string);
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              status_code: 20000,
+              tasks: [{ id: tag, status_code: 20100, cost: 0.001 }],
+            }),
+          } as Response);
+        }
+        calls.most = Math.max(calls.most, ++calls.open);
+        return new Promise((_, reject) =>
+          init!.signal!.addEventListener('abort', () => {
+            calls.open--;
+            reject(init!.signal!.reason);
+          })
+        );
+      });
+
+    const watch = (promise: Promise<unknown>) => {
+      const seen = { over: false };
+      const over = () => (seen.over = true);
+      promise.then(over, over);
+      return seen;
+    };
+    const pass = (seconds: number) =>
+      jest.advanceTimersByTimeAsync(seconds * 1000);
+
+    const largest: StartSeoCheckDto = {
+      ...body,
+      questions: Array.from({ length: 10 }, (_, i) => `Question ${i}?`),
+      engines: ['chatgpt', 'gemini', 'google_ai_overview'],
+    };
+
+    beforeEach(() => {
+      Object.assign(calls, { submit: 0, read: 0, open: 0, most: 0 });
+      jest.useFakeTimers();
+      // Node's own timeout signal runs on a clock a test cannot move
+      jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(new Error('timed out')), ms);
+        return controller.signal;
+      });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('answers six polls with one round of calls, inside 10 seconds', async () => {
+      hang();
+      const { service } = setup({ provider: new DataforseoService() });
+      const { id } = await service.startCheck('org', body);
+
+      const polls = [];
+      for (let i = 0; i < 6; i++) {
+        polls.push(watch(service.getCheck('org', id)));
+        await pass(1.5);
+      }
+      await pass(1);
+
+      expect(calls.read).toBe(4);
+      expect(polls.map((p) => p.over)).toEqual(Array(6).fill(true));
+    });
+
+    it('never reads an answer again while a read of it is open', async () => {
+      hang();
+      const { service } = setup({ provider: new DataforseoService() });
+      const { id } = await service.startCheck('org', body);
+
+      for (let i = 0; i < 20; i++) {
+        watch(service.getCheck('org', id));
+        await pass(2);
+      }
+
+      expect(calls.read).toBeGreaterThan(4);
+      expect(calls.most).toBe(4);
+    });
+
+    it('reads every answer of the largest check at once', async () => {
+      hang();
+      const { service } = setup({ provider: new DataforseoService() });
+      const { id } = await service.startCheck('org', largest);
+
+      const poll = watch(service.getCheck('org', id));
+      await pass(10);
+
+      expect(calls.most).toBe(30);
+      expect(poll.over).toBe(true);
+    });
+
+    it('ends a start within half a minute and never sends a question twice', async () => {
+      hang({ takesQuestions: false });
+      const { service, checks, left } = setup({
+        provider: new DataforseoService(),
+      });
+
+      const start = watch(service.startCheck('org', largest));
+      await pass(25);
+
+      expect(start.over).toBe(true);
+      expect(calls.submit).toBe(30);
+      expect(checks[0]).toMatchObject({ status: 'failed', credits: 0 });
+      await service.getCheck('org', checks[0].id);
+      expect(calls.submit).toBe(30);
+      expect(await left()).toBe(300);
+    });
+
+    it('does not hold the list or a new check long on an old one', async () => {
+      hang();
+      const { service, age } = setup({ provider: new DataforseoService() });
+      await service.startCheck('org', body);
+      age(61);
+
+      const list = watch(service.getChecks('org'));
+      await pass(10);
+      expect(list.over).toBe(true);
+
+      const start = watch(service.startCheck('org', body));
+      await pass(10);
+      expect(start.over).toBe(true);
     });
   });
 
