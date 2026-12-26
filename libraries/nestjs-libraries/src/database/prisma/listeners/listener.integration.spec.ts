@@ -5,6 +5,7 @@ import utc from 'dayjs/plugin/utc';
 import { PrismaService } from '../prisma.service';
 import { IntegrationRepository } from '../integrations/integration.repository';
 import { isWorkspaceEmpty } from '../organizations/workspace-content';
+import { WebSearchSource } from '../../../listening/sources/web-search.source';
 import { ListenerRepository } from './listener.repository';
 import { ListenerService } from './listener.service';
 
@@ -60,13 +61,11 @@ integration('listening in PostgreSQL', () => {
   const env = process.env;
   const day = () => dayjs.utc().format('YYYY-MM-DD');
 
-  beforeAll(() => {
-    db = new PrismaClient({ datasourceUrl: url }) as PrismaService;
-    repository = new ListenerRepository(db);
-    service = new ListenerService(
+  const serviceWith = (source: object) =>
+    new ListenerService(
       repository,
       {
-        getSources: () => [{ identifier: 'web', search }],
+        getSources: () => [source],
         nameOf: () => 'Reddit and Quora',
       } as never,
       { scoreConversations: score } as never,
@@ -78,6 +77,11 @@ integration('listening in PostgreSQL', () => {
         },
       } as never
     );
+
+  beforeAll(() => {
+    db = new PrismaClient({ datasourceUrl: url }) as PrismaService;
+    repository = new ListenerRepository(db);
+    service = serviceWith({ identifier: 'web', search });
   });
   afterAll(async () => {
     await db.$disconnect();
@@ -146,6 +150,42 @@ integration('listening in PostgreSQL', () => {
       post('b'),
     ]);
     expect(results[0]).toMatchObject({ site: 'reddit.com', usedAt: null });
+  });
+
+  // Postgres refuses half of an emoji and a NUL, and one such string would
+  // lose everything the run found
+  it('saves text whose length limit falls inside an emoji', async () => {
+    const emoji = '\u{1F600}';
+    const web = new WebSearchSource({
+      isEnabled: () => true,
+      search: async () => [
+        {
+          url: post('emoji'),
+          title: 'x'.repeat(299) + emoji,
+          snippet: 'y'.repeat(499) + emoji,
+        },
+      ],
+    });
+    score.mockImplementationOnce(
+      async () =>
+        new Map([
+          [0, { score: 90, idea: '\u0000' + 'z'.repeat(299) + emoji }],
+        ])
+    );
+    const orgId = await workspace();
+    const { id } = await listener(orgId);
+    const run = await repository.openRun(id, day());
+
+    await serviceWith(web).run(run.id);
+
+    expect(await items(id)).toMatchObject([
+      {
+        title: 'x'.repeat(299),
+        snippet: 'y'.repeat(499),
+        idea: 'z'.repeat(299),
+      },
+    ]);
+    expect((await runOf(id)).error).toBeNull();
   });
 
   it('asks the model only about what is new the next day', async () => {

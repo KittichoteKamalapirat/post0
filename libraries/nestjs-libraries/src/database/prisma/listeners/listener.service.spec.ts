@@ -233,6 +233,20 @@ describe('a listener run', () => {
     }
   );
 
+  it('stores an idea without what the database refuses', async () => {
+    const { service, openai, items } = setup({
+      run: { searchedAt: new Date() },
+      items: [item(1)],
+    });
+    openai.scoreConversations.mockImplementation(
+      everyItem(90, '\u0000' + 'z'.repeat(299) + '\u{1F600}')
+    );
+
+    await service.run('r1');
+
+    expect(items[0].idea).toBe('z'.repeat(299));
+  });
+
   it('sends at most 8 batches of 25, the rest waits', async () => {
     const { service, openai, items, run } = setup({
       run: { searchedAt: new Date() },

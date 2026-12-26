@@ -132,6 +132,29 @@ describe('web search source', () => {
     );
   });
 
+  it('never passes on half of an emoji, cut here or sent that way', async () => {
+    tavily(
+      200,
+      answer([
+        result('https://www.quora.com/A', {
+          title: 'x'.repeat(299) + '\u{1F600}',
+          content: 'y'.repeat(499) + '\u{1F600}',
+        }),
+        result('https://www.quora.com/B', {
+          title: 'left \uD83D right \uDE00 whole \u{1F600}',
+          content: '\uD83D',
+        }),
+      ])
+    );
+
+    const [cut, sent] = await source.search('anything');
+
+    expect(cut.title).toBe('x'.repeat(299));
+    expect(cut.snippet).toBe('y'.repeat(499));
+    expect(sent.title).toBe('left  right  whole \u{1F600}');
+    expect(sent.snippet).toBe('');
+  });
+
   it('turns text from strangers into one bounded line each', async () => {
     tavily(
       200,

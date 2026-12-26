@@ -43,10 +43,6 @@ const pageAddress = (value: string) => {
   return address.length <= MAX_URL_LENGTH ? address : undefined;
 };
 
-// Postgres text cannot hold a NUL
-const line = (value: unknown, max: number) =>
-  asText(typeof value === 'string' ? value.split('\0').join('') : value, max);
-
 export class WebSearchSource implements ListeningSource {
   identifier = 'web';
   name = 'Reddit and Quora';
@@ -66,8 +62,8 @@ export class WebSearchSource implements ListeningSource {
         ? [
             {
               url: address,
-              title: line(title, 300) ?? address,
-              snippet: line(snippet, 500) ?? '',
+              title: asText(title, 300) ?? address,
+              snippet: asText(snippet, 500) ?? '',
             },
           ]
         : [];
