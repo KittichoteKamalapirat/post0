@@ -30,23 +30,30 @@ export function ForgotReturn({ token }: { token: string }) {
   const fetchData = useFetch();
   const onSubmit: SubmitHandler<Inputs> = async (data) => {
     setLoading(true);
-    const { reset } = await (
-      await fetchData('/auth/forgot-return', {
+    let reset = false;
+    try {
+      const response = await fetchData('/auth/forgot-return', {
         method: 'POST',
         body: JSON.stringify({
           ...data,
         }),
-      })
-    ).json();
-    setState(true);
+      });
+      reset = response.ok && !!(await response.json())?.reset;
+    } catch {
+      reset = false;
+    }
+    setLoading(false);
     if (!reset) {
       form.setError('password', {
         type: 'manual',
-        message: t('password_reset_link_expired', 'Your password reset link has expired. Please try again.'),
+        message: t(
+          'password_reset_link_invalid',
+          'This reset link has expired or is no longer valid. Ask for a new one from "Forgot password".'
+        ),
       });
-      return false;
+      return;
     }
-    setLoading(false);
+    setState(true);
   };
   return (
     <FormProvider {...form}>
@@ -84,6 +91,10 @@ export function ForgotReturn({ token }: { token: string }) {
                 <Link href="/auth/login" className="underline cursor-pointer">
                   {t('go_back_to_login', 'Go back to login')}
                 </Link>
+                {' · '}
+                <Link href="/auth/forgot" className="underline cursor-pointer">
+                  {t('get_a_new_reset_link', 'Get a new reset link')}
+                </Link>
               </p>
             </div>
           </>
@@ -91,8 +102,8 @@ export function ForgotReturn({ token }: { token: string }) {
           <>
             <div className="text-start mt-6">
               {t(
-                'we_successfully_reset_your_password_you_can_now_login_with_your',
-                'We successfully reset your password. You can now login with your'
+                'password_reset_done',
+                'Your password was reset. You can now sign in with your new password.'
               )}
             </div>
             <p className="mt-4 text-sm">
