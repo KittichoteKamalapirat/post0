@@ -1822,6 +1822,27 @@ export class PostsService {
     settings: Record<string, any>,
     creationMethod: CreationMethod
   ): Promise<{ postId: string; publishDate: string }> {
+    return this.updatePostInPlace(orgId, postId, { settings }, creationMethod);
+  }
+
+  // Replace the text of a not-yet-published post (scheduled or draft), keeping
+  // its media, comments, settings and publish date, like updatePostSettings
+  async updatePostContent(
+    orgId: string,
+    postId: string,
+    content: string,
+    creationMethod: CreationMethod
+  ): Promise<{ postId: string; publishDate: string }> {
+    return this.updatePostInPlace(orgId, postId, { content }, creationMethod);
+  }
+
+  private async updatePostInPlace(
+    orgId: string,
+    postId: string,
+    changes: { settings?: Record<string, any>; content?: string },
+    creationMethod: CreationMethod
+  ): Promise<{ postId: string; publishDate: string }> {
+    const { settings } = changes;
     // Ordered as post -> comments, root includes integration and tags.
     const ordered = await this.getPostsRecursively(postId, true, orgId, true);
 
@@ -1868,7 +1889,8 @@ export class PostsService {
     };
 
     // Keep the existing content/ids so the posts are updated in place (the
-    // workflow identity is preserved) - only the settings differ.
+    // workflow identity is preserved) - only the settings or the main post's
+    // text differ.
     const value = ordered.map((p) => {
       let image = [];
       try {
@@ -1876,7 +1898,10 @@ export class PostsService {
       } catch (err) {}
       return {
         id: p.id,
-        content: p.content,
+        content:
+          p.id === root.id && changes.content !== undefined
+            ? changes.content
+            : p.content,
         delay: p.delay || 0,
         image,
       };

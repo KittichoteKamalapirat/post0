@@ -315,6 +315,16 @@ export const POST0_MCP_TOOLS: { name: string; description: string }[] = [
       'Reads a published post’s live numbers from its platform: views, likes, comments, shares and saves, plus watch time and 3-second hold rate for Instagram Reels, retention for YouTube and video stats for Pinterest.',
   },
   {
+    name: 'createPost0TextPost',
+    description:
+      'Posts text with no image or video to LinkedIn, X, Threads or Facebook, as a draft, scheduled or right away.',
+  },
+  {
+    name: 'updatePost0Post',
+    description:
+      'Changes the caption of a draft or scheduled post, or moves it to another time.',
+  },
+  {
     name: 'deletePost0Post',
     description:
       'Deletes a draft, scheduled or published post from Post0. A scheduled post is then never published; a published one stays live on its platform.',
