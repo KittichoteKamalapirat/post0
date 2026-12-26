@@ -21,6 +21,7 @@ jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
 }));
 
 const status = (code: number) => ({ status: code });
+const org = { id: 'org' } as any;
 
 const answer = {
   score: 38.4,
@@ -49,14 +50,82 @@ const body = {
   idea: 'My app turns a recipe video into a shopping list',
 };
 
+const metric = (label: string, ...totals: (string | number)[]) => ({
+  label,
+  percentageChange: 0,
+  data: totals.map((total) => ({ total, date: '2026-12-26' })),
+});
+
+// What a workspace has connected: two channels that can be graded, one whose
+// platform does not allow it, and one that is switched off
+const channels = [
+  { id: 'tiktok', providerIdentifier: 'tiktok', name: 'Andy', picture: 'a' },
+  {
+    id: 'insta',
+    providerIdentifier: 'instagram',
+    name: 'Andy IG',
+    picture: 'b',
+  },
+  { id: 'tube', providerIdentifier: 'youtube', name: 'Andy YT', picture: 'c' },
+  {
+    id: 'off',
+    providerIdentifier: 'tiktok',
+    name: 'Old',
+    picture: 'd',
+    disabled: true,
+  },
+  {
+    id: 'gone',
+    providerIdentifier: 'tiktok',
+    name: 'Gone',
+    picture: 'e',
+    deletedAt: new Date(),
+  },
+].map((channel) => ({
+  type: 'social',
+  token: 'secret',
+  disabled: false,
+  deletedAt: null,
+  ...channel,
+}));
+const channel = ({ id, name, picture, providerIdentifier }: any) => ({
+  id,
+  name,
+  picture,
+  identifier: providerIdentifier,
+});
+
 const setup = (
   scoreHook = jest.fn(async () => answer as any),
-  breakDownFormat = jest.fn(async () => breakdown as any)
+  breakDownFormat = jest.fn(async () => breakdown as any),
+  checkAnalytics = jest.fn(async () => [] as any[])
 ) => ({
-  service: new ToolsService({ scoreHook, breakDownFormat } as any),
+  service: new ToolsService(
+    { scoreHook, breakDownFormat } as any,
+    {
+      getIntegrationsList: async (org: string) =>
+        org === 'org' ? channels.filter((found) => !found.deletedAt) : [],
+      getIntegrationById: async (org: string, id: string) =>
+        (org === 'org' && channels.find((found) => found.id === id)) || null,
+      checkAnalytics,
+    } as any,
+    {
+      getSocialIntegration: (identifier: string) =>
+        ['tiktok', 'instagram'].includes(identifier)
+          ? { gradeAccount: true }
+          : identifier === 'youtube'
+          ? {}
+          : undefined,
+      getGradeAccountPlatforms: () => ['TikTok', 'Instagram'],
+    } as any
+  ),
   scoreHook,
   breakDownFormat,
+  checkAnalytics,
 });
+
+const platforms = ['TikTok', 'Instagram'];
+const grade = { channels: [channels[0], channels[1]].map(channel), platforms };
 
 describe('ToolsService', () => {
   beforeEach(() => {
@@ -80,6 +149,9 @@ describe('ToolsService', () => {
     await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
       status(404)
     );
+    await expect(
+      service.gradeAccount(org, { integration: 'tiktok' })
+    ).rejects.toMatchObject(status(404));
     expect(scoreHook).not.toHaveBeenCalled();
   });
 
@@ -114,6 +186,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 0, limit: 10 },
       format: { left: 5, limit: 5 },
+      grade,
     });
     await expect(
       service.testHook('org', { line: 'A line' })
@@ -122,6 +195,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('other')).toEqual({
       hookTest: { left: 10, limit: 10 },
       format: { left: 5, limit: 5 },
+      grade: { channels: [], platforms },
     });
   });
 
@@ -137,6 +211,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 10, limit: 10 },
       format: { left: 5, limit: 5 },
+      grade,
     });
 
     mockRedis.set([...mockRedis.keys()][0], 10);
@@ -157,6 +232,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 9, limit: 10 },
       format: { left: 5, limit: 5 },
+      grade,
     });
   });
 
@@ -198,6 +274,7 @@ describe('ToolsService', () => {
     expect(await service.getTools('org')).toEqual({
       hookTest: { left: 10, limit: 10 },
       format: { left: 0, limit: 5 },
+      grade,
     });
   });
 
@@ -230,5 +307,81 @@ describe('ToolsService', () => {
     await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
       status(500)
     );
+  });
+
+  it('grades a channel from what a hundred viewers did', async () => {
+    const { service, checkAnalytics } = setup(
+      undefined,
+      undefined,
+      jest.fn(async () => [
+        metric('Followers', 900),
+        metric('Total Likes', 99999),
+        metric('Views', 4000, '6000'),
+        metric('Recent Likes', 520),
+        metric('Recent Comments', 9),
+        metric('Recent Shares', 4),
+      ])
+    );
+
+    expect(await service.gradeAccount(org, { integration: 'tiktok' })).toEqual({
+      views: 10000,
+      grade: 'C',
+      subjects: [
+        { key: 'likes', per100: 5.2, grade: 'A' },
+        { key: 'comments', per100: 0.09, grade: 'D' },
+        { key: 'shares', per100: 0.04, grade: 'F' },
+      ],
+    });
+    expect(checkAnalytics).toHaveBeenCalledWith(org, 'tiktok', '30');
+  });
+
+  it('grades only on the numbers a platform gives', async () => {
+    const { service } = setup(
+      undefined,
+      undefined,
+      jest.fn(async () => [metric('Views', 200), metric('Likes', 7)])
+    );
+
+    expect(await service.gradeAccount(org, { integration: 'insta' })).toEqual({
+      views: 200,
+      grade: 'B',
+      subjects: [{ key: 'likes', per100: 3.5, grade: 'B' }],
+    });
+  });
+
+  it('gives no grade to a channel with too few views', async () => {
+    const { service } = setup(
+      undefined,
+      undefined,
+      jest.fn(async () => [metric('Views', 99), metric('Likes', 50)])
+    );
+
+    expect(await service.gradeAccount(org, { integration: 'tiktok' })).toEqual({
+      views: 99,
+      grade: null,
+      subjects: [],
+    });
+  });
+
+  it('says so when the platform gave no numbers at all', async () => {
+    const { service } = setup();
+
+    await expect(
+      service.gradeAccount(org, { integration: 'tiktok' })
+    ).rejects.toMatchObject(status(424));
+  });
+
+  it('does not grade a platform that does not allow it, a channel that is off or gone, or one of another workspace', async () => {
+    const { service, checkAnalytics } = setup();
+
+    for (const integration of ['tube', 'off', 'gone', 'nothing']) {
+      await expect(
+        service.gradeAccount(org, { integration })
+      ).rejects.toMatchObject(status(404));
+    }
+    await expect(
+      service.gradeAccount({ id: 'other' } as any, { integration: 'tiktok' })
+    ).rejects.toMatchObject(status(404));
+    expect(checkAnalytics).not.toHaveBeenCalled();
   });
 });

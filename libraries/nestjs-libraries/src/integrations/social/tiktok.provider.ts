@@ -118,6 +118,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 10000;
   dto = TikTokDto;
   editor = 'normal' as const;
+  gradeAccount = true;
   maxLength() {
     return 2000;
   }

@@ -46,6 +46,7 @@ export class InstagramProvider
   ];
   override maxConcurrentJob = 400;
   editor = 'normal' as const;
+  gradeAccount = true;
   dto = InstagramDto;
   maxLength() {
     return 2200;
