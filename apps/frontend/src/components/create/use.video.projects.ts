@@ -1,0 +1,86 @@
+'use client';
+
+import { useCallback } from 'react';
+import useSWR from 'swr';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import type {
+  Draft,
+  Script,
+  VideoProject,
+  VideoProjects,
+} from '@post0/frontend/components/create/create.types';
+
+const POLL_MS = 3000;
+
+// The server's reason is only kept when it was written for the person: a
+// refusal, and not a crash or a list of invalid fields
+const send = async <T>(request: Promise<Response>) => {
+  const response = await request.catch((): null => null);
+  const body = await response?.json().catch((): null => null);
+  if (response?.ok) {
+    return { data: body as T };
+  }
+  return {
+    error:
+      response && response.status < 500 && typeof body?.message === 'string'
+        ? (body.message as string)
+        : null,
+  };
+};
+
+const useLoad = () => {
+  const fetch = useFetch();
+  return useCallback(async (path: string) => {
+    const response = await fetch(path);
+    if (!response.ok) {
+      throw new Error(`Loading ${path} failed: ${response.status}`);
+    }
+    return response.json();
+  }, []);
+};
+
+export const useVideoProjects = () => {
+  const load = useLoad();
+  return useSWR<VideoProjects>('/video-projects', load, {
+    refreshInterval: (data) =>
+      data?.projects.some((project) => project.status === 'making')
+        ? POLL_MS
+        : 0,
+  });
+};
+
+export const useVideoActions = () => {
+  const fetch = useFetch();
+
+  const writeScript = useCallback(
+    (format: Draft['format'], idea: string) =>
+      send<Script>(
+        fetch('/video-projects/script', {
+          method: 'POST',
+          body: JSON.stringify({ format, idea }),
+        })
+      ),
+    []
+  );
+
+  const makeVideo = useCallback(
+    ({ recording, ...draft }: Draft) =>
+      send<Pick<VideoProject, 'id'>>(
+        fetch('/video-projects', {
+          method: 'POST',
+          body: JSON.stringify({
+            format: draft.format,
+            idea: draft.idea,
+            openings: draft.openings,
+            lines: draft.lines,
+            caption: draft.caption,
+            captionStyle: draft.captionStyle,
+            recordingId: recording?.id,
+          }),
+        })
+      ),
+    []
+  );
+
+  return { writeScript, makeVideo };
+};

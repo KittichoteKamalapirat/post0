@@ -1,0 +1,306 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { SWRConfig } from 'swr';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { CreateVideo } from './create.video';
+import type { VideoProject } from './create.types';
+
+const api = vi.hoisted(() => ({
+  request: vi.fn(),
+  toast: vi.fn(),
+  openModal: vi.fn(),
+}));
+
+vi.mock('@post0/helpers/utils/custom.fetch', () => ({
+  useFetch: () => api.request,
+}));
+vi.mock('@post0/react/translation/get.transation.service.client', () => ({
+  useT: () => (_key: string, fallback: string, values?: Record<string, any>) =>
+    fallback.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(values?.[name])),
+}));
+vi.mock('@post0/react/toaster/toaster', () => ({
+  useToaster: () => ({ show: api.toast }),
+}));
+vi.mock('@post0/frontend/components/layout/new-modal', () => ({
+  useModals: () => ({ openModal: api.openModal }),
+}));
+vi.mock('@post0/frontend/components/new-launch/add.edit.modal', () => ({
+  AddEditModal: (): null => null,
+}));
+// a picked file is in the library at once
+vi.mock('@post0/frontend/components/new-launch/composer.steps', () => ({
+  uploadingLabel: (label: string) => label,
+  useMediaUpload: (onUploaded: (media: any[]) => void) => ({
+    uploading: false,
+    progress: 0,
+    add: ([file]: File[]) =>
+      onUploaded([
+        { id: `id-${file.name}`, path: '/x.mp4', originalName: file.name },
+      ]),
+  }),
+}));
+
+const script = {
+  openings: ['Saved 200 recipes', 'Your reels are dinner', 'Stop screenshots'],
+  lines: ['Saved 200 recipes', 'Paste a link', 'Get a recipe', 'Try it'],
+  caption: 'Paste a link and cook.',
+};
+
+let projects: VideoProject[];
+let left: number;
+let made: any[];
+let refuse: { path: string; status: number; body: unknown } | null;
+
+const reply = (body: unknown, status = 200) => {
+  const sent = JSON.stringify(body);
+  return Promise.resolve({
+    ok: status < 400,
+    status,
+    json: async () => JSON.parse(sent),
+  });
+};
+
+// A stand-in for the API with the same answers and the same charge
+beforeEach(() => {
+  projects = [];
+  left = 300;
+  made = [];
+  refuse = null;
+  api.toast.mockReset();
+  api.openModal.mockReset();
+  api.request.mockReset();
+  api.request.mockImplementation((path: string, options: RequestInit = {}) => {
+    const post = options.method === 'POST';
+    if (post && refuse?.path === path) {
+      return reply(refuse.body, refuse.status);
+    }
+    if (path === '/integrations/list') {
+      return reply({ integrations: [] });
+    }
+    if (path === '/posts/find-slot') {
+      return reply({ date: '2026-12-27T02:00:00' });
+    }
+    if (path === '/video-projects/script') {
+      return reply(script);
+    }
+    if (path === '/video-projects' && post) {
+      const { recordingId, ...body } = JSON.parse(options.body as string);
+      made.push({ recordingId, ...body });
+      left -= 10;
+      projects = [
+        {
+          ...body,
+          id: `project-${made.length}`,
+          status: 'making',
+          error: null,
+          mediaId: null,
+          path: null,
+          thumbnail: null,
+          createdAt: '2026-12-26T06:00:00.000Z',
+          recording: { id: recordingId, path: '/x.mp4', name: 'app.mov' },
+        },
+        ...projects,
+      ];
+      return reply({ id: projects[0].id });
+    }
+    if (path === '/video-projects') {
+      return reply({
+        credits: { left, limit: 300, monthly: true },
+        cost: 10,
+        projects,
+      });
+    }
+    throw new Error(`Unexpected request ${path}`);
+  });
+  window.scrollTo = vi.fn();
+  HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
+  HTMLMediaElement.prototype.pause = vi.fn();
+});
+afterEach(cleanup);
+
+const show = () =>
+  render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <CreateVideo />
+    </SWRConfig>
+  );
+const button = (name: string | RegExp) =>
+  screen.getByRole<HTMLButtonElement>('button', { name });
+const box = (name: string | RegExp) =>
+  screen.getByRole<HTMLTextAreaElement>('textbox', { name });
+
+const askForScript = async () => {
+  show();
+  fireEvent.change(await screen.findByLabelText('Your idea, in one sentence'), {
+    target: { value: 'Turn a reel into a recipe' },
+  });
+  fireEvent.change(screen.getByLabelText('App recording file'), {
+    target: { files: [new File(['x'], 'app.mov')] },
+  });
+  fireEvent.click(button('Write my script, free'));
+};
+const toEditor = async () => {
+  await askForScript();
+  await screen.findByText('Script');
+};
+
+const finish = (change: Partial<VideoProject> = {}) => {
+  projects[0] = {
+    ...projects[0],
+    status: 'completed',
+    mediaId: 'media',
+    path: '/made.mp4',
+    thumbnail: '/made.jpg',
+    ...change,
+  };
+};
+
+it('asks for an idea and a recording before it writes a script', async () => {
+  show();
+  await screen.findByText(/300 of 300 credits left this month/);
+  expect(button('Write my script, free').disabled).toBe(true);
+
+  fireEvent.change(box('Your idea, in one sentence'), {
+    target: { value: 'Turn a reel into a recipe' },
+  });
+  expect(button('Write my script, free').disabled).toBe(true);
+  expect(screen.getAllByText('Coming soon')).toHaveLength(5);
+});
+
+it('writes, edits and makes a video, and pays only for the video', async () => {
+  await toEditor();
+  expect(left).toBe(300);
+
+  fireEvent.click(button('Your reels are dinner'));
+  expect(box(/Opening line/).value).toBe('Your reels are dinner');
+  fireEvent.change(box(/the start of your recording/), {
+    target: { value: 'Paste any link 🍳' },
+  });
+  fireEvent.click(button('Yellow'));
+  expect(left).toBe(300);
+
+  fireEvent.click(button('Make video, 10 credits'));
+  await screen.findByText(/290 of 300/);
+  expect(made).toEqual([
+    {
+      format: 'hook',
+      idea: 'Turn a reel into a recipe',
+      openings: script.openings,
+      lines: ['Your reels are dinner', 'Paste any link ', 'Get a recipe', 'Try it'],
+      caption: 'Paste a link and cook.',
+      captionStyle: 'yellow',
+      recordingId: 'id-app.mov',
+    },
+  ]);
+  expect(button('Making video').disabled).toBe(true);
+  expect(box(/Ending/).disabled).toBe(true);
+});
+
+it('hands a finished video and its caption to the composer', async () => {
+  await toEditor();
+  fireEvent.click(button('Make video, 10 credits'));
+  await screen.findByText(/Making your video/);
+  finish();
+
+  await screen.findByText('Your video is ready', {}, { timeout: 5000 });
+  fireEvent.click(button('Schedule'));
+
+  await waitFor(() => expect(api.openModal).toHaveBeenCalledTimes(1));
+  expect(api.openModal.mock.calls[0][0].children.props.onlyValues).toEqual([
+    {
+      content: 'Paste a link and cook.',
+      image: [{ id: 'media', path: '/made.mp4', thumbnail: '/made.jpg' }],
+    },
+  ]);
+}, 10000);
+
+it('asks to pay again only while the words differ from the made video', async () => {
+  await toEditor();
+  fireEvent.click(button('Make video, 10 credits'));
+  await screen.findByText(/Making your video/);
+  finish();
+  cleanup();
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Ready/ }));
+  expect(button('Schedule')).toBeTruthy();
+
+  fireEvent.change(box(/Ending/), { target: { value: 'Cook tonight' } });
+  expect(button('Make again, 10 credits').disabled).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
+
+  fireEvent.change(box(/Ending/), { target: { value: 'Try it' } });
+  expect(button('Schedule')).toBeTruthy();
+});
+
+it('says why a video failed and lets the person try again', async () => {
+  await toEditor();
+  fireEvent.click(button('Make video, 10 credits'));
+  await screen.findByText(/Making your video/);
+  finish({ status: 'failed', path: null, error: 'Try another recording.' });
+  cleanup();
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Not finished/ }));
+
+  expect(screen.getByText('Try another recording.')).toBeTruthy();
+  expect(button('Make video, 10 credits').disabled).toBe(false);
+});
+
+it('does not offer to make a video with an empty scene', async () => {
+  await toEditor();
+  fireEvent.change(box(/Ending/), { target: { value: ' ' } });
+
+  expect(screen.getByText('Every scene needs a line')).toBeTruthy();
+  expect(button('Make video, 10 credits').disabled).toBe(true);
+});
+
+it('does not offer to make a video with too few credits', async () => {
+  left = 9;
+  await toEditor();
+
+  expect(screen.getByText('Not enough credits for this video')).toBeTruthy();
+  expect(button('Make video, 10 credits').disabled).toBe(true);
+});
+
+it('shows a refusal from the server, and hides what is not for people', async () => {
+  await toEditor();
+  refuse = {
+    path: '/video-projects',
+    status: 429,
+    body: { message: 'A video is already being made.' },
+  };
+  fireEvent.click(button('Make video, 10 credits'));
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenLastCalledWith(
+      'A video is already being made.',
+      'warning'
+    )
+  );
+  await waitFor(() =>
+    expect(button('Make video, 10 credits').disabled).toBe(false)
+  );
+
+  refuse = { ...refuse, status: 500, body: { message: 'ECONNREFUSED' } };
+  fireEvent.click(button('Make video, 10 credits'));
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenLastCalledWith(
+      'Could not make the video. Try again.',
+      'warning'
+    )
+  );
+});
+
+it('keeps the idea when the script could not be written', async () => {
+  refuse = { path: '/video-projects/script', status: 500, body: null };
+  await askForScript();
+
+  await waitFor(() => expect(api.toast).toHaveBeenCalled());
+  expect(box('Your idea, in one sentence').value).toBe(
+    'Turn a reel into a recipe'
+  );
+  expect(button('app.mov')).toBeTruthy();
+});

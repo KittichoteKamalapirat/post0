@@ -1,0 +1,325 @@
+'use client';
+
+import { FC, ReactNode, useState } from 'react';
+import clsx from 'clsx';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import {
+  VIDEO_LINE_LENGTH,
+  withoutEmojis,
+} from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
+import {
+  pillOutlineClassName,
+  pillPrimaryClassName,
+} from '@post0/frontend/components/design/primitives';
+import { CreatePreview } from '@post0/frontend/components/create/create.preview';
+import {
+  creditsText,
+  RecordingButton,
+} from '@post0/frontend/components/create/create.start';
+import {
+  CAPTION_LOOK,
+  Draft,
+  sameVideo,
+  VideoProject,
+  VideoProjects,
+} from '@post0/frontend/components/create/create.types';
+
+type Stage = 'draft' | 'making' | 'ready' | 'changed' | 'failed';
+
+// What the last made video means for the words on the screen now
+const stageOf = (
+  draft: Draft,
+  project: VideoProject | null,
+  starting: boolean
+): Stage => {
+  if (starting || project?.status === 'making') {
+    return 'making';
+  }
+  if (project?.status === 'completed') {
+    return sameVideo(draft, project) ? 'ready' : 'changed';
+  }
+  return project ? 'failed' : 'draft';
+};
+
+const Block: FC<{ title: string; children: ReactNode }> = ({
+  title,
+  children,
+}) => (
+  <section>
+    <h3 className="mb-[10px] text-[16px] font-[600]">{title}</h3>
+    {children}
+  </section>
+);
+
+export const CreateEditor: FC<{
+  draft: Draft;
+  onDraft: (draft: Draft) => void;
+  project: VideoProject | null;
+  starting: boolean;
+  data: VideoProjects;
+  upload: { uploading: boolean; progress: number };
+  onFiles: (files: File[]) => void;
+  onBack: () => void;
+  onMake: () => void;
+  onSchedule: (project: VideoProject) => void;
+}> = ({
+  draft,
+  onDraft,
+  project,
+  starting,
+  data,
+  upload,
+  onFiles,
+  onBack,
+  onMake,
+  onSchedule,
+}) => {
+  const t = useT();
+  const [scene, setScene] = useState(0);
+  const stage = stageOf(draft, project, starting);
+  const busy = stage === 'making';
+  const emptyLine = draft.lines.some((line) => !line.trim());
+  const short = data.credits.left < data.cost;
+
+  const setLine = (index: number, text: string) =>
+    onDraft({
+      ...draft,
+      lines: draft.lines.map((line, i) => (i === index ? text : line)),
+    });
+
+  const status = {
+    draft: t('create_free_preview', 'Free preview, no credits used yet'),
+    making: t(
+      'create_making',
+      'Making your video. This takes about a minute, and you can leave this page.'
+    ),
+    ready: t('create_ready', 'Your video is ready'),
+    changed: t(
+      'create_changed',
+      'You changed the script after making the video'
+    ),
+    failed: project?.error || '',
+  }[stage];
+  const problem = !draft.recording
+    ? t('create_recording_gone', 'Add a recording of your app first')
+    : emptyLine
+    ? t('create_empty_line', 'Every scene needs a line')
+    : short
+    ? t('create_no_credits', 'Not enough credits for this video')
+    : '';
+
+  const scenes = [
+    t('create_scene_opening', 'Opening line'),
+    t('create_scene_start', 'App: the start of your recording'),
+    t('create_scene_end', 'App: the end of your recording'),
+    t('create_scene_ending', 'Ending'),
+  ];
+
+  return (
+    <div className="w-full max-w-[1120px] mx-auto">
+      <div className="flex flex-wrap items-center gap-[10px] pb-[16px] border-b border-post0-hair">
+        <button
+          type="button"
+          onClick={onBack}
+          className={`${pillOutlineClassName} inline-flex h-[40px] px-[16px] text-[14px]`}
+        >
+          {t('create_back', 'Back')}
+        </button>
+        <h2 className="flex-1 min-w-[180px] text-[18px] font-[600]">
+          {t('create_format_hook', 'Hook and app recording')}
+        </h2>
+        <div className="text-end mobile:text-start mobile:w-full">
+          <p role="status" className="text-[13px] leading-[1.4]">
+            {(stage !== 'making' && stage !== 'ready' && problem) || status}
+          </p>
+          <p className="text-[13px] leading-[1.4] text-post0-muted">
+            {creditsText(t, data.credits)}
+          </p>
+        </div>
+        {stage === 'ready' ? (
+          <button
+            type="button"
+            onClick={() => onSchedule(project!)}
+            className={`${pillPrimaryClassName} inline-flex h-[44px] px-[20px] text-[14px] mobile:w-full`}
+          >
+            {t('schedule', 'Schedule')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onMake}
+            disabled={busy || !!problem || upload.uploading}
+            className={`${pillPrimaryClassName} inline-flex h-[44px] px-[20px] text-[14px] mobile:w-full`}
+          >
+            {busy
+              ? t('create_making_short', 'Making video')
+              : stage === 'changed'
+              ? t('create_make_again', 'Make again, {{cost}} credits', {
+                  cost: data.cost,
+                })
+              : t('create_make', 'Make video, {{cost}} credits', {
+                  cost: data.cost,
+                })}
+          </button>
+        )}
+      </div>
+      <div className="flex items-start gap-[28px] pt-[24px] mobile:flex-col mobile:items-stretch mobile:gap-[24px]">
+        <div className="flex-[1_1_360px] min-w-0 flex flex-col gap-[26px]">
+          {draft.openings.length > 0 && (
+            <section>
+              <h3 className="text-[16px] font-[600]">
+                {t('create_scene_opening', 'Opening line')}
+              </h3>
+              <p className="mt-[2px] mb-[12px] text-[14px] text-post0-muted">
+                {t(
+                  'create_opening_hint',
+                  'Pick one, then change any words. This is free.'
+                )}
+              </p>
+              <div className="flex flex-col gap-[8px]">
+                {draft.openings.map((opening) => (
+                  <button
+                    key={opening}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={draft.lines[0] === opening}
+                    onClick={() => {
+                      setLine(0, opening);
+                      setScene(0);
+                    }}
+                    className={clsx(
+                      'min-h-[44px] px-[14px] py-[10px] rounded-[10px] border-2 bg-white text-start text-[14px] font-[600] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink disabled:opacity-60',
+                      draft.lines[0] === opening
+                        ? 'border-post0-accent'
+                        : 'border-post0-line hover:bg-post0-hover'
+                    )}
+                  >
+                    {opening}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          <Block title={t('create_script', 'Script')}>
+            <div className="flex flex-col">
+              {scenes.map((name, index) => (
+                <label
+                  key={name}
+                  className={clsx(
+                    'flex gap-[12px] p-[12px] mx-[-12px] mobile:mx-0 rounded-[12px] transition-colors',
+                    scene === index && 'bg-post0-tint'
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className="shrink-0 w-[36px] h-[36px] rounded-[10px] bg-white border border-post0-line flex items-center justify-center text-[14px] font-[700]"
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="flex-1 min-w-0 text-[13px] text-post0-muted">
+                    {name}
+                    <textarea
+                      rows={2}
+                      maxLength={VIDEO_LINE_LENGTH}
+                      disabled={busy}
+                      value={draft.lines[index]}
+                      onFocus={() => setScene(index)}
+                      onChange={(event) =>
+                        setLine(index, withoutEmojis(event.target.value))
+                      }
+                      className="mt-[4px] block w-full resize-none px-[12px] py-[10px] rounded-[8px] border border-post0-line bg-white text-[14px] mobile:text-[16px] leading-[1.4] text-post0-ink outline-none focus-visible:border-post0-ink disabled:opacity-60"
+                    />
+                  </span>
+                </label>
+              ))}
+            </div>
+          </Block>
+        </div>
+        <div className="flex-[0_1_310px] min-w-[240px] mobile:flex-none mobile:order-first mobile:w-[230px] mobile:self-center">
+          {stage === 'ready' ? (
+            <video
+              key={project!.path}
+              src={project!.path!}
+              poster={project!.thumbnail || undefined}
+              controls
+              playsInline
+              className="w-full aspect-[9/16] rounded-[20px] bg-post0-fill-strong"
+              aria-label={t('create_your_video', 'Your video')}
+            />
+          ) : (
+            <CreatePreview draft={draft} scene={scene} onScene={setScene} />
+          )}
+        </div>
+        <div className="flex-[1_1_230px] min-w-0 flex flex-col gap-[24px]">
+          <Block title={t('create_caption_style', 'Caption style')}>
+            <div className="grid grid-cols-3 gap-[8px]">
+              {(
+                Object.keys(CAPTION_LOOK) as (keyof typeof CAPTION_LOOK)[]
+              ).map((style) => (
+                <button
+                  key={style}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={draft.captionStyle === style}
+                  onClick={() => onDraft({ ...draft, captionStyle: style })}
+                  className={clsx(
+                    'h-[52px] rounded-[10px] bg-[#8fa79a] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2 disabled:opacity-60',
+                    draft.captionStyle === style &&
+                      'shadow-[inset_0_0_0_3px_var(--post0-accent)]'
+                  )}
+                >
+                  <span
+                    className={clsx(
+                      'px-[6px] py-[2px] rounded-[4px] text-[15px] font-[800]',
+                      CAPTION_LOOK[style].text
+                    )}
+                  >
+                    {t(`create_caption_${style}`, CAPTION_LOOK[style].label)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Block>
+          <Block title={t('create_voice', 'Voice')}>
+            {[
+              t('create_voice_none', 'No voice, captions only'),
+              t('create_voice_own', 'My own recording'),
+              t('create_voice_ai', 'AI voice'),
+            ].map((voice, index) => (
+              <label
+                key={voice}
+                className={clsx(
+                  'flex items-center gap-[10px] min-h-[44px] border-t border-post0-hair text-[14px]',
+                  index > 0 && 'text-post0-muted'
+                )}
+              >
+                <input
+                  type="radio"
+                  name="create-voice"
+                  checked={index === 0}
+                  disabled={index > 0}
+                  readOnly
+                  className="w-[18px] h-[18px] accent-[var(--post0-ink)]"
+                />
+                {voice}
+                {index > 0 && (
+                  <span className="ms-auto text-[12px]">
+                    {t('create_coming_soon', 'Coming soon')}
+                  </span>
+                )}
+              </label>
+            ))}
+          </Block>
+          <Block title={t('create_recording', 'App recording')}>
+            <RecordingButton
+              recording={draft.recording}
+              disabled={busy}
+              onFiles={onFiles}
+              {...upload}
+            />
+          </Block>
+        </div>
+      </div>
+    </div>
+  );
+};

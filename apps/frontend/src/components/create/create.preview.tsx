@@ -1,0 +1,335 @@
+'use client';
+
+import {
+  FC,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import clsx from 'clsx';
+import { Pause, Play } from 'lucide-react';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import {
+  ENDING_SECONDS,
+  OPENING_SECONDS,
+  recordingHalves,
+} from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
+import {
+  CAPTION_LOOK,
+  Draft,
+} from '@post0/frontend/components/create/create.types';
+
+// The preview is the video drawn by the browser: the same places and sizes as
+// app.recording.renderer.ts, in pixels of its 1080x1920 frame
+const px = (value: number) => `${(value / 1080) * 100}cqw`;
+const HEIGHT = 1920;
+const TEXT_TOP = 190;
+const TEXT_WIDTH = 860;
+const SCREEN = { top: 540, width: 900, height: 1300 };
+const SIZES = {
+  opening: { height: 560, sizes: [104, 92, 80, 70, 60, 50] },
+  scene: { height: 300, sizes: [84, 76, 68, 60, 52, 44] },
+  ending: { height: 700, sizes: [112, 100, 88, 76, 64, 52] },
+};
+
+const useIsoLayoutEffect =
+  typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+// The words in the largest size that fits their place
+const Words: FC<{
+  text: string;
+  look: string;
+  kind: keyof typeof SIZES;
+}> = ({ text, look, kind }) => {
+  const { height, sizes } = SIZES[kind];
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(sizes[0]);
+
+  useIsoLayoutEffect(() => {
+    const element = box.current!;
+    const frame =
+      element.closest<HTMLElement>('[data-frame]')!.offsetWidth / 1080;
+    const fits = sizes.find((candidate) => {
+      element.style.fontSize = px(candidate);
+      return (
+        element.scrollHeight <= height * frame + 1 &&
+        element.scrollWidth <= element.offsetWidth + 1
+      );
+    });
+    const next = fits ?? sizes[sizes.length - 1];
+    element.style.fontSize = px(next);
+    setSize(next);
+  }, [text, kind]);
+
+  return (
+    <div
+      ref={box}
+      className="text-center font-[800] leading-[1.36] [overflow-wrap:anywhere]"
+      style={{
+        width: `calc(${px(TEXT_WIDTH)} + 0.72em)`,
+        fontSize: px(size),
+      }}
+    >
+      <span
+        className={clsx(
+          'px-[0.36em] py-[0.08em] rounded-[0.22em] [box-decoration-break:clone] [-webkit-box-decoration-break:clone]',
+          look
+        )}
+      >
+        {text}
+      </span>
+    </div>
+  );
+};
+
+export const CreatePreview: FC<{
+  draft: Draft;
+  // the scene whose words are being edited
+  scene: number;
+  onScene: (scene: number) => void;
+}> = ({ draft, scene, onScene }) => {
+  const t = useT();
+  const video = useRef<HTMLVideoElement>(null);
+  const [recording, setRecording] = useState({
+    length: 10,
+    width: 9,
+    height: 19.5,
+  });
+  const [unplayable, setUnplayable] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const path = draft.recording?.path;
+
+  useEffect(() => setUnplayable(false), [path]);
+
+  const { halves, starts, total } = useMemo(() => {
+    const halves = recordingHalves(recording.length);
+    const starts = [
+      0,
+      OPENING_SECONDS,
+      OPENING_SECONDS + halves.seconds,
+      OPENING_SECONDS + halves.seconds * 2,
+    ];
+    return { halves, starts, total: starts[3] + ENDING_SECONDS };
+  }, [recording.length]);
+
+  // a paused scene shows what it looks like once everything has arrived
+  const time = playing ? elapsed : scene === 0 ? OPENING_SECONDS : starts[scene];
+
+  const seek = useCallback(
+    (index: number, play: boolean) => {
+      const element = video.current;
+      if (!element) {
+        return;
+      }
+      const inRecording = index === 1 || index === 2;
+      element.currentTime = inRecording
+        ? halves.starts[index - 1]
+        : halves.used / 2;
+      element.playbackRate = halves.speed;
+      if (play && inRecording) {
+        element.play()?.catch(() => undefined);
+      } else {
+        element.pause();
+      }
+    },
+    [halves]
+  );
+
+  useEffect(() => {
+    seek(scene, playing);
+  }, [scene, playing, seek]);
+
+  useEffect(() => {
+    if (!playing) {
+      return;
+    }
+    const began = performance.now() - starts[scene] * 1000;
+    let current = scene;
+    let frame = requestAnimationFrame(function tick() {
+      const now = (performance.now() - began) / 1000;
+      if (now >= total) {
+        setPlaying(false);
+        onScene(0);
+        return;
+      }
+      setElapsed(now);
+      const next = starts.filter((start) => now >= start).length - 1;
+      if (next !== current) {
+        current = next;
+        onScene(next);
+      }
+      // a short recording holds the last frame of its half
+      const element = video.current;
+      if (
+        element &&
+        (current === 1 || current === 2) &&
+        element.currentTime >= halves.starts[current - 1] + halves.used
+      ) {
+        element.pause();
+      }
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playing, starts, total]);
+
+  // typing in a scene shows that scene, so it stops the film
+  useEffect(() => setPlaying(false), [draft]);
+
+  const scale = Math.min(
+    SCREEN.width / recording.width,
+    SCREEN.height / recording.height
+  );
+  const phone = {
+    width: recording.width * scale,
+    height: recording.height * scale,
+    top:
+      SCREEN.top + Math.max(0, SCREEN.height - recording.height * scale) * 0.35,
+  };
+  const kind = scene === 0 ? 'opening' : scene === 3 ? 'ending' : 'scene';
+  const look = CAPTION_LOOK[draft.captionStyle].text;
+  const away =
+    scene === 0
+      ? Math.pow(1 - Math.min(Math.max(time - 0.35, 0) / 0.9, 1), 3)
+      : 0;
+  const toggle = () => {
+    if (!playing) {
+      onScene(0);
+      setElapsed(0);
+    }
+    setPlaying(!playing);
+  };
+  const clock = (seconds: number) =>
+    `0:${String(Math.floor(seconds)).padStart(2, '0')}`;
+
+  return (
+    <div className="flex flex-col gap-[14px]">
+      <div
+        role="img"
+        data-frame
+        aria-label={t('create_preview_label', 'Preview of scene {{scene}}: {{text}}', {
+          scene: scene + 1,
+          text: draft.lines[scene],
+        })}
+        className="relative w-full aspect-[9/16] overflow-hidden rounded-[20px] bg-[#e8b04a] [container-type:inline-size]"
+      >
+        {kind === 'ending' && (
+          <div
+            className="absolute inset-x-0 flex items-center justify-center"
+            style={{ top: px(560), height: px(SIZES.ending.height) }}
+          >
+            <Words text={draft.lines[3]} look={look} kind="ending" />
+          </div>
+        )}
+        <div
+          className={clsx(
+            'absolute inset-x-0 flex flex-col items-center',
+            kind === 'ending' && 'invisible'
+          )}
+          style={{ top: px(TEXT_TOP) }}
+        >
+          <div
+            className={clsx(
+              'flex shrink-0',
+              kind === 'scene' ? 'items-center' : 'items-start'
+            )}
+            style={{
+              minHeight: px(phone.top - TEXT_TOP),
+              paddingBottom: px(kind === 'opening' ? 60 : phone.top - 490),
+            }}
+          >
+            {kind !== 'ending' && (
+              <Words
+                key={kind}
+                text={draft.lines[scene]}
+                look={look}
+                kind={kind}
+              />
+            )}
+          </div>
+          <div
+            className="shrink-0 box-content overflow-hidden border-[#242b2e] bg-post0-fill-strong"
+            style={{
+              width: px(phone.width),
+              height: px(phone.height),
+              borderWidth: px(10),
+              borderRadius: px(recording.height > recording.width ? 49 : 29),
+              transform: `translateY(${px((HEIGHT - phone.top) * away)})`,
+            }}
+          >
+            {path && !unplayable && (
+              <video
+                ref={video}
+                key={path}
+                src={path}
+                muted
+                playsInline
+                preload="auto"
+                tabIndex={-1}
+                className="w-full h-full object-fill"
+                onLoadedMetadata={({ currentTarget }) => {
+                  if (!currentTarget.videoWidth) {
+                    setUnplayable(true);
+                    return;
+                  }
+                  setRecording({
+                    length: Number.isFinite(currentTarget.duration)
+                      ? currentTarget.duration
+                      : 10,
+                    width: currentTarget.videoWidth,
+                    height: currentTarget.videoHeight,
+                  });
+                  seek(scene, false);
+                }}
+                onError={() => setUnplayable(true)}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center gap-[10px]">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={
+            playing
+              ? t('create_stop_preview', 'Stop preview')
+              : t('create_play_preview', 'Play preview')
+          }
+          className="shrink-0 w-[44px] h-[44px] rounded-full bg-post0-ink text-white flex items-center justify-center outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2"
+        >
+          {playing ? (
+            <Pause size={18} aria-hidden />
+          ) : (
+            <Play size={18} aria-hidden className="ms-[2px]" />
+          )}
+        </button>
+        <div className="flex-1 flex gap-[4px]" aria-hidden>
+          {starts.map((start, index) => (
+            <span
+              key={start}
+              className={clsx(
+                'flex-1 h-[5px] rounded-full',
+                index <= scene ? 'bg-post0-accent' : 'bg-post0-hair-strong'
+              )}
+            />
+          ))}
+        </div>
+        <span className="text-[13px] text-post0-muted tabular-nums">
+          {clock(playing ? elapsed : starts[scene])} / {clock(total)}
+        </span>
+      </div>
+      {unplayable && (
+        <p className="text-[13px] leading-[1.4] text-post0-muted">
+          {t(
+            'create_preview_unplayable',
+            'This browser cannot play your recording, so the preview is empty. You can still make the video.'
+          )}
+        </p>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,330 @@
+'use client';
+
+import { FC, useRef } from 'react';
+import clsx from 'clsx';
+import { Check, Upload } from 'lucide-react';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import {
+  pillOutlineClassName,
+  pillPrimaryClassName,
+} from '@post0/frontend/components/design/primitives';
+import { uploadingLabel } from '@post0/frontend/components/new-launch/composer.steps';
+import type {
+  Recording,
+  VideoProject,
+  VideoProjects,
+} from '@post0/frontend/components/create/create.types';
+
+const outline = 'border-2 border-[#242b2e]/85';
+
+// Only the first format can be made today, the others show what comes next
+const useFormats = () => {
+  const t = useT();
+  return [
+    {
+      name: t('create_format_hook', 'Hook and app recording'),
+      note: t('create_format_hook_note', 'A strong first line, then your app'),
+      line: t('create_format_hook_line', 'Stop doing this by hand'),
+      look: 'bg-[#e8b04a] text-[#242b2e]',
+      ready: true,
+      shapes: [
+        `inset-x-[24%] top-[50%] bottom-[-6%] rounded-[16px] bg-white ${outline}`,
+        'inset-x-[32%] top-[60%] h-[14%] rounded-[6px] bg-[#4c7a3f]',
+      ],
+    },
+    {
+      name: t('create_format_compare', 'Before and after'),
+      note: t('create_format_compare_note', 'Life without your app, then with it'),
+      line: t('create_format_compare_line', 'Before: 40 open tabs'),
+      look: 'bg-[#cfe0ee] text-[#1d3550]',
+      shapes: [
+        `start-[8%] w-[38%] top-[50%] h-[34%] rounded-[10px] bg-[#8fa7bb] ${outline}`,
+        `end-[8%] w-[38%] top-[50%] h-[34%] rounded-[10px] bg-white ${outline}`,
+      ],
+    },
+    {
+      name: t('create_format_tips', 'Three tips'),
+      note: t('create_format_tips_note', 'Slides people save for later'),
+      line: t('create_format_tips_line', '3 ways to save an hour'),
+      look: 'bg-[#f3d3cf] text-[#5c1a1f]',
+      shapes: [
+        `start-[14%] end-[22%] top-[50%] h-[36%] rounded-[10px] bg-white ${outline}`,
+        `start-[22%] end-[14%] top-[55%] h-[36%] rounded-[10px] bg-[#fff6f4] ${outline}`,
+      ],
+    },
+    {
+      name: t('create_format_feature', 'One feature'),
+      note: t('create_format_feature_note', 'Show a single thing it does well'),
+      line: t('create_format_feature_line', 'One link in, one plan out'),
+      look: 'bg-[#d5e6c9] text-[#22401a]',
+      shapes: [
+        `inset-x-[24%] top-[50%] bottom-[-6%] rounded-[16px] bg-white ${outline}`,
+        'inset-x-[32%] top-[60%] h-[14%] rounded-[6px] bg-[#4c7a3f]',
+      ],
+    },
+    {
+      name: t('create_format_comment', 'Reply to a comment'),
+      note: t('create_format_comment_note', 'Answer a question with your app'),
+      line: t('create_format_comment_line', 'Does it work with...?'),
+      look: 'bg-[#e4dcf2] text-[#37245c]',
+      shapes: [
+        `inset-x-[10%] top-[46%] h-[14%] rounded-[14px] bg-white ${outline}`,
+        `inset-x-[24%] top-[66%] bottom-[-6%] rounded-[16px] bg-white ${outline}`,
+      ],
+    },
+    {
+      name: t('create_format_ai', 'AI opening'),
+      note: t('create_format_ai_note', 'An AI scene first, then your app'),
+      line: t('create_format_ai_line', 'What if your fridge had ideas?'),
+      look: 'bg-[#242b2e] text-white',
+      shapes: [
+        `inset-x-[20%] top-[44%] h-[44%] rounded-[10px] bg-[#8fb7d6] ${outline}`,
+        'inset-x-[26%] top-[62%] h-[3%] bg-[#242b2e]',
+      ],
+    },
+  ];
+};
+
+const gridClassName =
+  'grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[16px] mobile:grid-cols-2 mobile:gap-[12px]';
+
+const Formats: FC = () => {
+  const t = useT();
+  return (
+    <ul className={gridClassName}>
+      {useFormats().map(({ name, note, line, look, ready, shapes }) => (
+        <li key={name} aria-current={ready ? 'true' : undefined}>
+          <div
+            className={clsx(
+              'relative overflow-hidden aspect-[3/4] rounded-[14px]',
+              look,
+              ready && 'ring-[3px] ring-post0-accent ring-offset-[3px]'
+            )}
+          >
+            <div
+              className="absolute inset-x-[9%] top-[12%] text-[17px] leading-[1.15] font-[800]"
+              aria-hidden
+            >
+              {line}
+            </div>
+            {shapes.map((place) => (
+              <div key={place} className={clsx('absolute', place)} aria-hidden />
+            ))}
+            {!ready && (
+              <span className="absolute start-[8px] bottom-[8px] h-[24px] px-[10px] rounded-full bg-white text-post0-ink text-[12px] font-[600] leading-[24px]">
+                {t('create_coming_soon', 'Coming soon')}
+              </span>
+            )}
+          </div>
+          <div className="mt-[10px] text-[14px] font-[600]">{name}</div>
+          <div className="mt-[2px] text-[13px] leading-[1.4] text-post0-muted">
+            {note}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+const Recent: FC<{
+  projects: VideoProject[];
+  onOpen: (project: VideoProject) => void;
+}> = ({ projects, onOpen }) => {
+  const t = useT();
+  const status = {
+    making: t('create_status_making', 'Making your video'),
+    completed: t('create_status_ready', 'Ready'),
+    failed: t('create_status_failed', 'Not finished, credits given back'),
+  };
+  return (
+    <ul className={gridClassName}>
+      {projects.map((project) => (
+        <li key={project.id}>
+          <button
+            type="button"
+            onClick={() => onOpen(project)}
+            className="w-full text-start rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2"
+          >
+            <span className="block aspect-[9/16] rounded-[14px] overflow-hidden bg-post0-fill-strong">
+              {project.thumbnail && (
+                <img
+                  src={project.thumbnail}
+                  alt=""
+                  loading="lazy"
+                  className="w-full h-full object-cover"
+                />
+              )}
+            </span>
+            <span className="mt-[8px] line-clamp-2 text-[14px] leading-[1.35] font-[600] [overflow-wrap:anywhere]">
+              {project.lines[0]}
+            </span>
+            <span className="mt-[2px] block text-[13px] text-post0-muted">
+              {status[project.status]}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+// QuickTime is what an iPhone records
+export const RECORDING_ACCEPT = 'video/mp4,video/quicktime';
+
+export const RecordingButton: FC<{
+  recording: Recording | null;
+  uploading: boolean;
+  progress: number;
+  disabled?: boolean;
+  onFiles: (files: File[]) => void;
+}> = ({ recording, uploading, progress, disabled, onFiles }) => {
+  const t = useT();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept={RECORDING_ACCEPT}
+        className="hidden"
+        aria-label={t('create_recording_file', 'App recording file')}
+        onChange={(event) => {
+          onFiles(Array.from(event.target.files || []).slice(0, 1));
+          event.target.value = '';
+        }}
+      />
+      <button
+        type="button"
+        disabled={uploading || disabled}
+        onClick={() => input.current?.click()}
+        className={`${pillOutlineClassName} inline-flex min-w-0 max-w-full gap-[8px] h-[44px] px-[18px] text-[14px]`}
+      >
+        {recording && !uploading ? (
+          <Check size={16} aria-hidden className="shrink-0" />
+        ) : (
+          <Upload size={16} aria-hidden className="shrink-0" />
+        )}
+        <span className="truncate">
+          {uploading
+            ? uploadingLabel(t('uploading', 'Uploading'), progress)
+            : recording?.name || t('create_add_recording', 'Add app recording')}
+        </span>
+      </button>
+    </>
+  );
+};
+
+export const creditsText = (
+  t: ReturnType<typeof useT>,
+  { left, limit, monthly }: VideoProjects['credits']
+) =>
+  monthly
+    ? t(
+        'create_credits_month',
+        '{{left}} of {{limit}} credits left this month',
+        { left, limit }
+      )
+    : t('create_credits_free', '{{left}} of {{limit}} free credits left', {
+        left,
+        limit,
+      });
+
+export const CreateStart: FC<{
+  idea: string;
+  onIdea: (idea: string) => void;
+  recording: Recording | null;
+  upload: { uploading: boolean; progress: number };
+  onFiles: (files: File[]) => void;
+  data: VideoProjects;
+  onWrite: () => void;
+  onOpen: (project: VideoProject) => void;
+}> = ({
+  idea,
+  onIdea,
+  recording,
+  upload,
+  onFiles,
+  data,
+  onWrite,
+  onOpen,
+}) => {
+  const t = useT();
+  const ready = idea.trim().length > 2 && !!recording && !upload.uploading;
+  return (
+    <div className="w-full max-w-[1010px] mx-auto flex flex-col gap-[36px] pt-[28px] mobile:pt-[8px] mobile:gap-[28px]">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (ready) {
+            onWrite();
+          }
+        }}
+      >
+        <h2 className="mb-[20px] text-center text-[32px] leading-[1.15] font-[700] tracking-[-0.03em] mobile:text-[26px]">
+          {t('create_title', 'What do you want to show?')}
+        </h2>
+        <div className="max-w-[760px] mx-auto p-[16px] rounded-[18px] bg-white border border-post0-line shadow-[0_12px_32px_rgba(36,43,46,0.07)]">
+          <label
+            htmlFor="create-idea"
+            className="block mb-[4px] text-[13px] font-[600] text-post0-muted"
+          >
+            {t('create_idea_label', 'Your idea, in one sentence')}
+          </label>
+          <textarea
+            id="create-idea"
+            rows={2}
+            maxLength={500}
+            value={idea}
+            onChange={(event) => onIdea(event.target.value)}
+            placeholder={t(
+              'create_idea_placeholder',
+              'Show how my app turns a cooking video into a recipe'
+            )}
+            className="block w-full resize-none bg-transparent text-[17px] leading-[1.45] outline-none placeholder:text-post0-placeholder"
+          />
+          <div className="mt-[12px] flex flex-wrap items-center gap-[8px]">
+            <RecordingButton
+              recording={recording}
+              onFiles={onFiles}
+              {...upload}
+            />
+            <button
+              type="submit"
+              disabled={!ready}
+              className={`${pillPrimaryClassName} inline-flex ms-auto h-[44px] px-[20px] text-[14px] mobile:w-full`}
+            >
+              {t('create_write_script', 'Write my script, free')}
+            </button>
+          </div>
+          <p role="status" className="mt-[10px] text-[13px] text-post0-muted">
+            {recording
+              ? t(
+                  'create_pay_hint',
+                  'You only pay when you make the video: {{cost}} credits.',
+                  { cost: data.cost }
+                )
+              : t(
+                  'create_needs_recording',
+                  'This format needs a screen recording of your app, MP4 or MOV.'
+                )}{' '}
+            {creditsText(t, data.credits)}.
+          </p>
+        </div>
+      </form>
+      <section>
+        <h3 className="mb-[14px] text-[18px] font-[700]">
+          {t('create_pick_format', 'Pick a format')}
+        </h3>
+        <Formats />
+      </section>
+      {data.projects.length > 0 && (
+        <section>
+          <h3 className="mb-[14px] text-[18px] font-[700]">
+            {t('create_your_videos', 'Your videos')}
+          </h3>
+          <Recent projects={data.projects} onOpen={onOpen} />
+        </section>
+      )}
+    </div>
+  );
+};
