@@ -4,8 +4,9 @@ import { BrandMatch } from '@post0/nestjs-libraries/database/prisma/seo/seo.matc
 
 type Answered = { status: string; brands: BrandMatch[] };
 
-const isNamed = (brand?: BrandMatch) =>
-  !!brand && (brand.mentioned || brand.cited);
+// named means the answer says the name. A page of theirs used as a source is
+// counted apart, as cited
+const isNamed = (brand?: BrandMatch) => !!brand?.mentioned;
 
 // only answered questions count: an assistant that said nothing is no verdict
 export const tally = (answers: Answered[]) => {

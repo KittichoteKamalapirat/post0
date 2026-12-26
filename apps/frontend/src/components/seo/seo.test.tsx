@@ -520,10 +520,11 @@ it('shows each question and assistant as named, not named, no answer or failed',
     'GeminiNot named',
     'Google AI OverviewsNo answer',
   ]);
+  // the last one used their website without naming them
   expect(cells(cheap)).toEqual([
     'ChatGPTNot named',
     'GeminiFailed',
-    'Google AI OverviewsNamed',
+    'Google AI OverviewsNot named',
   ]);
 
   expect(screen.getByRole('heading', { name: SCORE })).toBeTruthy();

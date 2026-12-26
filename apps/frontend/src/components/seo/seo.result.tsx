@@ -49,8 +49,7 @@ const stateOf = ({ status, brands }: SeoAnswer): AnswerState => {
   if (status !== 'answered') {
     return status;
   }
-  const own = brands.find((brand) => brand.own);
-  return own?.mentioned || own?.cited ? 'named' : 'not_named';
+  return brands.find((brand) => brand.own)?.mentioned ? 'named' : 'not_named';
 };
 
 // The answer is the provider's text: it is only ever rendered as a string, and
@@ -305,7 +304,7 @@ const Score: FC<{ check: SeoCheck }> = ({ check }) => {
         <p className="text-[13px] leading-[1.45] text-post0-muted">
           {t(
             'seo_score_explained',
-            'An answer names you when it mentions your brand or uses your website as a source.'
+            'An answer names you when your brand is in its text.'
           )}{' '}
           {t('seo_cited', 'Your website was a source in {{count}} answers.', {
             count: cited,

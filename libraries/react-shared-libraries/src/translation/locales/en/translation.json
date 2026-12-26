@@ -1159,7 +1159,7 @@
   "seo_progress": "{{done}} of {{total}} answers in",
   "seo_progress_hint": "This page updates by itself. It can take a few minutes, and you can leave and come back.",
   "seo_no_score": "No assistant gave an answer this time",
-  "seo_score_explained": "An answer names you when it mentions your brand or uses your website as a source.",
+  "seo_score_explained": "An answer names you when your brand is in its text.",
   "seo_cited_one": "Your website was a source in {{count}} answer.",
   "seo_cited_other": "Your website was a source in {{count}} answers.",
   "seo_by_assistant": "By assistant",

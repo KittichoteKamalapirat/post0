@@ -507,9 +507,9 @@ describe('SeoService', () => {
         ],
       });
       expect(check.summary).toEqual({
-        overall: { answered: 3, named: 2, cited: 1 },
+        overall: { answered: 3, named: 1, cited: 1 },
         engines: [
-          { engine: 'chatgpt', answered: 2, named: 2, cited: 1 },
+          { engine: 'chatgpt', answered: 2, named: 1, cited: 1 },
           { engine: 'google_ai_overview', answered: 1, named: 0, cited: 0 },
         ],
         rivals: [{ name: 'Rival', named: 2 }],
@@ -524,7 +524,7 @@ describe('SeoService', () => {
         status: 'done',
         answers: 4,
         answered: 3,
-        named: 2,
+        named: 1,
       });
     });
 
