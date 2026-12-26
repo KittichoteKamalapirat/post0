@@ -45,7 +45,7 @@ export const ListenerForm: FC<{
 
   const dirty =
     JSON.stringify(toBody(draft)) !== JSON.stringify(toBody(toDraft(listener)));
-  const requestClose = useFormClose(modals.closeCurrent, dirty);
+  const requestClose = useFormClose(modals.closeCurrent, dirty, saving);
   const panel = useRef<HTMLFormElement>(null);
 
   // Keyboard focus moves into the dialog and comes back to what opened it

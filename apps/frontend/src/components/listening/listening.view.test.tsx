@@ -846,3 +846,22 @@ it('moves focus into the form and back to what opened it', async () => {
   await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
   expect(document.activeElement).toBe(opener);
 });
+
+it.each(['Cancel', 'Close'])(
+  'keeps the form open when %s is pressed during a save',
+  async (name) => {
+    holdBack.add('PUT /listeners/l1');
+    open();
+    await screen.findByRole('heading', { name: 'Home cooks' });
+    press('Edit');
+    type('Name', 'Busy cooks');
+    press('Save');
+
+    await act(async () => press(name));
+    expect(screen.queryByText('Discard changes?')).toBeNull();
+    expect(screen.getByLabelText('Name')).toBeTruthy();
+
+    await act(async () => answer['PUT /listeners/l1']());
+    await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
+  }
+);
