@@ -1,5 +1,5 @@
 // Cases adapted from OpenSEO (MIT), Copyright (c) 2026 Ben Senescu, see OPENSEO-LICENSE
-import { Brand, matchBrands } from './seo.matching';
+import { Brand, matchBrands, otherBrands } from './seo.matching';
 
 const brand: Brand = { name: 'OpenSEO', domain: 'openseo.so', own: true };
 
@@ -185,4 +185,84 @@ describe('brand citations', () => {
       expect(match('Other tools.', [host]).cited).toBe(false);
     }
   );
+});
+
+describe('brands an answer recommends besides the known ones', () => {
+  const known: Brand[] = [
+    { name: 'Acme', domain: 'acme.com', own: true },
+    { name: 'Caf\u00e9 Uno', domain: 'uno.io', own: false },
+  ];
+  const names = (answer: string, listed: unknown[], of = known) =>
+    otherBrands(answer, listed, of).map((p) => p.name);
+
+  it('keeps what the answer says, in the order it says it', () => {
+    expect(
+      otherBrands(
+        'Try **Buffer** first, then [Later](https://later.com/).',
+        ['Later', 'Buffer'],
+        known
+      )
+    ).toEqual([
+      { name: 'Buffer', firstMention: 4 },
+      { name: 'Later', firstMention: 23 },
+    ]);
+  });
+
+  it('does not take a name the answer never says', () => {
+    expect(
+      names('Buffers are full. See https://hootsuite.com/plans.', [
+        'Buffer',
+        'Hootsuite',
+        'Invented Co',
+      ])
+    ).toEqual([]);
+  });
+
+  it.each(['Acme', 'ACME', 'acme.com', 'A.c.m.e'])(
+    'leaves out the own brand written %s',
+    (name) => {
+      expect(names(`Use ${name}.`, [name])).toEqual([]);
+    }
+  );
+
+  it.each(['Cafe Uno', 'CAF\u00c9-UNO', 'uno.io'])(
+    'leaves out a listed rival written %s',
+    (name) => {
+      expect(names(`Use ${name}.`, [name])).toEqual([]);
+    }
+  );
+
+  it('counts a name once however it is accented or punctuated', () => {
+    expect(
+      names('Zo\u00eb Post or Zoe-Post or ZOE POST.', [
+        'Zo\u00eb Post',
+        'Zoe-Post',
+        'ZOE POST',
+      ])
+    ).toEqual(['Zo\u00eb Post']);
+  });
+
+  it('takes the spelling the answer uses when another one is listed first', () => {
+    expect(names('Use Zo\u00eb.', ['Zoe', 'Zo\u00eb'])).toEqual(['Zo\u00eb']);
+  });
+
+  it('keeps vowel marks that tell two names apart', () => {
+    const thai = ['\u0e01\u0e34\u0e19', '\u0e01\u0e31\u0e19'];
+    expect(names(thai.join(' '), thai, [])).toEqual(thai);
+  });
+
+  it('keeps at most 15 names of at most 80 characters', () => {
+    const many = Array.from({ length: 20 }, (_, i) => `Tool${i}x`);
+    const long = 'L'.repeat(81);
+
+    expect(names(`${long} ${many.join(', ')}`, [long, ...many])).toEqual(
+      many.slice(0, 15)
+    );
+  });
+
+  it('ignores anything that is not a name', () => {
+    expect(
+      names('A 1 true null', [null, 1, true, {}, '', '  ', 'A', '...'])
+    ).toEqual([]);
+  });
 });

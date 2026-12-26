@@ -9,6 +9,8 @@ import {
   Brand,
   BrandMatch,
   matchBrands,
+  OtherBrand,
+  otherBrands,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
   summarize,
@@ -170,19 +172,27 @@ export class SeoService {
           answer.taskId
         );
         if (read.state !== 'pending') {
-          await this._seoRepository.updatePendingAnswer(org, answer.id, {
-            status: read.state,
-            ...(read.cost ? { cost: read.cost } : {}),
-            ...(read.state === 'answered'
-              ? {
-                  answer: read.answer,
-                  citations: JSON.stringify(read.citations),
-                  brands: JSON.stringify(
-                    matchBrands(read.answer, read.citations, brands)
-                  ),
-                }
-              : {}),
-          });
+          const { count } = await this._seoRepository.updatePendingAnswer(
+            org,
+            answer.id,
+            {
+              status: read.state,
+              ...(read.cost ? { cost: read.cost } : {}),
+              ...(read.state === 'answered'
+                ? {
+                    answer: read.answer,
+                    citations: JSON.stringify(read.citations),
+                    brands: JSON.stringify(
+                      matchBrands(read.answer, read.citations, brands)
+                    ),
+                  }
+                : {}),
+            }
+          );
+          // only the reader that saved the answer asks, so it is asked once
+          if (count && read.state === 'answered') {
+            await this.findOtherBrands(org, answer.id, read.answer, brands);
+          }
           return;
         }
       } catch (err) {
@@ -198,6 +208,36 @@ export class SeoService {
       await this._seoRepository.updatePendingAnswer(org, answer.id, {
         status: 'failed',
       });
+    }
+  }
+
+  // Who the answer recommends that the customer did not list. An extra on top of
+  // a saved answer: it never fails it and costs no credits
+  private async findOtherBrands(
+    org: string,
+    id: string,
+    answer: string,
+    brands: Brand[]
+  ) {
+    let others: OtherBrand[] = [];
+    try {
+      const names = await this._openAi.listRecommendedBrands(
+        answer,
+        brands.map((p) => p.name)
+      );
+      others = otherBrands(answer, names, brands);
+    } catch (err) {
+      console.error(`SEO answer ${id}: no other brands found:`, err);
+    }
+
+    try {
+      await this._seoRepository.saveOtherBrands(
+        org,
+        id,
+        JSON.stringify(others)
+      );
+    } catch (err) {
+      console.error(`SEO answer ${id}: other brands were not saved:`, err);
     }
   }
 
@@ -294,7 +334,7 @@ export class SeoService {
     }
 
     const competitors = JSON.parse(check.competitors) as Omit<Brand, 'own'>[];
-    const answers = check.answers.map(({ citations, brands, ...answer }) => ({
+    const answers = check.answers.map(({ citations, brands, others, ...answer }) => ({
       ...answer,
       citations: JSON.parse(citations || '[]') as AiCitation[],
       brands: JSON.parse(brands || '[]') as BrandMatch[],

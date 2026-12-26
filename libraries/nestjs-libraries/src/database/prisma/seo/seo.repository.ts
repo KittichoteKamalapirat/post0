@@ -94,6 +94,7 @@ export class SeoRepository {
             answer: true,
             citations: true,
             brands: true,
+            others: true,
           },
           orderBy: { createdAt: 'asc' },
         },
@@ -165,6 +166,19 @@ export class SeoRepository {
         check: { organizationId: org },
       },
       data,
+    });
+  }
+
+  // written once, after the answer it belongs to is saved
+  saveOtherBrands(org: string, id: string, others: string) {
+    return this._seoAnswer.model.seoAnswer.updateMany({
+      where: {
+        id,
+        status: 'answered',
+        others: null,
+        check: { organizationId: org },
+      },
+      data: { others },
     });
   }
 

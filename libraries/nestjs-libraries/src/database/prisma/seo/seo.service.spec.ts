@@ -88,6 +88,9 @@ const setup = ({
     })
   );
   const suggest = jest.fn();
+  const recommend = jest.fn(
+    async (_answer: string, _known: string[]): Promise<string[]> => []
+  );
   const charge = jest.fn(
     async (id: string, org: string, _type: string, credits: number) => {
       charges.push({ id, org, at: new Date(), credits });
@@ -100,7 +103,23 @@ const setup = ({
     if (answer) {
       Object.assign(answer, data);
     }
+    return { count: answer ? 1 : 0 };
   });
+  const saveOthers = jest.fn(
+    async (org: string, id: string, others: string) => {
+      const answer = answers.find(
+        (a) =>
+          a.id === id &&
+          a.status === 'answered' &&
+          a.others === null &&
+          owns(org, a.checkId)
+      );
+      if (answer) {
+        answer.others = others;
+      }
+      return { count: answer ? 1 : 0 };
+    }
+  );
   const end = jest.fn(async (org: string, id: string, data: any) => {
     const check = checks.find(
       (c) => c.id === id && c.status === 'running' && owns(org, id)
@@ -135,6 +154,7 @@ const setup = ({
           answer: null,
           citations: null,
           brands: null,
+          others: null,
           createdAt: new Date(),
           ...row,
         }));
@@ -161,6 +181,7 @@ const setup = ({
       getAnswerStatuses: async (org: string, checkId: string) =>
         owns(org, checkId) ? answersOf(checkId) : [],
       updatePendingAnswer: save,
+      saveOtherBrands: saveOthers,
       endCheck: end,
       getRunningLookups: async (): Promise<[]> => [],
     } as any,
@@ -178,7 +199,7 @@ const setup = ({
       chargeCredits: charge,
     } as any,
     { enabled: () => true, hasActivePro: async () => pro } as any,
-    { suggestSeoQuestions: suggest } as any
+    { suggestSeoQuestions: suggest, listRecommendedBrands: recommend } as any
   );
 
   const left = async (org = 'org') =>
@@ -223,6 +244,8 @@ const setup = ({
     provider,
     save,
     end,
+    recommend,
+    saveOthers,
   };
 };
 
@@ -715,6 +738,112 @@ describe('SeoService', () => {
 
       expect(await left()).toBe(300);
       expect(checks[0].status).toBe('failed');
+    });
+  });
+
+  describe('looking for other brands', () => {
+    const one = {
+      ...body,
+      questions: [body.questions[0]],
+      engines: ['chatgpt' as const],
+    };
+
+    it('keeps the recommended names the answer says, besides the known', async () => {
+      const { service, provider, open, recommend, answers } = setup();
+      const { id } = await service.startCheck('org', body);
+      provider((engine) =>
+        engine === 'chatgpt'
+          ? answered('Buffer, Acme or Rival.')
+          : nothing('no_answer')
+      );
+      recommend.mockResolvedValue(['Acme', 'Rival', 'Buffer', 'Invented']);
+
+      await open(id);
+      await open(id);
+
+      // once for each of the two answers, none for the other two
+      expect(recommend).toHaveBeenCalledTimes(2);
+      expect(recommend).toHaveBeenCalledWith('Buffer, Acme or Rival.', [
+        'Acme',
+        'Rival',
+      ]);
+      expect(answers.map((a) => a.others)).toEqual([
+        '[{"name":"Buffer","firstMention":0}]',
+        null,
+        '[{"name":"Buffer","firstMention":0}]',
+        null,
+      ]);
+    });
+
+    it.each([
+      ['the model fails', () => Promise.reject(new Error('429'))],
+      ['the model sends garbage', () => Promise.resolve({} as any)],
+    ])(
+      'keeps the answer and the charge when %s',
+      async (_, reply) => {
+        const { service, provider, open, left, recommend, answers } = setup();
+        const { id } = await service.startCheck('org', one);
+        provider(() => answered('Buffer.'));
+        recommend.mockImplementation(reply);
+
+        const check = await open(id);
+
+        expect(check.status).toBe('done');
+        expect(check.answers[0]).toMatchObject({
+          status: 'answered',
+          answer: 'Buffer.',
+        });
+        expect(answers[0].others).toBe('[]');
+        expect(await left()).toBe(299);
+        expect(console.error).toHaveBeenCalledWith(
+          expect.stringContaining('other brands'),
+          expect.anything()
+        );
+      }
+    );
+
+    it('keeps the answer and the charge when the names cannot be saved', async () => {
+      const { service, provider, open, left, saveOthers } = setup();
+      const { id } = await service.startCheck('org', one);
+      provider(() => answered('Buffer.'));
+      saveOthers.mockRejectedValue(new Error('database down'));
+
+      expect((await open(id)).status).toBe('done');
+      expect(await left()).toBe(299);
+    });
+
+    it('saves the answer before it asks the model', async () => {
+      const { service, provider, open, recommend, answers } = setup();
+      const { id } = await service.startCheck('org', one);
+      provider(() => answered('Buffer.'));
+      let seen: string | undefined;
+      recommend.mockImplementation(async () => {
+        seen = answers[0].status;
+        return [];
+      });
+
+      await open(id);
+
+      expect(seen).toBe('answered');
+    });
+
+    it('asks once when two readers collect the same answer', async () => {
+      const { service, read, later, open, recommend } = setup();
+      const { id } = await service.startCheck('org', one);
+      let finish: (answer: AiAnswer) => void;
+      read.mockImplementationOnce(
+        () => new Promise<AiAnswer>((resolve) => (finish = resolve))
+      );
+      read.mockImplementation(async () => answered('Buffer.'));
+
+      later();
+      const slow = service.getCheck('org', id);
+      await new Promise((resolve) => setImmediate(resolve));
+      await open(id);
+      finish!(answered('Buffer.'));
+      await slow;
+
+      expect(recommend).toHaveBeenCalledTimes(1);
     });
   });
 
