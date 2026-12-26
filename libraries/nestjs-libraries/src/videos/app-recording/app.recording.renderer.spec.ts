@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import sharp from 'sharp';
 import { FORMAT_LOOKS } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 import {
   AppRecordingRenderer,
@@ -246,6 +247,101 @@ withFfmpeg('AppRecordingRenderer', () => {
     // only the last slide has no arrow
     expect(off(colour(slides[2], 925, 1222), '#242b2e')).toBeLessThan(30);
     expect(off(colour(slides[3], 925, 1222), background)).toBeLessThan(12);
+  });
+
+  describe('a ranking', () => {
+    const COLORS = [
+      ...['#cc2222', '#22aa22', '#2244cc', '#cc8800', '#880088', '#008888'],
+      ...['#333333', '#885522', '#cc66aa', '#557733', '#226677', '#aa4400'],
+    ];
+    // three in a row and never quite in the middle, as the AI draws them
+    const drawn = (colors: string[]) =>
+      sharp(
+        Buffer.from(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1536"><rect width="1024" height="1536" fill="#f8f7f5"/>${colors
+            .map(
+              (color, i) =>
+                `<rect x="${(i % 3) * 341 + 30 + ((i * 37) % 50)}" y="${
+                  Math.floor(i / 3) * 384 + 50 + ((i * 53) % 70)
+                }" width="230" height="230" fill="${color}"/>`
+            )
+            .join('')}</svg>`
+        )
+      )
+        .png()
+        .toBuffer();
+    const things = COLORS.map((_color, cell) => ({
+      name: `Thing ${cell}`,
+      shows: 'a thing',
+      cell,
+    }));
+    const list = { rows: ['Best', 'Fine', 'Never'], things, ending: 'Try it' };
+
+    it('finds the twelve things and puts each in its own place', async () => {
+      const sheet = join(directory, 'sheet.png');
+      writeFileSync(
+        sheet,
+        await new AppRecordingRenderer().tidySheet(await drawn(COLORS))
+      );
+
+      expect(probe(sheet).video).toMatchObject({ width: 1280, height: 960 });
+      COLORS.forEach((color, i) => {
+        const [x, y] = [(i % 4) * 320, Math.floor(i / 4) * 320];
+        expect(off(colour(sheet, x + 150, y + 150), color)).toBeLessThan(12);
+        // white between it and the next one
+        if (i % 4 < 3) {
+          expect(off(colour(sheet, x + 310, y + 150), '#ffffff')).toBeLessThan(3);
+        }
+      });
+    });
+
+    it('refuses a sheet where something is missing', async () => {
+      await expect(
+        new AppRecordingRenderer().tidySheet(
+          await drawn(COLORS.map((color, i) => (i === 7 ? '#f8f7f5' : color)))
+        )
+      ).rejects.toThrow('thing 8');
+    });
+
+    it('makes two slides, and a picture moves with its thing', async () => {
+      const renderer = new AppRecordingRenderer();
+      const sheet = join(directory, 'sheet.png');
+      writeFileSync(sheet, await renderer.tidySheet(await drawn(COLORS)));
+      const moved = [...things];
+      [moved[0], moved[4]] = [moved[4], moved[0]];
+
+      const slides = await renderer.renderSlides({
+        ...job(''),
+        lines: ['Ranked', 'Dinner habits'],
+        format: 'ranking',
+        list: { ...list, things: moved },
+        pictures: [sheet],
+      });
+
+      expect(slides).toHaveLength(2);
+      for (const slide of slides) {
+        expect(probe(slide).video).toMatchObject({ width: 1080, height: 1350 });
+      }
+      // the first of each of the two upper rows, in the list and on the hook
+      expect(off(colour(slides[1], 245, 340), COLORS[4])).toBeLessThan(20);
+      expect(off(colour(slides[1], 245, 650), COLORS[0])).toBeLessThan(20);
+      expect(off(colour(slides[0], 360, 780), COLORS[4])).toBeLessThan(20);
+      // the line under the list
+      expect(off(colour(slides[1], 60, 1240), '#242b2e')).toBeLessThan(20);
+    });
+
+    it('needs neither pictures nor a line under the list', async () => {
+      const slides = await new AppRecordingRenderer().renderSlides({
+        ...job(''),
+        lines: ['จัดอันดับ', 'มื้อเย็น'],
+        format: 'ranking',
+        list: { ...list, ending: ' ' },
+        pictures: [],
+      });
+
+      // the list takes the room of the line
+      expect(off(colour(slides[1], 60, 1240), '#8ec5f4')).toBeLessThan(20);
+    });
   });
 
   it('refuses a picture that is something else with another name', async () => {

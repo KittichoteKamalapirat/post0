@@ -3,15 +3,19 @@ import { Injectable } from '@nestjs/common';
 import { execFile } from 'child_process';
 import { join } from 'path';
 import { promisify } from 'util';
-import sharp, { ResizeOptions } from 'sharp';
+import sharp, { OverlayOptions, ResizeOptions } from 'sharp';
 import {
   CaptionStyle,
   COVER_SECONDS,
   ENDING_SECONDS,
   FORMAT_LOOKS,
+  LIST_COLUMNS,
+  LIST_ROWS,
+  LIST_THINGS,
   OPENING_SECONDS,
   recordingHalves,
   VideoFormat,
+  VideoListDto,
 } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 
 const run = promisify(execFile);
@@ -57,6 +61,21 @@ const PICTURE = { top: 590, width: 900, minWidth: 480, height: 690 };
 const MAX_PIXELS = 60_000_000;
 const PICTURE_TYPES = ['jpeg', 'png', 'webp'];
 
+// A ranking: the buttons of TikTok lie over the right edge. The list grows into
+// the place of the line under it when there is none
+const LIST = { left: 40, top: 236, bottom: 1160, tall: 1300, row: 110, cell: 210 };
+const LIST_COLORS = ['#ff7a66', '#ffce54', '#8ec5f4'];
+const LIST_ENDING = { top: 1188, height: 112, width: 950 };
+const THING = { picture: 200, name: 74 };
+// the pictures under the hook: these places of the list
+const HOOK_THINGS = [0, 5, 10, 3];
+const HOOK_PICTURE = { top: 640, size: 300, gap: 36 };
+// the picture that holds everything in a list, as the browser reads it
+const SHEET_CELL = 320;
+const SHEET_PADDING = 12;
+// the grid the AI is asked to draw
+const DRAWN = { columns: 3, rows: 4 };
+
 // 4K fits, anything larger needs more memory than the worker has
 const MAX_SIDE = 4096;
 
@@ -87,6 +106,7 @@ export type RenderJob = {
   lines: string[];
   format: VideoFormat;
   captionStyle: CaptionStyle;
+  list?: VideoListDto;
 };
 
 type Box = { left: number; top: number; width: number; height: number };
@@ -219,7 +239,13 @@ export class AppRecordingRenderer {
   private async words(
     text: string,
     style: { fill: string; box?: string; flat?: boolean },
-    area: { top: number; height: number; width: number; middle?: boolean },
+    area: {
+      top: number;
+      height: number;
+      width: number;
+      middle?: boolean;
+      center?: number;
+    },
     sizes: number[]
   ) {
     let size!: number;
@@ -232,6 +258,7 @@ export class AppRecordingRenderer {
     }
 
     const { lines, widths } = wrapped;
+    const center = area.center ?? WIDTH / 2;
     const row = size * (style.box || style.flat ? 1.36 : 1.2);
     const top = area.middle
       ? area.top + (area.height - lines.length * row) / 2
@@ -242,7 +269,7 @@ export class AppRecordingRenderer {
         const width = Math.min(widths[index], area.width) + padding * 2;
         const y = top + index * row;
         const box = style.box
-          ? `<rect x="${(WIDTH - width) / 2}" y="${y}" width="${width}" height="${
+          ? `<rect x="${center - width / 2}" y="${y}" width="${width}" height="${
               row + 1
             }" rx="${size * 0.22}" fill="${style.box}"/>`
           : '';
@@ -251,7 +278,7 @@ export class AppRecordingRenderer {
           widths[index] > area.width
             ? ` textLength="${area.width}" lengthAdjust="spacingAndGlyphs"`
             : '';
-        return `${box}<text x="${WIDTH / 2}" y="${
+        return `${box}<text x="${center}" y="${
           y + row / 2 + size * 0.36
         }" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="${size}" fill="${
           style.fill
@@ -390,14 +417,330 @@ export class AppRecordingRenderer {
     };
   }
 
+  // The AI draws the things of a list in a grid that is never quite straight.
+  // Finds each one, and puts it in the middle of its own white square
+  async tidySheet(drawn: Buffer) {
+    const { data, info } = await sharp(drawn, { limitInputPixels: MAX_PIXELS })
+      .flatten({ background: '#fff' })
+      .toColourspace('srgb')
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const { width, height, channels } = info;
+    const paper = [0, 1, 2].map((i) => data[i]);
+    const ink = new Uint8Array(width * height);
+    for (let at = 0; at < ink.length; at++) {
+      ink[at] = Number(
+        paper.some((p, i) => Math.abs(p - data[at * channels + i]) > 28)
+      );
+    }
+    // how much is drawn in each column or row of a part
+    const sums = (box: Box, across: boolean) => {
+      const all = new Array<number>(across ? box.width : box.height).fill(0);
+      for (let y = 0; y < box.height; y++) {
+        for (let x = 0; x < box.width; x++) {
+          all[across ? x : y] += ink[(box.top + y) * width + box.left + x];
+        }
+      }
+      return all;
+    };
+    // cuts where the least is drawn, close to where the cut should be
+    const cuts = (drawnIn: number[], parts: number) => {
+      const size = drawnIn.length / parts;
+      const inner = Array.from({ length: parts - 1 }, (_value, index) => {
+        const middle = Math.round(size * (index + 1));
+        const reach = Math.floor(size * 0.3);
+        let best = middle;
+        for (let step = 1; step <= reach; step++) {
+          for (const at of [middle - step, middle + step]) {
+            if (drawnIn[at] < drawnIn[best]) {
+              best = at;
+            }
+          }
+        }
+        return best;
+      });
+      return [0, ...inner, drawnIn.length];
+    };
+
+    const whole = { left: 0, top: 0, width, height };
+    const rows = cuts(sums(whole, false), DRAWN.rows);
+    const cells = rows.slice(0, -1).flatMap((top, row) => {
+      const part = { ...whole, top, height: rows[row + 1] - top };
+      const columns = cuts(sums(part, true), DRAWN.columns);
+      return columns.slice(0, -1).map((left, column) => ({
+        ...part,
+        left,
+        width: columns[column + 1] - left,
+      }));
+    });
+
+    const things = await Promise.all(
+      cells.map(async (cell, index) => {
+        const [x, y] = [true, false].map((across) => {
+          const all = sums(cell, across);
+          // a few loose dots are not the thing
+          const seen = (value: number) => value > 2;
+          return [
+            all.findIndex(seen),
+            all.length - 1 - [...all].reverse().findIndex(seen),
+          ];
+        });
+        const box = {
+          left: cell.left + x[0],
+          top: cell.top + y[0],
+          width: x[1] - x[0] + 1,
+          height: y[1] - y[0] + 1,
+        };
+        if (x[0] < 0 || y[0] < 0 || box.width * box.height < 900) {
+          throw new Error(`Nothing was drawn for thing ${index + 1}`);
+        }
+        const { data: input, info: size } = await sharp(data, {
+          raw: { width, height, channels },
+        })
+          .extract(box)
+          // what is nearly white becomes the white of the list
+          .linear(
+            paper.map((p) => 255 / Math.max(p, 200)),
+            [0, 0, 0]
+          )
+          .resize(
+            SHEET_CELL - SHEET_PADDING * 2,
+            SHEET_CELL - SHEET_PADDING * 2,
+            { fit: 'inside' }
+          )
+          .png({ compressionLevel: 1 })
+          .toBuffer({ resolveWithObject: true });
+        const middle = (place: number, used: number) =>
+          place * SHEET_CELL + Math.round((SHEET_CELL - used) / 2);
+        return {
+          input,
+          left: middle(index % LIST_COLUMNS, size.width),
+          top: middle(Math.floor(index / LIST_COLUMNS), size.height),
+        };
+      })
+    );
+
+    return sharp({
+      create: {
+        width: SHEET_CELL * LIST_COLUMNS,
+        height: SHEET_CELL * LIST_ROWS,
+        channels: 3,
+        background: '#fff',
+      },
+    })
+      .composite(things)
+      .png()
+      .toBuffer();
+  }
+
+  private async sheetThings(file: string, size: number, radius = 0) {
+    const { data } = await this.readPicture(
+      file,
+      SHEET_CELL * LIST_COLUMNS,
+      SHEET_CELL * LIST_ROWS,
+      { fit: 'fill' }
+    );
+    return Promise.all(
+      Array.from({ length: LIST_THINGS }, async (_value, cell) =>
+        this.screen(
+          await sharp(data)
+            .extract({
+              left: (cell % LIST_COLUMNS) * SHEET_CELL,
+              top: Math.floor(cell / LIST_COLUMNS) * SHEET_CELL,
+              width: SHEET_CELL,
+              height: SHEET_CELL,
+            })
+            .toBuffer(),
+          { left: 0, top: 0, width: size, height: size },
+          radius
+        )
+      )
+    );
+  }
+
+  private slide(
+    background: string,
+    under: string,
+    pictures: OverlayOptions[],
+    over: string,
+    file: string
+  ) {
+    return sharp(
+      this.svg(
+        `<rect width="${WIDTH}" height="${SLIDE_HEIGHT}" fill="${background}"/>${under}`,
+        SLIDE_HEIGHT
+      )
+    )
+      .composite([...pictures, { input: this.svg(over, SLIDE_HEIGHT) }])
+      .flatten()
+      .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+      .toFile(file);
+  }
+
+  // says that there is more to the right
+  private arrow() {
+    return `<g transform="translate(${WIDTH - 118} ${
+      SLIDE_HEIGHT - 118
+    })" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><circle r="52" fill="${INK}" stroke="none"/><path d="M-22 0H22M4 -18L22 0L4 18"/></g>`;
+  }
+
+  // Two slides: the hook over four of the things, then all of them in rows
+  private async renderList(
+    { directory, lines, format, captionStyle }: RenderJob,
+    { rows, things, ending }: VideoListDto,
+    sheet?: string
+  ) {
+    const { background } = FORMAT_LOOKS[format];
+    const ink = { fill: INK, flat: true };
+    const files = [0, 1].map((index) => join(directory, `slide${index}.jpg`));
+
+    const hook = await this.words(
+      lines[0],
+      STYLES[captionStyle],
+      {
+        top: SLIDE_EDGE,
+        height: sheet ? HOOK_PICTURE.top - 40 - SLIDE_EDGE : 1130,
+        width: TEXT_WIDTH,
+        middle: true,
+      },
+      [160, 140, 120, 100, 86, 74, 62]
+    );
+    const { top, size, gap } = HOOK_PICTURE;
+    const hookPictures = sheet ? await this.sheetThings(sheet, size, 44) : [];
+    await this.slide(
+      background,
+      hook.body,
+      hookPictures.length
+        ? HOOK_THINGS.map((place, index) => ({
+            input: hookPictures[things[place].cell],
+            left: (WIDTH - gap) / 2 - size + (index % 2) * (size + gap),
+            top: top + Math.floor(index / 2) * (size + gap),
+          }))
+        : [],
+      this.arrow(),
+      files[0]
+    );
+
+    const title = await this.words(
+      lines[1],
+      ink,
+      { top: 44, height: LIST.top - 64, width: 940, middle: true },
+      [76, 68, 60, 52, 44]
+    );
+    const height =
+      ((ending.trim() ? LIST.bottom : LIST.tall) - LIST.top) / LIST_ROWS;
+    const width = LIST.row + LIST.cell * LIST_COLUMNS;
+    const cellsLeft = LIST.left + LIST.row;
+    const names = await Promise.all([
+      ...rows.map((name, row) =>
+        this.words(
+          name,
+          ink,
+          {
+            top: LIST.top + row * height,
+            height,
+            width: LIST.row - 16,
+            center: LIST.left + LIST.row / 2,
+            middle: true,
+          },
+          [56, 46, 38, 32, 26, 22, 18]
+        )
+      ),
+      ...things.map(({ name }, index) => {
+        const bottom =
+          LIST.top + (Math.floor(index / LIST_COLUMNS) + 1) * height;
+        const room = sheet ? THING.name : height - 24;
+        return this.words(
+          name,
+          ink,
+          {
+            top: bottom - room - (sheet ? 8 : 12),
+            height: room,
+            width: LIST.cell - 18,
+            center: cellsLeft + ((index % LIST_COLUMNS) + 0.5) * LIST.cell,
+            middle: true,
+          },
+          sheet ? [30, 27, 24, 21] : [46, 40, 34, 29, 25, 21]
+        );
+      }),
+      ...(ending.trim()
+        ? [
+            this.words(
+              ending,
+              { fill: '#fff', flat: true },
+              {
+                ...LIST_ENDING,
+                width: LIST_ENDING.width - 70,
+                center: LIST.left + LIST_ENDING.width / 2,
+                middle: true,
+              },
+              [50, 44, 38, 33]
+            ),
+          ]
+        : []),
+    ]);
+    const pictures = sheet
+      ? await this.sheetThings(sheet, THING.picture)
+      : [];
+    await this.slide(
+      background,
+      [
+        title.body,
+        `<rect x="${LIST.left}" y="${LIST.top}" width="${width}" height="${
+          height * LIST_ROWS
+        }" fill="#fff"/>`,
+        ...LIST_COLORS.map(
+          (color, row) =>
+            `<rect x="${LIST.left}" y="${LIST.top + row * height}" width="${
+              LIST.row
+            }" height="${height}" fill="${color}"/>`
+        ),
+        ending.trim()
+          ? `<rect x="${LIST.left}" y="${LIST_ENDING.top}" width="${LIST_ENDING.width}" height="${LIST_ENDING.height}" rx="32" fill="${INK}"/>`
+          : '',
+      ].join(''),
+      pictures.length
+        ? things.map(({ cell }, index) => ({
+            input: pictures[cell],
+            left: Math.round(
+              cellsLeft +
+                (index % LIST_COLUMNS) * LIST.cell +
+                (LIST.cell - THING.picture) / 2
+            ),
+            top: Math.round(
+              LIST.top +
+                Math.floor(index / LIST_COLUMNS) * height +
+                (height - THING.name - 8 - THING.picture) / 2 +
+                4
+            ),
+          }))
+        : [],
+      [
+        ...names.map(({ body }) => body),
+        ...[1, 2].map(
+          (row) =>
+            `<rect x="${LIST.left}" y="${
+              LIST.top + row * height - 2
+            }" width="${width}" height="4" fill="${INK}"/>`
+        ),
+        `<rect x="${LIST.left}" y="${LIST.top}" width="${width}" height="${
+          height * LIST_ROWS
+        }" fill="none" stroke="${INK}" stroke-width="5"/>`,
+        `<rect x="${cellsLeft - 2}" y="${LIST.top}" width="4" height="${
+          height * LIST_ROWS
+        }" fill="${INK}"/>`,
+      ].join(''),
+      files[1]
+    );
+    return files;
+  }
+
   // One picture for each line: the title, then the numbered tips
-  async renderSlides({
-    directory,
-    pictures,
-    lines,
-    format,
-    captionStyle,
-  }: RenderJob & { pictures: (string | undefined)[] }) {
+  async renderSlides(job: RenderJob & { pictures: (string | undefined)[] }) {
+    const { directory, pictures, lines, format, captionStyle, list } = job;
+    if (list) {
+      return this.renderList(job, list, pictures[0]);
+    }
     const files: string[] = [];
     for (const [index, line] of lines.entries()) {
       const added = pictures[index]
@@ -426,35 +769,17 @@ export class AppRecordingRenderer {
             added.box.height + 8
           }" rx="44" fill="none" stroke="${INK}" stroke-width="8"/>`
         : '';
-      // says that there is more to the right
-      const next =
-        index < lines.length - 1
-          ? `<g transform="translate(${WIDTH - 118} ${
-              SLIDE_HEIGHT - 118
-            })" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><circle r="52" fill="${INK}" stroke="none"/><path d="M-22 0H22M4 -18L22 0L4 18"/></g>`
-          : '';
+      const next = index < lines.length - 1 ? this.arrow() : '';
       const file = join(directory, `slide${index}.jpg`);
-      await sharp(
-        this.svg(
-          `<rect width="${WIDTH}" height="${SLIDE_HEIGHT}" fill="${FORMAT_LOOKS[format].background}"/><g transform="translate(0 ${down})">${number}${body}</g>`,
-          SLIDE_HEIGHT
-        )
-      )
-        .composite([
-          ...(added
-            ? [
-                {
-                  input: added.image,
-                  left: added.box.left,
-                  top: added.box.top,
-                },
-              ]
-            : []),
-          { input: this.svg(outline + next, SLIDE_HEIGHT) },
-        ])
-        .flatten()
-        .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
-        .toFile(file);
+      await this.slide(
+        FORMAT_LOOKS[format].background,
+        `<g transform="translate(0 ${down})">${number}${body}</g>`,
+        added
+          ? [{ input: added.image, left: added.box.left, top: added.box.top }]
+          : [],
+        outline + next,
+        file
+      );
       files.push(file);
     }
     return files;

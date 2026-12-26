@@ -1,21 +1,30 @@
+import 'reflect-metadata';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsDefined,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
+  ValidateBy,
   ValidateIf,
+  ValidateNested,
+  ValidationArguments,
 } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export const VIDEO_FORMATS = [
   'hook',
   'compare',
   'tips',
+  'ranking',
   'feature',
   'comment',
   'ai',
@@ -29,12 +38,24 @@ export const VIDEO_LINES = 4;
 export const VIDEO_LINE_LENGTH = 90;
 export const IDEA_LENGTH = 500;
 
+// A ranking is two slides, the hook and the list: rows from best to worst with
+// as many things in each
+export const LIST_LINES = 2;
+export const LIST_ROWS = 3;
+export const LIST_COLUMNS = 4;
+export const LIST_THINGS = LIST_ROWS * LIST_COLUMNS;
+export const LIST_TOPICS = 5;
+export const ROW_LENGTH = 12;
+export const THING_LENGTH = 26;
+export const SHOWS_LENGTH = 60;
+
 // The colours of a format. One with "before" opens on the old way in that
 // colour, and the app covers the lower half of it when it "arrives", in seconds.
 // Without "arrives" the app is there from the start. "steps" numbers the lines
 // over the app, and "comment" shows the opening as a comment of a viewer.
 // "picture" opens on a picture that fills the screen, before the app.
-// "slides" makes a picture of each line instead of a video
+// "slides" makes a picture of each line instead of a video, and "list" fills
+// the second one with a ranking
 export const FORMAT_LOOKS: Record<
   VideoFormat,
   {
@@ -45,11 +66,13 @@ export const FORMAT_LOOKS: Record<
     comment?: boolean;
     picture?: boolean;
     slides?: boolean;
+    list?: boolean;
   }
 > = {
   hook: { background: '#e8b04a', arrives: 0.35 },
   compare: { background: '#9cc4e4', before: '#59636b', arrives: 0.9 },
   tips: { background: '#e8a196', slides: true },
+  ranking: { background: '#f3e9d2', slides: true, list: true },
   feature: { background: '#93c07c', steps: true },
   comment: { background: '#b7a3de', arrives: 1.1, comment: true },
   ai: { background: '#8fb7d6', picture: true },
@@ -107,15 +130,110 @@ export class MakePictureDto {
   idea: string;
 }
 
-export class MakeVideoDto extends WriteScriptDto {
-  @Transform(({ value }) =>
-    Array.isArray(value)
-      ? value.map((p) => (typeof p === 'string' ? withoutEmojis(p) : p))
-      : value
-  )
+// One picture holds everything in a list, in this order
+export class MakeSheetDto {
   @IsArray()
-  @ArrayMinSize(VIDEO_LINES)
-  @ArrayMaxSize(VIDEO_LINES)
+  @ArrayMinSize(LIST_THINGS)
+  @ArrayMaxSize(LIST_THINGS)
+  @IsString({ each: true })
+  @MaxLength(SHOWS_LENGTH, { each: true })
+  @Matches(/\S/, { each: true })
+  things: string[];
+}
+
+const WithoutEmojis = () =>
+  Transform(({ value }) => {
+    const clean = (text: unknown) =>
+      typeof text === 'string' ? withoutEmojis(text) : text;
+    return Array.isArray(value) ? value.map(clean) : clean(value);
+  });
+
+const isList = (format: VideoFormat) => !!FORMAT_LOOKS[format]?.list;
+
+export class ListThingDto {
+  @WithoutEmojis()
+  @IsString()
+  @MaxLength(THING_LENGTH)
+  @Matches(/\S/)
+  name: string;
+
+  // what its picture shows
+  @IsString()
+  @MaxLength(SHOWS_LENGTH)
+  shows: string;
+
+  // its place in the picture, which it keeps when it moves in the list
+  @IsInt()
+  @Min(0)
+  @Max(LIST_THINGS - 1)
+  cell: number;
+}
+
+export class VideoListDto {
+  @WithoutEmojis()
+  @IsArray()
+  @ArrayMinSize(LIST_ROWS)
+  @ArrayMaxSize(LIST_ROWS)
+  @IsString({ each: true })
+  @MaxLength(ROW_LENGTH, { each: true })
+  @Matches(/\S/, { each: true })
+  rows: string[];
+
+  @IsArray()
+  @ArrayMinSize(LIST_THINGS)
+  @ArrayMaxSize(LIST_THINGS)
+  @ValidateNested({ each: true })
+  @Type(() => ListThingDto)
+  things: ListThingDto[];
+
+  // the line under the list, empty for none
+  @WithoutEmojis()
+  @IsString()
+  @MaxLength(VIDEO_LINE_LENGTH)
+  ending: string;
+}
+
+export class ListTopicDto {
+  @WithoutEmojis()
+  @IsArray()
+  @ArrayMinSize(LIST_LINES)
+  @ArrayMaxSize(LIST_LINES)
+  @IsString({ each: true })
+  @MaxLength(VIDEO_LINE_LENGTH, { each: true })
+  lines: string[];
+
+  @IsString()
+  @MaxLength(2000)
+  caption: string;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => VideoListDto)
+  list: VideoListDto;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(LIST_LINES)
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  pictures?: string[];
+}
+
+export class MakeVideoDto extends WriteScriptDto {
+  @WithoutEmojis()
+  @IsArray()
+  @ValidateBy({
+    name: 'linesOfFormat',
+    validator: {
+      validate: (value: unknown, args?: ValidationArguments) =>
+        Array.isArray(value) &&
+        value.length ===
+          (isList((args!.object as MakeVideoDto).format)
+            ? LIST_LINES
+            : VIDEO_LINES),
+      defaultMessage: () => 'Every scene needs a line',
+    },
+  })
   @IsString({ each: true })
   @MaxLength(VIDEO_LINE_LENGTH, { each: true })
   @Matches(/\S/, { each: true, message: 'Every scene needs a line' })
@@ -159,4 +277,25 @@ export class MakeVideoDto extends WriteScriptDto {
   @IsString()
   @MaxLength(IDEA_LENGTH)
   pictureIdea?: string;
+
+  @ValidateIf(({ format }) => isList(format))
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => VideoListDto)
+  list?: VideoListDto;
+
+  // the lists to choose from, and the one that is made now
+  @ValidateIf(({ format }) => isList(format))
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(LIST_TOPICS)
+  @ValidateNested({ each: true })
+  @Type(() => ListTopicDto)
+  topics?: ListTopicDto[];
+
+  @ValidateIf(({ format }) => isList(format))
+  @IsInt()
+  @Min(0)
+  @Max(LIST_TOPICS - 1)
+  topic?: number;
 }
