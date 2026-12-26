@@ -126,7 +126,9 @@ export const CreateVoice: FC<{
         ?.getUserMedia({ audio: true })
         .catch((): null => null));
     if (!stream || left.current) {
-      stream && stream.getTracks().forEach((track) => track.stop());
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
       if (!left.current) {
         onState(rest);
         toaster.show(

@@ -37,6 +37,18 @@ const named = (
   name: media.originalName || media.name || fallback,
 });
 
+const withPicture = (
+  draft: Draft | null,
+  index: number,
+  picture: Recording | null
+) =>
+  draft && {
+    ...draft,
+    pictures: draft.lines.map((_line, i) =>
+      i === index ? picture : draft.pictures?.[i] || null
+    ),
+  };
+
 export const CreateVideo: FC = () => {
   const t = useT();
   const toaster = useToaster();
@@ -85,25 +97,26 @@ export const CreateVideo: FC = () => {
   });
   const upload = { uploading, progress };
 
-  const setPicture = (index: number, picture: Recording | null) =>
-    setDraft(
-      (current) =>
-        current && {
-          ...current,
-          pictures: current.lines.map((_line, i) =>
-            i === index ? picture : current.pictures?.[i] || null
-          ),
-        }
-    );
   // the slide whose picture is being uploaded, one at a time, and the script
   // it is for: another one can be open by the time the picture arrives
   const pictureOf = useRef<{ index: number; openings?: string[] }>({
     index: 0,
   });
   const pictureUpload = useMediaUpload(([media]) => {
-    if (media && pictureOf.current.openings === draft?.openings) {
-      setPicture(pictureOf.current.index, named(media, t('create_picture', 'Picture')));
+    if (!media) {
+      return;
     }
+    // the uploader keeps the first callback it was given, so the script that is
+    // open now is only known in here
+    setDraft((current) =>
+      current?.openings === pictureOf.current.openings
+        ? withPicture(
+            current,
+            pictureOf.current.index,
+            named(media, t('create_picture', 'Picture'))
+          )
+        : current
+    );
   });
 
   const fail = (message: string | null | undefined, fallback: string) =>
@@ -219,7 +232,7 @@ export const CreateVideo: FC = () => {
         }}
         onPicture={(index, files) => {
           if (!files) {
-            setPicture(index, null);
+            setDraft(withPicture(draft, index, null));
             return;
           }
           pictureOf.current = { index, openings: draft.openings };

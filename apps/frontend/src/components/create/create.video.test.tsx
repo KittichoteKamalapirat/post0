@@ -47,14 +47,14 @@ vi.mock('@post0/frontend/components/new-launch/add.edit.modal', () => ({
 vi.mock('@post0/frontend/components/new-launch/composer.steps', () => ({
   uploadingLabel: (label: string) => label,
   useMediaUpload: (onUploaded: (media: any[]) => void) => {
-    const latest = useRef(onUploaded);
-    latest.current = onUploaded;
+    // like the real one, it never sees a later callback
+    const first = useRef(onUploaded);
     return {
       uploading: false,
       progress: 0,
       add: ([file]: File[]) => {
         const arrive = () =>
-          latest.current([
+          first.current([
             { id: `id-${file.name}`, path: '/x.mp4', originalName: file.name },
           ]);
         return api.held ? api.held.push(arrive) : arrive();
