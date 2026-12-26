@@ -27,9 +27,9 @@ export const useCalendarLabel = () => {
 
 export const useMenuItem = () => {
   const t = useT();
+  const user = useUser();
+  const { createEnabled, toolsEnabled, seoEnabled } = useVariables();
   const calendarLabel = useCalendarLabel();
-  const { seoEnabled } = useVariables();
-  const isGuest = !!useUser()?.post0Guest;
 
   const firstMenu = [
     {
@@ -52,6 +52,52 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/launches',
+    },
+    {
+      name: t('create', 'Create'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M8.25 7.25L12.75 10L8.25 12.75V7.25ZM6.25 17.5H13.75C15.8211 17.5 17.5 15.8211 17.5 13.75V6.25C17.5 4.17893 15.8211 2.5 13.75 2.5H6.25C4.17893 2.5 2.5 4.17893 2.5 6.25V13.75C2.5 15.8211 4.17893 17.5 6.25 17.5Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/create',
+      hide: !createEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
+    },
+    {
+      name: t('tools', 'Tools'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M3.5 3.5H8.5V8.5H3.5V3.5ZM11.5 3.5H16.5V8.5H11.5V3.5ZM3.5 11.5H8.5V16.5H3.5V11.5ZM14 11.5V16.5M11.5 14H16.5"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/creator-tools',
+      hide: !toolsEnabled || !!user?.post0Guest,
+      inAccountSheet: true,
     },
     {
       name: t('analytics', 'Analytics'),
@@ -100,7 +146,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/seo',
-      hide: !seoEnabled || isGuest,
+      hide: !seoEnabled || !!user?.post0Guest,
       inAccountSheet: true,
     },
     {
