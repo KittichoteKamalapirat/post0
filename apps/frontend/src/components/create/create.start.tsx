@@ -50,10 +50,10 @@ export const useFormats = (): Format[] => {
         'Life without your app, then with it'
       ),
       line: t('create_format_compare_line', 'Before: 40 open tabs'),
-      look: 'bg-[#cfe0ee] text-[#1d3550]',
+      look: 'bg-[#59636b] text-white',
       shapes: [
-        `start-[8%] w-[38%] top-[50%] h-[34%] rounded-[10px] bg-[#8fa7bb] ${outline}`,
-        `end-[8%] w-[38%] top-[50%] h-[34%] rounded-[10px] bg-white ${outline}`,
+        'inset-x-0 top-[50%] bottom-0 bg-[#9cc4e4]',
+        `inset-x-[24%] top-[60%] bottom-[-6%] rounded-[16px] bg-white ${outline}`,
       ],
     },
     {
@@ -116,13 +116,14 @@ const Formats: FC<{
             disabled={!id}
             aria-pressed={id ? id === format : undefined}
             onClick={() => id && onFormat(id)}
-            className="group w-full text-start outline-none"
+            className="w-full text-start rounded-[14px] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[8px] focus-visible:outline-post0-ink"
           >
             <span
               className={clsx(
-                'block relative overflow-hidden aspect-[3/4] rounded-[14px] ring-offset-[3px] group-focus-visible:ring-[3px] group-focus-visible:ring-post0-ink',
+                'block relative overflow-hidden aspect-[3/4] rounded-[14px]',
                 look,
-                id === format && 'ring-[3px] ring-post0-accent'
+                id === format &&
+                  'ring-[3px] ring-post0-accent ring-offset-[3px]'
               )}
             >
               <span

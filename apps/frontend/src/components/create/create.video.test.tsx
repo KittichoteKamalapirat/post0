@@ -213,11 +213,18 @@ it('writes, makes and opens again the format that was picked', async () => {
   expect(
     button(/Hook and app recording/).getAttribute('aria-pressed')
   ).toBe('false');
+  expect(button(/Before and after/).getAttribute('aria-pressed')).toBe('true');
   expect(button(/Three tips/).disabled).toBe(true);
   cleanup();
 
   await askForScript(/Before and after/);
   await screen.findByRole('heading', { name: 'Before and after' });
+  const preview = screen.getByRole('img', { name: /Preview of scene 1/ });
+  const opening = preview.style.background;
+  expect(preview.querySelectorAll('svg')).toHaveLength(2);
+  fireEvent.focus(box(/Ending/));
+  expect(preview.style.background).not.toBe(opening);
+  expect(preview.querySelectorAll('svg')).toHaveLength(0);
   expect(api.request).toHaveBeenCalledWith('/video-projects/script', {
     method: 'POST',
     body: JSON.stringify({

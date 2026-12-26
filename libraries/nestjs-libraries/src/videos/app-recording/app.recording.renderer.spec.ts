@@ -67,10 +67,10 @@ withFfmpeg('AppRecordingRenderer', () => {
     expect(probe(thumbnail).video).toMatchObject({ width: 1080, height: 1920 });
   }, 90000);
 
-  // the average colour of a small square, once the app has arrived
-  const colour = (file: string, x: number, y: number) => [
+  // the average colour of a small square
+  const colour = (file: string, x: number, y: number, at = 0) => [
     ...execFileSync('ffmpeg', [
-      ...['-v', 'error', '-i', file, '-frames:v', '1'],
+      ...['-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1'],
       ...['-vf', `crop=20:20:${x}:${y},scale=1:1:flags=area`],
       ...['-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
     ]),
@@ -83,7 +83,7 @@ withFfmpeg('AppRecordingRenderer', () => {
       ...['-pix_fmt', 'yuv420p', '-f', 'mp4', recording],
     ]);
 
-    const { thumbnail } = await new AppRecordingRenderer().render({
+    const { video, thumbnail } = await new AppRecordingRenderer().render({
       ...job(recording),
       format: 'compare',
     });
@@ -97,8 +97,13 @@ withFfmpeg('AppRecordingRenderer', () => {
     const { before, background } = FORMAT_LOOKS.compare;
     expect(off(colour(thumbnail, 20, 880), before!)).toBeLessThan(12);
     expect(off(colour(thumbnail, 20, 1000), background)).toBeLessThan(12);
-    const [red, green] = colour(thumbnail, 530, 1500);
-    expect(red - green).toBeGreaterThan(150);
+    // the gap between the tick and the app, and nothing of it at the start
+    expect(off(colour(thumbnail, 530, 1030), background)).toBeLessThan(12);
+    expect(off(colour(video, 530, 1500, 0.5), before!)).toBeLessThan(12);
+    // the app, the cross and the tick
+    expect(off(colour(thumbnail, 530, 1500), '#ff0000')).toBeLessThan(30);
+    expect(off(colour(thumbnail, 500, 235), '#d1333d')).toBeLessThan(30);
+    expect(off(colour(thumbnail, 495, 940), '#1f8a5b')).toBeLessThan(30);
   }, 90000);
 
   it('refuses a recording larger than 4K before reading it', async () => {
