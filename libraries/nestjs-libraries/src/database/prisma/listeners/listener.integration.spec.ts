@@ -415,6 +415,34 @@ integration('listening in PostgreSQL', () => {
     expect(await repository.waiting(id, 25)).toEqual([]);
   });
 
+  it('finishes a run that was paused half way once it is on again', async () => {
+    const orgId = await workspace();
+    const { id } = await service.create(orgId, values());
+    const run = await runOf(id);
+    const many = (from: number) =>
+      Array.from({ length: 15 }, (_, index) => `${from + index}`);
+    asked = { 'plan meals': many(0), 'quick dinner': many(15) };
+    score.mockImplementationOnce(async (_description, batch) => {
+      await service.update(orgId, id, { ...values(), active: false });
+      return new Map(
+        batch.map((_item, index) => [index, { score: 90, idea: 'x' }])
+      );
+    });
+    const lastRun = async () =>
+      (await service.list(orgId)).listeners[0].lastRun;
+
+    await service.run(run.id);
+    expect(await lastRun()).toMatchObject({ error: 'Listening is paused.' });
+
+    await service.update(orgId, id, values());
+    expect(await lastRun()).toMatchObject({ running: true, error: null });
+    await service.run(run.id);
+
+    expect(await lastRun()).toMatchObject({ running: false, error: null });
+    expect((await items(id)).filter((row) => row.score === null)).toEqual([]);
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
   it('forgets rejected conversations after 30 days, and keeps matches', async () => {
     const orgId = await workspace();
     const { id } = await listener(orgId);

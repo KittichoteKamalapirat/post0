@@ -315,6 +315,22 @@ describe('a listener run', () => {
     expect(openai.scoreConversations).not.toHaveBeenCalled();
   });
 
+  it('does not call a run done that a pause cut short', async () => {
+    const { service, openai, listener, run, items } = setup({
+      run: { searchedAt: new Date() },
+      items: Array.from({ length: 30 }, (_, index) => item(index)),
+    });
+    openai.scoreConversations.mockImplementation(async (description, batch) => {
+      listener.active = false;
+      return everyItem(80)(description, batch);
+    });
+
+    await service.run('r1');
+
+    expect(items.filter((row) => row.score === null)).toHaveLength(5);
+    expect(run.error).toBe('Listening is paused.');
+  });
+
   it('closes with a message and spends nothing when no source is set up', async () => {
     const { service, run, spent } = setup({ sources: [] });
 

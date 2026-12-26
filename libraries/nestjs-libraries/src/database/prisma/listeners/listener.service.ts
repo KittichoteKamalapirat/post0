@@ -42,6 +42,7 @@ const MAX_BATCHES = 8;
 // How long a rejected conversation is remembered
 const REJECTED_DAYS = 30;
 const DUE_PER_SWEEP = 100;
+const PAUSED = 'Listening is paused.';
 
 const today = () => dayjs.utc().format('YYYY-MM-DD');
 
@@ -251,7 +252,13 @@ export class ListenerService {
       run.listenerId,
       dayjs().subtract(REJECTED_DAYS, 'day').toDate()
     );
-    await this._listenerRepository.finishRun(runId, null);
+    // A pause leaves nothing waiting, which is not the same as done. A run
+    // closed with a reason is opened again when the listener is.
+    const latest = await this._listenerRepository.getRun(runId);
+    await this._listenerRepository.finishRun(
+      runId,
+      latest && this.isOff(latest.listener) ? PAUSED : null
+    );
   }
 
   async failRun(runId: string) {
@@ -289,13 +296,8 @@ export class ListenerService {
   // not at a payment webhook: every run passes here, whichever store the plan
   // was bought in. A plan that cannot be looked up throws, so nothing is spent.
   private async whyNot(listener: JobListener) {
-    if (
-      !ListenerService.enabled() ||
-      !listener.active ||
-      listener.deletedAt ||
-      listener.organization.deletedAt
-    ) {
-      return 'Listening is paused.';
+    if (this.isOff(listener)) {
+      return PAUSED;
     }
 
     const tier = await this._post0AccessService.planTier(
@@ -314,6 +316,15 @@ export class ListenerService {
     }
 
     return undefined;
+  }
+
+  private isOff(listener: JobListener) {
+    return (
+      !ListenerService.enabled() ||
+      !listener.active ||
+      !!listener.deletedAt ||
+      !!listener.organization.deletedAt
+    );
   }
 
   // A source that fails is named and what it did find is kept. When no
