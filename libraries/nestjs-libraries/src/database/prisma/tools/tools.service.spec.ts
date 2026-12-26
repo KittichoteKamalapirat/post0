@@ -19,6 +19,7 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
     expire: async () => 1,
   },
 }));
+jest.mock('../posts/posts.service', () => ({ PostsService: class {} }));
 jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
   OpenaiService: class {},
 }));
@@ -128,7 +129,8 @@ const setup = (
   checkAnalytics = jest.fn(async () => [] as any[]),
   scoreAd = jest.fn(async (_picture: string) => adScore as any),
   youtubeTrends = jest.fn(async () => trends as any),
-  enabled = true
+  enabled = true,
+  published: { views?: number; shares?: number }[] = []
 ) => ({
   service: new ToolsService(
     { scoreHook, breakDownFormat, scoreAd } as any,
@@ -148,7 +150,25 @@ const setup = (
           : undefined,
       getGradeAccountPlatforms: () => ['TikTok', 'Instagram'],
     } as any,
-    { youtubeTrends, enabled: () => enabled } as any
+    { youtubeTrends, enabled: () => enabled } as any,
+    {
+      getPublishedPosts: async (org: string, integration: string) =>
+        org === 'org' && integration === 'tiktok'
+          ? published.map((_post, index) => ({
+              id: String(index),
+              content: `<p>Post ${index}</p><p>More words</p>`,
+              publishDate: new Date('2026-12-01'),
+              releaseURL: `https://tiktok.test/${index}`,
+            }))
+          : [],
+      checkPostAnalytics: async (_org: string, id: string) => {
+        const { views, shares } = published[Number(id)];
+        return [
+          ...(views === undefined ? [] : [metric('Views', views)]),
+          ...(shares === undefined ? [] : [metric('Shares', shares)]),
+        ];
+      },
+    } as any
   ),
   scoreHook,
   breakDownFormat,
@@ -185,6 +205,9 @@ describe('ToolsService', () => {
     await expect(service.scoreAd('org')).rejects.toMatchObject(status(404));
     await expect(
       service.gradeAccount(org, { integration: 'tiktok' })
+    ).rejects.toMatchObject(status(404));
+    await expect(
+      service.whatNext(org, { integration: 'tiktok' })
     ).rejects.toMatchObject(status(404));
     await expect(
       service.findRisingTopics('org', { niche: 'tennis serve', period: '90' })
@@ -627,5 +650,129 @@ describe('ToolsService', () => {
       service.gradeAccount({ id: 'other' } as any, { integration: 'tiktok' })
     ).rejects.toMatchObject(status(404));
     expect(checkAnalytics).not.toHaveBeenCalled();
+  });
+
+  const next = (published: { views?: number; shares?: number }[]) =>
+    setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      true,
+      published
+    ).service.whatNext(org, { integration: 'tiktok' });
+  // eight ordinary posts: 1,000 views and 2 shares each
+  const ordinary = Array.from({ length: 8 }, () => ({
+    views: 1000,
+    shares: 2,
+  }));
+
+  it('marks each post against what is usual for its own channel', async () => {
+    const result = await next([
+      ...ordinary,
+      { views: 2000, shares: 0 },
+      { views: 1999, shares: 40 },
+      { views: 600, shares: 30 },
+      // shared a lot, but by four people
+      { views: 200, shares: 4 },
+      { views: 500, shares: 0 },
+      { views: 501, shares: 0 },
+      { views: 400 },
+    ]);
+
+    expect(result).toMatchObject({
+      usual: { views: 1000 },
+      missing: 0,
+      unread: 0,
+    });
+    expect(result.posts[0]).toEqual({
+      id: '8',
+      hook: 'Post 8',
+      publishDate: new Date('2026-12-01'),
+      url: 'https://tiktok.test/8',
+      views: 2000,
+      shares: 0,
+      mark: 'repeat',
+    });
+    expect(
+      result.posts
+        .filter(({ views }) => views !== 1000)
+        .map(({ views, mark }) => [views, mark])
+    ).toEqual([
+      [2000, 'repeat'],
+      [1999, null],
+      [600, 'newHook'],
+      [501, null],
+      [500, 'stop'],
+      [400, null],
+      [200, null],
+    ]);
+    expect(
+      result.posts
+        .filter(({ views }) => views === 1000)
+        .every(({ mark }) => mark === null)
+    ).toBe(true);
+  });
+
+  it('never calls a post with few views a hit, however small the channel', async () => {
+    const result = await next([
+      ...Array.from({ length: 10 }, () => ({ views: 100, shares: 0 })),
+      { views: 900, shares: 0 },
+    ]);
+
+    expect(result.posts[0]).toMatchObject({ views: 900, mark: null });
+  });
+
+  it('marks nothing before there are ten posts with numbers', async () => {
+    const result = await next([...ordinary, { views: 90000, shares: 900 }, {}]);
+
+    expect(result).toMatchObject({ missing: 1, unread: 1 });
+    expect(result.posts).toHaveLength(9);
+    expect(result.posts.every(({ mark }) => mark === null)).toBe(true);
+  });
+
+  it('tells a channel with no posts apart from one it could not read', async () => {
+    expect(await next([])).toEqual({
+      usual: { views: 0, shares: 0 },
+      missing: 10,
+      unread: 0,
+      posts: [],
+    });
+    mockRedis.clear();
+    await expect(next([{}, {}])).rejects.toMatchObject(status(424));
+  });
+
+  it('asks the platform once for the same channel, and again after a failure', async () => {
+    const published: { views?: number; shares?: number }[] = [{}];
+    const { service } = setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      true,
+      published
+    );
+    const ask = () => service.whatNext(org, { integration: 'tiktok' });
+
+    await expect(ask()).rejects.toMatchObject(status(424));
+    published[0] = { views: 10, shares: 0 };
+    const first = await ask();
+    published[0] = { views: 99, shares: 0 };
+    expect(await ask()).toEqual(JSON.parse(JSON.stringify(first)));
+  });
+
+  it('does not read the posts of a channel it may not grade, or of another workspace', async () => {
+    const { service } = setup();
+
+    for (const integration of ['tube', 'off', 'gone', 'nothing']) {
+      await expect(
+        service.whatNext(org, { integration })
+      ).rejects.toMatchObject(status(404));
+    }
+    await expect(
+      service.whatNext({ id: 'other' } as any, { integration: 'tiktok' })
+    ).rejects.toMatchObject(status(404));
   });
 });

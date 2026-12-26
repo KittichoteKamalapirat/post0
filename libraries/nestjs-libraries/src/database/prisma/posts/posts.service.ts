@@ -625,6 +625,22 @@ export class PostsService {
     return [];
   }
 
+  getPublishedPosts(
+    orgId: string,
+    integration: string,
+    from: Date,
+    to: Date,
+    take: number
+  ) {
+    return this._postRepository.getPublishedPosts(
+      orgId,
+      integration,
+      from,
+      to,
+      take
+    );
+  }
+
   // The same video on every channel it was created with: this post and the
   // root posts of its batch siblings, each with its live analytics. Nothing
   // is stored (YouTube statistics must not be kept in the database).
