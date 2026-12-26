@@ -37,6 +37,10 @@ const STYLES: Record<CaptionStyle, { fill: string; box?: string }> = {
 // 4K fits, anything larger needs more memory than the worker has
 const MAX_SIDE = 4096;
 
+// ffmpeg starts threads for every core in every input, filter and output. On a server
+// with many cores that is more than its container may start
+const THREADS = ['-threads', '2'];
+
 // The file itself can't be used, the message is what the customer reads
 export class UnreadableRecording extends Error {
   constructor(reason = 'We could not read this recording. Try another one.') {
@@ -72,7 +76,10 @@ export class AppRecordingRenderer {
   private ffmpeg(args: string[], minutes = 1) {
     return this.run(
       'ffmpeg',
-      ['-hide_banner', '-loglevel', 'error', '-y', ...args],
+      [
+        ...['-hide_banner', '-loglevel', 'error', '-y'],
+        ...['-filter_threads', '2', '-filter_complex_threads', '2', ...args],
+      ],
       minutes
     );
   }
@@ -80,7 +87,10 @@ export class AppRecordingRenderer {
   // The file comes from the customer: only the mp4 and mov reader may open it,
   // and nothing it names inside is followed
   private source(file: string) {
-    return ['-protocol_whitelist', 'file', '-f', 'mov', '-i', file];
+    return [
+      ...THREADS,
+      ...['-protocol_whitelist', 'file', '-f', 'mov', '-i', file],
+    ];
   }
 
   private async duration(file: string) {
@@ -115,6 +125,7 @@ export class AppRecordingRenderer {
     try {
       await this.ffmpeg([
         ...['-ss', String(at), ...this.source(file)],
+        ...THREADS,
         ...['-frames:v', '1', '-update', '1', output],
       ]);
     } catch (err) {
@@ -346,6 +357,7 @@ export class AppRecordingRenderer {
     await plate(background + ending.body).toFile(file('ending.png'));
 
     const image = (name: string, duration: number) => [
+      ...THREADS,
       ...['-loop', '1', '-framerate', String(FPS), '-t', String(duration)],
       ...['-i', file(name)],
     ];
@@ -399,7 +411,7 @@ export class AppRecordingRenderer {
         ].join(';'),
         ...['-map', '[video]', '-map', '9:a', '-t', String(total)],
         ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20'],
-        ...['-profile:v', 'high', '-threads', '2', '-r', String(FPS)],
+        ...['-profile:v', 'high', ...THREADS, '-r', String(FPS)],
         ...['-colorspace', 'bt709', '-color_primaries', 'bt709'],
         ...['-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '128k'],
         ...['-movflags', '+faststart', '-map_metadata', '-1'],
@@ -408,7 +420,9 @@ export class AppRecordingRenderer {
       6
     );
     await this.ffmpeg([
+      ...THREADS,
       ...['-ss', String(COVER_SECONDS), '-i', file('video.mp4')],
+      ...THREADS,
       ...['-frames:v', '1', '-update', '1', '-q:v', '3', file('cover.jpg')],
     ]);
 

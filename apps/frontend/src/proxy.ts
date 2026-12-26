@@ -122,6 +122,9 @@ export async function proxy(request: NextRequest) {
     // app review (they scrape these URLs and look for the operator's legal name).
     nextUrl.pathname === '/terms' ||
     nextUrl.pathname === '/privacy' ||
+    // Public page that stays out of the sitemap: it answers 404 unless
+    // POST0_AGENT_PAGE_ENABLED is on (src/app/(app)/agent/page.tsx).
+    nextUrl.pathname === '/agent' ||
     // Public marketing pages, also listed in src/app/sitemap.ts.
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||
