@@ -366,7 +366,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   }, [existingData, mutate, modal, current, integrations]);
 
   const schedule = useCallback(
-    (type: 'draft' | 'now' | 'schedule' | 'update') => async () => {
+    (requested: 'draft' | 'now' | 'schedule' | 'update') => async () => {
+      let type = requested;
       if (type !== 'draft') {
         setAttempted(true);
       }
@@ -382,6 +383,29 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             dayjs().isAfter((channelDates[p.integration] || date).utc()))
       );
       const others = existingPosts.filter((p) => p !== channel);
+
+      // a time that already passed would publish the post right away, so ask
+      // first instead of quietly posting it now
+      if (
+        type === 'schedule' &&
+        !published.includes(channel) &&
+        dayjs().isAfter(pickerDate.utc())
+      ) {
+        const postNow = await deleteDialog(
+          t(
+            'scheduled_time_passed_question',
+            'The time you picked ({{time}}) has already passed. Do you want to post it now, or go back and pick a later time?',
+            { time: pickerDate.format('ddd D MMM, h:mm A') }
+          ),
+          t('post_now', 'Post now'),
+          t('scheduled_time_passed', 'This time has passed'),
+          t('pick_another_time', 'Pick another time')
+        );
+        if (!postNow) {
+          return;
+        }
+        type = 'now';
+      }
 
       // another channel whose date already passed would go out right away, it
       // only gets its details saved
@@ -902,6 +926,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       repeater,
       tags,
       date,
+      pickerDate,
       channelDates,
       current,
       integrations,

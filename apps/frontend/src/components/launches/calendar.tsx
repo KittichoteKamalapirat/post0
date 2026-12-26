@@ -66,6 +66,7 @@ import {
 import { Button } from '@post0/react/form/button';
 import type { PublicationStatus } from '@post0/frontend/components/launches/publication-status';
 import {
+  canDeleteCalendarPost,
   canModifyCalendarPost,
   getPublicationStatus,
   publicationToneDot,
@@ -73,6 +74,7 @@ import {
 import {
   CalendarIcon,
   PlusIcon,
+  ResetIcon,
   SearchIcon,
 } from '@post0/frontend/components/ui/icons';
 import {
@@ -273,9 +275,12 @@ const usePostActions = (onMutate?: () => void) => {
   const deletePost = useCallback(
     (post: any) => async () => {
       const mobile = post.creationMethod === 'POST0';
+      // a finished iPhone post is deleted like a web one, by its own id
+      const finishedMobile =
+        mobile && !canModifyCalendarPost(post) && canDeleteCalendarPost(post);
       const scheduled = mobile && canModifyCalendarPost(post)
         ? await loadSchedule(fetch, post.id) : null;
-      if (mobile && !scheduled) {
+      if (mobile && !scheduled && !finishedMobile) {
         toaster.show(t('schedule_not_cancellable', 'This post cannot be canceled from the calendar.'), 'warning');
         mutate();
         return;
@@ -297,7 +302,12 @@ const usePostActions = (onMutate?: () => void) => {
 
       const response = scheduled
         ? await changeSchedule(fetch, scheduled, { action: 'cancel' })
-        : await fetch(`/posts/${post.group}`, { method: 'DELETE' }).catch(() => null);
+        : await fetch(
+            finishedMobile
+              ? `/posts/${post.group}?post=${encodeURIComponent(post.id)}`
+              : `/posts/${post.group}`,
+            { method: 'DELETE' }
+          ).catch(() => null);
       if (!response?.ok) {
         toaster.show(t('post_delete_failed', 'Could not delete the post. Check the calendar and try again.'), 'warning');
         mutate();
@@ -826,8 +836,30 @@ export const ListView = () => {
 };
 
 export const Calendar = () => {
-  const { display, loading, posts, search, setSearch } = useCalendar();
+  const t = useT();
+  const { display, loading, loadError, posts, search, setSearch, reloadCalendarView } =
+    useCalendar();
   const query = search.trim();
+  if (loadError) {
+    return (
+      <CalendarEmpty
+        icon={<ResetIcon />}
+        title={t('posts_load_failed', "Your posts didn't load")}
+        hint={t(
+          'posts_load_failed_hint',
+          'Check your connection and try again. Nothing was changed.'
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => reloadCalendarView()}
+          className={`inline-flex h-[40px] px-[18px] text-[14px] ${pillOutlineClassName}`}
+        >
+          {t('try_again', 'Try again')}
+        </button>
+      </CalendarEmpty>
+    );
+  }
   // the list view shows its own empty state
   if (display !== 'list' && query && !loading && !posts.length) {
     return <NoSearchResults query={query} clear={() => setSearch('')} />;
@@ -923,10 +955,18 @@ export const CalendarColumn: FC<{
 
       // Find the post to check its state
       const post = posts.find((p) => p.id === item.id);
-      // a week column is a whole day, the post keeps its time of day
-      const time = post && display === 'week' ? postDates.get(post) : undefined;
+      // a week column or a month cell is a whole day, the post keeps its
+      // time of day
+      const time =
+        post && (display === 'week' || display === 'month')
+          ? postDates.get(post)
+          : undefined;
+      // the current hour's slot starts in the past: the post moves to a
+      // little from now instead of going out right away
       const date = time
         ? getDate.hour(time.hour()).minute(time.minute())
+        : getDate.isBefore(newDayjs())
+        ? newDayjs().add(10, 'minute')
         : getDate;
       if (time && date.isBefore(newDayjs())) {
         toaster.show(
@@ -1103,12 +1143,12 @@ export const CalendarColumn: FC<{
               }
             : {})}
           date={
-            randomHour
-              ? getDate.hour(Math.floor(Math.random() * 24))
-              : display === 'week'
+            // a month cell or week column is a whole day: today starts a
+            // little from now, other days at 9 AM
+            randomHour || display === 'week'
               ? getDate.isSame(newDayjs(), 'day')
                 ? newDayjs().add(10, 'minute')
-                : getDate.hour(9)
+                : getDate.hour(9).startOf('hour')
               : getDate.format('YYYY-MM-DDTHH:mm:ss') ===
                 newDayjs().startOf('hour').format('YYYY-MM-DDTHH:mm:ss')
               ? newDayjs().add(10, 'minute')
@@ -1429,7 +1469,7 @@ const CalendarItem: FC<{
       onClick: duplicatePost,
       icon: <Duplicate />,
     },
-    ...(canModifyCalendarPost(post)
+    ...(canDeleteCalendarPost(post)
       ? [{
           label: t('delete_post', 'Delete Post'),
           onClick: deletePost,
@@ -2129,7 +2169,7 @@ export const CalendarInspector: FC = () => {
             {t('statistics', 'Statistics')}
           </button>
         )}
-        {canModify && (
+        {canDeleteCalendarPost(post) && (
           <button
             type="button"
             className="hover:text-post0-accent"

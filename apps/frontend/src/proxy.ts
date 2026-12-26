@@ -149,8 +149,17 @@ export async function proxy(request: NextRequest) {
     return topResponse;
   }
 
-  // Invitation links still need to reach the organization join flow.
-  if (nextUrl.pathname === '/' && (!authCookie || !nextUrl.searchParams.get('org'))) {
+  // Invitation links still need to reach the organization join flow. A
+  // signed-out invitee goes to sign up or sign in, which keeps the invite.
+  if (nextUrl.pathname === '/' && nextUrl.searchParams.get('org') && !authCookie) {
+    return NextResponse.redirect(
+      new URL(
+        `/auth?org=${encodeURIComponent(nextUrl.searchParams.get('org')!)}`,
+        nextUrl.href
+      )
+    );
+  }
+  if (nextUrl.pathname === '/' && !nextUrl.searchParams.get('org')) {
     return topResponse;
   }
 
@@ -233,7 +242,10 @@ export async function proxy(request: NextRequest) {
   }
   if (nextUrl.pathname.startsWith('/auth') && !authCookie) {
     if (org) {
-      const redirect = NextResponse.redirect(new URL(`/`, nextUrl.href));
+      // the invite waits in a cookie while they sign up or sign in
+      const redirect = NextResponse.redirect(
+        new URL(nextUrl.pathname, nextUrl.href)
+      );
       redirect.cookies.set('org', org, {
         ...(!process.env.NOT_SECURED
           ? {
@@ -259,8 +271,10 @@ export async function proxy(request: NextRequest) {
           method: 'POST',
         })
       ).json();
+      // an expired or invalid invite joins nothing, so it isn't reported
+      // as an addition
       const redirect = NextResponse.redirect(
-        new URL(dashboard + '?added=true', nextUrl.href)
+        new URL(dashboard + (id ? '?added=true' : ''), nextUrl.href)
       );
       if (id) {
         redirect.cookies.set('showorg', id, {

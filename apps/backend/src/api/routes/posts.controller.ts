@@ -362,9 +362,15 @@ export class PostsController {
   @Delete('/:group')
   deletePost(
     @GetOrgFromRequest() org: Organization,
-    @Param('group') group: string
+    @Param('group') group: string,
+    // one finished channel of an iPhone post, whose channels share a group
+    @Query('post') iphonePostId?: string
   ) {
-    return this._postsService.deletePost(org.id, group);
+    return this._postsService.deletePost(
+      org.id,
+      group,
+      typeof iphonePostId === 'string' && iphonePostId ? iphonePostId : undefined
+    );
   }
 
   @Put('/:id/date')

@@ -145,6 +145,7 @@ struct Post0RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { model.appDidEnterBackground() }
             guard phase == .active, !fixtureMode, !fixtureAuthenticated else { return }
+            Task { await model.retryUnreachableLaunch() }
             Task { await model.refreshPublicationStatuses() }
             Task { await model.syncInspirationWithShareExtension() }
             Task { await subscriptionStore.refreshIfIdle(model.billingIdentity) }
@@ -300,7 +301,11 @@ struct Post0RootView: View {
                 case .restoring:
                     ProgressView("Restoring Post0")
                 case .signedOut:
-                    preAuthFlow
+                    if model.cannotReachPost0 {
+                        unreachableLaunch
+                    } else {
+                        preAuthFlow
+                    }
                 case .guest:
                     if preAuthStage == .welcome {
                         firstPostFlow
@@ -389,6 +394,22 @@ struct Post0RootView: View {
         .accessibilityIdentifier("settingsButton")
         .padding(.trailing, 16)
         .padding(.top, 4)
+    }
+
+    /// Shown instead of the welcome screen when a saved session couldn't be
+    /// checked, so nobody starts a new guest over their account by mistake.
+    private var unreachableLaunch: some View {
+        ContentUnavailableView {
+            Label("Can’t reach Post0", systemImage: "wifi.exclamationmark")
+        } description: {
+            Text("You’re still signed in. Check your connection and try again.")
+        } actions: {
+            Button("Try again") { Task { await model.retryUnreachableLaunch() } }
+                .buttonStyle(Post0SecondaryButtonStyle())
+                .padding(.horizontal, Post0Design.pagePadding)
+                .disabled(model.isLoading)
+                .accessibilityIdentifier("unreachableLaunchRetry")
+        }
     }
 
     private func signedOut(disabled: Bool, message: String? = nil, canGoBack: Bool = false) -> some View {

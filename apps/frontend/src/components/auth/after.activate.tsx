@@ -36,7 +36,9 @@ export const AfterActivate = () => {
       if (response.headers.get('onboarding')) {
         return;
       }
-      const { can } = await response.json();
+      const { can } = response.ok
+        ? await response.json().catch(() => ({ can: false }))
+        : { can: false };
       if (!can) {
         setShowLoader(false);
       }
@@ -48,13 +50,20 @@ export const AfterActivate = () => {
         <LoadingComponent />
       ) : (
         <>
-          This user is already activated,
+          {t(
+            'activation_link_not_valid',
+            'This link has already been used or has expired. If your account is active, sign in. Otherwise, ask for a new link.'
+          )}
           <br />
           <Link href="/auth/login" className="underline">
             {t(
               'click_here_to_go_back_to_login',
               'Click here to go back to login'
             )}
+          </Link>
+          {' · '}
+          <Link href="/auth/activate" className="underline">
+            {t('send_a_new_activation_link', 'Send a new activation link')}
           </Link>
         </>
       )}

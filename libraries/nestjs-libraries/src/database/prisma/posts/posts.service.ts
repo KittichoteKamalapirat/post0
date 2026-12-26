@@ -1253,8 +1253,8 @@ export class PostsService {
     return { id, action: 'save' };
   }
 
-  async deletePost(orgId: string, group: string) {
-    const post = await this._postRepository.deletePost(orgId, group);
+  async deletePost(orgId: string, group: string, iphonePostId?: string) {
+    const post = await this._postRepository.deletePost(orgId, group, iphonePostId);
 
     if (post?.id) {
       try {

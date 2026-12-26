@@ -24,8 +24,8 @@ import ImageWithFallback from '@post0/react/helpers/image.with.fallback';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useFireEvents } from '@post0/helpers/utils/use.fire.events';
 import { Calendar, CalendarEmpty } from './calendar';
-import { Skeleton } from '@post0/frontend/components/design/primitives';
-import { PlusIcon } from '@post0/frontend/components/ui/icons';
+import { pillOutlineClassName, Skeleton } from '@post0/frontend/components/design/primitives';
+import { PlusIcon, ResetIcon } from '@post0/frontend/components/ui/icons';
 import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
 import { HeaderNewPost } from '@post0/frontend/components/launches/new.post';
@@ -269,7 +269,8 @@ export const LaunchesComponent = () => {
   const fireEvents = useFireEvents();
   const t = useT();
   const [reload, setReload] = useState(false);
-  const { isLoading, data: integrations, mutate } = useIntegrationList();
+  const { isLoading, data: integrations, mutate, error: integrationsError } =
+    useIntegrationList();
 
   const sortedIntegrations = useMemo(() => {
     return orderBy(
@@ -356,7 +357,24 @@ export const LaunchesComponent = () => {
           )}/>
         </CalendarNav>
         <div className="flex-1 min-w-0 flex flex-col gap-[20px] pt-[4px] mobile:min-h-[600px]">
-          {sortedIntegrations.length === 0 ? (
+          {sortedIntegrations.length === 0 && integrationsError ? (
+            <CalendarEmpty
+              icon={<ResetIcon />}
+              title={t('channels_load_failed', "Your channels didn't load")}
+              hint={t(
+                'posts_load_failed_hint',
+                'Check your connection and try again. Nothing was changed.'
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => update(true)}
+                className={`inline-flex h-[40px] px-[18px] text-[14px] ${pillOutlineClassName}`}
+              >
+                {t('try_again', 'Try again')}
+              </button>
+            </CalendarEmpty>
+          ) : sortedIntegrations.length === 0 ? (
             <CalendarEmpty
               icon={<PlusIcon size={20} />}
               title={t('no_channels', 'No channels yet')}

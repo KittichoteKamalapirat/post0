@@ -285,6 +285,12 @@ export class AuthController {
       response.status(200).json({ guest: true });
       return;
     }
+    // A signed-in account is never replaced by a new guest (the app can
+    // reach this while it couldn't check the saved session)
+    if (await this._authService.hasAccountSession(request.cookies?.auth)) {
+      response.status(409).json({ message: 'Already signed in' });
+      return;
+    }
     const { jwt } = await this._authService.createPost0Guest(ip, userAgent);
     response.cookie('auth', jwt, {
       ...(!process.env.NOT_SECURED

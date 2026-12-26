@@ -237,6 +237,19 @@ export class AuthService {
     }
   }
 
+  // True when the cookie is a working session of a real (not guest) account.
+  async hasAccountSession(cookie?: string): Promise<boolean> {
+    if (!cookie) return false;
+    try {
+      const payload = AuthChecker.verifySessionJWT<{ id?: string }>(cookie);
+      if (typeof payload?.id !== 'string') return false;
+      const user = await this._userService.getUserById(payload.id);
+      return !!user && !user.post0Guest && !!user.activated;
+    } catch {
+      return false;
+    }
+  }
+
   public getOrgFromCookie(cookie?: string) {
     if (!cookie) {
       return false;
