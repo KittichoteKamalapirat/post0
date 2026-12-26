@@ -35,8 +35,7 @@ const inputClassName =
 export const ListenerForm: FC<{
   listener?: Listener;
   save: (draft: ListenerDraft) => Promise<Outcome<Listener>>;
-  onSaved: () => void;
-}> = ({ listener, save, onSaved }) => {
+}> = ({ listener, save }) => {
   const t = useT();
   const modals = useModals();
   const refusalText = useRefusalText();
@@ -82,7 +81,6 @@ export const ListenerForm: FC<{
       return;
     }
     modals.closeCurrent();
-    onSaved();
   };
 
   return (

@@ -283,6 +283,8 @@ it.each([
     type('Who do you want to hear from?', 'People whose plants keep dying');
     type('Question 1', 'why is my plant yellow');
 
+    const asked = sent('GET').length;
+
     press('Save');
 
     await waitFor(() =>
@@ -291,6 +293,8 @@ it.each([
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
       'Plant people'
     );
+    // what was refused may mean the list behind the form is out of date
+    await waitFor(() => expect(sent('GET').length).toBeGreaterThan(asked));
   }
 );
 

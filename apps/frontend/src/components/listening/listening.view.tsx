@@ -169,8 +169,12 @@ export const ListeningView: FC = () => {
       children: (
         <ListenerForm
           listener={listener}
-          save={(draft) => actions.save(listener?.id, draft)}
-          onSaved={() => void mutate()}
+          // a refusal refreshes too: the list may have changed elsewhere
+          save={async (draft) => {
+            const outcome = await actions.save(listener?.id, draft);
+            void mutate();
+            return outcome;
+          }}
         />
       ),
     });
