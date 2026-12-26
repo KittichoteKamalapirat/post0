@@ -10,6 +10,7 @@ import {
 } from '@post0/frontend/components/design/primitives';
 import { uploadingLabel } from '@post0/frontend/components/new-launch/composer.steps';
 import type {
+  Draft,
   Recording,
   VideoProject,
   VideoProjects,
@@ -17,24 +18,37 @@ import type {
 
 const outline = 'border-2 border-[#242b2e]/85';
 
-// Only the first format can be made today, the others show what comes next
-const useFormats = () => {
+// A format without an id can't be made yet, it shows what comes next
+type Format = {
+  id?: Draft['format'];
+  name: string;
+  note: string;
+  line: string;
+  look: string;
+  shapes: string[];
+};
+
+export const useFormats = (): Format[] => {
   const t = useT();
   return [
     {
+      id: 'hook',
       name: t('create_format_hook', 'Hook and app recording'),
       note: t('create_format_hook_note', 'A strong first line, then your app'),
       line: t('create_format_hook_line', 'Stop doing this by hand'),
       look: 'bg-[#e8b04a] text-[#242b2e]',
-      ready: true,
       shapes: [
         `inset-x-[24%] top-[50%] bottom-[-6%] rounded-[16px] bg-white ${outline}`,
         'inset-x-[32%] top-[60%] h-[14%] rounded-[6px] bg-[#4c7a3f]',
       ],
     },
     {
+      id: 'compare',
       name: t('create_format_compare', 'Before and after'),
-      note: t('create_format_compare_note', 'Life without your app, then with it'),
+      note: t(
+        'create_format_compare_note',
+        'Life without your app, then with it'
+      ),
       line: t('create_format_compare_line', 'Before: 40 open tabs'),
       look: 'bg-[#cfe0ee] text-[#1d3550]',
       shapes: [
@@ -88,38 +102,55 @@ const useFormats = () => {
 const gridClassName =
   'grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-[16px] mobile:grid-cols-2 mobile:gap-[12px]';
 
-const Formats: FC = () => {
+const Formats: FC<{
+  format: Draft['format'];
+  onFormat: (format: Draft['format']) => void;
+}> = ({ format, onFormat }) => {
   const t = useT();
   return (
     <ul className={gridClassName}>
-      {useFormats().map(({ name, note, line, look, ready, shapes }) => (
-        <li key={name} aria-current={ready ? 'true' : undefined}>
-          <div
-            className={clsx(
-              'relative overflow-hidden aspect-[3/4] rounded-[14px]',
-              look,
-              ready && 'ring-[3px] ring-post0-accent ring-offset-[3px]'
-            )}
+      {useFormats().map(({ id, name, note, line, look, shapes }) => (
+        <li key={name}>
+          <button
+            type="button"
+            disabled={!id}
+            aria-pressed={id ? id === format : undefined}
+            onClick={() => id && onFormat(id)}
+            className="group w-full text-start outline-none"
           >
-            <div
-              className="absolute inset-x-[9%] top-[12%] text-[17px] leading-[1.15] font-[800]"
-              aria-hidden
+            <span
+              className={clsx(
+                'block relative overflow-hidden aspect-[3/4] rounded-[14px] ring-offset-[3px] group-focus-visible:ring-[3px] group-focus-visible:ring-post0-ink',
+                look,
+                id === format && 'ring-[3px] ring-post0-accent'
+              )}
             >
-              {line}
-            </div>
-            {shapes.map((place) => (
-              <div key={place} className={clsx('absolute', place)} aria-hidden />
-            ))}
-            {!ready && (
-              <span className="absolute start-[8px] bottom-[8px] h-[24px] px-[10px] rounded-full bg-white text-post0-ink text-[12px] font-[600] leading-[24px]">
-                {t('create_coming_soon', 'Coming soon')}
+              <span
+                className="absolute inset-x-[9%] top-[12%] text-[17px] leading-[1.15] font-[800]"
+                aria-hidden
+              >
+                {line}
               </span>
-            )}
-          </div>
-          <div className="mt-[10px] text-[14px] font-[600]">{name}</div>
-          <div className="mt-[2px] text-[13px] leading-[1.4] text-post0-muted">
-            {note}
-          </div>
+              {shapes.map((place) => (
+                <span
+                  key={place}
+                  className={clsx('absolute', place)}
+                  aria-hidden
+                />
+              ))}
+              {!id && (
+                <span className="absolute start-[8px] bottom-[8px] h-[24px] px-[10px] rounded-full bg-white text-post0-ink text-[12px] font-[600] leading-[24px]">
+                  {t('create_coming_soon', 'Coming soon')}
+                </span>
+              )}
+            </span>
+            <span className="mt-[10px] block text-[14px] font-[600]">
+              {name}
+            </span>
+            <span className="mt-[2px] block text-[13px] leading-[1.4] text-post0-muted">
+              {note}
+            </span>
+          </button>
         </li>
       ))}
     </ul>
@@ -232,6 +263,8 @@ export const creditsText = (
       });
 
 export const CreateStart: FC<{
+  format: Draft['format'];
+  onFormat: (format: Draft['format']) => void;
   idea: string;
   onIdea: (idea: string) => void;
   recording: Recording | null;
@@ -241,6 +274,8 @@ export const CreateStart: FC<{
   onWrite: () => void;
   onOpen: (project: VideoProject) => void;
 }> = ({
+  format,
+  onFormat,
   idea,
   onIdea,
   recording,
@@ -317,7 +352,7 @@ export const CreateStart: FC<{
         <h3 className="mb-[14px] text-[18px] font-[700]">
           {t('create_pick_format', 'Pick a format')}
         </h3>
-        <Formats />
+        <Formats format={format} onFormat={onFormat} />
       </section>
       {data.projects.length > 0 && (
         <section>

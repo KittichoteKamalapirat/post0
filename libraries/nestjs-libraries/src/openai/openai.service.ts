@@ -3,6 +3,7 @@ import OpenAI from 'openai';
 import { shuffle } from 'lodash';
 import { zodResponseFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
+import type { VideoFormat } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
@@ -40,6 +41,15 @@ const VideoScriptPrompt = z.object({
     .string()
     .describe('Social media post to publish the video with, no hashtags'),
 });
+
+// What the lines of each format say, the rules they share are in the prompt
+const VIDEO_SCRIPTS: Record<VideoFormat, string> = {
+  hook: `The opening line names a problem or a moment the viewer knows from their own life, the way a person would say it to a friend. It never starts with the name of the app. The three opening lines must be three different angles.
+The two lines over the recording say what the viewer is looking at, in order: first what you do, then what you get.`,
+  compare: `The video compares life before the app with life with it.
+The opening line starts with the word for "Before" and a colon, then names the slow or annoying way people do this without the app, as something you can picture. It never names the app. The three opening lines must be three different annoyances.
+The first line over the recording starts with the word for "Now" and a colon, then says what you do instead. The second one says what you get.`,
+};
 
 const HookTestPrompt = z.object({
   score: z.number().describe('The line as written, 0 to 100'),
@@ -104,7 +114,7 @@ Clips must not overlap. Write the title and the post in this language, whatever 
 
   // The lines are burned into the picture at a large size, so they are short.
   // The model has not seen the recording: it only knows the idea
-  async writeAppVideoScript(idea: string) {
+  async writeAppVideoScript(format: VideoFormat, idea: string) {
     return (
       await openai.chat.completions.parse(
         {
@@ -114,8 +124,7 @@ Clips must not overlap. Write the title and the post in this language, whatever 
               role: 'system',
               content: `You write the words on screen for a 15 second vertical video that shows an app to people who have never heard of it.
 The video has four parts: an opening line, two lines over a screen recording of the app, and an ending line.
-The opening line names a problem or a moment the viewer knows from their own life, the way a person would say it to a friend. It never starts with the name of the app. The three opening lines must be three different angles.
-The two lines over the recording say what the viewer is looking at, in order: first what you do, then what you get.
+${VIDEO_SCRIPTS[format]}
 The ending line gives one small next step and can name the app.
 Every line is at most 45 characters, plain words, no hashtags, no emojis, no quotes and no full stop at the end.
 Only use facts from the idea. Never invent numbers, prices, results, reviews or features.

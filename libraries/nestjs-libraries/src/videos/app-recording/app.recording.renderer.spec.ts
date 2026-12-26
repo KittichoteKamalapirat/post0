@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { FORMAT_LOOKS } from '@post0/nestjs-libraries/dtos/video-projects/video.project.dto';
 import {
   AppRecordingRenderer,
   UnreadableRecording,
@@ -32,6 +33,7 @@ withFfmpeg('AppRecordingRenderer', () => {
     directory,
     recording,
     lines: ['Stop retyping recipes', 'Paste a link', 'วางลิงก์', 'Try it'],
+    format: 'hook' as const,
     captionStyle: 'box' as const,
   });
 
@@ -63,6 +65,40 @@ withFfmpeg('AppRecordingRenderer', () => {
     expect(made.seconds).toBeGreaterThan(10);
     expect(made.seconds).toBeLessThan(11);
     expect(probe(thumbnail).video).toMatchObject({ width: 1080, height: 1920 });
+  }, 90000);
+
+  // the average colour of a small square, once the app has arrived
+  const colour = (file: string, x: number, y: number) => [
+    ...execFileSync('ffmpeg', [
+      ...['-v', 'error', '-i', file, '-frames:v', '1'],
+      ...['-vf', `crop=20:20:${x}:${y},scale=1:1:flags=area`],
+      ...['-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
+    ]),
+  ];
+
+  it('opens a comparison on the old way with the app under it', async () => {
+    const recording = join(directory, 'recording');
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=360x640:d=2:r=15'],
+      ...['-pix_fmt', 'yuv420p', '-f', 'mp4', recording],
+    ]);
+
+    const { thumbnail } = await new AppRecordingRenderer().render({
+      ...job(recording),
+      format: 'compare',
+    });
+
+    const off = (seen: number[], color: string) =>
+      Math.max(
+        ...seen.map((value, i) =>
+          Math.abs(value - parseInt(color.slice(1 + i * 2, 3 + i * 2), 16))
+        )
+      );
+    const { before, background } = FORMAT_LOOKS.compare;
+    expect(off(colour(thumbnail, 20, 880), before!)).toBeLessThan(12);
+    expect(off(colour(thumbnail, 20, 1000), background)).toBeLessThan(12);
+    const [red, green] = colour(thumbnail, 530, 1500);
+    expect(red - green).toBeGreaterThan(150);
   }, 90000);
 
   it('refuses a recording larger than 4K before reading it', async () => {

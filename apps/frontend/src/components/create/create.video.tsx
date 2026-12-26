@@ -35,6 +35,7 @@ export const CreateVideo: FC = () => {
   const schedule = useScheduleVideo();
 
   const [step, setStep] = useState<'start' | 'writing' | 'edit'>('start');
+  const [format, setFormat] = useState<Draft['format']>('hook');
   const [idea, setIdea] = useState('');
   const [recording, setRecording] = useState<Recording | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -73,7 +74,7 @@ export const CreateVideo: FC = () => {
 
   const write = async () => {
     setStep('writing');
-    const { data: script, error: reason } = await writeScript('hook', idea);
+    const { data: script, error: reason } = await writeScript(format, idea);
     if (!script) {
       setStep('start');
       fail(
@@ -85,7 +86,7 @@ export const CreateVideo: FC = () => {
     setProjectId(null);
     setDraft({
       ...script,
-      format: 'hook',
+      format,
       idea,
       captionStyle: 'box',
       recording,
@@ -110,6 +111,7 @@ export const CreateVideo: FC = () => {
 
   const open = ({ id, ...project }: VideoProject) => {
     setProjectId(id);
+    setFormat(project.format);
     setIdea(project.idea);
     setRecording(project.recording);
     setDraft({
@@ -178,6 +180,8 @@ export const CreateVideo: FC = () => {
 
   return (
     <CreateStart
+      format={format}
+      onFormat={setFormat}
       idea={idea}
       onIdea={setIdea}
       recording={recording}
