@@ -95,6 +95,7 @@ describe('Post0McpToolsService', () => {
       ...Object.keys(tools),
       'listPost0Posts',
       'getPost0PostInsights',
+      'deletePost0Post',
       'createPost0UploadUrl',
       'listPost0Inspiration',
       'savePost0Inspiration',
@@ -755,8 +756,9 @@ describe('Post0McpToolsService', () => {
         { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
       ]);
       expect(
-        Object.keys(client).filter((name) =>
-          /remove|delete|restore/i.test(name)
+        Object.keys(client).filter(
+          (name) =>
+            /inspiration/i.test(name) && /remove|delete|restore/i.test(name)
         )
       ).toEqual([]);
 
@@ -1066,6 +1068,87 @@ describe('Post0McpToolsService', () => {
       expect((await missing.execute({ postId: 'post-1' }, context)).note).toMatch(
         /no longer on the platform/
       );
+    });
+  });
+
+  describe('deleting a post', () => {
+    const context = {
+      mcp: { extra: { authInfo: { id: 'org-1' } } },
+      requestContext: new Map<string, string>(),
+    };
+    const setup = (postsService: Record<string, unknown>) =>
+      new Post0McpToolsService(null!, null!, postsService as any, null!, null!).tools(
+        'public'
+      ).deletePost0Post as any;
+    const draft = {
+      id: 'post-1',
+      group: 'group-1',
+      state: 'DRAFT',
+      releaseURL: null,
+      parentPostId: null,
+      creationMethod: 'MCP',
+      deletedAt: null,
+      integration: { providerIdentifier: 'tiktok', deletedAt: null },
+    };
+
+    it('stays off the reviewed ChatGPT surface', () => {
+      expect(Object.keys(tools)).not.toContain('deletePost0Post');
+    });
+
+    it('is marked destructive and needs the write scope', () => {
+      const tool = setup({});
+      expect(tool.mcp.annotations).toMatchObject({
+        readOnlyHint: false,
+        destructiveHint: true,
+      });
+      expect(tool.mcp._meta.securitySchemes).toEqual([
+        { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+      ]);
+    });
+
+    it('deletes the post by its group in the caller organization', async () => {
+      const getPostById = jest.fn().mockResolvedValue(draft);
+      const deletePost = jest.fn().mockResolvedValue({ id: 'post-1' });
+      const result = await setup({ getPostById, deletePost }).execute(
+        { postId: 'post-1' },
+        context
+      );
+      expect(getPostById).toHaveBeenCalledWith('post-1', 'org-1');
+      expect(deletePost).toHaveBeenCalledWith('org-1', 'group-1');
+      expect(result).toEqual({ postId: 'post-1', deleted: true });
+    });
+
+    it('says a published post stays live on the platform', async () => {
+      const result = await setup({
+        getPostById: jest.fn().mockResolvedValue({
+          ...draft,
+          state: 'PUBLISHED',
+          releaseURL: 'https://tiktok.com/@a/video/1',
+        }),
+        deletePost: jest.fn().mockResolvedValue({ id: 'post-1' }),
+      }).execute({ postId: 'post-1' }, context);
+      expect(result.note).toMatch(/still live on the platform/);
+    });
+
+    it.each([
+      ['another organization', null, 'Post0 post not found.'],
+      ['a deleted post', { ...draft, deletedAt: new Date() }, 'Post0 post not found.'],
+      [
+        'a platform hidden from MCP',
+        { ...draft, integration: { providerIdentifier: 'gmb', deletedAt: null } },
+        'Post0 post not found.',
+      ],
+      ['a comment', { ...draft, parentPostId: 'post-0' }, 'This id is a comment'],
+      ['an iPhone app batch post', { ...draft, creationMethod: 'POST0' }, 'iPhone app'],
+    ])('does not delete %s', async (_name, post, message) => {
+      const deletePost = jest.fn();
+      await expect(
+        setup({
+          getPostById: jest.fn().mockResolvedValue(post),
+          deletePost,
+        }).execute({ postId: 'post-1' }, context)
+      ).rejects.toThrow(message);
+      expect(deletePost).not.toHaveBeenCalled();
     });
   });
 
