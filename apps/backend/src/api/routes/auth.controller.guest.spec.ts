@@ -20,6 +20,7 @@ describe('Post0 guest onboarding routes', () => {
   it('creates a guest session and sets a host-only auth cookie', async () => {
     const auth = {
       getPost0GuestFromCookie: jest.fn().mockResolvedValue(undefined),
+      hasAccountSession: jest.fn().mockResolvedValue(false),
       createPost0Guest: jest.fn().mockResolvedValue({ jwt: 'guest-session' }),
     };
     const response = makeResponse();
@@ -54,4 +55,20 @@ describe('Post0 guest onboarding routes', () => {
     expect(response.json).toHaveBeenCalledWith({ guest: true });
   });
 
+  it('never replaces a signed-in account with a new guest', async () => {
+    const auth = {
+      getPost0GuestFromCookie: jest.fn().mockResolvedValue(undefined),
+      hasAccountSession: jest.fn().mockResolvedValue(true),
+      createPost0Guest: jest.fn(),
+    };
+    const response = makeResponse();
+    const controller = new AuthController(auth as any, {} as any, {} as any);
+
+    await controller.guest({ cookies: { auth: 'account-session' } } as any, response as any, '127.0.0.1', 'Post0 iOS');
+
+    expect(auth.hasAccountSession).toHaveBeenCalledWith('account-session');
+    expect(auth.createPost0Guest).not.toHaveBeenCalled();
+    expect(response.cookie).not.toHaveBeenCalled();
+    expect(response.status).toHaveBeenCalledWith(409);
+  });
 });
