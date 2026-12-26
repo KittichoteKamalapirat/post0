@@ -200,7 +200,7 @@ export const PastLookups: FC<{
                 <span className="[overflow-wrap:anywhere]">{row.label}</span>
               }
               description={
-                <span className="[overflow-wrap:anywhere]">
+                <span className="line-clamp-2 [overflow-wrap:anywhere]">
                   {row.description}
                 </span>
               }
