@@ -15,7 +15,12 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
       mockCounts.set(key, (mockCounts.get(key) || 0) + 1);
       return mockCounts.get(key);
     },
-    expire: async () => 1,
+    expire: async (key: string, seconds: number) => {
+      if (mockLocks.has(key)) {
+        mockLocks.set(key, Date.now() + seconds * 1000);
+      }
+      return 1;
+    },
     set: async (key: string, _: string, __: 'EX', seconds: number) => {
       if ((mockLocks.get(key) || 0) > Date.now()) {
         return null;
@@ -912,6 +917,31 @@ describe('SeoService', () => {
       expect(seen).toBe('answered');
     });
 
+    it.each([
+      ['reading the balance', 61, (s: SeoService) => s.credits('org')],
+      ['starting a check', 0, (s: SeoService) => s.startCheck('org', body)],
+    ])(
+      'asks no model when %s closes an old check',
+      async (_, minutes, action) => {
+        const { service, provider, recommend, answers, checks, age, later } =
+          setup();
+        await service.startCheck('org', one);
+        provider(() => answered('Buffer.'));
+        age(minutes);
+        later();
+
+        await action(service);
+
+        expect(checks[0].status).toBe('done');
+        expect(answers[0]).toMatchObject({
+          status: 'answered',
+          answer: 'Buffer.',
+          others: null,
+        });
+        expect(recommend).not.toHaveBeenCalled();
+      }
+    );
+
     it('asks once when two readers collect the same answer', async () => {
       const { service, read, later, open, recommend } = setup();
       const { id } = await service.startCheck('org', one);
@@ -1045,6 +1075,130 @@ describe('SeoService', () => {
       await service.getCheck('org', checks[0].id);
       expect(calls.submit).toBe(30);
       expect(await left()).toBe(300);
+    });
+
+    const after = <T>(seconds: number, value: T) =>
+      new Promise<T>((resolve) =>
+        setTimeout(() => resolve(value), seconds * 1000)
+      );
+    const failsAfter = (seconds: number) =>
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('timed out')), seconds * 1000)
+      );
+    // the model's client gives up after 10 seconds, so that is its slowest
+    const modelCalls = (seconds: number, fails = true) => {
+      const seen = { open: 0, most: 0 };
+      const call = () => {
+        seen.most = Math.max(seen.most, ++seen.open);
+        const reply: Promise<string[]> = fails
+          ? failsAfter(seconds)
+          : after(seconds, []);
+        return reply.finally(() => seen.open--);
+      };
+      return { seen, call };
+    };
+
+    it('lets no second reader close a check the first is still asking about', async () => {
+      const { service, read, recommend, checks } = setup();
+      const { id } = await service.startCheck('org', body);
+      // the slowest a round can be
+      read.mockImplementation(() => after(7.9, answered('Buffer.')));
+      recommend.mockImplementation(modelCalls(10).call);
+
+      const first = watch(service.getCheck('org', id));
+      await pass(12);
+      const second = await service.getCheck('org', id);
+
+      // it sees every answer, on a check that is still running
+      expect(second.status).toBe('running');
+      expect(second.answers.map((a) => a.status)).toEqual(
+        Array(4).fill('answered')
+      );
+      expect(read).toHaveBeenCalledTimes(4);
+      await pass(6);
+      expect(first.over).toBe(true);
+      expect(checks[0].status).toBe('done');
+    });
+
+    it('asks 5 at a time and no longer than its lock lasts', async () => {
+      const { service, read, recommend, answers, checks } = setup();
+      const { id } = await service.startCheck('org', largest);
+      read.mockImplementation(() => after(7.9, answered('Buffer.')));
+      const model = modelCalls(10);
+      recommend.mockImplementation(model.call);
+
+      const poll = watch(service.getCheck('org', id));
+      await pass(18);
+
+      expect(poll.over).toBe(true);
+      expect(model.seen.most).toBe(5);
+      // the other 25 would have run past the lock, they stay unknown
+      expect(recommend).toHaveBeenCalledTimes(5);
+      expect(answers.map((a) => a.others)).toEqual(Array(30).fill(null));
+      expect(checks[0].status).toBe('done');
+    });
+
+    it('asks about every answer of the largest check when the model is well', async () => {
+      const { service, read, recommend, answers } = setup();
+      const { id } = await service.startCheck('org', largest);
+      read.mockImplementation(async () => answered('Buffer.'));
+      const model = modelCalls(1.5, false);
+      recommend.mockImplementation(model.call);
+
+      const poll = watch(service.getCheck('org', id));
+      await pass(10);
+
+      expect(poll.over).toBe(true);
+      expect(model.seen.most).toBe(5);
+      expect(answers.map((a) => a.others)).toEqual(Array(30).fill('[]'));
+    });
+
+    it('starts the next round 10 seconds after the last one began', async () => {
+      const { service, read } = setup();
+      const { id } = await service.startCheck('org', body);
+      read.mockImplementation(() => after(3, { state: 'pending' as const }));
+
+      watch(service.getCheck('org', id));
+      await pass(9);
+      watch(service.getCheck('org', id));
+      expect(read).toHaveBeenCalledTimes(4);
+
+      await pass(2);
+      watch(service.getCheck('org', id));
+      await pass(0);
+      expect(read).toHaveBeenCalledTimes(8);
+    });
+
+    it('closes old work in the time the reads take, for whoever needs the balance', async () => {
+      const { service, read, recommend, age } = setup();
+      await service.startCheck('org', body);
+      age(61);
+      read.mockImplementation(() => after(7.9, answered('Buffer.')));
+      recommend.mockImplementation(modelCalls(10).call);
+
+      const balance = watch(service.credits('org'));
+      await pass(8);
+
+      // a rank check waits 50 seconds more, inside the 60 of a request
+      expect(balance.over).toBe(true);
+    });
+
+    it('holds the start lock for as long as the slowest start', async () => {
+      const { service, read, submit, recommend } = setup();
+      await service.startCheck('org', body);
+      read.mockImplementation(() => after(7.9, answered('Buffer.')));
+      recommend.mockImplementation(modelCalls(10).call);
+      submit.mockImplementation(() => failsAfter(20));
+
+      const start = watch(service.startCheck('org', body));
+      await pass(27);
+      await expect(service.startCheck('org', body)).rejects.toMatchObject({
+        status: 429,
+        message: 'Another check is being started',
+      });
+      await pass(2);
+
+      expect(start.over).toBe(true);
     });
 
     it('does not hold the list or a new check long on an old one', async () => {
