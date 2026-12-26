@@ -219,8 +219,8 @@ const citationsFrom = (sources: any[]) => {
 
 const keywordFrom = (item: any): SeoKeyword | null => {
   const keyword = shortText(item?.keyword);
-  const volume = item?.keyword_info?.search_volume;
-  if (!keyword || !(volume > 0)) {
+  const volume = numberOrNull(item?.keyword_info?.search_volume);
+  if (!keyword || !volume || volume < 0) {
     return null;
   }
   return {
@@ -440,7 +440,6 @@ export class DataforseoService {
     ]);
 
     let cost = 0;
-    let answered = 0;
     const items: any[] = [];
     for (const call of calls) {
       if (call.status === 'rejected') {
@@ -448,7 +447,6 @@ export class DataforseoService {
         cost += call.reason instanceof DataforseoError ? call.reason.cost : 0;
         continue;
       }
-      answered++;
       cost += call.value.cost;
       // the seed's own numbers come beside the rows, not among them
       items.push(
@@ -456,18 +454,23 @@ export class DataforseoService {
         ...(call.value.result?.items || [])
       );
     }
-    if (!answered) {
-      throw new DataforseoError('DataForSEO gave no keywords', 0, cost);
-    }
-
     const keywords = uniqBy(
       items.map(keywordFrom).filter((p): p is SeoKeyword => !!p),
       (p) => p.keyword.toLowerCase()
     );
-    return {
-      keywords: orderBy(keywords, 'volume', 'desc').slice(0, MAX_KEYWORDS),
-      cost,
-    };
+    // with a source gone, no rows does not mean the word finds nothing
+    if (!keywords.length && calls.some((p) => p.status === 'rejected')) {
+      throw new DataforseoError('DataForSEO gave no keywords', 0, cost);
+    }
+
+    // the customer's own word stays, however far below the cut it falls
+    const isSeed = (p: SeoKeyword) =>
+      p.keyword.toLowerCase() === seed.toLowerCase();
+    const kept = orderBy(keywords, [isSeed, 'volume'], ['desc', 'desc']).slice(
+      0,
+      MAX_KEYWORDS
+    );
+    return { keywords: orderBy(kept, 'volume', 'desc'), cost };
   }
 
   // Google's organic results for a keyword, down to position 30

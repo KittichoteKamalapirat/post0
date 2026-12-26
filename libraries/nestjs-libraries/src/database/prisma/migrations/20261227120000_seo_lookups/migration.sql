@@ -8,6 +8,8 @@ CREATE TABLE "SeoLookup" (
     "credits" INTEGER NOT NULL,
     "cost" DOUBLE PRECISION NOT NULL DEFAULT 0,
     "result" TEXT,
+    "delivered" INTEGER NOT NULL DEFAULT 0,
+    "ranked" INTEGER NOT NULL DEFAULT 0,
     "error" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,

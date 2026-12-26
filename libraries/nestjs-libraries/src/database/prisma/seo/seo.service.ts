@@ -40,6 +40,10 @@ const STALE_MINUTES = 60;
 const UNSENT_MINUTES = 2;
 // a read that breaks says nothing about the answer, which is paid for
 const UNREADABLE_MINUTES = 24 * 60;
+// a keyword search or rank check ends within a minute, one still running after
+// this was cut off
+const CUT_OFF_MINUTES = 5;
+const CUT_OFF = 'This did not finish. You were not charged.';
 const CHECK_FAILED =
   'No assistant could answer this time. Your credits were given back.';
 const CANNOT_RUN = 'AI search checks cannot be run right now';
@@ -111,7 +115,41 @@ export class SeoService {
     }
   }
 
+  // Closes, and gives the credits back for, a lookup the server stopped in the
+  // middle of. Returns the ones still going
+  async closeCutOffLookups(org: string) {
+    const running = await this._seoRepository.getRunningLookups(org);
+    const cutOff = running.filter((p) => this.olderThan(p, CUT_OFF_MINUTES));
+    await Promise.all(
+      cutOff.map((p) =>
+        this._seoRepository.endLookup(org, p.id, {
+          status: 'failed',
+          error: CUT_OFF,
+          credits: 0,
+          cost: 0,
+        })
+      )
+    );
+    return running.filter((p) => !cutOff.includes(p));
+  }
+
+  // closes a check nobody came back to
+  private async closeStaleChecks(org: string) {
+    await Promise.all(
+      (await this._seoRepository.getRunningChecks(org))
+        .filter((check) => this.olderThan(check, STALE_MINUTES))
+        .map((check) => this.collect(org, check))
+    );
+  }
+
+  // Work that stopped half way holds its credits until it is closed. Both tools
+  // read the balance here, so both close all of it, of either tool, first
   async credits(org: string) {
+    await Promise.all([
+      this.closeCutOffLookups(org),
+      this.closeStaleChecks(org),
+    ]);
+
     // an install without Post0 plans has nothing to tell the two apart
     const pro =
       !this._post0AccessService.enabled() ||
@@ -133,7 +171,7 @@ export class SeoService {
     return count;
   }
 
-  olderThan(row: { createdAt: Date }, minutes: number) {
+  private olderThan(row: { createdAt: Date }, minutes: number) {
     return dayjs(row.createdAt).isBefore(dayjs().subtract(minutes, 'minute'));
   }
 
@@ -261,16 +299,9 @@ export class SeoService {
 
   async getChecks(org: string) {
     this.assertEnabled();
-    // closes a check nobody came back to
-    await Promise.all(
-      (await this._seoRepository.getRunningChecks(org))
-        .filter((check) => this.olderThan(check, STALE_MINUTES))
-        .map((check) => this.collect(org, check))
-    );
-    const [credits, checks] = await Promise.all([
-      this.credits(org),
-      this._seoRepository.getChecks(org),
-    ]);
+    // before the list, which must show what reading the balance closed
+    const credits = await this.credits(org);
+    const checks = await this._seoRepository.getChecks(org);
 
     return {
       credits,

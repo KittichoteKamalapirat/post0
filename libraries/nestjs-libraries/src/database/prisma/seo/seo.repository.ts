@@ -234,7 +234,8 @@ export class SeoRepository {
         input: true,
         status: true,
         credits: true,
-        result: true,
+        delivered: true,
+        ranked: true,
         createdAt: true,
       },
       take: 20,
@@ -278,7 +279,7 @@ export class SeoRepository {
     org: string,
     id: string,
     data: { credits: number; cost?: number } & (
-      | { status: 'done'; result: string }
+      | { status: 'done'; result: string; delivered: number; ranked: number }
       | { status: 'failed'; error: string }
     )
   ) {

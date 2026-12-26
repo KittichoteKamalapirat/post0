@@ -82,7 +82,8 @@ export type SeoRank = { keyword: string } & (
       title: string | null;
       top: SeoSite[];
     }
-  | { status: 'not_ranked'; top: SeoSite[] }
+  // unread counts results whose site could not be read, any could be theirs
+  | { status: 'not_ranked'; top: SeoSite[]; unread?: number }
   | { status: 'failed' }
 );
 

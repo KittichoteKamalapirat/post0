@@ -25,25 +25,30 @@ import {
 // for ranks per keyword
 const KINDS: Record<
   SeoLookupKind,
-  { price: number; failed: string; running: string; daily: string }
+  {
+    price: number;
+    counter: string;
+    failed: string;
+    running: string;
+    daily: string;
+  }
 > = {
   keywords: {
     price: 5,
+    counter: 'seoKeywords',
     failed: 'We could not get keywords this time. You were not charged.',
     running: 'A keyword search is already running. Wait for it to finish.',
     daily: 'You ran a lot of keyword searches today. Try again tomorrow.',
   },
   ranks: {
     price: 1,
+    counter: 'seoRanks',
     failed: 'We could not check Google this time. You were not charged.',
     running: 'A rank check is already running. Wait for it to finish.',
     daily: 'You ran a lot of rank checks today. Try again tomorrow.',
   },
 };
 const MAX_PER_DAY = 30;
-// a run ends within a minute, one still running after this was cut off
-const CUT_OFF_MINUTES = 5;
-const CUT_OFF = 'This did not finish. You were not charged.';
 const NO_KEYWORDS =
   'We found no keywords with search numbers for this word. You were not charged. Try a shorter or broader word.';
 const CANNOT_RUN = 'This cannot be run right now';
@@ -65,36 +70,25 @@ export class SeoLookupService {
   ) {}
 
   private end(org: string, id: string, delivery: Delivery) {
-    return this._seoRepository.endLookup(
-      org,
-      id,
-      'error' in delivery
-        ? {
-            status: 'failed',
-            error: delivery.error,
-            credits: 0,
-            cost: delivery.cost,
-          }
-        : {
-            status: 'done',
-            result: JSON.stringify(delivery.result),
-            credits: delivery.credits,
-            cost: delivery.cost,
-          }
-    );
-  }
+    if ('error' in delivery) {
+      return this._seoRepository.endLookup(org, id, {
+        status: 'failed',
+        error: delivery.error,
+        credits: 0,
+        cost: delivery.cost,
+      });
+    }
 
-  // Closes, and gives the credits back for, a run the server stopped in the
-  // middle of. Returns the ones still going
-  private async stillRunning(org: string) {
-    const running = await this._seoRepository.getRunningLookups(org);
-    const cutOff = running.filter((p) =>
-      this._seoService.olderThan(p, CUT_OFF_MINUTES)
-    );
-    await Promise.all(
-      cutOff.map((p) => this.end(org, p.id, { error: CUT_OFF, cost: 0 }))
-    );
-    return running.filter((p) => !cutOff.includes(p));
+    const rows: (SeoKeyword | SeoRank)[] = delivery.result;
+    return this._seoRepository.endLookup(org, id, {
+      status: 'done',
+      result: JSON.stringify(rows),
+      delivered: rows.filter((p) => !('status' in p) || p.status !== 'failed')
+        .length,
+      ranked: rows.filter((p) => 'status' in p && p.status === 'ranked').length,
+      credits: delivery.credits,
+      cost: delivery.cost,
+    });
   }
 
   private async createAndCharge(
@@ -103,16 +97,20 @@ export class SeoLookupService {
     input: object,
     credits: number
   ) {
-    if ((await this.stillRunning(org)).some((p) => p.kind === kind)) {
+    // first, as it closes cut-off runs, which must not count as running
+    const { left } = await this._seoService.credits(org);
+    const running = await this._seoRepository.getRunningLookups(org);
+    if (running.some((p) => p.kind === kind)) {
       throw new HttpException(KINDS[kind].running, 429);
     }
 
-    if ((await this._seoService.credits(org)).left < credits) {
+    if (left < credits) {
       throw new HttpException('Not enough credits', 409);
     }
 
-    if ((await this._seoService.countToday(`seo_${kind}`, org)) > MAX_PER_DAY) {
-      throw new HttpException(KINDS[kind].daily, 429);
+    const { counter, daily } = KINDS[kind];
+    if ((await this._seoService.countToday(counter, org)) > MAX_PER_DAY) {
+      throw new HttpException(daily, 429);
     }
 
     const lookup = await this._seoRepository.createLookup(org, {
@@ -164,7 +162,17 @@ export class SeoLookupService {
         cost: err instanceof DataforseoError ? err.cost : 0,
       };
     }
-    await this.end(org, id, delivery);
+
+    try {
+      await this.end(org, id, delivery);
+    } catch (err) {
+      // the row will close as cut off with no cost on it, so this is the record
+      console.error(
+        `SEO lookup ${id}: cost ${delivery.cost} was not saved:`,
+        err
+      );
+      throw err;
+    }
 
     return { id };
   }
@@ -199,6 +207,7 @@ export class SeoLookupService {
       const own = ordered.find(
         (p) => p.domain === domain || p.domain?.endsWith(`.${domain}`)
       );
+      const unread = ordered.filter((p) => !p.domain).length;
 
       return {
         cost,
@@ -211,7 +220,12 @@ export class SeoLookupService {
               title: own.title,
               top,
             }
-          : { keyword, status: 'not_ranked', top },
+          : {
+              keyword,
+              status: 'not_ranked',
+              top,
+              ...(unread ? { unread } : {}),
+            },
       };
     } catch (err) {
       console.error('A keyword could not be checked on Google:', err);
@@ -251,11 +265,9 @@ export class SeoLookupService {
 
   async getLookups(org: string, kind: SeoLookupKind) {
     this._seoService.assertEnabled();
-    await this.stillRunning(org);
-    const [credits, lookups] = await Promise.all([
-      this._seoService.credits(org),
-      this._seoRepository.getLookups(org, kind),
-    ]);
+    // before the list, which must show what reading the balance closed
+    const credits = await this._seoService.credits(org);
+    const lookups = await this._seoRepository.getLookups(org, kind);
 
     return {
       credits,
@@ -264,25 +276,16 @@ export class SeoLookupService {
         id,
         label,
       })),
-      lookups: lookups.map(({ input, result, ...lookup }) => {
-        const rows: (SeoKeyword | SeoRank)[] = JSON.parse(result || '[]');
-        return {
-          ...lookup,
-          input: JSON.parse(input),
-          // keywords that came back, and for ranks how many the site shows for
-          delivered: rows.filter(
-            (p) => !('status' in p) || p.status !== 'failed'
-          ).length,
-          ranked: rows.filter((p) => 'status' in p && p.status === 'ranked')
-            .length,
-        };
-      }),
+      lookups: lookups.map(({ input, ...lookup }) => ({
+        ...lookup,
+        input: JSON.parse(input),
+      })),
     };
   }
 
   async getLookup(org: string, id: string) {
     this._seoService.assertEnabled();
-    await this.stillRunning(org);
+    await this._seoService.closeCutOffLookups(org);
     const lookup = await this._seoRepository.getLookup(org, id);
     if (!lookup) {
       throw new HttpException('Not found', 404);

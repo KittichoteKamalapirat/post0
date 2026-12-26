@@ -395,6 +395,8 @@ integration('SEO in PostgreSQL', () => {
     await repository.endLookup(other, id, {
       status: 'done',
       result: '[]',
+      delivered: 0,
+      ranked: 0,
       credits: 1,
     });
     expect(await state()).toEqual({
@@ -405,6 +407,8 @@ integration('SEO in PostgreSQL', () => {
     await repository.endLookup(org, id, {
       status: 'done',
       result: '[]',
+      delivered: 0,
+      ranked: 0,
       credits: 1,
     });
     await repository.endLookup(org, id, {
