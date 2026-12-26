@@ -1,22 +1,29 @@
 export interface Post0LiveAgentRun {
-  // true until a real account is chosen: the page then says so above the numbers
+  // true while no real run is set up: the page then says so above the numbers
   sample: boolean;
   account: string;
   platform: string;
+  // first day of the run, UTC, YYYY-MM-DD
+  startDate: string;
+  // 0 before the first day
   day: number;
   totalDays: number;
-  followers: number;
+  // only from platforms that share the number
+  followers?: number;
   views: number;
   postCount: number;
-  aiSpend: string;
+  // only on the sample: a real run has no measured cost yet
+  aiSpend?: string;
   notes: { day: number; text: string }[];
-  posts: { day: number; hook: string; views: number }[];
+  // views are missing while the platform has not answered for a post
+  posts: { day: number; hook: string; views?: number; url?: string }[];
 }
 
 export const POST0_LIVE_AGENT_SAMPLE: Post0LiveAgentRun = {
   sample: true,
   account: 'Sample account',
   platform: 'TikTok',
+  startDate: '2027-01-07',
   day: 12,
   totalDays: 30,
   followers: 1284,
@@ -60,4 +67,4 @@ export const POST0_LIVE_AGENT_SETUP = [
 ];
 
 export const post0BestFirst = (posts: Post0LiveAgentRun['posts']) =>
-  [...posts].sort((a, b) => b.views - a.views);
+  [...posts].sort((a, b) => (b.views ?? -1) - (a.views ?? -1));

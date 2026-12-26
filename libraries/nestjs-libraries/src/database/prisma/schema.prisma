@@ -462,6 +462,7 @@ model Integration {
   orderItems            OrderItems[]
   plugs                 Plugs[]
   posts                 Post[]
+  agentNotes            AgentNote[]
 
   @@unique([organizationId, internalId])
   @@index([rootInternalId])
@@ -1149,4 +1150,17 @@ model ListenerItem {
 
   @@unique([listenerId, url])
   @@index([runId])
+}
+
+// What the AI wrote on one day of the run shown on the public /agent page
+model AgentNote {
+  id            String      @id @default(uuid())
+  integrationId String
+  day           Int
+  text          String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, day])
 }
