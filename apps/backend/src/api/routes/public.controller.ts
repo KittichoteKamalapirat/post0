@@ -142,7 +142,8 @@ export class PublicController {
         // live in AuthIdentity), so detect the row by a column every user has
         'providerName' in load ||
         'activated' in load ||
-        'expires' in load // password reset token
+        'expires' in load || // older password reset token
+        'purpose' in load // emailed link token
       ) {
         return { success: false };
       }
