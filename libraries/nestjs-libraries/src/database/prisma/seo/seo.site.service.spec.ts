@@ -268,6 +268,49 @@ describe('setup from a website', () => {
   });
 });
 
+describe('the site check in the app', () => {
+  it('answers with what the shared checker found, unchanged', async () => {
+    const result = { host: 'acme.com', score: 80 };
+    const check = jest.fn(async () => result);
+    const { site } = setup({ check });
+
+    await expect(site.check(acme)).resolves.toBe(result);
+    expect(check).toHaveBeenCalledWith('acme.com');
+  });
+
+  it('reads the home page through the shared checker', async () => {
+    const { site } = setup();
+
+    await expect(site.check(acme)).resolves.toMatchObject({
+      url: 'https://www.acme.com/',
+      host: 'acme.com',
+      seen: { title: 'Acme', heading: 'Schedule every post' },
+    });
+    expect(asked[0]).toBe('https://acme.com/');
+  });
+
+  it('passes on why a site could not be read', async () => {
+    const { site } = setup();
+    routes['https://www.acme.com/'] = answer('PNG', 'image/png');
+
+    await expect(site.check(acme)).rejects.toMatchObject({
+      status: 422,
+      message:
+        'That address is a file, not a web page. Enter a page of the site.',
+    });
+  });
+
+  it('is not there when the module is off', async () => {
+    delete process.env.POST0_SEO_ENABLED;
+    const { site } = setup();
+
+    await expect(
+      Promise.resolve().then(() => site.check(acme))
+    ).rejects.toMatchObject({ status: 404 });
+    expect(asked).toEqual([]);
+  });
+});
+
 describe('what the model read off a website', () => {
   const draft = {
     brand: '  Acme  ',
