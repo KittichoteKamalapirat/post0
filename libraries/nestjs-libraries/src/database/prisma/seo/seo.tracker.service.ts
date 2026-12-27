@@ -130,7 +130,7 @@ export class SeoTrackerService {
       await this._seoRepository.getRunningTrackerChecks(PER_CYCLE),
       (check) =>
         this._seoService.collect(check.organizationId, check, {
-          askModel: true,
+          askModel: 'all',
         })
     );
   }

@@ -63,6 +63,9 @@ const STARTING = 'Another check is being started';
 // model about them, 10 seconds a call at worst. No call starts after 12 seconds,
 // so a round ends within 22 and can't outlive its lock
 const ROUND_LOCK_SECONDS = 25;
+// Nobody waits on the sweep, so it asks about every answer of a weekly run, at
+// most 15 of them, 5 at a time: its round ends within 38
+const SWEEP_LOCK_SECONDS = 45;
 const MODEL_CALLS_AT_ONCE = 5;
 const LAST_MODEL_CALL_MS = 12 * 1000;
 // how often a page that polls gets a round
@@ -288,16 +291,18 @@ export class SeoService {
 
   // Whoever looks at a running check fetches what the provider has ready, which
   // costs nothing. A weekly run has no reader, so the sweep looks. The model is
-  // asked only for the customer reading the check and by the sweep. Anyone else
-  // is closing old work on the way to something with its own time to spend
+  // asked for the customer reading the check, as long as a request may take, and
+  // by the sweep about all of them. Anyone else is closing old work on the way to
+  // something with its own time to spend
   async collect(
     org: string,
     check: RunningCheck,
-    { askModel = false } = {}
+    { askModel }: { askModel?: 'in_time' | 'all' } = {}
   ) {
     const key = `seoCollect:${check.id}`;
     const started = Date.now();
-    if (!(await ioRedis.set(key, '1', 'EX', ROUND_LOCK_SECONDS, 'NX'))) {
+    const lock = askModel === 'all' ? SWEEP_LOCK_SECONDS : ROUND_LOCK_SECONDS;
+    if (!(await ioRedis.set(key, '1', 'EX', lock, 'NX'))) {
       return;
     }
 
@@ -319,7 +324,10 @@ export class SeoService {
           const text = await this.read(org, answer, brands);
           if (text && askModel) {
             await inTurn(async () => {
-              if (Date.now() - started < LAST_MODEL_CALL_MS) {
+              if (
+                askModel === 'all' ||
+                Date.now() - started < LAST_MODEL_CALL_MS
+              ) {
                 await this.findOtherBrands(org, answer.id, text, brands);
               }
             });
@@ -397,7 +405,7 @@ export class SeoService {
     this.assertEnabled();
     let check = await this._seoRepository.getCheck(org, id);
     if (check?.status === 'running') {
-      await this.collect(org, check, { askModel: true });
+      await this.collect(org, check, { askModel: 'in_time' });
       check = await this._seoRepository.getCheck(org, id);
     }
     if (!check) {
