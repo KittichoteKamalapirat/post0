@@ -431,10 +431,11 @@ export const SeoResult: FC<{
           )}
           {check.status === 'done' && (
             <>
-              <SeoNextSteps check={check} />
               <Score check={check} />
               <WeeklyStart check={check} />
               <Assistants check={check} />
+              {/* it can take a while, so it arrives under what is read first */}
+              <SeoNextSteps check={check} />
               <SeoInsightSections check={check} />
               <Questions check={check} />
             </>
