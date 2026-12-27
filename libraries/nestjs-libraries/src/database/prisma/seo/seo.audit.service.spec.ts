@@ -338,7 +338,7 @@ describe('SeoAuditService', () => {
 
   it('says so when the background work cannot start', async () => {
     const { begin, start, audits, temporal } = setup();
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
     start.mockRejectedValueOnce(new Error('down'));
 
     await expect(begin()).rejects.toMatchObject(status(503));
