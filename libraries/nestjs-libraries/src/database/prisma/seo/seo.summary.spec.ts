@@ -1,4 +1,5 @@
-import { insights, scoreOf } from './seo.summary';
+import type { SeoRank } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { insights, rankRows, scoreOf } from './seo.summary';
 
 type Answer = Parameters<typeof insights>[0][number];
 
@@ -218,6 +219,129 @@ describe('an answer nobody could be read from', () => {
     ).toEqual([
       { name: 'Rival', kind: 'listed', count: 1 },
       { name: 'Buffer', kind: 'other', count: 1 },
+    ]);
+  });
+});
+
+describe('how tracked keywords move', () => {
+  const KEYWORD = 'post scheduler';
+  const day = (n: number) => new Date(`2026-12-${n}T09:00:00.000Z`);
+  const at = (position: number, keyword = KEYWORD): SeoRank => ({
+    keyword,
+    status: 'ranked',
+    position,
+    url: `https://acme.com/${position}`,
+    title: 'Acme',
+    top: [],
+  });
+  const missing = (unread = 0): SeoRank => ({
+    keyword: KEYWORD,
+    status: 'not_ranked',
+    top: [],
+    ...(unread ? { unread } : {}),
+  });
+  const failed: SeoRank = { keyword: KEYWORD, status: 'failed' };
+  // runs oldest first, one rank each
+  const moved = (...ranks: SeoRank[]) =>
+    rankRows(
+      [KEYWORD],
+      ranks.map((rank, index) => ({ date: day(10 + index), ranks: [rank] }))
+    )[0];
+
+  it.each([
+    ['climbed', at(8), at(5), 'up'],
+    ['fell', at(5), at(8), 'down'],
+    ['held', at(5), at(5), 'same'],
+    ['came into the top 30', missing(), at(30), 'up'],
+    ['left the top 30', at(30), missing(), 'down'],
+    ['stayed out of it', missing(), missing(), 'same'],
+  ])('says it %s', (_, before, now, change) => {
+    expect(moved(before, now).change).toBe(change);
+  });
+
+  it('claims no move when a result that could not be read might be theirs', () => {
+    expect(moved(at(5), missing(2)).change).toBe('unknown');
+    expect(moved(missing(2), at(5)).change).toBe('unknown');
+  });
+
+  it('calls a keyword checked once new', () => {
+    expect(moved(at(5))).toMatchObject({
+      change: 'new',
+      current: {
+        date: '2026-12-10T09:00:00.000Z',
+        status: 'ranked',
+        position: 5,
+        url: 'https://acme.com/5',
+      },
+      previous: null,
+    });
+  });
+
+  it('compares with the last run that could check it, and keeps only those', () => {
+    const row = moved(at(8), failed, missing());
+
+    expect(row.change).toBe('down');
+    expect(row.previous).toMatchObject({ position: 8 });
+    expect(row.history).toEqual([
+      {
+        date: '2026-12-10T09:00:00.000Z',
+        status: 'ranked',
+        position: 8,
+        url: 'https://acme.com/8',
+      },
+      {
+        date: '2026-12-12T09:00:00.000Z',
+        status: 'not_ranked',
+        position: null,
+        url: null,
+      },
+    ]);
+  });
+
+  it('says nothing changed when the latest run could not check it', () => {
+    const row = moved(at(8), failed);
+
+    expect(row.current).toMatchObject({ status: 'failed', position: null });
+    expect(row.change).toBeNull();
+  });
+
+  it('waits for the first run of a keyword added since the last one', () => {
+    const [first, second] = rankRows(
+      [KEYWORD, 'new one'],
+      [{ date: day(10), ranks: [at(3)] }]
+    );
+
+    expect(first.change).toBe('new');
+    expect(second).toEqual({
+      keyword: 'new one',
+      current: null,
+      previous: null,
+      change: null,
+      history: [],
+    });
+  });
+
+  it('matches a keyword however it was capitalised', () => {
+    expect(
+      rankRows(
+        ['Post Scheduler'],
+        [
+          { date: day(10), ranks: [at(9)] },
+          { date: day(17), ranks: [at(3, 'POST SCHEDULER')] },
+        ]
+      )[0]
+    ).toMatchObject({ keyword: 'Post Scheduler', change: 'up' });
+  });
+
+  it('has no rows to show before the first run', () => {
+    expect(rankRows([KEYWORD], [])).toEqual([
+      {
+        keyword: KEYWORD,
+        current: null,
+        previous: null,
+        change: null,
+        history: [],
+      },
     ]);
   });
 });
