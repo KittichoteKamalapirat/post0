@@ -26,6 +26,10 @@ jest.mock(
   '@post0/nestjs-libraries/database/prisma/post0/post0-access.service',
   () => ({ Post0AccessService: class {} })
 );
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/notifications/notification.service',
+  () => ({ NotificationService: class {} })
+);
 
 // Use a disposable, migrated local DB only. Never use the application's DB by default.
 const url = process.env.POST0_WORKSPACE_TEST_URL;
@@ -103,7 +107,10 @@ integration('SEO in PostgreSQL', () => {
       } as never,
       subscription,
       { enabled: () => false } as never,
-      { listRecommendedBrands: async () => ['Buffer'] } as never
+      {
+        listRecommendedBrands: async () => ['Buffer'],
+        suggestSeoTodos: async () => [],
+      } as never
     );
     lookups = new SeoLookupService(
       repository,
@@ -674,7 +681,16 @@ integration('SEO in PostgreSQL', () => {
     const { id: checkId } = await service.startCheck(org, body);
     await service.getCheck(org, checkId);
     const provider = { enabled: () => true } as never;
-    const tracking = new SeoTrackerService(repository, service, provider);
+    const notifications = {
+      inAppNotification: jest.fn(),
+      sendEmailsToOrg: jest.fn(),
+    };
+    const tracking = new SeoTrackerService(
+      repository,
+      service,
+      provider,
+      notifications as never
+    );
     const { id } = await tracking.start(org, { checkId });
     await db.seoTracker.update({ where: { id }, data: longAgoDue() });
 
@@ -706,6 +722,97 @@ integration('SEO in PostgreSQL', () => {
         })
       )
     );
+    expect(
+      notifications.sendEmailsToOrg.mock.calls.filter(([to]) => to === org)
+    ).toHaveLength(1);
+  });
+
+  it('owes the report of a weekly run until one claim, once it has ended', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const run = await claim(org, due);
+    const owed = async () =>
+      (await repository.getRunsToReport(1000)).filter(
+        (p) => p.organizationId === org
+      );
+
+    expect(await owed()).toEqual([]);
+    await repository.endCheck(org, run!.id, { status: 'done', credits: 0 });
+    // the check the tracker was started from owes none
+    expect(await owed()).toEqual([
+      { id: run!.id, organizationId: org, trackerId: due.id },
+    ]);
+    const stranger = await repository.claimRunReport(
+      await workspace(),
+      run!.id
+    );
+    const claims = await Promise.all([
+      repository.claimRunReport(org, run!.id),
+      repository.claimRunReport(org, run!.id),
+    ]);
+
+    expect(stranger.count).toBe(0);
+    expect(claims.map((c) => c.count).sort()).toEqual([0, 1]);
+    expect(await owed()).toEqual([]);
+  });
+
+  it('owes no report for a stopped tracker or a run over a week old', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const run = await claim(org, due);
+    await repository.endCheck(org, run!.id, { status: 'done', credits: 0 });
+    const owed = async () =>
+      (await repository.getRunsToReport(1000)).filter(
+        (p) => p.organizationId === org
+      );
+
+    await db.seoCheck.update({
+      where: { id: run!.id },
+      data: { createdAt: longAgo(8 * 24 * 60).createdAt },
+    });
+    expect(await owed()).toEqual([]);
+    await db.seoCheck.update({
+      where: { id: run!.id },
+      data: { createdAt: new Date() },
+    });
+    await repository.stopTracker(org, due.id);
+    expect(await owed()).toEqual([]);
+  });
+
+  it('counts a try at a to-do list up to the cap and keeps one list', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const { id } = await create(org);
+    const tries = async (workspaceId = org) =>
+      (await repository.claimTodoTry(workspaceId, id, 2)).count;
+
+    expect(await tries()).toBe(0);
+    await db.seoCheck.update({ where: { id }, data: { status: 'done' } });
+    expect(await tries(other)).toBe(0);
+    expect([await tries(), await tries(), await tries()]).toEqual([1, 1, 0]);
+
+    expect((await repository.saveTodos(other, id, '[1]')).count).toBe(0);
+    await repository.saveTodos(org, id, '[2]');
+    await repository.saveTodos(org, id, '[3]');
+    expect(await repository.getTodoState(org, id)).toEqual({
+      status: 'done',
+      todos: '[2]',
+      todoTries: 2,
+    });
+    expect(await repository.getTodoState(other, id)).toBeNull();
+  });
+
+  it('changes the email switch of its own workspace only', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const on = async () =>
+      (await repository.getTracker(org))?.emailEnabled;
+
+    expect(await on()).toBe(true);
+    await repository.setTrackerEmail(await workspace(), due.id, false);
+    expect(await on()).toBe(true);
+    await repository.setTrackerEmail(org, due.id, false);
+    expect(await on()).toBe(false);
   });
 
   it('scores the history on the tracked questions only', async () => {
