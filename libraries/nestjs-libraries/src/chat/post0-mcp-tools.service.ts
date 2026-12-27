@@ -1978,7 +1978,7 @@ export class Post0McpToolsService {
           `Costs ${ANSWER_COST} credit for each question on each assistant (5 questions on 3 assistants is ${
             5 * 3 * ANSWER_COST
           } credits): tell the user the cost and get their go-ahead before calling. ` +
-          'An answer that fails is not charged. It returns a checkId at once and the answers take a few minutes, so read them with getPost0AiSearchCheck. One check runs at a time and there is a daily limit. getPost0SeoScore shows the credits left.',
+          'An answer that fails is not charged. It returns a checkId at once and the answers take a few minutes, so read them with getPost0AiSearchCheck. One check runs at a time and there is a daily limit. getPost0SeoScore shows the credits left. If this call times out or errors, do not repeat it: it may still have started and been charged. getPost0SeoScore lists the recent checks.',
         mcp: {
           annotations: {
             title: 'Check AI search',
