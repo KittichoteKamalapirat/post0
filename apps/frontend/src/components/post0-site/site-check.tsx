@@ -176,7 +176,7 @@ const Result: FC<{ result: SiteCheckResult }> = ({ result }) => {
               <Post0CopyButton
                 text={result.prompt}
                 label="Copy prompt to fix this"
-                className="min-h-[44px] border-post0-ink bg-post0-ink text-white hover:opacity-90"
+                className={`min-h-[44px] border-post0-ink ${pillPrimaryClassName}`}
               />
               <span className="text-[14px] text-post0-muted">
                 Paste it into the AI that works on your site.
