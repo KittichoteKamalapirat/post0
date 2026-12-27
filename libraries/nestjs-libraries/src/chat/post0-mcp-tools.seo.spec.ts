@@ -192,13 +192,9 @@ const setup = ({ pro = true } = {}) => {
     getCheck: async (org: string, id: string) =>
       owns(org, id) ? { ...find(org, id), answers: answersOf(id) } : null,
     getRunningChecks: async (org: string) =>
-      checks.filter(
-        (c) => c.organizationId === org && c.status === 'running'
-      ),
+      checks.filter((c) => c.organizationId === org && c.status === 'running'),
     getPendingAnswers: async (org: string, id: string) =>
-      owns(org, id)
-        ? answersOf(id).filter((a) => a.status === 'pending')
-        : [],
+      owns(org, id) ? answersOf(id).filter((a) => a.status === 'pending') : [],
     getAnswerStatuses: async (org: string, id: string) =>
       owns(org, id) ? answersOf(id) : [],
     updatePendingAnswer: async (_: string, id: string, data: any) => {
@@ -222,9 +218,7 @@ const setup = ({ pro = true } = {}) => {
       find(org, id).todos = todos;
     },
     getRunningLookups: async (org: string) =>
-      lookups.filter(
-        (p) => p.organizationId === org && p.status === 'running'
-      ),
+      lookups.filter((p) => p.organizationId === org && p.status === 'running'),
     createLookup: async (organizationId: string, data: any) => {
       const row = {
         id: `lookup-${lookups.length + 1}`,
@@ -239,7 +233,10 @@ const setup = ({ pro = true } = {}) => {
       return { id: row.id };
     },
     endLookup: async (_: string, id: string, data: any) => {
-      Object.assign(lookups.find((p) => p.id === id), data);
+      Object.assign(
+        lookups.find((p) => p.id === id),
+        data
+      );
       charges = charges.flatMap((c) =>
         c.id !== id
           ? [c]
@@ -452,16 +449,19 @@ describe('SEO MCP tools', () => {
         { competitors: [{ name: 'Rival', domain: 'nowhere' }] },
         /competitors\.0\.domain must be a valid domain name/,
       ],
-    ])('refuses what the app refuses, before charging: %j', async (wrong, why) => {
-      const { call, checks, charge } = setup();
+    ])(
+      'refuses what the app refuses, before charging: %j',
+      async (wrong, why) => {
+        const { call, checks, charge } = setup();
 
-      await expect(
-        call('checkPost0AiSearch', { ...check, ...wrong })
-      ).rejects.toThrow(why);
+        await expect(
+          call('checkPost0AiSearch', { ...check, ...wrong })
+        ).rejects.toThrow(why);
 
-      expect(checks).toEqual([]);
-      expect(charge).not.toHaveBeenCalled();
-    });
+        expect(checks).toEqual([]);
+        expect(charge).not.toHaveBeenCalled();
+      }
+    );
 
     it('says the app’s words when the credits run out, and charges nothing', async () => {
       const { call, checks, charge, spend } = setup();
@@ -710,10 +710,7 @@ describe('SEO MCP tools', () => {
         pausedReason: null,
         emailEnabled: true,
         // as the repository reads them, newest first
-        checks: [
-          weekly('check-b', '23', true),
-          weekly('check-a', '16', false),
-        ],
+        checks: [weekly('check-b', '23', true), weekly('check-a', '16', false)],
       });
       await call('checkPost0AiSearch', check);
       answer(() => answered('Acme does.', 'acme.com'));
@@ -803,8 +800,15 @@ describe('SEO MCP tools', () => {
         credits: 5,
         keywords: ideas,
       });
-      expect(tools.findPost0Keywords.outputSchema.parse(result)).toEqual(result);
-      expect(charge).toHaveBeenCalledWith('lookup-1', 'org-1', 'seo_credits', 5);
+      expect(tools.findPost0Keywords.outputSchema.parse(result)).toEqual(
+        result
+      );
+      expect(charge).toHaveBeenCalledWith(
+        'lookup-1',
+        'org-1',
+        'seo_credits',
+        5
+      );
     });
 
     it('says the app’s words and charges nothing when it finds nothing', async () => {
@@ -927,9 +931,7 @@ describe('SEO MCP tools', () => {
         checkedAt: '2026-12-27T09:00:00.000Z',
         score: 70,
         verdict: 'AI can read this acme.com page, with a few gaps.',
-        assistants: [
-          { name: 'ChatGPT', bot: 'OAI-SearchBot', allowed: true },
-        ],
+        assistants: [{ name: 'ChatGPT', bot: 'OAI-SearchBot', allowed: true }],
         checks: [
           {
             label: 'Add a description',
@@ -948,13 +950,32 @@ describe('SEO MCP tools', () => {
             found: 'Your title is "Acme".',
           },
         ],
-        extras: [
-          { label: 'llms.txt', on: false, found: 'No llms.txt file.' },
-        ],
+        extras: [{ label: 'llms.txt', on: false, found: 'No llms.txt file.' }],
         seen: siteResult.seen,
       });
       expect(tools.checkPost0Site.outputSchema.parse(result)).toEqual(result);
       expect(charge).not.toHaveBeenCalled();
+    });
+
+    it('keeps working when the shared checker starts to return more', async () => {
+      const { call, siteChecker, tools } = setup();
+      const added = <T extends object>(rows: T[]) =>
+        rows.map((row) => ({ ...row, added: true }));
+      siteChecker.check.mockResolvedValue({
+        ...siteResult,
+        added: true,
+        assistants: added(siteResult.assistants),
+        checks: added(siteResult.checks),
+        extras: added(siteResult.extras),
+        seen: { ...siteResult.seen, added: true },
+      });
+
+      const result = await call('checkPost0Site', { domain: 'acme.com' });
+
+      expect(JSON.stringify(result)).not.toContain('added');
+      expect(tools.checkPost0Site.outputSchema.safeParse(result).success).toBe(
+        true
+      );
     });
 
     it('passes on why the website could not be read', async () => {
