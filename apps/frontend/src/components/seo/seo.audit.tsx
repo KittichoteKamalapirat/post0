@@ -121,6 +121,11 @@ const Report: FC<{ score: number; report: SeoAuditReport }> = ({
       'We ran out of time after {{count}} pages, so your website may have more.',
       { count: pages.total }
     ),
+    busy: t(
+      'seo_audit_limit_busy',
+      'The website asked us to slow down, so we stopped after {{count}} pages.',
+      { count: pages.total }
+    ),
     variants: t(
       'seo_audit_limit_variants',
       'We skipped some addresses that differ only after a question mark. We read {{versions}} of each, plus those in your sitemap.',

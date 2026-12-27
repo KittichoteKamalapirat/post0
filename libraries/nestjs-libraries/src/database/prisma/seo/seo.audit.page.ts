@@ -66,6 +66,10 @@ export const auditUrl = (raw: string, base?: string | URL) => {
   return url.href.length > MAX_ADDRESS_LENGTH ? undefined : url;
 };
 
+// "slow down", or too much to do to answer: it says nothing about the page
+export const isBusy = (status: number | null) =>
+  status === 429 || status === 503;
+
 const bareHost = (url: URL) => url.hostname.replace(/^www\./, '');
 
 export const isSameSite = (url: URL, site: URL) =>

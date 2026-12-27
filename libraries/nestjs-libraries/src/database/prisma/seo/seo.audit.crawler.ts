@@ -18,6 +18,7 @@ import {
 import {
   auditUrl,
   decodePage,
+  isBusy,
   isSameSite,
   pageKey,
   readLinks,
@@ -37,6 +38,10 @@ const PAGE_ACCEPT = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1';
 const PAGE_TIMEOUT_MS = 8000;
 const BUDGET_MS = 4 * 60_000;
 const CONCURRENCY = 2;
+// between the starts of two requests: at most 4 a second reach one website
+const GAP_MS = 250;
+// busy answers in a row before the website is left alone
+const BUSY_IN_A_ROW = 3;
 const MAX_REDIRECTS = 10;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_ROBOTS_BYTES = 512 * 1024;
@@ -60,8 +65,8 @@ const UNOPENED =
 const NO_ROBOTS =
   "We could not read this website's robots.txt, so we left the website alone. It should answer, or say it is not there.";
 const KEPT_OUT = "This website's robots.txt asks us not to read it.";
-const SLOW_DOWN =
-  'This website asked us to slow down (error 429). Please try again later.';
+const slowDown = (status: number) =>
+  `This website was busy or asked us to slow down (error ${status}). Please try again later.`;
 
 export type SeoAuditRow = { url: string; facts: SeoAuditPageFacts };
 
@@ -101,6 +106,8 @@ type Visit =
   | { kind: 'skip' }
   | { kind: 'page'; facts: SeoAuditPageFacts };
 type May = (url: URL) => Promise<Kept | Down | undefined>;
+// what every request of one crawl shares: when to give up, and its turn
+type Pace = { until: AbortSignal; turn: () => Promise<void> };
 
 const decodeXml = (text: string) =>
   text.replace(/&(amp|lt|gt|quot|apos|#x?[0-9a-f]{1,6});/gi, (all, name) => {
@@ -204,7 +211,10 @@ const refusal = (visit: Visit | undefined, home: URL) => {
       ? UNOPENED
       : `${home.hostname} sends visitors to ${hostname}, which did not answer.`;
   }
-  if ([401, 403, 429, 503].includes(status)) {
+  if (isBusy(status)) {
+    return slowDown(status);
+  }
+  if (status === 401 || status === 403) {
     return `This website turned our checker away (error ${status}). It may be blocking tools like ours.`;
   }
   return status >= 400
@@ -221,9 +231,10 @@ export class SeoAuditCrawler {
     {
       may,
       until,
+      turn,
       maxBytes,
       accept,
-    }: { may: May; until: AbortSignal; maxBytes: number; accept: string }
+    }: Pace & { may: May; maxBytes: number; accept: string }
   ): Promise<Opened | undefined> {
     let url = start;
     const passed = new Set<string>();
@@ -243,6 +254,7 @@ export class SeoAuditCrawler {
         return kept;
       }
       passed.add(url.href);
+      await turn();
       const timeout = AbortSignal.timeout(PAGE_TIMEOUT_MS);
       const response = await readPublicUrl(url, {
         signal: AbortSignal.any([until, timeout]),
@@ -283,13 +295,10 @@ export class SeoAuditCrawler {
     return { kind: 'answer', url, hops: MAX_REDIRECTS, failure: 'redirects' };
   }
 
-  private async robots(
-    origin: string,
-    until: AbortSignal
-  ): Promise<Robots | Down> {
+  private async robots(origin: string, pace: Pace): Promise<Robots | Down> {
     const opened = await this.open(new URL('/robots.txt', origin), {
+      ...pace,
       may: async () => undefined,
-      until,
       maxBytes: MAX_ROBOTS_BYTES,
       accept: 'text/plain,*/*',
     });
@@ -314,11 +323,11 @@ export class SeoAuditCrawler {
     url: URL,
     site: URL,
     may: May,
-    until: AbortSignal
+    pace: Pace
   ): Promise<Visit | undefined> {
     const opened = await this.open(url, {
+      ...pace,
       may,
-      until,
       maxBytes: MAX_PAGE_BYTES,
       accept: PAGE_ACCEPT,
     });
@@ -355,12 +364,7 @@ export class SeoAuditCrawler {
     };
   }
 
-  private async sitemap(
-    listed: string[],
-    home: URL,
-    may: May,
-    until: AbortSignal
-  ) {
+  private async sitemap(listed: string[], home: URL, may: May, pace: Pace) {
     const files = listed.length ? [...listed] : ['/sitemap.xml'];
     const urls = new Set<string>();
     let read = 0;
@@ -379,8 +383,8 @@ export class SeoAuditCrawler {
         continue;
       }
       const opened = await this.open(address, {
+        ...pace,
         may,
-        until,
         maxBytes: MAX_SITEMAP_BYTES,
         accept: 'application/xml,text/xml,*/*',
       });
@@ -443,20 +447,33 @@ export class SeoAuditCrawler {
       known = [],
       onPage,
       until = AbortSignal.timeout(BUDGET_MS),
+      gapMs = GAP_MS,
     }: {
       maxPages: number;
       known?: SeoAuditRow[];
       onPage: (row: SeoAuditRow) => Promise<boolean>;
       until?: AbortSignal;
+      gapMs?: number;
     }
   ): Promise<SeoAuditCrawl> {
+    let next = 0;
+    const turn = async () => {
+      const at = Math.max(Date.now(), next);
+      next = at + gapMs;
+      const wait = at - Date.now();
+      if (wait > 0) {
+        await new Promise((done) => setTimeout(done, wait));
+      }
+    };
+    const pace = { until, turn };
+
     const robotsFiles = new Map<
       string,
       ReturnType<SeoAuditCrawler['robots']>
     >();
     const robotsOf = (url: URL) => {
       const found =
-        robotsFiles.get(url.origin) ?? this.robots(url.origin, until);
+        robotsFiles.get(url.origin) ?? this.robots(url.origin, pace);
       robotsFiles.set(url.origin, found);
       return found;
     };
@@ -479,7 +496,7 @@ export class SeoAuditCrawler {
           rules.failure !== 'robots'
             ? UNOPENED
             : rules.status === 429
-            ? SLOW_DOWN
+            ? slowDown(rules.status)
             : NO_ROBOTS,
       };
     }
@@ -511,6 +528,8 @@ export class SeoAuditCrawler {
     let dropped = false;
     let skipped = false;
     let lost = false;
+    let busyInRow = 0;
+    const toldToWait = () => busyInRow >= BUSY_IN_A_ROW;
 
     const queue: { url: string; depth: number }[] = [];
     const seen = new Set([home.href]);
@@ -561,14 +580,14 @@ export class SeoAuditCrawler {
 
     const first = rows.has(home.href)
       ? undefined
-      : await this.visit(home, home, may, until);
+      : await this.visit(home, home, may, pace);
     if (!rows.has(home.href)) {
       const refused = refusal(first, home);
       if (refused) {
         return { refused };
       }
     }
-    const sitemap = await this.sitemap(rules.sitemaps, home, may, until);
+    const sitemap = await this.sitemap(rules.sitemaps, home, may, pace);
     sitemap.urls.forEach((url) => listed.add(url));
     if (first?.kind === 'page' && !(await keep(home.href, first.facts))) {
       return { stopped: true };
@@ -583,6 +602,7 @@ export class SeoAuditCrawler {
         queue.length &&
         count < maxPages &&
         tries < maxPages * TRIES_PER_PAGE &&
+        !toldToWait() &&
         !until.aborted
       ) {
         const batch: typeof queue = [];
@@ -600,7 +620,7 @@ export class SeoAuditCrawler {
         }
         tries += batch.length;
         const visits = await Promise.all(
-          batch.map((item) => this.visit(new URL(item.url), home, may, until))
+          batch.map((item) => this.visit(new URL(item.url), home, may, pace))
         );
         for (const [index, visit] of visits.entries()) {
           if (!visit) {
@@ -613,6 +633,9 @@ export class SeoAuditCrawler {
           const facts = await keep(batch[index].url, visit.facts);
           if (!facts) {
             return false;
+          }
+          if (!toldToWait()) {
+            busyInRow = isBusy(facts.status) ? busyInRow + 1 : 0;
           }
           follow(facts, batch[index].depth);
         }
@@ -651,7 +674,9 @@ export class SeoAuditCrawler {
       sitemap,
       linksDone,
       limit:
-        until.aborted && (left || lost)
+        toldToWait() && left
+          ? 'busy'
+          : until.aborted && (left || lost)
           ? 'time'
           : left
           ? 'pages'

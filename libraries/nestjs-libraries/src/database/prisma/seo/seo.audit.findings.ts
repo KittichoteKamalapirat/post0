@@ -7,6 +7,7 @@ import {
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
   auditUrl,
+  isBusy,
   isSameSite,
   pageKey,
   SeoAuditContent,
@@ -41,10 +42,11 @@ export const pageSeverity = (found: SeoAuditFinding[]) => {
 // a login, a refusal and "slow down" say nothing about the link that led there
 const isClosed = (status: number | null) => status === 401 || status === 403;
 const isError = (status: number | null) =>
-  status !== null && status >= 400 && !isClosed(status) && status !== 429;
+  status !== null && status >= 400 && !isClosed(status) && !isBusy(status);
 const isBroken = (facts: SeoAuditPageFacts) =>
   facts.failure === 'loop' || isError(facts.status);
-const isUnread = (facts: SeoAuditPageFacts) => facts.failure === 'robots';
+const isUnread = (facts: SeoAuditPageFacts) =>
+  facts.failure === 'robots' || isBusy(facts.status);
 
 const loadingProblem = ({ status, failure }: SeoAuditPageFacts) =>
   failure === 'timeout'
@@ -184,7 +186,7 @@ export function seoAuditReport({
       continue;
     }
     if (isUnread(facts)) {
-      add(url, 'not_checked');
+      add(url, isBusy(facts.status) ? 'busy' : 'not_checked');
       continue;
     }
     const problem = loadingProblem(facts);
@@ -202,7 +204,6 @@ export function seoAuditReport({
       continue;
     }
     if (isClosed(facts.status)) add(url, 'closed', `Error ${facts.status}`);
-    if (facts.status === 429) add(url, 'busy');
     if (!facts.content) {
       continue;
     }

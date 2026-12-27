@@ -410,12 +410,12 @@ export const SEO_AUDIT_KINDS = {
   },
   closed: {
     severity: 'warning',
-    title: 'Page is closed to visitors',
-    fix: 'It asked for a login or refused us. If people should see it, open it up.',
+    title: 'We were refused this page',
+    fix: 'It asked for a login or turned our checker away. If visitors can open it, there is nothing to change.',
   },
   busy: {
     severity: 'warning',
-    title: 'Website told us to slow down',
+    title: 'Website was busy or asked us to slow down',
     fix: 'We could not read this page. Run the check again later.',
   },
   not_checked: {
@@ -506,7 +506,7 @@ export type SeoAuditReport = {
   // pages read, counted by the worst thing found on each
   pages: { total: number; problem: number; warning: number; fine: number };
   // why some pages were not read, null when nothing was left out
-  limit: 'pages' | 'time' | 'variants' | null;
+  limit: 'pages' | 'time' | 'busy' | 'variants' | null;
   // addresses robots.txt asked us not to read
   blocked: number;
   sitemap: 'read' | 'partial' | 'unreadable' | 'none';
