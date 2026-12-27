@@ -1911,6 +1911,7 @@
   "seo_audit_limit_pages_other": "We stopped at {{count}} pages, so your website may have more.",
   "seo_audit_limit_time_one": "We ran out of time after {{count}} page, so your website may have more.",
   "seo_audit_limit_time_other": "We ran out of time after {{count}} pages, so your website may have more.",
+  "seo_audit_limit_variants": "We skipped some addresses that differ only after a question mark. We read {{versions}} of each, plus those in your sitemap.",
   "seo_audit_blocked_one": "robots.txt asked us to leave out {{count}} address.",
   "seo_audit_blocked_other": "robots.txt asked us to leave out {{count}} addresses.",
   "seo_audit_sitemap_part": "We could only read part of your sitemap.",

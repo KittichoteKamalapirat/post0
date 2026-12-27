@@ -19,6 +19,7 @@ import {
 } from '@post0/frontend/components/design/result';
 import {
   SEO_AUDIT_KINDS,
+  SEO_AUDIT_VERSIONS,
   SeoAudit,
   SeoAuditIssue,
   SeoAuditReport,
@@ -109,6 +110,23 @@ const Report: FC<{ score: number; report: SeoAuditReport }> = ({
   const band = scoreBand(score);
   const of = (severity: 'problem' | 'warning') =>
     issues.filter((p) => SEO_AUDIT_KINDS[p.kind].severity === severity);
+  const limitNote: Record<NonNullable<SeoAuditReport['limit']>, string> = {
+    pages: t(
+      'seo_audit_limit_pages',
+      'We stopped at {{count}} pages, so your website may have more.',
+      { count: pages.total }
+    ),
+    time: t(
+      'seo_audit_limit_time',
+      'We ran out of time after {{count}} pages, so your website may have more.',
+      { count: pages.total }
+    ),
+    variants: t(
+      'seo_audit_limit_variants',
+      'We skipped some addresses that differ only after a question mark. We read {{versions}} of each, plus those in your sitemap.',
+      { versions: SEO_AUDIT_VERSIONS }
+    ),
+  };
 
   return (
     <div className="flex flex-col gap-[16px]">
@@ -135,21 +153,7 @@ const Report: FC<{ score: number; report: SeoAuditReport }> = ({
             }
           )}
         </p>
-        {limit && (
-          <p className={note}>
-            {limit === 'pages'
-              ? t(
-                  'seo_audit_limit_pages',
-                  'We stopped at {{count}} pages, so your website may have more.',
-                  { count: pages.total }
-                )
-              : t(
-                  'seo_audit_limit_time',
-                  'We ran out of time after {{count}} pages, so your website may have more.',
-                  { count: pages.total }
-                )}
-          </p>
-        )}
+        {limit && <p className={note}>{limitNote[limit]}</p>}
         {!!blocked && (
           <p className={note}>
             {t(

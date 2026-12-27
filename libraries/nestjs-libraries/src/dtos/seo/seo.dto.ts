@@ -485,6 +485,9 @@ export const SEO_AUDIT_KINDS = {
   },
 } as const;
 export type SeoAuditKind = keyof typeof SEO_AUDIT_KINDS;
+// read of an address that differs only after the "?", beyond those the sitemap
+// lists
+export const SEO_AUDIT_VERSIONS = 3;
 export type SeoAuditSeverity = 'problem' | 'warning';
 export type SeoAuditStatus = 'running' | 'done' | 'failed' | 'cancelled';
 // detail: the number, address or reason that goes with it
@@ -497,8 +500,8 @@ export type SeoAuditIssue = {
 export type SeoAuditReport = {
   // pages read, counted by the worst thing found on each
   pages: { total: number; problem: number; warning: number; fine: number };
-  // stopped before every page was read
-  limit: 'pages' | 'time' | null;
+  // why some pages were not read, null when nothing was left out
+  limit: 'pages' | 'time' | 'variants' | null;
   // addresses robots.txt asked us not to read
   blocked: number;
   sitemap: 'read' | 'partial' | 'unreadable' | 'none';

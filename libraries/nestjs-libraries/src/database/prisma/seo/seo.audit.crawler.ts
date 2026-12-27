@@ -1,6 +1,9 @@
 import net from 'node:net';
 import { Injectable } from '@nestjs/common';
-import { SeoAuditReport } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import {
+  SEO_AUDIT_VERSIONS,
+  SeoAuditReport,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import {
   isPlainWebUrl,
@@ -41,10 +44,9 @@ const MAX_SITEMAP_BYTES = 2 * 1024 * 1024;
 const MAX_SITEMAPS = 10;
 const MAX_SITEMAP_URLS = 500;
 // Against addresses that never end: clicks from the home page, links kept from
-// one page, spellings of one path, and requests for each page wanted
+// one page and requests for each page wanted, and SEO_AUDIT_VERSIONS
 const MAX_DEPTH = 10;
 const MAX_LINKS = 500;
-const MAX_QUERIES_PER_PATH = 3;
 const TRIES_PER_PAGE = 3;
 
 // Files that are never a page, and Cloudflare's own helper addresses, are not
@@ -473,22 +475,30 @@ export class SeoAuditCrawler {
     let blocked = 0;
     let tries = 0;
     let dropped = false;
+    let skipped = false;
     let lost = false;
 
     const queue: { url: string; depth: number }[] = [];
     const seen = new Set([home.href]);
     const spellings = new Map<string, number>();
+    const listed = new Set<string>();
     const enqueue = (url: string, depth: number) => {
       if (seen.has(url)) {
         return;
       }
       const { origin, pathname, search } = new URL(url);
-      const used = spellings.get(origin + pathname) ?? 0;
-      if (depth > MAX_DEPTH || (search && used >= MAX_QUERIES_PER_PATH)) {
+      if (depth > MAX_DEPTH) {
         dropped = true;
         return;
       }
-      if (search) {
+      // what the sitemap lists is a page by the website's own word
+      if (search && !listed.has(url)) {
+        const used = spellings.get(origin + pathname) ?? 0;
+        if (used >= SEO_AUDIT_VERSIONS) {
+          dropped = true;
+          skipped = true;
+          return;
+        }
         spellings.set(origin + pathname, used + 1);
       }
       seen.add(url);
@@ -525,6 +535,7 @@ export class SeoAuditCrawler {
       }
     }
     const sitemap = await this.sitemap(rules.sitemaps, home, may, until);
+    sitemap.urls.forEach((url) => listed.add(url));
     if (first?.kind === 'page' && !(await keep(home.href, first.facts))) {
       return { stopped: true };
     }
@@ -602,7 +613,14 @@ export class SeoAuditCrawler {
       rows: [...rows].map(([url, facts]) => ({ url, facts })),
       sitemap,
       linksDone,
-      limit: until.aborted && (left || lost) ? 'time' : left ? 'pages' : null,
+      limit:
+        until.aborted && (left || lost)
+          ? 'time'
+          : left
+          ? 'pages'
+          : skipped
+          ? 'variants'
+          : null,
       blocked,
     };
   }

@@ -2594,7 +2594,12 @@ export class Post0McpToolsService {
                 warning: z.number(),
                 fine: z.number(),
               }),
-              stoppedEarly: z.enum(['pages', 'time']).nullable(),
+              stoppedEarly: z
+                .enum(['pages', 'time', 'variants'])
+                .nullable()
+                .describe(
+                  'Why some pages were not read, or null. pages: the page limit. time: the time limit. variants: some addresses that differ only after the question mark were skipped.'
+                ),
               keptOutByRobots: z.number(),
               sitemap: z.enum(['read', 'partial', 'unreadable', 'none']),
             })
