@@ -22,6 +22,24 @@ export type SeoOverview = {
     named: number;
     answered: number;
   }[];
+  tracker: SeoTracker | null;
+};
+
+// the one check that is repeated every week, its latest scores oldest first
+export type SeoTracker = {
+  id: string;
+  brand: string;
+  domain: string;
+  questions: string[];
+  engines: SeoEngine[];
+  nextRunAt: string;
+  pausedReason: string | null;
+  weeklyCredits: number;
+  history: {
+    checkId: string;
+    createdAt: string;
+    score: SeoInsights['score'];
+  }[];
 };
 
 export type SeoAnswer = {

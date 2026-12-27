@@ -26,6 +26,7 @@ import {
   PastLookups,
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
+import { WeeklyScore } from '@post0/frontend/components/seo/seo.weekly';
 import {
   emptyKeywordDraft,
   SeoKeywords,
@@ -109,6 +110,13 @@ const AiSearch: FC<{
         )}
         action={<CreditsLeft credits={data.credits} />}
       />
+      {!!data.tracker && (
+        <WeeklyScore
+          tracker={data.tracker}
+          onOpen={onOpen}
+          onStopped={() => mutate()}
+        />
+      )}
       <SeoForm
         overview={data}
         draft={draft}
