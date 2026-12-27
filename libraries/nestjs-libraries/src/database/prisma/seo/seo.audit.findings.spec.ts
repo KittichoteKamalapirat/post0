@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { seoAuditReport } from './seo.audit.findings';
 import type { SeoAuditPageFacts } from './seo.audit.page';
 
@@ -106,7 +107,7 @@ describe('seoAuditReport', () => {
       'title_long',
     ]);
     expect(issue(result, 'images_alt')!.pages).toEqual([
-      { url: url('/a'), detail: '3' },
+      { url: url('/a'), detail: '3 images' },
     ]);
   });
 

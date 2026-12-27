@@ -7,11 +7,13 @@ import {
   IsBoolean,
   IsFQDN,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
+  Min,
   MinLength,
   ValidateBy,
   ValidateNested,
@@ -360,4 +362,181 @@ export class SeoWebsiteDto {
 export class ListSeoLookupsDto {
   @IsIn(SEO_LOOKUP_KINDS)
   kind: SeoLookupKind;
+}
+
+// "Check every page": what a site audit can find wrong, with the words to say
+// it. The screen translates them, the agent tools read them as they are
+export const SEO_AUDIT_KINDS = {
+  not_loading: {
+    severity: 'problem',
+    title: 'Page does not load',
+    fix: 'Repair the page, or remove the links that lead to it.',
+  },
+  redirect_loop: {
+    severity: 'problem',
+    title: 'Page redirects in a circle',
+    fix: 'Make this address lead to a page that works.',
+  },
+  broken_links: {
+    severity: 'problem',
+    title: 'Links that lead to a page that does not load',
+    fix: 'Change or remove these links.',
+  },
+  title_missing: {
+    severity: 'problem',
+    title: 'Page has no title',
+    fix: 'Add a short title that says what the page is about.',
+  },
+  text_none: {
+    severity: 'problem',
+    title: 'Almost no text without JavaScript',
+    fix: 'Some search and AI tools do not run JavaScript. Send the main text with the page itself.',
+  },
+  canonical_site: {
+    severity: 'problem',
+    title: 'Page names another website as the original',
+    fix: 'Search engines may show that website instead. Remove this unless it is on purpose.',
+  },
+  canonical_page: {
+    severity: 'warning',
+    title: 'Page names another page as the original',
+    fix: 'Search engines will likely show the other page. Change this unless it is on purpose.',
+  },
+  redirect_chain: {
+    severity: 'warning',
+    title: 'Page redirects more than once',
+    fix: 'Send the first address straight to the last one.',
+  },
+  closed: {
+    severity: 'warning',
+    title: 'Page is closed to visitors',
+    fix: 'It asked for a login or refused us. If people should see it, open it up.',
+  },
+  busy: {
+    severity: 'warning',
+    title: 'Website told us to slow down',
+    fix: 'We could not read this page. Run the check again later.',
+  },
+  noindex: {
+    severity: 'warning',
+    title: 'Page is hidden from search engines',
+    fix: 'Remove the noindex setting if people should find this page.',
+  },
+  title_duplicate: {
+    severity: 'warning',
+    title: 'Same title as another page',
+    fix: 'Give each page its own title.',
+  },
+  title_long: {
+    severity: 'warning',
+    title: 'Title is too long',
+    fix: 'Keep it to about 60 characters so search results can show all of it.',
+  },
+  description_missing: {
+    severity: 'warning',
+    title: 'Page has no description',
+    fix: 'Add a sentence or two that sums up the page. Search results can show it.',
+  },
+  description_duplicate: {
+    severity: 'warning',
+    title: 'Same description as another page',
+    fix: 'Write a different description for each page.',
+  },
+  heading_missing: {
+    severity: 'warning',
+    title: 'Page has no main heading',
+    fix: 'Add one main heading (H1) that says what the page is about.',
+  },
+  heading_many: {
+    severity: 'warning',
+    title: 'Page has more than one main heading',
+    fix: 'Keep one main heading (H1) and make the others smaller.',
+  },
+  text_little: {
+    severity: 'warning',
+    title: 'Very little text without JavaScript',
+    fix: 'Add more text about the topic to the page itself.',
+  },
+  images_alt: {
+    severity: 'warning',
+    title: 'Images without a text description',
+    fix: 'Add alt text that says what each image shows.',
+  },
+  language_missing: {
+    severity: 'warning',
+    title: 'Page does not say what language it is in',
+    fix: 'Set the language on the page, for example lang="en".',
+  },
+  sitemap_unlinked: {
+    severity: 'warning',
+    title: 'In the sitemap, but no page links to it',
+    fix: 'Link to it from a page where visitors would look for it.',
+  },
+  sitemap_missing_page: {
+    severity: 'warning',
+    title: 'Not in the sitemap',
+    fix: 'Add it to your sitemap, the list of pages you give search engines.',
+  },
+  sitemap_none: {
+    severity: 'warning',
+    title: 'No sitemap found',
+    fix: 'Add a sitemap, a list of your pages, so search engines can find them all.',
+  },
+} as const;
+export type SeoAuditKind = keyof typeof SEO_AUDIT_KINDS;
+export type SeoAuditSeverity = 'problem' | 'warning';
+export type SeoAuditStatus = 'running' | 'done' | 'failed' | 'cancelled';
+// detail: the number, address or reason that goes with it
+export type SeoAuditFinding = { kind: SeoAuditKind; detail?: string };
+export type SeoAuditIssue = {
+  kind: SeoAuditKind;
+  // none: it is about the site as a whole
+  pages: { url: string; detail?: string }[];
+};
+export type SeoAuditReport = {
+  // pages read, counted by the worst thing found on each
+  pages: { total: number; problem: number; warning: number; fine: number };
+  // stopped before every page was read
+  limit: 'pages' | 'time' | null;
+  // addresses robots.txt asked us not to read
+  blocked: number;
+  sitemap: 'read' | 'partial' | 'unreadable' | 'none';
+  issues: SeoAuditIssue[];
+};
+export type SeoAudit = {
+  id: string;
+  domain: string;
+  status: SeoAuditStatus;
+  maxPages: number;
+  pagesRead: number;
+  // 0 to 100, once done
+  score: number | null;
+  // why it failed, written for the customer
+  error: string | null;
+  createdAt: string;
+};
+export type SeoAuditList = {
+  maxPages: number;
+  perDay: number;
+  audits: SeoAudit[];
+};
+export type SeoAuditPageResult = {
+  url: string;
+  severity: SeoAuditSeverity | 'fine';
+  findings: SeoAuditFinding[];
+};
+export type SeoAuditDetail = SeoAudit & {
+  report: SeoAuditReport | null;
+  // one page of them, in the order they were read
+  pages: SeoAuditPageResult[];
+  page: number;
+  pageCount: number;
+};
+
+export class ListSeoAuditPagesDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
 }
