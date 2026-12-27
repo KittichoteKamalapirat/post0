@@ -3,6 +3,10 @@
 import { escapeRegExp, orderBy, uniq, uniqBy } from 'lodash';
 import { parse } from 'tldts';
 import {
+  brandKey,
+  domainStem,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
+import {
   insights,
   ReadAnswer,
   rivalsNamed,
@@ -174,7 +178,11 @@ export const todoInput = (
   competitors: { name: string; domain?: string }[],
   answers: ReadAnswer[]
 ): SeoTodoInput => {
-  const { score, brands, sources, gaps } = insights(answers, check, competitors);
+  const { score, brands, sources, gaps } = insights(
+    answers,
+    check,
+    competitors
+  );
   const answered = answers.filter((a) => a.status === 'answered');
   const others = brands.filter((p) => p.kind === 'other');
 
@@ -188,9 +196,7 @@ export const todoInput = (
     },
     questions: uniq(answers.map((a) => a.question)),
     brands: brands
-      .filter(
-        (p) => p.kind !== 'other' || others.indexOf(p) < MAX_OTHER_BRANDS
-      )
+      .filter((p) => p.kind !== 'other' || others.indexOf(p) < MAX_OTHER_BRANDS)
       .map(({ name, kind, count }) => ({ name, kind, answers: count })),
     sources: sources.map(({ domain, kind, count, title }) => {
       const used = answered.filter((a) =>
@@ -231,13 +237,7 @@ const numbersIn = (text: string) => [
 
 // what a number may rest on: the counts of the check and what its questions
 // say, never the title of a page
-const supported = ({
-  score,
-  brands,
-  sources,
-  gaps,
-  questions,
-}: SeoTodoInput) =>
+const supported = ({ score, brands, sources, gaps, questions }: SeoTodoInput) =>
   new Set([
     ...(score ? [score.percent, score.named_in_answers, score.answers] : []),
     ...[...brands, ...sources, ...gaps].map((p) => p.answers),
@@ -270,7 +270,9 @@ const withoutNames = (
     );
 
 const sameQuestion = (text: string) =>
-  oneLine(text).toLowerCase().replace(/[?.!]+$/, '');
+  oneLine(text)
+    .toLowerCase()
+    .replace(/[?.!]+$/, '');
 
 const siteName = (text: string) =>
   oneLine(text)
@@ -351,7 +353,16 @@ const keep = (
     case 'listing':
       // a site somebody can be asked at, that others are on: not their own, not
       // a rival's and not a community
-      if (source?.kind !== 'other' || !source.rivals_named.length) {
+      if (
+        source?.kind !== 'other' ||
+        !source.rivals_named.length ||
+        // later.com belongs to Later, which will not list a rival
+        input.brands.some(
+          (p) =>
+            brandKey(p.name) ===
+            brandKey(domainStem(source.domain) || source.domain)
+        )
+      ) {
         return;
       }
       reference = { domain: source.domain };
