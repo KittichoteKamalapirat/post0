@@ -30,7 +30,7 @@ export const escapeHtml = (value: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const siteUrl = () => (process.env.FRONTEND_URL || 'https://post0.ai').replace(/\/$/, '');
+export const siteUrl = () => (process.env.FRONTEND_URL || 'https://post0.ai').replace(/\/$/, '');
 
 export const emailButton = (label: string, href: string) => `
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:24px auto 8px">

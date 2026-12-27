@@ -77,7 +77,10 @@ export const scoreOf = (answers: Answered[]): SeoScore | null => {
 };
 
 // the brands one answer names besides the customer's, each once
-export const rivalsNamed = ({ brands, others }: ReadAnswer) =>
+export const rivalsNamed = ({
+  brands,
+  others,
+}: Pick<ReadAnswer, 'brands' | 'others'>) =>
   uniqBy(
     [
       ...brands
