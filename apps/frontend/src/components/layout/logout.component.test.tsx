@@ -28,7 +28,7 @@ describe('LogoutComponent', () => {
   it('asks the backend to clear the domain auth cookie in non-secure mode', async () => {
     render(<LogoutComponent />);
 
-    fireEvent.click(screen.getByText('Logout from Post0'));
+    fireEvent.click(screen.getByText('Log out'));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('/user/logout', {

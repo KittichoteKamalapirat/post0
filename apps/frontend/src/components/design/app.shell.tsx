@@ -96,7 +96,7 @@ const AccountMenu: FC<{ rows?: ReactNode; onClose: () => void }> = ({
           onClose();
           logout();
         }}
-        className="w-full h-[32px] flex items-center gap-[10px] px-[10px] rounded-[8px] text-[14px] text-start text-post0-accent hover:bg-post0-hover outline-none focus-visible:ring-2 focus-visible:ring-post0-ink [&_svg]:w-[16px] [&_svg]:h-[16px]"
+        className="w-full h-[32px] flex items-center gap-[10px] px-[10px] rounded-[8px] text-[14px] text-start text-post0-ink hover:bg-post0-hover outline-none focus-visible:ring-2 focus-visible:ring-post0-ink [&_svg]:w-[16px] [&_svg]:h-[16px]"
       >
         <span className="w-[18px] h-[18px] shrink-0 flex items-center justify-center">
           <LogoutIcon />

@@ -7,6 +7,13 @@ import EmailNotificationsComponent from '@post0/frontend/components/settings/ema
 import { useUser } from '../layout/user.context';
 import { LanguageSettings } from '@post0/frontend/components/layout/language.component';
 import DeleteAccountComponent from '@post0/frontend/components/settings/delete-account.component';
+import { useLogout } from '@post0/frontend/components/layout/logout.component';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import {
+  RowButton,
+  SettingsRow,
+  SettingsSection,
+} from '@post0/frontend/components/design/primitives';
 
 const MetricComponent = dynamic(
   () => import('@post0/frontend/components/settings/metric.component'),
@@ -14,6 +21,26 @@ const MetricComponent = dynamic(
     ssr: false,
   }
 );
+
+// The same Log out the account menu has, at the end of the page, where the
+// iPhone app's Settings ends with it too.
+const LogoutSection = () => {
+  const t = useT();
+  const logout = useLogout();
+  return (
+    <SettingsSection title={t('logout', 'Log out')}>
+      <SettingsRow
+        label={t('logout_of_your_account', 'Log out of your account')}
+        description={t(
+          'logout_description',
+          'You can log back in with the same email, Google or Apple account'
+        )}
+      >
+        <RowButton onClick={logout}>{t('logout', 'Log out')}</RowButton>
+      </SettingsRow>
+    </SettingsSection>
+  );
+};
 
 export const Profile = () => {
   const user = useUser();
@@ -27,6 +54,7 @@ export const Profile = () => {
       <MetricComponent />
       <LanguageSettings />
       <EmailNotificationsComponent />
+      <LogoutSection />
       <DeleteAccountComponent />
     </div>
   );
