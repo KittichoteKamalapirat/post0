@@ -39,132 +39,111 @@ jest.mock(
   () => ({ Post0AccessService: class {} })
 );
 
-type Audit = {
-  id: string;
-  organizationId: string;
-  domain: string;
-  status: string;
-  maxPages: number;
-  pagesRead: number;
-  score: number | null;
-  report: unknown;
-  error: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-};
-type Page = {
-  auditId: string;
-  url: string;
-  position: number;
-  facts: any;
-  findings: any[];
-};
+type Row = Record<string, any>;
 
-// the rows the service reads and writes, kept in memory
-const memory = () => {
-  const audits: Audit[] = [];
-  let pages: Page[] = [];
-  let made = 0;
-  const own = (org: string, id: string) =>
-    audits.find((p) => p.id === id && p.organizationId === org);
-  const newest = (org: string) =>
-    audits
-      .filter((p) => p.organizationId === org)
-      .sort((a, b) => +b.createdAt - +a.createdAt);
-
-  const repository = {
-    getAudits: async (org: string) => newest(org).slice(0, 10),
-    getAudit: async (org: string, id: string) => own(org, id) ?? null,
-    getRunningAudits: async (org: string) =>
-      newest(org).filter((p) => p.status === 'running'),
-    countAuditsSince: async (org: string, since: Date) =>
-      newest(org).filter((p) => p.createdAt >= since).length,
-    createAudit: async (org: string, domain: string, maxPages: number) => {
-      const audit: Audit = {
-        id: `audit-${++made}`,
-        organizationId: org,
-        domain,
-        status: 'running',
-        maxPages,
-        pagesRead: 0,
-        score: null,
-        report: null,
-        error: null,
-        createdAt: new Date(Date.now() + made),
-        updatedAt: new Date(),
-      };
-      audits.push(audit);
-      return audit;
-    },
-    deleteOldAudits: async (org: string, keep: number) => {
-      for (const old of newest(org).slice(keep)) {
-        audits.splice(audits.indexOf(old), 1);
-        pages = pages.filter((p) => p.auditId !== old.id);
+// enough of Prisma for the repository's own queries, so that what it filters by
+// is what is tested
+const table = (
+  rows: Row[],
+  defaults: () => Row,
+  relations: Record<string, (row: Row) => Row | undefined> = {}
+) => {
+  const matches = (row: Row, where: Row = {}): boolean =>
+    Object.entries(where).every(([key, want]) => {
+      if (relations[key]) {
+        const other = relations[key](row);
+        return !!other && matches(other, want);
       }
-    },
-    endAudit: async (
-      org: string,
-      id: string,
-      data: { status: string; error?: string }
-    ) => {
-      const audit = own(org, id);
-      if (audit?.status === 'running') {
-        Object.assign(audit, data);
+      if (want && typeof want === 'object') {
+        if ('in' in want) return want.in.includes(row[key]);
+        if ('gte' in want) return row[key] >= want.gte;
+        throw new Error(`The fake database has no filter for ${key}`);
       }
-    },
-    getCrawled: async (org: string, id: string) =>
-      own(org, id)
-        ? pages
-            .filter((p) => p.auditId === id)
-            .sort((a, b) => a.position - b.position)
-        : [],
-    addPage: async (
-      org: string,
-      id: string,
-      page: { url: string; position: number; facts: any }
-    ) => {
-      const audit = own(org, id);
-      if (audit?.status !== 'running') {
-        return false;
-      }
-      if (!pages.some((p) => p.auditId === id && p.url === page.url)) {
-        pages.push({ auditId: id, ...page, findings: [] });
-        audit.pagesRead += page.facts.alias ? 0 : 1;
-      }
-      audit.updatedAt = new Date();
-      return true;
-    },
-    finishAudit: async (
-      org: string,
-      id: string,
-      result: {
-        score: number | null;
-        report: unknown;
-        findings: Map<string, unknown[]>;
-        aliases: string[];
-      }
-    ) => {
-      const audit = own(org, id);
-      if (audit?.status !== 'running') {
-        return;
-      }
-      Object.assign(audit, {
-        status: 'done',
-        score: result.score,
-        report: result.report,
-      });
-      pages = pages.filter(
-        (p) => p.auditId !== id || !result.aliases.includes(p.url)
-      );
-      for (const page of pages.filter((p) => p.auditId === id)) {
-        page.findings = result.findings.get(page.url) as any[];
-      }
-    },
-    getPages: async (org: string, id: string, skip: number, take: number) =>
-      (await repository.getCrawled(org, id)).slice(skip, skip + take),
+      return row[key] === want;
+    });
+  const pick = (row: Row, select?: Row) =>
+    select
+      ? Object.fromEntries(Object.keys(select).map((key) => [key, row[key]]))
+      : { ...row };
+  const findMany = async ({
+    where,
+    orderBy,
+    skip = 0,
+    take = Infinity,
+    select,
+  }: Row = {}) => {
+    const found = rows.filter((row) => matches(row, where));
+    if (orderBy) {
+      const [[key, way]] = Object.entries(orderBy);
+      found.sort((a, b) => (a[key] - b[key]) * (way === 'asc' ? 1 : -1));
+    }
+    return found.slice(skip, skip + take).map((row) => pick(row, select));
   };
 
-  return { repository, audits, pages: () => pages };
+  return {
+    findMany,
+    findFirst: async (query: Row) => (await findMany(query))[0] ?? null,
+    count: async ({ where }: Row) => (await findMany({ where })).length,
+    create: async ({ data, select }: Row) => {
+      const row = { ...defaults(), ...data };
+      rows.push(row);
+      return pick(row, select);
+    },
+    // as skipDuplicates does: one row for an address of an audit
+    createMany: async ({ data }: Row) => {
+      const fresh = (data as Row[]).filter(
+        (one) =>
+          !rows.some((p) => p.auditId === one.auditId && p.url === one.url)
+      );
+      rows.push(...fresh.map((one) => ({ ...defaults(), ...one })));
+      return { count: fresh.length };
+    },
+    updateMany: async ({ where, data }: Row) => {
+      const found = rows.filter((row) => matches(row, where));
+      for (const row of found) {
+        for (const [key, value] of Object.entries<any>(data)) {
+          row[key] = value?.increment ? row[key] + value.increment : value;
+        }
+        if ('updatedAt' in row) row.updatedAt = data.updatedAt ?? new Date();
+      }
+      return { count: found.length };
+    },
+    deleteMany: async ({ where }: Row) => {
+      for (let index = rows.length - 1; index >= 0; index--) {
+        if (matches(rows[index], where)) rows.splice(index, 1);
+      }
+    },
+  };
+};
+
+// the real repository over rows kept in memory
+const memory = () => {
+  const audits: Row[] = [];
+  const pages: Row[] = [];
+  let made = 0;
+  const seoSiteAudit = table(audits, () => ({
+    id: `audit-${++made}`,
+    status: 'running',
+    pagesRead: 0,
+    score: null,
+    report: null,
+    error: null,
+    createdAt: new Date(Date.now() + made),
+    updatedAt: new Date(),
+  }));
+  const seoSiteAuditPage = table(pages, () => ({ findings: [] }), {
+    audit: (page) => audits.find((p) => p.id === page.auditId),
+  });
+  const models = { seoSiteAudit, seoSiteAuditPage };
+  const repository = new SeoAuditRepository(
+    { model: models } as never,
+    { model: models } as never,
+    {
+      model: { $transaction: (run: (tx: Row) => unknown) => run(models) },
+    } as never
+  );
+
+  return { repository, audits, pages };
 };
 
 const HOME = `<html lang="en"><head><title>Acme</title></head><body>
@@ -187,7 +166,7 @@ const setup = () => {
   const crawl = crawler.crawl.bind(crawler);
   crawler.crawl = (start, options) => crawl(start, { ...options, gapMs: 0 });
   const service = new SeoAuditService(
-    repository as unknown as SeoAuditRepository,
+    repository,
     crawler,
     new SiteCheckService(),
     new SeoService(
@@ -460,7 +439,7 @@ describe('SeoAuditService', () => {
   it('stops reading once the check is stopped, and leaves it stopped', async () => {
     const { begin, service, repository } = setup();
     const id = await begin();
-    const add = repository.addPage;
+    const add = repository.addPage.bind(repository);
     repository.addPage = async (org, audit, row) => {
       await service.cancel(org, audit);
       return add(org, audit, row);
@@ -542,6 +521,39 @@ describe('SeoAuditService', () => {
     await service.run('other', id);
     expect(asked).toEqual([]);
     expect((await service.get('org', id)).status).toBe('running');
+  });
+
+  it("keeps a workspace from another one's rows", async () => {
+    const { begin, service, repository, audits, pages } = setup();
+    const id = await begin();
+    await service.run('org', id);
+
+    expect(await repository.getAudits('other')).toEqual([]);
+    expect(await repository.getAudit('other', id)).toBeNull();
+    expect(await repository.getRunningAudits('other')).toEqual([]);
+    expect(await repository.countAuditsSince('other', new Date(0))).toBe(0);
+    expect(await repository.getCrawled('other', id)).toEqual([]);
+    expect(await repository.getPages('other', id, 0, 20)).toEqual([]);
+    await repository.deleteOldAudits('other', 0);
+    // even a running one can be neither ended nor added to
+    audits[0].status = 'running';
+    const running = JSON.stringify([audits, pages]);
+    await repository.endAudit('other', id, { status: 'failed' });
+    expect(
+      await repository.addPage('other', id, {
+        url: 'https://acme.com/theirs',
+        position: 9,
+        facts: { finalUrl: 'https://acme.com/theirs', hops: 0, status: 200 },
+      })
+    ).toBe(false);
+    await repository.finishAudit('other', id, {
+      score: 0,
+      report: {} as never,
+      findings: new Map(),
+      aliases: ['https://acme.com/'],
+    });
+
+    expect(JSON.stringify([audits, pages])).toBe(running);
   });
 
   it('closes a check that stopped moving', async () => {
