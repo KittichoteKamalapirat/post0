@@ -254,6 +254,21 @@ describe('seoAuditReport', () => {
     ).toBeUndefined();
   });
 
+  it('takes nothing from a filtered view that names itself as the original', () => {
+    const view = url('/shoes?color=red');
+    const result = report(
+      [
+        home(['/shoes', '/shoes?color=red']),
+        row('/shoes'),
+        row('/shoes?color=red', { canonical: view }),
+      ],
+      { sitemap: { state: 'read', urls: [HOME, url('/shoes')] } }
+    );
+
+    expect(kinds(result, '/shoes?color=red')).toEqual([]);
+    expect(result.score).toBe(100);
+  });
+
   it('says a site has no sitemap once, without blaming a page', () => {
     const result = report([home()], {
       sitemap: { state: 'none', urls: [] },

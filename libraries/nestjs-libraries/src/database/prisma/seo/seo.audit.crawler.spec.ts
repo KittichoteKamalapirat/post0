@@ -246,6 +246,68 @@ describe('SeoAuditCrawler', () => {
     ]);
   });
 
+  it.each([
+    ['otherbot: noindex', false],
+    ['otherbot: noindex, nofollow', false],
+    ['noindex', true],
+    ['max-snippet: -1, noindex', true],
+    ['googlebot: noindex', true],
+    ['otherbot: nofollow, googlebot: noindex', true],
+    ['unavailable_after: 25 Jun 2030 15:00:00 PST', false],
+  ])('reads "X-Robots-Tag: %s" as hidden: %s', async (value, noindex) => {
+    serve({ '/': { ...html('a'), headers: { 'x-robots-tag': value } } });
+
+    const { rows } = await read();
+
+    expect(rows[0].facts.content!.noindex).toBe(noindex);
+  });
+
+  it.each([
+    [
+      'only a picture with alt text',
+      '<h1><img src="a.png" alt="Acme"></h1>',
+      1,
+    ],
+    ['only a picture without one', '<h1><img src="a.png" alt=""></h1>', 0],
+    ['text and a picture', '<h1><img src="a.png" alt="x"> Acme</h1>', 1],
+    ['nothing', '<h1> </h1>', 0],
+  ])('counts a main heading that holds %s', async (_, body, headings) => {
+    serve({ '/': html(body) });
+
+    const { rows } = await read();
+
+    expect(rows[0].facts.content!.headings).toBe(headings);
+  });
+
+  it('asks for a page whose address looks like a script, and goes by what comes back', async () => {
+    serve({
+      '/': html(links('/learn/node.js', '/app.js', '/photo.jpg', '/a.pdf')),
+      '/learn/node.js': html(links('/learn/next')),
+      '/learn/next': html('next'),
+      '/app.js': { type: 'application/javascript', body: 'alert(1)' },
+    });
+
+    const { rows } = await read();
+
+    expect(paths(rows)).toEqual(['/', '/learn/node.js', '/learn/next']);
+    expect(asked).toContain(at('/app.js'));
+    expect(asked.some((p) => /photo\.jpg|a\.pdf/.test(p))).toBe(false);
+  });
+
+  it.each([
+    [
+      'https://shop.fixture.test:8443/',
+      /to shop\.fixture\.test:8443, an address we do not check/,
+    ],
+    ['http://10.0.0.1/', /to 10\.0\.0\.1, an address we do not check/],
+  ])('says where the home page led when it is %s', async (to, message) => {
+    serve({ '/': moved(to) });
+
+    const { result } = await crawl();
+
+    expect(result).toEqual({ refused: expect.stringMatching(message) });
+  });
+
   it('stops at the page limit', async () => {
     serve({
       '/': html(links('/a', '/b', '/c', '/d')),
