@@ -25,8 +25,8 @@ const DAYS_BETWEEN_RUNS = 7;
 const PER_CYCLE = 100;
 const AT_ONCE = 5;
 
-// 7 days after `from`, or after now when that has passed: weeks the sweep
-// missed are not made up, so a workspace never pays twice in 7 days
+// 7 days after `from`, or after now when that has passed, so weeks the sweep
+// missed are never made up
 const weekAfter = (from?: Date) => {
   const next = dayjs(from).add(DAYS_BETWEEN_RUNS, 'day');
   return (
