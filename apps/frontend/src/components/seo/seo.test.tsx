@@ -865,8 +865,14 @@ it('offers to try again when the page cannot load', async () => {
 });
 
 // one point of the weekly history, `daysAgo` before the 27th of December
-const point = (checkId: string, daysAgo: number, percent: number | null) => ({
+const point = (
+  checkId: string,
+  daysAgo: number,
+  percent: number | null,
+  status: 'done' | 'failed' = 'done'
+) => ({
   checkId,
+  status,
   createdAt: new Date(Date.UTC(2026, 11, 27 - daysAgo, 12)).toISOString(),
   score:
     percent === null ? null : { percent, mentioned: 1, answered: 4 },
@@ -963,15 +969,33 @@ it('names the day of the last score when it is more than a week old', async () =
   ).toBeTruthy();
 });
 
-it('says when the latest run got no answer', async () => {
-  const history = [point('c0', 7, 40), point('c1', 0, null)];
+it.each([
+  [
+    'was not charged for a week that failed',
+    'failed' as const,
+    'We could not check this week. You were not charged.',
+  ],
+  [
+    'was charged and got no answer',
+    'done' as const,
+    'No assistant gave an answer this time',
+  ],
+])('keeps the last score and its date when it %s', async (_, status, words) => {
+  const history = [
+    point('c0', 14, 15),
+    point('c1', 7, 40),
+    point('c2', 0, null, status),
+  ];
   state.overview = overview({ tracker: tracker(history) });
   show();
   const card = within(await weekly());
 
-  expect(card.getByText('No assistant gave an answer this time')).toBeTruthy();
+  expect(card.getByText(words)).toBeTruthy();
+  expect(card.getByText('40%')).toBeTruthy();
+  expect(card.getByText(`on ${day(history[1])}`)).toBeTruthy();
+  expect(card.queryByText(/points|Same as|First week/)).toBeNull();
   expect(
-    card.getByRole('button', { name: `${day(history[1])}: no answers` })
+    card.getByRole('button', { name: `${day(history[2])}: no answers` })
   ).toBeTruthy();
 });
 
