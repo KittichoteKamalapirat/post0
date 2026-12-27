@@ -1502,6 +1502,140 @@ it('does not fill in one website with what another said', async () => {
   expect(screen.queryByText(FILLED)).toBeNull();
 });
 
+const OTHER_SETUP = {
+  brand: 'Table Co',
+  description: 'Books tables for small restaurants.',
+  questions: ['Which app books tables?', 'What do restaurants use to book?'],
+  competitors: [
+    { name: 'OpenTable', domain: 'opentable.com' },
+    { name: 'Resy', domain: 'resy.com' },
+  ],
+};
+const fillFromAnother = async (setup: object = OTHER_SETUP) => {
+  state.setup = () => reply(setup, 201);
+  type('Website', 'other.com');
+  await act(async () => press(FILL));
+};
+const rows = (label: RegExp) =>
+  screen
+    .queryAllByLabelText(label)
+    .map((input) => (input as HTMLInputElement).value);
+const questions = () => rows(/^Question \d+$/);
+const rivals = () => rows(/^Rival \d+ name$/);
+
+it('replaces what the last fill put with what the next website says', async () => {
+  show();
+  await website('post0.ai');
+  await act(async () => press(FILL));
+
+  await fillFromAnother();
+
+  expect(value('Brand name')).toBe('Table Co');
+  expect(value(DESCRIPTION)).toBe(OTHER_SETUP.description);
+  expect(questions()).toEqual(OTHER_SETUP.questions);
+  expect(rivals()).toEqual(['OpenTable', 'Resy']);
+  expect(value('Rival 1 website')).toBe('opentable.com');
+  expect(screen.getByText(FILLED)).toBeTruthy();
+});
+
+it('leaves nothing of the last website where the next says nothing', async () => {
+  show();
+  await website('post0.ai');
+  await act(async () => press(FILL));
+
+  await fillFromAnother({
+    brand: 'Table Co',
+    description: '',
+    questions: [],
+    competitors: [],
+  });
+
+  expect(value('Brand name')).toBe('Table Co');
+  expect(value(DESCRIPTION)).toBe('');
+  expect(questions()).toEqual(['']);
+  expect(rivals()).toEqual([]);
+});
+
+it('keeps what the customer changed, where it was, when another website is read', async () => {
+  show();
+  await website('post0.ai');
+  await act(async () => press(FILL));
+  type('Brand name', 'Post0');
+  type('Question 2', 'What is the cheapest reel scheduler?');
+  press('Add a question');
+  type('Question 3', 'My own question?');
+  type('Rival 2 name', 'Later Labs');
+
+  await fillFromAnother();
+
+  expect(value('Brand name')).toBe('Post0');
+  expect(value(DESCRIPTION)).toBe(OTHER_SETUP.description);
+  expect(questions()).toEqual([
+    OTHER_SETUP.questions[0],
+    'What is the cheapest reel scheduler?',
+    'My own question?',
+    OTHER_SETUP.questions[1],
+  ]);
+  expect(rivals()).toEqual(['OpenTable', 'Later Labs', 'Resy']);
+});
+
+it('changes no letter of a question the customer wrote', async () => {
+  show();
+  await website('post0.ai');
+  type('Question 1', '  My question?  ');
+  press('Add a question');
+  type('Question 2', 'MY QUESTION?');
+  await act(async () => press(FILL));
+
+  expect(questions()).toEqual([
+    '  My question?  ',
+    'MY QUESTION?',
+    BEST,
+    CHEAP,
+  ]);
+});
+
+it('says nothing was filled in when all of it is typed already', async () => {
+  show();
+  await website('post0.ai');
+  type('Brand name', 'Mine');
+  press('Suggest questions');
+  type(DESCRIPTION, 'What I wrote about my product.');
+  type('Question 1', BEST);
+  press('Add a rival');
+  type('Rival 1 name', 'Hootsuite');
+  state.setup = () => reply({ ...SETUP, questions: [BEST] }, 201);
+  await act(async () => press(FILL));
+
+  expect(
+    screen.getByText(
+      'Nothing was filled in, you have typed it all already. Clear a field to fill it again.'
+    )
+  ).toBeTruthy();
+  expect(screen.queryByText(FILLED)).toBeNull();
+  expect(questions()).toEqual([BEST]);
+});
+
+it('keeps a fill that lands while questions are being written', async () => {
+  let written!: () => void;
+  state.questions = () =>
+    new Promise(
+      (resolve) =>
+        (written = () =>
+          resolve(reply({ questions: ['Which tool plans a week?'] }, 201)))
+    );
+  show();
+  await website('post0.ai');
+  type('Brand name', 'Post0');
+  press('Suggest questions');
+  type(DESCRIPTION, 'Schedules posts for shops.');
+  press('Write 5 questions');
+  await act(async () => press(FILL));
+  await act(async () => written());
+
+  expect(questions()).toEqual([BEST, CHEAP, 'Which tool plans a week?']);
+});
+
 const READING = 'Reading your website. This can take up to a minute.';
 const leaveAndReturn = async () => {
   press('Keyword ideas');
