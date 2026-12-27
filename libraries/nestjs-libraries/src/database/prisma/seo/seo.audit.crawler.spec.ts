@@ -219,6 +219,17 @@ describe('SeoAuditCrawler', () => {
     expect(rows[1].facts).toMatchObject({ status: 200 });
   });
 
+  it('never cuts an emoji in half when it keeps the language of a page', async () => {
+    serve({
+      '/': html('hello', '<title>Hi</title>', `${'a'.repeat(39)}\u{1F600}`),
+    });
+
+    const { rows } = await read();
+
+    // the database refuses half of an emoji
+    expect(rows[0].facts.content!.lang).toBe('a'.repeat(39));
+  });
+
   it('sees noindex in the header as well as in the page', async () => {
     serve({
       '/': html(links('/a', '/b')),
