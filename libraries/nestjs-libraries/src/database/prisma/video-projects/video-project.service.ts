@@ -279,8 +279,9 @@ export class VideoProjectService {
   }
 
   private async writeTopics(idea: string) {
-    const topics = ((await this._openAi.writeTierLists(idea))?.topics || [])
-      .map(({ hook, title, best, middle, worst, ending, caption }) => {
+    const written = await this._openAi.writeTierLists(idea);
+    const topics = (written?.topics || [])
+      .map(({ hook, title, best, middle, worst, caption }) => {
         const rows = [best, middle, worst];
         return {
           lines: [shortened(hook), shortened(title)],
@@ -294,7 +295,7 @@ export class VideoProjectService {
                 shows: shortened(shows, SHOWS_LENGTH),
                 cell,
               })),
-            ending: shortened(ending),
+            ending: shortened(written?.ending || ''),
           },
         } satisfies ListTopicDto;
       })

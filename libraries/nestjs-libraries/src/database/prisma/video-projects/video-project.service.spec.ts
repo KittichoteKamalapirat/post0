@@ -749,7 +749,6 @@ describe('VideoProjectService', () => {
       best: row('Best'),
       middle: row('Fine'),
       worst: row('Never'),
-      ending: '',
       caption: 'Which one would you move?',
     };
     const things = Array.from({ length: 12 }, (_value, i) => `object ${i}`);
@@ -757,6 +756,7 @@ describe('VideoProjectService', () => {
     it('gives topics to choose from and leaves out a broken one', async () => {
       const { service, writeLists } = setup();
       writeLists.mockResolvedValue({
+        ending: 'Tidyroom plans dinner',
         topics: [
           { ...topic, best: { name: 'Best', things: [] } },
           topic,
@@ -778,6 +778,10 @@ describe('VideoProjectService', () => {
       expect(script.topics.map((p: any) => p.lines[0])).toEqual([
         'Dinner, ranked',
         'Be honest',
+      ]);
+      expect(script.topics.map((p: any) => p.list.ending)).toEqual([
+        'Tidyroom plans dinner',
+        'Tidyroom plans dinner',
       ]);
       expect(script.list.rows).toEqual(['Best', 'Fine', 'Never']);
       expect(script.list.things).toHaveLength(12);
