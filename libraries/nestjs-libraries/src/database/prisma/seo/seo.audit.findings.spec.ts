@@ -150,6 +150,29 @@ describe('seoAuditReport', () => {
     ]);
   });
 
+  it('takes a subdomain of the website for the same website', () => {
+    const result = report([
+      home(['/up', '/lookalike']),
+      row('/up', { canonical: 'https://blog.shop.example/up' }),
+      row('/lookalike', { canonical: 'https://notshop.example/' }),
+      // and the other way round
+      {
+        url: 'https://blog.shop.example/down',
+        facts: {
+          ...row('/down', { canonical: url('/down') }).facts,
+          finalUrl: 'https://blog.shop.example/down',
+        },
+      },
+    ]);
+
+    expect(issue(result, 'canonical_site')!.pages).toEqual([
+      { url: url('/lookalike'), detail: 'https://notshop.example/' },
+    ]);
+    expect(issue(result, 'canonical_page')!.pages.map((p) => p.detail)).toEqual(
+      ['https://blog.shop.example/up', url('/down')]
+    );
+  });
+
   it('reports a page that does not load, and the pages that link to it', () => {
     const result = report([
       home(['/gone', '/broken', '/slow', '/closed', '/busy']),
