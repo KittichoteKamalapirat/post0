@@ -32,6 +32,7 @@ import { CreatePublicCommentDto } from '@post0/nestjs-libraries/dtos/comments/ad
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 import { SiteCheckDto } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
 import { AiRecommendService } from '@post0/nestjs-libraries/ai-recommend/ai-recommend.service';
+import { AiRecommendThrottlerGuard } from '@post0/nestjs-libraries/ai-recommend/ai-recommend.guard';
 import {
   AiRecommendDto,
   AiRecommendViewDto,
@@ -83,7 +84,7 @@ export class PublicController {
   // The free "does ChatGPT recommend you" tool. Every new question is paid for,
   // so each visitor gets a few a day, and everyone together has a cap
   @Post('/ai-recommend')
-  @UseGuards(ThrottlerRealIpGuard)
+  @UseGuards(AiRecommendThrottlerGuard)
   @Throttle({ default: { limit: 3, ttl: 86400000 } })
   async startAiRecommend(@Body() body: AiRecommendDto) {
     return this._aiRecommendService.start(body);
