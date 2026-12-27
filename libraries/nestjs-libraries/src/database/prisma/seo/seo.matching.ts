@@ -81,18 +81,22 @@ const nameParts = (brand: Brand) =>
 export const onSite = (host: string, domain: string) =>
   host === domain || host.endsWith(`.${domain}`);
 
-export const matchBrands = (
-  answer: string,
-  citations: { domain: string }[],
-  brands: Brand[]
-): BrandMatch[] => {
+// what the answer says, where names are looked for
+export const answerProse = (answer: string) =>
   // a name inside an address is not a mention
-  const prose = plain(
+  plain(
     markdownToText(answer).replace(
       /(?:https?:\/\/|www\.)[^\s<>]+|[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}.-]{1,253}\.\p{L}{2,}/giu,
       (address) => ' '.repeat(address.length)
     )
   );
+
+export const matchBrands = (
+  answer: string,
+  citations: { domain: string }[],
+  brands: Brand[]
+): BrandMatch[] => {
+  const prose = answerProse(answer);
 
   return brands.map((brand) => {
     const names = nameParts(brand);

@@ -10,6 +10,7 @@ import {
 import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 import {
+  answerProse,
   brandKey,
   domainStem,
   markdownToText,
@@ -20,8 +21,10 @@ import { siteKind } from '@post0/nestjs-libraries/database/prisma/seo/seo.summar
 import {
   AI_RECOMMEND_BRAND_MAX,
   AiRecommendDto,
+  aiRecommendOwnNames,
   aiRecommendQuestionProblem,
   AiRecommendResult,
+  aiRecommendStem,
 } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
 import { asText } from '@post0/nestjs-libraries/integrations/social/public-link';
 
@@ -55,12 +58,14 @@ type Kept = {
   checkedAt: string;
 } & ({ status: 'pending' | 'failed' } | ({ status: 'done' } & Answered));
 
+const labelOf = (domain: string) =>
+  parse(domain, { allowPrivateDomains: true }).domainWithoutSuffix || domain;
+
 // What the site is called: the part of its title that spells its address, or
 // else the address's own name. "getacme.com" and "acmeapp.com" are Acme
 const brandFrom = (domain: string, title: string) => {
-  const label =
-    parse(domain, { allowPrivateDomains: true }).domainWithoutSuffix || domain;
-  const wanted = [label, label.replace(/^(get|try|use|join)|(app|hq)$/g, '')]
+  const label = labelOf(domain);
+  const wanted = [label, aiRecommendStem(label)]
     .concat(domain)
     .map(brandKey)
     .filter((key) => key.length >= 3);
@@ -72,6 +77,57 @@ const brandFrom = (domain: string, title: string) => {
         part.length <= AI_RECOMMEND_BRAND_MAX && wanted.includes(brandKey(part))
     );
   return said || upperFirst(domainStem(domain) || '') || domain;
+};
+
+// a weekday or a month takes a capital wherever it stands
+const ALWAYS_CAPITAL =
+  /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)$/i;
+// what stands before the first word of a line or a sentence
+const OPENS_SENTENCE = /(^|[\n.!?:•|])[\s"'“‘([*_>#-]*$/;
+
+// where a one-word name is written with a capital, as names are
+const capitals = (answer: string, name: string) => {
+  const prose = answerProse(answer);
+  const written = /\p{Lu}/u.test(name) ? name : upperFirst(name);
+  const found = Array.from(
+    prose.matchAll(
+      new RegExp(
+        `(?<![\\p{L}\\p{M}\\p{N}_])${written.replace(
+          /[.*+?^${}()|[\]\\]/g,
+          '\\$&'
+        )}(?![\\p{L}\\p{M}\\p{N}_])`,
+        'gu'
+      )
+    ),
+    (match) => match.index!
+  );
+  const inside = found.find(
+    (at) => !OPENS_SENTENCE.test(prose.slice(Math.max(0, at - 40), at))
+  );
+  return { first: inside ?? found[0], inside: inside !== undefined };
+};
+
+// Whether the answer means the brand, for a one-word name made from the
+// address: "post later" does not name Later. null when nothing can tell
+const meant = (
+  answer: string,
+  names: string[] | null,
+  brand: string,
+  site: string
+) => {
+  const ours = [brand, site].map(brandKey);
+  const listed = names?.some((name) =>
+    [name, name.split(/\s+/)[0]].some((said) => ours.includes(brandKey(said)))
+  );
+  const [address] = matchBrands(answer, [], [{ name: site, own: true }]);
+  if (
+    listed ||
+    address.mentioned ||
+    (!ALWAYS_CAPITAL.test(brand) && capitals(answer, brand).inside)
+  ) {
+    return true;
+  }
+  return names ? false : null;
 };
 
 // the answer is not ours to give away whole
@@ -91,9 +147,9 @@ const excerptOf = (answer: string) => {
 
 const view = (kept: Kept, typed?: string): AiRecommendResult => {
   const { id, site, question, checkedAt } = kept;
+  const given = asText(typed, AI_RECOMMEND_BRAND_MAX);
   const brand =
-    asText(typed, AI_RECOMMEND_BRAND_MAX) ||
-    (kept.status === 'done' ? kept.brand : brandFrom(site, ''));
+    given || (kept.status === 'done' ? kept.brand : brandFrom(site, ''));
   const base = { id, site, brand, question, checkedAt };
 
   if (kept.status !== 'done') {
@@ -118,6 +174,12 @@ const view = (kept: Kept, typed?: string): AiRecommendResult => {
     kept.sources.map((domain) => ({ domain })),
     [own]
   );
+  // a name the visitor typed is taken at their word
+  const named =
+    match.mentioned &&
+    (given || /\s/.test(brand)
+      ? true
+      : meant(kept.answer, kept.names, brand, site));
   const listed =
     kept.names &&
     matchBrands(
@@ -135,13 +197,17 @@ const view = (kept: Kept, typed?: string): AiRecommendResult => {
   return {
     ...base,
     status: 'done',
-    named: match.mentioned,
+    named,
     cited: match.cited,
     brands:
       listed &&
       sortBy(
-        listed.filter((p) => p.mentioned),
-        'firstMention'
+        listed.filter((p) => p.mentioned && (!p.own || named)),
+        // a word used before the name does not move the name up
+        (p) =>
+          (p.own && !/\s/.test(brand)
+            ? capitals(kept.answer, brand).first
+            : undefined) ?? p.firstMention
       ).map(({ name, own }) => ({ name, own })),
     sources: kept.sources
       .slice(0, MAX_SOURCES)
@@ -269,7 +335,13 @@ export class AiRecommendService {
     const domain = this._siteCheckService
       .address(site)
       .hostname.replace(/^www\./, '');
-    const problem = aiRecommendQuestionProblem(question);
+    const problem = aiRecommendQuestionProblem(
+      question,
+      aiRecommendOwnNames(
+        labelOf(domain),
+        asText(brand, AI_RECOMMEND_BRAND_MAX)
+      )
+    );
     if (problem) {
       throw new HttpException(problem, 400);
     }

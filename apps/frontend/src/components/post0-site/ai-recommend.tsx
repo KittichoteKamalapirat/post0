@@ -22,6 +22,7 @@ import {
 import {
   AI_RECOMMEND_BRAND_MAX,
   AI_RECOMMEND_QUESTION_MAX,
+  aiRecommendOwnNames,
   aiRecommendQuestionProblem,
   AiRecommendResult,
 } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
@@ -54,8 +55,16 @@ const domainOf = (address: string) =>
     .replace(/\/$/, '')
     .toLowerCase();
 
+// a plain "acme.com" is called "acme". The server reads longer addresses
+const labelOf = (address: string) => {
+  const [label, end, more] = domainOf(address).split('/')[0].split('.');
+  return end && !more ? label : '';
+};
+
 const verdictOf = (result: AiRecommendResult) =>
-  `ChatGPT ${result.named ? 'named' : 'did not name'} ${result.site}`;
+  result.named === null
+    ? `We could not tell if ChatGPT named ${result.site}`
+    : `ChatGPT ${result.named ? 'named' : 'did not name'} ${result.site}`;
 
 const Brands: FC<{ result: AiRecommendResult }> = ({ result }) => {
   if (!result.brands) {
@@ -167,7 +176,12 @@ export const AiRecommend: FC<{
     (data?.status === 'failed' ? AI_RECOMMEND_UNAVAILABLE : '');
   const siteWrong = refused === BAD_SITE;
   const questionWrong =
-    !!refused && refused === aiRecommendQuestionProblem(question);
+    !!refused &&
+    refused ===
+      aiRecommendQuestionProblem(
+        question,
+        aiRecommendOwnNames(labelOf(site), brand.trim())
+      );
 
   // a shared link opens with the form saying what its result is about
   useEffect(() => {
@@ -211,7 +225,10 @@ export const AiRecommend: FC<{
       return;
     }
     const wrong = /[^\s.]\.[^\s.]/.test(typed.site)
-      ? aiRecommendQuestionProblem(typed.question)
+      ? aiRecommendQuestionProblem(
+          typed.question,
+          aiRecommendOwnNames(labelOf(typed.site), typed.brand)
+        )
       : BAD_SITE;
     setRefused(wrong || '');
     if (wrong) {
