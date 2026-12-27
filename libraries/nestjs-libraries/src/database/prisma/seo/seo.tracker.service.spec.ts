@@ -4,19 +4,25 @@ import { SeoService } from './seo.service';
 import { SeoTrackerService } from './seo.tracker.service';
 
 const mockCounts = new Map<string, number>();
-const mockLocks = new Set<string>();
+// when each lock runs out
+const mockLocks = new Map<string, number>();
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
     incr: async (key: string) => {
       mockCounts.set(key, (mockCounts.get(key) || 0) + 1);
       return mockCounts.get(key);
     },
-    expire: async () => 1,
-    set: async (key: string) => {
+    expire: async (key: string, seconds: number) => {
       if (mockLocks.has(key)) {
+        mockLocks.set(key, Date.now() + seconds * 1000);
+      }
+      return 1;
+    },
+    set: async (key: string, _: string, __: string, seconds: number) => {
+      if ((mockLocks.get(key) ?? 0) > Date.now()) {
         return null;
       }
-      mockLocks.add(key);
+      mockLocks.set(key, Date.now() + seconds * 1000);
       return 'OK';
     },
     del: async (key: string) => mockLocks.delete(key),
@@ -57,6 +63,8 @@ const setup = ({ configured = true } = {}) => {
     cost: 0.002,
   }));
   const recommend = jest.fn(async (): Promise<string[]> => ['Buffer']);
+  // the plan lookup, a call to RevenueCat in production
+  const plan = jest.fn(async () => true);
   const charge = jest.fn(
     async (id: string, org: string, _type: string, credits: number) => {
       charges.push({ id, org, at: new Date(), credits });
@@ -214,21 +222,31 @@ const setup = ({ configured = true } = {}) => {
       tracker.deletedAt = new Date();
       return { count: 1 };
     },
-    getDueTrackers: jest.fn(async () =>
+    getDueTrackers: jest.fn(async (take?: number) =>
       trackers
         .filter(
           (t) => live(t) && !t.pausedReason && +t.nextRunAt <= Date.now()
         )
+        .slice(0, take)
         .map((t) => ({ ...t }))
     ),
-    getPausedTrackers: async () =>
+    getPausedTrackers: async (take: number) =>
       trackers
-        .filter((t) => live(t) && t.pausedReason)
+        .filter(
+          (t) =>
+            live(t) &&
+            t.pausedReason &&
+            +t.updatedAt <= Date.now() - 60 * 60 * 1000
+        )
+        .slice(0, take)
         .map((t) => ({ ...t })),
     pauseTracker: async (org: string, id: string, due: Date) => {
       const tracker = active(id);
       if (tracker?.organizationId === org && +tracker.nextRunAt === +due) {
-        tracker.pausedReason = 'credits';
+        Object.assign(tracker, {
+          pausedReason: 'credits',
+          updatedAt: new Date(),
+        });
       }
     },
     setTrackerPause: async (
@@ -238,7 +256,7 @@ const setup = ({ configured = true } = {}) => {
     ) => {
       const tracker = active(id);
       if (tracker?.organizationId === org && tracker.pausedReason) {
-        tracker.pausedReason = pausedReason;
+        Object.assign(tracker, { pausedReason, updatedAt: new Date() });
       }
     },
   };
@@ -259,7 +277,7 @@ const setup = ({ configured = true } = {}) => {
           .reduce((all, c) => all + c.credits, 0),
       chargeCredits: charge,
     } as any,
-    { enabled: () => true, hasActivePro: async () => true } as any,
+    { enabled: () => true, hasActivePro: plan } as any,
     { listRecommendedBrands: recommend } as any
   );
   const tracking = new SeoTrackerService(
@@ -325,6 +343,14 @@ const setup = ({ configured = true } = {}) => {
   };
   const runsOf = (tracker: any) =>
     checks.filter((c) => c.trackerId === tracker.id);
+  // every paused tracker was last looked at over an hour ago
+  const anHourLater = () => {
+    for (const tracker of trackers) {
+      tracker.updatedAt = dayjs(tracker.updatedAt)
+        .subtract(61, 'minute')
+        .toDate();
+    }
+  };
 
   return {
     service,
@@ -337,6 +363,8 @@ const setup = ({ configured = true } = {}) => {
     submit,
     charge,
     recommend,
+    plan,
+    anHourLater,
     checked,
     tracked,
     makeDue,
@@ -697,6 +725,7 @@ describe('SeoTrackerService', () => {
         runsOf,
         charge,
         view,
+        anHourLater,
       } = setup();
       const tracker = await tracked();
       // 3 left of 300, a run needs 4
@@ -718,6 +747,7 @@ describe('SeoTrackerService', () => {
       expect(console.error).not.toHaveBeenCalled();
 
       unspend();
+      anHourLater();
       await sweep();
 
       expect((await view()).pausedReason).toBeNull();
@@ -729,18 +759,126 @@ describe('SeoTrackerService', () => {
     });
 
     it('makes up none of the weeks a long pause went past', async () => {
-      const { tracked, sweep, makeDue, spend, unspend, runsOf } = setup();
+      const { tracked, sweep, makeDue, spend, unspend, runsOf, anHourLater } =
+        setup();
       const tracker = await tracked();
       spend(296);
       makeDue(tracker, 21);
       await sweep();
 
       unspend();
+      anHourLater();
       await sweep();
       await sweep();
       await sweep();
 
       expect(runsOf(tracker)).toHaveLength(2);
+    });
+
+    it.each([
+      ['is still short', async () => true],
+      [
+        'cannot be checked',
+        async (): Promise<boolean> => {
+          throw new Error('RevenueCat is down');
+        },
+      ],
+    ])(
+      'looks at a paused tracker that %s once an hour, not every cycle',
+      async (_, answer) => {
+        const { tracked, sweep, makeDue, spend, plan, anHourLater } = setup();
+        const tracker = await tracked();
+        spend(296);
+        makeDue(tracker);
+        await sweep();
+        plan.mockClear();
+        plan.mockImplementation(answer);
+
+        await sweep();
+        expect(plan).not.toHaveBeenCalled();
+        anHourLater();
+        await sweep();
+        await sweep();
+        await sweep();
+
+        expect(plan).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('takes on 40 due trackers a cycle, the rest the next', async () => {
+      const { tracked, sweep, makeDue, checks } = setup();
+      for (let n = 0; n < 41; n++) {
+        makeDue(await tracked({ org: `org-${n}` }));
+      }
+
+      await sweep();
+      expect(checks).toHaveLength(41 + 40);
+      await sweep();
+      expect(checks).toHaveLength(41 + 41);
+    });
+
+    // a model so slow that a customer's read would give up on the lookups
+    const slowModel = (
+      recommend: ReturnType<typeof setup>['recommend'],
+      during: () => Promise<unknown> = async () => {}
+    ) => {
+      let now = Date.now();
+      jest.spyOn(Date, 'now').mockImplementation(() => now);
+      recommend.mockImplementation(async () => {
+        now += 11 * 1000;
+        await during();
+        return ['Buffer'];
+      });
+    };
+    const FIVE = [1, 2, 3, 4, 5].map((n) => `Question ${n}?`);
+
+    it('looks up the brands of every answer of a weekly run, however long it takes', async () => {
+      const { tracked, sweep, makeDue, runsOf, recommend, answers, reply } =
+        setup();
+      const tracker = await tracked({ questions: FIVE });
+      reply(() => named('Acme beats Buffer.'));
+      makeDue(tracker);
+      await sweep();
+      slowModel(recommend);
+
+      await sweep();
+
+      const run = runsOf(tracker)[1];
+      expect(run.status).toBe('done');
+      expect(
+        answers.filter((a) => a.checkId === run.id).map((a) => a.others)
+      ).toEqual(Array(10).fill('["Buffer"]'));
+    });
+
+    it('lets no reader close a weekly run while its brands are looked up', async () => {
+      const {
+        tracked,
+        tracking,
+        sweep,
+        makeDue,
+        runsOf,
+        recommend,
+        service,
+        reply,
+      } = setup();
+      const tracker = await tracked();
+      reply(() => named('Acme beats Buffer.'));
+      makeDue(tracker);
+      await sweep();
+      const seen: string[] = [];
+      let now = Date.now();
+      jest.spyOn(Date, 'now').mockImplementation(() => now);
+      // 30 seconds into the sweep's round the customer opens the check
+      recommend.mockImplementationOnce(async () => {
+        now += 30 * 1000;
+        seen.push((await service.getCheck('org', runsOf(tracker)[1].id)).status);
+        return ['Buffer'];
+      });
+
+      await tracking.collectRuns();
+
+      expect(seen).toEqual(['running']);
+      expect(runsOf(tracker)[1].status).toBe('done');
     });
 
     it('does not run a stopped tracker, or one of a deleted workspace', async () => {

@@ -497,6 +497,11 @@ integration('SEO in PostgreSQL', () => {
     createdAt: new Date(Date.now() - minutes * 60 * 1000),
   });
   const longAgoDue = () => ({ nextRunAt: longAgo(1).createdAt });
+  const lookedAt = (id: string, minutesAgo: number) =>
+    db.seoTracker.update({
+      where: { id },
+      data: { updatedAt: longAgo(minutesAgo).createdAt },
+    });
   const spend = (org: string, amount: number) =>
     credits.chargeCredits(`spent-${org}`, org, 'seo_credits', amount);
   const balance = async (org: string) => (await service.credits(org)).left;
@@ -653,6 +658,7 @@ integration('SEO in PostgreSQL', () => {
     expect(await listed(repository.getPausedTrackers(1000))).toEqual([]);
     await repository.pauseTracker(org, due.id, due.due);
     expect(await listed(repository.getDueTrackers(1000))).toEqual([]);
+    await lookedAt(due.id, 61);
     expect(await listed(repository.getPausedTrackers(1000))).toEqual([due.id]);
     expect(
       (await repository.getRunningTrackerChecks(1000)).filter(
@@ -759,6 +765,23 @@ integration('SEO in PostgreSQL', () => {
       first,
       { checkId: run!.id, status: 'failed', score: null },
     ]);
+  });
+
+  it('lists a paused tracker an hour after it was last looked at', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const listed = async () =>
+      (await repository.getPausedTrackers(1000)).some((p) => p.id === due.id);
+
+    await repository.pauseTracker(org, due.id, due.due);
+    expect(await listed()).toBe(false);
+    await lookedAt(due.id, 59);
+    expect(await listed()).toBe(false);
+    await lookedAt(due.id, 61);
+    expect(await listed()).toBe(true);
+    // writing the same reason again is a look
+    await repository.setTrackerPause(org, due.id, 'credits');
+    expect(await listed()).toBe(false);
   });
 
   it('counts a workspace with a lookup as used', async () => {
