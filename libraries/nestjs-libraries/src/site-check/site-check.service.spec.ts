@@ -63,7 +63,7 @@ describe('site check', () => {
     expect(result.checks.reduce((sum, item) => sum + item.max, 0)).toBe(100);
     expect(result.checks.every((item) => !item.fix)).toBe(true);
     expect(result.prompt).toBeNull();
-    expect(result.verdict).toBe('AI can read acme.com.');
+    expect(result.verdict).toBe('AI can read this acme.com page.');
     expect(result.seen).toMatchObject({
       title: 'Acme & Co',
       description: 'Boots for hills.',
@@ -89,7 +89,7 @@ describe('site check', () => {
     expect(
       result.assistants.filter((a) => !a.allowed).map((a) => a.id)
     ).toEqual(['chatgpt']);
-    expect(result.verdict).toBe('acme.com keeps out ChatGPT.');
+    expect(result.verdict).toBe('acme.com asks ChatGPT to stay out.');
     expect(result.prompt).toContain('OAI-SearchBot');
     expect(result.prompt).not.toContain('Boots');
     expect(point(result, 'robots')).toMatchObject({ points: 24, max: 30 });
@@ -108,10 +108,21 @@ describe('site check', () => {
     );
     const result = await check('acme.com');
     const text = point(result, 'text');
-    expect(result.verdict).toContain('almost nothing to read');
+    expect(result.verdict).toBe(
+      'Most AI apps see no text on this acme.com page.'
+    );
 
     expect(text).toMatchObject({ status: 'fail', points: 0 });
     expect(text.fix).toContain('JavaScript');
+  });
+
+  it('says almost when a page has a few words', async () => {
+    site(({ pathname }) =>
+      pathname === '/' ? { body: '<p>Loading your boots</p>' } : undefined
+    );
+    expect((await check('acme.com')).verdict).toBe(
+      'Most AI apps see almost no text on this acme.com page.'
+    );
   });
 
   it('notices a server that turns AI crawlers away', async () => {
@@ -122,7 +133,9 @@ describe('site check', () => {
         ? { status: 403 }
         : { body: PAGE }
     );
-    expect(point(await check('acme.com'), 'server')).toMatchObject({
+    const result = await check('acme.com');
+    expect(result.verdict).toBe('acme.com may turn some AI apps away.');
+    expect(point(result, 'server')).toMatchObject({
       status: 'warn',
       found: expect.stringContaining('PerplexityBot'),
     });
@@ -139,6 +152,22 @@ describe('site check', () => {
         : undefined
     );
     expect(point(await check('acme.com'), 'noindex').status).toBe(status);
+  });
+
+  it.each([
+    ['', 'pass'],
+    ['<link rel="canonical" href="/">', 'pass'],
+    ['<link rel="canonical" href="https://www.acme.com/">', 'pass'],
+    ['<link rel="canonical" href="https://">', 'pass'],
+    ['<link rel="canonical" href="https://m.acme.com/">', 'pass'],
+    ['<link rel="canonical" href="about:blank">', 'pass'],
+    ['<link rel="canonical" href="https://notacme.com/">', 'fail'],
+    ['<link rel="canonical" href="https://staging.acme.dev/">', 'fail'],
+  ])('reads the official address %s', async (link, status) => {
+    site(({ pathname }) =>
+      pathname === '/' ? { body: `${link}${PAGE}` } : undefined
+    );
+    expect(point(await check('acme.com'), 'canonical').status).toBe(status);
   });
 
   it.each([

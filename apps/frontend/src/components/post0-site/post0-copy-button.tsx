@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 
 // A small "Copy" button for text a visitor has to paste somewhere else, such
 // as a URL or a command. Public pages have no toaster, so it says "Copied" on
@@ -8,10 +8,12 @@ import { useEffect, useRef, useState } from 'react';
 export const Post0CopyButton = ({
   text,
   label = 'Copy',
+  icon,
   className = '',
 }: {
   text: string;
   label?: string;
+  icon?: ReactNode;
   className?: string;
 }) => {
   const [copied, setCopied] = useState(false);
@@ -36,6 +38,7 @@ export const Post0CopyButton = ({
       onClick={copy}
       className={`inline-flex h-9 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${className}`}
     >
+      {icon}
       {copied ? 'Copied' : label}
       <span className="sr-only" aria-live="polite">
         {copied ? ' to clipboard' : ''}
