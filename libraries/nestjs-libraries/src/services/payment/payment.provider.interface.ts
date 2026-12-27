@@ -158,11 +158,13 @@ export abstract class PaymentProviderAbstract {
   // --- extra credits ------------------------------------------------------
 
   // One payment for a pack of extra credits, returns where to pay it. The buyer
-  // comes back to `returnPath` of our app
+  // comes back to `returnPath` of our app, and `email` is theirs, for a
+  // workspace the provider has no customer for
   async buyCredits(
     organizationId: string,
     pack: CreditPackSale,
-    returnPath: string
+    returnPath: string,
+    email: string
   ): Promise<{ url: string }> {
     return this.notSupported();
   }

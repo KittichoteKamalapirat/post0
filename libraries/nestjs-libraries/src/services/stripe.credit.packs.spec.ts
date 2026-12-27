@@ -30,6 +30,7 @@ jest.mock('@post0/helpers/utils/timer', () => ({
 }));
 
 const TYPE = 'seo_credits';
+const BUYER = 'buyer@example.test';
 const PACK = {
   type: TYPE,
   id: 'seo_small',
@@ -110,7 +111,9 @@ describe('buying a pack of credits', () => {
       url: 'https://pay.test/cs_1',
     });
 
-    await expect(stripe.buyCredits('org', PACK, '/seo')).resolves.toEqual({
+    await expect(
+      stripe.buyCredits('org', PACK, '/seo', BUYER)
+    ).resolves.toEqual({
       url: 'https://pay.test/cs_1',
     });
 
@@ -197,7 +200,7 @@ describe('buying a pack of credits', () => {
     // the checkout a buyer opened, as Stripe sends it once they paid
     const opened = async (stripe: StripeService, pack = PACK) => {
       api.checkout.sessions.create.mockResolvedValue({ url: 'https://pay' });
-      await stripe.buyCredits('org', pack, '/seo');
+      await stripe.buyCredits('org', pack, '/seo', BUYER);
       const [{ metadata, line_items }] =
         api.checkout.sessions.create.mock.calls.at(-1);
       const amount = line_items[0].price_data.unit_amount;
@@ -583,7 +586,7 @@ describe('buying a pack of credits', () => {
 
     it('is still credited, and a refund still finds the pack', async () => {
       const { stripe, extra } = granted();
-      await stripe.buyCredits('org', PACK, '/seo', 'buyer@example.test');
+      await stripe.buyCredits('org', PACK, '/seo', BUYER);
       const { metadata } = created();
 
       await stripe.processWebhook(
@@ -615,7 +618,7 @@ describe('buying a pack of credits', () => {
       });
       api.customers.create.mockResolvedValue({ id: 'cus_new' });
 
-      await stripe.buyCredits('org', PACK, '/seo', 'buyer@example.test');
+      await stripe.buyCredits('org', PACK, '/seo', BUYER);
 
       expect(created().customer).toBe('cus_new');
       expect(created()).not.toHaveProperty('customer_email');

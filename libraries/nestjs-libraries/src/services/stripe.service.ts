@@ -214,10 +214,19 @@ export class StripeService extends PaymentProviderAbstract {
   async buyCredits(
     organizationId: string,
     pack: CreditPackSale,
-    returnPath: string
+    returnPath: string,
+    email: string
   ) {
     const org = await this._organizationService.getOrgById(organizationId);
-    const customer = await this.createOrGetCustomer(org!);
+    // an admin-granted plan keeps a user id where the customer goes, which
+    // Stripe does not know. It stays there, and the buyer pays by email
+    const granted = org!.paymentId && !org!.paymentId.startsWith('cus_');
+    const payer = granted
+      ? {
+          customer_email:
+            email.indexOf('@') > -1 ? email : `${email}@post0.ai`,
+        }
+      : { customer: await this.createOrGetCustomer(org!) };
     const amount = Math.round(pack.price * 100);
     const metadata = {
       service: 'post0',
@@ -231,7 +240,7 @@ export class StripeService extends PaymentProviderAbstract {
     const back = process.env['FRONTEND_URL'] + returnPath;
 
     const { url } = await stripe.checkout.sessions.create({
-      customer,
+      ...payer,
       mode: 'payment',
       success_url: `${back}?pack=success&session={CHECKOUT_SESSION_ID}`,
       cancel_url: back,

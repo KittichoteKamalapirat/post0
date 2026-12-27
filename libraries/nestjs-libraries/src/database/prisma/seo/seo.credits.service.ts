@@ -68,7 +68,8 @@ export class SeoCreditsService {
         type: SEO_CREDITS_TYPE,
         name: `${pack.credits.toLocaleString('en-US')} SEO credits`,
       },
-      '/seo'
+      '/seo',
+      user.email
     );
   }
 
