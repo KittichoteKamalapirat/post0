@@ -10,9 +10,6 @@ import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Button } from '@post0/react/form/button';
 import { Input } from '@post0/react/form/input';
 import {
-  CloseGlyph,
-  RoundButton,
-  RowButton,
   SettingsCard,
   SettingsEmpty,
   SettingsHeader,
@@ -22,11 +19,14 @@ import {
 import { webUrl } from '@post0/frontend/components/inspiration/inspiration.types';
 import {
   CheckSeoRanksDto,
-  SEO_MAX_RANK_KEYWORDS,
   SeoRank,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { useSeoLookups } from '@post0/frontend/components/seo/use.seo';
-import { Problem } from '@post0/frontend/components/seo/seo.form';
+import { KeywordFields, Problem } from '@post0/frontend/components/seo/seo.form';
+import {
+  RankTracking,
+  TrackStart,
+} from '@post0/frontend/components/seo/seo.rank.tracking';
 import {
   CreditsLeft,
   LoadFailed,
@@ -173,7 +173,10 @@ const Ranked: FC<{ rank: SeoRank }> = ({ rank }) => {
   );
 };
 
-const Result: FC<{ lookup: SeoRankLookup }> = ({ lookup }) => {
+const Result: FC<{ lookup: SeoRankLookup; data?: SeoLookups }> = ({
+  lookup,
+  data,
+}) => {
   const t = useT();
   const { domain, market, keywords } = lookup.input;
 
@@ -209,6 +212,13 @@ const Result: FC<{ lookup: SeoRankLookup }> = ({ lookup }) => {
               'We search Google as a desktop visitor in that country. Positions count ordinary results, not ads or other boxes, so your own screen may differ a little.'
             )}
           </p>
+          {!!data && (
+            <TrackStart
+              lookup={lookup}
+              credits={data.credits}
+              price={data.prices.ranks}
+            />
+          )}
         </>
       )}
     </>
@@ -294,85 +304,11 @@ const NewCheck: FC<{
 
       <SettingsSection title={t('seo_rank_keywords', 'Keywords')}>
         <div className="flex flex-col gap-[10px] px-[18px] py-[14px]">
-          <p className="text-[13px] text-post0-muted">
-            {t(
-              'seo_rank_keywords_hint',
-              'Add up to 10 searches you want to be found for.'
-            )}
-          </p>
-          {draft.keywords.map((keyword, index) => (
-            <div key={index} className="flex items-center gap-[8px]">
-              <div className="flex-1 min-w-0">
-                <Input
-                  disableForm
-                  removeError
-                  name={`keyword-${index}`}
-                  label=""
-                  aria-label={t(
-                    'seo_rank_keyword_number',
-                    'Keyword {{number}}',
-                    { number: index + 1 }
-                  )}
-                  placeholder={t(
-                    'seo_rank_keyword_placeholder',
-                    'best meal planner app'
-                  )}
-                  maxLength={80}
-                  value={keyword}
-                  onChange={(e) =>
-                    setDraft((d) => ({
-                      ...d,
-                      keywords: d.keywords.map((p, i) =>
-                        i === index ? e.target.value : p
-                      ),
-                    }))
-                  }
-                />
-              </div>
-              {draft.keywords.length > 1 && (
-                <RoundButton
-                  label={t('seo_remove_keyword', 'Remove keyword {{number}}', {
-                    number: index + 1,
-                  })}
-                  onClick={() =>
-                    setDraft((d) => ({
-                      ...d,
-                      keywords: d.keywords.filter((_, i) => i !== index),
-                    }))
-                  }
-                >
-                  <CloseGlyph />
-                </RoundButton>
-              )}
-            </div>
-          ))}
-          <Problem
-            text={
-              !!wrongKeywords &&
-              (!request.keywords.length
-                ? t('seo_rank_empty', 'Write at least one keyword.')
-                : wrongKeywords.constraints?.matches
-                ? t(
-                    'seo_rank_operator',
-                    'Leave out search operators such as site: or intitle:.'
-                  )
-                : t(
-                    'seo_rank_problem',
-                    'Each keyword needs 2 to 80 characters, and no two can be the same.'
-                  ))
-            }
+          <KeywordFields
+            keywords={draft.keywords}
+            onChange={(keywords) => setDraft((d) => ({ ...d, keywords }))}
+            wrong={wrongKeywords}
           />
-          {draft.keywords.length < SEO_MAX_RANK_KEYWORDS && (
-            <div>
-              <RowButton
-                onClick={() =>
-                  setDraft((d) => ({ ...d, keywords: [...d.keywords, ''] }))
-                }
-              >
-                {t('seo_add_keyword', 'Add a keyword')}
-              </RowButton>
-            </div>
-          )}
         </div>
       </SettingsSection>
 
@@ -434,7 +370,7 @@ export const SeoRanks: FC<{
         onBack={onBack}
         onFinished={() => mutate()}
       >
-        {(lookup) => <Result lookup={lookup as SeoRankLookup} />}
+        {(lookup) => <Result lookup={lookup as SeoRankLookup} data={data} />}
       </LookupView>
     );
   }
@@ -461,6 +397,11 @@ export const SeoRanks: FC<{
           'See where your website shows on Google for the searches you care about.'
         )}
         action={<CreditsLeft credits={data.credits} />}
+      />
+      <RankTracking
+        lookups={data.lookups}
+        credits={data.credits}
+        price={data.prices.ranks}
       />
       <NewCheck
         data={data}

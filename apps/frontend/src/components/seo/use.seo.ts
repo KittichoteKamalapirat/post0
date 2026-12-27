@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import type {
   SeoLookupKind,
+  SeoRankTracking,
   SeoTodos,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
@@ -61,6 +62,15 @@ export const useSeoLookups = (kind: SeoLookupKind) => {
     refreshInterval: (data) =>
       data?.lookups.some((p) => p.status === 'running') ? 5000 : 0,
   });
+};
+
+// the keywords checked on Google every week, null when none are
+export const useSeoRankTracker = () => {
+  const load = useLoad();
+  return useSWR<{ tracker: SeoRankTracking | null }>(
+    '/seo/rank-trackers',
+    load
+  );
 };
 
 export const useSeoLookup = (id: string) => {

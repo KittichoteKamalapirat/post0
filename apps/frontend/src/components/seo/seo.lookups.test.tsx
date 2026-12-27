@@ -759,7 +759,7 @@ const point = (day: string, position: number | null) => ({
   date: `2026-12-${day}T09:00:00.000Z`,
   status: position ? ('ranked' as const) : ('not_ranked' as const),
   position,
-  url: null,
+  url: null as string | null,
 });
 const row = (
   keyword: string,

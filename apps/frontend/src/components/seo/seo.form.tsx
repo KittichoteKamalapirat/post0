@@ -3,7 +3,7 @@
 import 'reflect-metadata';
 import { Dispatch, FC, SetStateAction, useState } from 'react';
 import { plainToInstance } from 'class-transformer';
-import { validateSync } from 'class-validator';
+import { validateSync, ValidationError } from 'class-validator';
 import { Sparkles } from 'lucide-react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -28,6 +28,7 @@ import { Working } from '@post0/frontend/components/design/working';
 import { CreditsLeft } from '@post0/frontend/components/seo/seo.lookups';
 import {
   SEO_ENGINES,
+  SEO_MAX_RANK_KEYWORDS,
   SeoEngine,
   SeoSetup,
   SeoWebsiteDto,
@@ -196,6 +197,86 @@ export const Problem: FC<{ text?: string | false | null }> = ({ text }) =>
       {text}
     </p>
   ) : null;
+
+// the keywords of a rank check, and of weekly rank tracking
+export const KeywordFields: FC<{
+  keywords: string[];
+  onChange: (keywords: string[]) => void;
+  // what the server's rules say is wrong with them, once a send was tried
+  wrong?: ValidationError;
+}> = ({ keywords, onChange, wrong }) => {
+  const t = useT();
+
+  return (
+    <>
+      <p className="text-[13px] text-post0-muted">
+        {t(
+          'seo_rank_keywords_hint',
+          'Add up to 10 searches you want to be found for.'
+        )}
+      </p>
+      {keywords.map((keyword, index) => (
+        <div key={index} className="flex items-center gap-[8px]">
+          <div className="flex-1 min-w-0">
+            <Input
+              disableForm
+              removeError
+              name={`keyword-${index}`}
+              label=""
+              aria-label={t('seo_rank_keyword_number', 'Keyword {{number}}', {
+                number: index + 1,
+              })}
+              placeholder={t(
+                'seo_rank_keyword_placeholder',
+                'best meal planner app'
+              )}
+              maxLength={80}
+              value={keyword}
+              onChange={(e) =>
+                onChange(
+                  keywords.map((p, i) => (i === index ? e.target.value : p))
+                )
+              }
+            />
+          </div>
+          {keywords.length > 1 && (
+            <RoundButton
+              label={t('seo_remove_keyword', 'Remove keyword {{number}}', {
+                number: index + 1,
+              })}
+              onClick={() => onChange(keywords.filter((_, i) => i !== index))}
+            >
+              <CloseGlyph />
+            </RoundButton>
+          )}
+        </div>
+      ))}
+      <Problem
+        text={
+          !!wrong &&
+          (!keywords.some((p) => p.trim())
+            ? t('seo_rank_empty', 'Write at least one keyword.')
+            : wrong.constraints?.matches
+            ? t(
+                'seo_rank_operator',
+                'Leave out search operators such as site: or intitle:.'
+              )
+            : t(
+                'seo_rank_problem',
+                'Each keyword needs 2 to 80 characters, and no two can be the same.'
+              ))
+        }
+      />
+      {keywords.length < SEO_MAX_RANK_KEYWORDS && (
+        <div>
+          <RowButton onClick={() => onChange([...keywords, ''])}>
+            {t('seo_add_keyword', 'Add a keyword')}
+          </RowButton>
+        </div>
+      )}
+    </>
+  );
+};
 
 export const SeoForm: FC<{
   overview: SeoOverview;
