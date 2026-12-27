@@ -2037,9 +2037,10 @@ const TODOS: SeoTodo[] = [
   },
   {
     id: '4',
-    kind: 'listing',
-    title: 'Ask to be added to reddit.com',
+    kind: 'community',
+    title: 'Answer this question on reddit.com',
     why: 'An answer used reddit.com and named Buffer.',
+    question: CHEAP,
     domain: 'reddit.com',
   },
   {
@@ -2047,6 +2048,13 @@ const TODOS: SeoTodo[] = [
     kind: 'site',
     title: 'Check that AI can read your website',
     why: 'One answer used no page of yours.',
+  },
+  {
+    id: '6',
+    kind: 'listing',
+    title: 'Ask to be added to tomandjerry.com',
+    why: 'Answers used tomandjerry.com.',
+    domain: 'tomandjerry.com',
   },
 ];
 
@@ -2070,7 +2078,7 @@ it('puts what to do next above the score, each with why', async () => {
       .compareDocumentPosition(screen.getByRole('heading', { name: SCORE })) &
       Node.DOCUMENT_POSITION_FOLLOWING
   ).toBeTruthy();
-  expect(list.getAllByRole('listitem')).toHaveLength(5);
+  expect(list.getAllByRole('listitem')).toHaveLength(6);
   for (const todo of TODOS) {
     expect(list.getByText(todo.title)).toBeTruthy();
     expect(list.getByText(todo.why)).toBeTruthy();
@@ -2099,12 +2107,41 @@ it('starts each action from the question or site it is about', async () => {
   });
   expect(writeText).toHaveBeenCalledWith(CHEAP);
 
-  const site = list.getByRole('link', { name: 'Open reddit.com' });
-  expect(site.getAttribute('href')).toBe('https://reddit.com/r/scheduling');
-  expect(site.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+  for (const [name, url] of [
+    [`Open reddit.com: ${CHEAP}`, 'https://reddit.com/r/scheduling'],
+    ['Open tomandjerry.com', 'https://tomandjerry.com/guide'],
+  ]) {
+    const site = list.getByRole('link', { name });
+    expect(site.getAttribute('href')).toBe(url);
+    expect(site.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+  }
 
   fireEvent.click(list.getByRole('button', { name: 'Check my site' }));
   expect(nav.last()).toBe('/seo?tab=site');
+});
+
+it.each([
+  ['the page cited for it', 'https://reddit.com/r/cheap', 'https://reddit.com/r/cheap'],
+  ['no address that is not a web one', 'javascript:alert(1)', 'https://reddit.com'],
+])('opens, for a question to answer on a site, %s', async (_, url, href) => {
+  state.checks.c1 = checked([
+    answer('a1', BEST, 'chatgpt', 'answered', {
+      answer: 'Buffer.',
+      citations: [cited('javascript:void(0)', null, 'reddit.com')],
+    }),
+    answer('a2', CHEAP, 'chatgpt', 'answered', {
+      answer: 'Buffer.',
+      citations: [cited(url, null, 'reddit.com')],
+    }),
+  ]);
+  state.todos = () => reply({ todos: [TODOS[3]], making: false });
+  nav.push('/seo?result=c1');
+  show();
+
+  const link = await screen.findByRole('link', {
+    name: `Open reddit.com: ${CHEAP}`,
+  });
+  expect(link.getAttribute('href')).toBe(href);
 });
 
 it('offers a post instead of a video where Create is switched off', async () => {

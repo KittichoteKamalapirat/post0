@@ -73,6 +73,7 @@ describe('what the model is told', () => {
           answers: 2,
           title: 'Page on reddit.com',
           rivals_named: ['Hootsuite'],
+          questions: [BEST, CHEAP],
         },
         {
           domain: 'quiet.example',
@@ -80,6 +81,7 @@ describe('what the model is told', () => {
           answers: 2,
           title: 'Page on quiet.example',
           rivals_named: [],
+          questions: [BEST, CHEAP],
         },
       ]),
       gaps: [{ question: CHEAP, answers: 2, named_instead: ['Hootsuite'] }],
@@ -197,10 +199,10 @@ describe('what a to-do list may say', () => {
         [
           draft({
             kind: 'listing',
-            title: 'Take over Reddit',
-            why: 'Answers used reddit.com and named Hootsuite.',
+            title: 'Take over that blog',
+            why: 'Answers used blog.example and named Hootsuite.',
             question: null,
-            domain: 'www.Reddit.com',
+            domain: 'www.Blog.example',
           }),
         ],
         input
@@ -209,9 +211,9 @@ describe('what a to-do list may say', () => {
       {
         id: '1',
         kind: 'listing',
-        title: 'Ask to be added to reddit.com',
-        why: 'Answers used reddit.com and named Hootsuite.',
-        domain: 'reddit.com',
+        title: 'Ask to be added to blog.example',
+        why: 'Answers used blog.example and named Hootsuite.',
+        domain: 'blog.example',
       },
     ]);
   });
@@ -220,10 +222,64 @@ describe('what a to-do list may say', () => {
     ["the customer's own site", 'acme.com'],
     ["a rival's site", 'buffer.com'],
     ['a site that named no rival', 'quiet.example'],
+    ['a community site, which takes no such request', 'reddit.com'],
   ])('lists nobody on %s', (_, domain) => {
     expect(
       keepTodos([draft({ kind: 'listing', question: null, domain })], input)
     ).toEqual([]);
+  });
+
+  // reddit.com and quora.com came up for one question each and both for CHEAP
+  const forums = todoInput(CHECK, [], [
+    answer(BEST, false, ['Hootsuite'], 'youtube.com', 'blog.example'),
+    answer(CHEAP, false, ['Hootsuite'], 'reddit.com', 'quora.com'),
+    answer(CHEAP, false, [], 'tiktok.com'),
+  ]);
+  const there = (patch: Partial<SeoTodoDraft> = {}) =>
+    draft({
+      kind: 'community',
+      title: 'Ask to be added to Reddit',
+      why: 'Answers used this site and named Hootsuite.',
+      domain: 'www.Reddit.com',
+      ...patch,
+    });
+
+  it('tells which questions a source came up for', () => {
+    expect(
+      forums.sources.map((p) => [p.domain, p.questions])
+    ).toContainEqual(['youtube.com', [BEST]]);
+  });
+
+  it('says answer the question there on a community site', () => {
+    expect(keepTodos([there()], forums)).toEqual([
+      {
+        id: '1',
+        kind: 'community',
+        title: 'Answer this question on reddit.com',
+        why: 'Answers used this site and named Hootsuite.',
+        question: CHEAP,
+        domain: 'reddit.com',
+      },
+    ]);
+  });
+
+  it('keeps the same question once for each site', () => {
+    expect(
+      keepTodos(
+        [there(), there({ domain: 'quora.com' }), there()],
+        forums
+      ).map((p) => p.domain)
+    ).toEqual(['reddit.com', 'quora.com']);
+  });
+
+  it.each([
+    ['no question', { question: null }],
+    ['no site', { domain: null }],
+    ['a site that is no community', { question: BEST, domain: 'blog.example' }],
+    ['a site that did not come up for it', { question: BEST }],
+    ['a site that named no rival', { domain: 'tiktok.com' }],
+  ])('has nothing to answer with %s', (_, patch) => {
+    expect(keepTodos([there(patch)], forums)).toEqual([]);
   });
 
   it.each([
