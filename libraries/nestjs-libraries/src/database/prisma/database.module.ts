@@ -74,6 +74,7 @@ import { SharedDraftRepository } from './post0/shared-draft.repository';
 import { Post0BatchService } from '@post0/nestjs-libraries/database/prisma/post0/post0-batch.service';
 import { AdminStatsRepository } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
 import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
+import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
@@ -165,6 +166,7 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     AdminStatsRepository,
     AdminStatsService,
     DataforseoService,
+    SiteCheckService,
     SeoRepository,
     SeoService,
     SeoLookupService,

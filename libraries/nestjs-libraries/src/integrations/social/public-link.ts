@@ -1,4 +1,5 @@
 import { parse } from 'parse5';
+import type { Agent } from 'undici';
 import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 
 // Reading what a platform shows publicly about a link, without a login. The
@@ -99,17 +100,23 @@ const readCapped = async (response: Response, maxBytes: number) => {
 // of the body. Undefined when the request fails or runs out of time.
 export async function readPublicUrl(
   url: string | URL,
-  options: { signal: AbortSignal; maxBytes: number; accept?: string }
+  options: {
+    signal: AbortSignal;
+    maxBytes: number;
+    accept?: string;
+    userAgent?: string;
+    dispatcher?: Agent;
+  }
 ): Promise<PublicResponse | undefined> {
   try {
     const response = await fetch(url, {
       redirect: 'manual',
       signal: options.signal,
       headers: {
-        'user-agent': LINK_LOOKUP_USER_AGENT,
+        'user-agent': options.userAgent ?? LINK_LOOKUP_USER_AGENT,
         accept: options.accept ?? '*/*',
       },
-      dispatcher: getSsrfSafeDispatcher(),
+      dispatcher: options.dispatcher ?? getSsrfSafeDispatcher(),
     } as RequestInit);
 
     return {
