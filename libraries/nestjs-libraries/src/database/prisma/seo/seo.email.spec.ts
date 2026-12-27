@@ -90,16 +90,19 @@ describe('the weekly email', () => {
     process.env.FRONTEND_URL = site;
   });
 
-  it('says it is the first week, with nothing to compare', () => {
+  it('says there is no earlier score, with nothing to compare', () => {
     const { subject, html, text } = weeklyEmail(
       thisWeek(QUARTER),
       null,
       tracker
     );
 
-    expect(subject).toBe('Your AI score this week: 25% (first week)');
+    expect(subject).toBe('Your AI score this week: 25%');
     expect(words(html)).toContain('AI named Acme in 1 of 4 answers.');
-    expect(words(html)).toContain('This is your first week');
+    // the weeks before may have had no answers, so not "your first week"
+    expect(words(html)).toContain(
+      'There is no earlier score to compare with yet.'
+    );
     expect(words(html)).not.toMatch(/you gained|you lost|New this week/);
     expect(html).toContain('href="https://post0.test/seo?result=c2"');
     expect(html).toContain('href="https://post0.test/seo"');
@@ -108,7 +111,7 @@ describe('the weekly email', () => {
       'Stop getting it yourself , or turn it off for everyone'
     );
     expect(text).toBe(
-      'Your AI score this week: 25% (first week) https://post0.test/seo?result=c2'
+      'Your AI score this week: 25% https://post0.test/seo?result=c2'
     );
   });
 
@@ -156,7 +159,7 @@ describe('the weekly email', () => {
     );
 
     expect(subject).toBe('Your AI score this week: 50% (no change)');
-    expect(words(html)).toContain('On 3 Dec: 50%.');
+    expect(words(html)).toContain('On 3 December: 50%.');
     expect(words(html)).not.toContain('Last week');
   });
 
@@ -285,7 +288,7 @@ describe('the weekly email', () => {
     expect(words(html)).toContain(
       'No assistant could answer about Acme this week, and you were not charged.'
     );
-    expect(words(html)).toContain('The next check is on 3 Jan.');
+    expect(words(html)).toContain('The next check is on 3 January.');
     expect(words(html)).not.toMatch(/%|you lost/);
     expect(text).toContain(subject);
   });
