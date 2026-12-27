@@ -478,6 +478,26 @@ describe('the weekly Google rank email', () => {
     );
   });
 
+  it('claims no move since a check from over two weeks before', () => {
+    const on = (date: string, position: number) => ({
+      ...spot(position),
+      date,
+    });
+    const { subject, html } = rankEmail(
+      rankWeek([
+        row('post scheduler', 'up', spot(3), on('2026-10-01T12:00:00Z', 8)),
+        row('social calendar', 'same', spot(4), on('2026-12-12T12:00:00Z', 4)),
+        row('auto poster', 'down', spot(9), on('2026-12-13T12:00:00Z', 7)),
+      ])
+    );
+
+    expect(subject).toBe('Your Google rank this week: 1 down');
+    expect(words(html)).toContain('post scheduler: at 3');
+    expect(words(html)).toContain('social calendar: at 4');
+    expect(words(html)).toContain('auto poster: down from 7 to 9');
+    expect(words(html)).not.toContain('No change');
+  });
+
   it('says plainly that a week failed', () => {
     const { subject, html } = rankEmail(rankWeek([MOVES[8]], 'failed'));
 
