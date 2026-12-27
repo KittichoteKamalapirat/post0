@@ -10,7 +10,10 @@ import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Button } from '@post0/react/form/button';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
-import { RowButton } from '@post0/frontend/components/design/primitives';
+import {
+  RowButton,
+  Switch,
+} from '@post0/frontend/components/design/primitives';
 import { useDecisionModal } from '@post0/frontend/components/layout/new-modal';
 import { usePost0Paywall } from '@post0/frontend/components/billing/post0.paywall';
 import { SEO_TRACKED_QUESTIONS } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
@@ -119,12 +122,13 @@ export const WeeklyScore: FC<{
   tracker: SeoTracker;
   credits: SeoCredits;
   onOpen: (id: string) => void;
-  onStopped: () => unknown;
-}> = ({ tracker, credits, onOpen, onStopped }) => {
+  onChanged: () => unknown;
+}> = ({ tracker, credits, onOpen, onChanged }) => {
   const t = useT();
   const fetch = useFetch();
   const change = useChange();
   const [stopping, setStopping] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { history } = tracker;
   const latest = history[history.length - 1];
@@ -136,6 +140,31 @@ export const WeeklyScore: FC<{
   // free credits are given once, so short of a week there is no next check
   const outOfFree = !credits.monthly && credits.left < tracker.weeklyCredits;
   const title = t('seo_weekly_title', 'Your weekly AI score');
+  const emailLabel = t('seo_weekly_email', 'Email me the weekly result');
+
+  const toggleEmail = async () => {
+    const failed = t(
+      'seo_weekly_email_failed',
+      'We could not save that. Try again.'
+    );
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch(`/seo/trackers/${tracker.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ emailEnabled: !tracker.emailEnabled }),
+      });
+      if (!response.ok) {
+        setError(failed);
+        return;
+      }
+      await onChanged();
+    } catch {
+      setError(failed);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const stop = async () => {
     const sure = await deleteDialog(
@@ -166,7 +195,7 @@ export const WeeklyScore: FC<{
         setError(failed);
         return;
       }
-      await onStopped();
+      await onChanged();
     } catch {
       setError(failed);
     } finally {
@@ -278,6 +307,20 @@ export const WeeklyScore: FC<{
           </div>
         </div>
       )}
+      <div className="flex items-center gap-[16px] border-t border-post0-hair pt-[14px]">
+        <div className="flex-1 min-w-0 flex flex-col gap-[2px] text-[13px]">
+          <p className="font-[600]">{emailLabel}</p>
+          <p className="text-post0-muted">
+            {t('seo_weekly_email_who', 'Everyone in this workspace gets it.')}
+          </p>
+        </div>
+        <Switch
+          on={tracker.emailEnabled}
+          label={emailLabel}
+          disabled={saving}
+          onChange={toggleEmail}
+        />
+      </div>
       <div className="flex items-center gap-[16px] border-t border-post0-hair pt-[14px] mobile:flex-col mobile:items-stretch mobile:gap-[10px]">
         <div className="flex-1 min-w-0 flex flex-col gap-[2px] text-[13px] text-post0-muted">
           {outOfFree ? (

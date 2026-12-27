@@ -124,7 +124,7 @@ const AiSearch: FC<{
           tracker={data.tracker}
           credits={data.credits}
           onOpen={onOpen}
-          onStopped={() => mutate()}
+          onChanged={() => mutate()}
         />
       )}
       <SeoForm

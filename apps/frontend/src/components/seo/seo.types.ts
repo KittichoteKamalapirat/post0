@@ -35,6 +35,8 @@ export type SeoTracker = {
   nextRunAt: string;
   pausedReason: string | null;
   weeklyCredits: number;
+  // the weekly result by email, to everyone in the workspace
+  emailEnabled: boolean;
   history: {
     checkId: string;
     // failed: nothing could be asked that week, and nothing was charged
