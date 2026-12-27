@@ -469,6 +469,35 @@ describe('does ChatGPT recommend you', () => {
     expect(spent()).toBe(1);
   });
 
+  it('reads a host with its ending dot as the same site', async () => {
+    provider.mockImplementation(async () =>
+      dataforseo({
+        result: [
+          {
+            markdown: ANSWER,
+            sources: [{ url: 'https://acme.com./pricing' }],
+          },
+        ],
+      })
+    );
+    const first = await run();
+
+    const again = await service().start(body({ site: 'www.acme.com.' }));
+
+    expect(again).toEqual(first);
+    expect(first.site).toBe('acme.com');
+    expect(first.cited).toBe(true);
+    expect(first.sources).toEqual([{ domain: 'acme.com', kind: 'own' }]);
+  });
+
+  it('does not take every .com for the site of www.com', async () => {
+    const result = await run({ site: 'www.com' });
+
+    expect(result.site).toBe('www.com');
+    expect(result.cited).toBe(false);
+    expect(result.sources.map((source) => source.kind)).not.toContain('own');
+  });
+
   it('asks once for a double press', async () => {
     let release = () => {};
     provider.mockImplementation(
