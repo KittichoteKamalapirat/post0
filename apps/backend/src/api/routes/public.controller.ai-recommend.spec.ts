@@ -80,6 +80,42 @@ describe('POST /public/ai-recommend', () => {
     expect((await post('3.3.3.3', body)).status).toBe(503);
   });
 
+  const statuses = async (addresses: string[]) => {
+    const found = [];
+    for (const address of addresses) {
+      found.push((await post(address, body)).status);
+    }
+    return found;
+  };
+
+  it('counts a whole IPv6 network as one visitor', async () => {
+    process.env.POST0_AI_RECOMMEND_ENABLED = 'true';
+
+    expect(
+      await statuses([
+        '2001:db8:1:2::1',
+        '2001:db8:1:2:aaaa::2',
+        '2001:0db8:0001:0002:0000:0000:0000:0003',
+        '2001:DB8:1:2:ffff:ffff:ffff:ffff',
+      ])
+    ).toEqual([503, 503, 503, 429]);
+    expect(await statuses(['2001:db8:1:3::1'])).toEqual([503]);
+  });
+
+  it('keeps IPv4 addresses apart, however they are written', async () => {
+    process.env.POST0_AI_RECOMMEND_ENABLED = 'true';
+
+    expect(
+      await statuses([
+        '::ffff:5.5.5.1',
+        '::ffff:5.5.5.1',
+        '5.5.5.1',
+        '5.5.5.1',
+      ])
+    ).toEqual([503, 503, 503, 429]);
+    expect(await statuses(['::ffff:5.5.5.2', '5.5.5.3'])).toEqual([503, 503]);
+  });
+
   it('refuses fields that are too long', async () => {
     process.env.POST0_AI_RECOMMEND_ENABLED = 'true';
 
