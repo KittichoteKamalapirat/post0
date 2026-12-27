@@ -28,7 +28,6 @@ import {
   TrackStart,
 } from '@post0/frontend/components/seo/seo.rank.tracking';
 import {
-  CreditsLeft,
   LoadFailed,
   LookupView,
   marketLabel,
@@ -37,6 +36,7 @@ import {
   seoDate,
   useStartLookup,
 } from '@post0/frontend/components/seo/seo.lookups';
+import { CreditsLeft } from '@post0/frontend/components/seo/seo.credits';
 import {
   SeoLookups,
   SeoRankInput,

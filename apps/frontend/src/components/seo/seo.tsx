@@ -30,6 +30,7 @@ import {
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
 import { WeeklyScore } from '@post0/frontend/components/seo/seo.weekly';
+import { PackReturn } from '@post0/frontend/components/seo/seo.credits';
 import {
   emptyKeywordDraft,
   SeoKeywords,
@@ -177,6 +178,8 @@ export const Seo: FC = () => {
   const router = useRouter();
   const params = useSearchParams();
   const tab: Tab = TABS.find((p) => p === params.get('tab')) || 'ai';
+  // the payment page sends a buyer back here with the checkout they paid
+  const bought = params.get('pack') === 'success' && params.get('session');
   // kept here so the forms are still filled in after looking at a result or
   // another tab
   const [draft, setDraft] = useState<SeoDraft>(emptyDraft);
@@ -221,6 +224,7 @@ export const Seo: FC = () => {
             </button>
           ))}
         </div>
+        {!!bought && <PackReturn session={bought} />}
         {tab === 'ai' && (
           <AiSearch
             opened={params.get('result')}

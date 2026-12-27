@@ -21,7 +21,6 @@ import {
   Problem,
 } from '@post0/frontend/components/seo/seo.form';
 import {
-  CreditsLeft,
   LoadFailed,
   LookupView,
   marketLabel,
@@ -30,6 +29,7 @@ import {
   seoDate,
   useStartLookup,
 } from '@post0/frontend/components/seo/seo.lookups';
+import { CreditsLeft } from '@post0/frontend/components/seo/seo.credits';
 import {
   SeoKeywordInput,
   SeoKeywordLookup,

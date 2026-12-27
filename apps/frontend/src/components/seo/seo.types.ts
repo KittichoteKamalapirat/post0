@@ -10,7 +10,14 @@ import type {
 export type SeoCheckStatus = 'running' | 'done' | 'failed';
 
 export type SeoOverview = {
-  credits: { left: number; limit: number; monthly: boolean };
+  // left holds the extra credits bought; canBuy is set while packs are sold
+  credits: {
+    left: number;
+    limit: number;
+    monthly: boolean;
+    extra?: number;
+    canBuy?: boolean;
+  };
   cost: { answer: number };
   engines: { id: SeoEngine; label: string }[];
   checks: {
