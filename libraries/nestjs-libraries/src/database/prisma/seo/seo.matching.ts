@@ -16,7 +16,10 @@ const MAX_OTHER_NAME = 80;
 
 // A link whose label is a number or its own host is a source marker, not text
 const isSourceMarker = (label: string, url: string) => {
-  const text = label.replace(/^\[|\]$/g, '').trim().toLowerCase();
+  const text = label
+    .replace(/^\[|\]$/g, '')
+    .trim()
+    .toLowerCase();
   if (/^\d+$/.test(text)) {
     return true;
   }
@@ -37,13 +40,15 @@ export const markdownToText = (markdown: string) =>
       /\[((?:[^[\]]|\[[^\]]{0,100}\]){0,500})\]\((https?:\/\/[^)\s]{1,2000})\)/g,
       // Google writes a name and links it again: "Acme[Acme](url)"
       (_, label: string, url: string, offset: number, whole: string) =>
-        isSourceMarker(label, url) || whole.endsWith(label, offset)
-          ? ''
-          : label
+        isSourceMarker(label, url) || whole.endsWith(label, offset) ? '' : label
     )
     .replace(/\*\*|__|`/g, '')
     .replace(/^#{1,6}[ \t]+/gm, '')
-    .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1');
+    // a rule between sections, with the blank line after it
+    .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\n+/gm, '')
+    .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1')
+    // "1\." and "Acme\." are how Markdown writes a plain dot
+    .replace(/\\([.\-*_#()[\]!+>~`|])/g, '$1');
 
 // "acme.com" is written "Acme". Only a registrable domain has such a name,
 // "shop.acme.com" would give "shop"
