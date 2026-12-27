@@ -15,9 +15,9 @@ jest.mock('stripe', () => {
   };
   return {
     __esModule: true,
-    default: function () {
+    default: jest.fn(function () {
       return api;
-    },
+    }),
     api,
   };
 });
@@ -920,4 +920,24 @@ describe('what reads the customer’s payments', () => {
       });
     });
   });
+});
+
+describe('the Stripe client', () => {
+  const was = process.env.STRIPE_API_URL;
+  afterEach(() => {
+    process.env.STRIPE_API_URL = was;
+  });
+
+  it.each(['nonsense', 'http://127.0.0.1:12111'])(
+    'takes no address from the environment (STRIPE_API_URL=%s)',
+    (url) => {
+      process.env.STRIPE_API_URL = url;
+
+      jest.isolateModules(() => {
+        require('./stripe.service');
+        const { default: Client } = require('stripe');
+        expect(Client.mock.calls).toEqual([[expect.any(String)]]);
+      });
+    }
+  );
 });
