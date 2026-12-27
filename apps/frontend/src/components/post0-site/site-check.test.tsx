@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -96,6 +97,12 @@ it('shows a visitor the score, the checks and a link to the result', async () =>
   expect(
     await screen.findByRole('heading', { name: RESULT.verdict })
   ).toBeTruthy();
+  // the name of the site has the color of its score
+  expect(
+    within(screen.getByRole('heading', { name: RESULT.verdict })).getByText(
+      'acme.com'
+    ).className
+  ).toBe('text-post0-score-weak');
   expect(request).toHaveBeenCalledWith('/public/site-check?url=acme.com');
   expect(screen.getByText('59')).toBeTruthy();
   expect(screen.getByText('100')).toBeTruthy();
