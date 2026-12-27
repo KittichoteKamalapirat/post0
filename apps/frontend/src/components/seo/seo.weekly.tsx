@@ -212,42 +212,69 @@ export const WeeklyScore: FC<{
               </p>
             )}
           </div>
-          <div className="flex-1 min-w-0 flex justify-end gap-[4px] mobile:justify-start">
-            {history.map((point) => {
-              const label = point.score
-                ? t('seo_weekly_bar', '{{date}}: {{percent}}%', {
-                    date: seoDate(point.createdAt),
-                    percent: point.score.percent,
-                    interpolation: plain,
-                  })
-                : t('seo_weekly_bar_none', '{{date}}: no answers', {
-                    date: seoDate(point.createdAt),
-                    interpolation: plain,
-                  });
-              return (
-                <button
-                  key={point.checkId}
-                  type="button"
-                  aria-label={label}
-                  title={label}
-                  onClick={() => onOpen(point.checkId)}
-                  className="group flex-1 min-w-0 max-w-[28px] h-[64px] flex flex-col justify-end rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={clsx(
-                      'block w-full min-h-[4px] rounded-[4px] group-hover:opacity-70',
-                      !point.score
-                        ? 'border border-dashed border-post0-hair-strong'
-                        : point === latest
-                        ? 'bg-post0-ink'
-                        : 'bg-post0-hair-strong'
-                    )}
-                    style={{ height: `${point.score?.percent ?? 0}%` }}
-                  />
-                </button>
-              );
-            })}
+          <div className="flex-1 min-w-0 flex justify-end mobile:justify-start">
+            {/* wide enough for both days once there are two */}
+            <div
+              className={clsx(
+                'flex flex-col gap-[4px] max-w-full',
+                history.length > 1 ? 'min-w-[160px]' : 'min-w-0'
+              )}
+            >
+              <div
+                className={clsx(
+                  'flex gap-[4px]',
+                  history.length > 1
+                    ? 'justify-between'
+                    : 'justify-end mobile:justify-start'
+                )}
+              >
+                {history.map((point) => {
+                  const label = point.score
+                    ? t('seo_weekly_bar', '{{date}}: {{percent}}%', {
+                        date: seoDate(point.createdAt),
+                        percent: point.score.percent,
+                        interpolation: plain,
+                      })
+                    : t('seo_weekly_bar_none', '{{date}}: no answers', {
+                        date: seoDate(point.createdAt),
+                        interpolation: plain,
+                      });
+                  return (
+                    <button
+                      key={point.checkId}
+                      type="button"
+                      aria-label={label}
+                      title={label}
+                      onClick={() => onOpen(point.checkId)}
+                      className="group w-[28px] min-w-0 h-[64px] flex flex-col justify-end rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={clsx(
+                          'block w-full min-h-[4px] rounded-[4px] group-hover:opacity-70',
+                          !point.score
+                            ? 'border border-dashed border-post0-muted'
+                            : point === latest
+                            ? 'bg-post0-ink'
+                            : 'bg-post0-muted'
+                        )}
+                        style={{ height: `${point.score?.percent ?? 0}%` }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              {/* a phone has no hover to read a bar's day from */}
+              <div
+                aria-hidden="true"
+                className="flex justify-between gap-[8px] whitespace-nowrap text-[11px] text-post0-muted"
+              >
+                {history.length > 1 && (
+                  <span>{seoDate(history[0].createdAt)}</span>
+                )}
+                <span className="ms-auto">{seoDate(latest.createdAt)}</span>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -318,7 +345,10 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
         <Check size={16} aria-hidden />
         {t('seo_weekly_on', 'Weekly check is on')}
       </p>
-    ) : null;
+    ) : (
+      // why a start was refused stays, now that the one in its way is known of
+      <Problem text={error} />
+    );
   }
 
   const questions = uniq(check.answers.map((answer) => answer.question)).length;
@@ -354,6 +384,10 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
       });
       if (!response.ok) {
         setError((await serverMessage(response)) || failed);
+        // there is one this page has not heard of, and it has to be shown
+        if (response.status === 409) {
+          await mutate();
+        }
         return;
       }
       await mutate();
