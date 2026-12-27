@@ -50,6 +50,7 @@ import {
   SEO_LOOKUP_PRICES,
   SeoLookupService,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
+import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import { MAX_OTHER_BRANDS } from '@post0/nestjs-libraries/database/prisma/seo/seo.todo';
 import {
@@ -456,6 +457,72 @@ const keywordSearchSchema = z.object({
   ),
 });
 
+// weekly rank tracking: where each keyword stands, and the checks before
+const rankTrackingSchema = z
+  .object({
+    domain: z.string(),
+    market: z.string(),
+    nextRunAt: z.string(),
+    pausedReason: z.string().nullable(),
+    weeklyCredits: z.number(),
+    keywords: z.array(
+      z.object({
+        keyword: z.string(),
+        status: z
+          .enum(['ranked', 'not_ranked', 'failed'])
+          .nullable()
+          .describe('The latest check. null for a keyword added since.'),
+        position: z.number().nullable(),
+        url: z.string().nullable(),
+        change: z
+          .enum(['new', 'up', 'down', 'same', 'unknown'])
+          .nullable()
+          .describe(
+            'Against the check before. up is closer to the top of Google, unknown could not be told.'
+          ),
+        history: z
+          .array(
+            z.object({
+              date: z.string(),
+              status: z.enum(['ranked', 'not_ranked']),
+              position: z.number().nullable(),
+            })
+          )
+          .describe('Oldest first, the weeks that could be checked.'),
+      })
+    ),
+  })
+  .nullable();
+
+function rankTrackingOf(
+  tracking: Awaited<ReturnType<SeoRankTrackerService['get']>>['tracker']
+): z.infer<typeof rankTrackingSchema> {
+  if (!tracking) {
+    return null;
+  }
+
+  const { domain, market, nextRunAt, pausedReason, weeklyCredits } = tracking;
+  return {
+    domain,
+    market,
+    nextRunAt,
+    pausedReason,
+    weeklyCredits,
+    keywords: tracking.rows.map(({ keyword, current, change, history }) => ({
+      keyword,
+      status: current?.status ?? null,
+      position: current?.position ?? null,
+      url: current?.url ? shortUrl(current.url) : null,
+      change,
+      history: history.map(({ date, status, position }) => ({
+        date,
+        status: status as 'ranked' | 'not_ranked',
+        position,
+      })),
+    })),
+  };
+}
+
 const rankCheckSchema = z.object({
   domain: z.string(),
   market: z.string(),
@@ -558,7 +625,8 @@ export class Post0McpToolsService {
     private readonly organizationService: OrganizationService,
     private readonly seoService: SeoService,
     private readonly seoLookupService: SeoLookupService,
-    private readonly seoSiteService: SeoSiteService
+    private readonly seoSiteService: SeoSiteService,
+    private readonly seoRankTrackerService: SeoRankTrackerService
   ) {}
 
   tools(variant: Post0ToolsVariant = 'chatgpt') {
@@ -2132,7 +2200,8 @@ export class Post0McpToolsService {
       getPost0SeoScore: createTool({
         id: 'getPost0SeoScore',
         description:
-          'How the user’s brand is doing in AI search over time: the weekly check’s score week by week, oldest first (compare the last two weeks that have a score to say whether it improved), the latest AI search checks with their checkId for getPost0AiSearchCheck, and the SEO credits left. The score is the share of AI answers that name the brand. Free. weekly is null until the user turns on the weekly check on the SEO page in Post0.',
+          'How the user’s brand is doing in AI search over time: the weekly check’s score week by week, oldest first (compare the last two weeks that have a score to say whether it improved), the latest AI search checks with their checkId for getPost0AiSearchCheck, and the SEO credits left. The score is the share of AI answers that name the brand. rankTracking is where the user’s website stands on Google for the keywords tracked every week, and how each moved. Free. weekly is null until the user turns on the weekly check on the SEO page in Post0, and rankTracking until they turn on weekly rank tracking on its Google rank tab. This tool never starts or changes it.' +
+          SEO_TEXT,
         mcp: {
           annotations: {
             title: 'AI search score',
@@ -2171,6 +2240,7 @@ export class Post0McpToolsService {
               ),
             })
             .nullable(),
+          rankTracking: rankTrackingSchema,
           checks: z.array(
             z.object({
               checkId: z.string(),
@@ -2188,8 +2258,10 @@ export class Post0McpToolsService {
           return appErrors(async () => {
             const { credits, checks, tracker } =
               await this.seoService.getChecks(org);
+            const ranks = await this.seoRankTrackerService.get(org);
             return {
               credits,
+              rankTracking: rankTrackingOf(ranks.tracker),
               weekly: tracker && {
                 brand: tracker.brand,
                 domain: tracker.domain,

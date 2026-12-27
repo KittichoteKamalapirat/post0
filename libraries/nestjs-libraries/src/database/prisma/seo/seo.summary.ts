@@ -9,8 +9,12 @@ import { COMMUNITY_SITES } from '@post0/nestjs-libraries/database/prisma/seo/seo
 import type {
   SeoBrandKind,
   SeoInsights,
+  SeoRank,
+  SeoRankChange,
+  SeoRankPoint,
   SeoScore,
   SeoSiteKind,
+  SeoTrackedKeyword,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 // only what is read here: the frontend's tests type check this file, and should
@@ -169,3 +173,64 @@ export const insights = (
     }),
   };
 };
+
+type RankRun = { date: Date; ranks: SeoRank[] };
+
+// out of the top 30 is below every place in it
+const place = ({ position }: SeoRankPoint) =>
+  position ?? Number.MAX_SAFE_INTEGER;
+
+const moveOf = (
+  current: SeoRankPoint | null,
+  previous: SeoRankPoint | null
+): SeoRankChange | null => {
+  if (!current || current.status === 'failed') {
+    return null;
+  }
+  if (!previous) {
+    return 'new';
+  }
+  if (current.unread || previous.unread) {
+    return 'unknown';
+  }
+  const moved = place(previous) - place(current);
+  return moved > 0 ? 'up' : moved < 0 ? 'down' : 'same';
+};
+
+const pointOf = (date: Date, rank: SeoRank): SeoRankPoint => ({
+  date: date.toISOString(),
+  status: rank.status,
+  position: rank.status === 'ranked' ? rank.position : null,
+  url: rank.status === 'ranked' ? rank.url : null,
+  ...(rank.status === 'not_ranked' && rank.unread
+    ? { unread: rank.unread }
+    : {}),
+});
+
+// each tracked keyword over the runs of a tracker, which come oldest first
+export const rankRows = (
+  keywords: string[],
+  runs: RankRun[]
+): SeoTrackedKeyword[] =>
+  keywords.map((keyword) => {
+    const points = runs.map(({ date, ranks }) => {
+      const rank = ranks.find(
+        (p) => p.keyword.toLowerCase() === keyword.toLowerCase()
+      );
+      return rank ? pointOf(date, rank) : null;
+    });
+    const current = points[points.length - 1] ?? null;
+    const history = points.filter(
+      (p): p is SeoRankPoint => !!p && p.status !== 'failed'
+    );
+    const previous =
+      history.filter((p) => p !== current).slice(-1)[0] ?? null;
+
+    return {
+      keyword,
+      current,
+      previous,
+      change: moveOf(current, previous),
+      history,
+    };
+  });

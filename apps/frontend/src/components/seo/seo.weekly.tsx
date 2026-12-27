@@ -93,7 +93,7 @@ const useChange = () => {
 };
 
 // to a plan, the way the listening page takes someone there
-const UpgradeButton: FC = () => {
+export const UpgradeButton: FC = () => {
   const t = useT();
   const router = useRouter();
   const decision = useDecisionModal();

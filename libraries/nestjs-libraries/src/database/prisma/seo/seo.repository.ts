@@ -17,6 +17,8 @@ type NewAnswer = { question: string; engine: string };
 
 // the run of a weekly check that was due at `due`, the one after at `next`
 export type SeoRun = { trackerId: string; due: Date; next: Date };
+// a rank run also names the keywords it is paid for
+export type SeoRankRun = SeoRun & { keywords: string[] };
 
 // gone once the run is claimed, or the tracker paused or stopped
 const waiting = (id: string, due: Date) => ({
@@ -48,6 +50,45 @@ export type SeoSweptTracker = Prisma.SeoTrackerGetPayload<{
   select: typeof sweptSelect;
 }>;
 
+const rankSweptSelect = {
+  id: true,
+  organizationId: true,
+  domain: true,
+  market: true,
+  keywords: true,
+  nextRunAt: true,
+  emailEnabled: true,
+} satisfies Prisma.SeoRankTrackerSelect;
+
+export type SeoSweptRankTracker = Prisma.SeoRankTrackerGetPayload<{
+  select: typeof rankSweptSelect;
+}>;
+
+// a weekly AI check, with its runs that still owe their email
+type AiCheckState = {
+  emailEnabled: boolean;
+  pausedReason: string | null;
+  nextRunAt: Date;
+  checks: { createdAt: Date }[];
+};
+
+// A finished rank check waits for the weekly AI email only while that email is
+// about to go: its check is due within a day, or has run and not told yet. Never
+// for more than two days, so a check that keeps failing to start holds nothing
+export const waitsForAiEmail = (
+  rank: { createdAt: Date; emailEnabled: boolean },
+  aiChecks: AiCheckState[]
+) =>
+  rank.emailEnabled &&
+  dayjs().diff(rank.createdAt, 'hour') < 48 &&
+  aiChecks.some(
+    (ai) =>
+      ai.emailEnabled &&
+      !ai.pausedReason &&
+      (dayjs(ai.nextRunAt).isBefore(dayjs().add(24, 'hour')) ||
+        ai.checks.some((run) => dayjs().diff(run.createdAt, 'hour') < 24))
+  );
+
 @Injectable()
 export class SeoRepository {
   constructor(
@@ -55,6 +96,7 @@ export class SeoRepository {
     private _seoAnswer: PrismaRepository<'seoAnswer'>,
     private _seoLookup: PrismaRepository<'seoLookup'>,
     private _seoTracker: PrismaRepository<'seoTracker'>,
+    private _seoRankTracker: PrismaRepository<'seoRankTracker'>,
     private _transaction: PrismaTransaction
   ) {}
 
@@ -254,6 +296,7 @@ export class SeoRepository {
         id: true,
         organizationId: true,
         trackerId: true,
+        createdAt: true,
       },
       take,
     });
@@ -523,9 +566,16 @@ export class SeoRepository {
 
   createLookup(
     org: string,
-    data: { kind: SeoLookupKind; input: string; credits: number }
+    data: {
+      kind: SeoLookupKind;
+      input: string;
+      credits: number;
+      trackerId?: string;
+      reportDue?: boolean;
+    },
+    db: Pick<Prisma.TransactionClient, 'seoLookup'> = this._seoLookup.model
   ) {
-    return this._seoLookup.model.seoLookup.create({
+    return db.seoLookup.create({
       data: { organizationId: org, ...data },
       select: { id: true },
     });
@@ -601,5 +651,284 @@ export class SeoRepository {
         data,
       })
     );
+  }
+
+  // weekly rank tracking of a workspace, with its last 12 ended checks
+  getRankTracker(org: string) {
+    return this._seoRankTracker.model.seoRankTracker.findFirst({
+      where: {
+        organizationId: org,
+        deletedAt: null,
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        domain: true,
+        market: true,
+        keywords: true,
+        nextRunAt: true,
+        pausedReason: true,
+        emailEnabled: true,
+        lookups: {
+          where: { organizationId: org, status: { in: ['done', 'failed'] } },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            input: true,
+            result: true,
+          },
+          take: 12,
+        },
+      },
+    });
+  }
+
+  // nobody is told about the runs of tracking that was stopped
+  private async endRankTrackers(
+    tx: Prisma.TransactionClient,
+    org: string,
+    id?: string
+  ) {
+    await tx.seoLookup.updateMany({
+      where: {
+        organizationId: org,
+        trackerId: id ?? { not: null },
+        reportDue: true,
+      },
+      data: { reportDue: false },
+    });
+    return tx.seoRankTracker.updateMany({
+      where: { id, organizationId: org, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+  }
+
+  // A workspace tracks one list, so this ends what it tracked before. The check
+  // it is started from is its first run, and the customer has seen it
+  createRankTracker(
+    org: string,
+    data: {
+      domain: string;
+      market: string;
+      keywords: string[];
+      nextRunAt: Date;
+    },
+    lookupId: string
+  ) {
+    return this._transaction.model.$transaction(async (tx) => {
+      await this.endRankTrackers(tx, org);
+      await tx.seoLookup.updateMany({
+        where: { id: lookupId, organizationId: org },
+        data: { reportDue: false },
+      });
+      return tx.seoRankTracker.create({
+        data: {
+          organizationId: org,
+          ...data,
+          lookups: { connect: { id: lookupId, organizationId: org } },
+        },
+        select: { id: true },
+      });
+    });
+  }
+
+  // a newer check of the same site and country, so the history goes on
+  retrackRankTracker(
+    org: string,
+    id: string,
+    data: { keywords: string[]; nextRunAt: Date },
+    lookupId: string
+  ) {
+    return this._transaction.model.$transaction(async (tx) => {
+      const updated = await tx.seoRankTracker.updateMany({
+        where: { id, organizationId: org, deletedAt: null },
+        data: { ...data, pausedReason: null },
+      });
+      if (updated.count) {
+        await tx.seoLookup.updateMany({
+          where: { id: lookupId, organizationId: org },
+          data: { trackerId: id, reportDue: false },
+        });
+      }
+      return updated;
+    });
+  }
+
+  // updatedAt stays as it was: it says when a paused one was last looked at
+  async updateRankTracker(
+    org: string,
+    id: string,
+    data: { emailEnabled?: boolean; keywords?: string[] }
+  ) {
+    const where = { id, organizationId: org, deletedAt: null as Date | null };
+    const tracker = await this._seoRankTracker.model.seoRankTracker.findFirst({
+      where,
+      select: { updatedAt: true },
+    });
+    return this._seoRankTracker.model.seoRankTracker.updateMany({
+      where,
+      data: { ...data, updatedAt: tracker?.updatedAt },
+    });
+  }
+
+  stopRankTracker(org: string, id: string) {
+    return this._transaction.model.$transaction((tx) =>
+      this.endRankTrackers(tx, org, id)
+    );
+  }
+
+  // the claim of a weekly run and its check are one write, as for a weekly AI
+  // check
+  createRunLookup(
+    org: string,
+    { trackerId, due, next, keywords }: SeoRankRun,
+    data: { kind: SeoLookupKind; input: string; credits: number }
+  ) {
+    return this._transaction.model.$transaction(async (tx) => {
+      const { count } = await tx.seoRankTracker.updateMany({
+        where: {
+          ...waiting(trackerId, due),
+          organizationId: org,
+          // keywords edited since the tracker was read are not the ones to pay
+          keywords: { equals: keywords },
+        },
+        data: { nextRunAt: next },
+      });
+      return count
+        ? this.createLookup(org, { ...data, trackerId, reportDue: true }, tx)
+        : undefined;
+    });
+  }
+
+  getDueRankTrackers(take: number) {
+    return this._seoRankTracker.model.seoRankTracker.findMany({
+      where: {
+        ...live,
+        pausedReason: null,
+        nextRunAt: { lte: new Date() },
+      },
+      orderBy: { nextRunAt: 'asc' },
+      select: rankSweptSelect,
+      take,
+    });
+  }
+
+  // one look an hour, as for paused weekly AI checks
+  getPausedRankTrackers(take: number) {
+    return this._seoRankTracker.model.seoRankTracker.findMany({
+      where: {
+        ...live,
+        pausedReason: { not: null },
+        updatedAt: { lte: dayjs().subtract(1, 'hour').toDate() },
+      },
+      orderBy: { updatedAt: 'asc' },
+      select: rankSweptSelect,
+      take,
+    });
+  }
+
+  pauseRankTracker(org: string, id: string, due: Date) {
+    return this._seoRankTracker.model.seoRankTracker.updateMany({
+      where: { ...waiting(id, due), organizationId: org },
+      data: { pausedReason: 'credits' },
+    });
+  }
+
+  // a due run that could not start is due again later
+  postponeRankTracker(org: string, id: string, due: Date, next: Date) {
+    return this._seoRankTracker.model.seoRankTracker.updateMany({
+      where: { ...waiting(id, due), organizationId: org },
+      data: { nextRunAt: next },
+    });
+  }
+
+  setRankTrackerPause(org: string, id: string, pausedReason: 'credits' | null) {
+    return this._seoRankTracker.model.seoRankTracker.updateMany({
+      where: {
+        id,
+        organizationId: org,
+        deletedAt: null,
+        pausedReason: { not: null },
+      },
+      data: { pausedReason },
+    });
+  }
+
+  // weekly rank runs of every workspace that have not ended
+  getRunningRankRuns(take: number) {
+    return this._seoLookup.model.seoLookup.findMany({
+      where: {
+        status: 'running',
+        trackerId: { not: null },
+        organization: { deletedAt: null },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { organizationId: true },
+      take,
+    });
+  }
+
+  // Ended weekly rank runs of every workspace that nobody was told about yet,
+  // one a tracker, and after two weeks they are old news. One that waits for the
+  // weekly AI email is left for it
+  async getRankRunsToReport(take: number) {
+    const owed = await this._seoLookup.model.seoLookup.findMany({
+      where: {
+        reportDue: true,
+        status: { in: ['done', 'failed'] },
+        createdAt: { gte: dayjs().subtract(14, 'day').toDate() },
+        organization: { deletedAt: null },
+        tracker: { deletedAt: null },
+      },
+      distinct: ['trackerId'],
+      orderBy: { createdAt: 'asc' },
+      select: {
+        organizationId: true,
+        trackerId: true,
+        createdAt: true,
+        tracker: { select: { emailEnabled: true } },
+        organization: {
+          select: {
+            seoTrackers: {
+              where: { deletedAt: null },
+              select: {
+                emailEnabled: true,
+                pausedReason: true,
+                nextRunAt: true,
+                checks: {
+                  where: { reportDue: true },
+                  select: { createdAt: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return owed
+      .filter(
+        ({ createdAt, tracker, organization }) =>
+          !waitsForAiEmail(
+            { createdAt, emailEnabled: tracker!.emailEnabled },
+            organization.seoTrackers
+          )
+      )
+      .slice(0, take)
+      .map(({ organizationId, trackerId }) => ({ organizationId, trackerId }));
+  }
+
+  claimRankReport(org: string, trackerId: string) {
+    return this._seoLookup.model.seoLookup.updateMany({
+      where: {
+        trackerId,
+        organizationId: org,
+        reportDue: true,
+        status: { in: ['done', 'failed'] },
+      },
+      data: { reportDue: false },
+    });
   }
 }

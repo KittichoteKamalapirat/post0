@@ -1,6 +1,9 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { sortBy, sumBy } from 'lodash';
-import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
+import {
+  SeoRankRun,
+  SeoRepository,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import {
   SEO_CREDITS_TYPE,
   SeoService,
@@ -99,7 +102,8 @@ export class SeoLookupService {
     org: string,
     kind: SeoLookupKind,
     input: object,
-    credits: number
+    credits: number,
+    weekly?: SeoRankRun
   ) {
     // first, as it closes cut-off runs, which must not count as running
     const { left } = await this._seoService.credits(org);
@@ -117,11 +121,14 @@ export class SeoLookupService {
       throw new HttpException(daily, 429);
     }
 
-    const lookup = await this._seoRepository.createLookup(org, {
-      kind,
-      input: JSON.stringify(input),
-      credits,
-    });
+    const row = { kind, input: JSON.stringify(input), credits };
+    const lookup = weekly
+      ? await this._seoRepository.createRunLookup(org, weekly, row)
+      : await this._seoRepository.createLookup(org, row);
+    // a weekly run that another sweep took
+    if (!lookup) {
+      return;
+    }
 
     try {
       // the row's id is the id of the charge, which is how it is settled
@@ -145,17 +152,22 @@ export class SeoLookupService {
     kind: SeoLookupKind,
     input: object,
     credits: number,
-    work: () => Promise<Delivery>
+    work: () => Promise<Delivery>,
+    weekly?: SeoRankRun
   ) {
     this._seoService.assertEnabled();
     if (!this._dataforseoService.enabled()) {
       throw new HttpException(CANNOT_RUN, 503);
     }
 
-    const { id } = await this._seoService.withStartLock(org, BUSY, () =>
-      this.createAndCharge(org, kind, input, credits)
+    const lookup = await this._seoService.withStartLock(org, BUSY, () =>
+      this.createAndCharge(org, kind, input, credits, weekly)
     );
+    if (!lookup) {
+      return;
+    }
 
+    const { id } = lookup;
     let delivery: Delivery;
     try {
       delivery = await work();
@@ -240,7 +252,13 @@ export class SeoLookupService {
     }
   }
 
-  checkRanks(org: string, { domain, keywords, market }: CheckSeoRanksDto) {
+  // A weekly run is a rank check like any other, under the same limits and
+  // charge. Nothing comes back when another sweep took it
+  checkRanks(
+    org: string,
+    { domain, keywords, market }: CheckSeoRanksDto,
+    weekly?: SeoRankRun
+  ) {
     const { price, failed } = KINDS.ranks;
     return this.run(
       org,
@@ -263,7 +281,8 @@ export class SeoLookupService {
               cost,
             }
           : { error: failed, cost };
-      }
+      },
+      weekly
     );
   }
 

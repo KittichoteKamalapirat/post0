@@ -40,10 +40,15 @@ import {
   SuggestSeoQuestionsDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
+import type { SeoEmail } from '@post0/nestjs-libraries/database/prisma/seo/seo.email';
+import type { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
 
 dayjs.extend(utc);
 
 export const SEO_CREDITS_TYPE = 'seo_credits';
+const DAYS_BETWEEN_RUNS = 7;
+// how many workspaces the sweep works on at a time
+const AT_ONCE = 5;
 export const ANSWER_COST = 1;
 // Proposed numbers, not yet agreed by Shane. Pro gets its credits every UTC
 // calendar month, a free workspace only once
@@ -81,6 +86,48 @@ const LAST_MODEL_CALL_MS = 12 * 1000;
 const ROUND_EVERY_SECONDS = 10;
 // a start waits 8 seconds on an old check, then 20 on its submissions
 const START_LOCK_SECONDS = 45;
+
+// 7 days after `from`, or after now when that has passed, so weeks the sweep
+// missed are never made up
+export const weekAfter = (from?: Date) => {
+  const next = dayjs(from).add(DAYS_BETWEEN_RUNS, 'day');
+  return (
+    next.isAfter(dayjs()) ? next : dayjs().add(DAYS_BETWEEN_RUNS, 'day')
+  ).toDate();
+};
+
+// one workspace failing never stops the rest of a cycle of the sweep
+export const eachInSweep = async <T extends { id: string }>(
+  what: string,
+  rows: T[],
+  work: (row: T) => Promise<unknown>
+) => {
+  const inTurn = pLimit(AT_ONCE);
+  await Promise.all(
+    rows.map((row) =>
+      inTurn(async () => {
+        try {
+          await work(row);
+        } catch (err) {
+          console.error(`SEO ${what} ${row.id}:`, err);
+        }
+      })
+    )
+  );
+};
+
+// the bell always rings, the email goes to who can open the workspace
+export const tellWorkspace = async (
+  notifications: NotificationService,
+  org: string,
+  emailOn: boolean,
+  { subject, html, text }: SeoEmail
+) => {
+  await notifications.inAppNotification(org, subject, text);
+  if (emailOn) {
+    await notifications.sendWeeklyScoreEmails(org, subject, html);
+  }
+};
 
 type RunningCheck = {
   id: string;

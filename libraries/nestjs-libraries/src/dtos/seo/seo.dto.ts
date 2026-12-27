@@ -13,6 +13,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateBy,
   ValidateNested,
 } from 'class-validator';
 
@@ -89,6 +90,47 @@ export type SeoRank = { keyword: string } & (
   | { status: 'failed' }
 );
 
+// what one run of the weekly rank tracking found for one keyword
+export type SeoRankPoint = {
+  date: string;
+  status: SeoRank['status'];
+  // null unless ranked
+  position: number | null;
+  url: string | null;
+  unread?: number;
+};
+
+// unknown: a result that could not be read might be theirs, so no claim is made
+export type SeoRankChange = 'new' | 'up' | 'down' | 'same' | 'unknown';
+
+export type SeoTrackedKeyword = {
+  keyword: string;
+  // what the latest run found, null for a keyword added since
+  current: SeoRankPoint | null;
+  // what the last run before it that could check it found
+  previous: SeoRankPoint | null;
+  // null: nothing was found out in the latest run
+  change: SeoRankChange | null;
+  // the runs that could check it, oldest first
+  history: SeoRankPoint[];
+};
+
+// the weekly Google rank tracking of a workspace
+export type SeoRankTracking = {
+  id: string;
+  domain: string;
+  market: SeoMarket;
+  keywords: string[];
+  nextRunAt: string;
+  pausedReason: string | null;
+  emailEnabled: boolean;
+  weeklyCredits: number;
+  // the last run that ended. failed: nothing could be checked, nothing charged
+  latest: { lookupId: string; status: string; date: string } | null;
+  // one for each keyword, in the customer's order
+  rows: SeoTrackedKeyword[];
+};
+
 // what a check's answers add up to, computed when it is read
 export type SeoScore = { percent: number; mentioned: number; answered: number };
 export type SeoBrandKind = 'own' | 'listed' | 'other';
@@ -153,6 +195,11 @@ export const SEO_MAX_RANK_KEYWORDS = 10;
 // DataForSEO bills a keyword holding one of these operators five times over
 const NO_SEARCH_OPERATOR =
   /^(?![\s\S]*(?<![a-z])(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):)/i;
+
+// no control characters, the keywords column cannot keep a NUL, and no half of
+// an emoji
+export const isPrintable = (value: unknown) =>
+  typeof value === 'string' && !/[\p{Cc}\p{Cs}]/u.test(value);
 
 const trim = (value: unknown) =>
   typeof value === 'string' ? value.trim() : value;
@@ -244,6 +291,11 @@ export class UpdateSeoTrackerDto {
   emailEnabled: boolean;
 }
 
+export class StartSeoRankTrackerDto {
+  @IsUUID()
+  lookupId: string;
+}
+
 export class SuggestSeoQuestionsDto extends SeoBrandDto {
   @Transform(({ value }) => trim(value))
   @IsString()
@@ -263,12 +315,8 @@ export class SearchSeoKeywordsDto {
   market: SeoMarket;
 }
 
-export class CheckSeoRanksDto {
-  @Transform(bareDomain)
-  @IsFQDN()
-  @MaxLength(253)
-  domain: string;
-
+// the keywords of a rank check, and of weekly rank tracking
+export class SeoRankKeywordsDto {
   @Transform(({ value }) => (Array.isArray(value) ? value.map(trim) : value))
   @IsArray()
   @ArrayMinSize(1)
@@ -278,7 +326,24 @@ export class CheckSeoRanksDto {
   @MinLength(2, { each: true })
   @MaxLength(80, { each: true })
   @Matches(NO_SEARCH_OPERATOR, { each: true })
+  @ValidateBy(
+    {
+      name: 'printable',
+      validator: {
+        validate: isPrintable,
+        defaultMessage: () => 'keywords cannot hold hidden characters',
+      },
+    },
+    { each: true }
+  )
   keywords: string[];
+}
+
+export class CheckSeoRanksDto extends SeoRankKeywordsDto {
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
 
   @IsIn(Object.keys(SEO_MARKETS))
   market: SeoMarket;

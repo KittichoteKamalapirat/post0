@@ -141,6 +141,19 @@ const setup = ({ pro = true, configured = true } = {}) => {
       lookups.push(lookup);
       return { id: lookup.id };
     },
+    // taken by whoever gets there first
+    createRunLookup: async (
+      org: string,
+      { trackerId }: { trackerId: string },
+      data: any
+    ) =>
+      lookups.some((p) => p.trackerId === trackerId)
+        ? undefined
+        : repository.createLookup(org, {
+            ...data,
+            trackerId,
+            reportDue: true,
+          }),
     getLookups: async (org: string, kind: string) =>
       lookups
         .filter((p) => p.organizationId === org && p.kind === kind)
@@ -502,6 +515,45 @@ describe('SeoLookupService', () => {
       );
       calls.release({ results: [], cost: 0.008 });
       await running;
+    });
+  });
+
+  describe('a weekly run', () => {
+    const run = {
+      trackerId: 'tracker-1',
+      due: new Date(),
+      next: new Date(),
+      keywords: ranks.keywords,
+    };
+
+    it('is checked and charged the way a check the customer starts is', async () => {
+      const { service, lookups, left } = setup();
+
+      await service.checkRanks('org', ranks, run);
+
+      expect(lookups).toEqual([
+        expect.objectContaining({
+          trackerId: 'tracker-1',
+          reportDue: true,
+          status: 'done',
+          credits: 3,
+          delivered: 3,
+        }),
+      ]);
+      expect(await left()).toBe(297);
+    });
+
+    it('asks and charges nothing when another sweep took it', async () => {
+      const { service, lookups, charge, googleResults } = setup();
+      await service.checkRanks('org', ranks, run);
+      charge.mockClear();
+      googleResults.mockClear();
+
+      expect(await service.checkRanks('org', ranks, run)).toBeUndefined();
+
+      expect(lookups).toHaveLength(1);
+      expect(charge).not.toHaveBeenCalled();
+      expect(googleResults).not.toHaveBeenCalled();
     });
   });
 

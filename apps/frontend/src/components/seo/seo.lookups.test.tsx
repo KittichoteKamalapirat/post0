@@ -8,10 +8,12 @@ import {
 } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { SeoRankTracking } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { Seo } from './seo';
+import { seoDate } from './seo.lookups';
 import type { SeoKeywordLookup, SeoLookups, SeoRankLookup } from './seo.types';
 
-const api = vi.hoisted(() => ({ request: vi.fn() }));
+const api = vi.hoisted(() => ({ request: vi.fn(), confirm: vi.fn() }));
 const nav = vi.hoisted(() => {
   let search = '';
   const history: string[] = [];
@@ -39,6 +41,9 @@ const nav = vi.hoisted(() => {
 
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
+}));
+vi.mock('@post0/react/helpers/delete.dialog', () => ({
+  deleteDialog: api.confirm,
 }));
 // the composer is not what these tests are about, and is a large tree to load
 vi.mock(
@@ -166,6 +171,7 @@ let state: {
   ranks: SeoLookups;
   stored: Record<string, SeoKeywordLookup | SeoRankLookup>;
   start: () => Promise<unknown>;
+  tracker: SeoRankTracking | null;
 };
 
 const posted = (path: string) =>
@@ -184,11 +190,19 @@ beforeEach(() => {
     ranks: lookups(),
     stored: { k1: keywords, r1: ranks },
     start: () => reply({ id: 'k1' }, 201),
+    tracker: null,
   };
   api.request.mockReset();
+  api.confirm.mockReset();
   api.request.mockImplementation((path: string, options: RequestInit = {}) => {
     if (options.method === 'POST') {
       return state.start();
+    }
+    if (path.startsWith('/seo/rank-trackers')) {
+      if (options.method === 'DELETE') {
+        state.tracker = null;
+      }
+      return reply(options.method ? { id: 't1' } : { tracker: state.tracker });
     }
     if (path === '/seo/checks') {
       return reply({
@@ -642,6 +656,10 @@ it('says what is wrong with a rank check and sends nothing', async () => {
   expect(
     screen.getByText('Leave out search operators such as site: or intitle:.')
   ).toBeTruthy();
+  type('Keyword 1', 'calendar\u0007app');
+  expect(
+    screen.getByText('Leave out tabs and other hidden characters.')
+  ).toBeTruthy();
   type('Keyword 1', 'calendar');
   press('Add a keyword');
   type('Keyword 2', 'Calendar');
@@ -739,3 +757,300 @@ it('offers to try again when a tab cannot load', async () => {
     await screen.findByRole('button', { name: 'Check rank' })
   ).toBeTruthy();
 });
+
+// the day of a weekly check in December 2026, and where a keyword was in it
+const point = (day: string, position: number | null) => ({
+  date: `2026-12-${day}T09:00:00.000Z`,
+  status: position ? ('ranked' as const) : ('not_ranked' as const),
+  position,
+  url: null as string | null,
+});
+const row = (
+  keyword: string,
+  change: SeoRankTracking['rows'][number]['change'],
+  previous: number | null,
+  current: number | null
+) => ({
+  keyword,
+  change,
+  previous: point('19', previous),
+  current: point('26', current),
+  history: [point('19', previous), point('26', current)],
+});
+const tracking = (patch: Partial<SeoRankTracking> = {}): SeoRankTracking => ({
+  id: 't1',
+  domain: 'acme.com',
+  market: 'us',
+  keywords: ['post scheduler', 'calendar'],
+  nextRunAt: '2027-01-02T09:00:00.000Z',
+  pausedReason: null,
+  emailEnabled: true,
+  weeklyCredits: 2,
+  latest: {
+    lookupId: 'r1',
+    status: 'done',
+    date: '2026-12-26T09:00:00.000Z',
+  },
+  rows: [
+    row('post scheduler', 'up', 8, 3),
+    row('calendar', 'down', 3, 12),
+    row('poster', 'down', 7, null),
+    row('planner', 'up', null, 5),
+    row('buffer alternative', 'same', 4, 4),
+    {
+      keyword: 'added later',
+      change: null,
+      current: null,
+      previous: null,
+      history: [],
+    },
+  ],
+  ...patch,
+});
+const checkedRanks = {
+  id: 'r1',
+  status: 'done' as const,
+  createdAt: '2026-12-26T06:00:00.000Z',
+  credits: 2,
+  input: {
+    domain: 'acme.com',
+    keywords: ['post scheduler', 'calendar'],
+    market: 'us' as const,
+  },
+  delivered: 2,
+  ranked: 2,
+};
+const card = () =>
+  within(screen.getByRole('region', { name: 'Track every week' }));
+const sent = (path: string, method: string) =>
+  api.request.mock.calls
+    .filter(([p, options]) => p === path && options?.method === method)
+    .map(([, options]) => (options.body ? JSON.parse(options.body) : null));
+
+it('offers to track the keywords of the last check, with the price', async () => {
+  state.ranks = lookups({
+    lookups: [{ ...checkedRanks, id: 'r2', status: 'failed' }, checkedRanks],
+  });
+  state.start = () => {
+    state.tracker = tracking();
+    return reply({ id: 't1' }, 201);
+  };
+  await openRanks();
+  const start = await screen.findByRole('button', {
+    name: 'Track these every week',
+  });
+  expect(card().getByText(/acme\.com/)).toBeTruthy();
+  expect(card().getByText('Uses up to 2 credits a week')).toBeTruthy();
+
+  fireEvent.click(start);
+
+  expect(await screen.findByText('Position 3')).toBeTruthy();
+  expect(posted('/seo/rank-trackers')).toEqual([{ lookupId: 'r1' }]);
+});
+
+it('says to run a check first when there is none to track', async () => {
+  await openRanks();
+
+  expect(
+    await screen.findByText(
+      'Run a check below, then you can track its keywords every week.'
+    )
+  ).toBeTruthy();
+});
+
+it('shows where each tracked keyword is, how it moved and what comes next', async () => {
+  state.tracker = tracking();
+  await openRanks();
+  await screen.findByText('Position 3');
+
+  const words = screen.getByRole('region', { name: 'Track every week' })
+    .textContent!;
+  for (const text of [
+    'post scheduler',
+    'Up 5 since last week',
+    'Position 12',
+    'Down 9 since last week',
+    'Out of the top 30',
+    'New in the top 30',
+    'Same as last week',
+    'Checked next time',
+    `Next check: ${seoDate('2027-01-02T09:00:00.000Z')}`,
+    'Uses up to 2 credits a week',
+  ]) {
+    expect(words).toContain(text);
+  }
+  expect(
+    card().getByRole('img', {
+      name: 'post scheduler: positions, oldest first: 8, 3',
+    })
+  ).toBeTruthy();
+  expect(
+    card().getByRole('img', {
+      name: 'poster: positions, oldest first: 7, not in the top 30',
+    })
+  ).toBeTruthy();
+});
+
+it('says why tracking is paused', async () => {
+  state.tracker = tracking({ pausedReason: 'credits' });
+  await openRanks();
+
+  expect(
+    await screen.findByText(
+      'Paused: not enough credits. It starts again when you have 2 credits.'
+    )
+  ).toBeTruthy();
+  expect(screen.queryByText(/Next check:/)).toBeNull();
+});
+
+it('changes the tracked keywords, and says what is wrong first', async () => {
+  state.tracker = tracking();
+  await openRanks();
+  await screen.findByText('Position 3');
+  press('Edit keywords');
+  const field = (number: number) =>
+    card().getByLabelText(`Tracked keyword ${number}`) as HTMLInputElement;
+  expect(field(2).value).toBe('calendar');
+  // the check form under the card keeps its own names
+  expect(screen.getByLabelText('Keyword 1')).toBeTruthy();
+
+  fireEvent.change(field(2), { target: { value: 'post scheduler' } });
+  press('Save keywords');
+  expect(
+    card().getByText(
+      'Each keyword needs 2 to 80 characters, and no two can be the same.'
+    )
+  ).toBeTruthy();
+  expect(sent('/seo/rank-trackers/t1/keywords', 'PUT')).toEqual([]);
+
+  fireEvent.change(field(2), { target: { value: ' auto poster ' } });
+  await act(async () => press('Save keywords'));
+
+  expect(sent('/seo/rank-trackers/t1/keywords', 'PUT')).toEqual([
+    { keywords: ['post scheduler', 'auto poster'] },
+  ]);
+  expect(card().queryByLabelText('Tracked keyword 1')).toBeNull();
+});
+
+it('drops a failed save when the change is cancelled', async () => {
+  state.tracker = tracking();
+  await openRanks();
+  await screen.findByText('Position 3');
+  press('Edit keywords');
+  api.request.mockImplementationOnce(async () => reply({}, 500));
+  await act(async () => press('Save keywords'));
+  expect(card().getByText('We could not save that. Try again.')).toBeTruthy();
+
+  press('Cancel');
+
+  expect(screen.queryByText('We could not save that. Try again.')).toBeNull();
+});
+
+it('notes, without stopping the save, a week that costs more than is left', async () => {
+  state.tracker = tracking();
+  state.ranks = lookups({ credits: { left: 2, limit: 300, monthly: true } });
+  await openRanks();
+  await screen.findByText('Position 3');
+  press('Edit keywords');
+  const note =
+    'This is more than the 2 credits you have left. Tracking pauses if that is still so at the next check.';
+  expect(screen.queryByText(note)).toBeNull();
+
+  fireEvent.click(card().getByRole('button', { name: 'Add a keyword' }));
+  fireEvent.change(card().getByLabelText('Tracked keyword 3'), {
+    target: { value: 'auto poster' },
+  });
+
+  expect(card().getByText(note)).toBeTruthy();
+  await act(async () => press('Save keywords'));
+  expect(sent('/seo/rank-trackers/t1/keywords', 'PUT')).toHaveLength(1);
+});
+
+it('switches the email and stops after asking', async () => {
+  state.tracker = tracking();
+  await openRanks();
+  await screen.findByText('Position 3');
+
+  await act(async () => {
+    fireEvent.click(
+      card().getByRole('switch', { name: 'Email me the weekly result' })
+    );
+  });
+  expect(sent('/seo/rank-trackers/t1', 'PUT')).toEqual([
+    { emailEnabled: false },
+  ]);
+
+  api.confirm.mockResolvedValueOnce(false);
+  await act(async () => press('Stop tracking'));
+  expect(sent('/seo/rank-trackers/t1', 'DELETE')).toEqual([]);
+
+  api.confirm.mockResolvedValueOnce(true);
+  await act(async () => press('Stop tracking'));
+  expect(sent('/seo/rank-trackers/t1', 'DELETE')).toEqual([null]);
+  expect(screen.queryByText('Position 3')).toBeNull();
+});
+
+it('tracks a finished check from its result, asking before it replaces another site', async () => {
+  state.tracker = tracking({ domain: 'other.com' });
+  nav.open('/seo?tab=ranks&lookup=r1');
+  show();
+  await screen.findByRole('heading', { name: 'acme.com' });
+  const button = await screen.findByRole('button', {
+    name: 'Track these instead',
+  });
+  // tracking is on, for other keywords, so the fold must not say it is off
+  expect(screen.queryByText('Off')).toBeNull();
+
+  api.confirm.mockResolvedValueOnce(false);
+  await act(async () => {
+    fireEvent.click(button);
+  });
+  expect(posted('/seo/rank-trackers')).toEqual([]);
+
+  api.confirm.mockResolvedValueOnce(true);
+  await act(async () => {
+    fireEvent.click(button);
+  });
+  expect(posted('/seo/rank-trackers')).toEqual([{ lookupId: 'r1' }]);
+});
+
+it('says on a result that its keywords are tracked already', async () => {
+  state.tracker = tracking({
+    keywords: ['post scheduler', 'bad link', 'calendar', 'poster'],
+    market: 'th',
+  });
+  nav.open('/seo?tab=ranks&lookup=r1');
+  show();
+
+  expect(await screen.findByText('Weekly tracking is on')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: /Track these/ })
+  ).toBeNull();
+});
+
+it.each([
+  [
+    { pausedReason: 'credits' },
+    { left: 1, limit: 300, monthly: true },
+    'Paused: not enough credits. It starts again when you have 2 credits.',
+  ],
+  [
+    {},
+    { left: 0, limit: 30, monthly: false },
+    'Paused: your free credits are used up.',
+  ],
+])(
+  'says on a result that its keywords are tracked but paused (%#)',
+  async (patch, credits, why) => {
+    state.tracker = tracking(patch);
+    state.ranks = lookups({ credits });
+    state.stored.r1 = { ...ranks, input: checkedRanks.input };
+    nav.open('/seo?tab=ranks&lookup=r1');
+    show();
+
+    await screen.findByRole('heading', { name: 'acme.com' });
+    expect((await screen.findAllByText(why)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Weekly tracking is on')).toBeNull();
+    expect(screen.queryByText('On')).toBeNull();
+  }
+);

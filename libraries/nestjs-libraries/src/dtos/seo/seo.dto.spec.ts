@@ -154,6 +154,7 @@ describe('CheckSeoRanksDto', () => {
     [['k'.repeat(80), 'ok']],
     [many(10)],
     [['website builder', 'paid: ads', 'composite: materials', 'site map']],
+    [['pizza \u{1F355} near me', 'caf\u00e9 \u65b0\u5bbf']],
   ])('accepts the keywords %j', async (keywords) => {
     await expect(
       read(CheckSeoRanksDto, { ...ranks, keywords })
@@ -175,6 +176,10 @@ describe('CheckSeoRanksDto', () => {
     ['an excluded operator', { keywords: ['recipes -inurl:blog'] }],
     ['an operator on a second line', { keywords: ['recipes\nfiletype:pdf'] }],
     ['an unknown market', { market: 'moon' }],
+    // the database cannot keep the first and the last of these
+    ['a NUL character', { keywords: ['recipe\u0000app'] }],
+    ['a tab inside a keyword', { keywords: ['recipe\tapp'] }],
+    ['half of an emoji', { keywords: ['recipe \ud83c'] }],
   ])('rejects %s', async (_, change) => {
     await expect(
       read(CheckSeoRanksDto, { ...ranks, ...change })

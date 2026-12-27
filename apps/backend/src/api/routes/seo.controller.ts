@@ -15,12 +15,15 @@ import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.serv
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
+import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import {
   CheckSeoRanksDto,
   ListSeoLookupsDto,
   SearchSeoKeywordsDto,
+  SeoRankKeywordsDto,
   SeoWebsiteDto,
   StartSeoCheckDto,
+  StartSeoRankTrackerDto,
   StartSeoTrackerDto,
   SuggestSeoQuestionsDto,
   UpdateSeoTrackerDto,
@@ -33,7 +36,8 @@ export class SeoController {
     private _seoService: SeoService,
     private _seoLookupService: SeoLookupService,
     private _seoTrackerService: SeoTrackerService,
-    private _seoSiteService: SeoSiteService
+    private _seoSiteService: SeoSiteService,
+    private _seoRankTrackerService: SeoRankTrackerService
   ) {}
 
   @Get('/checks')
@@ -82,6 +86,45 @@ export class SeoController {
     @Param('id') id: string
   ) {
     return this._seoTrackerService.stop(org.id, id);
+  }
+
+  @Get('/rank-trackers')
+  getRankTracker(@GetOrgFromRequest() org: Organization) {
+    return this._seoRankTrackerService.get(org.id);
+  }
+
+  @Post('/rank-trackers')
+  startRankTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: StartSeoRankTrackerDto
+  ) {
+    return this._seoRankTrackerService.start(org.id, body);
+  }
+
+  @Put('/rank-trackers/:id')
+  updateRankTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: UpdateSeoTrackerDto
+  ) {
+    return this._seoRankTrackerService.setEmail(org.id, id, body);
+  }
+
+  @Put('/rank-trackers/:id/keywords')
+  updateRankKeywords(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: SeoRankKeywordsDto
+  ) {
+    return this._seoRankTrackerService.setKeywords(org.id, id, body);
+  }
+
+  @Delete('/rank-trackers/:id')
+  stopRankTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._seoRankTrackerService.stop(org.id, id);
   }
 
   @Post('/questions')

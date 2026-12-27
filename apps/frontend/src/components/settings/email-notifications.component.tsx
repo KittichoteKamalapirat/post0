@@ -124,10 +124,10 @@ const EmailNotificationsComponent = () => {
   if (seoEnabled) {
     rows.push({
       key: 'sendWeeklyScoreEmails',
-      label: t('weekly_score_emails', 'Weekly AI score emails'),
+      label: t('weekly_score_emails', 'Weekly SEO emails'),
       description: t(
         'weekly_score_emails_description',
-        "Receive your workspace's weekly AI score check by email"
+        "Receive your workspace's weekly AI score and Google rank by email"
       ),
     });
   }
