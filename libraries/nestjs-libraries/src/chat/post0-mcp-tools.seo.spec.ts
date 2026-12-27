@@ -296,7 +296,10 @@ const setup = ({ pro = true } = {}) => {
       },
     ]),
   };
+  // bought credits still unspent, as the ledger counts them
+  let bought = 0;
   const subscription = {
+    extraCredits: async () => ({ extra: bought, covered: 0 }),
     usedCredits: async (org: string) =>
       charges
         .filter((c) => c.org === org)
@@ -352,6 +355,9 @@ const setup = ({ pro = true } = {}) => {
     charge: subscription.chargeCredits,
     spend: (credits: number) =>
       charges.push({ id: 'spent', org: 'org-1', credits }),
+    buy: (credits: number) => {
+      bought = credits;
+    },
     track: (value: unknown) => (tracker = value),
     trackRanks: (value: unknown) => (rankTracker = value),
     // the provider has every answer ready, and the pause between reads is over
@@ -597,6 +603,33 @@ describe('SEO MCP tools', () => {
 
       expect(checks).toEqual([]);
       expect(charge).not.toHaveBeenCalled();
+    });
+
+    it('counts bought credits, and names them only while they are sold', async () => {
+      const { call, charge, spend, buy } = setup();
+      spend(300);
+      await expect(call('checkPost0AiSearch', check)).rejects.toThrow(
+        /^Not enough credits for this check$/
+      );
+      process.env.POST0_SEO_PACKS_ENABLED = 'true';
+      await expect(call('checkPost0AiSearch', check)).rejects.toThrow(
+        'Extra credits can be bought on the SEO page.'
+      );
+      delete process.env.POST0_SEO_PACKS_ENABLED;
+
+      buy(500);
+      expect(await call('getPost0SeoScore', {})).toMatchObject({
+        credits: { left: 500, limit: 300, monthly: true },
+      });
+      mockLocks.clear();
+      await call('checkPost0AiSearch', check);
+      expect(charge).toHaveBeenCalledWith(
+        'check-1',
+        'org-1',
+        'seo_credits',
+        4,
+        0
+      );
     });
 
     it('says a check is already running instead of charging twice', async () => {
@@ -1343,7 +1376,10 @@ describe('SEO MCP tools', () => {
       const seo = new SeoService(
         repository,
         null!,
-        { usedCredits: async () => 0 } as any,
+        {
+          usedCredits: async () => 0,
+          extraCredits: async () => ({ extra: 0, covered: 0 }),
+        } as any,
         { enabled: () => false } as any,
         null!
       );

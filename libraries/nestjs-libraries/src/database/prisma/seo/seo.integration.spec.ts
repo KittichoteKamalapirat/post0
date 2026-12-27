@@ -34,6 +34,10 @@ jest.mock(
 );
 
 // Use a disposable, migrated local DB only. Never use the application's DB by default.
+// the service is mocked above for what it pulls in, the ledger is real here
+const { SubscriptionService } = jest.requireActual(
+  '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service'
+);
 const url = process.env.POST0_WORKSPACE_TEST_URL;
 const integration =
   url && new URL(url).hostname === '127.0.0.1' ? describe : describe.skip;
@@ -99,8 +103,10 @@ integration('SEO in PostgreSQL', () => {
         };
       },
     };
+    const ledger = new SubscriptionService(credits, null!, null!);
     const subscription = {
       usedCredits: credits.getCreditsFrom.bind(credits),
+      extraCredits: ledger.extraCredits.bind(ledger),
       chargeCredits: credits.chargeCredits.bind(credits),
     } as never;
     service = new SeoService(
@@ -573,6 +579,52 @@ integration('SEO in PostgreSQL', () => {
       credits: 0,
     });
     expect(await balance(org)).toBe(1);
+  });
+
+  it('spends bought credits after the allowance and counts a checkout once', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const ledger = new SubscriptionService(credits, null!, null!);
+    const purchase = {
+      organizationId: org,
+      type: 'seo_credits',
+      packId: 'seo_small',
+      credits: 500,
+      amount: 900,
+      currency: 'usd',
+      stripeSessionId: `cs_${org}`,
+      stripePaymentIntentId: `pi_${org}`,
+    };
+    // 2 left of the 300, an AI check needs 3 more than that
+    await spend(org, 298);
+
+    const added = await Promise.all(
+      [1, 2, 3, 4, 5].map(() => ledger.addCreditPurchase(purchase))
+    );
+    expect(added.filter(Boolean)).toHaveLength(1);
+    expect(await db.creditPurchase.count({ where: { organizationId: org } }))
+      .toBe(1);
+    expect(await balance(org)).toBe(502);
+    expect(await balance(other)).toBe(300);
+
+    answer = { state: 'answered', answer: 'Acme.', citations: [] };
+    failing = ['gemini'];
+    const { id } = (await service.startCheck(org, body))!;
+    // 4 charged, 2 of them bought, and 2 answers failed: the bought come back
+    expect(
+      await db.credits.findUnique({
+        where: { id },
+        select: { credits: true, allowanceCredits: true },
+      })
+    ).toEqual({ credits: 4, allowanceCredits: 2 });
+    await service.getCheck(org, id);
+    expect(await balance(org)).toBe(500);
+
+    // half the money back takes half the credits
+    await ledger.refundCreditPurchase(`pi_${org}`, 450, 900);
+    await ledger.refundCreditPurchase(`pi_${org}`, 450, 900);
+    expect(await balance(org)).toBe(250);
+    expect(await ledger.getCreditPurchases(other, 'seo_credits')).toEqual([]);
   });
 
   const tracker = async (org: string, nextRunAt = longAgo(1).createdAt) => {

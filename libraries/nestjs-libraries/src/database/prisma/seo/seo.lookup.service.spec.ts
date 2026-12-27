@@ -83,6 +83,8 @@ const check: StartSeoCheckDto = {
 };
 
 const setup = ({ pro = true, configured = true } = {}) => {
+  // bought credits still unspent, as the ledger counts them
+  let bought = 0;
   const lookups: any[] = [];
   const checkRows: any[] = [];
   const answers: any[] = [];
@@ -123,6 +125,7 @@ const setup = ({ pro = true, configured = true } = {}) => {
         .filter((c) => c.org === org && !dayjs(c.at).isBefore(from))
         .reduce((sum, c) => sum + c.credits, 0),
     chargeCredits: charge,
+    extraCredits: async () => ({ extra: bought, covered: 0 }),
   };
   const repository = {
     createLookup: async (organizationId: string, data: any) => {
@@ -277,6 +280,9 @@ const setup = ({ pro = true, configured = true } = {}) => {
     googleResults,
     left,
     spend,
+    buy: (credits: number) => {
+      bought = credits;
+    },
     open,
   };
 };
@@ -337,6 +343,28 @@ describe('SeoLookupService', () => {
     });
     expect(charge).not.toHaveBeenCalled();
     expect(lookups).toEqual([]);
+  });
+
+  describe('bought credits', () => {
+    it('run a lookup the allowance cannot pay for', async () => {
+      const { service, charge, buy, spend, open } = setup();
+      spend(300);
+      await expect(
+        service.searchKeywords('org', search)
+      ).rejects.toMatchObject({ status: 409, message: 'Not enough credits' });
+
+      buy(5);
+      const { id } = (await service.searchKeywords('org', search))!;
+
+      expect(charge).toHaveBeenCalledWith(
+        expect.any(String),
+        'org',
+        'seo_credits',
+        5,
+        0
+      );
+      expect(await open(id)).toMatchObject({ status: 'done' });
+    });
   });
 
   describe('keyword ideas', () => {
