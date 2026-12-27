@@ -31,6 +31,11 @@ import { AgentRunService } from '@post0/nestjs-libraries/database/prisma/agent-r
 import { CreatePublicCommentDto } from '@post0/nestjs-libraries/dtos/comments/add.comment.dto';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 import { SiteCheckDto } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
+import { AiRecommendService } from '@post0/nestjs-libraries/ai-recommend/ai-recommend.service';
+import {
+  AiRecommendDto,
+  AiRecommendViewDto,
+} from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
 import { Throttle } from '@nestjs/throttler';
 import { ThrottlerRealIpGuard } from '@post0/nestjs-libraries/throttler/throttler.provider';
 
@@ -45,7 +50,8 @@ export class PublicController {
     private _postsService: PostsService,
     private _subscriptionService: SubscriptionService,
     private _agentRunService: AgentRunService,
-    private _siteCheckService: SiteCheckService
+    private _siteCheckService: SiteCheckService,
+    private _aiRecommendService: AiRecommendService
   ) {}
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
@@ -72,6 +78,23 @@ export class PublicController {
   @Throttle({ default: { limit: 30, ttl: 3600000 } })
   async checkSite(@Query() query: SiteCheckDto) {
     return this._siteCheckService.check(query.url);
+  }
+
+  // The free "does ChatGPT recommend you" tool. Every new question is paid for,
+  // so each visitor gets a few a day, and everyone together has a cap
+  @Post('/ai-recommend')
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 3, ttl: 86400000 } })
+  async startAiRecommend(@Body() body: AiRecommendDto) {
+    return this._aiRecommendService.start(body);
+  }
+
+  @Get('/ai-recommend/:id')
+  async getAiRecommend(
+    @Param('id') id: string,
+    @Query() query: AiRecommendViewDto
+  ) {
+    return this._aiRecommendService.get(id, query.brand);
   }
 
   @Get(`/posts/:id`)

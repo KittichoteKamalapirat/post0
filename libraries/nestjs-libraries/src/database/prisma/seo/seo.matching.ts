@@ -30,7 +30,7 @@ const isSourceMarker = (label: string, url: string) => {
 
 // The provider's text is not ours to trust: the bounded repeats in this file, and
 // [ \t] where \s would run over blank lines, keep it from holding up the server
-const markdownToText = (markdown: string) =>
+export const markdownToText = (markdown: string) =>
   markdown
     .replace(/!\[[^\]]{0,500}\]\([^)\s]{0,2000}\)/g, '')
     .replace(

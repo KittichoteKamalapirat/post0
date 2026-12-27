@@ -81,6 +81,7 @@ import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.serv
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
+import { AiRecommendService } from '@post0/nestjs-libraries/ai-recommend/ai-recommend.service';
 import { ListenerRepository } from '@post0/nestjs-libraries/database/prisma/listeners/listener.repository';
 import { LeagueRepository } from '@post0/nestjs-libraries/database/prisma/league/league.repository';
 import { LeagueService } from '@post0/nestjs-libraries/database/prisma/league/league.service';
@@ -174,6 +175,7 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     SeoLookupService,
     SeoTrackerService,
     SeoSiteService,
+    AiRecommendService,
     ListenerRepository,
     ListenerService,
     AgentRunRepository,

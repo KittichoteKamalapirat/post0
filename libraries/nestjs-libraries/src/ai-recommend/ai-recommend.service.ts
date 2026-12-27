@@ -1,0 +1,332 @@
+import { HttpException, Injectable } from '@nestjs/common';
+import { createHash } from 'crypto';
+import { sortBy, uniq } from 'lodash';
+import { parse } from 'tldts';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
+import {
+  DataforseoError,
+  DataforseoService,
+} from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
+import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
+import {
+  brandKey,
+  domainStem,
+  markdownToText,
+  matchBrands,
+  otherBrands,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
+import { siteKind } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
+import {
+  AI_RECOMMEND_BRAND_MAX,
+  AiRecommendDto,
+  aiRecommendQuestionProblem,
+  AiRecommendResult,
+} from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
+import { asText } from '@post0/nestjs-libraries/integrations/social/public-link';
+
+// long enough for a shared link to be opened
+const KEPT_SECONDS = 24 * 3600;
+// longer than the live answer and the model that reads it
+const RUN_SECONDS = 180;
+const DAILY_CAP = 200;
+const EXCERPT_LENGTH = 700;
+const MAX_SOURCES = 10;
+const UNAVAILABLE =
+  'This check is not available right now. Please try again later.';
+const USED_UP =
+  'The free checks for today are used up. Come back tomorrow, or sign up to check your own questions.';
+const GONE =
+  'This result is no longer kept. Results last a day. Run the check again.';
+
+// as the answer stands, so it can be read again for another name
+type Answered = {
+  brand: string;
+  answer: string;
+  sources: string[];
+  // as the model listed them, null when it could not
+  names: string[] | null;
+};
+
+type Kept = {
+  id: string;
+  site: string;
+  question: string;
+  checkedAt: string;
+} & ({ status: 'pending' | 'failed' } | ({ status: 'done' } & Answered));
+
+// What the site is called: the part of its title that spells its address, or
+// else the address's own name. "getacme.com" and "acmeapp.com" are Acme
+const brandFrom = (domain: string, title: string) => {
+  const label =
+    parse(domain, { allowPrivateDomains: true }).domainWithoutSuffix || domain;
+  const wanted = [label, label.replace(/^(get|try|use|join)|(app|hq)$/g, '')]
+    .concat(domain)
+    .map(brandKey)
+    .filter((key) => key.length >= 3);
+  const said = title
+    .split(/\s*[|–—·•:]\s*|\s+-\s+/)
+    .map((part) => part.trim())
+    .find(
+      (part) =>
+        part.length <= AI_RECOMMEND_BRAND_MAX &&
+        wanted.includes(brandKey(part))
+    );
+  return said || domainStem(domain) || domain;
+};
+
+// the answer is not ours to give away whole
+const excerptOf = (answer: string) => {
+  const text = markdownToText(answer)
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (text.length <= EXCERPT_LENGTH) {
+    return text;
+  }
+  const head = text.slice(0, EXCERPT_LENGTH);
+  const space = Math.max(head.lastIndexOf(' '), head.lastIndexOf('\n'));
+  return `${(space > 0 ? head.slice(0, space) : head)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trimEnd()}…`;
+};
+
+const view = (kept: Kept, typed?: string): AiRecommendResult => {
+  const { id, site, question, checkedAt } = kept;
+  const brand =
+    asText(typed, AI_RECOMMEND_BRAND_MAX) ||
+    (kept.status === 'done' ? kept.brand : brandFrom(site, ''));
+  const base = { id, site, brand, question, checkedAt };
+
+  if (kept.status !== 'done') {
+    // a run the server stopped in the middle of never ends by itself
+    const late =
+      Date.now() - Date.parse(checkedAt) > RUN_SECONDS * 1000 &&
+      kept.status === 'pending';
+    return {
+      ...base,
+      status: late ? 'failed' : kept.status,
+      named: false,
+      cited: false,
+      brands: [],
+      sources: [],
+      excerpt: '',
+    };
+  }
+
+  const own = { name: brand, domain: site, own: true };
+  const [match] = matchBrands(
+    kept.answer,
+    kept.sources.map((domain) => ({ domain })),
+    [own]
+  );
+  const listed =
+    kept.names &&
+    matchBrands(
+      kept.answer,
+      [],
+      [
+        own,
+        ...otherBrands(kept.answer, kept.names, [own]).map((name) => ({
+          name,
+          own: false,
+        })),
+      ]
+    );
+
+  return {
+    ...base,
+    status: 'done',
+    named: match.mentioned,
+    cited: match.cited,
+    brands:
+      listed &&
+      sortBy(
+        listed.filter((p) => p.mentioned),
+        'firstMention'
+      ).map(({ name, own }) => ({ name, own })),
+    sources: kept.sources
+      .slice(0, MAX_SOURCES)
+      .map((domain) => ({ domain, kind: siteKind(domain, site) })),
+    excerpt: excerptOf(kept.answer),
+  };
+};
+
+const recordKey = (id: string) => `aiRecommend:${id}`;
+const lockKey = (id: string) => `aiRecommend:lock:${id}`;
+
+// The free "does ChatGPT recommend you" tool on the site. It is open to anyone
+// and every new question is paid for
+@Injectable()
+export class AiRecommendService {
+  constructor(
+    private _siteCheckService: SiteCheckService,
+    private _dataforseoService: DataforseoService,
+    private _openAi: OpenaiService
+  ) {}
+
+  static enabled() {
+    return process.env.POST0_AI_RECOMMEND_ENABLED === 'true';
+  }
+
+  private assertEnabled() {
+    if (!AiRecommendService.enabled()) {
+      throw new HttpException('Not found', 404);
+    }
+  }
+
+  // new questions everyone together may ask in a UTC day
+  private dailyCap() {
+    const set = process.env.POST0_AI_RECOMMEND_DAILY_CAP;
+    const cap = set ? Number(set) : DAILY_CAP;
+    return Number.isInteger(cap) && cap >= 0 ? cap : DAILY_CAP;
+  }
+
+  private async read(id: string): Promise<Kept | null> {
+    const kept = await ioRedis.get(recordKey(id));
+    return kept ? JSON.parse(kept) : null;
+  }
+
+  private save(kept: Kept) {
+    return ioRedis.set(
+      recordKey(kept.id),
+      JSON.stringify(kept),
+      'EX',
+      KEPT_SECONDS
+    );
+  }
+
+  // returns the counter a check that was never billed is taken back from
+  private async countToday() {
+    const counter = `aiRecommendDay:${new Date().toISOString().slice(0, 10)}`;
+    const count = await ioRedis.incr(counter);
+    await ioRedis.expire(counter, 2 * 24 * 3600);
+    if (count > this.dailyCap()) {
+      await ioRedis.decr(counter);
+      throw new HttpException(USED_UP, 429);
+    }
+    return counter;
+  }
+
+  private async run(
+    { id, site, question }: Pick<Kept, 'id' | 'site' | 'question'>,
+    counter: string
+  ) {
+    const failed = async (billed: number) => {
+      await this.save({
+        id,
+        site,
+        question,
+        checkedAt: new Date().toISOString(),
+        status: 'failed',
+      });
+      if (!billed) {
+        await ioRedis.decr(counter);
+      }
+    };
+
+    try {
+      const [answer, title] = await Promise.all([
+        this._dataforseoService.liveAiAnswer('chatgpt', question),
+        // for the name only, so a page that cannot be read stops nothing
+        this._siteCheckService
+          .check(site)
+          .then((result) => result.seen.title)
+          .catch(() => ''),
+      ]);
+      if (answer.state !== 'answered') {
+        await failed(answer.cost || 0);
+        return;
+      }
+
+      const names = await this._openAi
+        .listRecommendedBrands(answer.answer, [])
+        .catch((err): null => {
+          console.error(`AI recommend ${id}: no brands listed:`, err);
+          return null;
+        });
+      await this.save({
+        id,
+        site,
+        question,
+        checkedAt: new Date().toISOString(),
+        status: 'done',
+        brand: brandFrom(site, title),
+        answer: answer.answer,
+        sources: uniq(answer.citations.map((p) => p.domain)),
+        names,
+      });
+    } catch (err) {
+      console.error(`AI recommend ${id} failed:`, err);
+      await failed(err instanceof DataforseoError ? err.cost : 0);
+    } finally {
+      await ioRedis.del(lockKey(id));
+    }
+  }
+
+  // Answers at once. The page asks again until the check is over
+  async start({ site, question, brand }: AiRecommendDto) {
+    this.assertEnabled();
+    const domain = this._siteCheckService
+      .address(site)
+      .hostname.replace(/^www\./, '');
+    const problem = aiRecommendQuestionProblem(question);
+    if (problem) {
+      throw new HttpException(problem, 400);
+    }
+    const asked = asText(question, Infinity)!;
+    const id = createHash('sha256')
+      .update(`${domain}\n${asked.toLowerCase()}`)
+      .digest('hex')
+      .slice(0, 32);
+
+    const known = await this.read(id);
+    if (known?.status === 'done') {
+      return view(known, brand);
+    }
+    if (!this._dataforseoService.enabled() || !process.env.OPENAI_API_KEY) {
+      throw new HttpException(UNAVAILABLE, 503);
+    }
+
+    const pending: Kept = {
+      id,
+      site: domain,
+      question: asked,
+      checkedAt: new Date().toISOString(),
+      status: 'pending',
+    };
+    // one press asks, any other one waits for it
+    if (!(await ioRedis.set(lockKey(id), '1', 'EX', RUN_SECONDS, 'NX'))) {
+      return view(pending, brand);
+    }
+
+    let counter: string;
+    try {
+      // the one that held the lock may have finished since we looked
+      const finished = await this.read(id);
+      if (finished?.status === 'done') {
+        await ioRedis.del(lockKey(id));
+        return view(finished, brand);
+      }
+      counter = await this.countToday();
+      await this.save(pending);
+    } catch (err) {
+      await ioRedis.del(lockKey(id));
+      throw err;
+    }
+
+    // not waited for: a live answer can take longer than a request may
+    this.run(pending, counter).catch((err) =>
+      console.error(`AI recommend ${id} was not saved:`, err)
+    );
+    return view(pending, brand);
+  }
+
+  async get(id: string, brand?: string) {
+    this.assertEnabled();
+    const kept = /^[a-f0-9]{32}$/.test(id) ? await this.read(id) : null;
+    if (!kept) {
+      throw new HttpException(GONE, 404);
+    }
+    return view(kept, brand);
+  }
+}

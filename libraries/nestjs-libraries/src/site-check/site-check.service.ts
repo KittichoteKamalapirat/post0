@@ -92,7 +92,8 @@ export class SiteCheckService {
     }
   }
 
-  private address(text: string) {
+  // also how other tools on the site read a website a visitor typed
+  address(text: string) {
     const value = text.trim();
     let url: URL | undefined;
     try {
