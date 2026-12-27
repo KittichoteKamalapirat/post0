@@ -8,10 +8,10 @@ import { Button } from '@post0/react/form/button';
 import { Input } from '@post0/react/form/input';
 import {
   RowButton,
-  SettingsEmpty,
   SettingsHeader,
   SettingsSection,
 } from '@post0/frontend/components/design/primitives';
+import { seen, Working } from '@post0/frontend/components/design/working';
 import { SiteCheckReport } from '@post0/frontend/components/post0-site/site-check';
 import { SeoWebsiteDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
@@ -87,10 +87,12 @@ export const SeoSite: FC<{
     }));
     let next: SeoSiteDraft['answer'];
     try {
-      const response = await fetch('/seo/site', {
-        method: 'POST',
-        body: JSON.stringify({ domain }),
-      });
+      const response = await seen(
+        fetch('/seo/site', {
+          method: 'POST',
+          body: JSON.stringify({ domain }),
+        })
+      );
       next = response.ok
         ? { result: await response.json() }
         : { problem: await why(response) };
@@ -184,9 +186,16 @@ export const SeoSite: FC<{
           : ''}
       </p>
       {reading && !result && (
-        <SettingsEmpty>
-          <span className="[overflow-wrap:anywhere]">{readingText}</span>
-        </SettingsEmpty>
+        // the status above says it to a screen reader
+        <div aria-hidden="true">
+          <Working
+            steps={[
+              t('seo_site_step_open', 'Opening your website'),
+              t('seo_site_step_allowed', 'Checking if AI apps are allowed in'),
+              t('seo_site_step_read', 'Reading the text they would see'),
+            ]}
+          />
+        </div>
       )}
       {!!result && (
         <div className="flex flex-col gap-[24px]">

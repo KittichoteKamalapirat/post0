@@ -17,6 +17,12 @@ import {
   SettingsHeader,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
+import {
+  Fold,
+  Folds,
+  foldTextClassName,
+  ResultHeadline,
+} from '@post0/frontend/components/design/result';
 import { Chip } from '@post0/frontend/components/inspiration/inspiration.filters';
 import { RemovedBar } from '@post0/frontend/components/inspiration/inspiration.removed.bar';
 import { ListenerCard } from '@post0/frontend/components/listening/listener.card';
@@ -30,6 +36,7 @@ import {
 import { useMatches } from '@post0/frontend/components/listening/use.matches';
 import {
   checksDone,
+  checkState,
   Listener,
   ListenerMatch,
   NoIdeas,
@@ -39,8 +46,10 @@ import {
   ViewState,
 } from '@post0/frontend/components/listening/listening.types';
 
-const gridClassName =
-  'grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-[12px]';
+const listClassName = 'flex flex-col gap-[14px]';
+
+// the newest day with its best fits on top, the others are a press away
+const FIRST = 3;
 
 const retryClassName = `${pillOutlineClassName} inline-flex h-[34px] px-[14px] text-[13px]`;
 
@@ -151,6 +160,9 @@ export const ListeningView: FC = () => {
     filter: null,
     dismissed: null,
   });
+  const [all, setAll] = useState(false);
+  // null until the customer opens or closes the listeners
+  const [listenersOpen, setListenersOpen] = useState<boolean | null>(null);
   // a deleted listener cannot stay picked
   const filter = listeners.some((listener) => listener.id === view.filter)
     ? view.filter
@@ -352,7 +364,7 @@ export const ListeningView: FC = () => {
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [matches.hasMore, matches.loadMore]);
+  }, [all, matches.hasMore, matches.loadMore]);
 
   const addButton = (
     <button
@@ -371,7 +383,7 @@ export const ListeningView: FC = () => {
         onRetry={() => void mutate()}
       />
     ) : (
-      <div className={gridClassName} aria-busy="true">
+      <div className={listClassName} aria-busy="true">
         <Skeleton className="h-[150px] rounded-[12px]" />
         <Skeleton className="h-[150px] rounded-[12px]" />
       </div>
@@ -399,44 +411,78 @@ export const ListeningView: FC = () => {
     !matches.failed &&
     !matches.hasMore;
 
+  // with no ideas from any of them, or a check that failed, the listeners are what matters
+  const showListeners =
+    listenersOpen ??
+    ((empty && filter === null) ||
+      listeners.some(({ lastRun }) => checkState(lastRun).kind === 'failed'));
+  const shown = all ? matches.items : matches.items.slice(0, FIRST);
+  const hasOthers =
+    matches.items.length > FIRST || matches.hasMore || listeners.length > 1;
+
   return (
-    <div className="flex flex-col gap-[28px]">
-      <section className="flex flex-col gap-[12px]">
-        <SettingsHeader
-          title={t('listening_listeners', 'Listeners')}
-          description={
-            full
-              ? t(
-                  'listening_limit',
-                  'You can have {{limit}} listeners. Delete one to add another.',
-                  { limit: data.limit }
-                )
-              : t('listening_listeners_note', 'We check each one once a day.')
-          }
-          action={full ? undefined : addButton}
-        />
-        <ul className="grid grid-cols-2 gap-[12px] mobile:grid-cols-1">
-          {listeners.map((listener) => (
-            <ListenerCard
-              key={listener.id}
-              listener={listener}
-              onToggle={() => toggle(listener)}
-              onCheck={() => check(listener)}
-              onEdit={() => openForm(listener)}
-              onDelete={() => remove(listener)}
+    <div className="w-full max-w-[760px] mx-auto flex flex-col gap-[24px] pt-[12px]">
+      {matches.items.length > 0 && (
+        <ResultHeadline>
+          {t('listening_headline', '{{count}} ideas from real questions', {
+            count: shown.length,
+          })}
+        </ResultHeadline>
+      )}
+      <Folds>
+        <Fold
+          title={t('listening_for', 'Listening for {{names}}', {
+            names: listeners.map(({ name }) => `“${name}”`).join(', '),
+            interpolation: { escapeValue: false },
+          })}
+          aside={t('listening_change', 'Change')}
+          open={showListeners}
+          onToggle={(open) => {
+            if (open !== showListeners) {
+              setListenersOpen(open);
+            }
+          }}
+        >
+          <div className="flex flex-col gap-[12px] pt-[6px]">
+            <SettingsHeader
+              description={
+                full
+                  ? t(
+                      'listening_limit',
+                      'You can have {{limit}} listeners. Delete one to add another.',
+                      { limit: data.limit }
+                    )
+                  : t(
+                      'listening_listeners_note',
+                      'We check each one once a day.'
+                    )
+              }
+              action={full ? undefined : addButton}
             />
-          ))}
-        </ul>
-      </section>
-      <section className="flex flex-col gap-[12px]">
-        <h2 className="text-[18px] leading-[1.3] font-[600] tracking-[-0.01em] text-post0-ink">
-          {t('listening_ideas', 'Ideas')}
-        </h2>
-        {listeners.length > 1 && (
+            <ul className={listClassName}>
+              {listeners.map((listener) => (
+                <ListenerCard
+                  key={listener.id}
+                  listener={listener}
+                  onToggle={() => toggle(listener)}
+                  onCheck={() => check(listener)}
+                  onEdit={() => openForm(listener)}
+                  onDelete={() => remove(listener)}
+                />
+              ))}
+            </ul>
+          </div>
+        </Fold>
+      </Folds>
+      <section
+        aria-label={t('listening_ideas', 'Ideas')}
+        className="flex flex-col gap-[14px]"
+      >
+        {all && listeners.length > 1 && (
           <div
             role="group"
             aria-label={t('listening_filter', 'Listener')}
-            className="flex flex-wrap gap-[8px]"
+            className="flex flex-wrap justify-center gap-[8px]"
           >
             <Chip
               on={filter === null}
@@ -465,21 +511,22 @@ export const ListeningView: FC = () => {
           />
         )}
         {matches.isLoading && matches.items.length === 0 && (
-          <div className={gridClassName} aria-busy="true">
+          <div className={listClassName} aria-busy="true">
             {[0, 1, 2].map((tile) => (
-              <Skeleton key={tile} className="h-[220px] rounded-[12px]" />
+              <Skeleton key={tile} className="h-[150px] rounded-[24px]" />
             ))}
           </div>
         )}
         {empty && (
           <Notice {...noIdeasText(noIdeas(picked, !!view.dismissed))} />
         )}
-        {matches.items.length > 0 && (
-          <ul className={gridClassName}>
-            {matches.items.map((match) => (
+        {shown.length > 0 && (
+          <ul className={listClassName}>
+            {shown.map((match, index) => (
               <MatchCard
                 key={match.id}
                 match={match}
+                first={index === 0}
                 onCopy={() => void copy(match.idea)}
                 onUsed={() => void toggleUsed(match)}
                 onDismiss={() => void dismiss(match)}
@@ -487,7 +534,16 @@ export const ListeningView: FC = () => {
             ))}
           </ul>
         )}
-        {matches.hasMore && (
+        {!all && shown.length > 0 && hasOthers && (
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className={`${pillOutlineClassName} inline-flex self-center h-[44px] px-[20px] text-[14px]`}
+          >
+            {t('listening_see_all', 'See all ideas')}
+          </button>
+        )}
+        {all && matches.hasMore && (
           <button
             ref={more}
             type="button"
@@ -501,6 +557,26 @@ export const ListeningView: FC = () => {
           </button>
         )}
       </section>
+      {matches.items.length > 0 && (
+        <Folds>
+          <Fold title={t('how_this_works', 'How this works')}>
+            <div className={foldTextClassName}>
+              <p>
+                {t(
+                  'listening_how',
+                  'Once a day we look for new conversations about your questions on the web. AI writes an idea for each one that fits.'
+                )}
+              </p>
+              <p>
+                {t(
+                  'listening_how_score',
+                  'The number says how well the conversation fits what you want to hear about, out of 100. The newest day comes first, and the best fit of that day is on top.'
+                )}
+              </p>
+            </div>
+          </Fold>
+        </Folds>
+      )}
       {view.dismissed?.undoable && (
         <RemovedBar
           key={view.dismissed.id}

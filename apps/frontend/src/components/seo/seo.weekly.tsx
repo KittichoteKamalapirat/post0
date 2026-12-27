@@ -14,11 +14,15 @@ import {
   RowButton,
   Switch,
 } from '@post0/frontend/components/design/primitives';
+import { Fold } from '@post0/frontend/components/design/result';
 import { useDecisionModal } from '@post0/frontend/components/layout/new-modal';
 import { usePost0Paywall } from '@post0/frontend/components/billing/post0.paywall';
 import { SEO_TRACKED_QUESTIONS } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
-import { Problem, serverMessage } from '@post0/frontend/components/seo/seo.form';
+import {
+  Problem,
+  serverMessage,
+} from '@post0/frontend/components/seo/seo.form';
 import { seoDate } from '@post0/frontend/components/seo/seo.lookups';
 import {
   SeoCheck,
@@ -45,7 +49,10 @@ const useChange = () => {
           )
         : t('seo_no_score', 'No assistant gave an answer this time');
     }
-    const previous = history.slice(0, -1).reverse().find((p) => p.score);
+    const previous = history
+      .slice(0, -1)
+      .reverse()
+      .find((p) => p.score);
     if (!previous) {
       return t('seo_weekly_first', 'First week');
     }
@@ -385,16 +392,21 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
   if (!data) {
     return null;
   }
+  const title = t('seo_weekly_repeat', 'Check this every week');
   if (data.tracker) {
     return data.tracker.history.some((p) => p.checkId === check.id) ? (
-      <p className="flex items-center gap-[6px] text-[14px] font-[600]">
-        <Check size={16} aria-hidden />
-        {t('seo_weekly_on', 'Weekly check is on')}
-      </p>
-    ) : (
+      <Fold title={title} aside={t('seo_weekly_state_on', 'On')}>
+        <p className="flex items-center gap-[6px] text-[14px] font-[600]">
+          <Check size={16} aria-hidden />
+          {t('seo_weekly_on', 'Weekly check is on')}
+        </p>
+      </Fold>
+    ) : error ? (
       // why a start was refused stays, now that the one in its way is known of
-      <Problem text={error} />
-    );
+      <Fold title={title} open>
+        <Problem text={error} />
+      </Fold>
+    ) : null;
   }
 
   const questions = uniq(check.answers.map((answer) => answer.question)).length;
@@ -435,69 +447,71 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
   };
 
   return (
-    <div className="flex flex-col items-start gap-[8px] bg-white border border-post0-line rounded-[12px] p-[18px] mobile:items-stretch">
-      <Button
-        className="font-[600]"
-        loading={starting}
-        disabled={cannotPay}
-        onClick={start}
-      >
-        {t('seo_weekly_start', 'Check this every week')}
-      </Button>
-      <p className="text-[13px] text-post0-muted">
-        {t(
-          'seo_weekly_cost',
-          '{{questions}} x {{assistants}}: up to {{credits}} a week.',
-          {
-            questions: t('seo_weekly_questions', '{{count}} questions', {
-              count: tracked,
-            }),
-            assistants: t('seo_weekly_assistants', '{{count}} assistants', {
-              count: assistants,
-            }),
-            credits: t('seo_cost_credits', '{{count}} credits', {
-              count: cost,
-            }),
-            interpolation: plain,
-          }
-        )}
-      </p>
-      {questions > tracked && (
+    <Fold title={title} aside={t('seo_weekly_state_off', 'Off')}>
+      <div className="flex flex-col items-start gap-[8px] mobile:items-stretch">
+        <Button
+          className="font-[600]"
+          loading={starting}
+          disabled={cannotPay}
+          onClick={start}
+        >
+          {t('seo_weekly_start', 'Start the weekly check')}
+        </Button>
         <p className="text-[13px] text-post0-muted">
           {t(
-            'seo_weekly_first_only',
-            'Only your first {{count}} questions are tracked.',
-            { count: tracked }
+            'seo_weekly_cost',
+            '{{questions}} x {{assistants}}: up to {{credits}} a week.',
+            {
+              questions: t('seo_weekly_questions', '{{count}} questions', {
+                count: tracked,
+              }),
+              assistants: t('seo_weekly_assistants', '{{count}} assistants', {
+                count: assistants,
+              }),
+              credits: t('seo_cost_credits', '{{count}} credits', {
+                count: cost,
+              }),
+              interpolation: plain,
+            }
           )}
         </p>
-      )}
-      {!cannotPay && !monthly && (
-        <p className="text-[13px] font-[600]">
-          {t(
-            'seo_weekly_free_runs_out',
-            'Your free credits do not renew. The weekly check pauses when they run out.'
-          )}
-        </p>
-      )}
-      {cannotPay && (
-        <Problem
-          text={
-            monthly
-              ? t(
-                  'seo_weekly_wait_renewal',
-                  'A week uses {{count}} credits and you have {{left}}. You can start it when your monthly credits renew.',
-                  { count: cost, left }
-                )
-              : t(
-                  'seo_weekly_needs_plan',
-                  'A weekly check needs a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
-                  { count: cost, left }
-                )
-          }
-        />
-      )}
-      {cannotPay && !monthly && <UpgradeButton />}
-      <Problem text={error} />
-    </div>
+        {questions > tracked && (
+          <p className="text-[13px] text-post0-muted">
+            {t(
+              'seo_weekly_first_only',
+              'Only your first {{count}} questions are tracked.',
+              { count: tracked }
+            )}
+          </p>
+        )}
+        {!cannotPay && !monthly && (
+          <p className="text-[13px] font-[600]">
+            {t(
+              'seo_weekly_free_runs_out',
+              'Your free credits do not renew. The weekly check pauses when they run out.'
+            )}
+          </p>
+        )}
+        {cannotPay && (
+          <Problem
+            text={
+              monthly
+                ? t(
+                    'seo_weekly_wait_renewal',
+                    'A week uses {{count}} credits and you have {{left}}. You can start it when your monthly credits renew.',
+                    { count: cost, left }
+                  )
+                : t(
+                    'seo_weekly_needs_plan',
+                    'A weekly check needs a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
+                    { count: cost, left }
+                  )
+            }
+          />
+        )}
+        {cannotPay && !monthly && <UpgradeButton />}
+        <Problem text={error} />
+      </div>
+    </Fold>
   );
 };

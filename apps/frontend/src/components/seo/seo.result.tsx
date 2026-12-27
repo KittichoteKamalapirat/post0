@@ -16,14 +16,29 @@ import { uniq } from 'lodash';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   RowButton,
+  SettingsCard,
   SettingsEmpty,
   SettingsRow,
   SettingsSection,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
+import {
+  BigNumber,
+  BigNumbers,
+  Fold,
+  Folds,
+  foldTextClassName,
+  Named,
+  ResultHeadline,
+  scoreBand,
+} from '@post0/frontend/components/design/result';
+import { CountUp } from '@post0/frontend/components/design/working';
 import { webUrl } from '@post0/frontend/components/inspiration/inspiration.types';
 import { SEO_ENGINES } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
-import { useSeoCheck } from '@post0/frontend/components/seo/use.seo';
+import {
+  useSeoCheck,
+  useSeoTodos,
+} from '@post0/frontend/components/seo/use.seo';
 import { SeoInsightSections } from '@post0/frontend/components/seo/seo.insights';
 import { WeeklyStart } from '@post0/frontend/components/seo/seo.weekly';
 import { SeoNextSteps } from '@post0/frontend/components/seo/seo.todo';
@@ -166,7 +181,7 @@ const Questions: FC<{ check: SeoCheck }> = ({ check }) => {
   };
 
   return (
-    <SettingsSection title={t('seo_by_question', 'By question')}>
+    <SettingsCard>
       <p className="px-[18px] py-[12px] text-[13px] leading-[1.45] text-post0-muted">
         {t(
           'seo_states_explained',
@@ -240,7 +255,7 @@ const Questions: FC<{ check: SeoCheck }> = ({ check }) => {
           )}
         </tbody>
       </table>
-    </SettingsSection>
+    </SettingsCard>
   );
 };
 
@@ -291,41 +306,72 @@ export const useNamedIn = () => {
       : t('seo_no_answers', 'No answers');
 };
 
-const Score: FC<{ check: SeoCheck }> = ({ check }) => {
+const percentOf = (count: number, all: number) =>
+  Math.round((count / all) * 100);
+
+// Who AI named: the customer, and next to them the one it named most
+const Verdict: FC<{ check: SeoCheck }> = ({ check }) => {
   const t = useT();
-  const { score } = check.insights;
-  const { cited } = check.summary.overall;
+  const { score, brands } = check.insights;
+  if (!score) {
+    return (
+      <ResultHeadline>
+        {t('seo_no_score', 'No assistant gave an answer this time')}
+      </ResultHeadline>
+    );
+  }
+
+  const [rival] = brands
+    .filter((p) => p.kind !== 'own' && p.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const own = score.mentioned;
+  const text = !rival
+    ? own
+      ? t('seo_verdict_only_you', 'AI named [you], and no rival.')
+      : t('seo_verdict_nobody', 'AI did not name [you], or any rival.')
+    : !own
+    ? t('seo_verdict_rival', 'AI did not name [you]. It named [rival] instead.')
+    : own > rival.count
+    ? t('seo_verdict_ahead', 'AI named [you] more often than [rival].')
+    : own < rival.count
+    ? t('seo_verdict_behind', 'AI named [rival] more often than [you].')
+    : t('seo_verdict_same', 'AI named [you] as often as [rival].');
+  const names = {
+    you: { name: check.brand, className: scoreBand(score.percent).className },
+    rival: { name: rival?.name || '', className: 'text-post0-rival' },
+  };
+  const number = (percent: number) => (
+    <>
+      <CountUp to={percent} />
+      <span className="text-[0.5em] tracking-[-0.02em]">%</span>
+    </>
+  );
 
   return (
-    <div className="flex flex-col gap-[6px] bg-white border border-post0-line rounded-[12px] p-[18px]">
-      {!!score && (
-        <div className="text-[40px] leading-[1] font-[700] tracking-[-0.03em] tabular-nums">
-          {t('seo_percent', '{{percent}}%', { percent: score.percent })}
-        </div>
-      )}
-      <h3 className="text-[24px] leading-[1.2] font-[700] tracking-[-0.01em]">
-        {score
-          ? t(
-              'seo_ai_named',
-              'AI named you in {{named}} of {{count}} answers',
-              {
-                named: score.mentioned,
-                count: score.answered,
-              }
-            )
-          : t('seo_no_score', 'No assistant gave an answer this time')}
-      </h3>
-      {!!score && (
-        <p className="text-[13px] leading-[1.45] text-post0-muted">
-          {t(
-            'seo_score_explained',
-            'An answer names you when your brand is in its text.'
-          )}{' '}
-          {t('seo_cited', 'Your website was a source in {{count}} answers.', {
-            count: cited,
-          })}
-        </p>
-      )}
+    <div className="flex flex-col gap-[28px]">
+      <ResultHeadline>
+        <Named text={text} names={names} />
+      </ResultHeadline>
+      <BigNumbers>
+        <BigNumber
+          value={number(score.percent)}
+          label={<Named text="[you]" names={names} />}
+          className={names.you.className}
+        />
+        {rival && (
+          <BigNumber
+            value={number(percentOf(rival.count, score.answered))}
+            label={<Named text="[rival]" names={names} />}
+            className={names.rival.className}
+          />
+        )}
+      </BigNumbers>
+      <p className="text-center text-[15px] text-post0-muted">
+        {t('seo_ai_named', 'AI named you in {{named}} of {{count}} answers', {
+          named: score.mentioned,
+          count: score.answered,
+        })}
+      </p>
     </div>
   );
 };
@@ -348,6 +394,56 @@ const Assistants: FC<{ check: SeoCheck }> = ({ check }) => {
         </SettingsRow>
       ))}
     </SettingsSection>
+  );
+};
+
+const Done: FC<{ check: SeoCheck }> = ({ check }) => {
+  const t = useT();
+  // it can take a while, so it arrives under what is read first
+  const { data } = useSeoTodos(check.id);
+  const todos = data?.todos ?? [];
+
+  return (
+    <>
+      <Verdict check={check} />
+      {todos.length > 0 && <SeoNextSteps check={check} todos={todos} />}
+      <Folds>
+        <WeeklyStart check={check} />
+        <SeoInsightSections check={check} openGaps={!!data && !todos.length} />
+        <Fold
+          title={t('seo_all_answers', 'All answers')}
+          aside={check.answers.length}
+        >
+          <div className="flex flex-col gap-[16px]">
+            <Assistants check={check} />
+            <Questions check={check} />
+          </div>
+        </Fold>
+        <Fold title={t('how_this_works', 'How this works')}>
+          <div className={foldTextClassName}>
+            <p>
+              {t(
+                'seo_score_explained',
+                'An answer names you when your brand is in its text.'
+              )}{' '}
+              {t(
+                'seo_cited',
+                'Your website was a source in {{count}} answers.',
+                {
+                  count: check.summary.overall.cited,
+                }
+              )}
+            </p>
+            <p>
+              {t(
+                'seo_answers_change',
+                'AI can answer the same question differently each time, so look at how the numbers move over weeks.'
+              )}
+            </p>
+          </div>
+        </Fold>
+      </Folds>
+    </>
   );
 };
 
@@ -399,19 +495,14 @@ export const SeoResult: FC<{
         )
       ) : (
         <>
-          <div className="flex flex-col gap-[2px]">
-            <h2 className="text-[18px] font-[600] [overflow-wrap:anywhere]">
-              {check.brand}
-            </h2>
-            <p className="text-[13px] text-post0-muted [overflow-wrap:anywhere]">
-              {check.domain} ·{' '}
-              {new Date(check.createdAt).toLocaleDateString(undefined, {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              })}
-            </p>
-          </div>
+          <p className="text-center text-[15px] text-post0-muted [overflow-wrap:anywhere]">
+            {check.brand} · {check.domain} ·{' '}
+            {new Date(check.createdAt).toLocaleDateString(undefined, {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })}
+          </p>
           {check.status === 'running' && (
             <>
               {!!error && (
@@ -423,23 +514,20 @@ export const SeoResult: FC<{
                 </p>
               )}
               <Progress answers={check.answers} />
-              <Questions check={check} />
+              <Folds>
+                <Fold
+                  title={t('seo_all_answers', 'All answers')}
+                  aside={check.answers.length}
+                >
+                  <Questions check={check} />
+                </Fold>
+              </Folds>
             </>
           )}
           {check.status === 'failed' && (
             <SettingsEmpty>{check.error}</SettingsEmpty>
           )}
-          {check.status === 'done' && (
-            <>
-              <Score check={check} />
-              <WeeklyStart check={check} />
-              <Assistants check={check} />
-              {/* it can take a while, so it arrives under what is read first */}
-              <SeoNextSteps check={check} />
-              <SeoInsightSections check={check} />
-              <Questions check={check} />
-            </>
-          )}
+          {check.status === 'done' && <Done check={check} />}
         </>
       )}
     </div>
