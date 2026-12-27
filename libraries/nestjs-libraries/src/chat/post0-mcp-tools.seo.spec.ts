@@ -50,6 +50,8 @@ const SEO_TOOLS = [
   'checkPost0GoogleRank',
   'getPost0SeoLookups',
   'checkPost0Site',
+  'auditPost0Site',
+  'getPost0SiteAudit',
 ];
 
 const context = (org: string) => ({
@@ -62,7 +64,8 @@ const toolsFor = (
   lookups: unknown = null,
   site: unknown = null,
   variant: 'chatgpt' | 'public' = 'public',
-  ranks: unknown = null
+  ranks: unknown = null,
+  audits: unknown = null
 ) =>
   new Post0McpToolsService(
     null!,
@@ -74,7 +77,8 @@ const toolsFor = (
     seo as any,
     lookups as any,
     site as any,
-    ranks as any
+    ranks as any,
+    audits as any
   ).tools(variant) as Record<string, any>;
 
 // everything a client is told about a tool list
@@ -966,10 +970,7 @@ describe('SEO MCP tools', () => {
       pausedReason: null as string | null,
       emailEnabled: true,
       // as the repository reads them, newest first
-      lookups: [
-        rankRun('lookup-b', '23', 3),
-        rankRun('lookup-a', '16', 8),
-      ],
+      lookups: [rankRun('lookup-b', '23', 3), rankRun('lookup-a', '16', 8)],
     });
 
     it('gives where each tracked keyword stands on Google, week by week', async () => {
@@ -1331,7 +1332,14 @@ describe('SEO MCP tools', () => {
           },
         },
       } as any;
-      const repository = new SeoRepository(table, table, table, table, table, table);
+      const repository = new SeoRepository(
+        table,
+        table,
+        table,
+        table,
+        table,
+        table
+      );
       const seo = new SeoService(
         repository,
         null!,
@@ -1600,6 +1608,192 @@ describe('SEO MCP tools', () => {
         weekly: { history: [{ score: { percent: 100 } }] },
       });
       expect(served(result)).not.toContain('added');
+    });
+  });
+
+  describe('full site audit', () => {
+    const summary = {
+      id: 'audit-1',
+      domain: 'acme.com',
+      status: 'done',
+      maxPages: 50,
+      pagesRead: 12,
+      score: 64,
+      error: null as string | null,
+      createdAt: '2026-12-27T09:00:00.000Z',
+    };
+    const urls = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        url: `https://acme.com/${i}`,
+      }));
+    const kinds = [
+      'not_loading',
+      'broken_links',
+      'title_missing',
+      'description_missing',
+      'heading_missing',
+      'text_little',
+      'images_alt',
+      'language_missing',
+      'noindex',
+      'title_long',
+      'redirect_chain',
+      'sitemap_missing_page',
+    ];
+    const detail = {
+      ...summary,
+      page: 1,
+      pageCount: 1,
+      pages: [] as unknown[],
+      report: {
+        pages: { total: 12, problem: 8, warning: 3, fine: 1 },
+        limit: 'pages',
+        blocked: 2,
+        sitemap: 'read',
+        issues: kinds.map((kind, index) => ({
+          kind,
+          pages: index
+            ? urls(1)
+            : urls(8).map((p) => ({ ...p, detail: 'Error 404' })),
+        })),
+      },
+    };
+    const double = () => ({
+      start: jest.fn(async () => ({ id: 'audit-1' })),
+      list: jest.fn(async () => ({
+        maxPages: 50,
+        perDay: 3,
+        audits: [summary] as unknown[],
+      })),
+      get: jest.fn(async () => detail as any),
+    });
+    const tools = (audits: ReturnType<typeof double>) =>
+      toolsFor(null, null, null, 'public', null, audits);
+    const call = (tool: any, input: object, org = 'org-1') =>
+      tool.execute(input, context(org));
+
+    it('starts one for the website as the app reads it, and says to read it later', async () => {
+      const audits = double();
+      const tool = tools(audits).auditPost0Site;
+
+      expect(
+        await call(tool, { domain: 'https://www.Acme.com/pricing' })
+      ).toEqual({ auditId: 'audit-1' });
+      expect(audits.start).toHaveBeenCalledWith(
+        'org-1',
+        expect.objectContaining({ domain: 'www.acme.com' })
+      );
+      expect(tool.description).toContain('getPost0SiteAudit');
+      expect(tool.description).toContain('without running JavaScript');
+      expect(tool.mcp.annotations).toMatchObject({
+        readOnlyHint: false,
+        openWorldHint: true,
+      });
+      expect(tool.mcp._meta.securitySchemes).toEqual([
+        { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+      ]);
+    });
+
+    it('says why one could not start', async () => {
+      const audits = double();
+      audits.start.mockRejectedValue(
+        new HttpException('You can check every page 3 times a day.', 429)
+      );
+      const tool = tools(audits).auditPost0Site;
+
+      await expect(call(tool, { domain: 'acme.com' })).rejects.toThrow(
+        '3 times a day'
+      );
+      audits.start.mockClear();
+      await expect(call(tool, { domain: 'not a site' })).rejects.toThrow();
+      expect(audits.start).not.toHaveBeenCalled();
+    });
+
+    it('reads the latest, with the biggest problems and a few pages of each', async () => {
+      const audits = double();
+      const tool = tools(audits).getPost0SiteAudit;
+
+      const result = await call(tool, {});
+
+      expect(audits.get).toHaveBeenCalledWith('org-1', 'audit-1');
+      expect(result).toMatchObject({
+        auditId: 'audit-1',
+        domain: 'acme.com',
+        status: 'done',
+        score: 64,
+        pagesRead: 12,
+        summary: {
+          pages: { total: 12, problem: 8, warning: 3, fine: 1 },
+          stoppedEarly: 'pages',
+          keptOutByRobots: 2,
+          sitemap: 'read',
+        },
+        moreIssues: 2,
+      });
+      expect(result.issues).toHaveLength(10);
+      expect(result.issues[0]).toEqual({
+        severity: 'problem',
+        title: 'Page does not load',
+        fix: 'Repair the page, or remove the links that lead to it.',
+        pageCount: 8,
+        pages: detail.report.issues[0].pages.slice(0, 5),
+      });
+      expect(tool.outputSchema.parse(result)).toEqual(result);
+      expect(tool.mcp.annotations).toMatchObject({ readOnlyHint: true });
+    });
+
+    it('says how far one that is still running is', async () => {
+      const audits = double();
+      audits.get.mockResolvedValue({
+        ...detail,
+        status: 'running',
+        pagesRead: 7,
+        score: null,
+        report: null,
+      });
+
+      expect(
+        await call(tools(audits).getPost0SiteAudit, { auditId: 'audit-9' })
+      ).toEqual({
+        auditId: 'audit-1',
+        domain: 'acme.com',
+        status: 'running',
+        date: '2026-12-27T09:00:00.000Z',
+        pagesRead: 7,
+        maxPages: 50,
+        score: null,
+        issues: [],
+        moreIssues: 0,
+      });
+      expect(audits.list).not.toHaveBeenCalled();
+    });
+
+    it('says when there is none yet, and shows no other workspace’s', async () => {
+      const audits = double();
+      audits.list.mockResolvedValue({ maxPages: 50, perDay: 3, audits: [] });
+      const tool = tools(audits).getPost0SiteAudit;
+
+      await expect(call(tool, {})).rejects.toThrow('auditPost0Site');
+      expect(audits.get).not.toHaveBeenCalled();
+
+      audits.get.mockRejectedValue(
+        new HttpException('Website check not found', 404)
+      );
+      await expect(call(tool, { auditId: 'audit-1' }, 'org-2')).rejects.toThrow(
+        'Website check not found'
+      );
+      expect(audits.get).toHaveBeenCalledWith('org-2', 'audit-1');
+    });
+
+    it('does not fail when the service result grows a field', async () => {
+      const audits = double();
+      audits.get.mockResolvedValue(grown(detail));
+      const tool = tools(audits).getPost0SiteAudit;
+
+      const result = await call(tool, {});
+
+      expect(served(result)).not.toContain('added');
+      expect(tool.outputSchema.safeParse(result).success).toBe(true);
     });
   });
 });
