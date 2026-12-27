@@ -465,6 +465,40 @@ it.each([
   expect(request).toHaveBeenCalledTimes(1);
 });
 
+it('asks for the brand name before checking a shared site', async () => {
+  visit();
+  type(site(), 'linktr.ee/jane');
+  type(question(), QUESTION);
+  await press();
+
+  expect(screen.getByRole('alert').textContent).toBe(
+    'That is a shared site. Type your brand name so we know what to look for.'
+  );
+  const brand = screen.getByLabelText('Your brand name');
+  expect(brand.getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(brand);
+  expect(posts()).toHaveLength(0);
+
+  type(brand, 'Jane Makes');
+  await press();
+
+  expect(posts()).toHaveLength(1);
+});
+
+it('speaks of the visitor, not of the shared site', async () => {
+  gets = [{ ...RESULT, site: 'etsy.com', brand: 'Jane Makes' }];
+  visit(ID);
+
+  await screen.findByRole('heading', { name: 'ChatGPT did not name you' });
+  expect(
+    screen.getByText('We looked for the name “Jane Makes”.')
+  ).toBeTruthy();
+  // the form holds what the result is about
+  expect(
+    (screen.getByLabelText('Your brand name') as HTMLInputElement).value
+  ).toBe('Jane Makes');
+});
+
 it('says when a result is no longer kept', async () => {
   const gone =
     'This result is no longer kept. Results last a day. Run the check again.';

@@ -498,6 +498,69 @@ describe('does ChatGPT recommend you', () => {
     expect(result.sources.map((source) => source.kind)).not.toContain('own');
   });
 
+  const SHARED =
+    'That is a shared site. Type your brand name so we know what to look for.';
+  const SHOP_QUESTION = 'What is the best Etsy shop for handmade candles?';
+  const shop = (extra: object = {}) => ({
+    site: 'etsy.com/shop/jane',
+    brand: 'Jane Makes',
+    question: SHOP_QUESTION,
+    ...extra,
+  });
+
+  it.each([
+    'etsy.com/shop/jane',
+    'instagram.com/jane',
+    'linktr.ee/jane',
+    'tiktok.com/@jane',
+    'https://www.youtube.com/@jane',
+    'm.facebook.com/jane',
+  ])('asks for a name when %s is on a shared site', async (site) => {
+    await expect(service().start(body({ site }))).rejects.toMatchObject({
+      status: 400,
+      message: SHARED,
+    });
+    expect(provider).not.toHaveBeenCalled();
+    expect(spent()).toBe(0);
+  });
+
+  it('never calls a shared site yours', async () => {
+    provider.mockImplementation(async () =>
+      dataforseo({
+        result: [
+          {
+            markdown: 'Try **Etsy**. Its shops sell candles.',
+            sources: [{ url: 'https://www.etsy.com/market/candles' }],
+          },
+        ],
+      })
+    );
+    listed.mockResolvedValue(['Etsy']);
+
+    const result = await run(shop());
+
+    expect(result).toMatchObject({
+      site: 'etsy.com',
+      brand: 'Jane Makes',
+      named: false,
+      cited: false,
+      brands: [{ name: 'Etsy', own: false }],
+    });
+    expect(result.sources.map((source) => source.kind)).not.toContain('own');
+    expect(checked).not.toHaveBeenCalled();
+    // a link without the name still knows whose result it is
+    expect(await service().get(result.id)).toEqual(result);
+  });
+
+  it('keeps two shops on one shared site apart', async () => {
+    const jane = await run(shop());
+    const bob = await run(shop({ site: 'etsy.com/shop/bob', brand: 'Bob' }));
+
+    expect(bob.id).not.toBe(jane.id);
+    expect((await service().get(jane.id)).brand).toBe('Jane Makes');
+    expect((await service().get(bob.id)).brand).toBe('Bob');
+  });
+
   it('asks once for a double press', async () => {
     let release = () => {};
     provider.mockImplementation(
