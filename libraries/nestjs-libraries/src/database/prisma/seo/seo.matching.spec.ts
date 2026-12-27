@@ -1,5 +1,10 @@
 // Cases adapted from OpenSEO (MIT), Copyright (c) 2026 Ben Senescu, see OPENSEO-LICENSE
-import { Brand, matchBrands, otherBrands } from './seo.matching';
+import {
+  markdownToText,
+  Brand,
+  matchBrands,
+  otherBrands,
+} from './seo.matching';
 
 const brand: Brand = { name: 'OpenSEO', domain: 'openseo.so', own: true };
 
@@ -113,11 +118,15 @@ describe('brand mentions', () => {
 
   it('matches every brand given, in order', () => {
     expect(
-      matchBrands('Rival beats Acme.', [], [
-        { name: 'Acme', domain: 'acme.com', own: true },
-        { name: 'Rival', own: false },
-        { name: 'Ghost', domain: 'ghost.io', own: false },
-      ])
+      matchBrands(
+        'Rival beats Acme.',
+        [],
+        [
+          { name: 'Acme', domain: 'acme.com', own: true },
+          { name: 'Rival', own: false },
+          { name: 'Ghost', domain: 'ghost.io', own: false },
+        ]
+      )
     ).toEqual([
       {
         name: 'Acme',
@@ -300,5 +309,22 @@ describe('brands an answer recommends besides the known ones', () => {
     expect(
       names('A 1 true null', [null, 1, true, {}, '', '  ', 'A', '...'])
     ).toEqual([]);
+  });
+});
+
+// seen in real ChatGPT answers through the API
+describe('an answer shown as plain text', () => {
+  it('has no escaped dots and no rule lines', () => {
+    expect(
+      markdownToText(
+        'My pick is Metricool\\.\n\n1\\. Metricool\n\n(Best overall)\n\n---\n\n2\\. Buffer\n\nA\\-B is 3 \\* 4'
+      )
+    ).toBe(
+      'My pick is Metricool.\n\n1. Metricool\n\n(Best overall)\n\n2. Buffer\n\nA-B is 3 * 4'
+    );
+  });
+
+  it('keeps a real backslash in a path', () => {
+    expect(markdownToText('Open C:\\Users\\me')).toBe('Open C:\\Users\\me');
   });
 });
