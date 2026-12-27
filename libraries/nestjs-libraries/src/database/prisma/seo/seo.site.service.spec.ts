@@ -382,6 +382,32 @@ describe('what the model read off a website', () => {
     });
   });
 
+  // seen with the real model: questions about "this tool" mean nothing to an
+  // assistant that was never shown the page
+  it.each([
+    'Does this tool support scheduling posts for multiple accounts at once?',
+    'How does it handle different platform requirements for each upload?',
+    'Is there a free plan and what are its limits?',
+    'Can I monitor which channels published my post with this app?',
+  ])('loses a question only the page could answer: %s', (question) => {
+    expect(
+      cleanSetup(
+        { ...draft, questions: [question, 'Which tool schedules posts?'] },
+        'acme.com'
+      ).questions
+    ).toEqual(['Which tool schedules posts?']);
+  });
+
+  it.each([
+    'What is the best app to schedule TikTok videos?',
+    'Which scheduler has a free plan?',
+    'Is it worth paying for a social media scheduler?',
+  ])('keeps a question that stands on its own: %s', (question) => {
+    expect(
+      cleanSetup({ ...draft, questions: [question] }, 'acme.com').questions
+    ).toEqual([question]);
+  });
+
   it('is cut to what the form takes', () => {
     const setup = cleanSetup(
       {

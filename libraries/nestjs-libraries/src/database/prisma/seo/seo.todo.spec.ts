@@ -90,9 +90,11 @@ describe('what the model is told', () => {
   });
 
   it('has no score when nothing was answered', () => {
-    const none = todoInput(CHECK, [], [
-      { ...answer(BEST, false, []), status: 'no_answer' },
-    ]);
+    const none = todoInput(
+      CHECK,
+      [],
+      [{ ...answer(BEST, false, []), status: 'no_answer' }]
+    );
     expect(none.score).toBeNull();
     expect(none.questions).toEqual([BEST]);
   });
@@ -100,12 +102,18 @@ describe('what the model is told', () => {
 
 describe('what a stranger can put into the list', () => {
   it('sends the model at most 200 characters of a page title', () => {
-    const { sources } = todoInput(CHECK, [], [
-      {
-        ...answer(BEST, false, []),
-        citations: [page('reddit.com', `Best\n${'very long title '.repeat(40)}`)],
-      },
-    ]);
+    const { sources } = todoInput(
+      CHECK,
+      [],
+      [
+        {
+          ...answer(BEST, false, []),
+          citations: [
+            page('reddit.com', `Best\n${'very long title '.repeat(40)}`),
+          ],
+        },
+      ]
+    );
     expect(sources[0].title!.length).toBeLessThanOrEqual(200);
     expect(sources[0].title).toMatch(/^Best very long title /);
   });
@@ -229,12 +237,35 @@ describe('what a to-do list may say', () => {
     ).toEqual([]);
   });
 
+  // seen with real answers: later.com was cited, and Later was a brand AI named
+  it('asks no brand that AI named to list the customer on its own site', () => {
+    const named = todoInput(
+      CHECK,
+      [],
+      [answer(BEST, false, ['Hootsuite', 'Later'], 'later.com', 'blog.example')]
+    );
+
+    expect(
+      keepTodos(
+        [
+          draft({ kind: 'listing', question: null, domain: 'later.com' }),
+          draft({ kind: 'listing', question: null, domain: 'blog.example' }),
+        ],
+        named
+      ).map((p) => p.domain)
+    ).toEqual(['blog.example']);
+  });
+
   // reddit.com and quora.com came up for one question each and both for CHEAP
-  const forums = todoInput(CHECK, [], [
-    answer(BEST, false, ['Hootsuite'], 'youtube.com', 'blog.example'),
-    answer(CHEAP, false, ['Hootsuite'], 'reddit.com', 'quora.com'),
-    answer(CHEAP, false, [], 'tiktok.com'),
-  ]);
+  const forums = todoInput(
+    CHECK,
+    [],
+    [
+      answer(BEST, false, ['Hootsuite'], 'youtube.com', 'blog.example'),
+      answer(CHEAP, false, ['Hootsuite'], 'reddit.com', 'quora.com'),
+      answer(CHEAP, false, [], 'tiktok.com'),
+    ]
+  );
   const there = (patch: Partial<SeoTodoDraft> = {}) =>
     draft({
       kind: 'community',
@@ -245,9 +276,10 @@ describe('what a to-do list may say', () => {
     });
 
   it('tells which questions a source came up for', () => {
-    expect(
-      forums.sources.map((p) => [p.domain, p.questions])
-    ).toContainEqual(['youtube.com', [BEST]]);
+    expect(forums.sources.map((p) => [p.domain, p.questions])).toContainEqual([
+      'youtube.com',
+      [BEST],
+    ]);
   });
 
   it('says answer the question there on a community site', () => {
@@ -265,10 +297,9 @@ describe('what a to-do list may say', () => {
 
   it('keeps the same question once for each site', () => {
     expect(
-      keepTodos(
-        [there(), there({ domain: 'quora.com' }), there()],
-        forums
-      ).map((p) => p.domain)
+      keepTodos([there(), there({ domain: 'quora.com' }), there()], forums).map(
+        (p) => p.domain
+      )
     ).toEqual(['reddit.com', 'quora.com']);
   });
 
@@ -340,12 +371,16 @@ describe('what a to-do list may say', () => {
 
   // one answer to one question, so the only counts are 0 and 1
   const single = (title: string | null = null, rival = 'Hootsuite') =>
-    todoInput(CHECK, [], [
-      {
-        ...answer(CHEAP, false, [rival]),
-        citations: [page('reddit.com', title)],
-      },
-    ]);
+    todoInput(
+      CHECK,
+      [],
+      [
+        {
+          ...answer(CHEAP, false, [rival]),
+          citations: [page('reddit.com', title)],
+        },
+      ]
+    );
 
   it('takes no number from the title of a source', () => {
     const titled = single('Best 10 tools of 2026');
@@ -393,18 +428,21 @@ describe('what a to-do list may say', () => {
     expect(
       keepTodos(
         [draft({ why: '1Password and 7-Eleven were named, you were not.' })],
-        todoInput(CHECK, [{ name: '1Password' }, { name: '7-Eleven' }], [
-          answer(CHEAP, false, []),
-        ])
+        todoInput(
+          CHECK,
+          [{ name: '1Password' }, { name: '7-Eleven' }],
+          [answer(CHEAP, false, [])]
+        )
       )
     ).toHaveLength(1);
   });
 
   it('keeps a word that the counts support', () => {
-    const half = todoInput(CHECK, [], [
-      answer(CHEAP, true, []),
-      answer(CHEAP, false, []),
-    ]);
+    const half = todoInput(
+      CHECK,
+      [],
+      [answer(CHEAP, true, []), answer(CHEAP, false, [])]
+    );
     expect(
       keepTodos([draft({ why: 'Half of the two answers named you.' })], half)
     ).toHaveLength(1);
@@ -471,7 +509,9 @@ describe('what a to-do list may say', () => {
       input
     );
     expect(todo.title.length).toBeLessThanOrEqual(80);
-    expect(todo.title).toMatch(/^Make a really long video .*(a|really|long|video)…$/);
+    expect(todo.title).toMatch(
+      /^Make a really long video .*(a|really|long|video)…$/
+    );
   });
 
   it('drops an empty why', () => {
