@@ -5,16 +5,23 @@ import { FC, useState } from 'react';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
 import { uniq } from 'lodash';
+import { useRouter } from 'next/navigation';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Button } from '@post0/react/form/button';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
 import { RowButton } from '@post0/frontend/components/design/primitives';
+import { useDecisionModal } from '@post0/frontend/components/layout/new-modal';
+import { usePost0Paywall } from '@post0/frontend/components/billing/post0.paywall';
 import { SEO_TRACKED_QUESTIONS } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
 import { Problem, serverMessage } from '@post0/frontend/components/seo/seo.form';
 import { seoDate } from '@post0/frontend/components/seo/seo.lookups';
-import { SeoCheck, SeoTracker } from '@post0/frontend/components/seo/seo.types';
+import {
+  SeoCheck,
+  SeoCredits,
+  SeoTracker,
+} from '@post0/frontend/components/seo/seo.types';
 
 // runs are 7 days apart, so a longer gap means a week was missed
 const ABOUT_A_WEEK = 10 * 24 * 60 * 60 * 1000;
@@ -75,11 +82,45 @@ const useChange = () => {
   };
 };
 
+// to a plan, the way the listening page takes someone there
+const UpgradeButton: FC = () => {
+  const t = useT();
+  const router = useRouter();
+  const decision = useDecisionModal();
+  const openPost0Paywall = usePost0Paywall();
+
+  const upgrade = async () => {
+    if (openPost0Paywall) {
+      openPost0Paywall();
+      return;
+    }
+    const go = await decision.open({
+      title: t('payment_required', 'Payment Required'),
+      description: t(
+        'upgrade_required',
+        'You need to upgrade to use this feature'
+      ),
+      approveLabel: t('move_to_billing', 'Move to billing'),
+      cancelLabel: t('cancel', 'Cancel'),
+    });
+    if (go) {
+      router.push('/billing');
+    }
+  };
+
+  return (
+    <RowButton onClick={upgrade}>
+      {t('post0_upgrade', 'Upgrade to Post0 Pro')}
+    </RowButton>
+  );
+};
+
 export const WeeklyScore: FC<{
   tracker: SeoTracker;
+  credits: SeoCredits;
   onOpen: (id: string) => void;
   onStopped: () => unknown;
-}> = ({ tracker, onOpen, onStopped }) => {
+}> = ({ tracker, credits, onOpen, onStopped }) => {
   const t = useT();
   const fetch = useFetch();
   const change = useChange();
@@ -92,6 +133,8 @@ export const WeeklyScore: FC<{
     latest && !latest.score
       ? [...history].reverse().find((p) => p.score)
       : undefined;
+  // free credits are given once, so short of a week there is no next check
+  const outOfFree = !credits.monthly && credits.left < tracker.weeklyCredits;
   const title = t('seo_weekly_title', 'Your weekly AI score');
 
   const stop = async () => {
@@ -210,7 +253,24 @@ export const WeeklyScore: FC<{
       )}
       <div className="flex items-center gap-[16px] border-t border-post0-hair pt-[14px] mobile:flex-col mobile:items-stretch mobile:gap-[10px]">
         <div className="flex-1 min-w-0 flex flex-col gap-[2px] text-[13px] text-post0-muted">
-          {tracker.pausedReason ? (
+          {outOfFree ? (
+            <>
+              <p role="status" className="font-[600] text-post0-ink">
+                {credits.left
+                  ? t(
+                      'seo_weekly_free_short',
+                      'Paused: your free credits do not cover a weekly check.'
+                    )
+                  : t(
+                      'seo_weekly_free_used',
+                      'Paused: your free credits are used up.'
+                    )}
+              </p>
+              <div className="py-[4px]">
+                <UpgradeButton />
+              </div>
+            </>
+          ) : tracker.pausedReason ? (
             <p role="status" className="font-[600] text-post0-ink">
               {t(
                 'seo_weekly_paused',
@@ -264,6 +324,21 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
   const questions = uniq(check.answers.map((answer) => answer.question)).length;
   const tracked = Math.min(questions, SEO_TRACKED_QUESTIONS);
   const assistants = check.summary.engines.length;
+  const cost = tracked * assistants * data.cost.answer;
+  const { left, monthly } = data.credits;
+  // monthly credits come back and a paused check picks up, free ones never do
+  const cannotPay = !monthly && left < cost;
+  const note = !monthly
+    ? t(
+        'seo_weekly_free_runs_out',
+        'Your free credits do not renew. The weekly check pauses when they run out.'
+      )
+    : left < cost &&
+      t(
+        'seo_weekly_waits',
+        'You have {{count}} credits left. A weekly check waits until you have {{cost}}.',
+        { count: left, cost }
+      );
 
   const start = async () => {
     const failed = t(
@@ -291,7 +366,12 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
 
   return (
     <div className="flex flex-col items-start gap-[8px] bg-white border border-post0-line rounded-[12px] p-[18px] mobile:items-stretch">
-      <Button className="font-[600]" loading={starting} onClick={start}>
+      <Button
+        className="font-[600]"
+        loading={starting}
+        disabled={cannotPay}
+        onClick={start}
+      >
         {t('seo_weekly_start', 'Check this every week')}
       </Button>
       <p className="text-[13px] text-post0-muted">
@@ -306,7 +386,7 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
               count: assistants,
             }),
             credits: t('seo_cost_credits', '{{count}} credits', {
-              count: tracked * assistants * data.cost.answer,
+              count: cost,
             }),
             interpolation: plain,
           }
@@ -320,6 +400,20 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
             { count: tracked }
           )}
         </p>
+      )}
+      {cannotPay ? (
+        <>
+          <Problem
+            text={t(
+              'seo_weekly_needs_plan',
+              'A weekly check needs a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
+              { count: cost, left }
+            )}
+          />
+          <UpgradeButton />
+        </>
+      ) : (
+        !!note && <p className="text-[13px] font-[600]">{note}</p>
       )}
       <Problem text={error} />
     </div>

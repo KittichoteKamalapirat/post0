@@ -113,6 +113,7 @@ const AiSearch: FC<{
       {!!data.tracker && (
         <WeeklyScore
           tracker={data.tracker}
+          credits={data.credits}
           onOpen={onOpen}
           onStopped={() => mutate()}
         />
