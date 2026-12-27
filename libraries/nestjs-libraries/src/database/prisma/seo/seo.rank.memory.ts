@@ -156,19 +156,25 @@ export const rankMemory = ({
       });
     },
     getDueRankTrackers: jest.fn(async (take: number) =>
-      trackers
-        .filter((t) => live(t) && !t.pausedReason && +t.nextRunAt <= Date.now())
+      sortBy(
+        trackers.filter(
+          (t) => live(t) && !t.pausedReason && +t.nextRunAt <= Date.now()
+        ),
+        (t) => +t.nextRunAt
+      )
         .slice(0, take)
         .map((t) => ({ ...t }))
     ),
     getPausedRankTrackers: async (take: number) =>
-      trackers
-        .filter(
+      sortBy(
+        trackers.filter(
           (t) =>
             live(t) &&
             t.pausedReason &&
             +t.updatedAt <= Date.now() - 60 * 60 * 1000
-        )
+        ),
+        (t) => +t.updatedAt
+      )
         .slice(0, take)
         .map((t) => ({ ...t })),
     pauseRankTracker: async (org: string, id: string, due: Date) => {

@@ -43,6 +43,8 @@ const inDays = (days: number) => dayjs().add(days, 'day');
 // the rows the services read and write, kept in memory
 const setup = ({ configured = true } = {}) => {
   const deleted = new Set<string>();
+  // workspaces whose plan cannot be looked up
+  const broken = new Set<string>();
   let charges: { id: string; org: string; at: Date; credits: number }[] = [];
   // where acme.com is for a keyword: a place, not found, or unreachable
   const places: Record<string, number | 'none' | 'fail'> = {
@@ -111,7 +113,15 @@ const setup = ({ configured = true } = {}) => {
     repository as never,
     provider as never,
     subscription as never,
-    { enabled: () => true, hasActivePro: async () => true } as never,
+    {
+      enabled: () => true,
+      hasActivePro: async (org: string) => {
+        if (broken.has(org)) {
+          throw new Error('no plan');
+        }
+        return true;
+      },
+    } as never,
     {} as never
   );
   const lookupService = new SeoLookupService(
@@ -169,6 +179,7 @@ const setup = ({ configured = true } = {}) => {
     });
 
   return {
+    broken,
     weeklyAiCheck,
     service,
     lookups,
@@ -488,6 +499,70 @@ describe('the weekly rank run', () => {
     await service.startDueRuns();
 
     expect(repository.getDueRankTrackers).toHaveBeenCalledWith(10);
+  });
+
+  // one workspace each, the first the longest due
+  const eleven = async (env: ReturnType<typeof setup>) => {
+    for (let i = 0; i < 11; i++) {
+      await env.track(`org-${i}`);
+    }
+    env.trackers.forEach((t, i) => (t.nextRunAt = inDays(i - 20).toDate()));
+  };
+
+  it('gets past ten that cannot be run', async () => {
+    const env = setup();
+    await eleven(env);
+    env.trackers.slice(0, 10).forEach((t) => env.broken.add(t.organizationId));
+
+    await env.service.startDueRuns();
+    await env.service.startDueRuns();
+
+    expect(env.paid('org-10')).toEqual([2, 2]);
+  });
+
+  it('tries one that could not be run again an hour later', async () => {
+    const env = setup();
+    await env.track();
+    env.makeDue();
+    env.broken.add('org');
+
+    await env.service.startDueRuns();
+
+    const minutes =
+      dayjs(env.trackers[0].nextRunAt).diff(dayjs(), 'second') / 60;
+    expect(minutes).toBeGreaterThan(59);
+    expect(minutes).toBeLessThanOrEqual(60);
+    expect(env.paid()).toEqual([2]);
+  });
+
+  it('keeps the week of a run that was claimed and then failed', async () => {
+    const env = setup();
+    await env.track();
+    env.makeDue();
+    env.charge.mockRejectedValueOnce(new Error('billing'));
+
+    await env.service.startDueRuns();
+
+    const days = dayjs(env.trackers[0].nextRunAt).diff(dayjs(), 'hour') / 24;
+    expect(days).toBeGreaterThan(6.9);
+  });
+
+  it('looks at a paused one it has not seen before the ten it just did', async () => {
+    const env = setup();
+    await eleven(env);
+    env.trackers.forEach((t, i) =>
+      Object.assign(t, {
+        pausedReason: 'credits',
+        updatedAt: inDays(i - 20).toDate(),
+      })
+    );
+    // the last in line has credits again, the others do not
+    env.trackers.slice(0, 10).forEach((t) => env.spend(300, t.organizationId));
+
+    await env.service.startDueRuns();
+    await env.service.startDueRuns();
+
+    expect(env.paid('org-10')).toEqual([2, 2]);
   });
 
   it('runs and tells nothing while the switch is off', async () => {
