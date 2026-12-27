@@ -122,14 +122,11 @@ const Seen: FC<{ seen: SiteCheckResult['seen']; host: string }> = ({
           {seen.text}
         </p>
       ) : (
-        <p className="text-[14px] leading-[1.65] text-post0-muted">
-          Nothing. The page is empty until JavaScript runs.
-        </p>
+        <p className="text-[14px] leading-[1.65] text-post0-muted">No text.</p>
       )}
     </div>
     <p className="mt-[16px] text-[13px] tabular-nums text-post0-muted">
-      {seen.words.toLocaleString('en-US')} {seen.words === 1 ? 'word' : 'words'}{' '}
-      without JavaScript
+      {seen.words.toLocaleString('en-US')} {seen.words === 1 ? 'word' : 'words'}
     </p>
   </div>
 );
@@ -356,7 +353,9 @@ export const SiteCheckReport: FC<{
         </section>
 
         <section className={cardClassName}>
-          <h3 className={cardTitleClassName}>What AI reads</h3>
+          <h3 className={cardTitleClassName}>
+            What AI reads without JavaScript
+          </h3>
           <div className="mt-[16px]">
             <Seen seen={result.seen} host={result.host} />
           </div>

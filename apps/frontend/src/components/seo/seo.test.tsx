@@ -1846,7 +1846,7 @@ it("shows the shared checker's result, with a stranger's words as text", async (
   expect(screen.getByText('52')).toBeTruthy();
   expect(screen.getByText(SITE.checks[0].found)).toBeTruthy();
   expect(screen.getByText('What to fix')).toBeTruthy();
-  expect(screen.getByText('What AI reads')).toBeTruthy();
+  expect(screen.getByText('What AI reads without JavaScript')).toBeTruthy();
   expect(screen.getByText(SITE.seen.title!)).toBeTruthy();
   expect(screen.getByText(SITE.seen.text)).toBeTruthy();
   expect(screen.getByText(SITE.checks[1].label)).toBeTruthy();
@@ -1894,7 +1894,7 @@ it.each([
   await checkSite('nowhere.com');
 
   expect((await screen.findByRole('alert')).textContent).toBe(shown);
-  expect(screen.queryByText('What AI reads')).toBeNull();
+  expect(screen.queryByText('What AI reads without JavaScript')).toBeNull();
 });
 
 it('says it is reading, and asks once however often it is pressed', async () => {

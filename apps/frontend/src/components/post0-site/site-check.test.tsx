@@ -24,7 +24,7 @@ const RESULT: SiteCheckResult = {
   host: 'acme.com',
   checkedAt: '2026-12-27T01:00:00.000Z',
   score: 59,
-  verdict: 'acme.com keeps out ChatGPT.',
+  verdict: 'acme.com asks ChatGPT to stay out.',
   prompt: 'Make https://acme.com/ easier for AI assistants to read.',
   assistants: [
     { id: 'chatgpt', name: 'ChatGPT', bot: 'OAI-SearchBot', allowed: false },
@@ -107,7 +107,7 @@ it('shows a visitor the score, the checks and a link to the result', async () =>
     'The text is there without JavaScript',
     'Good to know, but not scored',
     'You have none.',
-    'What AI reads',
+    'What AI reads without JavaScript',
     'Acme, the post planner',
     'Acme schedules your posts.',
   ]) {
@@ -161,7 +161,7 @@ it('shows a visitor why there is no result', async () => {
     'We could not reach acme.com.'
   );
   expect(screen.getByText('Can AI read your website?')).toBeTruthy();
-  expect(screen.queryByText('What AI reads')).toBeNull();
+  expect(screen.queryByText('What AI reads without JavaScript')).toBeNull();
   expect(
     screen.queryByRole('button', { name: 'Copy link to this result' })
   ).toBeNull();
