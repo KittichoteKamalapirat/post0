@@ -481,7 +481,11 @@ function seoResults(
       question,
       namedInstead: brands,
     })),
-    todos: todos && todos.map(({ id, ...todo }) => todo),
+    todos:
+      todos &&
+      todos.map((todo) =>
+        pick(todo, 'kind', 'title', 'why', 'question', 'domain')
+      ),
   };
 }
 
