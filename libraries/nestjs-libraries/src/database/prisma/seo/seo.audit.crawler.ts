@@ -431,7 +431,7 @@ export class SeoAuditCrawler {
     const read = known.filter((row) => !row.facts.alias);
     const claimed = new Set(
       read
-        .filter((row) => row.facts.status !== null)
+        .filter((row) => row.facts.content)
         .map((row) => pageKey(row.facts.finalUrl))
     );
     let count = read.length;
@@ -464,15 +464,15 @@ export class SeoAuditCrawler {
 
     // undefined: told to stop
     const keep = async (url: string, facts: SeoAuditPageFacts) => {
-      const answered = facts.status !== null;
       const key = pageKey(facts.finalUrl);
-      // a page already read: only how this address led there is new
-      if (answered && claimed.has(key)) {
+      // a page already read: only how this address led there is new. An
+      // address that failed holds no page, and so stands for none
+      if (facts.content && claimed.has(key)) {
         const { content: _content, ...way } = facts;
         facts = { ...way, alias: true };
       } else {
         count += 1;
-        if (answered) {
+        if (facts.content) {
           claimed.add(key);
         }
       }
