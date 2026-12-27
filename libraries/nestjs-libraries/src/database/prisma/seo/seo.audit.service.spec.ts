@@ -1,0 +1,509 @@
+import 'reflect-metadata';
+import dayjs from 'dayjs';
+import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
+import { SeoAuditCrawler } from './seo.audit.crawler';
+import { SeoAuditRepository } from './seo.audit.repository';
+import { SeoAuditService } from './seo.audit.service';
+import { SeoService } from './seo.service';
+
+const mockStore = new Map<string, unknown>();
+jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: {
+    set: async (key: string, value: unknown, ...options: unknown[]) => {
+      if (options.includes('NX') && mockStore.has(key)) {
+        return null;
+      }
+      mockStore.set(key, value);
+      return 'OK';
+    },
+    incr: async (key: string) => {
+      mockStore.set(key, ((mockStore.get(key) as number) || 0) + 1);
+      return mockStore.get(key);
+    },
+    expire: async () => 1,
+    del: async (key: string) => mockStore.delete(key),
+  },
+}));
+jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
+  OpenaiService: class {},
+}));
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service',
+  () => ({ SubscriptionService: class {} })
+);
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/post0/post0-access.service',
+  () => ({ Post0AccessService: class {} })
+);
+
+type Audit = {
+  id: string;
+  organizationId: string;
+  domain: string;
+  status: string;
+  maxPages: number;
+  pagesRead: number;
+  score: number | null;
+  report: unknown;
+  error: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+type Page = {
+  auditId: string;
+  url: string;
+  position: number;
+  facts: any;
+  findings: any[];
+};
+
+// the rows the service reads and writes, kept in memory
+const memory = () => {
+  const audits: Audit[] = [];
+  let pages: Page[] = [];
+  let made = 0;
+  const own = (org: string, id: string) =>
+    audits.find((p) => p.id === id && p.organizationId === org);
+  const newest = (org: string) =>
+    audits
+      .filter((p) => p.organizationId === org)
+      .sort((a, b) => +b.createdAt - +a.createdAt);
+
+  const repository = {
+    getAudits: async (org: string) => newest(org).slice(0, 10),
+    getAudit: async (org: string, id: string) => own(org, id) ?? null,
+    getRunningAudits: async (org: string) =>
+      newest(org).filter((p) => p.status === 'running'),
+    countAuditsSince: async (org: string, since: Date) =>
+      newest(org).filter((p) => p.createdAt >= since).length,
+    createAudit: async (org: string, domain: string, maxPages: number) => {
+      const audit: Audit = {
+        id: `audit-${++made}`,
+        organizationId: org,
+        domain,
+        status: 'running',
+        maxPages,
+        pagesRead: 0,
+        score: null,
+        report: null,
+        error: null,
+        createdAt: new Date(Date.now() + made),
+        updatedAt: new Date(),
+      };
+      audits.push(audit);
+      return audit;
+    },
+    deleteOldAudits: async (org: string, keep: number) => {
+      for (const old of newest(org).slice(keep)) {
+        audits.splice(audits.indexOf(old), 1);
+        pages = pages.filter((p) => p.auditId !== old.id);
+      }
+    },
+    endAudit: async (
+      org: string,
+      id: string,
+      data: { status: string; error?: string }
+    ) => {
+      const audit = own(org, id);
+      if (audit?.status === 'running') {
+        Object.assign(audit, data);
+      }
+    },
+    getCrawled: async (org: string, id: string) =>
+      own(org, id)
+        ? pages
+            .filter((p) => p.auditId === id)
+            .sort((a, b) => a.position - b.position)
+        : [],
+    addPage: async (
+      org: string,
+      id: string,
+      page: { url: string; position: number; facts: any }
+    ) => {
+      const audit = own(org, id);
+      if (audit?.status !== 'running') {
+        return false;
+      }
+      if (!pages.some((p) => p.auditId === id && p.url === page.url)) {
+        pages.push({ auditId: id, ...page, findings: [] });
+        audit.pagesRead += page.facts.alias ? 0 : 1;
+      }
+      audit.updatedAt = new Date();
+      return true;
+    },
+    finishAudit: async (
+      org: string,
+      id: string,
+      result: {
+        score: number | null;
+        report: unknown;
+        findings: Map<string, unknown[]>;
+        aliases: string[];
+      }
+    ) => {
+      const audit = own(org, id);
+      if (audit?.status !== 'running') {
+        return;
+      }
+      Object.assign(audit, {
+        status: 'done',
+        score: result.score,
+        report: result.report,
+      });
+      pages = pages.filter(
+        (p) => p.auditId !== id || !result.aliases.includes(p.url)
+      );
+      for (const page of pages.filter((p) => p.auditId === id)) {
+        page.findings = result.findings.get(page.url) as any[];
+      }
+    },
+    getPages: async (org: string, id: string, skip: number, take: number) =>
+      (await repository.getCrawled(org, id)).slice(skip, skip + take),
+  };
+
+  return { repository, audits, pages: () => pages };
+};
+
+const HOME = `<html lang="en"><head><title>Acme</title></head><body>
+<h1>Acme</h1><p>${'Acme schedules your posts. '.repeat(40)}</p>
+<a href="/about">About</a><a href="/about-us">About us</a></body></html>`;
+
+let routes: Record<string, () => Response>;
+let asked: string[];
+const page = (body: string) => () =>
+  new Response(body, { headers: { 'content-type': 'text/html' } });
+
+const setup = () => {
+  const { repository, audits, pages } = memory();
+  const start = jest.fn(async (_type: string, _options: any) => ({}));
+  const temporal = {
+    client: { getRawClient: () => ({ workflow: { start } }) },
+  };
+  const service = new SeoAuditService(
+    repository as unknown as SeoAuditRepository,
+    new SeoAuditCrawler(),
+    new SiteCheckService(),
+    new SeoService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never
+    ),
+    temporal as never
+  );
+  const begin = async (org = 'org', domain = 'acme.com') =>
+    (await service.start(org, { domain })).id;
+  return { service, repository, audits, pages, start, temporal, begin };
+};
+
+const status = (code: number) => ({ status: code });
+
+beforeEach(() => {
+  mockStore.clear();
+  process.env.POST0_SEO_ENABLED = 'true';
+  delete process.env.POST0_SITE_AUDIT_MAX_PAGES;
+  asked = [];
+  routes = {
+    'https://acme.com/': page(HOME),
+    'https://acme.com/about': page(HOME),
+    'https://acme.com/about-us': () =>
+      new Response(null, { status: 301, headers: { location: '/about' } }),
+  };
+  jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    asked.push(url);
+    return (
+      routes[url]?.() ??
+      new Response('', {
+        status: 404,
+        headers: { 'content-type': 'text/html' },
+      })
+    );
+  });
+});
+afterEach(() => jest.restoreAllMocks());
+afterAll(() => {
+  delete process.env.POST0_SEO_ENABLED;
+});
+
+describe('SeoAuditService', () => {
+  it('is not there when SEO is switched off', async () => {
+    const { service } = setup();
+    process.env.POST0_SEO_ENABLED = 'false';
+
+    await expect(
+      service.start('org', { domain: 'acme.com' })
+    ).rejects.toMatchObject(status(404));
+    await expect(service.list('org')).rejects.toMatchObject(status(404));
+    await expect(service.get('org', 'x')).rejects.toMatchObject(status(404));
+    await expect(service.cancel('org', 'x')).rejects.toMatchObject(status(404));
+  });
+
+  it('starts a background check of the website and returns its id', async () => {
+    const { begin, audits, start } = setup();
+
+    const id = await begin('org', 'www.acme.com');
+
+    expect(audits[0]).toMatchObject({
+      id,
+      domain: 'www.acme.com',
+      status: 'running',
+      maxPages: 50,
+    });
+    expect(start).toHaveBeenCalledWith(
+      'seoSiteAuditWorkflow',
+      expect.objectContaining({
+        workflowId: `seo-audit-${id}`,
+        taskQueue: 'main',
+        args: [{ organizationId: 'org', auditId: id }],
+      })
+    );
+    // nothing is read in the request
+    expect(asked).toEqual([]);
+  });
+
+  it.each([
+    [undefined, 50],
+    ['120', 120],
+    ['100000', 200],
+    ['0', 50],
+    ['lots', 50],
+  ])('reads up to the pages the server allows: %s', async (set, pages) => {
+    if (set !== undefined) {
+      process.env.POST0_SITE_AUDIT_MAX_PAGES = set;
+    }
+    const { begin, audits, service } = setup();
+
+    await begin();
+
+    expect(audits[0].maxPages).toBe(pages);
+    expect((await service.list('org')).maxPages).toBe(pages);
+  });
+
+  it('refuses what is not a website', async () => {
+    const { begin, audits } = setup();
+
+    await expect(begin('org', '127.0.0.1')).rejects.toMatchObject(status(400));
+    await expect(begin('org', 'localhost')).rejects.toMatchObject(status(400));
+    expect(audits).toHaveLength(0);
+  });
+
+  it('runs one check at a time for a workspace', async () => {
+    const { begin } = setup();
+    await begin('org');
+
+    await expect(begin('org', 'other.com')).rejects.toMatchObject(status(409));
+    await expect(begin('another')).resolves.toBeDefined();
+  });
+
+  it('runs 3 checks a day for a workspace, stopped ones included', async () => {
+    const { begin, service, audits } = setup();
+    for (let run = 0; run < 3; run++) {
+      await service.cancel('org', await begin());
+    }
+
+    await expect(begin()).rejects.toMatchObject(status(429));
+    audits.forEach((p) => (p.createdAt = dayjs().subtract(2, 'day').toDate()));
+    await expect(begin()).resolves.toBeDefined();
+  });
+
+  it('keeps one website from being checked without end', async () => {
+    const { begin } = setup();
+    for (let workspace = 0; workspace < 10; workspace++) {
+      await begin(`org-${workspace}`, 'www.acme.com');
+    }
+
+    await expect(begin('one-more', 'acme.com')).rejects.toMatchObject(
+      status(429)
+    );
+    await expect(begin('one-more', 'other.com')).resolves.toBeDefined();
+  });
+
+  it('keeps the last 10 checks', async () => {
+    const { begin, repository, audits } = setup();
+    for (let old = 0; old < 10; old++) {
+      const { id } = await repository.createAudit('org', `${old}.com`, 50);
+      await repository.endAudit('org', id, { status: 'done' });
+      audits[old].createdAt = dayjs()
+        .subtract(20 - old, 'day')
+        .toDate();
+    }
+
+    await begin();
+
+    expect(audits).toHaveLength(10);
+    expect(audits.map((p) => p.domain)).not.toContain('0.com');
+  });
+
+  it('says so when the background work cannot start', async () => {
+    const { begin, start, audits, temporal } = setup();
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    start.mockRejectedValueOnce(new Error('down'));
+
+    await expect(begin()).rejects.toMatchObject(status(503));
+    expect(audits[0]).toMatchObject({ status: 'failed' });
+
+    temporal.client = undefined as never;
+    await expect(begin()).rejects.toMatchObject(status(503));
+    expect(audits).toHaveLength(1);
+  });
+
+  it('reads the website, scores it and lists what is wrong page by page', async () => {
+    const { begin, service } = setup();
+    const id = await begin();
+
+    await service.run('org', id);
+
+    const audit = await service.get('org', id);
+    expect(audit).toMatchObject({
+      status: 'done',
+      domain: 'acme.com',
+      pagesRead: 2,
+      page: 1,
+      pageCount: 1,
+    });
+    expect(audit.score).toBeGreaterThan(0);
+    expect(audit.report!.pages.total).toBe(2);
+    expect(audit.pages.map((p) => [p.url, p.severity])).toEqual([
+      ['https://acme.com/', 'warning'],
+      ['https://acme.com/about', 'warning'],
+    ]);
+    expect(audit.pages[0].findings).toContainEqual({
+      kind: 'description_missing',
+    });
+    expect(
+      audit.report!.issues.find((p) => p.kind === 'title_duplicate')!.pages
+    ).toHaveLength(2);
+  });
+
+  it('gives the pages 20 at a time', async () => {
+    const { begin, service } = setup();
+    routes['https://acme.com/'] = page(
+      Array.from({ length: 30 }, (_, i) => `<a href="/p${i}">x</a>`).join('')
+    );
+    for (let i = 0; i < 30; i++) {
+      routes[`https://acme.com/p${i}`] = page(HOME.replace(/<a .*<\/a>/g, ''));
+    }
+    const id = await begin();
+    await service.run('org', id);
+
+    const second = await service.get('org', id, 2);
+
+    expect(second.pageCount).toBe(2);
+    expect(second.pages).toHaveLength(11);
+    expect(second.pages[0].url).toBe('https://acme.com/p19');
+  });
+
+  it('says why a website could not be read', async () => {
+    const { begin, service } = setup();
+    routes['https://acme.com/'] = () => new Response('', { status: 403 });
+    const id = await begin();
+
+    await service.run('org', id);
+
+    expect(await service.get('org', id)).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('error 403'),
+      report: null,
+      pages: [],
+    });
+  });
+
+  it('carries on where an earlier try stopped', async () => {
+    const { begin, service, repository } = setup();
+    const id = await begin();
+    await repository.addPage('org', id, {
+      url: 'https://acme.com/',
+      position: 0,
+      facts: {
+        finalUrl: 'https://acme.com/',
+        hops: 0,
+        status: 200,
+        content: {
+          title: 'Acme',
+          description: '',
+          headings: 1,
+          words: 200,
+          canonical: '',
+          noindex: false,
+          imagesWithoutAlt: 0,
+          lang: 'en',
+          links: ['https://acme.com/about'],
+        },
+      },
+    });
+
+    await service.run('org', id);
+
+    expect(asked).not.toContain('https://acme.com/');
+    expect(asked).toContain('https://acme.com/about');
+    expect(await service.get('org', id)).toMatchObject({
+      status: 'done',
+      pagesRead: 2,
+    });
+  });
+
+  it('stops reading once the check is stopped, and leaves it stopped', async () => {
+    const { begin, service, repository } = setup();
+    const id = await begin();
+    const add = repository.addPage;
+    repository.addPage = async (org, audit, row) => {
+      await service.cancel(org, audit);
+      return add(org, audit, row);
+    };
+
+    await service.run('org', id);
+
+    expect(await service.get('org', id)).toMatchObject({
+      status: 'cancelled',
+      report: null,
+    });
+    expect(asked).not.toContain('https://acme.com/about');
+    asked = [];
+    await service.run('org', id);
+    expect(asked).toEqual([]);
+  });
+
+  it('shows a workspace only its own checks', async () => {
+    const { begin, service } = setup();
+    const id = await begin();
+
+    await expect(service.get('other', id)).rejects.toMatchObject(status(404));
+    await expect(service.cancel('other', id)).rejects.toMatchObject(
+      status(404)
+    );
+    expect((await service.list('other')).audits).toEqual([]);
+    await service.run('other', id);
+    expect(asked).toEqual([]);
+    expect((await service.get('org', id)).status).toBe('running');
+  });
+
+  it('closes a check that stopped moving', async () => {
+    const { begin, service, audits } = setup();
+    const id = await begin();
+    audits[0].updatedAt = dayjs().subtract(9, 'minute').toDate();
+    expect((await service.get('org', id)).status).toBe('running');
+
+    audits[0].updatedAt = dayjs().subtract(11, 'minute').toDate();
+
+    expect((await service.list('org')).audits[0]).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('did not finish'),
+    });
+    // and the next one can start
+    await expect(begin()).resolves.toBeDefined();
+  });
+
+  it('marks a check the background work gave up on, not a finished one', async () => {
+    const { begin, service, audits } = setup();
+    const id = await begin();
+
+    await service.fail('org', id);
+    expect(audits[0].status).toBe('failed');
+
+    audits[0].status = 'done';
+    await service.fail('org', id);
+    expect(audits[0].status).toBe('done');
+  });
+});
