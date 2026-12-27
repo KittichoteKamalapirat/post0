@@ -45,6 +45,8 @@ const PER_CYCLE = 10;
 const REPORTS_PER_CYCLE = 40;
 // a run sooner than this after a check would pay to learn nothing new
 const MIN_DAYS_APART = 2;
+// how long one that could not run gives up its place in the line
+const RETRY_HOURS = 1;
 
 const weeklyCredits = ({ keywords }: { keywords: string[] }) =>
   keywords.length * SEO_LOOKUP_PRICES.ranks;
@@ -267,6 +269,20 @@ export class SeoRankTrackerService {
     );
   }
 
+  // One that could not run gives up its place for a while, or PER_CYCLE that
+  // keep failing would be all that is ever tried. Written under the lock a run is
+  // claimed under, so a sweep about to claim it still finds it due
+  private postpone(tracker: SeoSweptRankTracker) {
+    return this._seoService.withStartLock(tracker.organizationId, BUSY, () =>
+      this._seoRepository.postponeRankTracker(
+        tracker.organizationId,
+        tracker.id,
+        tracker.nextRunAt,
+        dayjs().add(RETRY_HOURS, 'hour').toDate()
+      )
+    );
+  }
+
   async startDueRuns() {
     if (!this.on()) {
       return;
@@ -281,7 +297,12 @@ export class SeoRankTrackerService {
     await eachInSweep(
       'rank tracker',
       await this._seoRepository.getDueRankTrackers(PER_CYCLE),
-      (tracker) => this.run(tracker)
+      (tracker) =>
+        this.run(tracker).catch(async (err) => {
+          // left due when the lock is taken, what failed is told either way
+          await this.postpone(tracker).catch(() => undefined);
+          throw err;
+        })
     );
   }
 

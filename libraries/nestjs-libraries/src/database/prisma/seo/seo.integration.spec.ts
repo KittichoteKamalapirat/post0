@@ -1450,6 +1450,56 @@ integration('SEO in PostgreSQL', () => {
       expect(await owed(org)).toEqual([]);
     });
 
+    it('pushes back only a run that is still due, of its own workspace', async () => {
+      const [org, other] = [await workspace(), await workspace()];
+      const tracked = await track(org);
+      const later = nextWeek();
+      const postpone = async (from: string) =>
+        (
+          await repository.postponeRankTracker(
+            from,
+            tracked.id,
+            tracked.due,
+            later
+          )
+        ).count;
+
+      expect(await postpone(other)).toBe(0);
+      await repository.pauseRankTracker(org, tracked.id, tracked.due);
+      expect(await postpone(org)).toBe(0);
+      await repository.setRankTrackerPause(org, tracked.id, null);
+      expect(await postpone(org)).toBe(1);
+      expect((await stored(tracked.id)).nextRunAt).toEqual(later);
+      // it was moved, so it is no longer the run that was read
+      expect(await postpone(org)).toBe(0);
+    });
+
+    it('moves a paused one that was looked at to the back of the line', async () => {
+      const [first, second] = [await workspace(), await workspace()];
+      const ids: string[] = [];
+      for (const [org, minutes] of [
+        [first, 120],
+        [second, 90],
+      ] as const) {
+        const { id, due } = await track(org);
+        await repository.pauseRankTracker(org, id, due);
+        await db.seoRankTracker.update({
+          where: { id },
+          data: { updatedAt: longAgo(minutes).createdAt },
+        });
+        ids.push(id);
+      }
+      const inLine = async () =>
+        (await repository.getPausedRankTrackers(1000))
+          .map((p) => p.id)
+          .filter((id) => ids.includes(id));
+
+      expect(await inLine()).toEqual(ids);
+      // still without the credits
+      await repository.setRankTrackerPause(first, ids[0], 'credits');
+      expect(await inLine()).toEqual([ids[1]]);
+    });
+
     it('lists the weekly runs that have not ended, of live workspaces', async () => {
       const [org, gone] = [await workspace(), await workspace()];
       // one the customer is running by hand

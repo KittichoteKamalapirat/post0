@@ -188,6 +188,19 @@ export const rankMemory = ({
       });
       return changed([tracker]);
     },
+    postponeRankTracker: async (
+      org: string,
+      id: string,
+      due: Date,
+      next: Date
+    ) => {
+      const tracker = owned(org, id);
+      if (!tracker || tracker.pausedReason || +tracker.nextRunAt !== +due) {
+        return changed([]);
+      }
+      tracker.nextRunAt = next;
+      return changed([tracker]);
+    },
     setRankTrackerPause: async (
       org: string,
       id: string,

@@ -835,6 +835,14 @@ export class SeoRepository {
     });
   }
 
+  // a due run that could not start is due again later
+  postponeRankTracker(org: string, id: string, due: Date, next: Date) {
+    return this._seoRankTracker.model.seoRankTracker.updateMany({
+      where: { ...waiting(id, due), organizationId: org },
+      data: { nextRunAt: next },
+    });
+  }
+
   setRankTrackerPause(org: string, id: string, pausedReason: 'credits' | null) {
     return this._seoRankTracker.model.seoRankTracker.updateMany({
       where: {
