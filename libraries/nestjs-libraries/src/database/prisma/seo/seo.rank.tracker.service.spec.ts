@@ -6,9 +6,14 @@ import { SeoRankTrackerService } from './seo.rank.tracker.service';
 import { SeoService } from './seo.service';
 
 const mockLocks = new Set<string>();
+const mockCounts = new Map<string, number>();
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
-    incr: async () => 1,
+    incr: async (key: string) => {
+      const count = (mockCounts.get(key) || 0) + 1;
+      mockCounts.set(key, count);
+      return count;
+    },
     expire: async () => 1,
     set: async (key: string) => {
       if (mockLocks.has(key)) {
@@ -202,6 +207,7 @@ const setup = ({ configured = true } = {}) => {
 
 beforeEach(() => {
   mockLocks.clear();
+  mockCounts.clear();
   process.env.POST0_SEO_ENABLED = 'true';
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -533,6 +539,44 @@ describe('the weekly rank run', () => {
     expect(minutes).toBeGreaterThan(59);
     expect(minutes).toBeLessThanOrEqual(60);
     expect(env.paid()).toEqual([2]);
+  });
+
+  it('waits, without a charge, once the day has had its 30 rank checks', async () => {
+    const env = setup();
+    await env.track();
+    env.makeDue();
+    mockCounts.set(`seoRanks:org:${dayjs().toISOString().slice(0, 10)}`, 30);
+
+    await env.service.startDueRuns();
+
+    expect(env.paid()).toEqual([2]);
+    expect(env.lookups).toHaveLength(1);
+    mockCounts.clear();
+    env.makeDue();
+    await env.service.startDueRuns();
+    expect(env.paid()).toEqual([2, 2]);
+  });
+
+  it('waits, without a charge, while the customer runs a rank check', async () => {
+    const env = setup();
+    await env.track();
+    env.makeDue();
+    let answer: (value: unknown) => void;
+    env.googleResults.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve as never))
+    );
+    const byHand = env.check('org', ['auto poster']);
+    // the check is stored and charged, its answer has not come
+    await new Promise((resolve) => setImmediate(resolve));
+
+    await env.service.startDueRuns();
+
+    expect(env.paid()).toEqual([2, 1]);
+    answer!({ results: [], cost: 0 });
+    await byHand;
+    env.makeDue();
+    await env.service.startDueRuns();
+    expect(env.paid()).toEqual([2, 1, 2]);
   });
 
   it('keeps the week of a run that was claimed and then failed', async () => {
