@@ -33,6 +33,7 @@ model Organization {
   autoPost            AutoPost[]
   Comments            Comments[]
   credits             Credits[]
+  creditPurchases     CreditPurchase[]
   clippings           Clipping[]
   customers           Customer[]
   errors              Errors[]
@@ -328,6 +329,9 @@ model Credits {
   id             String       @id @default(uuid())
   organizationId String
   credits        Int
+  // how many of these the plan's allowance pays, bought credits pay the rest.
+  // Unset: the allowance pays all
+  allowanceCredits Int?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   type           String       @default("ai_images")
@@ -335,6 +339,30 @@ model Credits {
 
   @@index([organizationId])
   @@index([createdAt])
+}
+
+// A pack of extra credits that was paid for, one per checkout session
+model CreditPurchase {
+  id                    String       @id @default(uuid())
+  organizationId        String
+  type                  String
+  packId                String
+  credits               Int
+  // what was paid, in the currency's minor units
+  amount                Int
+  currency              String
+  stripeSessionId       String       @unique
+  stripePaymentIntentId String?
+  status                String       @default("paid")
+  // money given back and the unspent credits taken back for it
+  refundedAmount        Int          @default(0)
+  removedCredits        Int          @default(0)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  organization          Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, type])
+  @@index([stripePaymentIntentId])
 }
 
 model Clipping {

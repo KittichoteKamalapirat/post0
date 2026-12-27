@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { isUndefined, omitBy } from 'lodash';
 import { SubscriptionRepository } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.repository';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 
@@ -44,7 +45,8 @@ const table = (rows: Row[], unique: string[], defaults: () => Row) => {
     upsert: async ({ where, create, select }: Row) => {
       let row = rows.find((p) => matches(p, where));
       if (!row) {
-        row = { ...defaults(), ...create };
+        // Prisma leaves an undefined value out
+        row = { ...defaults(), ...omitBy(create, isUndefined) };
         rows.push(row);
       }
       return pick(row, select);

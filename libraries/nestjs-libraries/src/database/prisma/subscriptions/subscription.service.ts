@@ -6,7 +6,15 @@ import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/inte
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
 import { Organization } from '@prisma/client';
 import dayjs from 'dayjs';
+import { sumBy } from 'lodash';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
+
+// what of a charge bought credits paid. It shrinks first when less is delivered
+// than was charged, so bought credits are the first to be given back
+const boughtPart = (charge: {
+  credits: number;
+  allowanceCredits: number | null;
+}) => Math.max(0, charge.credits - (charge.allowanceCredits ?? 0));
 
 @Injectable()
 export class SubscriptionService {
@@ -342,14 +350,148 @@ export class SubscriptionService {
     id: string,
     organizationId: string,
     type: string,
-    credits: number
+    credits: number,
+    allowanceCredits?: number
   ) {
     return this._subscriptionRepository.chargeCredits(
       id,
       organizationId,
       type,
-      credits
+      credits,
+      allowanceCredits
     );
+  }
+
+  // What bought credits add to a balance: how many are left, and how many of
+  // the credits used since `from` they paid for
+  async extraCredits(organizationId: string, from: dayjs.Dayjs, type: string) {
+    const purchases = await this._subscriptionRepository.getCreditPurchases(
+      organizationId,
+      type
+    );
+    if (!purchases.length) {
+      return { extra: 0, covered: 0 };
+    }
+
+    const charges = await this._subscriptionRepository.getPackCharges(
+      organizationId,
+      type
+    );
+    const bought = sumBy(purchases, (p) => p.credits - p.removedCredits);
+
+    return {
+      extra: Math.max(0, bought - sumBy(charges, boughtPart)),
+      covered: sumBy(
+        charges.filter((p) => !from.isAfter(p.createdAt)),
+        boughtPart
+      ),
+    };
+  }
+
+  // false when this checkout was already recorded
+  addCreditPurchase(
+    purchase: Parameters<SubscriptionRepository['addCreditPurchase']>[0]
+  ) {
+    return this._subscriptionRepository.addCreditPurchase(purchase);
+  }
+
+  // newest first
+  async getCreditPurchases(organizationId: string, type: string) {
+    return (
+      await this._subscriptionRepository.getCreditPurchases(
+        organizationId,
+        type
+      )
+    ).reverse();
+  }
+
+  // Takes back the share of a purchase that was given back, out of what of it
+  // is still unspent: never more, so a balance does not go below zero
+  async refundCreditPurchase(
+    paymentId: string,
+    refunded: number,
+    total: number
+  ) {
+    if (!paymentId || !(refunded > 0) || !(total > 0)) {
+      return;
+    }
+
+    // another event of the same payment can write first, then it is read again
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const purchase =
+        await this._subscriptionRepository.getCreditPurchaseByPayment(
+          paymentId
+        );
+      if (!purchase) {
+        return;
+      }
+
+      const share = Math.min(1, refunded / total);
+      const refundedAmount = Math.round(purchase.amount * share);
+      if (refundedAmount <= purchase.refundedAmount) {
+        return;
+      }
+
+      const removed = Math.max(
+        0,
+        Math.min(
+          await this.unspentOf(purchase),
+          Math.floor(purchase.credits * share) - purchase.removedCredits
+        )
+      );
+      const { count } =
+        await this._subscriptionRepository.setCreditPurchaseRefund(
+          purchase,
+          purchase.refundedAmount,
+          {
+            refundedAmount,
+            removedCredits: purchase.removedCredits + removed,
+            status: share === 1 ? 'refunded' : 'paid',
+          }
+        );
+      if (count) {
+        console.log('credit_purchase_refunded', {
+          purchase: purchase.id,
+          organization: purchase.organizationId,
+          refundedAmount,
+          removed,
+        });
+        return;
+      }
+    }
+
+    console.error('credit_purchase_refund_not_saved', { paymentId });
+  }
+
+  // the oldest purchase is spent first
+  private async unspentOf({
+    id,
+    organizationId,
+    type,
+  }: {
+    id: string;
+    organizationId: string;
+    type: string;
+  }) {
+    const purchases = await this._subscriptionRepository.getCreditPurchases(
+      organizationId,
+      type
+    );
+    let spent = sumBy(
+      await this._subscriptionRepository.getPackCharges(organizationId, type),
+      boughtPart
+    );
+
+    for (const purchase of purchases) {
+      const credits = purchase.credits - purchase.removedCredits;
+      const used = Math.min(credits, spent);
+      spent -= used;
+      if (purchase.id === id) {
+        return credits - used;
+      }
+    }
+
+    return 0;
   }
 
   usedCredits(organizationId: string, from: dayjs.Dayjs, type: string) {

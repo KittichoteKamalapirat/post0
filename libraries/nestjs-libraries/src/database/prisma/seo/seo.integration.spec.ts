@@ -55,7 +55,14 @@ integration('SEO in PostgreSQL', () => {
     db = new PrismaClient({ datasourceUrl: url });
     const model = { model: db } as never;
     repository = new SeoRepository(model, model, model, model, model, model);
-    credits = new SubscriptionRepository(model, model, model, model, model);
+    credits = new SubscriptionRepository(
+      model,
+      model,
+      model,
+      model,
+      model,
+      model
+    );
     const provider = {
       enabled: () => true,
       keywordIdeas: async (seed: string) => {
