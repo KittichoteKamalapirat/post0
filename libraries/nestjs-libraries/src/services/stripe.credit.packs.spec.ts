@@ -250,7 +250,7 @@ describe('buying a pack of credits', () => {
 
   // a checkout opened before the price was written on it
   describe('a checkout without its price', () => {
-    const { amount, ...metadata } = session().metadata;
+    const { amount: _, ...metadata } = session().metadata;
 
     it('is credited from the list when the price still matches', async () => {
       const { stripe, extra } = setup();
