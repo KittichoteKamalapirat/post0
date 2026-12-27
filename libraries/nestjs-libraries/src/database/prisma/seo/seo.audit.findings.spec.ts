@@ -180,7 +180,12 @@ describe('seoAuditReport', () => {
       row('/old', {}, { finalUrl: url('/new'), hops: 2 }),
       row('/one', {}, { finalUrl: url('/first'), hops: 1 }),
       // ends on a page already read, so only the redirect is new
-      bare('/older', { finalUrl: url('/new'), hops: 3, status: 200, alias: true }),
+      bare('/older', {
+        finalUrl: url('/new'),
+        hops: 3,
+        status: 200,
+        alias: true,
+      }),
     ]);
 
     expect(kinds(result, '/loop')).toEqual(['redirect_loop']);
@@ -219,7 +224,11 @@ describe('seoAuditReport', () => {
   it('follows a redirect when it works out what is reachable', () => {
     const result = report([
       home(['/old']),
-      row('/old', { links: [url('/deep')] }, { finalUrl: url('/new'), hops: 1 }),
+      row(
+        '/old',
+        { links: [url('/deep')] },
+        { finalUrl: url('/new'), hops: 1 }
+      ),
       row('/deep'),
     ]);
 

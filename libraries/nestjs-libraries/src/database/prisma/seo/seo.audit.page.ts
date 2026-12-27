@@ -1,3 +1,5 @@
+// @ts-ignore — parse5 ships no types for its tokenizer
+import Tokenizer from 'parse5/lib/tokenizer';
 import { isPlainWebUrl } from '@post0/nestjs-libraries/integrations/social/public-link';
 
 // What a full site audit keeps about each address it asked for
@@ -68,4 +70,100 @@ export const pageKey = (address: string) => {
   return url
     ? `${bareHost(url)}${url.pathname.replace(/\/$/, '')}${url.search}`
     : address;
+};
+
+// The same guards as readPage in site-check: a hostile page is read in small
+// pieces, and reading stops when it takes too long or a tag holds too much
+const PIECE_LENGTH = 2048;
+const MAX_ATTRIBUTES = 300;
+const MAX_READING_MS = 1000;
+const MAX_HREFS = 5000;
+
+// the tags whose content is not HTML
+const RAW_TAGS = new Map([
+  ['script', 'SCRIPT_DATA'],
+  ['style', 'RAWTEXT'],
+  ['iframe', 'RAWTEXT'],
+  ['title', 'RCDATA'],
+  ['textarea', 'RCDATA'],
+]);
+
+// What readPage does not tell and an audit needs: the links, the pictures with
+// no alt text and the language
+export const readLinks = (body: Buffer, contentType: string | null) => {
+  const charset = /charset=["']?([\w-]+)/i.exec(contentType ?? '')?.[1];
+  let html: string;
+  try {
+    html = new TextDecoder(charset ?? 'utf-8').decode(body);
+  } catch {
+    html = body.toString('utf8');
+  }
+  const tokenizer = new Tokenizer();
+  const deadline = Date.now() + MAX_READING_MS;
+  let at = 0;
+  const nextToken = () => {
+    let token = tokenizer.getNextToken();
+    while (token.type === Tokenizer.HIBERNATION_TOKEN) {
+      if (tokenizer.currentToken?.attrs?.length > MAX_ATTRIBUTES) {
+        return undefined;
+      }
+      const piece = html.slice(at, at + PIECE_LENGTH);
+      at += PIECE_LENGTH;
+      tokenizer.write(piece, at >= html.length);
+      token = tokenizer.getNextToken();
+    }
+    return token.type === Tokenizer.EOF_TOKEN || Date.now() > deadline
+      ? undefined
+      : token;
+  };
+  tokenizer.write('', false);
+
+  const hrefs: string[] = [];
+  let base = '';
+  let lang = '';
+  let imagesWithoutAlt = 0;
+  // neither is shown to anyone who runs no script
+  let template = 0;
+  let noscript = 0;
+  let svg = 0;
+
+  for (let token = nextToken(); token; token = nextToken()) {
+    const tag = token.tagName;
+    const step = tag === 'template' || tag === 'noscript' || tag === 'svg';
+    if (token.type === Tokenizer.END_TAG_TOKEN && step) {
+      if (tag === 'template') template = Math.max(0, template - 1);
+      if (tag === 'noscript') noscript = Math.max(0, noscript - 1);
+      if (tag === 'svg') svg = Math.max(0, svg - 1);
+    }
+    if (token.type !== Tokenizer.START_TAG_TOKEN) {
+      continue;
+    }
+    const attribute = (name: string): string | undefined =>
+      token.attrs.find((attr: { name: string }) => attr.name === name)?.value;
+
+    if (RAW_TAGS.has(tag) && !svg) {
+      tokenizer.state = Tokenizer.MODE[RAW_TAGS.get(tag)];
+    }
+    if (step && !token.selfClosing) {
+      if (tag === 'template') template += 1;
+      if (tag === 'noscript') noscript += 1;
+      if (tag === 'svg') svg += 1;
+    }
+    if (template || svg) {
+      continue;
+    }
+    if (tag === 'html') {
+      lang ||= (attribute('lang') ?? '').trim().slice(0, 40);
+    } else if (tag === 'base') {
+      base ||= attribute('href') ?? '';
+    } else if (tag === 'a' || tag === 'area') {
+      const href = attribute('href');
+      if (href !== undefined && hrefs.length < MAX_HREFS) {
+        hrefs.push(href.trim());
+      }
+    } else if (tag === 'img' && !noscript && attribute('alt') === undefined) {
+      imagesWithoutAlt += 1;
+    }
+  }
+  return { hrefs, base, lang, imagesWithoutAlt };
 };

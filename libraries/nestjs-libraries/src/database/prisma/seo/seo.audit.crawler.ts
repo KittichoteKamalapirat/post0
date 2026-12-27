@@ -1,0 +1,571 @@
+import net from 'node:net';
+import { Injectable } from '@nestjs/common';
+import { SeoAuditReport } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import {
+  isPlainWebUrl,
+  readPublicUrl,
+} from '@post0/nestjs-libraries/integrations/social/public-link';
+import { readPage } from '@post0/nestjs-libraries/site-check/site-check.page';
+import {
+  isAllowed,
+  readRobots,
+  Robots,
+} from '@post0/nestjs-libraries/site-check/site-check.robots';
+import {
+  auditUrl,
+  isSameSite,
+  pageKey,
+  readLinks,
+  SeoAuditContent,
+  SeoAuditPageFacts,
+} from './seo.audit.page';
+
+// Reads a whole website for an audit: the links from the home page first, then
+// what only the sitemap lists. It introduces itself as the one page check does
+const USER_AGENT =
+  'Mozilla/5.0 (compatible; Post0SiteCheck/1.0; +https://post0.ai/tools/ai-readiness-checker)';
+// robots.txt names are read up to their first digit, so rules for
+// Post0SiteCheck arrive under this
+const ROBOTS_AGENT = 'post';
+const PAGE_ACCEPT = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1';
+
+const PAGE_TIMEOUT_MS = 8000;
+const BUDGET_MS = 4 * 60_000;
+const CONCURRENCY = 2;
+const MAX_REDIRECTS = 5;
+const MAX_PAGE_BYTES = 2 * 1024 * 1024;
+const MAX_ROBOTS_BYTES = 512 * 1024;
+const MAX_SITEMAP_BYTES = 2 * 1024 * 1024;
+const MAX_SITEMAPS = 10;
+const MAX_SITEMAP_URLS = 500;
+// Against addresses that never end: clicks from the home page, links kept from
+// one page, spellings of one path, and requests for each page wanted
+const MAX_DEPTH = 10;
+const MAX_LINKS = 500;
+const MAX_QUERIES_PER_PATH = 3;
+const TRIES_PER_PAGE = 3;
+
+// files, and Cloudflare's own helper addresses, are not pages of the website
+const NOT_A_PAGE =
+  /^\/cdn-cgi\/|\.(jpe?g|png|gif|webp|avif|svg|ico|css|m?js|json|xml|pdf|zip|gz|mp[34]|mov|webm|wav|woff2?|ttf|eot|txt|rss|atom|docx?|xlsx?|pptx?|csv|dmg|exe|apk)$/i;
+
+const UNOPENED =
+  'We could not open this website. Check the address and try again.';
+const NO_ROBOTS =
+  "We could not read this website's robots.txt, so we left the website alone. It should answer, or say it is not there.";
+const KEPT_OUT = "This website's robots.txt asks us not to read it.";
+
+export type SeoAuditRow = { url: string; facts: SeoAuditPageFacts };
+
+export type SeoAuditCrawl =
+  | { refused: string }
+  // onPage said to stop
+  | { stopped: true }
+  | {
+      home: string;
+      rows: SeoAuditRow[];
+      sitemap: { state: SeoAuditReport['sitemap']; urls: string[] };
+      linksDone: boolean;
+      limit: SeoAuditReport['limit'];
+      blocked: number;
+    };
+
+type Response = NonNullable<Awaited<ReturnType<typeof readPublicUrl>>>;
+type Kept = { kind: 'offsite'; to: URL } | { kind: 'blocked' };
+type Opened =
+  | Kept
+  | {
+      kind: 'answer';
+      url: URL;
+      hops: number;
+      response?: Response;
+      failure?: SeoAuditPageFacts['failure'];
+    };
+type Visit =
+  | Kept
+  // not a web page
+  | { kind: 'skip' }
+  | { kind: 'page'; facts: SeoAuditPageFacts };
+type May = (url: URL) => Promise<Kept | undefined>;
+
+const decodeXml = (text: string) =>
+  text.replace(/&(amp|lt|gt|quot|apos|#x?[0-9a-f]{1,6});/gi, (all, name) => {
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[
+      name.toLowerCase() as 'amp'
+    ];
+    if (named) {
+      return named;
+    }
+    const code = Number(name.replace('#', '0').replace(/^0(\d)/, '$1'));
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+  });
+
+const readContent = (
+  url: URL,
+  response: Response,
+  site: URL
+): SeoAuditContent => {
+  const type = response.headers.get('content-type');
+  const page = readPage(response.body, type);
+  const found = readLinks(response.body, type);
+  const base = (found.base && auditUrl(found.base, url)) || url;
+  const links = new Set<string>();
+  for (const href of found.hrefs) {
+    const link = auditUrl(href, base);
+    if (link && isSameSite(link, site) && !NOT_A_PAGE.test(link.pathname)) {
+      links.add(link.href);
+      if (links.size >= MAX_LINKS) {
+        break;
+      }
+    }
+  }
+  return {
+    title: page.title ?? '',
+    description: page.description ?? '',
+    headings: page.headings.length,
+    words: page.words,
+    canonical: (page.canonical && auditUrl(page.canonical, base)?.href) || '',
+    noindex: /(^|[\s,:])noindex\b|(^|,)\s*none\s*(,|$)/i.test(
+      `${page.robots},${response.headers.get('x-robots-tag') ?? ''}`
+    ),
+    imagesWithoutAlt: found.imagesWithoutAlt,
+    lang: found.lang,
+    links: [...links],
+  };
+};
+
+// why nothing can be read, from what the home page did
+const refusal = (visit: Visit | undefined, home: URL) => {
+  if (visit?.kind === 'offsite') {
+    return `${home.hostname} sends visitors to ${visit.to.hostname}. Check that website instead.`;
+  }
+  if (visit?.kind === 'blocked') {
+    return KEPT_OUT;
+  }
+  if (visit?.kind === 'skip') {
+    return 'The home page is not a web page we can read.';
+  }
+  const status = visit?.facts.status;
+  if (!status) {
+    return UNOPENED;
+  }
+  if ([401, 403, 429, 503].includes(status)) {
+    return `This website turned our checker away (error ${status}). It may be blocking tools like ours.`;
+  }
+  return status >= 400
+    ? `The home page answered with error ${status}.`
+    : undefined;
+};
+
+@Injectable()
+export class SeoAuditCrawler {
+  // Every file and page is asked for here: each address on the way is checked
+  // first, and nothing goes to a private network. Undefined: time is up
+  private async open(
+    start: URL,
+    {
+      may,
+      until,
+      maxBytes,
+      accept,
+    }: { may: May; until: AbortSignal; maxBytes: number; accept: string }
+  ): Promise<Opened | undefined> {
+    let url = start;
+    const passed = new Set<string>();
+    for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+      // a bare IP address skips the name lookup that refuses private networks
+      if (
+        !isPlainWebUrl(url) ||
+        net.isIP(url.hostname.replace(/^\[|\]$/g, ''))
+      ) {
+        return { kind: 'offsite', to: url };
+      }
+      const kept = await may(url);
+      if (kept) {
+        return kept;
+      }
+      passed.add(url.href);
+      const timeout = AbortSignal.timeout(PAGE_TIMEOUT_MS);
+      const response = await readPublicUrl(url, {
+        signal: AbortSignal.any([until, timeout]),
+        maxBytes,
+        accept,
+        userAgent: USER_AGENT,
+        // whoever asks gets the text back, so this stays on even where
+        // DISABLE_SSRF_PROTECTION lets an owner reach a private network
+        dispatcher: ssrfSafeDispatcher,
+      });
+      if (until.aborted) {
+        return undefined;
+      }
+      if (!response) {
+        return {
+          kind: 'answer',
+          url,
+          hops,
+          failure: timeout.aborted ? 'timeout' : 'unreachable',
+        };
+      }
+      const location = response.headers.get('location');
+      if (response.status < 300 || response.status >= 400 || !location) {
+        return { kind: 'answer', url, hops, response };
+      }
+      let next: URL;
+      try {
+        next = new URL(location, url);
+      } catch {
+        return { kind: 'answer', url, hops, failure: 'unreachable' };
+      }
+      next.hash = '';
+      if (passed.has(next.href)) {
+        return { kind: 'answer', url, hops: hops + 1, failure: 'loop' };
+      }
+      url = next;
+    }
+    return { kind: 'answer', url, hops: MAX_REDIRECTS, failure: 'loop' };
+  }
+
+  // 'silent': nothing answered there. 'unreadable': it answered with an error,
+  // and a crawler stays away until it works
+  private async robots(
+    origin: string,
+    until: AbortSignal
+  ): Promise<Robots | 'silent' | 'unreadable'> {
+    const opened = await this.open(new URL('/robots.txt', origin), {
+      may: async () => undefined,
+      until,
+      maxBytes: MAX_ROBOTS_BYTES,
+      accept: 'text/plain,*/*',
+    });
+    if (opened?.kind !== 'answer') {
+      return 'unreadable';
+    }
+    const { response, failure } = opened;
+    if (!response) {
+      return failure === 'loop' ? 'unreadable' : 'silent';
+    }
+    if (response.status >= 500 || response.status === 429) {
+      return 'unreadable';
+    }
+    return readRobots(
+      response.status === 200 ? response.body.toString('utf8') : ''
+    );
+  }
+
+  private async visit(
+    url: URL,
+    site: URL,
+    may: May,
+    until: AbortSignal
+  ): Promise<Visit | undefined> {
+    const opened = await this.open(url, {
+      may,
+      until,
+      maxBytes: MAX_PAGE_BYTES,
+      accept: PAGE_ACCEPT,
+    });
+    if (!opened || opened.kind !== 'answer') {
+      return opened;
+    }
+    const { response, hops, failure } = opened;
+    const finalUrl = auditUrl(opened.url.href)?.href ?? opened.url.href;
+    if (!response) {
+      return { kind: 'page', facts: { finalUrl, hops, status: null, failure } };
+    }
+    const { status } = response;
+    if (status >= 400) {
+      return { kind: 'page', facts: { finalUrl, hops, status } };
+    }
+    const type = response.headers.get('content-type');
+    if (
+      status >= 300 ||
+      (type && !/^\s*(text\/html|application\/xhtml)/i.test(type))
+    ) {
+      return { kind: 'skip' };
+    }
+    return {
+      kind: 'page',
+      facts: {
+        finalUrl,
+        hops,
+        status,
+        content: readContent(opened.url, response, site),
+      },
+    };
+  }
+
+  private async sitemap(
+    listed: string[],
+    home: URL,
+    may: May,
+    until: AbortSignal
+  ) {
+    const files = listed.length ? [...listed] : ['/sitemap.xml'];
+    const urls = new Set<string>();
+    let read = 0;
+    let failed = 0;
+    let cut = false;
+    for (let index = 0; index < files.length; index++) {
+      if (index >= MAX_SITEMAPS) {
+        cut = true;
+        break;
+      }
+      // the /sitemap.xml we guess at may well not be there
+      const guessed = !listed.length && !index;
+      const address = auditUrl(files[index], home);
+      if (!address) {
+        failed += 1;
+        continue;
+      }
+      const opened = await this.open(address, {
+        may,
+        until,
+        maxBytes: MAX_SITEMAP_BYTES,
+        accept: 'application/xml,text/xml,*/*',
+      });
+      if (!opened) {
+        cut = true;
+        break;
+      }
+      const response = opened.kind === 'answer' ? opened.response : undefined;
+      if (response?.status !== 200) {
+        failed += guessed && [404, 410].includes(response?.status!) ? 0 : 1;
+        continue;
+      }
+      // a packed file is left packed: what it would open to is not bounded
+      if (response.body[0] === 0x1f && response.body[1] === 0x8b) {
+        failed += 1;
+        continue;
+      }
+      const text = response.body.toString('utf8');
+      const root = /<(urlset|sitemapindex)[\s>]/i.exec(text)?.[1].toLowerCase();
+      if (!root) {
+        // many websites answer every unknown address with a page
+        failed += guessed ? 0 : 1;
+        continue;
+      }
+      read += 1;
+      cut ||= response.body.length >= MAX_SITEMAP_BYTES;
+      for (const [, loc] of text.matchAll(
+        /<loc>\s*(?:<!\[CDATA\[\s*)?([^<\]\s]+)/gi
+      )) {
+        if (root === 'sitemapindex') {
+          files.push(decodeXml(loc));
+          continue;
+        }
+        const url = auditUrl(decodeXml(loc));
+        if (url && isSameSite(url, home) && !NOT_A_PAGE.test(url.pathname)) {
+          if (urls.size >= MAX_SITEMAP_URLS) {
+            cut = true;
+            break;
+          }
+          urls.add(url.href);
+        }
+      }
+    }
+    const state: SeoAuditReport['sitemap'] = read
+      ? failed || cut
+        ? 'partial'
+        : 'read'
+      : failed || cut
+      ? 'unreadable'
+      : 'none';
+    return { state, urls: [...urls] };
+  }
+
+  // `known` is what an earlier try already read, it is not asked for again.
+  // `onPage` keeps each new row, and says whether to go on
+  async crawl(
+    start: URL,
+    {
+      maxPages,
+      known = [],
+      onPage,
+      until = AbortSignal.timeout(BUDGET_MS),
+    }: {
+      maxPages: number;
+      known?: SeoAuditRow[];
+      onPage: (row: SeoAuditRow) => Promise<boolean>;
+      until?: AbortSignal;
+    }
+  ): Promise<SeoAuditCrawl> {
+    const robotsFiles = new Map<
+      string,
+      ReturnType<SeoAuditCrawler['robots']>
+    >();
+    const robotsOf = (url: URL) => {
+      const found =
+        robotsFiles.get(url.origin) ?? this.robots(url.origin, until);
+      robotsFiles.set(url.origin, found);
+      return found;
+    };
+
+    // https first, http when nothing answers there
+    let home = known.length ? new URL(known[0].url) : start;
+    let rules = await robotsOf(home);
+    if (!known.length && rules === 'silent' && home.protocol === 'https:') {
+      home = new URL(home.href.replace(/^https:/, 'http:'));
+      rules = await robotsOf(home);
+    }
+    if (typeof rules === 'string') {
+      return { refused: rules === 'silent' ? UNOPENED : NO_ROBOTS };
+    }
+
+    // the same website, and not what its robots.txt keeps us from
+    const may: May = async (url) => {
+      if (!isSameSite(url, home)) {
+        return { kind: 'offsite', to: url };
+      }
+      const found = await robotsOf(url);
+      return typeof found !== 'string' &&
+        isAllowed(found, ROBOTS_AGENT, `${url.pathname}${url.search}`)
+        ? undefined
+        : { kind: 'blocked' };
+    };
+
+    const rows = new Map(known.map((row) => [row.url, row.facts]));
+    const read = known.filter((row) => !row.facts.alias);
+    const claimed = new Set(
+      read
+        .filter((row) => row.facts.status !== null)
+        .map((row) => pageKey(row.facts.finalUrl))
+    );
+    let count = read.length;
+    let blocked = 0;
+    let tries = 0;
+    let dropped = false;
+    let lost = false;
+
+    const queue: { url: string; depth: number }[] = [];
+    const seen = new Set([home.href]);
+    const spellings = new Map<string, number>();
+    const enqueue = (url: string, depth: number) => {
+      if (seen.has(url)) {
+        return;
+      }
+      const { origin, pathname, search } = new URL(url);
+      const used = spellings.get(origin + pathname) ?? 0;
+      if (depth > MAX_DEPTH || (search && used >= MAX_QUERIES_PER_PATH)) {
+        dropped = true;
+        return;
+      }
+      if (search) {
+        spellings.set(origin + pathname, used + 1);
+      }
+      seen.add(url);
+      queue.push({ url, depth });
+    };
+    const follow = (facts: SeoAuditPageFacts, depth: number) =>
+      facts.content?.links.forEach((link) => enqueue(link, depth + 1));
+
+    // undefined: told to stop
+    const keep = async (url: string, facts: SeoAuditPageFacts) => {
+      const answered = facts.status !== null;
+      const key = pageKey(facts.finalUrl);
+      // a page already read: only how this address led there is new
+      if (answered && claimed.has(key)) {
+        const { content, ...way } = facts;
+        facts = { ...way, alias: true };
+      } else {
+        count += 1;
+        if (answered) {
+          claimed.add(key);
+        }
+      }
+      rows.set(url, facts);
+      return (await onPage({ url, facts })) ? facts : undefined;
+    };
+
+    const first = rows.has(home.href)
+      ? undefined
+      : await this.visit(home, home, may, until);
+    if (!rows.has(home.href)) {
+      const refused = refusal(first, home);
+      if (refused) {
+        return { refused };
+      }
+    }
+    const sitemap = await this.sitemap(rules.sitemaps, home, may, until);
+    if (first?.kind === 'page' && !(await keep(home.href, first.facts))) {
+      return { stopped: true };
+    }
+    // here rather than through the queue, so that even a limit of one page
+    // knows there was more
+    follow(rows.get(home.href)!, 0);
+
+    // false: told to stop
+    const drain = async () => {
+      while (
+        queue.length &&
+        count < maxPages &&
+        tries < maxPages * TRIES_PER_PAGE &&
+        !until.aborted
+      ) {
+        const batch: typeof queue = [];
+        while (
+          queue.length &&
+          batch.length < Math.min(CONCURRENCY, maxPages - count)
+        ) {
+          const next = queue.shift()!;
+          const done = rows.get(next.url);
+          if (done) {
+            follow(done, next.depth);
+          } else {
+            batch.push(next);
+          }
+        }
+        tries += batch.length;
+        const visits = await Promise.all(
+          batch.map((item) => this.visit(new URL(item.url), home, may, until))
+        );
+        for (const [index, visit] of visits.entries()) {
+          if (!visit) {
+            lost = true;
+          }
+          blocked += visit?.kind === 'blocked' ? 1 : 0;
+          if (visit?.kind !== 'page') {
+            continue;
+          }
+          const facts = await keep(batch[index].url, visit.facts);
+          if (!facts) {
+            return false;
+          }
+          follow(facts, batch[index].depth);
+        }
+      }
+      return true;
+    };
+    const waiting = () => queue.some((item) => !rows.has(item.url));
+
+    if (!(await drain())) {
+      return { stopped: true };
+    }
+    // a page that did not answer may have had links of its own
+    const linksDone =
+      !waiting() &&
+      !lost &&
+      !dropped &&
+      ![...rows.values()].some(
+        ({ status, failure }) =>
+          (status === null && failure !== 'loop') ||
+          status === 429 ||
+          (status ?? 0) >= 500
+      );
+
+    sitemap.urls.forEach((url) => enqueue(url, 0));
+    if (!(await drain())) {
+      return { stopped: true };
+    }
+
+    const left = waiting();
+    return {
+      home: home.href,
+      rows: [...rows].map(([url, facts]) => ({ url, facts })),
+      sitemap,
+      linksDone,
+      limit: until.aborted && (left || lost) ? 'time' : left ? 'pages' : null,
+      blocked,
+    };
+  }
+}

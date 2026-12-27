@@ -1,6 +1,11 @@
 import 'reflect-metadata';
 import dns from 'node:dns';
-import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
+import {
+  createServer,
+  IncomingMessage,
+  Server,
+  ServerResponse,
+} from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { SeoAuditCrawler, SeoAuditRow } from './seo.audit.crawler';
@@ -228,6 +233,15 @@ describe('SeoAuditCrawler', () => {
     expect(asked).not.toContain(at('/c'));
   });
 
+  it('says there was more even when one page is all it may read', async () => {
+    serve({ '/': html(links('/a')), '/a': html('a') });
+
+    const { rows, limit } = await read({ maxPages: 1 });
+
+    expect(paths(rows)).toEqual(['/']);
+    expect(limit).toBe('pages');
+  });
+
   it('never asks for what robots.txt keeps it from', async () => {
     serve({
       '/robots.txt': {
@@ -257,7 +271,10 @@ describe('SeoAuditCrawler', () => {
     [
       'robots.txt keeps it out',
       {
-        '/robots.txt': { type: 'text/plain', body: 'User-agent: *\nDisallow: /' },
+        '/robots.txt': {
+          type: 'text/plain',
+          body: 'User-agent: *\nDisallow: /',
+        },
         '/': html('a'),
       },
       /asks us not to read it/,
@@ -291,6 +308,20 @@ describe('SeoAuditCrawler', () => {
     expect(result).toEqual({ refused: expect.stringMatching(message) });
     expect(written).toEqual([]);
     expect(asked.some((p) => p.includes('other.test'))).toBe(false);
+  });
+
+  it('does not follow robots.txt to a bare address', async () => {
+    serve({
+      '/robots.txt': moved('http://169.254.169.254/latest/meta-data'),
+      '/': html('home'),
+    });
+
+    const { result } = await crawl();
+
+    expect(result).toEqual({
+      refused: expect.stringMatching(/robots\.txt/),
+    });
+    expect(asked).toEqual([at('/robots.txt')]);
   });
 
   it('records the status of a page that does not load', async () => {
@@ -329,7 +360,9 @@ describe('SeoAuditCrawler', () => {
       hops: 2,
     });
     expect(rows[2].facts).toMatchObject({ status: null, failure: 'loop' });
-    expect(asked.some((p) => /elsewhere\.test|10\.0\.0\.1/.test(p))).toBe(false);
+    expect(asked.some((p) => /elsewhere\.test|10\.0\.0\.1/.test(p))).toBe(
+      false
+    );
   });
 
   it('counts an address that leads to a page already read as the same page', async () => {
