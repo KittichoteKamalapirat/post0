@@ -696,7 +696,9 @@ describe('SeoTrackerService', () => {
       // 3 left of 300, a run needs 4
       spend(293);
       makeDue(tracker);
+      const due = tracker.nextRunAt;
 
+      await sweep();
       await sweep();
 
       expect(charge).not.toHaveBeenCalled();
@@ -705,34 +707,31 @@ describe('SeoTrackerService', () => {
         pausedReason: 'credits',
         weeklyCredits: 4,
       });
+      // the week is still owed
+      expect(tracker.nextRunAt).toBe(due);
+      expect(console.error).not.toHaveBeenCalled();
+
+      unspend();
+      await sweep();
+
+      expect((await view()).pausedReason).toBeNull();
+      expect(runsOf(tracker)).toHaveLength(2);
+      expect(charge).toHaveBeenCalledTimes(1);
       expect(
         Math.abs(inDays(7).diff(tracker.nextRunAt, 'minute'))
       ).toBeLessThan(2);
-
-      await sweep();
-      expect((await view()).pausedReason).toBe('credits');
-
-      unspend();
-      await sweep();
-      // it runs at its next due time, not before
-      expect((await view()).pausedReason).toBeNull();
-      expect(runsOf(tracker)).toHaveLength(1);
-
-      makeDue(tracker);
-      await sweep();
-      expect(runsOf(tracker)).toHaveLength(2);
-      expect(charge).toHaveBeenCalledTimes(1);
     });
 
-    it('runs at once when a pause ends after the run was due', async () => {
+    it('makes up none of the weeks a long pause went past', async () => {
       const { tracked, sweep, makeDue, spend, unspend, runsOf } = setup();
       const tracker = await tracked();
       spend(296);
-      makeDue(tracker);
+      makeDue(tracker, 21);
       await sweep();
-      makeDue(tracker, 3);
 
       unspend();
+      await sweep();
+      await sweep();
       await sweep();
 
       expect(runsOf(tracker)).toHaveLength(2);

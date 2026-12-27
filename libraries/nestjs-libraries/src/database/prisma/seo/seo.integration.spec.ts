@@ -599,6 +599,20 @@ integration('SEO in PostgreSQL', () => {
     expect(await runs(due.id)).toBe(1);
   });
 
+  it('keeps the week owed through a pause, and gives it out once', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+
+    await repository.pauseTracker(due.id, due.due);
+    expect(
+      await db.seoTracker.findUnique({ where: { id: due.id } })
+    ).toMatchObject({ pausedReason: 'credits', nextRunAt: due.due });
+    await repository.setTrackerPause(due.id, null);
+    const claimed = await Promise.all([claim(org, due), claim(org, due)]);
+
+    expect(claimed.filter(Boolean)).toHaveLength(1);
+  });
+
   it('lists the due, paused and running ones of live workspaces', async () => {
     const [org, gone, later] = [
       await workspace(),
