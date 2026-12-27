@@ -398,6 +398,7 @@ export class SeoRepository {
             answers: {
               select: {
                 question: true,
+                engine: true,
                 status: true,
                 brands: true,
                 others: true,

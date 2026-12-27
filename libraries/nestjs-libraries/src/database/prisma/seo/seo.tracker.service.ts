@@ -54,8 +54,9 @@ const weekRun = ({ id, status, createdAt, answers }: Run): WeekRun => ({
   checkId: id,
   failed: status === 'failed',
   createdAt,
-  answers: answers.map(({ question, status, brands, others }) => ({
+  answers: answers.map(({ question, engine, status, brands, others }) => ({
     question,
+    engine,
     status,
     brands: JSON.parse(brands || '[]'),
     others: others ? JSON.parse(others) : null,

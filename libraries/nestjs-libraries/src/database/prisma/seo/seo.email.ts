@@ -2,6 +2,7 @@
 // name, question and sentence from the customer or a model is escaped
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { intersectionBy } from 'lodash';
 import {
   brandKey,
   BrandMatch,
@@ -30,6 +31,7 @@ export type WeekRun = {
   createdAt: Date;
   answers: {
     question: string;
+    engine: string;
     status: string;
     brands: BrandMatch[];
     others: string[] | null;
@@ -72,13 +74,18 @@ const page = (
 const tracked = ({ answers }: WeekRun, questions: string[]) =>
   answers.filter((a) => questions.includes(a.question));
 
-// the questions answered in both runs that named the customer in `now` only
+// The questions that named the customer in `now` only. An assistant that gave no
+// answer says nothing either way, so only those that answered both times count
 const newlyNamed = (now: WeekRun, before: WeekRun, questions: string[]) =>
   questions.filter((question) => {
     const [a, b] = [now, before].map((run) =>
-      tally(tracked(run, [question]))
+      tracked(run, [question]).filter((x) => x.status === 'answered')
     );
-    return a.answered && b.answered && a.named && !b.named;
+    const both = intersectionBy(a, b, 'engine').map((x) => x.engine);
+    const [named, namedBefore] = [a, b].map(
+      (answers) => tally(answers.filter((x) => both.includes(x.engine))).named
+    );
+    return named && !namedBefore;
   });
 
 // Brands that are in this run's answers and were in none of the last one's.
