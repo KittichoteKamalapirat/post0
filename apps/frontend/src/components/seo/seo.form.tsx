@@ -1,7 +1,7 @@
 'use client';
 
 import 'reflect-metadata';
-import { Dispatch, FC, SetStateAction, useState } from 'react';
+import { Dispatch, FC, SetStateAction, useRef, useState } from 'react';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { uniqBy } from 'lodash';
@@ -20,6 +20,8 @@ import {
 import {
   SEO_ENGINES,
   SeoEngine,
+  SeoSetup,
+  SeoWebsiteDto,
   StartSeoCheckDto,
   SuggestSeoQuestionsDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
@@ -62,6 +64,36 @@ const toRequest = ({
   engines,
 });
 
+// suggested questions go after the typed ones, as many as the form takes
+const withSuggested = (typed: string[], suggested: string[]) =>
+  uniqBy([...typed, ...suggested], (p) => p.toLowerCase()).slice(
+    0,
+    MAX_QUESTIONS
+  );
+
+// what a website said fills the fields still empty, nothing typed is changed
+const fillFrom = (draft: SeoDraft, setup: SeoSetup): SeoDraft => ({
+  ...draft,
+  brand: draft.brand.trim() ? draft.brand : setup.brand,
+  description: draft.description.trim() ? draft.description : setup.description,
+  questions: setup.questions.length
+    ? withSuggested(toRequest(draft).questions, setup.questions)
+    : draft.questions,
+  competitors: draft.competitors.some((p) => p.name.trim() || p.domain.trim())
+    ? draft.competitors
+    : setup.competitors.map(({ name, domain }) => ({
+        name,
+        domain: domain || '',
+      })),
+});
+
+// where "Fill in from my website" is
+type Fill =
+  | { step: 'idle' }
+  | { step: 'reading' }
+  | { step: 'read'; note: string }
+  | { step: 'failed'; error: string };
+
 export const invalidFields = (dto: new () => object, body: object) =>
   new Set(
     validateSync(plainToInstance<object, object>(dto, body)).map(
@@ -97,6 +129,10 @@ export const SeoForm: FC<{
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
+  const [fill, setFill] = useState<Fill>({ step: 'idle' });
+  // the website as it is after the wait, to drop an answer about another one
+  const website = useRef(draft.domain);
+  website.current = draft.domain;
 
   const change = (patch: Partial<SeoDraft>) =>
     setDraft((d) => ({ ...d, ...patch }));
@@ -233,17 +269,98 @@ export const SeoForm: FC<{
         return;
       }
       const { questions } = await response.json();
-      change({
-        questions: uniqBy(
-          [...request.questions, ...(questions as string[])],
-          (p) => p.toLowerCase()
-        ).slice(0, MAX_QUESTIONS),
-      });
+      change({ questions: withSuggested(request.questions, questions) });
       setSuggestOpen(false);
     } catch {
       setSuggestError(failed);
     } finally {
       setSuggesting(false);
+    }
+  };
+
+  const fillFailed = () =>
+    t(
+      'seo_fill_failed',
+      'We could not fill in the form. Try again, or fill it in yourself.'
+    );
+
+  const failedFill = async (response: Response) => {
+    switch (response.status) {
+      case 422:
+        return t(
+          'seo_fill_unreadable',
+          'We could not read that website. You can still fill in the form yourself.'
+        );
+      case 429:
+        return (
+          (await serverMessage(response)) ??
+          t('seo_error_busy', 'Please wait a little and try again.')
+        );
+      case 503:
+        return t(
+          'seo_fill_unavailable',
+          'We cannot fill in from a website right now. You can still fill in the form yourself.'
+        );
+      default:
+        return fillFailed();
+    }
+  };
+
+  const fillIn = async () => {
+    if (fill.step === 'reading') {
+      return;
+    }
+    const asked = draft.domain;
+    if (invalidFields(SeoWebsiteDto, { domain: asked }).size) {
+      setFill({
+        step: 'failed',
+        error: t('seo_website_problem', 'Write a website like example.com.'),
+      });
+      return;
+    }
+    setFill({ step: 'reading' });
+    try {
+      const response = await fetch('/seo/setup', {
+        method: 'POST',
+        body: JSON.stringify({ domain: asked }),
+      });
+      const setup: SeoSetup | null = response.ok ? await response.json() : null;
+      if (website.current !== asked) {
+        setFill({ step: 'idle' });
+        return;
+      }
+      if (!setup) {
+        setFill({ step: 'failed', error: await failedFill(response) });
+        return;
+      }
+      if (
+        !setup.brand &&
+        !setup.description &&
+        !setup.questions.length &&
+        !setup.competitors.length
+      ) {
+        setFill({
+          step: 'read',
+          note: t(
+            'seo_fill_nothing',
+            'We found nothing there to fill in. You can still fill in the form yourself.'
+          ),
+        });
+        return;
+      }
+      // the form as it is now, which may have been typed in since
+      setDraft((d) => (d.domain === asked ? fillFrom(d, setup) : d));
+      // where the description is, so it can be read and changed
+      setSuggestOpen((open) => open || !!setup.description);
+      setFill({
+        step: 'read',
+        note: t(
+          'seo_fill_done',
+          'Filled in. We never change what you typed. Check everything before you start.'
+        ),
+      });
+    } catch {
+      setFill({ step: 'failed', error: fillFailed() });
     }
   };
 
@@ -292,6 +409,32 @@ export const SeoForm: FC<{
               }
             />
           </div>
+        </div>
+        <div className="flex items-center gap-[12px] px-[18px] py-[14px] mobile:flex-col mobile:items-stretch mobile:gap-[10px]">
+          <div className="flex-1 min-w-0 flex flex-col gap-[2px]">
+            <p className="text-[13px] text-post0-muted" role="status">
+              {fill.step === 'reading'
+                ? t(
+                    'seo_fill_reading',
+                    'Reading your website. This can take up to a minute.'
+                  )
+                : fill.step === 'read'
+                ? fill.note
+                : t(
+                    'seo_fill_hint',
+                    'Type your website and we can fill in the rest for you, free.'
+                  )}
+            </p>
+            <Problem text={fill.step === 'failed' && fill.error} />
+          </div>
+          <Button
+            secondary
+            loading={fill.step === 'reading'}
+            onClick={fillIn}
+            className="shrink-0"
+          >
+            {t('seo_fill', 'Fill in from my website')}
+          </Button>
         </div>
       </SettingsSection>
 
