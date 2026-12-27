@@ -2228,8 +2228,16 @@ export class Post0McpToolsService {
         inputSchema: z.object({}).strict(),
         outputSchema: z.object({
           credits: z.object({
-            left: z.number(),
-            limit: z.number(),
+            left: z
+              .number()
+              .describe(
+                'Credits that can be used now. It includes extra credits bought, which are not part of the monthly limit, so it can be more than limit.'
+              ),
+            limit: z
+              .number()
+              .describe(
+                'The plan’s credits: a month of them when monthly is true, else the free ones given once.'
+              ),
             monthly: z
               .boolean()
               .describe('True when the credits renew every month.'),
