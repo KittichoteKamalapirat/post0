@@ -21,8 +21,10 @@ const CANNOT_RUN = 'Weekly checks cannot be started right now';
 const BUSY = 'Something else is being started. Try again in a moment.';
 const ALREADY = 'You already have a weekly check. Stop it first.';
 const DAYS_BETWEEN_RUNS = 7;
-// the most one cycle of the sweep takes on, the rest waits for the next
-const PER_CYCLE = 100;
+// the most one cycle of the sweep takes on of each kind, the rest waits for the
+// next. With every provider timing out, 8 rounds of 5 stay inside an activity:
+// collect 8 x 38s = 304s, start 8 x (16s paused + 52s due) = 544s, of 900s each
+const PER_CYCLE = 40;
 const AT_ONCE = 5;
 
 // 7 days after `from`, or after now when that has passed, so weeks the sweep
