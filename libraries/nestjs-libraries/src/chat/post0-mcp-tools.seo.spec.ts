@@ -1671,6 +1671,7 @@ describe('SEO MCP tools', () => {
       toolsFor(null, null, null, 'public', null, audits);
     const call = (tool: any, input: object, org = 'org-1') =>
       tool.execute(input, context(org));
+    const served = (result: unknown) => JSON.stringify(result);
 
     it('starts one for the website as the app reads it, and says to read it later', async () => {
       const audits = double();

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   HttpException,
+  NotFoundException,
   Injectable,
   InternalServerErrorException,
   Type,
@@ -52,6 +53,10 @@ import {
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
+import {
+  auditMaxPages,
+  SeoAuditService,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.service';
 import { MAX_OTHER_BRANDS } from '@post0/nestjs-libraries/database/prisma/seo/seo.todo';
 import {
   CheckSeoRanksDto,
@@ -68,6 +73,7 @@ import {
   SeoMarket,
   SeoTodo,
   SeoWebsiteDto,
+  SEO_AUDIT_KINDS,
   StartSeoCheckDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import dayjs from 'dayjs';
@@ -350,6 +356,10 @@ async function appErrors<T>(work: () => Promise<T>) {
 // for nor reaches the model
 const seoStatusSchema = z.enum(['running', 'done', 'failed']);
 
+// a full site audit lists everything wrong, a model needs the biggest of it
+const AUDIT_ISSUES_SHOWN = 10;
+const AUDIT_PAGES_SHOWN = 5;
+
 const seoMarkets = Object.keys(SEO_MARKETS) as [SeoMarket, ...SeoMarket[]];
 const seoMarketSchema = z.enum(seoMarkets).describe(
   `The country and language to search: ${Object.entries(SEO_MARKETS)
@@ -626,7 +636,8 @@ export class Post0McpToolsService {
     private readonly seoService: SeoService,
     private readonly seoLookupService: SeoLookupService,
     private readonly seoSiteService: SeoSiteService,
-    private readonly seoRankTrackerService: SeoRankTrackerService
+    private readonly seoRankTrackerService: SeoRankTrackerService,
+    private readonly seoAuditService: SeoAuditService
   ) {}
 
   tools(variant: Post0ToolsVariant = 'chatgpt') {
@@ -2513,6 +2524,138 @@ export class Post0McpToolsService {
               await appBody(SeoWebsiteDto, input)
             );
             return { ...site, url: shortUrl(site.url) };
+          });
+        },
+      }),
+      auditPost0Site: createTool({
+        id: 'auditPost0Site',
+        description: `Check every page of a website for what keeps people from finding it: pages that do not load, broken links, missing titles and descriptions, and more. It follows links and the sitemap and reads up to ${auditMaxPages()} pages without running JavaScript, in the background. Free, a few times a day, one at a time. It returns an auditId at once: read the result with getPost0SiteAudit after a minute or two. If this call times out or errors, do not repeat it: call getPost0SiteAudit first, it may have started.`,
+        mcp: {
+          annotations: {
+            title: 'Check every page of a website',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: true,
+          },
+          _meta: { securitySchemes: readAndWrite },
+        },
+        inputSchema: z
+          .object({
+            domain: z
+              .string()
+              .describe(
+                'The website the user asked about, for example acme.com.'
+              ),
+          })
+          .strict(),
+        outputSchema: z.object({ auditId: z.string() }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          return appErrors(async () => {
+            const { id } = await this.seoAuditService.start(
+              org,
+              await appBody(SeoWebsiteDto, input)
+            );
+            return { auditId: id };
+          });
+        },
+      }),
+      getPost0SiteAudit: createTool({
+        id: 'getPost0SiteAudit',
+        description:
+          `Read a check of every page started with auditPost0Site: how far it is, a score out of 100 and the ${AUDIT_ISSUES_SHOWN} biggest problems with up to ${AUDIT_PAGES_SHOWN} of the pages each. Without auditId it reads the latest. While status is running, wait a minute and call again. For the score each page starts at 100, loses 30 for a problem and 10 for a warning, and the score is the average. Only the pages counted were read, without running JavaScript.` +
+          SEO_TEXT,
+        mcp: {
+          annotations: {
+            title: 'Read a website check',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          _meta: { securitySchemes: readOnly },
+        },
+        inputSchema: z.object({ auditId: z.string().optional() }).strict(),
+        outputSchema: z.object({
+          auditId: z.string(),
+          domain: z.string(),
+          status: z.enum(['running', 'done', 'failed', 'cancelled']),
+          date: z.string(),
+          pagesRead: z.number(),
+          maxPages: z.number(),
+          score: z.number().nullable(),
+          error: z.string().optional(),
+          summary: z
+            .object({
+              pages: z.object({
+                total: z.number(),
+                problem: z.number(),
+                warning: z.number(),
+                fine: z.number(),
+              }),
+              stoppedEarly: z.enum(['pages', 'time']).nullable(),
+              keptOutByRobots: z.number(),
+              sitemap: z.enum(['read', 'partial', 'unreadable', 'none']),
+            })
+            .optional(),
+          issues: z.array(
+            z.object({
+              severity: z.enum(['problem', 'warning']),
+              title: z.string(),
+              fix: z.string(),
+              pageCount: z.number(),
+              pages: z.array(
+                z.object({ url: z.string(), detail: z.string().optional() })
+              ),
+            })
+          ),
+          moreIssues: z.number(),
+        }),
+        execute: async (input, context) => {
+          const org = organizationId(input, context);
+          return appErrors(async () => {
+            const id =
+              input.auditId ??
+              (await this.seoAuditService.list(org)).audits[0]?.id;
+            if (!id) {
+              throw new NotFoundException(
+                'There is no website check yet. Start one with auditPost0Site.'
+              );
+            }
+            const audit = await this.seoAuditService.get(org, id);
+            const { report } = audit;
+            const issues = report?.issues ?? [];
+            return {
+              auditId: audit.id,
+              domain: audit.domain,
+              status: audit.status,
+              date: audit.createdAt,
+              pagesRead: audit.pagesRead,
+              maxPages: audit.maxPages,
+              score: audit.score,
+              ...(audit.error ? { error: audit.error } : {}),
+              ...(report
+                ? {
+                    summary: {
+                      pages: report.pages,
+                      stoppedEarly: report.limit,
+                      keptOutByRobots: report.blocked,
+                      sitemap: report.sitemap,
+                    },
+                  }
+                : {}),
+              issues: issues
+                .slice(0, AUDIT_ISSUES_SHOWN)
+                .map(({ kind, pages }) => ({
+                  severity: SEO_AUDIT_KINDS[kind].severity,
+                  title: SEO_AUDIT_KINDS[kind].title,
+                  fix: SEO_AUDIT_KINDS[kind].fix,
+                  pageCount: pages.length,
+                  pages: pages.slice(0, AUDIT_PAGES_SHOWN),
+                })),
+              moreIssues: Math.max(0, issues.length - AUDIT_ISSUES_SHOWN),
+            };
           });
         },
       }),
