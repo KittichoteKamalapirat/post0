@@ -5,10 +5,10 @@ import {
   SeoAuditKind,
   SeoAuditReport,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { isHostOn } from '@post0/nestjs-libraries/integrations/social/public-link';
 import {
   auditUrl,
   isBusy,
-  isSameSite,
   pageKey,
   SeoAuditContent,
   SeoAuditPageFacts,
@@ -64,7 +64,11 @@ const canonicalFinding = (
   if (!named) {
     return undefined;
   }
-  if (!isSameSite(named, new URL(facts.finalUrl))) {
+  // as the one page check has it: blog.example.com may name example.com, and
+  // the other way round
+  const url = new URL(facts.finalUrl);
+  const name = (address: URL) => address.hostname.replace(/^www\./, '');
+  if (!isHostOn(url, [name(named)]) && !isHostOn(named, [name(url)])) {
     return { kind: 'canonical_site', detail: named.href };
   }
   return pageKey(named.href) === pageKey(facts.finalUrl)
