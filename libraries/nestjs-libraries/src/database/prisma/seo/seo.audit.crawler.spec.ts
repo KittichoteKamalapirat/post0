@@ -382,6 +382,31 @@ describe('SeoAuditCrawler', () => {
     });
   });
 
+  it.each([
+    ['the failed address comes first', ['/blog', '/blog/']],
+    ['the page comes first', ['/blog/', '/blog']],
+  ])('does not let a failed address stand for a page: %s', async (_, order) => {
+    serve({
+      '/': html(links(...order)),
+      '/blog/': html(links('/blog/post')),
+      '/blog/post': html('post'),
+    });
+
+    const { rows } = await read();
+
+    const byPath = Object.fromEntries(
+      rows.map((p) => [p.url.replace(HOME, '/'), p.facts])
+    );
+    expect(byPath['/blog']).toEqual({
+      finalUrl: at('/blog'),
+      hops: 0,
+      status: 404,
+    });
+    expect(byPath['/blog/'].alias).toBeUndefined();
+    expect(byPath['/blog/'].content!.links).toEqual([at('/blog/post')]);
+    expect(byPath['/blog/post']).toBeDefined();
+  });
+
   it('reads the sitemap, index and all, and visits what only it lists', async () => {
     serve({
       '/robots.txt': {
