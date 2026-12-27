@@ -48,8 +48,8 @@ const MAX_ROBOTS_BYTES = 512 * 1024;
 const MAX_SITEMAP_BYTES = 2 * 1024 * 1024;
 const MAX_SITEMAPS = 10;
 const MAX_SITEMAP_URLS = 500;
-// Against addresses that never end: clicks from the home page, links kept from
-// one page and requests for each page wanted, and SEO_AUDIT_VERSIONS
+// Against addresses that never end, together with SEO_AUDIT_VERSIONS: clicks from
+// the home page, links kept from one page and requests for each page wanted
 const MAX_DEPTH = 10;
 const MAX_LINKS = 500;
 const TRIES_PER_PAGE = 3;
