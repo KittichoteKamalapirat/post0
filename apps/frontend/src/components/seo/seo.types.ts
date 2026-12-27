@@ -1,5 +1,6 @@
 import type {
   SeoEngine,
+  SeoInsights,
   SeoKeyword,
   SeoLookupKind,
   SeoMarket,
@@ -46,9 +47,8 @@ export type SeoCheck = {
   summary: {
     overall: SeoTally;
     engines: (SeoTally & { engine: SeoEngine })[];
-    rivals: { name: string; named: number }[];
-    domains: { domain: string; count: number }[];
   };
+  insights: SeoInsights;
 };
 
 export type SeoCredits = SeoOverview['credits'];

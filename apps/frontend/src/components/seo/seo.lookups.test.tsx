@@ -40,6 +40,11 @@ const nav = vi.hoisted(() => {
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
 }));
+// the composer is not what these tests are about, and is a large tree to load
+vi.mock(
+  '@post0/frontend/components/launches/helpers/use.open.composer',
+  () => ({ useOpenComposer: () => vi.fn() })
+);
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
   return {

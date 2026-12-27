@@ -87,6 +87,24 @@ export type SeoRank = { keyword: string } & (
   | { status: 'failed' }
 );
 
+// what a check's answers add up to, computed when it is read
+export type SeoScore = { percent: number; mentioned: number; answered: number };
+export type SeoBrandKind = 'own' | 'listed' | 'other';
+export type SeoSiteKind = 'own' | 'rival' | 'community' | 'other';
+export type SeoInsights = {
+  score: SeoScore | null;
+  brands: { name: string; kind: SeoBrandKind; count: number }[];
+  sources: {
+    domain: string;
+    kind: SeoSiteKind;
+    count: number;
+    url: string;
+    title: string | null;
+  }[];
+  // brands is null when who was named instead is not known
+  gaps: { question: string; brands: string[] | null }[];
+};
+
 export const SEO_RANK_DEPTH = 30;
 export const SEO_MAX_RANK_KEYWORDS = 10;
 

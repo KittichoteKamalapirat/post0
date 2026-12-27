@@ -102,7 +102,7 @@ integration('SEO in PostgreSQL', () => {
       } as never,
       subscription,
       { enabled: () => false } as never,
-      {} as never
+      { listRecommendedBrands: async () => ['Buffer'] } as never
     );
     lookups = new SeoLookupService(
       repository,
@@ -176,6 +176,26 @@ integration('SEO in PostgreSQL', () => {
     expect(await db.seoAnswer.findUnique({ where: { id } })).toMatchObject({
       status: 'answered',
       answer: 'first',
+    });
+  });
+
+  it('keeps the other brands of an answer once, for its own workspace', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const { answers } = await create(org);
+    const [{ id }] = answers;
+
+    const early = await repository.saveOtherBrands(org, id, 'early');
+    await repository.updatePendingAnswer(org, id, { status: 'answered' });
+    const stranger = await repository.saveOtherBrands(other, id, 'stranger');
+    const first = await repository.saveOtherBrands(org, id, 'first');
+    const second = await repository.saveOtherBrands(org, id, 'second');
+
+    expect([early.count, stranger.count, first.count, second.count]).toEqual([
+      0, 0, 1, 0,
+    ]);
+    expect(await db.seoAnswer.findUnique({ where: { id } })).toMatchObject({
+      others: 'first',
     });
   });
 
