@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { StripeService } from './stripe.service';
+import { creditPacks } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { ledger } from '@post0/nestjs-libraries/database/prisma/subscriptions/credit.memory';
 
 // the Stripe API, only what these paths call
@@ -47,6 +48,7 @@ const session = (over: Record<string, any> = {}) => ({
     creditType: TYPE,
     packId: 'seo_small',
     credits: '500',
+    amount: '900',
   },
   ...over,
 });
@@ -111,6 +113,7 @@ describe('buying a pack of credits', () => {
       creditType: TYPE,
       packId: 'seo_small',
       credits: '500',
+      amount: '900',
     };
     expect(api.checkout.sessions.create).toHaveBeenCalledWith({
       customer: 'cus_1',
@@ -177,15 +180,89 @@ describe('buying a pack of credits', () => {
     expect(await extra()).toBe(500);
   });
 
-  it('gives the credits of our own list, not the ones the session names', async () => {
-    const { stripe, extra } = setup();
-    const { metadata } = session();
+  describe('a pack list that changes while a checkout is open', () => {
+    const listed = [...creditPacks.seo_credits];
+    afterEach(() => {
+      creditPacks.seo_credits = [...listed];
+    });
 
-    await stripe.processWebhook(
-      completed(session({ metadata: { ...metadata, credits: '999999' } }))
-    );
+    // the checkout a buyer opened, as Stripe sends it once they paid
+    const opened = async (stripe: StripeService, pack = PACK) => {
+      api.checkout.sessions.create.mockResolvedValue({ url: 'https://pay' });
+      await stripe.buyCredits('org', pack, '/seo');
+      const [{ metadata, line_items }] =
+        api.checkout.sessions.create.mock.calls.at(-1);
+      const amount = line_items[0].price_data.unit_amount;
+      return session({
+        metadata,
+        amount_subtotal: amount,
+        amount_total: amount,
+      });
+    };
 
-    expect(await extra()).toBe(500);
+    it.each([
+      [
+        'a higher price',
+        [{ id: 'seo_small', credits: 500, price: 12 }],
+      ],
+      ['the pack gone', [{ id: 'seo_medium', credits: 1000, price: 17 }]],
+      ['fewer credits', [{ id: 'seo_small', credits: 400, price: 9 }]],
+      ['no packs at all', []],
+    ])('credits what was paid for after %s', async (_, packs) => {
+      const { stripe, purchases, extra } = setup();
+      const paid = await opened(stripe);
+      creditPacks.seo_credits = packs;
+
+      await stripe.processWebhook(completed(paid));
+
+      expect(await extra()).toBe(500);
+      expect(purchases[0]).toMatchObject({
+        packId: 'seo_small',
+        credits: 500,
+        amount: 900,
+      });
+    });
+
+    it('takes a price with cents as whole minor units', async () => {
+      const { stripe, extra } = setup();
+      const pack = { ...PACK, price: 19.99 };
+      creditPacks.seo_credits = [pack];
+
+      const paid = await opened(stripe, pack);
+      await stripe.processWebhook(completed(paid));
+
+      expect(paid.amount_subtotal).toBe(1999);
+      expect(paid.metadata).toMatchObject({ amount: '1999' });
+      expect(await extra()).toBe(500);
+    });
+  });
+
+  // a checkout opened before the price was written on it
+  describe('a checkout without its price', () => {
+    const { amount, ...metadata } = session().metadata;
+
+    it('is credited from the list when the price still matches', async () => {
+      const { stripe, extra } = setup();
+
+      await stripe.processWebhook(
+        completed(session({ metadata: { ...metadata, credits: '999999' } }))
+      );
+
+      expect(await extra()).toBe(500);
+    });
+
+    it.each([
+      ['another price', { amount_subtotal: 100, amount_total: 100 }],
+      ['a pack we do not sell', { metadata: { ...metadata, packId: 'x' } }],
+    ])('credits nothing for %s', async (_, over) => {
+      const { stripe, purchases } = setup();
+
+      await stripe.processWebhook(
+        completed(session({ metadata, ...over }))
+      );
+
+      expect(purchases).toEqual([]);
+    });
   });
 
   it('takes a local currency shown on an older API version', async () => {
@@ -226,7 +303,14 @@ describe('buying a pack of credits', () => {
     ['another price', { amount_subtotal: 100, amount_total: 100 }],
     ['another currency', { currency: 'jpy' }],
     ['no amount', { amount_subtotal: null, amount_total: null }],
-    ['a pack we do not sell', meta({ packId: 'seo_huge' })],
+    ['no pack', meta({ packId: '' })],
+    ['a price that is not the one paid', meta({ amount: '1200' })],
+    ['a price that is no number', meta({ amount: 'nine dollars' })],
+    ['no credits', meta({ credits: '0' })],
+    ['a negative number of credits', meta({ credits: '-500' })],
+    ['half a credit', meta({ credits: '500.5' })],
+    ['credits that are no number', meta({ credits: 'Infinity' })],
+    ['more credits than any pack holds', meta({ credits: '1000000000' })],
     ['a type we do not sell', meta({ creditType: 'create_credits' })],
     ['a type that is no list', meta({ creditType: '__proto__' })],
     ['no workspace', meta({ organizationId: '' })],
