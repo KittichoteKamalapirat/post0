@@ -478,6 +478,58 @@ describe('SeoAuditService', () => {
     expect(asked).toEqual([]);
   });
 
+  // addresses that turn out not to be pages: nothing is saved for them
+  const downloads = (first: () => void) => {
+    routes['https://acme.com/'] = page(
+      Array.from({ length: 8 }, (_, i) => `<a href="/get/${i}">x</a>`).join('')
+    );
+    for (let i = 0; i < 8; i++) {
+      routes[`https://acme.com/get/${i}`] = () => {
+        first();
+        return new Response('x', {
+          headers: { 'content-type': 'application/octet-stream' },
+        });
+      };
+    }
+  };
+  const fetched = () => asked.filter((url) => url.includes('/get/'));
+
+  it('stops at the next batch when stopped, even with nothing to save', async () => {
+    const { begin, service, audits } = setup();
+    downloads(() => (audits[0].status = 'cancelled'));
+    const id = await begin();
+
+    await service.run('org', id);
+
+    expect(fetched().length).toBeLessThanOrEqual(2);
+  });
+
+  it('stops an attempt the background work gave up on, and closes nothing', async () => {
+    const { begin, service, audits } = setup();
+    const attempt = new AbortController();
+    downloads(() => attempt.abort());
+    const id = await begin();
+
+    await service.run('org', id, attempt.signal);
+
+    expect(fetched().length).toBeLessThanOrEqual(2);
+    expect(audits[0]).toMatchObject({ status: 'running', report: null });
+  });
+
+  it('does not blame the website when the attempt was cancelled', async () => {
+    const { begin, service, audits } = setup();
+    const attempt = new AbortController();
+    routes['https://acme.com/robots.txt'] = () => {
+      attempt.abort();
+      return new Response('');
+    };
+    const id = await begin();
+
+    await service.run('org', id, attempt.signal);
+
+    expect(audits[0]).toMatchObject({ status: 'running', error: null });
+  });
+
   it('shows a workspace only its own checks', async () => {
     const { begin, service } = setup();
     const id = await begin();
