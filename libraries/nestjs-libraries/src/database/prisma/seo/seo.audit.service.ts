@@ -28,8 +28,9 @@ const KEPT_AUDITS = 10;
 const DEFAULT_PAGES = 50;
 const MOST_PAGES = 200;
 const PAGES_PER_VIEW = 20;
-// every page read moves a running audit on, so a still one has been cut off
-const STILL_MINUTES = 10;
+// Every page read moves a running audit on. One still for longer than the
+// workflow allows the reading, the wait for a turn included, has been cut off
+const STILL_MINUTES = 40;
 const START_LOCK_SECONDS = 30;
 const CUT_OFF =
   'This check did not finish. Please run it again in a few minutes.';
