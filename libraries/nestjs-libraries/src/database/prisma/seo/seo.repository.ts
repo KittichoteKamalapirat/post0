@@ -660,6 +660,7 @@ export class SeoRepository {
         organizationId: org,
         deletedAt: null,
       },
+      orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         domain: true,

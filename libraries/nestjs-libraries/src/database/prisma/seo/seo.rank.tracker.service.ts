@@ -231,9 +231,24 @@ export class SeoRankTrackerService {
     return { ...credits, enough: credits.left >= weeklyCredits(tracker) };
   }
 
+  // A workspace is held to one live tracker in code only. An older one that got
+  // through is stopped when the sweep comes to it
+  private async superseded({ organizationId, id }: SeoSweptRankTracker) {
+    const newest = await this._seoRepository.getRankTracker(organizationId);
+    if (newest?.id === id) {
+      return false;
+    }
+    await this._seoRepository.stopRankTracker(organizationId, id);
+    return true;
+  }
+
   // Written whatever happens, so one that cannot be checked goes to the back of
   // the line too
   private async recheck(tracker: SeoSweptRankTracker) {
+    if (await this.superseded(tracker)) {
+      return;
+    }
+
     let pays = false;
     try {
       pays = (await this.canPay(tracker)).enough;
@@ -249,6 +264,10 @@ export class SeoRankTrackerService {
   // Every write asks that the run is still due, so a cycle that is tried again,
   // or two at once, check and charge it once
   private async run(tracker: SeoSweptRankTracker) {
+    if (await this.superseded(tracker)) {
+      return;
+    }
+
     const { organizationId, id, domain, keywords, nextRunAt } = tracker;
     // a pause leaves the run due, so it goes ahead once the credits are back
     const credits = await this.canPay(tracker);
