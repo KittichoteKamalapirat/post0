@@ -41,6 +41,10 @@ export const aiRecommendBrand = (typed?: string) =>
         .trim()
     : '';
 
+// One spelling of a host: no ending dot, and no "www." in front of a name
+export const aiRecommendHost = (hostname: string) =>
+  hostname.replace(/\.$/, '').replace(/^www\.(?=.+\.)/, '');
+
 // what is left of an address's name, "getacme" and "acmeapp" are acme
 export const aiRecommendStem = (label: string) =>
   label.replace(/^(get|try|use|join)|(app|hq)$/g, '');

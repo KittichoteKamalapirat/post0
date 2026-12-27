@@ -22,6 +22,7 @@ import {
   AI_RECOMMEND_BRAND_MAX,
   aiRecommendBrand,
   AiRecommendDto,
+  aiRecommendHost,
   aiRecommendOwnNames,
   aiRecommendQuestionProblem,
   AiRecommendResult,
@@ -325,7 +326,7 @@ export class AiRecommendService {
         status: 'done',
         brand: brandFrom(site, title),
         answer: answer.answer,
-        sources: uniq(answer.citations.map((p) => p.domain)),
+        sources: uniq(answer.citations.map((p) => aiRecommendHost(p.domain))),
         names,
       });
     } catch (err) {
@@ -339,9 +340,9 @@ export class AiRecommendService {
   // Answers at once. The page asks again until the check is over
   async start({ site, question, brand }: AiRecommendDto) {
     this.assertEnabled();
-    const domain = this._siteCheckService
-      .address(site)
-      .hostname.replace(/^www\./, '');
+    const domain = aiRecommendHost(
+      this._siteCheckService.address(site).hostname
+    );
     const problem =
       (brand && aiRecommendTextProblem(brand)) ||
       aiRecommendQuestionProblem(
