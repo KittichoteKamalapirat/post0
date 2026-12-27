@@ -50,6 +50,7 @@ model Organization {
   seoChecks           SeoCheck[]
   seoLookups          SeoLookup[]
   seoRankTrackers     SeoRankTracker[]
+  seoSiteAudits       SeoSiteAudit[]
   seoTrackers         SeoTracker[]
   signatures          Signatures[]
   subscription        Subscription?
@@ -1194,6 +1195,50 @@ model SeoRankTracker {
 
   @@index([organizationId])
   @@index([nextRunAt])
+}
+
+// Every page of a website read once, to list what is wrong with each.
+// running -> done | failed | cancelled
+model SeoSiteAudit {
+  id             String             @id @default(uuid())
+  organizationId String
+  domain         String
+  status         String             @default("running")
+  maxPages       Int
+  // pages read so far
+  pagesRead      Int                @default(0)
+  // 0 to 100, set once done
+  score          Int?
+  // JSON SeoAuditReport, set once done
+  report         Json?
+  // Written for the customer to read
+  error          String?
+  // closed by us before it finished: not counted against the day
+  cutOff         Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  // also moved by every page read: a running audit that stops moving is dead
+  updatedAt      DateTime           @updatedAt
+  finishedAt     DateTime?
+  organization   Organization       @relation(fields: [organizationId], references: [id])
+  pages          SeoSiteAuditPage[]
+
+  @@index([organizationId, createdAt])
+}
+
+// One address the audit asked for, so a retried run does not ask twice
+model SeoSiteAuditPage {
+  id       String       @id @default(uuid())
+  auditId  String
+  url      String
+  // order it was read in
+  position Int
+  // JSON SeoAuditPageFacts
+  facts    Json
+  // JSON SeoAuditFinding[], filled in when the audit finishes
+  findings Json         @default("[]")
+  audit    SeoSiteAudit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@unique([auditId, url])
 }
 
 model Listener {

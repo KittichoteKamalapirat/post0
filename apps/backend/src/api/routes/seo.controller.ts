@@ -16,8 +16,10 @@ import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/se
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
+import { SeoAuditService } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.service';
 import {
   CheckSeoRanksDto,
+  ListSeoAuditPagesDto,
   ListSeoLookupsDto,
   SearchSeoKeywordsDto,
   SeoRankKeywordsDto,
@@ -37,7 +39,8 @@ export class SeoController {
     private _seoLookupService: SeoLookupService,
     private _seoTrackerService: SeoTrackerService,
     private _seoSiteService: SeoSiteService,
-    private _seoRankTrackerService: SeoRankTrackerService
+    private _seoRankTrackerService: SeoRankTrackerService,
+    private _seoAuditService: SeoAuditService
   ) {}
 
   @Get('/checks')
@@ -178,5 +181,36 @@ export class SeoController {
     @Body() body: SeoWebsiteDto
   ) {
     return this._seoSiteService.check(org.id, body);
+  }
+
+  // every page of a website, read in the background
+  @Get('/audits')
+  getAudits(@GetOrgFromRequest() org: Organization) {
+    return this._seoAuditService.list(org.id);
+  }
+
+  @Post('/audits')
+  startAudit(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoWebsiteDto
+  ) {
+    return this._seoAuditService.start(org.id, body);
+  }
+
+  @Get('/audits/:id')
+  getAudit(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Query() { page }: ListSeoAuditPagesDto
+  ) {
+    return this._seoAuditService.get(org.id, id, page);
+  }
+
+  @Post('/audits/:id/cancel')
+  cancelAudit(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._seoAuditService.cancel(org.id, id);
   }
 }

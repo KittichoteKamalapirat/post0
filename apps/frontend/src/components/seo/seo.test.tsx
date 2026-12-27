@@ -324,6 +324,10 @@ beforeEach(() => {
     if (path === '/seo/site') {
       return state.site();
     }
+    // the check of every page has its own tests, see seo.audit.test.tsx
+    if (path === '/seo/audits') {
+      return reply({ maxPages: 50, perDay: 3, audits: [] });
+    }
     if (path.startsWith('/seo/trackers')) {
       return options.method === 'DELETE' ? reply({ id: 't1' }) : state.track();
     }
