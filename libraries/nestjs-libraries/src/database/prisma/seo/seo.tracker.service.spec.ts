@@ -376,6 +376,7 @@ const setup = ({ configured = true, ranking = false } = {}) => {
   // weekly rank tracking, which the sweep goes through this service for
   const rank = {
     startDueRuns: jest.fn(async (): Promise<void> => undefined),
+    closeCutOffRuns: jest.fn(async (): Promise<void> => undefined),
     reportRuns: jest.fn(async (): Promise<void> => undefined),
     claimForEmail: jest.fn(async (): Promise<RankWeek | null> => null),
     dueSoon: jest.fn(async () => false),
@@ -1588,6 +1589,24 @@ describe('SeoTrackerService', () => {
       expect(env.sent).toHaveLength(1);
       expect(env.sent[0].subject).toContain('AI score');
       expect(env.sent[0].html).toContain(MOVED);
+    });
+
+    it('closes a weekly rank run cut off with its process, and says it was not charged', async () => {
+      const env = world();
+      await env.trackRanks();
+      await env.sweepUntil(at(7, 9));
+      // the process dies before the run ends
+      jest
+        .spyOn(env.repository as any, 'endLookup')
+        .mockImplementationOnce(async () => undefined);
+
+      await env.sweepUntil(at(7, 12));
+
+      expect(env.sent.map((e) => e.subject)).toEqual([
+        'We could not check your Google rank this week',
+      ]);
+      // the check the customer ran by hand, and nothing for the one cut off
+      expect(env.charges().map((c) => c.credits)).toEqual([2]);
     });
 
     it('does not keep a rank result back for an AI check that cannot start', async () => {
