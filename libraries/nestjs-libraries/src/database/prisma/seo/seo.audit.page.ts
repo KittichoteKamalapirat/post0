@@ -24,6 +24,8 @@ export type SeoAuditContent = {
   lang: string;
   // links to the same website
   links: string[];
+  // some of the page, or of its links, was left unread
+  linksCut?: boolean;
 };
 
 export type SeoAuditPageFacts = {
@@ -113,10 +115,12 @@ export const readLinks = (html: string) => {
   const tokenizer = new Tokenizer();
   const deadline = Date.now() + MAX_READING_MS;
   let at = 0;
+  let cut = false;
   const nextToken = () => {
     let token = tokenizer.getNextToken();
     while (token.type === Tokenizer.HIBERNATION_TOKEN) {
       if (tokenizer.currentToken?.attrs?.length > MAX_ATTRIBUTES) {
+        cut = true;
         return undefined;
       }
       const piece = html.slice(at, at + PIECE_LENGTH);
@@ -124,9 +128,11 @@ export const readLinks = (html: string) => {
       tokenizer.write(piece, at >= html.length);
       token = tokenizer.getNextToken();
     }
-    return token.type === Tokenizer.EOF_TOKEN || Date.now() > deadline
-      ? undefined
-      : token;
+    if (token.type === Tokenizer.EOF_TOKEN) {
+      return undefined;
+    }
+    cut ||= Date.now() > deadline;
+    return cut ? undefined : token;
   };
   tokenizer.write('', false);
 
@@ -181,8 +187,12 @@ export const readLinks = (html: string) => {
       base ||= attribute('href') ?? '';
     } else if (tag === 'a' || tag === 'area') {
       const href = attribute('href');
-      if (href !== undefined && hrefs.length < MAX_HREFS) {
-        hrefs.push(href.trim());
+      if (href !== undefined) {
+        if (hrefs.length < MAX_HREFS) {
+          hrefs.push(href.trim());
+        } else {
+          cut = true;
+        }
       }
     } else if (tag === 'h1') {
       heading = { text: false, picture: false };
@@ -195,5 +205,5 @@ export const readLinks = (html: string) => {
       }
     }
   }
-  return { hrefs, base, lang, imagesWithoutAlt, pictureHeadings };
+  return { hrefs, base, lang, imagesWithoutAlt, pictureHeadings, cut };
 };

@@ -470,8 +470,8 @@ export const SEO_AUDIT_KINDS = {
   },
   sitemap_unlinked: {
     severity: 'warning',
-    title: 'In the sitemap, but no page links to it',
-    fix: 'Link to it from a page where visitors would look for it.',
+    title: 'In your sitemap, but no other page we read links to it',
+    fix: 'Add a plain link to it from a page where visitors would look for it. We do not see links that JavaScript adds.',
   },
   sitemap_missing_page: {
     severity: 'warning',

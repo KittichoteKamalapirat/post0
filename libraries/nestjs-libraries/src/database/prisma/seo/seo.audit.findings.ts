@@ -98,26 +98,20 @@ const contentFindings = (content: SeoAuditContent): SeoAuditFinding[] => {
   return found;
 };
 
-// every address a visitor can get to from the home page by following links
-const reachableFrom = (home: string, byUrl: Map<string, SeoAuditPageFacts>) => {
-  const held = new Map<string, SeoAuditContent>();
-  byUrl.forEach(
-    (facts) => facts.content && held.set(facts.finalUrl, facts.content)
-  );
-  const reached = new Set<string>();
-  const seen = new Set([home]);
-  for (const url of seen) {
-    const facts = byUrl.get(url);
-    reached.add(pageKey(url));
-    if (!facts) {
-      continue;
-    }
-    reached.add(pageKey(facts.finalUrl));
-    (facts.content ?? held.get(facts.finalUrl))?.links.forEach((link) =>
-      seen.add(link)
-    );
-  }
-  return reached;
+// every page another page we read links to, followed through its redirects. A
+// link from a page to itself, as to "#top", does not count
+const linkedTo = (rows: Row[], byUrl: Map<string, SeoAuditPageFacts>) => {
+  const linked = new Set<string>();
+  rows.forEach(({ facts }) => {
+    const own = pageKey(facts.finalUrl);
+    facts.content?.links.forEach((link) => {
+      const key = pageKey(byUrl.get(link)?.finalUrl ?? link);
+      if (key !== own) {
+        linked.add(key).add(pageKey(link));
+      }
+    });
+  });
+  return linked;
 };
 
 export function seoAuditReport({
@@ -131,7 +125,7 @@ export function seoAuditReport({
   home: string;
   rows: Row[];
   sitemap: { state: SeoAuditReport['sitemap']; urls: string[] };
-  // every link found was followed, so what was not reached has no link to it
+  // every link found was followed, and every page read whole
   linksDone: boolean;
   limit: SeoAuditReport['limit'];
   blocked: number;
@@ -158,7 +152,7 @@ export function seoAuditReport({
     })
   );
 
-  const reached = linksDone ? reachableFrom(home, byUrl) : undefined;
+  const linked = linksDone ? linkedTo(rows, byUrl) : undefined;
   const titles = new Map<string, string[]>();
   const descriptions = new Map<string, string[]>();
   const share = (seen: Map<string, string[]>, text: string, url: string) => {
@@ -236,7 +230,14 @@ export function seoAuditReport({
       share(titles, facts.content.title, url);
       share(descriptions, facts.content.description, url);
     }
-    if (reached && isListed(row) && !reached.has(pageKey(facts.finalUrl))) {
+    // visitors start at the home page, so it needs no link
+    if (
+      linked &&
+      url !== home &&
+      isListed(row) &&
+      !linked.has(pageKey(facts.finalUrl)) &&
+      !linked.has(pageKey(url))
+    ) {
       add(url, 'sitemap_unlinked');
     }
     // a sitemap lists plain addresses, not the filtered and sorted views of them

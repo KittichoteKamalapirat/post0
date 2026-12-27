@@ -135,13 +135,15 @@ const readContent = (
   const found = readLinks(html);
   const base = (found.base && auditUrl(found.base, url)) || url;
   const links = new Set<string>();
+  let linksCut = found.cut || response.body.length >= MAX_PAGE_BYTES;
   for (const href of found.hrefs) {
     const link = auditUrl(href, base);
     if (link && isSameSite(link, site) && !NOT_A_PAGE.test(link.pathname)) {
-      links.add(link.href);
-      if (links.size >= MAX_LINKS) {
+      if (links.size >= MAX_LINKS && !links.has(link.href)) {
+        linksCut = true;
         break;
       }
+      links.add(link.href);
     }
   }
   return {
@@ -156,6 +158,7 @@ const readContent = (
     imagesWithoutAlt: found.imagesWithoutAlt,
     lang: found.lang,
     links: [...links],
+    ...(linksCut ? { linksCut } : {}),
   };
 };
 
@@ -590,15 +593,18 @@ export class SeoAuditCrawler {
     if (!(await drain())) {
       return { stopped: true };
     }
-    // a page that did not answer may have had links of its own
+    // a page we did not open, or did not read whole, may have had links of its
+    // own
     const linksDone =
       !waiting() &&
       !lost &&
       !dropped &&
+      !blocked &&
       ![...rows.values()].some(
-        ({ status, failure }) =>
+        ({ status, failure, content }) =>
+          content?.linksCut ||
           (status === null && failure !== 'loop') ||
-          status === 429 ||
+          [401, 403, 429].includes(status ?? 0) ||
           (status ?? 0) >= 500
       );
 
