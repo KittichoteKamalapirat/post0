@@ -106,6 +106,25 @@ export type SeoInsights = {
   gaps: { question: string; brands: string[] | null }[];
 };
 
+// what to do next after a check. A video, post or page answers `question`,
+// a listing is asking `domain` to add them
+export const SEO_TODO_KINDS = [
+  'video',
+  'post',
+  'page',
+  'listing',
+  'site',
+] as const;
+export type SeoTodoKind = (typeof SEO_TODO_KINDS)[number];
+export type SeoTodo = {
+  id: string;
+  kind: SeoTodoKind;
+  title: string;
+  why: string;
+  question?: string;
+  domain?: string;
+};
+
 // the AI search form, filled from a website
 export type SeoSetup = {
   brand: string;
