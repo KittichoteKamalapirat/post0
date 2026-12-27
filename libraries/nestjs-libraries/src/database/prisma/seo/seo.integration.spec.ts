@@ -964,12 +964,19 @@ integration('SEO in PostgreSQL', () => {
     const due = await tracker(org);
     const on = async () =>
       (await repository.getTracker(org))?.emailEnabled;
+    // updatedAt says when a paused one was last looked at
+    const { createdAt: looked } = longAgo(90);
+    const where = { id: due.id };
+    await db.seoTracker.update({ where, data: { updatedAt: looked } });
 
     expect(await on()).toBe(true);
     await repository.setTrackerEmail(await workspace(), due.id, false);
     expect(await on()).toBe(true);
     await repository.setTrackerEmail(org, due.id, false);
     expect(await on()).toBe(false);
+    expect(await db.seoTracker.findUniqueOrThrow({ where })).toMatchObject({
+      updatedAt: looked,
+    });
   });
 
   it('scores the history on the tracked questions only', async () => {

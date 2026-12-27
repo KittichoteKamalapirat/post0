@@ -1053,6 +1053,19 @@ describe('SeoTrackerService', () => {
       expect(world.toDo).toHaveBeenCalledTimes(1);
     });
 
+    it('asks the model for no list when no email will carry it', async () => {
+      const world = setup();
+      const tracker = await started(world);
+      tracker.emailEnabled = false;
+
+      await world.sweep();
+      await world.sweep();
+
+      expect(world.bell).toHaveBeenCalledTimes(1);
+      expect(world.email).not.toHaveBeenCalled();
+      expect(world.toDo).not.toHaveBeenCalled();
+    });
+
     it('calls no question lost for an assistant that gave no answer', async () => {
       const world = setup();
       const [first] = QUESTIONS;
