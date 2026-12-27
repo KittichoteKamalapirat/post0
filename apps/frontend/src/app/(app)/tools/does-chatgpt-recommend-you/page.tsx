@@ -45,7 +45,7 @@ export async function generateMetadata({
 const parts = [
   {
     title: 'We ask your question',
-    body: 'ChatGPT gets your question with web search, from the United States, in English. It is told nothing about you.',
+    body: 'We send it from the United States, in English. ChatGPT may search the web for your question. It is told nothing about you.',
   },
   {
     title: 'We look for you',

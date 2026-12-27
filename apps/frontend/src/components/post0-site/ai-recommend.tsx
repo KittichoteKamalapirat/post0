@@ -404,7 +404,7 @@ export const AiRecommend: FC<{
             <div className="mt-[32px]">
               <p className="mx-auto max-w-[520px] text-[16px] leading-[1.55] text-post0-muted">
                 {asking
-                  ? 'ChatGPT is searching and writing its answer. This usually takes under a minute, sometimes two.'
+                  ? 'ChatGPT is writing its answer. This usually takes under a minute, sometimes two.'
                   : 'Opening the result'}
               </p>
               <div className="mx-auto mt-[20px] h-[6px] w-[200px] rounded-full bg-post0-fill-strong motion-safe:animate-pulse" />
