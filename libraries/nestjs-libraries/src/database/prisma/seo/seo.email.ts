@@ -46,7 +46,7 @@ const ABOUT_A_WEEK = 10 * 24 * 60 * 60 * 1000;
 const MAX_TODOS = 3;
 const MAX_NEW_BRANDS = 5;
 
-const day = (date: Date) => dayjs.utc(date).format('D MMM');
+const day = (date: Date) => dayjs.utc(date).format('D MMMM');
 const strong = (text: string) => `<strong>${escapeHtml(text)}</strong>`;
 const heading = (text: string) =>
   emailParagraph(`<strong>${escapeHtml(text)}</strong>`);
@@ -154,17 +154,17 @@ export const weeklyEmail = (
   const recent =
     !!lastWeek &&
     thisWeek.createdAt.getTime() - lastWeek.createdAt.getTime() < ABOUT_A_WEEK;
-  let moved = 'first week';
+  let moved = '';
   if (previous) {
     const { percent } = previous;
     moved =
       score.percent > percent
-        ? `up from ${percent}%`
+        ? ` (up from ${percent}%)`
         : score.percent < percent
-        ? `down from ${percent}%`
+        ? ` (down from ${percent}%)`
         : recent
-        ? 'same as last week'
-        : 'no change';
+        ? ' (same as last week)'
+        : ' (no change)';
   }
 
   const gained = previous ? newlyNamed(thisWeek, lastWeek!, questions) : [];
@@ -173,7 +173,7 @@ export const weeklyEmail = (
   const todos = thisWeek.todos.slice(0, MAX_TODOS);
 
   return email(
-    `Your AI score this week: ${score.percent}% (${moved})`,
+    `Your AI score this week: ${score.percent}%${moved}`,
     [
       emailParagraph(
         `AI named ${strong(brand)} in ${score.mentioned} of ${
@@ -185,7 +185,7 @@ export const weeklyEmail = (
           ? `${recent ? 'Last week' : `On ${day(lastWeek!.createdAt)}`}: ${
               previous.percent
             }%.`
-          : 'This is your first week, so there is nothing to compare yet.'
+          : 'There is no earlier score to compare with yet.'
       ),
       gained.length
         ? heading('Questions you gained') + list(gained.map(escapeHtml))
