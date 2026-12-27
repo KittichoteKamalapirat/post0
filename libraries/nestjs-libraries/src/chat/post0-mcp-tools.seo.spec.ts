@@ -1778,6 +1778,16 @@ describe('SEO MCP tools', () => {
       expect(tool.mcp.annotations).toMatchObject({ readOnlyHint: true });
     });
 
+    // pagesRead counts every address asked for, busy ones included
+    it('counts as read only the pages a finished check could read', async () => {
+      const audits = double();
+      audits.get.mockResolvedValue({ ...detail, pagesRead: 15 });
+
+      expect(
+        (await call(tools(audits).getPost0SiteAudit, {})).pagesRead
+      ).toBe(12);
+    });
+
     it('says how far one that is still running is', async () => {
       const audits = double();
       audits.get.mockResolvedValue({
