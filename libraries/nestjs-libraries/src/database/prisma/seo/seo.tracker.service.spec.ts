@@ -390,7 +390,12 @@ const setup = ({ configured = true, ranking = false } = {}) => {
       deleted,
       settle,
       aiTrackers: (org) =>
-        trackers.filter((t) => t.organizationId === org && !t.deletedAt),
+        trackers
+          .filter((t) => t.organizationId === org && !t.deletedAt)
+          .map((t) => ({
+            ...t,
+            checks: checks.filter((c) => c.trackerId === t.id && c.reportDue),
+          })),
     });
     Object.assign(repository, memory.repository);
     const lookups = new SeoLookupService(
@@ -1542,6 +1547,26 @@ describe('SeoTrackerService', () => {
       expect(env.sent.map((e) => e.subject)).toEqual([
         'Your Google rank this week: 1 up',
       ]);
+    });
+
+    it('keeps one email when the AI answers are slow to come', async () => {
+      const env = world();
+      // the rank check is tracked a day before the AI check, so it runs first
+      await env.trackRanks();
+      env.places['post scheduler'] = 3;
+      jest.setSystemTime(at(1, 9));
+      await env.tracked();
+      await env.sweepUntil(at(7, 9));
+      env.reply(() => ({ state: 'pending' }));
+      await env.sweepUntil(at(8, 9) + 45 * 60 * 1000);
+      expect(env.sent).toEqual([]);
+
+      env.reply(() => named());
+      await env.sweepUntil(at(8, 12));
+
+      expect(env.sent).toHaveLength(1);
+      expect(env.sent[0].subject).toContain('AI score');
+      expect(env.sent[0].html).toContain(MOVED);
     });
 
     it('does not keep a rank result back for an AI check that cannot start', async () => {

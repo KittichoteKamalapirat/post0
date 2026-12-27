@@ -1,13 +1,15 @@
 // The rank tracking rows the SEO services read and write, kept in memory, for
 // the specs that run them
 import { omit, sortBy } from 'lodash';
+import { waitsForAiEmail } from './seo.repository';
 
 export const rankMemory = ({
   deleted,
   settle,
   aiTrackers = () => [],
 }: {
-  // the weekly AI checks of a workspace that were not stopped
+  // the weekly AI checks of a workspace that were not stopped, each with its
+  // runs that still owe their email
   aiTrackers?: (org: string) => any[];
   // workspaces that were deleted
   deleted: Set<string>;
@@ -198,18 +200,23 @@ export const rankMemory = ({
             p.reportDue &&
             ended(p) &&
             !deleted.has(p.organizationId) &&
-            active(p.trackerId) &&
-            // left for the weekly AI email
-            (!active(p.trackerId).emailEnabled ||
-              !aiTrackers(p.organizationId).some(
-                (ai) => ai.emailEnabled && !ai.pausedReason
-              ))
+            active(p.trackerId)
         ),
         (p) => p.createdAt
       )
         .filter(
           (p, i, rows) =>
             rows.findIndex((o) => o.trackerId === p.trackerId) === i
+        )
+        .filter(
+          (p) =>
+            !waitsForAiEmail(
+              {
+                createdAt: p.createdAt,
+                emailEnabled: active(p.trackerId).emailEnabled,
+              },
+              aiTrackers(p.organizationId)
+            )
         )
         .slice(0, take)
         .map(({ organizationId, trackerId }) => ({

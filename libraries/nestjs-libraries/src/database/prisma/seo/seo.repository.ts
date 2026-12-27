@@ -64,6 +64,31 @@ export type SeoSweptRankTracker = Prisma.SeoRankTrackerGetPayload<{
   select: typeof rankSweptSelect;
 }>;
 
+// a weekly AI check, with its runs that still owe their email
+type AiCheckState = {
+  emailEnabled: boolean;
+  pausedReason: string | null;
+  nextRunAt: Date;
+  checks: { createdAt: Date }[];
+};
+
+// A finished rank check waits for the weekly AI email only while that email is
+// about to go: its check is due within a day, or has run and not told yet. Never
+// for more than two days, so a check that keeps failing to start holds nothing
+export const waitsForAiEmail = (
+  rank: { createdAt: Date; emailEnabled: boolean },
+  aiChecks: AiCheckState[]
+) =>
+  rank.emailEnabled &&
+  dayjs().diff(rank.createdAt, 'hour') < 48 &&
+  aiChecks.some(
+    (ai) =>
+      ai.emailEnabled &&
+      !ai.pausedReason &&
+      (dayjs(ai.nextRunAt).isBefore(dayjs().add(24, 'hour')) ||
+        ai.checks.some((run) => dayjs().diff(run.createdAt, 'hour') < 24))
+  );
+
 @Injectable()
 export class SeoRepository {
   constructor(
@@ -823,39 +848,53 @@ export class SeoRepository {
   }
 
   // Ended weekly rank runs of every workspace that nobody was told about yet,
-  // one a tracker. An owner who also gets the weekly AI email reads them there,
-  // so they wait for it, and after two weeks they are old news
-  getRankRunsToReport(take: number) {
-    return this._seoLookup.model.seoLookup.findMany({
+  // one a tracker, and after two weeks they are old news. One that waits for the
+  // weekly AI email is left for it
+  async getRankRunsToReport(take: number) {
+    const owed = await this._seoLookup.model.seoLookup.findMany({
       where: {
         reportDue: true,
         status: { in: ['done', 'failed'] },
         createdAt: { gte: dayjs().subtract(14, 'day').toDate() },
         organization: { deletedAt: null },
         tracker: { deletedAt: null },
-        OR: [
-          { tracker: { emailEnabled: false } },
-          {
-            organization: {
-              seoTrackers: {
-                none: {
-                  deletedAt: null,
-                  emailEnabled: true,
-                  pausedReason: null,
-                },
-              },
-            },
-          },
-        ],
       },
       distinct: ['trackerId'],
       orderBy: { createdAt: 'asc' },
       select: {
         organizationId: true,
         trackerId: true,
+        createdAt: true,
+        tracker: { select: { emailEnabled: true } },
+        organization: {
+          select: {
+            seoTrackers: {
+              where: { deletedAt: null },
+              select: {
+                emailEnabled: true,
+                pausedReason: true,
+                nextRunAt: true,
+                checks: {
+                  where: { reportDue: true },
+                  select: { createdAt: true },
+                },
+              },
+            },
+          },
+        },
       },
-      take,
     });
+
+    return owed
+      .filter(
+        ({ createdAt, tracker, organization }) =>
+          !waitsForAiEmail(
+            { createdAt, emailEnabled: tracker!.emailEnabled },
+            organization.seoTrackers
+          )
+      )
+      .slice(0, take)
+      .map(({ organizationId, trackerId }) => ({ organizationId, trackerId }));
   }
 
   claimRankReport(org: string, trackerId: string) {
