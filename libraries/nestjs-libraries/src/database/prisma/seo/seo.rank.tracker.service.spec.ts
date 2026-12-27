@@ -344,6 +344,23 @@ describe('tracking the keywords of a finished rank check', () => {
     }
   );
 
+  it('tracks anew when another tab stopped tracking meanwhile', async () => {
+    const { track, check, service, tracked, repository } = setup();
+    const id = await track();
+    const lookupId = await check();
+    const read = repository.getRankTracker.getMockImplementation()!;
+    repository.getRankTracker.mockImplementationOnce(async (org) => {
+      const tracker = await read(org);
+      await service.stop(org, tracker!.id);
+      return tracker;
+    });
+
+    const next = await service.start('org', { lookupId });
+
+    expect(next.id).not.toBe(id);
+    expect(await tracked()).toMatchObject({ id: next.id, keywords: KEYWORDS });
+  });
+
   it('starts over for another site or country', async () => {
     const { track, check, service, tracked, trackers } = setup();
     const id = await track();
