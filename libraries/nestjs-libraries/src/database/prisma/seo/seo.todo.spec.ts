@@ -320,6 +320,24 @@ describe('what a to-do list may say', () => {
     expect(keepTodos([draft({ [field]: text })], input)).toEqual([]);
   });
 
+  // the input has a count of 2, which must not stand for "twice as often"
+  it.each([
+    'Hootsuite was named twice as often as you.',
+    'Hootsuite got double the answers you did.',
+    'You were named half as often.',
+    'Hootsuite was named two times more than you.',
+    'Hootsuite has 2x the answers you have.',
+  ])('drops a comparison that no count states: %s', (why) => {
+    expect(keepTodos([draft({ why })], input)).toEqual([]);
+  });
+
+  it.each([
+    'AI named Hootsuite twice for this.',
+    'It was named in two answers, two more than you.',
+  ])('keeps a count said in words: %s', (why) => {
+    expect(keepTodos([draft({ why })], input)).toHaveLength(1);
+  });
+
   // one answer to one question, so the only counts are 0 and 1
   const single = (title: string | null = null, rival = 'Hootsuite') =>
     todoInput(CHECK, [], [
