@@ -409,6 +409,17 @@ describe('SEO MCP tools', () => {
       const on = published(toolsFor(null, null, null, 'chatgpt'));
       delete process.env.POST0_SEO_ENABLED;
 
+      // a tool added to both lists would pass the comparison below
+      expect(on.map((tool) => tool.name)).toEqual([
+        'getPost0Profile',
+        'openPost0Home',
+        'listPost0Channels',
+        'inspectPost0Channel',
+        'createPost0VideoPost',
+        'createPost0PinterestPin',
+        'createPost0PhotoPost',
+      ]);
+
       expect(on).toEqual(published(toolsFor(null, null, null, 'chatgpt')));
     });
   });
