@@ -27,6 +27,16 @@ const NAMED_LINKS = 3;
 
 type Row = { url: string; facts: SeoAuditPageFacts };
 
+// the worst thing found on a page names it
+export const pageSeverity = (found: SeoAuditFinding[]) => {
+  const severities = found.map(({ kind }) => SEO_AUDIT_KINDS[kind].severity);
+  return severities.includes('problem')
+    ? 'problem'
+    : severities.length
+    ? 'warning'
+    : 'fine';
+};
+
 // a login, a refusal and "slow down" say nothing about the link that led there
 const isClosed = (status: number | null) => status === 401 || status === 403;
 const isError = (status: number | null) =>
@@ -236,35 +246,34 @@ export function seoAuditReport({
     );
   }
 
-  const pages = rows.filter(
-    (row) => !row.facts.alias || findings.get(row.url)!.length
-  );
+  // an address that only leads to a page already read is not a page of its own
+  const pages = rows.filter((row) => !row.facts.alias);
   const counts = { total: pages.length, problem: 0, warning: 0, fine: 0 };
   let points = 0;
-  const grouped = new Map<SeoAuditKind, SeoAuditIssue['pages']>();
-  if (sitemap.state === 'none') {
-    grouped.set('sitemap_none', []);
-  }
   for (const row of pages) {
-    const found = findings.get(row.url)!;
-    const severities = found.map(({ kind }) => SEO_AUDIT_KINDS[kind].severity);
-    counts[
-      severities.includes('problem')
-        ? 'problem'
-        : severities.length
-        ? 'warning'
-        : 'fine'
-    ] += 1;
+    const severities = findings
+      .get(row.url)!
+      .map(({ kind }) => SEO_AUDIT_KINDS[kind].severity);
+    counts[pageSeverity(findings.get(row.url)!)] += 1;
     points += Math.max(
       0,
       100 - severities.reduce((lost, p) => lost + PENALTY[p], 0)
     );
-    found.forEach(({ kind, detail }) =>
-      grouped.set(kind, [
-        ...(grouped.get(kind) ?? []),
-        { url: shown(row), ...(detail ? { detail } : {}) },
-      ])
-    );
+  }
+
+  const grouped = new Map<SeoAuditKind, SeoAuditIssue['pages']>();
+  if (sitemap.state === 'none') {
+    grouped.set('sitemap_none', []);
+  }
+  for (const row of rows) {
+    findings
+      .get(row.url)!
+      .forEach(({ kind, detail }) =>
+        grouped.set(kind, [
+          ...(grouped.get(kind) ?? []),
+          { url: shown(row), ...(detail ? { detail } : {}) },
+        ])
+      );
   }
 
   const order = Object.keys(SEO_AUDIT_KINDS);

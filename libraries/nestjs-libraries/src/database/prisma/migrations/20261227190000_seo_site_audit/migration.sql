@@ -5,6 +5,7 @@ CREATE TABLE "SeoSiteAudit" (
     "domain" TEXT NOT NULL,
     "status" TEXT NOT NULL DEFAULT 'running',
     "maxPages" INTEGER NOT NULL,
+    "pagesRead" INTEGER NOT NULL DEFAULT 0,
     "score" INTEGER,
     "report" JSONB,
     "error" TEXT,

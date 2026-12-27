@@ -1205,6 +1205,8 @@ model SeoSiteAudit {
   domain         String
   status         String             @default("running")
   maxPages       Int
+  // pages read so far
+  pagesRead      Int                @default(0)
   // 0 to 100, set once done
   score          Int?
   // JSON SeoAuditReport, set once done
