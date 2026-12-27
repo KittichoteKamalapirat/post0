@@ -944,6 +944,21 @@ it('shows the latest weekly score, when it runs next and what it uses', async ()
 });
 
 it.each([
+  ['one point', [point('c1', 0, 50)]],
+  ['three', [point('c0', 14, 15), point('c1', 7, 40), point('c2', 0, 50)]],
+])('writes the first and last day under %s', async (_, history) => {
+  state.overview = overview({ tracker: tracker(history) });
+  show();
+  const card = within(await weekly());
+
+  // a phone has no hover to read a bar's day from
+  for (const [index, shown] of history.entries()) {
+    const end = index === 0 || index === history.length - 1;
+    expect(card.queryAllByText(day(shown))).toHaveLength(end ? 1 : 0);
+  }
+});
+
+it.each([
   ['the first run', [point('c1', 0, 50)], 'First week'],
   [
     'a rise of one',
@@ -1205,7 +1220,24 @@ it('says only the first 5 questions are repeated', async () => {
 
 it('says why a weekly check could not start', async () => {
   state.track = () =>
-    reply({ message: 'You already have a weekly check. Stop it first.' }, 409);
+    reply({ message: 'Something else is being started.' }, 429);
+  await openDone();
+
+  await act(async () => press('Check this every week'));
+
+  expect(screen.getByText('Something else is being started.')).toBeTruthy();
+  expect(weeklyButton().disabled).toBe(false);
+});
+
+it('shows the weekly check it did not know of when a start is refused for it', async () => {
+  state.track = () => {
+    // started from another tab
+    state.overview = overview({ tracker: tracker([point('c9', 0, 50)]) });
+    return reply(
+      { message: 'You already have a weekly check. Stop it first.' },
+      409
+    );
+  };
   await openDone();
 
   await act(async () => press('Check this every week'));
@@ -1213,6 +1245,11 @@ it('says why a weekly check could not start', async () => {
   expect(
     screen.getByText('You already have a weekly check. Stop it first.')
   ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Check this every week' })
+  ).toBeNull();
+  await act(async () => press('All checks'));
+  expect(await weekly()).toBeTruthy();
 });
 
 it('does not offer a second weekly check', async () => {
