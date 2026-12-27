@@ -279,7 +279,7 @@ describe('does ChatGPT recommend you', () => {
   it.each([
     ['getbuffer.com', 'Buffer: grow your audience', 'Buffer'],
     ['metricool.com', 'Schedule posts - Metricool', 'Metricool'],
-    ['later.com', 'Social media, scheduled', 'later'],
+    ['later.com', 'Social media, scheduled', 'Later'],
     ['shop.later.com', 'Later | Shop', 'Later'],
   ])('calls %s by the name in “%s”: %s', async (site, title, brand) => {
     checked.mockResolvedValue({ seen: { title } });
@@ -292,7 +292,7 @@ describe('does ChatGPT recommend you', () => {
 
     expect(await run({ site: 'metricool.com' })).toMatchObject({
       status: 'done',
-      brand: 'metricool',
+      brand: 'Metricool',
       named: true,
     });
   });
