@@ -266,7 +266,7 @@ export class SiteCheckService {
       host,
       checkedAt: new Date().toISOString(),
       score,
-      verdict: this.verdict(host, score, assistants, checks),
+      verdict: this.verdict(host, score, page, assistants, checks),
       prompt: this.prompt(url, checks),
       assistants,
       checks,
@@ -281,30 +281,38 @@ export class SiteCheckService {
     };
   }
 
+  // We read one page, and as an app that runs no JavaScript, so the sentence
+  // says no more than that. Google does run it, hence "most"
   private verdict(
     host: string,
     score: number,
+    page: SitePage,
     assistants: SiteCheckAssistant[],
     checks: SiteCheckItem[]
   ) {
-    const failed = (id: SiteCheckItem['id']) =>
-      checks.some((check) => check.id === id && check.status === 'fail');
+    const has = (id: SiteCheckItem['id'], status: SiteCheckStatus) =>
+      checks.some((check) => check.id === id && check.status === status);
     const blocked = assistants.filter((assistant) => !assistant.allowed);
     if (blocked.length === assistants.length) {
-      return `${host} keeps AI assistants out.`;
+      return `${host} asks AI assistants to stay out.`;
     }
     if (blocked.length) {
-      return `${host} keeps out ${list(blocked.map((a) => a.name))}.`;
+      return `${host} asks ${list(blocked.map((a) => a.name))} to stay out.`;
     }
-    if (failed('noindex')) {
-      return `${host} asks to be left out of search.`;
+    if (has('noindex', 'fail')) {
+      return `This ${host} page asks to be left out of search.`;
     }
-    if (failed('text')) {
-      return `AI can open ${host}, but finds almost nothing to read.`;
+    if (has('text', 'fail')) {
+      return `Most AI apps see ${
+        page.words ? 'almost no' : 'no'
+      } text on this ${host} page.`;
+    }
+    if (has('server', 'warn')) {
+      return `${host} may turn some AI apps away.`;
     }
     return score >= 90
-      ? `AI can read ${host}.`
-      : `AI can read ${host}, with a few gaps.`;
+      ? `AI can read this ${host} page.`
+      : `AI can read this ${host} page, with a few gaps.`;
   }
 
   // For a coding assistant that has the site's code. It holds our own words
@@ -458,7 +466,7 @@ export class SiteCheckService {
           ? `There are only ${count} on the page.`
           : 'There are no words on the page.',
       fix: page.scripts
-        ? 'Most AI crawlers do not run JavaScript. Send the main text in the HTML itself, with server rendering or a static build. If your page does have text, your site may have shown us a bot check instead, and AI may get the same.'
+        ? 'Google runs JavaScript, but most other AI crawlers do not. Send the main text in the HTML itself, with server rendering or a static build. If your page does have text, your site may have shown us a bot check instead, and AI may get the same.'
         : 'Say in plain text what you do, who it is for and what it costs. Text inside pictures does not count.',
     });
   }
