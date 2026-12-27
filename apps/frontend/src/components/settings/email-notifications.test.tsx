@@ -47,11 +47,17 @@ const show = async () => {
   await screen.findByRole('switch', { name: 'Success emails' });
 };
 
-it('switches the weekly AI score email off for the person alone', async () => {
+it('switches the weekly SEO emails off for the person alone', async () => {
   await show();
+  // the one switch holds back both, so it names both
+  expect(
+    screen.getByText(
+      "Receive your workspace's weekly AI score and Google rank by email"
+    )
+  ).toBeTruthy();
 
   fireEvent.click(
-    screen.getByRole('switch', { name: 'Weekly AI score emails' })
+    screen.getByRole('switch', { name: 'Weekly SEO emails' })
   );
 
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
@@ -68,6 +74,6 @@ it('offers no such switch where the SEO page is off', async () => {
   await show();
 
   expect(
-    screen.queryByRole('switch', { name: 'Weekly AI score emails' })
+    screen.queryByRole('switch', { name: 'Weekly SEO emails' })
   ).toBeNull();
 });
