@@ -37,8 +37,13 @@ const EXCERPT_LENGTH = 700;
 const MAX_SOURCES = 10;
 const UNAVAILABLE =
   'This check is not available right now. Please try again later.';
-const USED_UP =
-  'The free checks for today are used up. Come back tomorrow, or sign up to check your own questions.';
+// signing up to check more is offered only where that feature is on
+const usedUp = () =>
+  `The free checks for today are used up. Come back tomorrow${
+    process.env.POST0_SEO_ENABLED === 'true'
+      ? ', or sign up to check your own questions'
+      : ''
+  }.`;
 const GONE =
   'This result is no longer kept. Results last a day. Run the check again.';
 
@@ -267,7 +272,7 @@ export class AiRecommendService {
     await ioRedis.expire(counter, 2 * 24 * 3600);
     if (count > this.dailyCap()) {
       await ioRedis.decr(counter);
-      throw new HttpException(USED_UP, 429);
+      throw new HttpException(usedUp(), 429);
     }
     return counter;
   }

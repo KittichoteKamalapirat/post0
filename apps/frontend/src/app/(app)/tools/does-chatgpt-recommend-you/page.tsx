@@ -97,6 +97,7 @@ export default async function DoesChatGptRecommendYouPage({
           typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) ? id : ''
         }
         initialBrand={typeof brand === 'string' ? brand.slice(0, 80) : ''}
+        weekly={process.env.POST0_SEO_ENABLED === 'true'}
       >
         <section className="border-t border-post0-line px-6 py-[72px] md:px-12">
           <div className="mx-auto max-w-6xl">

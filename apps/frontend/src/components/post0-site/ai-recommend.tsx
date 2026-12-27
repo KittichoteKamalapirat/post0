@@ -9,7 +9,10 @@ import {
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
 import { Post0CopyButton } from '@post0/frontend/components/post0-site/post0-copy-button';
-import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
+import {
+  POST0_FREE,
+  POST0_SITE,
+} from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   cardClassName,
   cardTitleClassName,
@@ -131,14 +134,19 @@ const Sources: FC<{ result: AiRecommendResult }> = ({ result }) => {
   );
 };
 
-const CallToAction = () => (
+// The weekly check is sold only where it is on. Elsewhere, what Post0 does for
+// everyone
+const CallToAction: FC<{ weekly: boolean }> = ({ weekly }) => (
   <section className="border-t border-post0-line px-6 py-[88px] text-center md:px-12">
     <h2 className="mx-auto max-w-[560px] text-[32px] font-[700] leading-[1.15] tracking-[-0.02em] md:text-[40px]">
-      Answers change. Check every week.
+      {weekly
+        ? 'Answers change. Check every week.'
+        : 'Now give people something to find.'}
     </h2>
     <p className="mx-auto mt-[16px] max-w-[480px] text-[17px] leading-[1.55] text-post0-muted">
-      {POST0_SITE.name} can ask your questions every week and show who gets
-      named.
+      {weekly
+        ? `${POST0_SITE.name} can ask your questions every week and show who gets named.`
+        : `${POST0_SITE.name} posts one video to TikTok, Instagram, YouTube and more. Your first ${POST0_FREE.videosPerMonth} videos each month are free.`}
     </p>
     <Link
       href="/auth"
@@ -152,8 +160,9 @@ const CallToAction = () => (
 export const AiRecommend: FC<{
   initialId: string;
   initialBrand: string;
+  weekly: boolean;
   children: ReactNode;
-}> = ({ initialId, initialBrand, children }) => {
+}> = ({ initialId, initialBrand, weekly, children }) => {
   const [site, setSite] = useState('');
   const [question, setQuestion] = useState('');
   const [brand, setBrand] = useState(initialBrand);
@@ -164,7 +173,7 @@ export const AiRecommend: FC<{
   const [sending, setSending] = useState(false);
   const [refused, setRefused] = useState('');
   const questionField = useRef<HTMLInputElement>(null);
-  const ask = useAskAiRecommend();
+  const ask = useAskAiRecommend(weekly);
   const { data, error } = useAiRecommendResult(id, name);
 
   const done = data?.status === 'done' ? data : undefined;
@@ -478,9 +487,9 @@ export const AiRecommend: FC<{
         </section>
       )}
 
-      {done && <CallToAction />}
+      {done && <CallToAction weekly={weekly} />}
       {children}
-      {!done && <CallToAction />}
+      {!done && <CallToAction weekly={weekly} />}
     </>
   );
 };

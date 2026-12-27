@@ -8,8 +8,10 @@ import type { AiRecommendResult } from '@post0/nestjs-libraries/dtos/ai-recommen
 
 export const AI_RECOMMEND_UNAVAILABLE =
   'This check is not available right now. Please try again later.';
-const OUT_OF_CHECKS =
-  'You have used your 3 free checks for today. Come back tomorrow, or sign up to check your own questions.';
+const outOfChecks = (weekly: boolean) =>
+  `You have used your 3 free checks for today. Come back tomorrow${
+    weekly ? ', or sign up to check your own questions' : ''
+  }.`;
 
 const resultPath = (id: string, brand: string) =>
   `/public/ai-recommend/${id}${
@@ -43,7 +45,7 @@ export const useAiRecommendResult = (id: string, brand: string) => {
 
 // Asking is paid for. It happens on a press and nowhere else, so it is not SWR,
 // which would ask again by itself
-export const useAskAiRecommend = () => {
+export const useAskAiRecommend = (weekly: boolean) => {
   const fetch = useFetch();
   const { mutate } = useSWRConfig();
   return useCallback(
@@ -64,7 +66,7 @@ export const useAskAiRecommend = () => {
       }
       return {
         error: answer.error?.startsWith('ThrottlerException')
-          ? OUT_OF_CHECKS
+          ? outOfChecks(weekly)
           : answer.error || AI_RECOMMEND_UNAVAILABLE,
       };
     },
