@@ -19,6 +19,7 @@ import {
 import { Seo } from './seo';
 import { seoDate } from './seo.lookups';
 import type { SeoAnswer, SeoCheck, SeoOverview } from './seo.types';
+import type { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
 
 const api = vi.hoisted(() => ({
   request: vi.fn(),
@@ -229,6 +230,50 @@ const SETUP = {
   competitors: [{ name: 'Buffer', domain: 'buffer.com' }, { name: 'Later' }],
 };
 
+// a stranger's page, written to look like markup and links
+const SITE: SiteCheckResult = {
+  url: 'https://tomandjerry.com/',
+  host: 'tomandjerry.com',
+  checkedAt: '2026-12-27T01:00:00.000Z',
+  score: 52,
+  verdict: 'tomandjerry.com keeps out ChatGPT.',
+  prompt: 'Make https://tomandjerry.com/ easier for AI assistants to read.',
+  assistants: [
+    { id: 'chatgpt', name: 'ChatGPT', bot: 'OAI-SearchBot', allowed: false },
+    { id: 'claude', name: 'Claude', bot: 'Claude-SearchBot', allowed: true },
+  ],
+  checks: [
+    {
+      id: 'robots',
+      label: 'Let every AI assistant in',
+      status: 'warn',
+      points: 24,
+      max: 30,
+      found: 'Your robots.txt keeps out ChatGPT.',
+      fix: 'Add these lines to your robots.txt.',
+      code: 'User-agent: OAI-SearchBot',
+    },
+    {
+      id: 'title',
+      label: 'The page has a title',
+      status: 'pass',
+      points: 5,
+      max: 5,
+      found: '<script>alert(0)</script>',
+    },
+  ],
+  extras: [
+    { id: 'llms', label: 'llms.txt', on: false, found: 'You have none.' },
+  ],
+  seen: {
+    title: '<img src=x onerror=alert(1)>',
+    description: 'javascript:alert(2)',
+    heading: null,
+    words: 1234,
+    text: '<a href="https://evil.example">here</a> [there](javascript:alert(3))',
+  },
+};
+
 const reply = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: async () => body });
 
@@ -239,6 +284,7 @@ let state: {
   questions: () => Promise<unknown>;
   track: () => Promise<unknown>;
   setup: () => Promise<unknown>;
+  site: () => Promise<unknown>;
 };
 
 const posted = (path: string) =>
@@ -255,6 +301,7 @@ beforeEach(() => {
     questions: () => reply({ questions: [] }),
     track: () => reply({ id: 't1' }, 201),
     setup: () => reply(SETUP, 201),
+    site: () => reply(SITE, 201),
   };
   api.request.mockReset();
   api.compose.mockReset();
@@ -274,6 +321,9 @@ beforeEach(() => {
     }
     if (path === '/seo/setup') {
       return state.setup();
+    }
+    if (path === '/seo/site') {
+      return state.site();
     }
     if (path.startsWith('/seo/trackers')) {
       return options.method === 'DELETE' ? reply({ id: 't1' }) : state.track();
@@ -1460,4 +1510,153 @@ it('reads the website once while a reading is under way', async () => {
   press(FILL);
   expect(posted('/seo/setup')).toHaveLength(1);
   await finish();
+});
+
+const CHECK_SITE = 'Check my site';
+const siteTab = async () => {
+  press('Site check');
+  await screen.findByRole('button', { name: CHECK_SITE });
+};
+const lastChecked = () =>
+  overview({
+    checks: [
+      {
+        id: 'c1',
+        ...BRAND,
+        status: 'done',
+        createdAt: '2026-12-26T06:00:00.000Z',
+        named: 1,
+        answered: 4,
+      },
+    ],
+  });
+const checkSite = async (address: string) => {
+  await siteTab();
+  type('Website', address);
+  press(CHECK_SITE);
+};
+
+it("offers the site check as a fourth tab, with the last check's website", async () => {
+  state.overview = lastChecked();
+  show();
+  await siteTab();
+
+  expect(nav.last()).toBe('/seo?tab=site');
+  await vi.waitFor(() => expect(value('Website')).toBe(BRAND.domain));
+  expect(
+    screen.getByText('Free. We check your home page, and nothing is saved.')
+  ).toBeTruthy();
+  // looking is not asking
+  expect(posted('/seo/site')).toEqual([]);
+
+  // what the customer typed stays, even when that is nothing
+  type('Website', '');
+  press('AI search');
+  await siteTab();
+  expect(value('Website')).toBe('');
+});
+
+it("shows the shared checker's result, with a stranger's words as text", async () => {
+  const { container } = show();
+  await checkSite('tomandjerry.com');
+
+  expect(
+    await screen.findByRole('heading', { name: SITE.verdict })
+  ).toBeTruthy();
+  expect(posted('/seo/site')).toEqual([{ domain: 'tomandjerry.com' }]);
+  expect(screen.getByText('52')).toBeTruthy();
+  expect(screen.getByText('Kept out')).toBeTruthy();
+  expect(screen.getByText('What to fix')).toBeTruthy();
+  expect(screen.getByText('What AI reads')).toBeTruthy();
+  expect(screen.getByText(SITE.seen.title!)).toBeTruthy();
+  expect(screen.getByText(SITE.seen.text)).toBeTruthy();
+  expect(screen.getByText(SITE.checks[1].found)).toBeTruthy();
+  expect(container.querySelectorAll('a, img, script')).toHaveLength(0);
+});
+
+it('checks on Enter too', async () => {
+  show();
+  await siteTab();
+  type('Website', 'tomandjerry.com');
+  fireEvent.submit(screen.getByLabelText('Website').closest('form')!);
+
+  expect(
+    await screen.findByRole('heading', { name: SITE.verdict })
+  ).toBeTruthy();
+});
+
+it('wants a website before it checks one', async () => {
+  show();
+  await checkSite('not a website');
+
+  expect(screen.getByText('Write a website like example.com.')).toBeTruthy();
+  expect(posted('/seo/site')).toEqual([]);
+});
+
+it.each([
+  [
+    422,
+    'We could not reach nowhere.com. Check the spelling, or try again in a minute.',
+    'We could not reach nowhere.com. Check the spelling, or try again in a minute.',
+  ],
+  [
+    429,
+    'This site was checked many times in the last hour. Try again later.',
+    'This site was checked many times in the last hour. Try again later.',
+  ],
+  [
+    429,
+    'ThrottlerException: Too Many Requests',
+    'That is a lot of checks. Please try again in an hour.',
+  ],
+  [
+    500,
+    'Internal server error',
+    'We could not check this website. Please try again.',
+  ],
+])('says why there is no result after a %s', async (status, sent, shown) => {
+  state.site = () => reply({ message: sent }, status);
+  show();
+  await checkSite('nowhere.com');
+
+  expect((await screen.findByRole('alert')).textContent).toBe(shown);
+  expect(screen.queryByText('What AI reads')).toBeNull();
+});
+
+it('says it is reading, and asks once however often it is pressed', async () => {
+  let finish!: () => void;
+  state.site = () =>
+    new Promise((resolve) => (finish = () => resolve(reply(SITE, 201))));
+  show();
+  await checkSite('tomandjerry.com');
+  press(CHECK_SITE);
+  fireEvent.submit(screen.getByLabelText('Website').closest('form')!);
+
+  expect(
+    screen.getAllByText(
+      'Reading tomandjerry.com. This can take up to half a minute.'
+    ).length
+  ).toBeGreaterThan(0);
+  expect(posted('/seo/site')).toHaveLength(1);
+  await act(async () => finish());
+  expect(screen.getByRole('heading', { name: SITE.verdict })).toBeTruthy();
+});
+
+it('keeps the result over a look at another tab, and checks again when asked', async () => {
+  show();
+  await checkSite('tomandjerry.com');
+  await screen.findByRole('heading', { name: SITE.verdict });
+
+  press('Keyword ideas');
+  await siteTab();
+  expect(screen.getByRole('heading', { name: SITE.verdict })).toBeTruthy();
+  expect(value('Website')).toBe('tomandjerry.com');
+  expect(posted('/seo/site')).toHaveLength(1);
+
+  state.site = () => reply({ ...SITE, verdict: 'AI can read it.' }, 201);
+  press('Check again');
+  expect(
+    await screen.findByRole('heading', { name: 'AI can read it.' })
+  ).toBeTruthy();
+  expect(posted('/seo/site')).toHaveLength(2);
 });
