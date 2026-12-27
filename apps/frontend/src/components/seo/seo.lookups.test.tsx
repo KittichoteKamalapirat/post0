@@ -656,6 +656,10 @@ it('says what is wrong with a rank check and sends nothing', async () => {
   expect(
     screen.getByText('Leave out search operators such as site: or intitle:.')
   ).toBeTruthy();
+  type('Keyword 1', 'calendar\u0007app');
+  expect(
+    screen.getByText('Leave out tabs and other hidden characters.')
+  ).toBeTruthy();
   type('Keyword 1', 'calendar');
   press('Add a keyword');
   type('Keyword 2', 'Calendar');

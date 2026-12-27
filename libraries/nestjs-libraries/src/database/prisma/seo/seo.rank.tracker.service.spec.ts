@@ -273,6 +273,20 @@ describe('tracking the keywords of a finished rank check', () => {
     expect((await service.get('org')).tracker).toBeNull();
   });
 
+  // a check stored before its keywords were held to this
+  it('takes no check whose keywords cannot be stored', async () => {
+    const { check, service, lookups } = setup();
+    const lookupId = await check();
+    const lookup = lookups.find((p) => p.id === lookupId)!;
+    lookup.input = lookup.input.replace('social calendar', 'social\\u0000');
+
+    await expect(service.start('org', { lookupId })).rejects.toMatchObject(
+      status(400)
+    );
+
+    expect((await service.get('org')).tracker).toBeNull();
+  });
+
   it('does not exist while the switch is off, and needs a provider', async () => {
     const off = setup();
     delete process.env.POST0_SEO_ENABLED;
