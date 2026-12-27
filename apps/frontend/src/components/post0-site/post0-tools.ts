@@ -98,6 +98,9 @@ export const YOUTUBE_THUMBNAIL_SIZES = [
   { id: 'shorts', label: 'Shorts 1080×1920', width: 1080, height: 1920 },
 ];
 
+// Update when the crawler names or checks in site-check.service.ts change.
+export const SITE_CHECK_CHECKED_ON = '2026-12-27';
+
 // Update when the posting windows below change.
 export const POSTING_WINDOWS_CHECKED_ON = '2026-11-13';
 
@@ -205,6 +208,14 @@ export const POST0_TOOLS: Post0Tool[] = [
     summary:
       'Turn your name and topic into YouTube channel names and @handles that follow YouTube’s handle rules, and check any handle.',
     updatedOn: YOUTUBE_HANDLE_CHECKED_ON,
+  },
+  {
+    slug: 'ai-readiness-checker',
+    title: 'AI readiness checker for websites',
+    label: 'AI readiness checker',
+    summary:
+      'Enter a website to see if ChatGPT, Claude, Perplexity and Google AI can read it, what they find there and what to fix.',
+    updatedOn: SITE_CHECK_CHECKED_ON,
   },
   {
     slug: 'social-media-scheduler-quiz',
