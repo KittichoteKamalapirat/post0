@@ -271,6 +271,7 @@ export class SeoRepository {
         id: true,
         organizationId: true,
         trackerId: true,
+        createdAt: true,
       },
       take,
     });

@@ -701,7 +701,7 @@ describe('telling about a weekly rank run', () => {
   });
 
   it('is worth a wait only while a run is about to happen', async () => {
-    const { service, trackers } = await ran();
+    const { service, trackers, repository } = await ran();
     const soon = () => service.dueSoon('org');
 
     expect(await soon()).toBe(false);
@@ -713,5 +713,7 @@ describe('telling about a weekly rank run', () => {
       Object.assign(trackers[0], { pausedReason: null, emailEnabled: true });
     }
     expect(await service.dueSoon('other')).toBe(false);
+    repository.getRankTracker.mockRejectedValueOnce(new Error('no db'));
+    expect(await soon()).toBe(false);
   });
 });

@@ -12,6 +12,7 @@ import {
   tellWorkspace,
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import {
   SEO_TRACKED_QUESTIONS,
@@ -61,7 +62,8 @@ export class SeoTrackerService {
     private _seoRepository: SeoRepository,
     private _seoService: SeoService,
     private _dataforseoService: DataforseoService,
-    private _notificationService: NotificationService
+    private _notificationService: NotificationService,
+    private _seoRankTrackerService: SeoRankTrackerService
   ) {}
 
   async start(org: string, { checkId }: StartSeoTrackerDto) {
@@ -136,19 +138,29 @@ export class SeoTrackerService {
 
   // Claimed before anything is sent, so a run is told about once however many
   // sweeps look at it, and one that fails to send is not tried again. A list
-  // that a reader is making is worth the wait for the next sweep
+  // that a reader is making is worth the wait for the next sweep, and for an
+  // hour so is a rank check about to run, for one email with both
   private async report({
     id,
     organizationId,
     trackerId,
+    createdAt,
   }: {
     id: string;
     organizationId: string;
     trackerId: string | null;
+    createdAt: Date;
   }) {
     // the list goes in the email only, and making it costs a model call
     const emailed = (await this._seoRepository.getTracker(organizationId))
       ?.emailEnabled;
+    if (
+      emailed &&
+      dayjs(createdAt).isAfter(dayjs().subtract(1, 'hour')) &&
+      (await this._seoRankTrackerService.dueSoon(organizationId))
+    ) {
+      return;
+    }
     const { todos, making } = emailed
       ? await this._seoService.makeTodos(organizationId, id)
       : { todos: null, making: false };
@@ -181,6 +193,10 @@ export class SeoTrackerService {
           run.answers.filter((a) => tracker.questions.includes(a.question))
         )
       );
+    // the week of rank tracking goes in the same email, not in one of its own
+    const rank = tracker.emailEnabled
+      ? await this._seoRankTrackerService.claimForEmail(organizationId)
+      : null;
 
     await tellWorkspace(
       this._notificationService,
@@ -189,7 +205,8 @@ export class SeoTrackerService {
       weeklyEmail(
         { ...weekRun(tracker.checks[at]), todos: todos || [] },
         previous || null,
-        tracker
+        tracker,
+        rank
       )
     );
   }
@@ -213,6 +230,8 @@ export class SeoTrackerService {
       await this._seoRepository.getRunsToReport(PER_CYCLE),
       (run) => this.report(run)
     );
+    // after the AI emails, which take their rank part with them
+    await this._seoRankTrackerService.reportRuns();
   }
 
   private async canPay(tracker: SeoSweptTracker) {
@@ -290,5 +309,8 @@ export class SeoTrackerService {
       await this._seoRepository.getDueTrackers(PER_CYCLE),
       (tracker) => this.run(tracker)
     );
+    // Rank checks are part of the same sweep, its activities never change.
+    // After the AI checks, as both take the workspace's start lock
+    await this._seoRankTrackerService.startDueRuns();
   }
 }

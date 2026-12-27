@@ -320,14 +320,20 @@ export class SeoRankTrackerService {
     }
   }
 
-  // a rank check about to run is worth a short wait, for one email with both
+  // whether a rank check for the weekly email is about to run. Like the claim,
+  // it never stops the AI email
   async dueSoon(org: string) {
-    const tracker = await this._seoRepository.getRankTracker(org);
-    return (
-      !!tracker &&
-      tracker.emailEnabled &&
-      !tracker.pausedReason &&
-      dayjs(tracker.nextRunAt).isBefore(dayjs().add(1, 'hour'))
-    );
+    try {
+      const tracker = await this._seoRepository.getRankTracker(org);
+      return (
+        !!tracker &&
+        tracker.emailEnabled &&
+        !tracker.pausedReason &&
+        dayjs(tracker.nextRunAt).isBefore(dayjs().add(1, 'hour'))
+      );
+    } catch (err) {
+      console.error(`SEO rank tracking of ${org}:`, err);
+      return false;
+    }
   }
 }

@@ -8,6 +8,7 @@ import { NotificationsRepository } from '../notifications/notifications.reposito
 import { OrganizationRepository } from '../organizations/organization.repository';
 import { UsersRepository } from '../users/users.repository';
 import { SeoLookupService } from './seo.lookup.service';
+import { SeoRankTrackerService } from './seo.rank.tracker.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
 import { SeoTrackerService } from './seo.tracker.service';
@@ -43,6 +44,8 @@ integration('SEO in PostgreSQL', () => {
   let credits: SubscriptionRepository;
   let service: SeoService;
   let lookups: SeoLookupService;
+  // weekly rank tracking, telling whoever a test names
+  let ranking: (notifications?: object) => SeoRankTrackerService;
   let answer: AiAnswer;
   let failing: string[] = [];
   // keywords the provider cannot look up
@@ -119,6 +122,19 @@ integration('SEO in PostgreSQL', () => {
       provider as never,
       subscription
     );
+    ranking = (
+      notifications = {
+        inAppNotification: jest.fn(),
+        sendWeeklyScoreEmails: jest.fn(),
+      }
+    ) =>
+      new SeoRankTrackerService(
+        repository,
+        service,
+        lookups,
+        provider as never,
+        notifications as never
+      );
     process.env.POST0_SEO_ENABLED = 'true';
   });
   afterAll(async () => {
@@ -690,7 +706,8 @@ integration('SEO in PostgreSQL', () => {
       repository,
       service,
       provider,
-      notifications as never
+      notifications as never,
+      ranking()
     );
     const { id } = await tracking.start(org, { checkId });
     await db.seoTracker.update({ where: { id }, data: longAgoDue() });
@@ -764,7 +781,8 @@ integration('SEO in PostgreSQL', () => {
         { sendEmail: send } as never,
         new OrganizationRepository(model, model, model),
         {} as never
-      )
+      ),
+      ranking()
     );
   };
   // a weekly run that has ended and that nobody was told about
@@ -867,7 +885,12 @@ integration('SEO in PostgreSQL', () => {
     await repository.endCheck(org, run!.id, { status: 'done', credits: 0 });
     // the check the tracker was started from owes none
     expect(await owed()).toEqual([
-      { id: run!.id, organizationId: org, trackerId: due.id },
+      {
+        id: run!.id,
+        organizationId: org,
+        trackerId: due.id,
+        createdAt: expect.any(Date),
+      },
     ]);
     const stranger = await repository.claimRunReport(
       await workspace(),
@@ -1129,6 +1152,50 @@ integration('SEO in PostgreSQL', () => {
     };
     const stored = (id: string) =>
       db.seoRankTracker.findUniqueOrThrow({ where: { id } });
+
+    it('runs a due week once, charges it once and tells of it once', async () => {
+      const org = await workspace();
+      const notifications = {
+        inAppNotification: jest.fn(),
+        sendWeeklyScoreEmails: jest.fn(),
+      };
+      const tracking = ranking(notifications);
+      const checkedByHand = await lookups.checkRanks(org, {
+        domain: 'acme.com',
+        keywords: watched,
+        market: 'us',
+      });
+      const { id } = await tracking.start(org, {
+        lookupId: checkedByHand!.id,
+      });
+      await db.seoRankTracker.update({
+        where: { id },
+        data: { nextRunAt: longAgo(1).createdAt },
+      });
+
+      await Promise.all([tracking.startDueRuns(), tracking.startDueRuns()]);
+      await tracking.startDueRuns();
+      await tracking.reportRuns();
+      await tracking.reportRuns();
+
+      expect((await charged(org)).map((c) => c.credits)).toEqual([2, 2]);
+      const told = notifications.sendWeeklyScoreEmails.mock.calls.filter(
+        ([to]) => to === org
+      );
+      expect(told.map(([, subject]) => subject)).toEqual([
+        'Your Google rank this week: no change',
+      ]);
+      expect(
+        (await tracking.get(org)).tracker!.rows.map((row) => [
+          row.keyword,
+          row.change,
+          row.history.length,
+        ])
+      ).toEqual([
+        ['post scheduler', 'same', 2],
+        ['social calendar', 'same', 2],
+      ]);
+    });
 
     it('starts with the check it came from as its first run', async () => {
       const org = await workspace();
