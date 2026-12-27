@@ -26,7 +26,7 @@ const LegalEmail = () => (
 );
 
 export default function PrivacyPage() {
-  const lastUpdated = 'December 25, 2026';
+  const lastUpdated = 'December 27, 2026';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />
@@ -114,6 +114,20 @@ export default function PrivacyPage() {
           platform name and number of channels). It does not receive your
           content, your media or your connected accounts&apos; credentials.
           Every such email has an unsubscribe link.
+        </p>
+        <p className="mb-6">
+          <strong>AI features.</strong> Most AI features in Post0 use
+          models from OpenAI. When you use one, or turn on one that runs on
+          a schedule, we send OpenAI what that feature needs to work: the text,
+          ideas and pictures you give it, the transcript of a video you ask us
+          to clip, or the web pages, public posts and search answers we read
+          for you. If you use the AI assistant, OpenAI also receives your
+          conversation and what the assistant looks up to answer you, such as
+          the names, platforms and profile picture links of your channels,
+          your posts and their settings, lists from a connected platform (for
+          example your Pinterest boards), and the names and links of your
+          media files. We do not send OpenAI your Post0 password or your
+          connected accounts&apos; credentials.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
@@ -309,8 +323,15 @@ export default function PrivacyPage() {
           We use Google and YouTube data only to provide the connected-channel,
           publishing, and analytics features described above. We do not sell
           this data, use it for advertising or model training, or share it with
-          third parties except infrastructure providers acting on our behalf or
-          where required by law.
+          third parties except infrastructure providers acting on our behalf,
+          OpenAI as described below, or where required by law.
+        </p>
+        <p className="mb-3">
+          If you use the AI assistant in {CUSTOMER_BRAND_NAME}, it can send
+          your YouTube channel&apos;s name, handle, ID and profile picture link
+          to OpenAI, so it can show you your channels and prepare posts for the
+          one you choose. It does not send your YouTube Analytics data or video
+          statistics.
         </p>
         <p className="mb-6">
           Our use and transfer of information received from Google APIs complies
@@ -419,6 +440,10 @@ export default function PrivacyPage() {
             to operate the Service.
             These providers are contractually bound to use the data only on our
             behalf.
+          </li>
+          <li>
+            <strong>With OpenAI</strong>, when you use an AI feature, to
+            produce the result you asked for, as described in Section 1.
           </li>
           <li>
             <strong>When required by law</strong>, such as in response to a

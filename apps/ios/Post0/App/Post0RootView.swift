@@ -315,7 +315,12 @@ struct Post0RootView: View {
             } else {
                 switch model.session.state {
                 case .restoring:
-                    if !showsLaunchIntro { ProgressView("Restoring Post0") }
+                    if showsLaunchIntro {
+                        // Fills the screen so the intro overlay, which takes this view's size, is full screen too.
+                        Post0Design.canvas.ignoresSafeArea()
+                    } else {
+                        ProgressView("Restoring Post0")
+                    }
                 case .signedOut:
                     if model.cannotReachPost0 {
                         unreachableLaunch
