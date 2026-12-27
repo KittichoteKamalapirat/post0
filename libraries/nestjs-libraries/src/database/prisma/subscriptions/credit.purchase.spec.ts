@@ -148,7 +148,7 @@ describe('a refund of bought credits', () => {
     await service.refundCreditPurchase('pi_one', 450, 900);
 
     expect(purchases[0]).toMatchObject({
-      status: 'paid',
+      status: 'partly_refunded',
       refundedAmount: 450,
       removedCredits: 250,
     });

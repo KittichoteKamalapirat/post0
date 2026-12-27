@@ -128,6 +128,7 @@ describe('SEO credit packs', () => {
     expect(listed.purchases[0]).toEqual({
       id: 'purchase-2',
       credits: 500,
+      removedCredits: 0,
       amount: 900,
       currency: 'usd',
       status: 'paid',

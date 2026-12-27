@@ -58,6 +58,7 @@ const packs = {
     {
       id: 'p1',
       credits: 500,
+      removedCredits: 0,
       amount: 963,
       currency: 'usd',
       status: 'paid',
@@ -66,10 +67,20 @@ const packs = {
     {
       id: 'p2',
       credits: 2000,
+      removedCredits: 2000,
       amount: 2900,
       currency: 'usd',
       status: 'refunded',
       createdAt: '2026-12-10T06:00:00.000Z',
+    },
+    {
+      id: 'p3',
+      credits: 1500,
+      removedCredits: 750,
+      amount: 2000,
+      currency: 'usd',
+      status: 'partly_refunded',
+      createdAt: '2026-12-05T06:00:00.000Z',
     },
   ],
 };
@@ -224,6 +235,9 @@ it('lists the packs, what they do and what was bought before', async () => {
   expect(history.getByText('500 credits')).toBeTruthy();
   expect(history.getByText('$9.63')).toBeTruthy();
   expect(history.getByText('2,000 credits · Refunded')).toBeTruthy();
+  expect(
+    history.getByText('1,500 credits · Partly refunded, 750 removed')
+  ).toBeTruthy();
 });
 
 it('says free credits to a workspace whose credits do not renew', async () => {
