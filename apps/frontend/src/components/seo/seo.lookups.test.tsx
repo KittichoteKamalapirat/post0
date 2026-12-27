@@ -909,8 +909,10 @@ it('changes the tracked keywords, and says what is wrong first', async () => {
   await screen.findByText('Position 3');
   press('Edit keywords');
   const field = (number: number) =>
-    card().getByLabelText(`Keyword ${number}`) as HTMLInputElement;
+    card().getByLabelText(`Tracked keyword ${number}`) as HTMLInputElement;
   expect(field(2).value).toBe('calendar');
+  // the check form under the card keeps its own names
+  expect(screen.getByLabelText('Keyword 1')).toBeTruthy();
 
   fireEvent.change(field(2), { target: { value: 'post scheduler' } });
   press('Save keywords');
@@ -927,7 +929,41 @@ it('changes the tracked keywords, and says what is wrong first', async () => {
   expect(sent('/seo/rank-trackers/t1/keywords', 'PUT')).toEqual([
     { keywords: ['post scheduler', 'auto poster'] },
   ]);
-  expect(card().queryByLabelText('Keyword 1')).toBeNull();
+  expect(card().queryByLabelText('Tracked keyword 1')).toBeNull();
+});
+
+it('drops a failed save when the change is cancelled', async () => {
+  state.tracker = tracking();
+  await openRanks();
+  await screen.findByText('Position 3');
+  press('Edit keywords');
+  api.request.mockImplementationOnce(async () => reply({}, 500));
+  await act(async () => press('Save keywords'));
+  expect(card().getByText('We could not save that. Try again.')).toBeTruthy();
+
+  press('Cancel');
+
+  expect(screen.queryByText('We could not save that. Try again.')).toBeNull();
+});
+
+it('notes, without stopping the save, a week that costs more than is left', async () => {
+  state.tracker = tracking();
+  state.ranks = lookups({ credits: { left: 2, limit: 300, monthly: true } });
+  await openRanks();
+  await screen.findByText('Position 3');
+  press('Edit keywords');
+  const note =
+    'This is more than the 2 credits you have left. Tracking pauses if that is still so at the next check.';
+  expect(screen.queryByText(note)).toBeNull();
+
+  fireEvent.click(card().getByRole('button', { name: 'Add a keyword' }));
+  fireEvent.change(card().getByLabelText('Tracked keyword 3'), {
+    target: { value: 'auto poster' },
+  });
+
+  expect(card().getByText(note)).toBeTruthy();
+  await act(async () => press('Save keywords'));
+  expect(sent('/seo/rank-trackers/t1/keywords', 'PUT')).toHaveLength(1);
 });
 
 it('switches the email and stops after asking', async () => {
@@ -991,3 +1027,30 @@ it('says on a result that its keywords are tracked already', async () => {
     screen.queryByRole('button', { name: /Track these/ })
   ).toBeNull();
 });
+
+it.each([
+  [
+    { pausedReason: 'credits' },
+    { left: 1, limit: 300, monthly: true },
+    'Paused: not enough credits. It starts again when you have 2 credits.',
+  ],
+  [
+    {},
+    { left: 0, limit: 30, monthly: false },
+    'Paused: your free credits are used up.',
+  ],
+])(
+  'says on a result that its keywords are tracked but paused (%#)',
+  async (patch, credits, why) => {
+    state.tracker = tracking(patch);
+    state.ranks = lookups({ credits });
+    state.stored.r1 = { ...ranks, input: checkedRanks.input };
+    nav.open('/seo?tab=ranks&lookup=r1');
+    show();
+
+    await screen.findByRole('heading', { name: 'acme.com' });
+    expect((await screen.findAllByText(why)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Weekly tracking is on')).toBeNull();
+    expect(screen.queryByText('On')).toBeNull();
+  }
+);
