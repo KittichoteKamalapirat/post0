@@ -9,6 +9,7 @@ import {
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AiRecommendResult } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
+import { capturePostHogEvent } from '@post0/frontend/components/layout/posthog.component';
 import { AiRecommend } from './ai-recommend';
 
 const request = vi.hoisted(() => vi.fn());
@@ -437,6 +438,24 @@ it.each(['acme.com/pricing', 'https://WWW.acme.com./about?ref=1'])(
     expect(window.location.search).toBe(`?id=${ID}&brand=Later`);
   }
 );
+
+it('counts a finished check for whoever asked, not for a shared link', async () => {
+  const captured = vi.mocked(capturePostHogEvent);
+  captured.mockClear();
+  visit(ID);
+  await screen.findByRole('heading', { name: 'ChatGPT did not name acme.com' });
+  expect(captured).not.toHaveBeenCalled();
+
+  post = () => reply({ ...RESULT, id: 'cd'.repeat(16) }, 201);
+  gets = [{ ...RESULT, id: 'cd'.repeat(16) }];
+  type(question(), 'Which planner is best for small shops?');
+  await press();
+
+  expect(captured).toHaveBeenCalledTimes(1);
+  expect(captured).toHaveBeenCalledWith('ai_recommend_finished', {
+    named: false,
+  });
+});
 
 it('asks anew when the question changed', async () => {
   post = () => reply({ ...RESULT, id: 'cd'.repeat(16) }, 201);

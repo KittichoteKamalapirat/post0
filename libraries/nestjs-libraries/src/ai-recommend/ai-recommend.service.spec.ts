@@ -561,6 +561,31 @@ describe('does ChatGPT recommend you', () => {
     expect((await service().get(bob.id)).brand).toBe('Bob');
   });
 
+  it('pays once for a question two sites ask', async () => {
+    const first = await run();
+    const second = await run({ site: 'later.com' });
+
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect(listed).toHaveBeenCalledTimes(1);
+    expect(spent()).toBe(1);
+    expect(second.id).not.toBe(first.id);
+    expect(second).toMatchObject({
+      site: 'later.com',
+      status: 'done',
+      checkedAt: first.checkedAt,
+    });
+  });
+
+  it('asks again when the brands of the answer were not listed', async () => {
+    listed.mockRejectedValueOnce(new Error('down'));
+    await run();
+
+    const second = await run({ site: 'later.com' });
+
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(second.brands).not.toBeNull();
+  });
+
   it('asks once for a double press', async () => {
     let release = () => {};
     provider.mockImplementation(
