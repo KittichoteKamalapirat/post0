@@ -398,9 +398,9 @@ export const rankPausedEmail = (
       emailParagraph(
         `There are not enough credits for this week's rank check of ${strong(
           tracker.domain
-        )}. A week uses up to ${tracker.weeklyCredits} credits and you have ${
-          credits.left
-        }.`
+        )}. A week uses up to ${tracker.weeklyCredits} ${
+          tracker.weeklyCredits === 1 ? 'credit' : 'credits'
+        } and you have ${credits.left}.`
       ) + resumes(credits.monthly, 'rank tracking'),
       credits.monthly
         ? { label: 'Open rank tracking', path: RANKS }
