@@ -247,11 +247,10 @@ export class SeoAuditCrawler {
         return { kind: 'offsite', to: url };
       }
       const kept = await may(url);
-      if (kept && 'failure' in kept) {
-        return { kind: 'answer', url, hops, failure: kept.failure };
-      }
       if (kept) {
-        return kept;
+        return 'failure' in kept
+          ? { kind: 'answer', url, hops, failure: kept.failure }
+          : kept;
       }
       passed.add(url.href);
       await turn();
