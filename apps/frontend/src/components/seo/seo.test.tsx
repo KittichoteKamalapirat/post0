@@ -1730,6 +1730,86 @@ it('keeps the result over a look at another tab, and checks again when asked', a
   expect(posted('/seo/site')).toHaveLength(2);
 });
 
+const heading = (name: string) => screen.findByRole('heading', { name });
+const saying = (verdict: string) => () => reply({ ...SITE, verdict }, 201);
+const checkAnother = (address: string) => {
+  type('Website', address);
+  press(CHECK_SITE);
+};
+
+it('asks the server on every press, also about a website checked before', async () => {
+  show();
+  state.site = saying('First look at one.');
+  await checkSite('one.com');
+  await heading('First look at one.');
+
+  state.site = saying('A look at two.');
+  checkAnother('two.com');
+  await heading('A look at two.');
+
+  state.site = saying('Second look at one.');
+  checkAnother('one.com');
+
+  expect(await heading('Second look at one.')).toBeTruthy();
+  expect(posted('/seo/site')).toEqual([
+    { domain: 'one.com' },
+    { domain: 'two.com' },
+    { domain: 'one.com' },
+  ]);
+});
+
+it('asks again about a website whose last check failed', async () => {
+  show();
+  await checkSite('one.com');
+  await heading(SITE.verdict);
+  state.site = () => reply({ message: 'We could not reach one.com.' }, 422);
+  press('Check again');
+  await screen.findByRole('alert');
+  state.site = saying('A look at two.');
+  checkAnother('two.com');
+  await heading('A look at two.');
+
+  state.site = saying('One is back.');
+  checkAnother('one.com');
+
+  expect(await heading('One is back.')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(posted('/seo/site')).toHaveLength(4);
+});
+
+it('does not ask by itself when the tab is opened again after an error', async () => {
+  show();
+  state.site = () => reply({ message: 'We could not reach one.com.' }, 422);
+  await checkSite('one.com');
+  await screen.findByRole('alert');
+
+  press('Keyword ideas');
+  await siteTab();
+  await act(async () => {});
+
+  expect(posted('/seo/site')).toHaveLength(1);
+  expect(screen.getByRole('alert').textContent).toBe(
+    'We could not reach one.com.'
+  );
+});
+
+it('gives the day of a result that is not from today', async () => {
+  const old = '2026-12-20T09:05:00.000Z';
+  const checkedAt = () => screen.getByText(/^Checked at /).textContent;
+  state.site = () => reply({ ...SITE, checkedAt: old }, 201);
+  show();
+  await checkSite('one.com');
+  await heading(SITE.verdict);
+  expect(checkedAt()).toContain(`${seoDate(old)}, `);
+
+  const now = new Date().toISOString();
+  state.site = () => reply({ ...SITE, checkedAt: now }, 201);
+  await act(async () => press('Check again'));
+
+  expect(checkedAt()).not.toContain(seoDate(old));
+  expect(checkedAt()).not.toContain(seoDate(now));
+});
+
 const TODOS: SeoTodo[] = [
   {
     id: '1',
