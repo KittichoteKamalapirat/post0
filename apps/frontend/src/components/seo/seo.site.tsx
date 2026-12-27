@@ -162,7 +162,7 @@ export const SeoSite: FC<{
             <p className="text-[13px] text-post0-muted">
               {t(
                 'seo_site_free',
-                'Free. We check your home page, and nothing is saved.'
+                'Free. We check your home page and keep the result for two minutes.'
               )}
             </p>
             <Problem

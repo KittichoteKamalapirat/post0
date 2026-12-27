@@ -4,6 +4,8 @@ import { validateSync } from 'class-validator';
 import { uniqBy } from 'lodash';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import {
+  brandKey,
+  domainStem,
   matchBrands,
   onSite,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
@@ -33,6 +35,11 @@ export const cleanSetup = (draft: SeoSetupDraft, domain: string): SeoSetup => {
   const brand = asText(draft.brand, 80) || '';
   const description = asText(draft.description, 600) || '';
   const own = [{ name: brand, domain: site, own: true }];
+  // "Acme Inc" at acme.com is also just "Acme"
+  const stem = domainStem(site);
+  if (stem && brandKey(brand).startsWith(brandKey(stem))) {
+    own.push({ name: stem, domain: site, own: true });
+  }
 
   return {
     brand,
@@ -45,7 +52,7 @@ export const cleanSetup = (draft: SeoSetupDraft, domain: string): SeoSetup => {
             p.length >= 5 &&
             p.length <= 300 &&
             // a question that names the customer says nothing about who gets named
-            !matchBrands(p, [], own)[0].mentioned
+            !matchBrands(p, [], own).some((match) => match.mentioned)
         ),
       (p) => p.toLowerCase()
     ).slice(0, 5),

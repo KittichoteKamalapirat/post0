@@ -47,7 +47,7 @@ const markdownToText = (markdown: string) =>
 
 // "acme.com" is written "Acme". Only a registrable domain has such a name,
 // "shop.acme.com" would give "shop"
-const domainStem = (domain: string) => {
+export const domainStem = (domain: string) => {
   const parsed = parse(domain);
   return parsed.hostname === parsed.domain ? parsed.domainWithoutSuffix : null;
 };

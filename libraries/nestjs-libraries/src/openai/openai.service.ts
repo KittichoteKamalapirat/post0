@@ -840,10 +840,12 @@ Write in English.`,
             z.object({
               brand: z.string(),
               description: z.string(),
-              questions: z.array(z.string()),
-              competitors: z.array(
-                z.object({ name: z.string(), domain: z.string().nullable() })
-              ),
+              questions: z.array(z.string()).max(5),
+              competitors: z
+                .array(
+                  z.object({ name: z.string(), domain: z.string().nullable() })
+                )
+                .max(5),
             }),
             'seoSetup'
           ),

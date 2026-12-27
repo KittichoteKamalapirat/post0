@@ -354,6 +354,22 @@ export const SeoForm: FC<{
     }
   };
 
+  // a reading under way is about the website that was there, so it is dropped
+  const changeWebsite = (domain: string) => {
+    const note = t(
+      'seo_fill_moved',
+      'Nothing was filled in, because you changed the website while we read it.'
+    );
+    setDraft((d) => ({
+      ...d,
+      domain,
+      fill:
+        d.fill.step === 'reading' && d.fill.asked !== domain
+          ? { step: 'read', note }
+          : d.fill,
+    }));
+  };
+
   const fillFailed = () =>
     t(
       'seo_fill_failed',
@@ -409,16 +425,11 @@ export const SeoForm: FC<{
         method: 'POST',
         body: JSON.stringify({ domain: asked }),
       });
-      const setup: SeoSetup | null = response.ok ? await response.json() : null;
-      const error = setup ? null : await failedFill(response);
-      // an answer about a website that is no longer in the field
-      land((d) =>
-        d.domain === asked ? d : { ...d, fill: { step: 'idle' } }
-      );
-      if (!setup) {
-        fail(error!);
+      if (!response.ok) {
+        fail(await failedFill(response));
         return;
       }
+      const setup: SeoSetup = await response.json();
       const said = !!(
         setup.brand ||
         setup.description ||
@@ -488,7 +499,7 @@ export const SeoForm: FC<{
               inputMode="url"
               autoCapitalize="none"
               value={draft.domain}
-              onChange={(e) => change({ domain: e.target.value })}
+              onChange={(e) => changeWebsite(e.target.value)}
             />
             <Problem
               text={
