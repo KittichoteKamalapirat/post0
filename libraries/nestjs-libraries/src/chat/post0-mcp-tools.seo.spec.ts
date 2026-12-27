@@ -295,19 +295,22 @@ const setup = ({ pro = true } = {}) => {
     { enabled: () => true, hasActivePro: async () => pro } as any,
     openAi as any
   );
+  const lookupService = new SeoLookupService(
+    repository as any,
+    seo,
+    provider as any,
+    subscription as any
+  );
   const tools = toolsFor(
     seo,
-    new SeoLookupService(
-      repository as any,
-      seo,
-      provider as any,
-      subscription as any
-    ),
+    lookupService,
     new SeoSiteService(seo, siteChecker as any, openAi as any)
   );
 
   return {
     tools,
+    seo,
+    lookupService,
     call: (name: string, input: object, org = 'org-1') =>
       tools[name].execute(input, context(org)),
     checks,
@@ -328,6 +331,32 @@ const setup = ({ pro = true } = {}) => {
       mockLocks.clear();
     },
   };
+};
+
+// every object of a service result grows a field, as a later change could
+const grown = (value: unknown): any => {
+  if (Array.isArray(value)) {
+    return value.map(grown);
+  }
+  if (!value || typeof value !== 'object' || value instanceof Date) {
+    return value;
+  }
+  return {
+    ...Object.fromEntries(
+      Object.entries(value).map(([key, field]) => [key, grown(field)])
+    ),
+    added: true,
+  };
+};
+
+const grow = (service: any, ...methods: string[]) => {
+  for (const method of methods) {
+    const real = service[method].bind(service);
+    jest
+      .spyOn(service, method as never)
+      .mockImplementation((async (...args: unknown[]) =>
+        grown(await real(...args))) as never);
+  }
 };
 
 describe('SEO MCP tools', () => {
@@ -1003,6 +1032,137 @@ describe('SEO MCP tools', () => {
       );
 
       expect(siteChecker.check).not.toHaveBeenCalled();
+    });
+  });
+
+  // a field a service starts to return must not turn a call the customer paid
+  // for into an error, nor reach the model before the tool names it
+  describe('a service result that grows a field', () => {
+    const served = (result: unknown) => JSON.stringify(result);
+
+    it('does not fail the AI search check that was started', async () => {
+      const { call, seo } = setup();
+      grow(seo, 'startCheck');
+
+      expect(await call('checkPost0AiSearch', check)).toEqual({
+        checkId: 'check-1',
+        credits: 4,
+        answers: 4,
+      });
+    });
+
+    it('does not fail a keyword search that was paid for', async () => {
+      const { call, lookupService, provider } = setup();
+      grow(lookupService, 'getLookup');
+      provider.keywordIdeas.mockResolvedValue({
+        keywords: [
+          {
+            keyword: 'meal planning app',
+            volume: 2400,
+            difficulty: 31,
+            intent: 'commercial',
+            cpc: 1.2,
+          },
+        ],
+        cost: 0.036,
+      });
+
+      const result = await call('findPost0Keywords', {
+        keyword: 'meal planning',
+        market: 'us',
+      });
+
+      expect(result).toMatchObject({
+        credits: 5,
+        keywords: [{ keyword: 'meal planning app' }],
+      });
+      expect(served(result)).not.toContain('added');
+    });
+
+    it('does not fail a rank check that was paid for', async () => {
+      const { call, lookupService, provider } = setup();
+      grow(lookupService, 'getLookup');
+      provider.googleResults.mockResolvedValue({
+        results: [
+          {
+            position: 1,
+            domain: 'acme.com',
+            title: 'First',
+            url: 'https://acme.com/a',
+          },
+        ],
+        cost: 0.008,
+      });
+
+      const result = await call('checkPost0GoogleRank', {
+        domain: 'acme.com',
+        keywords: ['recipe app'],
+        market: 'us',
+      });
+
+      expect(result).toMatchObject({
+        credits: 1,
+        ranks: [{ keyword: 'recipe app', status: 'ranked', position: 1 }],
+      });
+      expect(served(result)).not.toContain('added');
+    });
+
+    it('does not fail reading a finished check', async () => {
+      const { call, seo, answer } = setup();
+      await call('checkPost0AiSearch', check);
+      answer(() => answered('Acme does.', 'acme.com'));
+      grow(seo, 'getCheck', 'getTodos');
+
+      const result = await call('getPost0AiSearchCheck', {
+        checkId: 'check-1',
+      });
+
+      expect(result).toMatchObject({
+        status: 'done',
+        results: { score: { percent: 100 } },
+      });
+      expect(served(result)).not.toContain('added');
+    });
+
+    it('does not fail reading the score', async () => {
+      const { call, seo, track } = setup();
+      track({
+        id: 'tracker-1',
+        brand: 'Acme',
+        domain: 'acme.com',
+        questions: ['Which tool schedules posts?'],
+        engines: ['chatgpt'],
+        nextRunAt: new Date('2026-12-30T09:00:00.000Z'),
+        pausedReason: null,
+        emailEnabled: true,
+        checks: [
+          {
+            id: 'check-a',
+            status: 'done',
+            createdAt: new Date('2026-12-23T09:00:00.000Z'),
+            answers: [
+              {
+                question: 'Which tool schedules posts?',
+                engine: 'chatgpt',
+                status: 'answered',
+                brands: JSON.stringify([
+                  { name: 'Acme', own: true, mentioned: true, cited: false },
+                ]),
+                others: null as string | null,
+              },
+            ],
+          },
+        ],
+      });
+      grow(seo, 'getChecks');
+
+      const result = await call('getPost0SeoScore', {});
+
+      expect(result).toMatchObject({
+        credits: { left: 300 },
+        weekly: { history: [{ score: { percent: 100 } }] },
+      });
+      expect(served(result)).not.toContain('added');
     });
   });
 });
