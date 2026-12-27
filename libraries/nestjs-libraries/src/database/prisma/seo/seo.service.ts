@@ -44,7 +44,7 @@ import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 dayjs.extend(utc);
 
 export const SEO_CREDITS_TYPE = 'seo_credits';
-const ANSWER_COST = 1;
+export const ANSWER_COST = 1;
 // Proposed numbers, not yet agreed by Shane. Pro gets its credits every UTC
 // calendar month, a free workspace only once
 const PRO_CREDITS = 300;
