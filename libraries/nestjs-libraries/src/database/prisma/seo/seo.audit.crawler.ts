@@ -14,6 +14,7 @@ import {
 } from '@post0/nestjs-libraries/site-check/site-check.robots';
 import {
   auditUrl,
+  decodePage,
   isSameSite,
   pageKey,
   readLinks,
@@ -106,9 +107,10 @@ const readContent = (
   response: Response,
   site: URL
 ): SeoAuditContent => {
-  const type = response.headers.get('content-type');
-  const page = readPage(response.body, type);
-  const found = readLinks(response.body, type);
+  // decoded once, so that both readers see the same text
+  const html = decodePage(response.body, response.headers.get('content-type'));
+  const page = readPage(Buffer.from(html), 'text/html; charset=utf-8');
+  const found = readLinks(html);
   const base = (found.base && auditUrl(found.base, url)) || url;
   const links = new Set<string>();
   for (const href of found.hrefs) {

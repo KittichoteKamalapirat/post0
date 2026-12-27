@@ -88,16 +88,24 @@ const RAW_TAGS = new Map([
   ['textarea', 'RCDATA'],
 ]);
 
+// The text of a page, in the encoding its header or else the page itself names,
+// as readPage in site-check reads it
+export const decodePage = (body: Buffer, contentType: string | null) => {
+  const charset =
+    /charset=["']?([\w-]+)/i.exec(contentType ?? '')?.[1] ??
+    /<meta[^>]{0,200}charset=["']?([\w-]+)/i.exec(
+      body.subarray(0, 2048).toString('latin1')
+    )?.[1];
+  try {
+    return new TextDecoder(charset ?? 'utf-8').decode(body);
+  } catch {
+    return body.toString('utf8');
+  }
+};
+
 // What readPage does not tell and an audit needs: the links, the pictures with
 // no alt text and the language
-export const readLinks = (body: Buffer, contentType: string | null) => {
-  const charset = /charset=["']?([\w-]+)/i.exec(contentType ?? '')?.[1];
-  let html: string;
-  try {
-    html = new TextDecoder(charset ?? 'utf-8').decode(body);
-  } catch {
-    html = body.toString('utf8');
-  }
+export const readLinks = (html: string) => {
   const tokenizer = new Tokenizer();
   const deadline = Date.now() + MAX_READING_MS;
   let at = 0;
