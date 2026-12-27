@@ -1,17 +1,21 @@
 import Stripe from 'stripe';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import { Organization, User } from '@prisma/client';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { BillingSubscribeDto } from '@post0/nestjs-libraries/dtos/billing/billing.subscribe.dto';
 import { groupBy } from 'lodash';
-import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
+import {
+  creditPacks,
+  pricing,
+} from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { AuthService } from '@post0/helpers/auth/auth.service';
 import { TrackService } from '@post0/nestjs-libraries/track/track.service';
 import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/users.service';
 import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import {
+  CreditPackSale,
   PaymentInvoice,
   PaymentPlatform,
   PaymentProvider,
@@ -20,7 +24,37 @@ import {
 
 import { STRIPE_PROVIDER } from '@post0/nestjs-libraries/services/payment/payment.providers';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_nothing');
+// STRIPE_API_URL points the client at a local stand-in for development, Stripe
+// itself when unset. A live key is never sent anywhere else
+const stripeHost = (): Stripe.StripeConfig => {
+  const url = process.env.STRIPE_API_URL;
+  if (!url || process.env.STRIPE_SECRET_KEY?.includes('_live_')) {
+    return {};
+  }
+
+  const { protocol, hostname, port } = new URL(url);
+  return {
+    protocol: protocol === 'http:' ? 'http' : 'https',
+    host: hostname,
+    port,
+  };
+};
+
+const stripe = new Stripe(
+  process.env.STRIPE_SECRET_KEY || 'sk_nothing',
+  stripeHost()
+);
+
+// what Stripe says about the payment of a pack of extra credits
+const CREDIT_PACK_EVENTS = new Set([
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'charge.refunded',
+  'charge.dispute.closed',
+]);
+
+const idOf = (value: string | { id: string } | null) =>
+  typeof value === 'string' ? value : value?.id || '';
 
 @PaymentProvider({ provider: STRIPE_PROVIDER })
 export class StripeService extends PaymentProviderAbstract {
@@ -50,6 +84,11 @@ export class StripeService extends PaymentProviderAbstract {
   }
 
   async processWebhook(event: Stripe.Event) {
+    // first, as a dispute does not carry the metadata looked at below
+    if (CREDIT_PACK_EVENTS.has(event?.type)) {
+      return this.creditPackEvent(event);
+    }
+
     // Maybe it comes from another stripe webhook
     if (
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -71,6 +110,208 @@ export class StripeService extends PaymentProviderAbstract {
         return this.deleteSubscription(event);
       default:
         return { ok: true };
+    }
+  }
+
+  // Nothing here may throw: an error is logged and the event answered
+  private async creditPackEvent(event: Stripe.Event) {
+    try {
+      switch (event.type) {
+        case 'charge.refunded': {
+          const charge = event.data.object;
+          await this._subscriptionService.refundCreditPurchase(
+            idOf(charge.payment_intent),
+            charge.amount_refunded,
+            charge.amount
+          );
+          break;
+        }
+        case 'charge.dispute.closed': {
+          // a lost dispute takes the whole payment back
+          const dispute = event.data.object;
+          if (dispute.status === 'lost') {
+            await this._subscriptionService.refundCreditPurchase(
+              idOf(dispute.payment_intent),
+              1,
+              1
+            );
+          }
+          break;
+        }
+        default:
+          await this.addCreditPack(
+            event.data.object as Stripe.Checkout.Session
+          );
+      }
+    } catch (err) {
+      console.error(
+        'stripe_credit_pack_event_failed',
+        { stripe_event_id: event.id, stripe_event_type: event.type },
+        err
+      );
+    }
+
+    return { ok: true };
+  }
+
+  // One payment on the workspace's Stripe customer. The metadata says which
+  // pack it pays, what is credited comes from our own list
+  async buyCredits(
+    organizationId: string,
+    pack: CreditPackSale,
+    returnPath: string
+  ) {
+    const org = await this._organizationService.getOrgById(organizationId);
+    const customer = await this.createOrGetCustomer(org!);
+    const metadata = {
+      service: 'post0',
+      kind: 'credit_pack',
+      organizationId,
+      creditType: pack.type,
+      packId: pack.id,
+      credits: String(pack.credits),
+    };
+    const back = process.env['FRONTEND_URL'] + returnPath;
+
+    const { url } = await stripe.checkout.sessions.create({
+      customer,
+      mode: 'payment',
+      success_url: `${back}?pack=success&session={CHECKOUT_SESSION_ID}`,
+      cancel_url: back,
+      metadata,
+      // on the charge too, to tell these payments apart in Stripe
+      payment_intent_data: { metadata },
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: 'usd',
+            unit_amount: pack.price * 100,
+            product_data: { name: pack.name },
+          },
+        },
+      ],
+    });
+
+    return { url: url! };
+  }
+
+  async confirmCredits(organizationId: string, checkoutId: string) {
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.retrieve(checkoutId);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'resource_missing') {
+        throw new HttpException('Not found', 404);
+      }
+      console.error(`Could not read checkout ${checkoutId}:`, err);
+      throw new HttpException('We could not check your payment', 503);
+    }
+
+    // another workspace's checkout does not exist here
+    if (
+      session.metadata?.kind !== 'credit_pack' ||
+      session.metadata.organizationId !== organizationId
+    ) {
+      throw new HttpException('Not found', 404);
+    }
+
+    return {
+      paid: session.payment_status === 'paid',
+      added: await this.addCreditPack(session),
+    };
+  }
+
+  // Records a paid pack, once however often and from wherever it is asked.
+  // False when this is not a paid pack of ours at the price we ask
+  private async addCreditPack(session: Stripe.Checkout.Session) {
+    const { service, kind, organizationId, creditType, packId } =
+      session.metadata || {};
+    if (
+      service !== 'post0' ||
+      kind !== 'credit_pack' ||
+      session.mode !== 'payment' ||
+      session.payment_status !== 'paid'
+    ) {
+      return false;
+    }
+
+    // with Adaptive Pricing an older API version shows the buyer's currency,
+    // and ours under currency_conversion
+    const converted = session.currency_conversion;
+    const currency = converted?.source_currency ?? session.currency;
+    const subtotal = converted?.amount_subtotal ?? session.amount_subtotal;
+    const total = converted?.amount_total ?? session.amount_total;
+    const pack = creditPacks[creditType]?.find?.((p) => p.id === packId);
+
+    // the total may hold tax on top of the price, never less than it
+    if (
+      !pack ||
+      !organizationId ||
+      currency !== 'usd' ||
+      subtotal !== pack.price * 100 ||
+      !(total! >= subtotal)
+    ) {
+      console.error('stripe_credit_pack_refused', {
+        session: session.id,
+        organizationId,
+        packId,
+        currency,
+        subtotal,
+        total,
+      });
+      return false;
+    }
+
+    const payment = idOf(session.payment_intent);
+    const added = await this._subscriptionService.addCreditPurchase({
+      organizationId,
+      type: creditType,
+      packId,
+      credits: pack.credits,
+      amount: total!,
+      currency,
+      stripeSessionId: session.id,
+      stripePaymentIntentId: payment || null,
+    });
+    if (added) {
+      console.log('stripe_credit_pack_added', {
+        session: session.id,
+        organizationId,
+        packId,
+        credits: pack.credits,
+      });
+    }
+
+    await this.applyEarlierRefund(payment);
+    return true;
+  }
+
+  // a refund made before the purchase was recorded found nothing to take back
+  private async applyEarlierRefund(paymentId: string) {
+    if (!paymentId) {
+      return;
+    }
+
+    try {
+      const { latest_charge } = await stripe.paymentIntents.retrieve(
+        paymentId,
+        { expand: ['latest_charge'] }
+      );
+      const charge = latest_charge as Stripe.Charge | null;
+      if (charge?.amount_refunded) {
+        await this._subscriptionService.refundCreditPurchase(
+          paymentId,
+          charge.amount_refunded,
+          charge.amount
+        );
+      }
+    } catch (err) {
+      console.error(
+        'stripe_credit_pack_refund_check_failed',
+        { paymentId },
+        err
+      );
     }
   }
 

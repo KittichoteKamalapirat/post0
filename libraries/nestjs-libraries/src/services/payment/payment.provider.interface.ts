@@ -24,6 +24,15 @@ export interface PaymentInvoice {
   viewUrl: string | null;
 }
 
+// A pack of extra credits as it is sold, the price in US dollars
+export interface CreditPackSale {
+  type: string;
+  id: string;
+  credits: number;
+  price: number;
+  name: string;
+}
+
 // Every billing use-case goes through this contract. Webhooks and `platform`
 // are mandatory; everything else has a default that says "not supported on
 // this platform" so a provider only implements what its platform offers
@@ -143,6 +152,27 @@ export abstract class PaymentProviderAbstract {
   }
 
   async lifetimeDeal(organizationId: string, code: string): Promise<any> {
+    return this.notSupported();
+  }
+
+  // --- extra credits ------------------------------------------------------
+
+  // One payment for a pack of extra credits, returns where to pay it. The buyer
+  // comes back to `returnPath` of our app
+  async buyCredits(
+    organizationId: string,
+    pack: CreditPackSale,
+    returnPath: string
+  ): Promise<{ url: string }> {
+    return this.notSupported();
+  }
+
+  // The buyer is back from paying: add the credits now if the webhook has not.
+  // `added` is false when this checkout buys nothing
+  async confirmCredits(
+    organizationId: string,
+    checkoutId: string
+  ): Promise<{ paid: boolean; added: boolean }> {
     return this.notSupported();
   }
 
