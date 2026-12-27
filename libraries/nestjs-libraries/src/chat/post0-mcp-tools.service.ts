@@ -337,17 +337,19 @@ async function appBody<T>(metatype: Type<T>, input: unknown): Promise<T> {
   }
 }
 
+// what to tell the model after a failure nobody wrote a message for
+const PAID_FAILURE =
+  'Something went wrong. Do not repeat a paid call: read past keyword searches and rank checks with getPost0SeoLookups, and AI search checks with getPost0SeoScore.';
+
 // Only what was written for the user goes to the model: a database or provider
 // error carries queries and paths
-async function appErrors<T>(work: () => Promise<T>) {
+async function appErrors<T>(work: () => Promise<T>, failure = PAID_FAILURE) {
   try {
     return await work();
   } catch (err) {
     if (err instanceof HttpException) throw err;
     console.error('SEO tool failed:', err);
-    throw new InternalServerErrorException(
-      'Something went wrong. Do not repeat a paid call: read past keyword searches and rank checks with getPost0SeoLookups, and AI search checks with getPost0SeoScore.'
-    );
+    throw new InternalServerErrorException(failure);
   }
 }
 
@@ -2558,7 +2560,7 @@ export class Post0McpToolsService {
               await appBody(SeoWebsiteDto, input)
             );
             return { auditId: id };
-          });
+          }, 'Something went wrong with the website check. It may have started: call getPost0SiteAudit before starting another.');
         },
       }),
       getPost0SiteAudit: createTool({
@@ -2661,7 +2663,7 @@ export class Post0McpToolsService {
                 })),
               moreIssues: Math.max(0, issues.length - AUDIT_ISSUES_SHOWN),
             };
-          });
+          }, 'Something went wrong reading the website check. Try getPost0SiteAudit again in a minute.');
         },
       }),
     };
