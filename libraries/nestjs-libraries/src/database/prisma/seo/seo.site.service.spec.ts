@@ -192,15 +192,54 @@ describe('setup from a website', () => {
     expect(asked.join()).not.toContain('10.0.0.5');
   });
 
-  it('keeps the same words when the site was checked too often', async () => {
+  it('says so when the website was checked too often this hour', async () => {
     const { site, draftSeoSetup } = setup();
     mockStore.set('siteChecks:acme.com', 60);
 
     await expect(site.setup('org', acme)).rejects.toMatchObject({
-      status: 422,
-      message: read,
+      status: 429,
+      message:
+        'This website was checked a lot in the last hour. Please try again later.',
     });
     expect(draftSeoSetup).not.toHaveBeenCalled();
+  });
+
+  it('counts toward the 10 only a reading the model is asked about', async () => {
+    const { site, draftSeoSetup } = setup();
+    routes['https://www.acme.com/'] = answer('Sorry', 'text/html', 500);
+    for (let i = 0; i < 11; i++) {
+      await expect(site.setup('org', acme)).rejects.toMatchObject({
+        status: 422,
+      });
+    }
+    mockStore.set('siteChecks:later.com', 60);
+    await expect(
+      site.setup('org', { domain: 'later.com' })
+    ).rejects.toMatchObject({ status: 429 });
+
+    routes['https://www.acme.com/'] = answer(HOME);
+    for (let i = 0; i < 10; i++) {
+      await site.setup('org', acme);
+    }
+    expect(draftSeoSetup).toHaveBeenCalledTimes(10);
+  });
+
+  it('visits no more websites than the workspace may in a day', async () => {
+    const { site } = setup();
+    for (let i = 0; i < 60; i++) {
+      await expect(
+        site.setup('org', { domain: `gone${i}.com` })
+      ).rejects.toMatchObject({ status: 422 });
+    }
+    asked.length = 0;
+
+    const tooMany = {
+      status: 429,
+      message: 'You checked a lot of websites today. Try again tomorrow.',
+    };
+    await expect(site.setup('org', acme)).rejects.toMatchObject(tooMany);
+    await expect(site.check('org', acme)).rejects.toMatchObject(tooMany);
+    expect(asked).toEqual([]);
   });
 
   it('says so when the model fails, and no more than that', async () => {
