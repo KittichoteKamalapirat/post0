@@ -89,6 +89,47 @@ export type SeoRank = { keyword: string } & (
   | { status: 'failed' }
 );
 
+// what one run of the weekly rank tracking found for one keyword
+export type SeoRankPoint = {
+  date: string;
+  status: SeoRank['status'];
+  // null unless ranked
+  position: number | null;
+  url: string | null;
+  unread?: number;
+};
+
+// unknown: a result that could not be read might be theirs, so no claim is made
+export type SeoRankChange = 'new' | 'up' | 'down' | 'same' | 'unknown';
+
+export type SeoTrackedKeyword = {
+  keyword: string;
+  // what the latest run found, null for a keyword added since
+  current: SeoRankPoint | null;
+  // what the last run before it that could check it found
+  previous: SeoRankPoint | null;
+  // null: nothing was found out in the latest run
+  change: SeoRankChange | null;
+  // the runs that could check it, oldest first
+  history: SeoRankPoint[];
+};
+
+// the weekly Google rank tracking of a workspace
+export type SeoRankTracking = {
+  id: string;
+  domain: string;
+  market: SeoMarket;
+  keywords: string[];
+  nextRunAt: string;
+  pausedReason: string | null;
+  emailEnabled: boolean;
+  weeklyCredits: number;
+  // the last run that ended. failed: nothing could be checked, nothing charged
+  latest: { lookupId: string; status: string; date: string } | null;
+  // one for each keyword, in the customer's order
+  rows: SeoTrackedKeyword[];
+};
+
 // what a check's answers add up to, computed when it is read
 export type SeoScore = { percent: number; mentioned: number; answered: number };
 export type SeoBrandKind = 'own' | 'listed' | 'other';
