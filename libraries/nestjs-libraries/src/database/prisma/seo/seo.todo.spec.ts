@@ -163,25 +163,21 @@ describe('what a to-do list may say', () => {
     ).toEqual([]);
   });
 
-  it('lets a site check point at the source or question behind it', () => {
-    expect(
-      keepTodos(
-        [
-          draft({
-            kind: 'site',
-            title: 'Check that AI can read your website',
-            why: 'No answer used a page of yours for this question.',
-          }),
-        ],
-        input
-      )
-    ).toEqual([
-      {
-        id: '1',
-        kind: 'site',
-        title: 'Check that AI can read your website',
-        why: 'No answer used a page of yours for this question.',
-      },
+  it.each([
+    ['the question', { question: CHEAP }, { question: CHEAP }],
+    [
+      'the source',
+      { question: null, domain: 'https://www.reddit.com/r/x' },
+      { domain: 'reddit.com' },
+    ],
+  ])('keeps %s behind a site check, to show it', (_, patch, reference) => {
+    const say = {
+      kind: 'site',
+      title: 'Check that AI can read your website',
+      why: 'No answer used a page of yours for this question.',
+    };
+    expect(keepTodos([draft({ ...say, ...patch })], input)).toEqual([
+      { id: '1', ...say, ...reference },
     ]);
   });
 

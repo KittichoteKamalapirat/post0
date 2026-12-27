@@ -210,7 +210,7 @@ const keep = (
       if (!question && !source) {
         return;
       }
-      reference = {};
+      reference = question ? { question } : { domain: source!.domain };
       break;
     default:
       return;
