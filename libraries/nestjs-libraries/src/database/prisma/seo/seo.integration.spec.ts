@@ -1063,4 +1063,21 @@ integration('SEO in PostgreSQL', () => {
       await db.organization.count({ where: { id: org, ...unusedWorkspace } })
     ).toBe(0);
   });
+
+  it('counts a workspace that only has rank tracking as used', async () => {
+    const org = await workspace();
+    await db.seoRankTracker.create({
+      data: {
+        organizationId: org,
+        domain: 'acme.com',
+        market: 'us',
+        keywords: ['post scheduler'],
+        nextRunAt: new Date(),
+      },
+    });
+
+    expect(
+      await db.organization.count({ where: { id: org, ...unusedWorkspace } })
+    ).toBe(0);
+  });
 });
