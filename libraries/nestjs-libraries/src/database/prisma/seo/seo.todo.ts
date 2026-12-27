@@ -71,7 +71,7 @@ export const SEO_TITLE_VERBS = [
 ];
 
 const MAX_TODOS = 5;
-const MAX_OTHER_BRANDS = 10;
+export const MAX_OTHER_BRANDS = 10;
 const MAX_TITLE = 80;
 const MAX_WHY = 200;
 const MAX_SOURCE_TITLE = 200;

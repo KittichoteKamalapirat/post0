@@ -21,8 +21,12 @@ import {
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 // A credit covers up to 1 cent of what DataForSEO bills: a keyword search costs
-// about 3.6 cents, one keyword's Google results 0.8. price is per search, and
+// about 3.6 cents, one keyword's Google results 0.8. A price is per search, and
 // for ranks per keyword
+export const SEO_LOOKUP_PRICES: Record<SeoLookupKind, number> = {
+  keywords: 5,
+  ranks: 1,
+};
 const KINDS: Record<
   SeoLookupKind,
   {
@@ -34,14 +38,14 @@ const KINDS: Record<
   }
 > = {
   keywords: {
-    price: 5,
+    price: SEO_LOOKUP_PRICES.keywords,
     counter: 'seoKeywords',
     failed: 'We could not get keywords this time. You were not charged.',
     running: 'A keyword search is already running. Wait for it to finish.',
     daily: 'You ran a lot of keyword searches today. Try again tomorrow.',
   },
   ranks: {
-    price: 1,
+    price: SEO_LOOKUP_PRICES.ranks,
     counter: 'seoRanks',
     failed: 'We could not check Google this time. You were not charged.',
     running: 'A rank check is already running. Wait for it to finish.',

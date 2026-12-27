@@ -151,7 +151,7 @@ const TRENDS_TIMEOUT = 50 * 1000;
 const KEYWORDS_PER_SOURCE = 50;
 const MAX_KEYWORDS = 80;
 const MAX_TEXT_LENGTH = 300;
-const MAX_URL_LENGTH = 2000;
+export const MAX_URL_LENGTH = 2000;
 
 // Postgres text columns refuse NUL, which scraped pages can carry
 const withoutNul = (text: string) => text.replace(/\0/g, '');
@@ -169,7 +169,7 @@ const forTrends = (keyword: string) =>
       .trim()
   );
 
-const shortText = (value: unknown) =>
+export const shortText = (value: unknown) =>
   typeof value === 'string' && value.trim()
     ? withoutNul(value)
         .slice(0, MAX_TEXT_LENGTH)

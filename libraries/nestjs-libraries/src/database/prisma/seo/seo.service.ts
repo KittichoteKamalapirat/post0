@@ -44,7 +44,7 @@ import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 dayjs.extend(utc);
 
 export const SEO_CREDITS_TYPE = 'seo_credits';
-const ANSWER_COST = 1;
+export const ANSWER_COST = 1;
 // Proposed numbers, not yet agreed by Shane. Pro gets its credits every UTC
 // calendar month, a free workspace only once
 const PRO_CREDITS = 300;
@@ -147,6 +147,11 @@ export class SeoService {
 
   static enabled() {
     return process.env.POST0_SEO_ENABLED === 'true';
+  }
+
+  // whether AI apps connected over MCP get SEO tools, a switch of its own
+  static mcpEnabled() {
+    return SeoService.enabled() && process.env.POST0_SEO_MCP_ENABLED === 'true';
   }
 
   assertEnabled() {
