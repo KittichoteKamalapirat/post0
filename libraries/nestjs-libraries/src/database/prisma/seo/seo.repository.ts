@@ -321,7 +321,9 @@ export class SeoRepository {
           select: {
             id: true,
             createdAt: true,
-            answers: { select: { status: true, brands: true } },
+            answers: {
+              select: { question: true, status: true, brands: true },
+            },
           },
           take: 12,
         },

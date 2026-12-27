@@ -98,11 +98,14 @@ const toTracker = ({
 }: NonNullable<Awaited<ReturnType<SeoRepository['getTracker']>>>) => ({
   ...tracker,
   weeklyCredits: creditsFor(tracker),
-  // the newest were read, they are shown oldest first
+  // the newest were read, they are shown oldest first. The check it started from
+  // asked up to 10 questions, so every point counts the tracked ones only
   history: [...checks].reverse().map(({ id, createdAt, answers }) => ({
     checkId: id,
     createdAt,
-    score: scoreOf(readBrands(answers)),
+    score: scoreOf(
+      readBrands(answers.filter((a) => tracker.questions.includes(a.question)))
+    ),
   })),
 });
 

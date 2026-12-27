@@ -819,6 +819,7 @@ describe('SeoTrackerService', () => {
         ...[week < 13, false].map((mentioned, index) => ({
           id: `${id}-${index}`,
           checkId: id,
+          question: QUESTIONS[index],
           status: 'answered',
           brands: JSON.stringify([{ own: true, mentioned }]),
         }))
