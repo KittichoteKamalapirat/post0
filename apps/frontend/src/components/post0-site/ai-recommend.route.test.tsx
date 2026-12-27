@@ -3,12 +3,22 @@ import { afterEach, expect, it, vi } from 'vitest';
 import Page, {
   generateMetadata,
 } from '../../app/(app)/tools/does-chatgpt-recommend-you/page';
+import GuidesPage from '../../app/(app)/guides/page';
+import PrivacyPage from '../../app/(app)/privacy/page';
+import ToolsPage from '../../app/(app)/tools/page';
 import sitemap from '../../app/sitemap';
 import { post0SearchIndex } from './post0-agents';
 import { post0LlmsText } from './post0-llms';
 import { AiRecommend } from './ai-recommend';
 import { post0LiveTools, POST0_TOOLS } from './post0-tools';
 
+vi.mock('./site-account', () => ({ getSiteAccount: vi.fn(async () => null) }));
+// the footer is async, so the pages are rendered without their frame
+vi.mock('./post0-site.chrome', async (original) => ({
+  ...(await original<typeof import('./post0-site.chrome')>()),
+  Post0SiteHeader: () => null,
+  Post0SiteFooter: () => null,
+}));
 vi.mock('next/navigation', () => ({
   notFound: (): never => {
     throw new Error('NOT_FOUND');
@@ -93,6 +103,67 @@ it('says ChatGPT may search the web, not that it will', async () => {
 
   expect(copy).toContain('ChatGPT may search the web for your question');
   expect(copy).not.toContain('with web search');
+});
+
+const footer = async () => {
+  const { Post0SiteFooter } = await vi.importActual<
+    typeof import('./post0-site.chrome')
+  >('./post0-site.chrome');
+  return renderToStaticMarkup(await Post0SiteFooter());
+};
+
+it.each([
+  ['', false],
+  ['true', true],
+])(
+  'is in the footer and the two indexes only when the switch is %j',
+  async (value, on) => {
+    vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', value);
+    const pages = [
+      await footer(),
+      renderToStaticMarkup(<ToolsPage />),
+      renderToStaticMarkup(<GuidesPage />),
+    ];
+
+    expect(pages.map((html) => html.includes(SLUG))).toEqual([on, on, on]);
+  }
+);
+
+it.each([
+  ['', false],
+  ['true', true],
+])(
+  'says which tool sends what is typed away, when the switch is %j',
+  (value, on) => {
+    vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', value);
+
+    for (const copy of [
+      post0LlmsText(),
+      renderToStaticMarkup(<ToolsPage />),
+      renderToStaticMarkup(<GuidesPage />),
+    ]) {
+      expect(copy).not.toContain('everything runs in the browser');
+      expect(copy).not.toContain('and they run in your browser');
+      expect(
+        copy.includes(
+          'Does ChatGPT recommend you? sends your question to outside services.'
+        )
+      ).toBe(on);
+    }
+  }
+);
+
+it('says where a question goes and where it may stay', async () => {
+  vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', 'true');
+
+  for (const copy of [
+    renderToStaticMarkup((await form()).children),
+    renderToStaticMarkup(<PrivacyPage />),
+  ]) {
+    for (const said of ['DataForSEO', 'OpenAI', 'one day', 'error logs']) {
+      expect(copy).toContain(said);
+    }
+  }
 });
 
 const metadata = (searchParams: { id?: string; brand?: string }) =>
