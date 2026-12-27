@@ -295,6 +295,24 @@ describe('tracking the keywords of a finished rank check', () => {
     expect(tracker.rows[0].history.map((p) => p.position)).toEqual([8, 4]);
   });
 
+  it.each([
+    ['the same site', {}],
+    ['another site', { market: 'gb' }],
+  ])(
+    'counts the week from the newest run when an older check of %s is tracked instead',
+    async (_, extra) => {
+      const { track, check, service, tracked, lookups } = setup();
+      const older = await check('org', KEYWORDS, extra);
+      lookups.find((p) => p.id === older)!.createdAt = inDays(-6).toDate();
+      await track();
+
+      await service.start('org', { lookupId: older });
+
+      const hours = dayjs((await tracked()).nextRunAt).diff(dayjs(), 'hour');
+      expect(hours / 24).toBeGreaterThan(6.9);
+    }
+  );
+
   it('starts over for another site or country', async () => {
     const { track, check, service, tracked, trackers } = setup();
     const id = await track();
