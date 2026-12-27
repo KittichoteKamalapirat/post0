@@ -5,6 +5,7 @@ import {
   BrandMatch,
   onSite,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
+import { COMMUNITY_SITES } from '@post0/nestjs-libraries/database/prisma/seo/seo.sites';
 import type {
   SeoBrandKind,
   SeoInsights,
@@ -23,23 +24,22 @@ export type ReadAnswer = Answered & {
   others: string[] | null;
 };
 
-// places a creator can post on or answer in
-const COMMUNITY_SITES = [
-  'reddit.com',
-  'quora.com',
-  'youtube.com',
-  'tiktok.com',
-  'instagram.com',
-  'facebook.com',
-  'x.com',
-  'twitter.com',
-  'linkedin.com',
-  'medium.com',
-  'producthunt.com',
-  'news.ycombinator.com',
-];
 const MAX_SITES = 20;
 const MAX_NAMED_INSTEAD = 3;
+
+export const siteKind = (
+  site: string,
+  own: string,
+  rivals: string[] = []
+): SeoSiteKind => {
+  if (onSite(site, own)) {
+    return 'own';
+  }
+  if (rivals.some((p) => onSite(site, p))) {
+    return 'rival';
+  }
+  return COMMUNITY_SITES.some((p) => onSite(site, p)) ? 'community' : 'other';
+};
 
 // named means the answer says the name. A page of theirs used as a source is
 // counted apart, as cited
@@ -112,15 +112,7 @@ export const insights = (
 ): SeoInsights => {
   const answered = answers.filter((a) => a.status === 'answered');
   const score = scoreOf(answers);
-  const kindOf = (site: string): SeoSiteKind => {
-    if (onSite(site, check.domain)) {
-      return 'own';
-    }
-    if (competitors.some((p) => p.domain && onSite(site, p.domain))) {
-      return 'rival';
-    }
-    return COMMUNITY_SITES.some((p) => onSite(site, p)) ? 'community' : 'other';
-  };
+  const rivalSites = competitors.flatMap((p) => p.domain || []);
   const cited = groupBy(
     answered.flatMap((a) => uniqBy(a.citations, 'domain')),
     'domain'
@@ -157,7 +149,7 @@ export const insights = (
         const { url, title } = pages.find((p) => p.title) || pages[0];
         return {
           domain,
-          kind: kindOf(domain),
+          kind: siteKind(domain, check.domain, rivalSites),
           count: pages.length,
           url,
           title,

@@ -12,7 +12,7 @@ import {
 import {
   POST0_BEST_TIME_PLATFORMS,
   BEST_TIME_PLATFORMS_CHECKED_ON,
-  POST0_TOOLS,
+  post0LiveTools,
 } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
@@ -47,7 +47,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly' as const,
       priority: 0.8,
     })),
-    ...POST0_TOOLS.map((tool) => ({
+    ...post0LiveTools().map((tool) => ({
       url: url(`/tools/${tool.slug}`),
       lastModified: tool.updatedOn,
       changeFrequency: 'monthly' as const,

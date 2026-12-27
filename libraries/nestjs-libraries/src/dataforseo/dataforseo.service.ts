@@ -13,12 +13,14 @@ import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topi
 
 // code is the HTTP status, DataForSEO's status code, or 0 when nothing came back.
 // cost is what the provider said it billed, a call that timed out may have been
-// billed without saying so
+// billed without saying so. free is true only when it answered that it billed
+// nothing
 export class DataforseoError extends Error {
   constructor(
     message: string,
     readonly code: number,
-    readonly cost = 0
+    readonly cost = 0,
+    readonly free = false
   ) {
     super(message);
     this.name = 'DataforseoError';
@@ -133,6 +135,9 @@ const TASK_IN_PROGRESS = [TASK_CREATED, 40601, 40602];
 const SUBMIT_TIMEOUT = 20 * 1000;
 const READ_TIMEOUT = 8 * 1000;
 const LABS_TIMEOUT = 20 * 1000;
+// DataForSEO says a live answer can take 120 seconds. Nobody may wait for it
+// inside a request
+const LIVE_ANSWER_TIMEOUT = 130 * 1000;
 // A rank check can first spend READ_TIMEOUT on an old AI check, and nginx gives
 // a request 60 seconds
 const SERP_TIMEOUT = 50 * 1000;
@@ -284,6 +289,21 @@ const organicResults = (items: any[]): SerpResult[] =>
       };
     });
 
+const answerFrom = (
+  reading: Reading,
+  cost: number
+): Exclude<AiAnswer, { state: 'pending' }> => {
+  const charged = cost > 0 ? { cost } : {};
+  return reading.state === 'answered'
+    ? {
+        state: reading.state,
+        answer: capped(withoutNul(reading.answer)),
+        citations: citationsFrom(reading.sources),
+        ...charged,
+      }
+    : { state: reading.state, answer: null, citations: [], ...charged };
+};
+
 @Injectable()
 export class DataforseoService {
   enabled() {
@@ -337,14 +357,16 @@ export class DataforseoService {
     }
 
     const task = data?.tasks?.[0];
-    const cost: number = task?.cost ?? data?.cost ?? 0;
+    const reported = task?.cost ?? data?.cost;
+    const cost: number = reported ?? 0;
     if (!response.ok || data?.status_code !== OK || !task) {
       throw new DataforseoError(
         `DataForSEO ${path}: ${response.status} ${data?.status_code || ''} ${
           data?.status_message || ''
         }`,
         (response.ok && data?.status_code) || response.status,
-        cost
+        cost,
+        reported === 0
       );
     }
 
@@ -400,15 +422,24 @@ export class DataforseoService {
       ? read(task.result?.[0])
       : { state: 'failed' };
 
-    const charged = task.cost > 0 ? { cost: task.cost } : {};
-    return reading.state === 'answered'
-      ? {
-          state: reading.state,
-          answer: capped(withoutNul(reading.answer)),
-          citations: citationsFrom(reading.sources),
-          ...charged,
-        }
-      : { state: reading.state, answer: null, citations: [], ...charged };
+    return answerFrom(reading, task.cost);
+  }
+
+  // Asked and answered in one call, at about three times the price of a queued
+  // question
+  async liveAiAnswer(engine: SeoEngine, question: string) {
+    const { path, task, read } = AI_ENDPOINTS[engine];
+    const { result, cost } = await this.live(
+      `${path}/live/advanced`,
+      {
+        keyword: literal(question),
+        location_code: UNITED_STATES,
+        language_code: 'en',
+        ...task,
+      },
+      LIVE_ANSWER_TIMEOUT
+    );
+    return answerFrom(read(result), cost);
   }
 
   // A live task answers in the same call
@@ -422,7 +453,8 @@ export class DataforseoService {
       throw new DataforseoError(
         `DataForSEO ${path}: ${done.statusCode} ${done.statusMessage}`,
         done.statusCode,
-        done.cost
+        done.cost,
+        done.cost === 0
       );
     }
     return { result: done.result?.[0], cost: done.cost };

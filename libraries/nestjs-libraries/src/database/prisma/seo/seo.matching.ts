@@ -30,7 +30,7 @@ const isSourceMarker = (label: string, url: string) => {
 
 // The provider's text is not ours to trust: the bounded repeats in this file, and
 // [ \t] where \s would run over blank lines, keep it from holding up the server
-const markdownToText = (markdown: string) =>
+export const markdownToText = (markdown: string) =>
   markdown
     .replace(/!\[[^\]]{0,500}\]\([^)\s]{0,2000}\)/g, '')
     .replace(
@@ -81,18 +81,22 @@ const nameParts = (brand: Brand) =>
 export const onSite = (host: string, domain: string) =>
   host === domain || host.endsWith(`.${domain}`);
 
-export const matchBrands = (
-  answer: string,
-  citations: { domain: string }[],
-  brands: Brand[]
-): BrandMatch[] => {
+// what the answer says, where names are looked for
+export const answerProse = (answer: string) =>
   // a name inside an address is not a mention
-  const prose = plain(
+  plain(
     markdownToText(answer).replace(
       /(?:https?:\/\/|www\.)[^\s<>]+|[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}.-]{1,253}\.\p{L}{2,}/giu,
       (address) => ' '.repeat(address.length)
     )
   );
+
+export const matchBrands = (
+  answer: string,
+  citations: { domain: string }[],
+  brands: Brand[]
+): BrandMatch[] => {
+  const prose = answerProse(answer);
 
   return brands.map((brand) => {
     const names = nameParts(brand);

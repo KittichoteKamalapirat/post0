@@ -13,7 +13,7 @@ import {
 } from '@post0/frontend/components/post0-site/blog/post0-blog';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
-import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { post0LiveTools } from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const dynamic = 'force-dynamic';
@@ -26,13 +26,13 @@ export const metadata: Metadata = post0PageMetadata({
 });
 
 // Evergreen pages shown under the posts, so the blog never looks empty.
-const startHere = [
+const startHere = () => [
   ...POST0_GUIDES.map((guide) => ({
     href: `/guides/${guide.slug}`,
     label: 'Guide',
     title: guide.title,
   })),
-  ...POST0_TOOLS.map((tool) => ({
+  ...post0LiveTools().map((tool) => ({
     href: `/tools/${tool.slug}`,
     label: 'Free tool',
     title: tool.title,
@@ -95,7 +95,7 @@ export default function Post0BlogIndex() {
 
           <h2 className="mt-14 text-2xl font-bold">Start here</h2>
           <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {startHere.map((item) => (
+            {startHere().map((item) => (
               <Post0LinkCard key={item.href} {...item} />
             ))}
           </div>

@@ -13,7 +13,7 @@ import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-c
 import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
 import {
   POST0_BEST_TIME_PLATFORMS,
-  POST0_TOOLS,
+  post0LiveTools,
 } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
@@ -184,7 +184,7 @@ export const post0SearchIndex = (): Post0SearchEntry[] => {
       url: url(`/guides/${item.slug}`),
       summary: item.summary,
     })),
-    ...POST0_TOOLS.map((item) => ({
+    ...post0LiveTools().map((item) => ({
       title: item.title,
       url: url(`/tools/${item.slug}`),
       summary: item.summary,
