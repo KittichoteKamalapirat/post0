@@ -26,7 +26,7 @@ const LegalEmail = () => (
 );
 
 export default function PrivacyPage() {
-  const lastUpdated = 'December 25, 2026';
+  const lastUpdated = 'December 27, 2026';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />
@@ -114,6 +114,20 @@ export default function PrivacyPage() {
           platform name and number of channels). It does not receive your
           content, your media or your connected accounts&apos; credentials.
           Every such email has an unsubscribe link.
+        </p>
+        <p className="mb-6">
+          <strong>AI features.</strong> Most AI features in Post0 use
+          models from OpenAI. When you use one, or turn on one that runs on
+          a schedule, we send OpenAI what that feature needs to work: the text,
+          ideas and pictures you give it, the transcript of a video you ask us
+          to clip, or the web pages, public posts and search answers we read
+          for you. If you use the AI assistant, OpenAI also receives your
+          conversation and what the assistant looks up to answer you, such as
+          the names, platforms and profile picture links of your channels,
+          your posts and their settings, lists from a connected platform (for
+          example your Pinterest boards), and the names and links of your
+          media files. We do not send OpenAI your Post0 password or your
+          connected accounts&apos; credentials.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
@@ -419,6 +433,10 @@ export default function PrivacyPage() {
             to operate the Service.
             These providers are contractually bound to use the data only on our
             behalf.
+          </li>
+          <li>
+            <strong>With OpenAI</strong>, when you use an AI feature, to
+            produce the result you asked for, as described in Section 1.
           </li>
           <li>
             <strong>When required by law</strong>, such as in response to a
