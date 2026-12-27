@@ -1556,6 +1556,19 @@ it("offers the site check as a fourth tab, with the last check's website", async
   expect(value('Website')).toBe('');
 });
 
+it('brings the open tab into view where the tabs scroll sideways', async () => {
+  const shown: (string | null)[] = [];
+  // jsdom has no layout, so it has no scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    shown.push(this.textContent);
+  };
+  show();
+  await siteTab();
+
+  expect(shown.at(-1)).toBe('Site check');
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+});
+
 it("shows the shared checker's result, with a stranger's words as text", async () => {
   const { container } = show();
   await checkSite('tomandjerry.com');
