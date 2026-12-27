@@ -621,10 +621,47 @@ describe('SeoAuditCrawler', () => {
       '/cal?m=4': html('4'),
     });
 
-    const { rows, linksDone } = await read();
+    const { rows, linksDone, limit } = await read();
 
     expect(paths(rows)).toEqual(['/', '/cal?m=1', '/cal?m=2', '/cal?m=3']);
     expect(linksDone).toBe(false);
+    // said, not left to look like the whole website
+    expect(limit).toBe('variants');
+  });
+
+  const product = (id: number) => `/product.php?id=${id}`;
+  const shop = (count: number) => {
+    const ids = Array.from({ length: count }, (_, i) => i + 1);
+    return {
+      '/': html(links(...ids.map(product))),
+      ...Object.fromEntries(ids.map((id) => [product(id), html(`${id}`)])),
+    };
+  };
+  const listing = (...ids: number[]) => ({
+    type: 'application/xml',
+    body: `<urlset>${ids
+      .map((id) => `<url><loc>${at(product(id))}</loc></url>`)
+      .join('')}</urlset>`,
+  });
+
+  it('reads every such address the sitemap lists, on top of 3 others', async () => {
+    serve({ ...shop(20), '/sitemap.xml': listing(5, 6, 7, 8, 9) });
+
+    const { rows, limit } = await read();
+
+    expect(paths(rows).sort()).toEqual(
+      ['/', ...[1, 2, 3, 5, 6, 7, 8, 9].map(product)].sort()
+    );
+    expect(limit).toBe('variants');
+  });
+
+  it('says nothing was skipped when the sitemap lists all of them', async () => {
+    serve({ ...shop(5), '/sitemap.xml': listing(1, 2, 3, 4, 5) });
+
+    const { rows, limit } = await read();
+
+    expect(rows).toHaveLength(6);
+    expect(limit).toBeNull();
   });
 
   it('gives up on a path that keeps getting longer', async () => {

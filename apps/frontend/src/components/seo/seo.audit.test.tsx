@@ -270,6 +270,20 @@ it('says when it stopped before the end', async () => {
   ).toBeTruthy();
 });
 
+it('says when it skipped addresses that differ after a question mark', async () => {
+  audits = [audit()];
+  details.a1 = detail({ report: { ...detail().report!, limit: 'variants' } });
+
+  show();
+
+  expect(
+    await screen.findByText(
+      'We skipped some addresses that differ only after a question mark. We read 3 of each, plus those in your sitemap.'
+    )
+  ).toBeTruthy();
+  expect(screen.queryByText(/ran out of time/)).toBeNull();
+});
+
 it('stops a running check', async () => {
   running();
   show();

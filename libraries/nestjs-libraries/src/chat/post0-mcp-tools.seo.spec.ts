@@ -1695,6 +1695,21 @@ describe('SEO MCP tools', () => {
       ]);
     });
 
+    it.each(['pages', 'time', 'variants'])(
+      'passes on that a check stopped early: %s',
+      async (limit) => {
+        const audits = double();
+        audits.get.mockResolvedValue({
+          ...detail,
+          report: { ...detail.report, limit },
+        });
+
+        const result = await call(tools(audits).getPost0SiteAudit, {});
+
+        expect(result.summary.stoppedEarly).toBe(limit);
+      }
+    );
+
     it('says why one could not start', async () => {
       const audits = double();
       audits.start.mockRejectedValue(
