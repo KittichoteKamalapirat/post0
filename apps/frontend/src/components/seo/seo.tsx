@@ -57,6 +57,10 @@ const address = (tab: Tab, opened?: { result?: string; lookup?: string }) => {
   return query ? `/seo?${query}` : '/seo';
 };
 
+// on a phone the tabs scroll sideways, and the open one must not be out of sight
+const showTab = (pill: HTMLButtonElement | null) =>
+  pill?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+
 const AiSearch: FC<{
   opened: string | null;
   draft: SeoDraft;
@@ -187,17 +191,18 @@ export const Seo: FC = () => {
         <div
           role="group"
           aria-label={t('seo_tabs', 'SEO tools')}
-          className="flex flex-wrap gap-[8px]"
+          className="flex flex-wrap gap-[8px] mobile:flex-nowrap mobile:overflow-x-auto mobile:-mx-[12px] mobile:px-[12px] mobile:scroll-px-[12px] mobile:-my-[4px] mobile:py-[4px] mobile:[scrollbar-width:none] mobile:[&::-webkit-scrollbar]:hidden"
         >
           {TABS.map((name) => (
             <button
               key={name}
+              ref={tab === name ? showTab : undefined}
               type="button"
               aria-pressed={tab === name}
               onClick={() => router.push(address(name))}
               className={clsx(
                 tab === name ? pillPrimaryClassName : pillOutlineClassName,
-                'inline-flex h-[40px] px-[16px] text-[14px] mobile:h-[44px]'
+                'inline-flex shrink-0 whitespace-nowrap h-[40px] px-[16px] text-[14px] mobile:h-[44px] mobile:px-[12px]'
               )}
             >
               {names[name]}
