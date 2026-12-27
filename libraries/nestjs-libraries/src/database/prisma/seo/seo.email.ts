@@ -190,7 +190,7 @@ const movedLine = (
 const recent = (row: SeoTrackedKeyword): SeoTrackedKeyword =>
   row.previous &&
   dayjs(row.current?.date).diff(row.previous.date, 'day') > COMPARED_DAYS
-    ? { ...row, change: row.change && 'unknown' }
+    ? { ...row, change: row.change ? 'unknown' : null }
     : row;
 
 // The Google rank part of an email, or all of it. Its summary is safe for a
