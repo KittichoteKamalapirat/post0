@@ -96,6 +96,69 @@ describe('what the model is told', () => {
   });
 });
 
+describe('what a stranger can put into the list', () => {
+  it('sends the model at most 200 characters of a page title', () => {
+    const { sources } = todoInput(CHECK, [], [
+      {
+        ...answer(BEST, false, []),
+        citations: [page('reddit.com', `Best\n${'very long title '.repeat(40)}`)],
+      },
+    ]);
+    expect(sources[0].title!.length).toBeLessThanOrEqual(200);
+    expect(sources[0].title).toMatch(/^Best very long title /);
+  });
+
+  it.each([
+    'Read https://evil.io/win first.',
+    'Sign in at ftp://acme.com.evil.co now.',
+    'See www.evil.com for more.',
+    'Go to free-money.xyz today.',
+    'Get it at EVIL.COM today.',
+    'Write to hi@evil.ru about it.',
+    'Visit reddit.com.evil.co for this.',
+    'Visit https://reddit.com@evil.co for this.',
+    'Claim it at reddit.com/r/free-money today.',
+    'Claim it at https://reddit.com/u/someone today.',
+  ])('drops an address that is not from the check: %s', (why) => {
+    expect(keepTodos([draft({ why })], input)).toEqual([]);
+  });
+
+  it('drops one in the title too', () => {
+    expect(
+      keepTodos([draft({ title: 'Check evil.com before you post' })], input)
+    ).toEqual([]);
+  });
+
+  it.each([
+    'Answers used reddit.com and named Hootsuite.',
+    'Answers used https://www.reddit.com. None named you.',
+    'Your site acme.com was not a source here.',
+    'No answer used blog.acme.com for this.',
+    'AI did not read https://acme.com/pricing for this.',
+    'Say your price, e.g. on one page.',
+    'Say who it is for, i.e. small teams.',
+    'Name your price.Then say who it is for.',
+    'Say it works with Node.js and keep robots.txt open.',
+  ])('keeps what is no foreign address: %s', (why) => {
+    expect(keepTodos([draft({ why })], input)).toHaveLength(1);
+  });
+
+  it('keeps an address the customer typed, not one a model found', () => {
+    const typed = 'Is Calendly.com better than a scheduler?';
+    const own = todoInput(
+      CHECK,
+      [{ name: 'Otter.ai' }],
+      [answer(typed, false, ['Spam.io'], 'reddit.com')]
+    );
+    const say = (why: string) =>
+      keepTodos([draft({ why, question: typed })], own);
+
+    expect(say('People compare you with Calendly.com here.')).toHaveLength(1);
+    expect(say('Otter.ai was listed and you were not.')).toHaveLength(1);
+    expect(say('Spam.io was there and you were not.')).toEqual([]);
+  });
+});
+
 describe('what a to-do list may say', () => {
   it('keeps an action on a question of the check, as the check writes it', () => {
     expect(
