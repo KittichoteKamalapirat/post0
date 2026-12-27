@@ -25,12 +25,17 @@ const api = vi.hoisted(() => ({
   compose: vi.fn(),
   toast: vi.fn(),
   confirm: vi.fn(),
+  decide: vi.fn(),
+  // undefined where there is no paywall, as on an install without one
+  paywall: undefined as ReturnType<typeof vi.fn> | undefined,
   createEnabled: true,
 }));
 const nav = vi.hoisted(() => {
   let search = '';
   const listeners = new Set<() => void>();
+  let last = '';
   return {
+    last: () => last,
     get: () => search,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -39,6 +44,7 @@ const nav = vi.hoisted(() => {
       };
     },
     push: (url: string) => {
+      last = url;
       search = url.split('?')[1] ?? '';
       listeners.forEach((listener) => listener());
     },
@@ -58,6 +64,12 @@ vi.mock('@post0/react/helpers/variable.context', () => ({
 }));
 vi.mock('@post0/react/helpers/delete.dialog', () => ({
   deleteDialog: api.confirm,
+}));
+vi.mock('@post0/frontend/components/layout/new-modal', () => ({
+  useDecisionModal: () => ({ open: api.decide }),
+}));
+vi.mock('@post0/frontend/components/billing/post0.paywall', () => ({
+  usePost0Paywall: () => api.paywall,
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: api.toast }),
@@ -240,6 +252,9 @@ beforeEach(() => {
   api.toast.mockReset();
   api.confirm.mockReset();
   api.confirm.mockResolvedValue(true);
+  api.decide.mockReset();
+  api.decide.mockResolvedValue(true);
+  api.paywall = undefined;
   api.createEnabled = true;
   api.request.mockImplementation((path: string, options: RequestInit = {}) => {
     if (path === '/seo/checks') {
@@ -1014,6 +1029,60 @@ it('says why a weekly check is paused, and what starts it again', async () => {
   expect(card.queryByText(/Next check/)).toBeNull();
 });
 
+const free = (left: number) => ({ left, limit: 30, monthly: false });
+
+it.each([
+  ['used up', 0, 'Paused: your free credits are used up.'],
+  ['short of a week', 3, 'Paused: your free credits do not cover a weekly check.'],
+])(
+  'promises a free workspace with its credits %s nothing, and offers a plan',
+  async (_, left, words) => {
+    state.overview = overview({
+      credits: free(left),
+      tracker: tracker([point('c1', 0, 50)], { pausedReason: 'credits' }),
+    });
+    show();
+    const card = within(await weekly());
+
+    expect(card.getByText(words)).toBeTruthy();
+    expect(card.queryByText(/starts again|Next check/)).toBeNull();
+    await act(async () => press('Upgrade to Post0 Pro'));
+
+    expect(api.decide).toHaveBeenCalledWith(
+      expect.objectContaining({ approveLabel: 'Move to billing' })
+    );
+    expect(nav.last()).toBe('/billing');
+  }
+);
+
+it('gives a free workspace no date for a check its credits cannot pay', async () => {
+  // not paused yet: the last run has just taken what was left
+  state.overview = overview({
+    credits: free(0),
+    tracker: tracker([point('c1', 0, 50)]),
+  });
+  show();
+  const card = within(await weekly());
+
+  expect(card.getByText('Paused: your free credits are used up.')).toBeTruthy();
+  expect(card.queryByText(/Next check/)).toBeNull();
+});
+
+it('opens the paywall where there is one', async () => {
+  api.paywall = vi.fn();
+  state.overview = overview({
+    credits: free(0),
+    tracker: tracker([point('c1', 0, 50)], { pausedReason: 'credits' }),
+  });
+  show();
+  await weekly();
+
+  await act(async () => press('Upgrade to Post0 Pro'));
+
+  expect(api.paywall).toHaveBeenCalled();
+  expect(api.decide).not.toHaveBeenCalled();
+});
+
 it('stops the weekly check only after the customer says so', async () => {
   state.overview = overview({ tracker: tracker([point('c1', 0, 50)]) });
   api.confirm.mockResolvedValueOnce(false);
@@ -1054,6 +1123,7 @@ it('offers to repeat a finished check every week, and says what that costs', asy
     screen.getByText('2 questions x 3 assistants: up to 6 credits a week.')
   ).toBeTruthy();
   expect(screen.queryByText(/Only your first/)).toBeNull();
+  expect(screen.queryByText(/free credits|waits until/)).toBeNull();
   await act(async () => press('Check this every week'));
 
   expect(posted('/seo/trackers')).toEqual([{ checkId: 'c1' }]);
@@ -1061,6 +1131,55 @@ it('offers to repeat a finished check every week, and says what that costs', asy
   expect(
     screen.queryByRole('button', { name: 'Check this every week' })
   ).toBeNull();
+});
+
+const weeklyButton = () =>
+  screen.getByRole('button', {
+    name: 'Check this every week',
+  }) as HTMLButtonElement;
+
+it('warns a free workspace that the weekly check will run out', async () => {
+  state.overview = overview({ credits: free(24) });
+  await openDone();
+
+  expect(
+    screen.getByText(
+      'Your free credits do not renew. The weekly check pauses when they run out.'
+    )
+  ).toBeTruthy();
+  expect(weeklyButton().disabled).toBe(false);
+});
+
+it('does not start a weekly check a free workspace cannot pay for once', async () => {
+  state.overview = overview({ credits: free(3) });
+  await openDone();
+
+  expect(
+    screen.getByText(
+      'A weekly check needs a plan with monthly credits. A week uses 6 credits and you have 3.'
+    )
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+  expect(weeklyButton().disabled).toBe(true);
+  await act(async () => press('Check this every week'));
+  expect(posted('/seo/trackers')).toEqual([]);
+});
+
+it('starts it for a paid workspace short of credits, and says it waits', async () => {
+  state.overview = overview({
+    credits: { left: 3, limit: 300, monthly: true },
+  });
+  await openDone();
+
+  expect(
+    screen.getByText(
+      'You have 3 credits left. A weekly check waits until you have 6.'
+    )
+  ).toBeTruthy();
+  await act(async () => press('Check this every week'));
+  expect(posted('/seo/trackers')).toEqual([{ checkId: 'c1' }]);
 });
 
 it('says only the first 5 questions are repeated', async () => {
