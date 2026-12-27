@@ -24,8 +24,6 @@ dayjs.extend(utc);
 
 // Free for the customer, but each one reads many pages of a website
 const AUDITS_PER_DAY = 3;
-// each website, whoever asks
-const SITE_AUDITS_PER_DAY = 10;
 const KEPT_AUDITS = 10;
 const DEFAULT_PAGES = 50;
 const MOST_PAGES = 200;
@@ -105,16 +103,6 @@ export class SeoAuditService {
             429
           );
         }
-        const visits = await this._seoService.countToday(
-          'seoAuditSite',
-          site.hostname.replace(/^www\./, '')
-        );
-        if (visits > SITE_AUDITS_PER_DAY) {
-          throw new HttpException(
-            'This website was checked too many times today. Try again tomorrow.',
-            429
-          );
-        }
         const created = await this._repository.createAudit(
           org,
           site.hostname,
@@ -136,7 +124,8 @@ export class SeoAuditService {
       });
     } catch (err) {
       console.error(`Could not start site audit ${audit.id}:`, err);
-      await this.fail(org, audit.id);
+      // nothing ran, so there is nothing to show or to count
+      await this._repository.deleteAudit(org, audit.id);
       throw new HttpException(CANNOT_START, 503);
     }
     return { id: audit.id };
@@ -243,6 +232,7 @@ export class SeoAuditService {
     await this._repository.endAudit(org, id, {
       status: 'failed',
       error: CUT_OFF,
+      cutOff: true,
     });
   }
 

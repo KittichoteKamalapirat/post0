@@ -9,6 +9,7 @@ CREATE TABLE "SeoSiteAudit" (
     "score" INTEGER,
     "report" JSONB,
     "error" TEXT,
+    "cutOff" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "finishedAt" TIMESTAMP(3),

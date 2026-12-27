@@ -54,9 +54,10 @@ export class SeoAuditRepository {
     });
   }
 
+  // the ones that count against the day
   countAuditsSince(org: string, since: Date) {
     return this._audit.model.seoSiteAudit.count({
-      where: { organizationId: org, createdAt: { gte: since } },
+      where: { organizationId: org, createdAt: { gte: since }, cutOff: false },
     });
   }
 
@@ -64,6 +65,12 @@ export class SeoAuditRepository {
     return this._audit.model.seoSiteAudit.create({
       data: { organizationId: org, domain, maxPages },
       select: AUDIT_FIELDS,
+    });
+  }
+
+  deleteAudit(org: string, id: string) {
+    return this._audit.model.seoSiteAudit.deleteMany({
+      where: { id, organizationId: org },
     });
   }
 
@@ -84,7 +91,7 @@ export class SeoAuditRepository {
   endAudit(
     org: string,
     id: string,
-    data: { status: SeoAuditStatus; error?: string }
+    data: { status: SeoAuditStatus; error?: string; cutOff?: boolean }
   ) {
     return this._audit.model.seoSiteAudit.updateMany({
       where: { id, organizationId: org, status: 'running' },

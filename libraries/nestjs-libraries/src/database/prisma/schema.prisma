@@ -1213,6 +1213,8 @@ model SeoSiteAudit {
   report         Json?
   // Written for the customer to read
   error          String?
+  // closed by us before it finished: not counted against the day
+  cutOff         Boolean            @default(false)
   createdAt      DateTime           @default(now())
   // also moved by every page read: a running audit that stops moving is dead
   updatedAt      DateTime           @updatedAt

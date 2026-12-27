@@ -128,6 +128,7 @@ const memory = () => {
     score: null,
     report: null,
     error: null,
+    cutOff: false,
     createdAt: new Date(Date.now() + made),
     updatedAt: new Date(),
   }));
