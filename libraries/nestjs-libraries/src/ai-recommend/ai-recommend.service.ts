@@ -1,6 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { sortBy, uniq } from 'lodash';
+import { sortBy, uniq, upperFirst } from 'lodash';
 import { parse } from 'tldts';
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import {
@@ -69,10 +69,9 @@ const brandFrom = (domain: string, title: string) => {
     .map((part) => part.trim())
     .find(
       (part) =>
-        part.length <= AI_RECOMMEND_BRAND_MAX &&
-        wanted.includes(brandKey(part))
+        part.length <= AI_RECOMMEND_BRAND_MAX && wanted.includes(brandKey(part))
     );
-  return said || domainStem(domain) || domain;
+  return said || upperFirst(domainStem(domain) || '') || domain;
 };
 
 // the answer is not ours to give away whole
