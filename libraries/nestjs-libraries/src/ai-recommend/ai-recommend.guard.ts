@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { isIPv6 } from 'net';
 import { ThrottlerRealIpGuard } from '@post0/nestjs-libraries/throttler/throttler.provider';
+import { AiRecommendService } from '@post0/nestjs-libraries/ai-recommend/ai-recommend.service';
 
 // An IPv6 visitor has a whole /64 of addresses, so that network is the visitor.
 // An IPv4 address written as IPv6 stays itself
@@ -35,6 +36,16 @@ const visitorOf = (address: string) => {
 
 @Injectable()
 export class AiRecommendThrottlerGuard extends ThrottlerRealIpGuard {
+  @Inject(AiRecommendService)
+  private _aiRecommendService: AiRecommendService;
+
+  // reading a result that is already kept is not one of the day's checks
+  protected override shouldSkip(context: ExecutionContext) {
+    return this._aiRecommendService.keeps(
+      context.switchToHttp().getRequest().body
+    );
+  }
+
   protected override async getTracker(req: Record<string, any>) {
     return visitorOf(await super.getTracker(req));
   }

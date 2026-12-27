@@ -347,9 +347,8 @@ export class AiRecommendService {
     }
   }
 
-  // Answers at once. The page asks again until the check is over
-  async start({ site, question, brand }: AiRecommendDto) {
-    this.assertEnabled();
+  // what is asked, in its one spelling, and where its result is kept
+  private parse({ site, question, brand }: AiRecommendDto) {
     const domain = aiRecommendHost(
       this._siteCheckService.address(site).hostname
     );
@@ -373,6 +372,25 @@ export class AiRecommendService {
       )
       .digest('hex')
       .slice(0, 32);
+    return { domain, shared, called, asked, id };
+  }
+
+  // Whether asking this costs nothing, so the limit on asking passes it by.
+  // The body has not been validated yet
+  async keeps(body: AiRecommendDto) {
+    try {
+      this.assertEnabled();
+      return (await this.read(this.parse(body).id))?.status === 'done';
+    } catch {
+      return false;
+    }
+  }
+
+  // Answers at once. The page asks again until the check is over
+  async start(request: AiRecommendDto) {
+    this.assertEnabled();
+    const { domain, shared, called, asked, id } = this.parse(request);
+    const { brand } = request;
 
     const known = await this.read(id);
     if (known?.status === 'done') {

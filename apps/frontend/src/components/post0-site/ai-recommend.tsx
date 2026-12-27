@@ -55,13 +55,6 @@ const Divider = () => (
   <div className="mx-[14px] border-t border-post0-hair" aria-hidden="true" />
 );
 
-const domainOf = (address: string) =>
-  address
-    .replace(/^https?:\/\//i, '')
-    .replace(/^www\./i, '')
-    .replace(/\/$/, '')
-    .toLowerCase();
-
 // the host of what is typed, as the server reads it, or nothing
 const hostOf = (address: string) => {
   try {
@@ -269,7 +262,7 @@ export const AiRecommend: FC<{
       done &&
       typed.brand !== name &&
       typed.question === done.question &&
-      domainOf(typed.site) === done.site
+      hostOf(typed.site) === done.site
     ) {
       setRefused('');
       setName(typed.brand);
