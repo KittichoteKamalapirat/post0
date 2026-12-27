@@ -24,6 +24,7 @@ import {
   RankWeek,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.email';
 import {
+  isPrintable,
   SEO_MARKETS,
   SEO_RANK_DEPTH,
   SeoMarket,
@@ -140,6 +141,13 @@ export class SeoRankTrackerService {
       }
 
       const { domain, keywords, market } = JSON.parse(lookup.input);
+      // a check stored before its keywords were held to this
+      if (!keywords.every(isPrintable)) {
+        throw new HttpException(
+          'Take the hidden characters out of the keywords and check them again',
+          400
+        );
+      }
       const tracker = await this._seoRepository.getRankTracker(org);
       // an older check tracked instead must not bring the next paid run forward
       const last = max([lookup.createdAt, tracker?.lookups[0]?.createdAt]);

@@ -13,6 +13,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateBy,
   ValidateNested,
 } from 'class-validator';
 
@@ -195,6 +196,11 @@ export const SEO_MAX_RANK_KEYWORDS = 10;
 const NO_SEARCH_OPERATOR =
   /^(?![\s\S]*(?<![a-z])(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):)/i;
 
+// no control characters, the keywords column cannot keep a NUL, and no half of
+// an emoji
+export const isPrintable = (value: unknown) =>
+  typeof value === 'string' && !/[\p{Cc}\p{Cs}]/u.test(value);
+
 const trim = (value: unknown) =>
   typeof value === 'string' ? value.trim() : value;
 
@@ -320,6 +326,16 @@ export class SeoRankKeywordsDto {
   @MinLength(2, { each: true })
   @MaxLength(80, { each: true })
   @Matches(NO_SEARCH_OPERATOR, { each: true })
+  @ValidateBy(
+    {
+      name: 'printable',
+      validator: {
+        validate: isPrintable,
+        defaultMessage: () => 'keywords cannot hold hidden characters',
+      },
+    },
+    { each: true }
+  )
   keywords: string[];
 }
 

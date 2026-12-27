@@ -261,6 +261,11 @@ export const KeywordFields: FC<{
                 'seo_rank_operator',
                 'Leave out search operators such as site: or intitle:.'
               )
+            : wrong.constraints?.printable
+            ? t(
+                'seo_rank_hidden',
+                'Leave out tabs and other hidden characters.'
+              )
             : t(
                 'seo_rank_problem',
                 'Each keyword needs 2 to 80 characters, and no two can be the same.'

@@ -1250,6 +1250,7 @@
   "seo_add_keyword": "Add a keyword",
   "seo_rank_empty": "Write at least one keyword.",
   "seo_rank_operator": "Leave out search operators such as site: or intitle:.",
+  "seo_rank_hidden": "Leave out tabs and other hidden characters.",
   "seo_rank_problem": "Each keyword needs 2 to 80 characters, and no two can be the same.",
   "seo_rank_cost_none": "Add a keyword to see the cost.",
   "seo_checking": "Checking Google. This can take up to a minute.",
