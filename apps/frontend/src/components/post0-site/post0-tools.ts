@@ -17,6 +17,8 @@ export type Post0Tool = {
   updatedOn: string;
   // The variable that has to be 'true' before the page is served or listed
   switch?: string;
+  // Said wherever the tools are called in-browser, about one that is not
+  sends?: string;
 };
 
 // Update when the scheduler quiz in post0-comparisons.ts changes.
@@ -230,6 +232,7 @@ export const POST0_TOOLS: Post0Tool[] = [
       'Enter your website and one question a buyer would ask, and see if ChatGPT names you, who it names instead and which sites it read.',
     updatedOn: AI_RECOMMEND_CHECKED_ON,
     switch: 'POST0_AI_RECOMMEND_ENABLED',
+    sends: 'your question to outside services',
   },
   {
     slug: 'social-media-scheduler-quiz',
@@ -246,6 +249,14 @@ export const post0LiveTools = () =>
   POST0_TOOLS.filter(
     (tool) => !tool.switch || process.env[tool.switch] === 'true'
   );
+
+// Which of them send what is typed somewhere else, one sentence each
+export const post0ToolsThatSend = () =>
+  post0LiveTools()
+    .flatMap((tool) =>
+      tool.sends ? [` ${tool.title} sends ${tool.sends}.`] : []
+    )
+    .join('');
 
 // Starting posting windows for the best time to post tool, in the audience's
 // local time. TikTok, Instagram and YouTube do not publish best times, so

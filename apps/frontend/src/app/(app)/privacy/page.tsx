@@ -129,6 +129,14 @@ export default function PrivacyPage() {
           media files. We do not send OpenAI your Post0 password or your
           connected accounts&apos; credentials.
         </p>
+        <p className="mb-6">
+          <strong>Free ChatGPT check.</strong> Our free tool that shows whether
+          ChatGPT recommends a website needs no account. We send the question
+          you type to DataForSEO, which asks ChatGPT for us, and we send
+          ChatGPT&apos;s answer to OpenAI to list the brands in it. We keep the
+          website, the question and the answer for one day to show the result.
+          What you type can also appear in our error logs.
+        </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
           2. How We Use Your Information
@@ -444,6 +452,10 @@ export default function PrivacyPage() {
           <li>
             <strong>With OpenAI</strong>, when you use an AI feature, to
             produce the result you asked for, as described in Section 1.
+          </li>
+          <li>
+            <strong>With DataForSEO</strong>, when you use the free ChatGPT
+            check, to ask ChatGPT your question, as described in Section 1.
           </li>
           <li>
             <strong>When required by law</strong>, such as in response to a

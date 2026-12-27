@@ -4,7 +4,10 @@ import {
   Post0SiteFooter,
   Post0SiteHeader,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
-import { post0LiveTools } from '@post0/frontend/components/post0-site/post0-tools';
+import {
+  post0LiveTools,
+  post0ToolsThatSend,
+} from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
@@ -26,6 +29,7 @@ export default function Post0ToolsIndex() {
           <p className="mt-6 text-lg leading-8 text-[#625f58]">
             Small tools for getting posts ready for TikTok, Instagram, YouTube
             and LinkedIn. No signup, and your files never leave your browser.
+            {post0ToolsThatSend()}
           </p>
           <div className="mt-10 grid gap-4">
             {post0LiveTools().map((tool) => (

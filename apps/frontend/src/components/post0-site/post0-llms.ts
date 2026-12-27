@@ -15,6 +15,7 @@ import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-as
 import {
   POST0_BEST_TIME_PLATFORMS,
   post0LiveTools,
+  post0ToolsThatSend,
 } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
@@ -75,7 +76,7 @@ ${POST0_GUIDES.map(
 
 ## Free tools
 
-No signup; everything runs in the browser.
+No signup. Most run in the browser.${post0ToolsThatSend()}
 
 ${post0LiveTools().map(
   (tool) => `- [${tool.title}](${POST0_SITE.url}/tools/${tool.slug}): ${tool.summary}`

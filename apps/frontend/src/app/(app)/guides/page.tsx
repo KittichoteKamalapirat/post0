@@ -6,7 +6,10 @@ import {
   Post0SiteHeader,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
-import { post0LiveTools } from '@post0/frontend/components/post0-site/post0-tools';
+import {
+  post0LiveTools,
+  post0ToolsThatSend,
+} from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
 
@@ -48,7 +51,7 @@ export default function Post0GuidesIndex() {
 
           <h2 className="mt-14 text-2xl font-semibold">Free tools</h2>
           <p className="mt-3 leading-7 text-[#625f58]">
-            Free, no signup, and they run in your browser.
+            Free, no signup. Most run in your browser.{post0ToolsThatSend()}
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             {post0LiveTools().map((tool) => (

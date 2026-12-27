@@ -76,7 +76,7 @@ const faq = [
   {
     question: 'What do you keep?',
     answer:
-      'Your website, your question and the answer, for one day, so the link keeps working. The question goes to the service that asks ChatGPT for us, and the answer goes to OpenAI to list the brands in it. Do not put anything private in your question.',
+      'We keep your website, your question and the answer for one day to show you the result. We send the question to DataForSEO, which asks ChatGPT for us, and the answer to OpenAI, which lists the brands in it. What you type can also appear in our error logs. Do not put anything private in your question.',
   },
 ];
 
