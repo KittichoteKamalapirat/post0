@@ -200,6 +200,25 @@ describe('SeoAuditCrawler', () => {
     expect(rows[0].facts.content!.words).toBeGreaterThan(100);
   });
 
+  it('reads links of a page that names its encoding only in the page', async () => {
+    serve({
+      '/': {
+        type: 'text/html',
+        body: Buffer.from(
+          '<meta charset="iso-8859-1"><title>Caf\u00e9</title><a href="/caf\u00e9">more</a>',
+          'latin1'
+        ),
+      },
+      '/caf%C3%A9': html('coffee'),
+    });
+
+    const { rows } = await read();
+
+    expect(rows[0].facts.content!.title).toBe('Caf\u00e9');
+    expect(rows[0].facts.content!.links).toEqual([at('/caf%C3%A9')]);
+    expect(rows[1].facts).toMatchObject({ status: 200 });
+  });
+
   it('sees noindex in the header as well as in the page', async () => {
     serve({
       '/': html(links('/a', '/b')),
