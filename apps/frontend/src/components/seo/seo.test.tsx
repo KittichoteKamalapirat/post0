@@ -16,7 +16,6 @@ import {
   insights,
   summarize,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
-import type { AiCitation } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { Seo } from './seo';
 import type { SeoAnswer, SeoCheck, SeoOverview } from './seo.types';
 
@@ -134,7 +133,7 @@ const checked = (stored: Stored[], competitors = RIVALS): SeoCheck => {
     ...competitors.map((p) => ({ ...p, own: false })),
   ];
   const read = stored.map(({ found, ...rest }) => {
-    const citations = rest.citations as AiCitation[];
+    const { citations } = rest;
     const answered = rest.status === 'answered';
     return {
       answer: {
@@ -156,7 +155,7 @@ const checked = (stored: Stored[], competitors = RIVALS): SeoCheck => {
     error: null,
     createdAt: '2026-12-26T06:00:00.000Z',
     answers,
-    summary: summarize(answers),
+    summary: summarize(answers) as SeoCheck['summary'],
     insights: insights(
       read.map((p) => ({ ...p.answer, others: p.others })),
       BRAND,

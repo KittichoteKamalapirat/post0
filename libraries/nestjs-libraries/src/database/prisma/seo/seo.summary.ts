@@ -1,6 +1,5 @@
 // What a check's page adds up from its answers, pure so it is tested on its own
 import { groupBy, orderBy, uniq, uniqBy } from 'lodash';
-import type { AiCitation } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import {
   brandKey,
   BrandMatch,
@@ -13,10 +12,13 @@ import type {
   SeoSiteKind,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
+// only what is read here: the frontend's tests type check this file, and should
+// not pull in the provider's client with it
+type Citation = { url: string; domain: string; title: string | null };
 type Answered = { status: string; brands: BrandMatch[] };
 type ReadAnswer = Answered & {
   question: string;
-  citations: AiCitation[];
+  citations: Citation[];
   // names, null when they could not be told
   others: string[] | null;
 };
