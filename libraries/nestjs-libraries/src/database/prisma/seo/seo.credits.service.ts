@@ -19,8 +19,8 @@ export class SeoCreditsService {
     private _paymentService: PaymentService
   ) {}
 
-  private assertEnabled() {
-    if (!SeoService.packsEnabled()) {
+  private assertEnabled(on = SeoService.packsEnabled()) {
+    if (!on) {
       throw new HttpException('Not found', 404);
     }
   }
@@ -73,7 +73,8 @@ export class SeoCreditsService {
   }
 
   async confirm(org: string, session: string) {
-    this.assertEnabled();
+    // a checkout opened while packs were sold can be paid after they stop
+    this.assertEnabled(SeoService.enabled());
     return this.provider().confirmCredits(org, session);
   }
 }

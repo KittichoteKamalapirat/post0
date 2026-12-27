@@ -1,4 +1,6 @@
 import Stripe from 'stripe';
+import * as Sentry from '@sentry/nestjs';
+import { timer } from '@post0/helpers/utils/timer';
 import { BadRequestException, HttpException } from '@nestjs/common';
 import { Organization, User } from '@prisma/client';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
@@ -56,6 +58,7 @@ const CREDIT_PACK_EVENTS = new Set([
 const idOf = (value: string | { id: string } | null) =>
   typeof value === 'string' ? value : value?.id || '';
 
+const CREDIT_PACK_TRIES = 3;
 // more than any pack holds
 const MAX_PACK_CREDITS = 1_000_000;
 
@@ -138,8 +141,12 @@ export class StripeService extends PaymentProviderAbstract {
     }
   }
 
-  // Nothing here may throw: an error is logged and the event answered
-  private async creditPackEvent(event: Stripe.Event) {
+  // Nothing here may throw. A failed write is tried again while Stripe waits,
+  // every write being safe to repeat, then reported, and the event answered
+  private async creditPackEvent(
+    event: Stripe.Event,
+    attempt = 1
+  ): Promise<{ ok: boolean }> {
     try {
       switch (event.type) {
         case 'charge.refunded': {
@@ -165,18 +172,36 @@ export class StripeService extends PaymentProviderAbstract {
         }
         default:
           await this.addCreditPack(
-            event.data.object as Stripe.Checkout.Session
+            event.data.object as Stripe.Checkout.Session,
+            event.type
           );
       }
     } catch (err) {
+      if (attempt < CREDIT_PACK_TRIES) {
+        await timer(250 * attempt);
+        return this.creditPackEvent(event, attempt + 1);
+      }
       console.error(
         'stripe_credit_pack_event_failed',
         { stripe_event_id: event.id, stripe_event_type: event.type },
         err
       );
+      this.reportCreditPack(err, event.data?.object, event.type);
     }
 
     return { ok: true };
+  }
+
+  // ids only, never anything about the card or the buyer
+  private reportCreditPack(error: unknown, object: unknown, eventType: string) {
+    const { id, metadata } = (object || {}) as Partial<Stripe.Checkout.Session>;
+    Sentry.captureException(error, {
+      extra: {
+        stripeObjectId: id,
+        stripeEventType: eventType,
+        organizationId: metadata?.organizationId,
+      },
+    });
   }
 
   // One payment on the workspace's Stripe customer. The metadata is the record
@@ -245,13 +270,16 @@ export class StripeService extends PaymentProviderAbstract {
 
     return {
       paid: session.payment_status === 'paid',
-      added: await this.addCreditPack(session),
+      added: await this.addCreditPack(session, 'confirm'),
     };
   }
 
   // Records a paid pack, once however often and from wherever it is asked.
   // False when this is not a paid pack of ours at the price it was sold for
-  private async addCreditPack(session: Stripe.Checkout.Session) {
+  private async addCreditPack(
+    session: Stripe.Checkout.Session,
+    eventType: string
+  ) {
     const { service, kind, organizationId, creditType, packId } =
       session.metadata || {};
     if (
@@ -287,6 +315,11 @@ export class StripeService extends PaymentProviderAbstract {
         subtotal,
         total,
       });
+      this.reportCreditPack(
+        new Error('stripe_credit_pack_refused'),
+        session,
+        eventType
+      );
       return false;
     }
 
