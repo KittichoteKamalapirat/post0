@@ -418,6 +418,11 @@ export const SEO_AUDIT_KINDS = {
     title: 'Website told us to slow down',
     fix: 'We could not read this page. Run the check again later.',
   },
+  not_checked: {
+    severity: 'warning',
+    title: 'We could not check this page',
+    fix: 'The robots.txt for this address did not load, so we did not open it. It should answer, or say it is not there.',
+  },
   noindex: {
     severity: 'warning',
     title: 'Page is hidden from search engines',

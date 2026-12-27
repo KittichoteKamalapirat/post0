@@ -1952,6 +1952,8 @@
   "seo_audit_fix_closed": "It asked for a login or refused us. If people should see it, open it up.",
   "seo_audit_issue_busy": "Website told us to slow down",
   "seo_audit_fix_busy": "We could not read this page. Run the check again later.",
+  "seo_audit_issue_not_checked": "We could not check this page",
+  "seo_audit_fix_not_checked": "The robots.txt for this address did not load, so we did not open it. It should answer, or say it is not there.",
   "seo_audit_issue_noindex": "Page is hidden from search engines",
   "seo_audit_fix_noindex": "Remove the noindex setting if people should find this page.",
   "seo_audit_issue_title_duplicate": "Same title as another page",

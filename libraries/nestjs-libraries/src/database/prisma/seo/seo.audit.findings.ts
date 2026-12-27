@@ -15,7 +15,8 @@ import {
 
 // What is wrong with a website, worked out from what was read of it. Each page
 // starts at 100, loses 30 a problem and 10 a warning, and stops at 0. The
-// score of the website is the average over its pages.
+// score of the website is the average over the pages read. A page we could not
+// read is listed, and neither counted nor scored.
 const PENALTY = { problem: 30, warning: 10 } as const;
 
 const TITLE_LENGTH = 60;
@@ -43,6 +44,7 @@ const isError = (status: number | null) =>
   status !== null && status >= 400 && !isClosed(status) && status !== 429;
 const isBroken = (facts: SeoAuditPageFacts) =>
   facts.failure === 'loop' || isError(facts.status);
+const isUnread = (facts: SeoAuditPageFacts) => facts.failure === 'robots';
 
 const loadingProblem = ({ status, failure }: SeoAuditPageFacts) =>
   failure === 'timeout'
@@ -181,6 +183,10 @@ export function seoAuditReport({
       add(url, 'redirect_loop');
       continue;
     }
+    if (isUnread(facts)) {
+      add(url, 'not_checked');
+      continue;
+    }
     const problem = loadingProblem(facts);
     if (problem) {
       const from = linkedFrom.get(url);
@@ -261,7 +267,7 @@ export function seoAuditReport({
   }
 
   // an address that only leads to a page already read is not a page of its own
-  const pages = rows.filter((row) => !row.facts.alias);
+  const pages = rows.filter((row) => !row.facts.alias && !isUnread(row.facts));
   const counts = { total: pages.length, problem: 0, warning: 0, fine: 0 };
   let points = 0;
   for (const row of pages) {

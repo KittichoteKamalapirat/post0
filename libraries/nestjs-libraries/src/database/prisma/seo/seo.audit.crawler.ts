@@ -60,6 +60,8 @@ const UNOPENED =
 const NO_ROBOTS =
   "We could not read this website's robots.txt, so we left the website alone. It should answer, or say it is not there.";
 const KEPT_OUT = "This website's robots.txt asks us not to read it.";
+const SLOW_DOWN =
+  'This website asked us to slow down (error 429). Please try again later.';
 
 export type SeoAuditRow = { url: string; facts: SeoAuditPageFacts };
 
@@ -78,6 +80,12 @@ export type SeoAuditCrawl =
 
 type Response = NonNullable<Awaited<ReturnType<typeof readPublicUrl>>>;
 type Kept = { kind: 'offsite'; to: URL } | { kind: 'blocked' };
+// why no robots.txt could be had: nothing answered, or what answered cannot be
+// relied on, and then a crawler stays away until it works
+type Down = {
+  failure: 'timeout' | 'unreachable' | 'robots';
+  status?: number;
+};
 type Opened =
   | Kept
   | {
@@ -92,7 +100,7 @@ type Visit =
   // not a web page
   | { kind: 'skip' }
   | { kind: 'page'; facts: SeoAuditPageFacts };
-type May = (url: URL) => Promise<Kept | undefined>;
+type May = (url: URL) => Promise<Kept | Down | undefined>;
 
 const decodeXml = (text: string) =>
   text.replace(/&(amp|lt|gt|quot|apos|#x?[0-9a-f]{1,6});/gi, (all, name) => {
@@ -182,11 +190,19 @@ const refusal = (visit: Visit | undefined, home: URL) => {
   const status = visit?.facts.status;
   if (!status) {
     const failure = visit?.facts.failure;
-    return failure === 'loop'
-      ? 'The home page redirects in a circle.'
-      : failure === 'redirects'
-      ? `The home page redirects more than ${MAX_REDIRECTS} times.`
-      : UNOPENED;
+    if (failure === 'loop') {
+      return 'The home page redirects in a circle.';
+    }
+    if (failure === 'redirects') {
+      return `The home page redirects more than ${MAX_REDIRECTS} times.`;
+    }
+    const { hostname } = new URL(visit?.facts.finalUrl ?? home);
+    if (failure === 'robots') {
+      return `${home.hostname} sends visitors to ${hostname}, where we could not read robots.txt, so we left it alone.`;
+    }
+    return hostname === home.hostname
+      ? UNOPENED
+      : `${home.hostname} sends visitors to ${hostname}, which did not answer.`;
   }
   if ([401, 403, 429, 503].includes(status)) {
     return `This website turned our checker away (error ${status}). It may be blocking tools like ours.`;
@@ -220,6 +236,9 @@ export class SeoAuditCrawler {
         return { kind: 'offsite', to: url };
       }
       const kept = await may(url);
+      if (kept && 'failure' in kept) {
+        return { kind: 'answer', url, hops, failure: kept.failure };
+      }
       if (kept) {
         return kept;
       }
@@ -264,12 +283,10 @@ export class SeoAuditCrawler {
     return { kind: 'answer', url, hops: MAX_REDIRECTS, failure: 'redirects' };
   }
 
-  // 'silent': nothing answered there. 'unreadable': it answered with an error,
-  // and a crawler stays away until it works
   private async robots(
     origin: string,
     until: AbortSignal
-  ): Promise<Robots | 'silent' | 'unreadable'> {
+  ): Promise<Robots | Down> {
     const opened = await this.open(new URL('/robots.txt', origin), {
       may: async () => undefined,
       until,
@@ -277,16 +294,16 @@ export class SeoAuditCrawler {
       accept: 'text/plain,*/*',
     });
     if (opened?.kind !== 'answer') {
-      return 'unreadable';
+      return { failure: 'robots' };
     }
     const { response, failure } = opened;
     if (!response) {
-      return failure === 'loop' || failure === 'redirects'
-        ? 'unreadable'
-        : 'silent';
+      return failure === 'timeout' || failure === 'unreachable'
+        ? { failure }
+        : { failure: 'robots' };
     }
     if (response.status >= 500 || response.status === 429) {
-      return 'unreadable';
+      return { failure: 'robots', status: response.status };
     }
     return readRobots(
       response.status === 200 ? response.body.toString('utf8') : ''
@@ -447,12 +464,24 @@ export class SeoAuditCrawler {
     // https first, http when nothing answers there
     let home = known.length ? new URL(known[0].url) : start;
     let rules = await robotsOf(home);
-    if (!known.length && rules === 'silent' && home.protocol === 'https:') {
+    if (
+      !known.length &&
+      'failure' in rules &&
+      rules.failure !== 'robots' &&
+      home.protocol === 'https:'
+    ) {
       home = new URL(home.href.replace(/^https:/, 'http:'));
       rules = await robotsOf(home);
     }
-    if (typeof rules === 'string') {
-      return { refused: rules === 'silent' ? UNOPENED : NO_ROBOTS };
+    if ('failure' in rules) {
+      return {
+        refused:
+          rules.failure !== 'robots'
+            ? UNOPENED
+            : rules.status === 429
+            ? SLOW_DOWN
+            : NO_ROBOTS,
+      };
     }
 
     // the same website, and not what its robots.txt keeps us from
@@ -461,8 +490,10 @@ export class SeoAuditCrawler {
         return { kind: 'offsite', to: url };
       }
       const found = await robotsOf(url);
-      return typeof found !== 'string' &&
-        isAllowed(found, ROBOTS_AGENT, `${url.pathname}${url.search}`)
+      if ('failure' in found) {
+        return found;
+      }
+      return isAllowed(found, ROBOTS_AGENT, `${url.pathname}${url.search}`)
         ? undefined
         : { kind: 'blocked' };
     };
