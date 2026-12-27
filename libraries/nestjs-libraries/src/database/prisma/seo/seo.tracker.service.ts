@@ -163,7 +163,7 @@ export class SeoTrackerService {
     );
   }
 
-  // the bell always rings, the email goes to everyone in the workspace
+  // the bell always rings, the email goes to who can open the workspace
   private async tell(
     org: string,
     emailOn: boolean,
@@ -171,12 +171,10 @@ export class SeoTrackerService {
   ) {
     await this._notificationService.inAppNotification(org, subject, text);
     if (emailOn) {
-      await this._notificationService.sendEmailsToOrg(
+      await this._notificationService.sendWeeklyScoreEmails(
         org,
         subject,
-        html,
-        'info',
-        'bottom'
+        html
       );
     }
   }

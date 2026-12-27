@@ -76,18 +76,12 @@ const setup = ({ configured = true } = {}) => {
       domain: null,
     },
   ]);
-  // the bell's line, and the email to everyone in the workspace
+  // the bell's line, and the email to the members of the workspace
   const bell = jest.fn(
     async (_org: string, _subject: string, _text: string) => undefined
   );
   const email = jest.fn(
-    async (
-      _org: string,
-      _subject: string,
-      _html: string,
-      _type: string,
-      _addTo: string
-    ) => undefined
+    async (_org: string, _subject: string, _html: string) => undefined
   );
   // the plan lookup, a call to RevenueCat in production
   const plan = jest.fn(async () => true);
@@ -362,7 +356,7 @@ const setup = ({ configured = true } = {}) => {
     repository as any,
     service,
     provider as any,
-    { inAppNotification: bell, sendEmailsToOrg: email } as any
+    { inAppNotification: bell, sendWeeklyScoreEmails: email } as any
   );
 
   // a finished check the customer ran by hand
@@ -1047,8 +1041,8 @@ describe('SeoTrackerService', () => {
       await world.sweep();
 
       expect(world.email).toHaveBeenCalledTimes(1);
-      const [org, subject, html, type, queue] = world.email.mock.calls[0];
-      expect([org, type, queue]).toEqual(['org', 'info', 'bottom']);
+      const [org, subject, html] = world.email.mock.calls[0];
+      expect(org).toBe('org');
       expect(subject).toBe(
         'Your AI score this week: 100% (same as last week)'
       );

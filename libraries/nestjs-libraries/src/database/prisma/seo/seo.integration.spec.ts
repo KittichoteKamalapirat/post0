@@ -683,7 +683,7 @@ integration('SEO in PostgreSQL', () => {
     const provider = { enabled: () => true } as never;
     const notifications = {
       inAppNotification: jest.fn(),
-      sendEmailsToOrg: jest.fn(),
+      sendWeeklyScoreEmails: jest.fn(),
     };
     const tracking = new SeoTrackerService(
       repository,
@@ -723,7 +723,9 @@ integration('SEO in PostgreSQL', () => {
       )
     );
     expect(
-      notifications.sendEmailsToOrg.mock.calls.filter(([to]) => to === org)
+      notifications.sendWeeklyScoreEmails.mock.calls.filter(
+        ([to]) => to === org
+      )
     ).toHaveLength(1);
   });
 
