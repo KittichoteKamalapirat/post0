@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import type {
+  SeoAuditDetail,
+  SeoAuditList,
   SeoLookupKind,
   SeoRankTracking,
   SeoTodos,
@@ -71,6 +73,23 @@ export const useSeoRankTracker = () => {
     '/seo/rank-trackers',
     load
   );
+};
+
+// A full check runs in the background, so the page keeps asking until it is over
+export const useSeoAudits = () => {
+  const load = useLoad();
+  return useSWR<SeoAuditList>('/seo/audits', load, {
+    refreshInterval: (data) =>
+      data?.audits.some((p) => p.status === 'running') ? 3000 : 0,
+  });
+};
+
+// read once a check is over, when nothing about it changes any more
+export const useSeoAudit = (id: string) => {
+  const load = useLoad();
+  return useSWR<SeoAuditDetail>(`/seo/audits/${encodeURIComponent(id)}`, load, {
+    shouldRetryOnError: (error: Error) => error.message !== '404',
+  });
 };
 
 export const useSeoLookup = (id: string) => {
