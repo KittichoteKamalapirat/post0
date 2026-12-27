@@ -163,7 +163,7 @@ it('asks once, says it is working, then shows who was named', async () => {
   expect(screen.getByRole('status').textContent).toBe('Asking ChatGPT');
   expect(
     screen.getByText(
-      'ChatGPT is searching and writing its answer. This usually takes under a minute, sometimes two.'
+      'ChatGPT is writing its answer. This usually takes under a minute, sometimes two.'
     )
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Check' })).toHaveProperty(

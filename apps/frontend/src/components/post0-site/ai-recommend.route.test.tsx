@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import Page, {
   generateMetadata,
@@ -83,6 +84,16 @@ it.each([
     expect(() => encodeURIComponent(props.initialBrand)).not.toThrow();
   }
 );
+
+// the request does not force a search, so neither may the page promise one
+it('says ChatGPT may search the web, not that it will', async () => {
+  vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', 'true');
+
+  const copy = renderToStaticMarkup((await form()).children);
+
+  expect(copy).toContain('ChatGPT may search the web for your question');
+  expect(copy).not.toContain('with web search');
+});
 
 const metadata = (searchParams: { id?: string; brand?: string }) =>
   generateMetadata({ searchParams: Promise.resolve(searchParams) });
