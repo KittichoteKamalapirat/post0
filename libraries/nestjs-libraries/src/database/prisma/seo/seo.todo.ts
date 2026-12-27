@@ -157,6 +157,10 @@ const PROMISES = [
   /\b(boost|raise|improve|increase)s?\s+your\s+(\w+\s+)?(rank|ranking|score)\b/i,
 ];
 
+// so many times another amount, which no count of a check says
+const RATIO =
+  /\b(?:(?:twice|half) as|(?:twice|double[sd]?) (?:the|your)|(?:\d+|two|three|four|five|ten) times (?:as|more|less|fewer|the)|\d+x (?:as|more|the|your))\b/i;
+
 const oneLine = (text: string) => (text || '').replace(/\s+/g, ' ').trim();
 
 // cut between words, so that nothing reads as half of one
@@ -382,6 +386,7 @@ const keep = (
     !why ||
     !startsWithVerb(title) ||
     PROMISES.some((p) => p.test(said)) ||
+    RATIO.test(said) ||
     hasForeignAddress(said, input) ||
     numbersIn(withoutNames(said, input)).some((n) => !numbers.has(n))
   ) {
