@@ -709,6 +709,16 @@ const charge = (over: Record<string, any> = {}) => ({
   ...over,
 });
 
+// the metadata of the payment is copied to it, and it has no invoice
+const packCharge = (over: Record<string, any> = {}) =>
+  charge({
+    id: 'ch_pack',
+    amount: 900,
+    invoice: null,
+    metadata: session().metadata,
+    ...over,
+  });
+
 describe('what reads the customer’s payments', () => {
   const org = { id: 'org', paymentId: 'cus_1' } as any;
   const monthly = (over: Record<string, any> = {}) => ({
@@ -772,6 +782,23 @@ describe('what reads the customer’s payments', () => {
     });
   });
 
+  describe('the retention discount after a pack', () => {
+    it('stays offered to a subscriber who bought a small one', async () => {
+      const { stripe } = setup();
+      paid(packCharge(), charge());
+
+      await expect(stripe.checkDiscount(org)).resolves.toBe(true);
+    });
+
+    it('is not earned by buying one while trialing', async () => {
+      const { stripe } = setup();
+      paid(packCharge({ amount: 2900 }));
+      subscribed(monthly({ status: 'trialing' }));
+
+      await expect(stripe.checkDiscount(org)).resolves.toBe(false);
+    });
+  });
+
   describe('the self refund', () => {
     const preview = () => {
       const { stripe, subscriptions } = setup();
@@ -791,6 +818,15 @@ describe('what reads the customer’s payments', () => {
         eligible: true,
         chargeId: 'ch_sub',
         amount: 29,
+      });
+    });
+
+    it('is still open after a pack was refunded', async () => {
+      paid(packCharge({ refunded: true, amount_refunded: 900 }), charge());
+
+      await expect(preview()).resolves.toMatchObject({
+        eligible: true,
+        chargeId: 'ch_sub',
       });
     });
 
