@@ -20,7 +20,10 @@ import {
   useMounted,
   useSeoCreditPacks,
 } from '@post0/frontend/components/seo/use.seo';
-import { LoadFailed, seoDate } from '@post0/frontend/components/seo/seo.lookups';
+import {
+  LoadFailed,
+  seoDate,
+} from '@post0/frontend/components/seo/seo.lookups';
 import { Problem } from '@post0/frontend/components/seo/seo.form';
 import { SeoCredits } from '@post0/frontend/components/seo/seo.types';
 
@@ -169,13 +172,20 @@ const CreditPacks: FC<{ monthly: boolean }> = ({ monthly }) => {
   );
 };
 
-const BuyCredits: FC<{ monthly: boolean }> = ({ monthly }) => {
+// nothing where packs are not sold, so it can stand next to any way to a plan
+export const BuyCredits: FC<{ credits: SeoCredits }> = ({
+  credits: { monthly, canBuy },
+}) => {
   const t = useT();
   const user = useUser();
   const modals = useModals();
 
   // the same people who manage billing
-  if (user?.post0Guest || !['ADMIN', 'SUPERADMIN'].includes(user?.role ?? '')) {
+  if (
+    !canBuy ||
+    user?.post0Guest ||
+    !['ADMIN', 'SUPERADMIN'].includes(user?.role ?? '')
+  ) {
     return null;
   }
 
@@ -198,8 +208,9 @@ const BuyCredits: FC<{ monthly: boolean }> = ({ monthly }) => {
 export const CreditsLeft: FC<{
   credits: SeoCredits;
   className?: string;
-}> = ({ credits: { left, limit, monthly, extra, canBuy }, className }) => {
+}> = ({ credits, className }) => {
   const t = useT();
+  const { left, limit, monthly, extra } = credits;
 
   const text = () => {
     // bought credits do not renew, so they are told apart from the plan's
@@ -238,7 +249,7 @@ export const CreditsLeft: FC<{
       <div className="rounded-full bg-post0-fill px-[12px] py-[6px] text-[13px] font-[600] tabular-nums">
         {text()}
       </div>
-      {!!canBuy && <BuyCredits monthly={monthly} />}
+      <BuyCredits credits={credits} />
     </div>
   );
 };

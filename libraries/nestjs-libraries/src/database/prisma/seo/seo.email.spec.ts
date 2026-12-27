@@ -250,7 +250,9 @@ describe('the weekly email', () => {
       tracker
     );
 
-    expect(words(html)).toContain('New this week in AI answers: Buffer, Later.');
+    expect(words(html)).toContain(
+      'New this week in AI answers: Buffer, Later.'
+    );
   });
 
   it('claims no new brand it cannot know was missing last week', () => {
@@ -278,9 +280,7 @@ describe('the weekly email', () => {
     expect(words(html)).toContain(
       `What to do next Write post number 1 “${BEST}” Reason 1. Write post number 2 Reason 2.`
     );
-    expect(words(html)).toContain(
-      `Write post number 3 “${BEST}” Reason 3.`
-    );
+    expect(words(html)).toContain(`Write post number 3 “${BEST}” Reason 3.`);
     expect(words(html)).not.toContain('Write post number 4');
   });
 
@@ -619,8 +619,6 @@ describe('the weekly Google rank email', () => {
       { left: 0, monthly: true }
     );
 
-    expect(words(html)).toContain(
-      'A week uses up to 1 credit and you have 0.'
-    );
+    expect(words(html)).toContain('A week uses up to 1 credit and you have 0.');
   });
 });

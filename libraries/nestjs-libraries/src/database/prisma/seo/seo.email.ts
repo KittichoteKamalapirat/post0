@@ -388,17 +388,29 @@ export const rankEmail = (rank: RankWeek): SeoEmail => {
   };
 };
 
-// what comes after credits run out
-const resumes = (monthly: boolean, what: string) =>
+// What comes after credits run out. canBuy says packs of them are sold, on the
+// page at path
+const resumes = (
+  { monthly, canBuy }: { monthly: boolean; canBuy?: boolean },
+  what: string,
+  path: string
+) =>
   emailParagraph(
     monthly
       ? 'It starts again by itself once you have enough, for example when your monthly credits renew.'
-      : `Free credits are given once. With a plan that has monthly credits, ${what} starts again.`
+      : `Free credits are given once. With a plan that has monthly credits${
+          canBuy
+            ? `, or if you ${emailLink(
+                'get more credits',
+                `${siteUrl()}${path}`
+              )}`
+            : ''
+        }, ${what} starts again.`
   );
 
 export const rankPausedEmail = (
   tracker: { domain: string; weeklyCredits: number },
-  credits: { left: number; monthly: boolean }
+  credits: { left: number; monthly: boolean; canBuy?: boolean }
 ): SeoEmail => {
   const subject = 'Your weekly Google rank tracking is paused';
 
@@ -412,7 +424,7 @@ export const rankPausedEmail = (
         )}. A week uses up to ${tracker.weeklyCredits} ${
           tracker.weeklyCredits === 1 ? 'credit' : 'credits'
         } and you have ${credits.left}.`
-      ) + resumes(credits.monthly, 'rank tracking'),
+      ) + resumes(credits, 'rank tracking', RANKS),
       credits.monthly
         ? { label: 'Open rank tracking', path: RANKS }
         : { label: 'See plans', path: '/billing' }
@@ -424,7 +436,7 @@ export const rankPausedEmail = (
 // said once, when the workspace cannot pay for a week
 export const pausedEmail = (
   tracker: { brand: string; weeklyCredits: number },
-  credits: { left: number; monthly: boolean }
+  credits: { left: number; monthly: boolean; canBuy?: boolean }
 ): SeoEmail => {
   const subject = 'Your weekly AI check is paused';
 
@@ -438,7 +450,7 @@ export const pausedEmail = (
         )}. A week uses up to ${tracker.weeklyCredits} credits and you have ${
           credits.left
         }.`
-      ) + resumes(credits.monthly, 'the check'),
+      ) + resumes(credits, 'the check', '/seo'),
       credits.monthly
         ? { label: 'Open SEO', path: '/seo' }
         : { label: 'See plans', path: '/billing' }

@@ -923,9 +923,9 @@ it.each([
   expect(
     card().getByRole('button', { name: 'Upgrade to Post0 Pro' })
   ).toBeTruthy();
-  expect(
-    !!card().queryByRole('button', { name: 'Get more credits' })
-  ).toBe(canBuy);
+  expect(!!card().queryByRole('button', { name: 'Get more credits' })).toBe(
+    canBuy
+  );
 });
 
 it.each([
@@ -946,9 +946,9 @@ it.each([
   await screen.findByRole('button', { name: 'Track these every week' });
 
   expect(card().getByText(words)).toBeTruthy();
-  expect(
-    !!card().queryByRole('button', { name: 'Get more credits' })
-  ).toBe(canBuy);
+  expect(!!card().queryByRole('button', { name: 'Get more credits' })).toBe(
+    canBuy
+  );
 });
 
 it('changes the tracked keywords, and says what is wrong first', async () => {
@@ -1071,9 +1071,7 @@ it('says on a result that its keywords are tracked already', async () => {
   show();
 
   expect(await screen.findByText('Weekly tracking is on')).toBeTruthy();
-  expect(
-    screen.queryByRole('button', { name: /Track these/ })
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: /Track these/ })).toBeNull();
 });
 
 it.each([
