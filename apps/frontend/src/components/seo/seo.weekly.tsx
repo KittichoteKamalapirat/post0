@@ -28,7 +28,12 @@ const useChange = () => {
   return (history: SeoTracker['history']) => {
     const latest = history[history.length - 1];
     if (!latest.score) {
-      return t('seo_no_score', 'No assistant gave an answer this time');
+      return latest.status === 'failed'
+        ? t(
+            'seo_weekly_failed',
+            'We could not check this week. You were not charged.'
+          )
+        : t('seo_no_score', 'No assistant gave an answer this time');
     }
     const previous = history.slice(0, -1).reverse().find((p) => p.score);
     if (!previous) {
@@ -82,6 +87,11 @@ export const WeeklyScore: FC<{
   const [error, setError] = useState<string | null>(null);
   const { history } = tracker;
   const latest = history[history.length - 1];
+  // shown smaller while the latest week has no score of its own
+  const known =
+    latest && !latest.score
+      ? [...history].reverse().find((p) => p.score)
+      : undefined;
   const title = t('seo_weekly_title', 'Your weekly AI score');
 
   const stop = async () => {
@@ -143,6 +153,21 @@ export const WeeklyScore: FC<{
               </div>
             )}
             <p className="text-[14px] font-[600]">{change(history)}</p>
+            {!!known?.score && (
+              <p className="flex items-baseline gap-[6px]">
+                <span className="text-[24px] leading-[1] font-[700] tabular-nums">
+                  {t('seo_percent', '{{percent}}%', {
+                    percent: known.score.percent,
+                  })}
+                </span>
+                <span className="text-[13px] text-post0-muted">
+                  {t('seo_weekly_as_of', 'on {{date}}', {
+                    date: seoDate(known.createdAt),
+                    interpolation: plain,
+                  })}
+                </span>
+              </p>
+            )}
           </div>
           <div className="flex-1 min-w-0 flex justify-end gap-[4px] mobile:justify-start">
             {history.map((point) => {

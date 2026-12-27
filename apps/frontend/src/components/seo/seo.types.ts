@@ -37,6 +37,8 @@ export type SeoTracker = {
   weeklyCredits: number;
   history: {
     checkId: string;
+    // failed: nothing could be asked that week, and nothing was charged
+    status: Exclude<SeoCheckStatus, 'running'>;
     createdAt: string;
     score: SeoInsights['score'];
   }[];

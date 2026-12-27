@@ -1268,6 +1268,8 @@
   "seo_rank_note": "We search Google as a desktop visitor in that country. Positions count ordinary results, not ads or other boxes, so your own screen may differ a little.",
   "seo_weekly_title": "Your weekly AI score",
   "seo_weekly_first": "First week",
+  "seo_weekly_failed": "We could not check this week. You were not charged.",
+  "seo_weekly_as_of": "on {{date}}",
   "seo_weekly_same": "Same as last week",
   "seo_weekly_up_one": "Up {{count}} point since last week",
   "seo_weekly_up_other": "Up {{count}} points since last week",
