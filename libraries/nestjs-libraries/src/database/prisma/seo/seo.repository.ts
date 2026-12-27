@@ -300,7 +300,8 @@ export class SeoRepository {
     );
   }
 
-  // the weekly check of a workspace, with its last 12 finished runs
+  // the weekly check of a workspace, with its last 12 ended runs, a failed one
+  // included so that its week shows
   getTracker(org: string) {
     return this._seoTracker.model.seoTracker.findFirst({
       where: {
@@ -316,10 +317,11 @@ export class SeoRepository {
         nextRunAt: true,
         pausedReason: true,
         checks: {
-          where: { status: 'done' },
+          where: { status: { in: ['done', 'failed'] } },
           orderBy: { createdAt: 'desc' },
           select: {
             id: true,
+            status: true,
             createdAt: true,
             answers: {
               select: { question: true, status: true, brands: true },

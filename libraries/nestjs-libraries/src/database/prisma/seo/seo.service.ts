@@ -100,8 +100,9 @@ const toTracker = ({
   weeklyCredits: creditsFor(tracker),
   // the newest were read, they are shown oldest first. The check it started from
   // asked up to 10 questions, so every point counts the tracked ones only
-  history: [...checks].reverse().map(({ id, createdAt, answers }) => ({
+  history: [...checks].reverse().map(({ id, status, createdAt, answers }) => ({
     checkId: id,
+    status,
     createdAt,
     score: scoreOf(
       readBrands(answers.filter((a) => tracker.questions.includes(a.question)))
