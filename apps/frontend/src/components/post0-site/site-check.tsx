@@ -144,7 +144,41 @@ const Seen: FC<{ seen: SiteCheckResult['seen']; host: string }> = ({
   </div>
 );
 
-const Result: FC<{ result: SiteCheckResult }> = ({ result }) => {
+// The signed-in app shows the same result in its own narrower column, under its
+// own tabs, so there it is one column in smaller type
+const LAYOUTS = {
+  page: {
+    verdict:
+      'max-w-[640px] text-[30px] font-[700] leading-[1.15] tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[40px]',
+    score:
+      'text-[72px] font-[700] leading-[0.8] tracking-[-0.04em] tabular-nums sm:text-[96px]',
+    bar: 'mt-[32px]',
+    assistants: 'mt-[40px]',
+    body: 'mt-[64px] grid gap-[56px] lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-[72px]',
+    heading: 'text-[22px] font-[700] tracking-[-0.01em]',
+    section: 'mt-[48px]',
+    aside:
+      'min-w-0 order-first lg:order-none lg:sticky lg:top-[24px] lg:self-start',
+  },
+  panel: {
+    verdict:
+      'text-[20px] font-[700] leading-[1.3] tracking-[-0.01em] [overflow-wrap:anywhere]',
+    score:
+      'text-[48px] font-[700] leading-[0.8] tracking-[-0.03em] tabular-nums',
+    bar: 'mt-[20px]',
+    assistants: 'mt-[20px]',
+    body: 'mt-[32px] flex flex-col gap-[32px]',
+    heading: 'text-[16px] font-[700]',
+    section: 'mt-[32px]',
+    aside: 'min-w-0',
+  },
+};
+
+export const SiteCheckReport: FC<{
+  result: SiteCheckResult;
+  layout?: keyof typeof LAYOUTS;
+}> = ({ result, layout = 'page' }) => {
+  const style = LAYOUTS[layout];
   const open = result.checks
     .filter((check) => check.fix)
     .sort((a, b) => b.max - b.points - (a.max - a.points));
@@ -153,21 +187,22 @@ const Result: FC<{ result: SiteCheckResult }> = ({ result }) => {
   return (
     <div className="motion-safe:animate-fadeIn">
       <div className="flex flex-col-reverse gap-[20px] sm:flex-row sm:items-end sm:justify-between sm:gap-[48px]">
-        <h2 className="max-w-[640px] text-[30px] font-[700] leading-[1.15] tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[40px]">
-          {result.verdict}
-        </h2>
+        <h2 className={style.verdict}>{result.verdict}</h2>
         <p className="shrink-0 leading-none">
-          <span className="text-[72px] font-[700] leading-[0.8] tracking-[-0.04em] tabular-nums sm:text-[96px]">
-            {result.score}
-          </span>
+          <span className={style.score}>{result.score}</span>
           <span className="ms-[6px] text-[16px] text-post0-muted">/ 100</span>
         </p>
       </div>
-      <div className="mt-[32px]">
+      <div className={style.bar}>
         <ScoreBar checks={result.checks} />
       </div>
 
-      <ul className="mt-[40px] grid overflow-hidden rounded-[16px] border border-post0-line bg-white divide-y divide-post0-hair sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+      <ul
+        className={clsx(
+          style.assistants,
+          'grid overflow-hidden rounded-[16px] border border-post0-line bg-white divide-y divide-post0-hair sm:grid-cols-5 sm:divide-x sm:divide-y-0'
+        )}
+      >
         {result.assistants.map((assistant) => (
           <li
             key={assistant.id}
@@ -182,14 +217,12 @@ const Result: FC<{ result: SiteCheckResult }> = ({ result }) => {
         ))}
       </ul>
 
-      <div className="mt-[64px] grid gap-[56px] lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-[72px]">
+      <div className={style.body}>
         <div className="min-w-0">
           {!!open.length && (
             <section>
               <div className="flex flex-wrap items-center justify-between gap-[12px]">
-                <h3 className="text-[22px] font-[700] tracking-[-0.01em]">
-                  What to fix
-                </h3>
+                <h3 className={style.heading}>What to fix</h3>
                 {!!result.prompt && (
                   <Post0CopyButton
                     text={result.prompt}
@@ -207,10 +240,8 @@ const Result: FC<{ result: SiteCheckResult }> = ({ result }) => {
           )}
 
           {!!passed.length && (
-            <section className={clsx(!!open.length && 'mt-[48px]')}>
-              <h3 className="text-[22px] font-[700] tracking-[-0.01em]">
-                What works
-              </h3>
+            <section className={clsx(!!open.length && style.section)}>
+              <h3 className={style.heading}>What works</h3>
               <ul className="mt-[12px] divide-y divide-post0-hair border-y border-post0-hair">
                 {passed.map((check) => (
                   <li
@@ -232,10 +263,8 @@ const Result: FC<{ result: SiteCheckResult }> = ({ result }) => {
             </section>
           )}
 
-          <section className="mt-[48px]">
-            <h3 className="text-[22px] font-[700] tracking-[-0.01em]">
-              Good to know
-            </h3>
+          <section className={style.section}>
+            <h3 className={style.heading}>Good to know</h3>
             <p className="mt-[4px] text-[14px] text-post0-muted">
               These do not change your score.
             </p>
@@ -253,7 +282,7 @@ const Result: FC<{ result: SiteCheckResult }> = ({ result }) => {
           </section>
         </div>
 
-        <aside className="min-w-0 order-first lg:order-none lg:sticky lg:top-[24px] lg:self-start">
+        <aside className={style.aside}>
           <SectionLabel className="mb-[12px]">What AI reads</SectionLabel>
           <Seen seen={result.seen} host={result.host} />
         </aside>
@@ -390,7 +419,7 @@ export const SiteCheck: FC<{ initialSite: string }> = ({ initialSite }) => {
           <div className="mx-auto max-w-6xl">
             {result ? (
               <>
-                <Result result={result} />
+                <SiteCheckReport result={result} />
                 <div className="mt-[56px] flex flex-wrap items-center gap-[10px]">
                   <Post0CopyButton
                     text={`${
