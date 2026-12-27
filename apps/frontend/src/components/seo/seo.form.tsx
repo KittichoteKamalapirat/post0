@@ -1,7 +1,7 @@
 'use client';
 
 import 'reflect-metadata';
-import { Dispatch, FC, SetStateAction, useRef, useState } from 'react';
+import { Dispatch, FC, SetStateAction, useState } from 'react';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { uniqBy } from 'lodash';
@@ -32,6 +32,13 @@ import { SeoOverview } from '@post0/frontend/components/seo/seo.types';
 const MAX_RIVALS = 5;
 const MAX_QUESTIONS = 10;
 
+// where "Fill in from my website" is
+type Fill =
+  | { step: 'idle' }
+  | { step: 'reading'; asked: string }
+  | { step: 'read'; note: string }
+  | { step: 'failed'; error: string };
+
 export type SeoDraft = {
   brand: string;
   domain: string;
@@ -39,6 +46,9 @@ export type SeoDraft = {
   competitors: { name: string; domain: string }[];
   questions: string[];
   engines: SeoEngine[];
+  // kept with the form, so that a look at another tab loses none of it
+  fill: Fill;
+  suggestOpen: boolean;
 };
 
 export const emptyDraft: SeoDraft = {
@@ -48,6 +58,8 @@ export const emptyDraft: SeoDraft = {
   competitors: [],
   questions: [''],
   engines: Object.keys(SEO_ENGINES) as SeoEngine[],
+  fill: { step: 'idle' },
+  suggestOpen: false,
 };
 
 const toRequest = ({
@@ -87,13 +99,6 @@ const fillFrom = (draft: SeoDraft, setup: SeoSetup): SeoDraft => ({
       })),
 });
 
-// where "Fill in from my website" is
-type Fill =
-  | { step: 'idle' }
-  | { step: 'reading' }
-  | { step: 'read'; note: string }
-  | { step: 'failed'; error: string };
-
 export const invalidFields = (dto: new () => object, body: object) =>
   new Set(
     validateSync(plainToInstance<object, object>(dto, body)).map(
@@ -126,13 +131,9 @@ export const SeoForm: FC<{
   const [tried, setTried] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
-  const [fill, setFill] = useState<Fill>({ step: 'idle' });
-  // the website as it is after the wait, to drop an answer about another one
-  const website = useRef(draft.domain);
-  website.current = draft.domain;
+  const { fill, suggestOpen } = draft;
 
   const change = (patch: Partial<SeoDraft>) =>
     setDraft((d) => ({ ...d, ...patch }));
@@ -212,6 +213,10 @@ export const SeoForm: FC<{
       if (response.ok) {
         const { id } = await response.json();
         setTried(false);
+        // what it said about the fill is done with
+        setDraft((d) =>
+          d.fill.step === 'reading' ? d : { ...d, fill: { step: 'idle' } }
+        );
         if (mounted.current) {
           onStarted(id);
         } else {
@@ -269,8 +274,10 @@ export const SeoForm: FC<{
         return;
       }
       const { questions } = await response.json();
-      change({ questions: withSuggested(request.questions, questions) });
-      setSuggestOpen(false);
+      change({
+        questions: withSuggested(request.questions, questions),
+        suggestOpen: false,
+      });
     } catch {
       setSuggestError(failed);
     } finally {
@@ -312,25 +319,35 @@ export const SeoForm: FC<{
     }
     const asked = draft.domain;
     if (invalidFields(SeoWebsiteDto, { domain: asked }).size) {
-      setFill({
-        step: 'failed',
-        error: t('seo_website_problem', 'Write a website like example.com.'),
+      change({
+        fill: {
+          step: 'failed',
+          error: t('seo_website_problem', 'Write a website like example.com.'),
+        },
       });
       return;
     }
-    setFill({ step: 'reading' });
+    const run: Fill = { step: 'reading', asked };
+    change({ fill: run });
+    // the form as it is when the answer lands, which may have been typed in
+    // since, and may be drawn anew after a look at another tab
+    const land = (next: (d: SeoDraft) => SeoDraft) =>
+      setDraft((d) => (d.fill === run ? next(d) : d));
+    const fail = (error: string) =>
+      land((d) => ({ ...d, fill: { step: 'failed', error } }));
     try {
       const response = await fetch('/seo/setup', {
         method: 'POST',
         body: JSON.stringify({ domain: asked }),
       });
       const setup: SeoSetup | null = response.ok ? await response.json() : null;
-      if (website.current !== asked) {
-        setFill({ step: 'idle' });
-        return;
-      }
+      const error = setup ? null : await failedFill(response);
+      // an answer about a website that is no longer in the field
+      land((d) =>
+        d.domain === asked ? d : { ...d, fill: { step: 'idle' } }
+      );
       if (!setup) {
-        setFill({ step: 'failed', error: await failedFill(response) });
+        fail(error!);
         return;
       }
       if (
@@ -339,28 +356,32 @@ export const SeoForm: FC<{
         !setup.questions.length &&
         !setup.competitors.length
       ) {
-        setFill({
-          step: 'read',
-          note: t(
-            'seo_fill_nothing',
-            'We found nothing there to fill in. You can still fill in the form yourself.'
-          ),
-        });
+        land((d) => ({
+          ...d,
+          fill: {
+            step: 'read',
+            note: t(
+              'seo_fill_nothing',
+              'We found nothing there to fill in. You can still fill in the form yourself.'
+            ),
+          },
+        }));
         return;
       }
-      // the form as it is now, which may have been typed in since
-      setDraft((d) => (d.domain === asked ? fillFrom(d, setup) : d));
-      // where the description is, so it can be read and changed
-      setSuggestOpen((open) => open || !!setup.description);
-      setFill({
-        step: 'read',
-        note: t(
-          'seo_fill_done',
-          'Filled in. We never change what you typed. Check everything before you start.'
-        ),
-      });
+      land((d) => ({
+        ...fillFrom(d, setup),
+        // where the description is, so it can be read and changed
+        suggestOpen: d.suggestOpen || !!setup.description,
+        fill: {
+          step: 'read',
+          note: t(
+            'seo_fill_done',
+            'Filled in. We never change what you typed. Check everything before you start.'
+          ),
+        },
+      }));
     } catch {
-      setFill({ step: 'failed', error: fillFailed() });
+      fail(fillFailed());
     }
   };
 
@@ -603,7 +624,7 @@ export const SeoForm: FC<{
             )}
             <RowButton
               aria-expanded={suggestOpen}
-              onClick={() => setSuggestOpen(!suggestOpen)}
+              onClick={() => change({ suggestOpen: !suggestOpen })}
               className="inline-flex items-center gap-[6px]"
             >
               <Sparkles size={14} aria-hidden />
