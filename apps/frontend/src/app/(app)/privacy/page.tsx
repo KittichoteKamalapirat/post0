@@ -323,8 +323,15 @@ export default function PrivacyPage() {
           We use Google and YouTube data only to provide the connected-channel,
           publishing, and analytics features described above. We do not sell
           this data, use it for advertising or model training, or share it with
-          third parties except infrastructure providers acting on our behalf or
-          where required by law.
+          third parties except infrastructure providers acting on our behalf,
+          OpenAI as described below, or where required by law.
+        </p>
+        <p className="mb-3">
+          If you use the AI assistant in {CUSTOMER_BRAND_NAME}, it can send
+          your YouTube channel&apos;s name, handle, ID and profile picture link
+          to OpenAI, so it can show you your channels and prepare posts for the
+          one you choose. It does not send your YouTube Analytics data or video
+          statistics.
         </p>
         <p className="mb-6">
           Our use and transfer of information received from Google APIs complies
