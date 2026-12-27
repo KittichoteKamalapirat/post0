@@ -47,9 +47,11 @@ const MAX_LINKS = 500;
 const MAX_QUERIES_PER_PATH = 3;
 const TRIES_PER_PAGE = 3;
 
-// files, and Cloudflare's own helper addresses, are not pages of the website
+// Files that are never a page, and Cloudflare's own helper addresses, are not
+// asked for. Everything else is, and counts when HTML comes back. ".js" is not
+// listed: pages are named that way too, as /learn/node.js
 const NOT_A_PAGE =
-  /^\/cdn-cgi\/|\.(jpe?g|png|gif|webp|avif|svg|ico|css|m?js|json|xml|pdf|zip|gz|mp[34]|mov|webm|wav|woff2?|ttf|eot|txt|rss|atom|docx?|xlsx?|pptx?|csv|dmg|exe|apk)$/i;
+  /^\/cdn-cgi\/|\.(jpe?g|png|gif|webp|avif|svg|ico|css|json|xml|pdf|zip|gz|mp[34]|mov|webm|wav|woff2?|ttf|eot|txt|rss|atom|docx?|xlsx?|pptx?|csv|dmg|exe|apk)$/i;
 
 const UNOPENED =
   'We could not open this website. Check the address and try again.';
@@ -102,6 +104,24 @@ const decodeXml = (text: string) =>
     return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
   });
 
+// X-Robots-Tag, where "otherbot: noindex" is a rule for that crawler alone.
+// Unnamed rules and those for the two big search engines hide a page
+const hiddenByHeader = (value: string) => {
+  let agent = '';
+  return value.split(',').some((part) => {
+    const named = /^\s*([\w-]+)\s*:(.*)$/.exec(part);
+    let rule = part;
+    if (named && !/^(unavailable_after|max-[a-z-]+)$/i.test(named[1])) {
+      agent = named[1].toLowerCase();
+      rule = named[2];
+    }
+    return (
+      ['', 'googlebot', 'bingbot'].includes(agent) &&
+      /^\s*(noindex|none)\s*$/i.test(rule)
+    );
+  });
+};
+
 const readContent = (
   url: URL,
   response: Response,
@@ -125,12 +145,12 @@ const readContent = (
   return {
     title: page.title ?? '',
     description: page.description ?? '',
-    headings: page.headings.length,
+    headings: page.headings.length + found.pictureHeadings,
     words: page.words,
     canonical: (page.canonical && auditUrl(page.canonical, base)?.href) || '',
-    noindex: /(^|[\s,:])noindex\b|(^|,)\s*none\s*(,|$)/i.test(
-      `${page.robots},${response.headers.get('x-robots-tag') ?? ''}`
-    ),
+    noindex:
+      /(^|[\s,:])noindex\b|(^|,)\s*none\s*(,|$)/i.test(page.robots) ||
+      hiddenByHeader(response.headers.get('x-robots-tag') ?? ''),
     imagesWithoutAlt: found.imagesWithoutAlt,
     lang: found.lang,
     links: [...links],
@@ -140,7 +160,13 @@ const readContent = (
 // why nothing can be read, from what the home page did
 const refusal = (visit: Visit | undefined, home: URL) => {
   if (visit?.kind === 'offsite') {
-    return `${home.hostname} sends visitors to ${visit.to.hostname}. Check that website instead.`;
+    const { to } = visit;
+    // a port, a bare number or the like is nothing to check in its place
+    return isPlainWebUrl(to) && !net.isIP(to.hostname) && !isSameSite(to, home)
+      ? `${home.hostname} sends visitors to ${to.hostname}. Check that website instead.`
+      : `${home.hostname} sends visitors to ${
+          to.host || to.protocol
+        }, an address we do not check.`;
   }
   if (visit?.kind === 'blocked') {
     return KEPT_OUT;

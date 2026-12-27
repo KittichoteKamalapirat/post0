@@ -232,7 +232,13 @@ export function seoAuditReport({
     if (reached && isListed(row) && !reached.has(pageKey(facts.finalUrl))) {
       add(url, 'sitemap_unlinked');
     }
-    if (sitemap.state === 'read' && indexable && !isListed(row)) {
+    // a sitemap lists plain addresses, not the filtered and sorted views of them
+    if (
+      sitemap.state === 'read' &&
+      indexable &&
+      !new URL(facts.finalUrl).search &&
+      !isListed(row)
+    ) {
       add(url, 'sitemap_missing_page');
     }
   }

@@ -137,6 +137,10 @@ export const readLinks = (html: string) => {
   let template = 0;
   let noscript = 0;
   let svg = 0;
+  // readPage counts no heading where the only words are the alt text of a
+  // picture, as with a logo
+  let heading: { text: boolean; picture: boolean } | undefined;
+  let pictureHeadings = 0;
 
   for (let token = nextToken(); token; token = nextToken()) {
     const tag = token.tagName;
@@ -145,6 +149,13 @@ export const readLinks = (html: string) => {
       if (tag === 'template') template = Math.max(0, template - 1);
       if (tag === 'noscript') noscript = Math.max(0, noscript - 1);
       if (tag === 'svg') svg = Math.max(0, svg - 1);
+    }
+    if (token.type === Tokenizer.END_TAG_TOKEN && tag === 'h1' && heading) {
+      pictureHeadings += !heading.text && heading.picture ? 1 : 0;
+      heading = undefined;
+    }
+    if (token.type === Tokenizer.CHARACTER_TOKEN && heading) {
+      heading.text ||= !template && !svg && !!token.chars.trim();
     }
     if (token.type !== Tokenizer.START_TAG_TOKEN) {
       continue;
@@ -172,9 +183,16 @@ export const readLinks = (html: string) => {
       if (href !== undefined && hrefs.length < MAX_HREFS) {
         hrefs.push(href.trim());
       }
-    } else if (tag === 'img' && !noscript && attribute('alt') === undefined) {
-      imagesWithoutAlt += 1;
+    } else if (tag === 'h1') {
+      heading = { text: false, picture: false };
+    } else if (tag === 'img' && !noscript) {
+      const alt = attribute('alt');
+      if (alt === undefined) {
+        imagesWithoutAlt += 1;
+      } else if (heading && alt.trim()) {
+        heading.picture = true;
+      }
     }
   }
-  return { hrefs, base, lang, imagesWithoutAlt };
+  return { hrefs, base, lang, imagesWithoutAlt, pictureHeadings };
 };
