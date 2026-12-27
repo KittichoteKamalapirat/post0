@@ -250,7 +250,9 @@ describe('the weekly email', () => {
       tracker
     );
 
-    expect(words(html)).toContain('New this week in AI answers: Buffer, Later.');
+    expect(words(html)).toContain(
+      'New this week in AI answers: Buffer, Later.'
+    );
   });
 
   it('claims no new brand it cannot know was missing last week', () => {
@@ -278,9 +280,7 @@ describe('the weekly email', () => {
     expect(words(html)).toContain(
       `What to do next Write post number 1 “${BEST}” Reason 1. Write post number 2 Reason 2.`
     );
-    expect(words(html)).toContain(
-      `Write post number 3 “${BEST}” Reason 3.`
-    );
+    expect(words(html)).toContain(`Write post number 3 “${BEST}” Reason 3.`);
     expect(words(html)).not.toContain('Write post number 4');
   });
 
@@ -375,9 +375,42 @@ describe('the paused email', () => {
   it('tells a free workspace its credits do not come back', () => {
     const { html } = pausedEmail(short, { left: 0, monthly: false });
 
-    expect(words(html)).toContain('Free credits are given once');
+    expect(words(html)).toContain(
+      'Free credits are given once. With a plan that has monthly credits, the check starts again.'
+    );
     expect(html).toContain('/billing"');
     expect(words(html)).not.toContain('by itself');
+    expect(words(html)).not.toContain('more credits');
+  });
+
+  it('offers a free workspace more credits where they are sold', () => {
+    const free = { left: 0, monthly: false, canBuy: true };
+    const check = pausedEmail(short, free);
+    const ranks = rankPausedEmail(
+      { domain: 'acme.com', weeklyCredits: 3 },
+      free
+    );
+
+    expect(words(check.html)).toContain(
+      'With a plan that has monthly credits, or if you get more credits , the check starts again.'
+    );
+    expect(words(ranks.html)).toContain(
+      'or if you get more credits , rank tracking starts again.'
+    );
+    expect(check.html).toMatch(/href="[^"]*\/seo"[^>]*>get more credits<\/a>/);
+    expect(ranks.html).toMatch(
+      /href="[^"]*\/seo\?tab=ranks"[^>]*>get more credits<\/a>/
+    );
+    // a plan is still the main way offered
+    expect(check.html).toContain('/billing"');
+  });
+
+  it('tells a monthly plan the same whether or not packs are sold', () => {
+    const plan = { left: 4, monthly: true };
+
+    expect(pausedEmail(short, { ...plan, canBuy: true })).toEqual(
+      pausedEmail(short, plan)
+    );
   });
 });
 
@@ -586,8 +619,6 @@ describe('the weekly Google rank email', () => {
       { left: 0, monthly: true }
     );
 
-    expect(words(html)).toContain(
-      'A week uses up to 1 credit and you have 0.'
-    );
+    expect(words(html)).toContain('A week uses up to 1 credit and you have 0.');
   });
 });

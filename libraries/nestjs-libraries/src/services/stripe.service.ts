@@ -1,17 +1,23 @@
 import Stripe from 'stripe';
-import { BadRequestException } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
+import { timer } from '@post0/helpers/utils/timer';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import { Organization, User } from '@prisma/client';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { BillingSubscribeDto } from '@post0/nestjs-libraries/dtos/billing/billing.subscribe.dto';
 import { groupBy } from 'lodash';
-import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
+import {
+  creditPacks,
+  pricing,
+} from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { AuthService } from '@post0/helpers/auth/auth.service';
 import { TrackService } from '@post0/nestjs-libraries/track/track.service';
 import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/users.service';
 import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import {
+  CreditPackSale,
   PaymentInvoice,
   PaymentPlatform,
   PaymentProvider,
@@ -21,6 +27,48 @@ import {
 import { STRIPE_PROVIDER } from '@post0/nestjs-libraries/services/payment/payment.providers';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_nothing');
+
+// what Stripe says about the payment of a pack of extra credits
+const CREDIT_PACK_EVENTS = new Set([
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'charge.refunded',
+  'charge.dispute.closed',
+]);
+
+const idOf = (value: string | { id: string } | null) =>
+  typeof value === 'string' ? value : value?.id || '';
+
+// A charge carries its payment's metadata. A pack of extra credits says nothing
+// about the subscription, so what looks at a plan's payments skips it
+const paidForPack = ({ metadata }: Stripe.Charge) =>
+  metadata?.kind === 'credit_pack';
+
+const CREDIT_PACK_TRIES = 3;
+// more than any pack holds
+const MAX_PACK_CREDITS = 1_000_000;
+
+// What a checkout sold. We write it on the session with our secret key and a
+// buyer cannot change it, so a pack that has since changed or gone is still
+// credited as it was paid for
+const soldBy = ({ creditType, packId, credits, amount }: Stripe.Metadata) => {
+  if (!packId || !Object.keys(creditPacks).includes(creditType)) {
+    return null;
+  }
+  // a checkout without its price is held to the list as it is now
+  if (!amount) {
+    const pack = creditPacks[creditType].find((p) => p.id === packId);
+    return pack
+      ? { credits: pack.credits, amount: Math.round(pack.price * 100) }
+      : null;
+  }
+
+  const sale = { credits: Number(credits), amount: Number(amount) };
+  return Object.values(sale).every((n) => Number.isSafeInteger(n) && n > 0) &&
+    sale.credits <= MAX_PACK_CREDITS
+    ? sale
+    : null;
+};
 
 @PaymentProvider({ provider: STRIPE_PROVIDER })
 export class StripeService extends PaymentProviderAbstract {
@@ -50,6 +98,11 @@ export class StripeService extends PaymentProviderAbstract {
   }
 
   async processWebhook(event: Stripe.Event) {
+    // first, as a dispute does not carry the metadata looked at below
+    if (CREDIT_PACK_EVENTS.has(event?.type)) {
+      return this.creditPackEvent(event);
+    }
+
     // Maybe it comes from another stripe webhook
     if (
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -71,6 +124,249 @@ export class StripeService extends PaymentProviderAbstract {
         return this.deleteSubscription(event);
       default:
         return { ok: true };
+    }
+  }
+
+  // Nothing here may throw. A failed write is tried again while Stripe waits,
+  // every write being safe to repeat, then reported, and the event answered
+  private async creditPackEvent(
+    event: Stripe.Event,
+    attempt = 1
+  ): Promise<{ ok: boolean }> {
+    try {
+      switch (event.type) {
+        case 'charge.refunded': {
+          const charge = event.data.object;
+          await this._subscriptionService.refundCreditPurchase(
+            idOf(charge.payment_intent),
+            charge.amount_refunded,
+            charge.amount
+          );
+          break;
+        }
+        case 'charge.dispute.closed': {
+          // a lost dispute takes the whole payment back
+          const dispute = event.data.object;
+          if (dispute.status === 'lost') {
+            await this._subscriptionService.refundCreditPurchase(
+              idOf(dispute.payment_intent),
+              1,
+              1
+            );
+          }
+          break;
+        }
+        default:
+          await this.addCreditPack(
+            event.data.object as Stripe.Checkout.Session,
+            event.type
+          );
+      }
+    } catch (err) {
+      if (attempt < CREDIT_PACK_TRIES) {
+        await timer(250 * attempt);
+        return this.creditPackEvent(event, attempt + 1);
+      }
+      console.error(
+        'stripe_credit_pack_event_failed',
+        { stripe_event_id: event.id, stripe_event_type: event.type },
+        err
+      );
+      this.reportCreditPack(err, event.data?.object, event.type);
+    }
+
+    return { ok: true };
+  }
+
+  // ids only, never anything about the card or the buyer
+  private reportCreditPack(error: unknown, object: unknown, eventType: string) {
+    const { id, metadata } = (object || {}) as Partial<Stripe.Checkout.Session>;
+    Sentry.captureException(error, {
+      extra: {
+        stripeObjectId: id,
+        stripeEventType: eventType,
+        organizationId: metadata?.organizationId,
+      },
+    });
+  }
+
+  // One payment on the workspace's Stripe customer. The metadata is the record
+  // of the sale: the pack, its credits and its price in minor units
+  async buyCredits(
+    organizationId: string,
+    pack: CreditPackSale,
+    returnPath: string,
+    email: string
+  ) {
+    const org = await this._organizationService.getOrgById(organizationId);
+    // an admin-granted plan keeps a user id where the customer goes, which
+    // Stripe does not know. It stays there, and the buyer pays by email
+    const granted = org!.paymentId && !org!.paymentId.startsWith('cus_');
+    const payer = granted
+      ? {
+          customer_email:
+            email.indexOf('@') > -1 ? email : `${email}@post0.ai`,
+        }
+      : { customer: await this.createOrGetCustomer(org!) };
+    const amount = Math.round(pack.price * 100);
+    const metadata = {
+      service: 'post0',
+      kind: 'credit_pack',
+      organizationId,
+      creditType: pack.type,
+      packId: pack.id,
+      credits: String(pack.credits),
+      amount: String(amount),
+    };
+    const back = process.env['FRONTEND_URL'] + returnPath;
+
+    const { url } = await stripe.checkout.sessions.create({
+      ...payer,
+      mode: 'payment',
+      success_url: `${back}?pack=success&session={CHECKOUT_SESSION_ID}`,
+      cancel_url: back,
+      metadata,
+      // on the charge too, to tell these payments apart in Stripe
+      payment_intent_data: { metadata },
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: 'usd',
+            unit_amount: amount,
+            product_data: { name: pack.name },
+          },
+        },
+      ],
+    });
+
+    return { url: url! };
+  }
+
+  async confirmCredits(organizationId: string, checkoutId: string) {
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.retrieve(checkoutId);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'resource_missing') {
+        throw new HttpException('Not found', 404);
+      }
+      console.error(`Could not read checkout ${checkoutId}:`, err);
+      throw new HttpException('We could not check your payment', 503);
+    }
+
+    // another workspace's checkout does not exist here
+    if (
+      session.metadata?.kind !== 'credit_pack' ||
+      session.metadata.organizationId !== organizationId
+    ) {
+      throw new HttpException('Not found', 404);
+    }
+
+    return {
+      paid: session.payment_status === 'paid',
+      added: await this.addCreditPack(session, 'confirm'),
+    };
+  }
+
+  // Records a paid pack, once however often and from wherever it is asked.
+  // False when this is not a paid pack of ours at the price it was sold for
+  private async addCreditPack(
+    session: Stripe.Checkout.Session,
+    eventType: string
+  ) {
+    const { service, kind, organizationId, creditType, packId } =
+      session.metadata || {};
+    if (
+      service !== 'post0' ||
+      kind !== 'credit_pack' ||
+      session.mode !== 'payment' ||
+      session.payment_status !== 'paid'
+    ) {
+      return false;
+    }
+
+    // with Adaptive Pricing an older API version shows the buyer's currency,
+    // and ours under currency_conversion
+    const converted = session.currency_conversion;
+    const currency = converted?.source_currency ?? session.currency;
+    const subtotal = converted?.amount_subtotal ?? session.amount_subtotal;
+    const total = converted?.amount_total ?? session.amount_total;
+    const sale = soldBy(session.metadata!);
+
+    // the total may hold tax on top of the price, never less than it
+    if (
+      !sale ||
+      !organizationId ||
+      currency !== 'usd' ||
+      subtotal !== sale.amount ||
+      !(total! >= subtotal)
+    ) {
+      console.error('stripe_credit_pack_refused', {
+        session: session.id,
+        organizationId,
+        packId,
+        currency,
+        subtotal,
+        total,
+      });
+      this.reportCreditPack(
+        new Error('stripe_credit_pack_refused'),
+        session,
+        eventType
+      );
+      return false;
+    }
+
+    const payment = idOf(session.payment_intent);
+    const added = await this._subscriptionService.addCreditPurchase({
+      organizationId,
+      type: creditType,
+      packId,
+      credits: sale.credits,
+      amount: total!,
+      currency,
+      stripeSessionId: session.id,
+      stripePaymentIntentId: payment || null,
+    });
+    if (added) {
+      console.log('stripe_credit_pack_added', {
+        session: session.id,
+        organizationId,
+        packId,
+        credits: sale.credits,
+      });
+    }
+
+    await this.applyEarlierRefund(payment);
+    return true;
+  }
+
+  // a refund made before the purchase was recorded found nothing to take back
+  private async applyEarlierRefund(paymentId: string) {
+    if (!paymentId) {
+      return;
+    }
+
+    try {
+      const { latest_charge } = await stripe.paymentIntents.retrieve(
+        paymentId,
+        { expand: ['latest_charge'] }
+      );
+      const charge = latest_charge as Stripe.Charge | null;
+      if (charge?.amount_refunded) {
+        await this._subscriptionService.refundCreditPurchase(
+          paymentId,
+          charge.amount_refunded,
+          charge.amount
+        );
+      }
+    } catch (err) {
+      console.error(
+        'stripe_credit_pack_refund_check_failed',
+        { paymentId },
+        err
+      );
     }
   }
 
@@ -889,10 +1185,11 @@ export class StripeService extends PaymentProviderAbstract {
 
     const list = await stripe.charges.list({
       customer,
-      limit: 1,
+      limit: 10,
     });
 
-    if (!list.data.filter((f) => f.amount > 1000).length) {
+    const latest = list.data.find((f) => !paidForPack(f));
+    if (!latest || latest.amount <= 1000) {
       return false;
     }
 
@@ -1562,7 +1859,7 @@ export class StripeService extends PaymentProviderAbstract {
         customer,
         limit: 100,
       })
-    ).data.filter((f) => f.status === 'succeeded');
+    ).data.filter((f) => f.status === 'succeeded' && !paidForPack(f));
 
     if (charges.some((f) => f.refunded || f.amount_refunded > 0)) {
       return {

@@ -144,6 +144,23 @@ export const creditsFor = ({
   engines: string[];
 }) => questions.length * engines.length * ANSWER_COST;
 
+// The balance counts bought credits, which are spent after the plan's
+// allowance. A charge the allowance does not cover keeps how much it did cover,
+// its last argument, and one that it does is stored as before
+export const allowancePart = (
+  { left, extra = 0 }: { left: number; extra?: number },
+  cost: number
+): [] | [number] => (cost > left - extra ? [left - extra] : []);
+
+// the refusal of a start the balance does not cover
+export const notEnoughCredits = (message: string) =>
+  new HttpException(
+    SeoService.packsEnabled()
+      ? `${message}. Extra credits can be bought on the SEO page.`
+      : message,
+    409
+  );
+
 // the brands of each answer come as they are stored
 const readBrands = (answers: { status: string; brands: string | null }[]) =>
   answers.map((a) => ({
@@ -201,6 +218,14 @@ export class SeoService {
     return SeoService.enabled() && process.env.POST0_SEO_MCP_ENABLED === 'true';
   }
 
+  // whether packs of extra credits are sold, a switch of its own. What was
+  // already bought counts whatever it says
+  static packsEnabled() {
+    return (
+      SeoService.enabled() && process.env.POST0_SEO_PACKS_ENABLED === 'true'
+    );
+  }
+
   assertEnabled() {
     if (!SeoService.enabled()) {
       throw new HttpException('Not found', 404);
@@ -247,13 +272,27 @@ export class SeoService {
       !this._post0AccessService.enabled() ||
       (await this._post0AccessService.hasActivePro(org));
     const limit = pro ? PRO_CREDITS : FREE_CREDITS;
+    const from = pro ? dayjs.utc().startOf('month') : dayjs(0);
     const used = await this._subscriptionService.usedCredits(
       org,
-      pro ? dayjs.utc().startOf('month') : dayjs(0),
+      from,
+      SEO_CREDITS_TYPE
+    );
+    // read after what was used, so work closing in between never adds credits
+    const { extra, covered } = await this._subscriptionService.extraCredits(
+      org,
+      from,
       SEO_CREDITS_TYPE
     );
 
-    return { left: Math.max(0, limit - used), limit, monthly: pro };
+    return {
+      // bought credits don't expire and don't count against the allowance
+      left: Math.max(0, limit - (used - covered)) + extra,
+      limit,
+      monthly: pro,
+      ...(extra ? { extra } : {}),
+      ...(SeoService.packsEnabled() ? { canBuy: true } : {}),
+    };
   }
 
   async countToday(what: string, org: string) {
@@ -623,8 +662,9 @@ export class SeoService {
     }
 
     const cost = creditsFor({ questions, engines });
-    if ((await this.credits(org)).left < cost) {
-      throw new HttpException('Not enough credits for this check', 409);
+    const balance = await this.credits(org);
+    if (balance.left < cost) {
+      throw notEnoughCredits('Not enough credits for this check');
     }
 
     if ((await this.countToday('seoChecks', org)) > MAX_CHECKS_PER_DAY) {
@@ -660,7 +700,8 @@ export class SeoService {
         id,
         org,
         SEO_CREDITS_TYPE,
-        cost
+        cost,
+        ...allowancePart(balance, cost)
       );
     } catch (err) {
       console.error(`Could not charge SEO check ${id}:`, err);

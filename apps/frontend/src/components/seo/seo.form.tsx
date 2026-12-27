@@ -25,7 +25,7 @@ import {
   ResultHeadline,
 } from '@post0/frontend/components/design/result';
 import { Working } from '@post0/frontend/components/design/working';
-import { CreditsLeft } from '@post0/frontend/components/seo/seo.lookups';
+import { CreditsLeft } from '@post0/frontend/components/seo/seo.credits';
 import {
   SEO_ENGINES,
   SEO_MAX_RANK_KEYWORDS,
@@ -1039,7 +1039,7 @@ export const SeoForm: FC<{
         </ResultCard>
       )}
       <div className="flex justify-center">
-        <CreditsLeft credits={overview.credits} />
+        <CreditsLeft credits={overview.credits} className="justify-center" />
       </div>
     </div>
   );

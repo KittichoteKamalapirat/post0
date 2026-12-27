@@ -7,6 +7,11 @@ import { SeoRankTrackerService } from './seo.rank.tracker.service';
 import { SeoService } from './seo.service';
 import { SeoTrackerService } from './seo.tracker.service';
 
+// the service is mocked below for what it pulls in, the ledger math is real
+const { SubscriptionService } = jest.requireActual(
+  '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service'
+);
+
 const mockCounts = new Map<string, number>();
 // when each lock runs out
 const mockLocks = new Map<string, number>();
@@ -63,7 +68,13 @@ const setup = ({ configured = true, ranking = false } = {}) => {
   const answers: any[] = [];
   const trackers: any[] = [];
   const deleted = new Set<string>();
-  let charges: { id: string; org: string; at: Date; credits: number }[] = [];
+  let charges: {
+    id: string;
+    org: string;
+    at: Date;
+    credits: number;
+    allowanceCredits?: number;
+  }[] = [];
   let replies: (engine: string, question: string) => AiAnswer = () => named();
 
   const submit = jest.fn(async (_: string, __: string, tag: string) => ({
@@ -92,8 +103,14 @@ const setup = ({ configured = true, ranking = false } = {}) => {
   // the plan lookup, a call to RevenueCat in production
   const plan = jest.fn(async () => true);
   const charge = jest.fn(
-    async (id: string, org: string, _type: string, credits: number) => {
-      charges.push({ id, org, at: new Date(), credits });
+    async (
+      id: string,
+      org: string,
+      _type: string,
+      credits: number,
+      allowanceCredits?: number
+    ) => {
+      charges.push({ id, org, at: new Date(), credits, allowanceCredits });
     }
   );
 
@@ -366,6 +383,25 @@ const setup = ({ configured = true, ranking = false } = {}) => {
         .reduce((all, c) => all + c.credits, 0),
     chargeCredits: charge,
   };
+  // the real ledger math, over these charges and purchases
+  const purchases: { organizationId: string; credits: number }[] = [];
+  const ledger = new SubscriptionService(
+    {
+      getCreditPurchases: async (org: string) =>
+        purchases
+          .filter((p) => p.organizationId === org)
+          .map((p) => ({ ...p, removedCredits: 0 })),
+      getPackCharges: async (org: string) =>
+        charges
+          .filter((c) => c.org === org && c.allowanceCredits !== undefined)
+          .map((c) => ({ ...c, createdAt: c.at })),
+    } as any,
+    {} as any,
+    {} as any
+  );
+  Object.assign(subscription, {
+    extraCredits: ledger.extraCredits.bind(ledger),
+  });
   const service = new SeoService(
     repository as any,
     provider as any,
@@ -478,6 +514,8 @@ const setup = ({ configured = true, ranking = false } = {}) => {
       at: new Date(),
       credits,
     });
+  const buy = (credits: number, org = 'org') =>
+    purchases.push({ organizationId: org, credits });
   const unspend = () => {
     charges = charges.filter((c) => !c.id.startsWith('spent-'));
   };
@@ -529,6 +567,7 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     makeDue,
     sweep,
     spend,
+    buy,
     unspend,
     runsOf,
     charges: () => charges,
@@ -550,6 +589,62 @@ describe('SeoTrackerService', () => {
   afterEach(() => {
     delete process.env.POST0_SEO_ENABLED;
     jest.restoreAllMocks();
+  });
+
+  // a check, a rank check and both weekly trackers each ask whether there are
+  // enough credits, and all of them go by the same balance
+  describe('out of credits', () => {
+    const ranking = {
+      domain: 'acme.com',
+      keywords: ['post scheduler', 'social calendar'],
+      market: 'us' as const,
+    };
+
+    it('stops everything alike, and bought credits start all of it again', async () => {
+      const world = setup({ ranking: true });
+      const ai = await world.tracked();
+      await world.trackRanks();
+      const [rank] = world.ranks!.trackers;
+      const longAgo = () => new Date(Date.now() - 2 * 60 * 60 * 1000);
+      world.spend(300);
+      world.makeDue(ai);
+      rank.nextRunAt = longAgo();
+      world.charge.mockClear();
+
+      await world.sweep();
+
+      expect([ai.pausedReason, rank.pausedReason]).toEqual([
+        'credits',
+        'credits',
+      ]);
+      await expect(world.checked()).rejects.toMatchObject({ status: 409 });
+      await expect(
+        world.ranks!.lookupService.checkRanks('org', ranking)
+      ).rejects.toMatchObject({ status: 409 });
+      expect(world.charge).not.toHaveBeenCalled();
+
+      world.buy(500);
+      world.anHourLater();
+      rank.updatedAt = longAgo();
+      await world.sweep();
+
+      expect([ai.pausedReason, rank.pausedReason]).toEqual([null, null]);
+      await world.checked();
+      await world.ranks!.lookupService.checkRanks('org', ranking);
+      // both weekly runs, one check and one rank check, none of it on the plan
+      expect(
+        world
+          .charges()
+          .slice(-4)
+          .map((c) => [c.credits, c.allowanceCredits])
+      ).toEqual([
+        [4, 0],
+        [2, 0],
+        [4, 0],
+        [2, 0],
+      ]);
+      expect(await world.left()).toBe(500 - 12);
+    });
   });
 
   describe('starting from a check', () => {

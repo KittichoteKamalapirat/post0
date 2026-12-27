@@ -6,6 +6,7 @@ import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import type {
   SeoAuditDetail,
   SeoAuditList,
+  SeoCreditPacks,
   SeoLookupKind,
   SeoRankTracking,
   SeoTodos,
@@ -46,6 +47,12 @@ export const useMounted = () => {
 export const useSeoOverview = () => {
   const load = useLoad();
   return useSWR<SeoOverview>('/seo/checks', load);
+};
+
+// the packs of extra credits on sale, and what was bought before
+export const useSeoCreditPacks = () => {
+  const load = useLoad();
+  return useSWR<SeoCreditPacks>('/seo/credits', load);
 };
 
 // The server fetches new answers only when a running check is read, so the

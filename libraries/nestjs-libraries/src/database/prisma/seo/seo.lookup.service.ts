@@ -5,6 +5,8 @@ import {
   SeoRepository,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import {
+  allowancePart,
+  notEnoughCredits,
   SEO_CREDITS_TYPE,
   SeoService,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
@@ -106,14 +108,14 @@ export class SeoLookupService {
     weekly?: SeoRankRun
   ) {
     // first, as it closes cut-off runs, which must not count as running
-    const { left } = await this._seoService.credits(org);
+    const balance = await this._seoService.credits(org);
     const running = await this._seoRepository.getRunningLookups(org);
     if (running.some((p) => p.kind === kind)) {
       throw new HttpException(KINDS[kind].running, 429);
     }
 
-    if (left < credits) {
-      throw new HttpException('Not enough credits', 409);
+    if (balance.left < credits) {
+      throw notEnoughCredits('Not enough credits');
     }
 
     const { counter, daily } = KINDS[kind];
@@ -136,7 +138,8 @@ export class SeoLookupService {
         lookup.id,
         org,
         SEO_CREDITS_TYPE,
-        credits
+        credits,
+        ...allowancePart(balance, credits)
       );
     } catch (err) {
       console.error(`Could not charge SEO lookup ${lookup.id}:`, err);

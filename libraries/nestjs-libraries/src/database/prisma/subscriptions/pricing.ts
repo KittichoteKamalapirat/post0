@@ -117,3 +117,20 @@ export const pricing: PricingInterface = {
     clipping_minutes: 600,
   },
 };
+
+export interface CreditPack {
+  id: string;
+  credits: number;
+  // US dollars, paid once
+  price: number;
+}
+
+// Packs of extra credits, by the type of credit they top up. Every number here
+// is provisional. A checkout keeps what it was sold with, so a pack can change
+// or go while one is open
+export const creditPacks: Record<string, CreditPack[]> = {
+  seo_credits: [
+    { id: 'seo_small', credits: 500, price: 9 },
+    { id: 'seo_large', credits: 2000, price: 29 },
+  ],
+};

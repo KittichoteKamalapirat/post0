@@ -24,7 +24,6 @@ import {
   useSeoLookup,
 } from '@post0/frontend/components/seo/use.seo';
 import {
-  SeoCredits,
   SeoLookup,
   SeoLookups,
 } from '@post0/frontend/components/seo/seo.types';
@@ -43,27 +42,6 @@ export const seoDate = (value: string) =>
 // a stored run can name a market that is no longer offered
 export const marketLabel = (market: SeoMarket) =>
   SEO_MARKETS[market]?.label ?? market;
-
-export const CreditsLeft: FC<{ credits: SeoCredits }> = ({
-  credits: { left, limit, monthly },
-}) => {
-  const t = useT();
-
-  return (
-    <div className="rounded-full bg-post0-fill px-[12px] py-[6px] text-[13px] font-[600] tabular-nums">
-      {monthly
-        ? t(
-            'seo_credits_month',
-            '{{left}} of {{limit}} credits left this month',
-            { left, limit }
-          )
-        : t('seo_credits_once', '{{left}} of {{limit}} credits left', {
-            left,
-            limit,
-          })}
-    </div>
-  );
-};
 
 export const LoadFailed: FC<{ text: string; onRetry?: () => void }> = ({
   text,

@@ -113,6 +113,7 @@ const setup = ({ configured = true } = {}) => {
         .filter((c) => c.org === org && !dayjs(c.at).isBefore(from))
         .reduce((sum, c) => sum + c.credits, 0),
     chargeCredits: charge,
+    extraCredits: async () => ({ extra: 0, covered: 0 }),
   };
   const seo = new SeoService(
     repository as never,

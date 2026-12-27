@@ -69,6 +69,10 @@ vi.mock('@post0/react/helpers/delete.dialog', () => ({
 }));
 vi.mock('@post0/frontend/components/layout/new-modal', () => ({
   useDecisionModal: () => ({ open: api.decide }),
+  useModals: () => ({ openModal: vi.fn() }),
+}));
+vi.mock('@post0/frontend/components/layout/user.context', () => ({
+  useUser: () => ({ role: 'ADMIN' }),
 }));
 vi.mock('@post0/frontend/components/billing/post0.paywall', () => ({
   usePost0Paywall: () => api.paywall,
@@ -1153,6 +1157,20 @@ it('gives a free workspace no date for a check its credits cannot pay', async ()
   expect(card.queryByText(/Next check/)).toBeNull();
 });
 
+it('offers more credits next to a plan for a paused week, where they are sold', async () => {
+  state.overview = overview({
+    credits: { ...free(0), canBuy: true },
+    tracker: tracker([point('c1', 0, 50)], { pausedReason: 'credits' }),
+  });
+  show();
+  const card = within(await weekly());
+
+  expect(
+    card.getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+  expect(card.getByRole('button', { name: 'Get more credits' })).toBeTruthy();
+});
+
 it('opens the paywall where there is one', async () => {
   api.paywall = vi.fn();
   state.overview = overview({
@@ -1299,6 +1317,22 @@ it('does not start a weekly check a free workspace cannot pay for once', async (
   expect(weeklyButton().disabled).toBe(true);
   await act(async () => press('Start the weekly check'));
   expect(posted('/seo/trackers')).toEqual([]);
+});
+
+it('names more credits as a way to start it too, where they are sold', async () => {
+  state.overview = overview({ credits: { ...free(3), canBuy: true } });
+  await openDone();
+
+  expect(
+    screen.getByText(
+      'A weekly check needs more credits or a plan with monthly credits. A week uses 6 credits and you have 3.'
+    )
+  ).toBeTruthy();
+  const card = within(weeklyButton().parentElement!);
+  expect(
+    card.getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+  expect(card.getByRole('button', { name: 'Get more credits' })).toBeTruthy();
 });
 
 it('does not start it for a paid workspace short of one run, and says until when', async () => {

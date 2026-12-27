@@ -24,6 +24,7 @@ import {
   serverMessage,
 } from '@post0/frontend/components/seo/seo.form';
 import { seoDate } from '@post0/frontend/components/seo/seo.lookups';
+import { BuyCredits } from '@post0/frontend/components/seo/seo.credits';
 import {
   SeoCheck,
   SeoCredits,
@@ -346,8 +347,9 @@ export const WeeklyScore: FC<{
                       'Paused: your free credits are used up.'
                     )}
               </p>
-              <div className="py-[4px]">
+              <div className="flex flex-wrap gap-[8px] py-[4px]">
                 <UpgradeButton />
+                <BuyCredits credits={credits} />
               </div>
             </>
           ) : tracker.pausedReason ? (
@@ -501,6 +503,12 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
                     'A week uses {{count}} credits and you have {{left}}. You can start it when your monthly credits renew.',
                     { count: cost, left }
                   )
+                : data.credits.canBuy
+                ? t(
+                    'seo_weekly_needs_more',
+                    'A weekly check needs more credits or a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
+                    { count: cost, left }
+                  )
                 : t(
                     'seo_weekly_needs_plan',
                     'A weekly check needs a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
@@ -509,7 +517,12 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
             }
           />
         )}
-        {cannotPay && !monthly && <UpgradeButton />}
+        {cannotPay && !monthly && (
+          <div className="flex flex-wrap gap-[8px]">
+            <UpgradeButton />
+            <BuyCredits credits={data.credits} />
+          </div>
+        )}
         <Problem text={error} />
       </div>
     </Fold>

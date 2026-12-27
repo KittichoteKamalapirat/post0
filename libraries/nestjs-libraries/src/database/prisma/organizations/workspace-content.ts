@@ -16,6 +16,7 @@ export const unusedWorkspace: Prisma.OrganizationWhereInput = {
   autoPost: { none: {} },
   Comments: { none: {} },
   credits: { none: {} },
+  creditPurchases: { none: {} },
   clippings: { none: {} },
   customers: { none: {} },
   errors: { none: {} },

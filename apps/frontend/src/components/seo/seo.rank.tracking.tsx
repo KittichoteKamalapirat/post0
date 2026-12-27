@@ -34,6 +34,7 @@ import {
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
 import { UpgradeButton } from '@post0/frontend/components/seo/seo.weekly';
+import { BuyCredits } from '@post0/frontend/components/seo/seo.credits';
 import {
   SeoCredits,
   SeoLookups,
@@ -193,8 +194,9 @@ const Price: FC<{
   cost: number;
   credits: SeoCredits;
   starting?: boolean;
-}> = ({ cost, credits: { left, monthly }, starting }) => {
+}> = ({ cost, credits, starting }) => {
   const t = useT();
+  const { left, monthly, canBuy } = credits;
 
   return (
     <>
@@ -221,6 +223,12 @@ const Price: FC<{
                     'A week uses {{count}} credits and you have {{left}}. You can start it when your monthly credits renew.',
                     { count: cost, left }
                   )
+                : canBuy
+                ? t(
+                    'seo_weekly_needs_more',
+                    'A weekly check needs more credits or a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
+                    { count: cost, left }
+                  )
                 : t(
                     'seo_weekly_needs_plan',
                     'A weekly check needs a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
@@ -229,8 +237,9 @@ const Price: FC<{
             }
           />
           {!monthly && (
-            <div>
+            <div className="flex flex-wrap gap-[8px]">
               <UpgradeButton />
+              <BuyCredits credits={credits} />
             </div>
           )}
         </>
@@ -277,8 +286,9 @@ const Paused: FC<{ tracker: SeoRankTracking; credits: SeoCredits }> = ({
             )
           : t('seo_weekly_free_used', 'Paused: your free credits are used up.')}
       </p>
-      <div className="py-[4px]">
+      <div className="flex flex-wrap gap-[8px] py-[4px]">
         <UpgradeButton />
+        <BuyCredits credits={credits} />
       </div>
     </>
   );

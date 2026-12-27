@@ -9,8 +9,15 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Organization } from '@prisma/client';
+import { Organization, User } from '@prisma/client';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
+import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
+import { CheckPolicies } from '@post0/backend/services/auth/permissions/permissions.ability';
+import {
+  AuthorizationActions,
+  Sections,
+} from '@post0/backend/services/auth/permissions/permission.exception.class';
+import { SeoCreditsService } from '@post0/nestjs-libraries/database/prisma/seo/seo.credits.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
@@ -18,7 +25,9 @@ import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoAuditService } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.service';
 import {
+  BuySeoCreditsDto,
   CheckSeoRanksDto,
+  ConfirmSeoCreditsDto,
   ListSeoAuditPagesDto,
   ListSeoLookupsDto,
   SearchSeoKeywordsDto,
@@ -40,8 +49,35 @@ export class SeoController {
     private _seoTrackerService: SeoTrackerService,
     private _seoSiteService: SeoSiteService,
     private _seoRankTrackerService: SeoRankTrackerService,
-    private _seoAuditService: SeoAuditService
+    private _seoAuditService: SeoAuditService,
+    private _seoCreditsService: SeoCreditsService
   ) {}
+
+  // packs of extra credits, for who manages billing
+  @Get('/credits')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  getCreditPacks(@GetOrgFromRequest() org: Organization) {
+    return this._seoCreditsService.list(org.id);
+  }
+
+  @Post('/credits/checkout')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  buyCredits(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Body() { pack }: BuySeoCreditsDto
+  ) {
+    return this._seoCreditsService.buy(org, user, pack);
+  }
+
+  @Post('/credits/confirm')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  confirmCredits(
+    @GetOrgFromRequest() org: Organization,
+    @Body() { session }: ConfirmSeoCreditsDto
+  ) {
+    return this._seoCreditsService.confirm(org.id, session);
+  }
 
   @Get('/checks')
   getChecks(@GetOrgFromRequest() org: Organization) {

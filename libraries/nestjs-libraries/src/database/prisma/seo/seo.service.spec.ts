@@ -77,6 +77,8 @@ const setup = ({
   const checks: any[] = [];
   const answers: any[] = [];
   let charges: { id: string; org: string; at: Date; credits: number }[] = [];
+  // bought credits still unspent, as the ledger counts them
+  let bought = 0;
 
   const owns = (org: string, checkId: string) =>
     checks.some((c) => c.id === checkId && c.organizationId === org);
@@ -231,6 +233,7 @@ const setup = ({
           .filter((c) => c.org === org && !from.isAfter(c.at))
           .reduce((all, c) => all + c.credits, 0),
       chargeCredits: charge,
+      extraCredits: async () => ({ extra: bought, covered: 0 }),
     } as any,
     { enabled: () => true, hasActivePro: async () => pro } as any,
     {
@@ -276,6 +279,9 @@ const setup = ({
     charge,
     left,
     spend,
+    buy: (credits: number) => {
+      bought = credits;
+    },
     later,
     age,
     open,
@@ -343,6 +349,70 @@ describe('SeoService', () => {
         { id: 'gemini', label: 'Gemini' },
         { id: 'google_ai_overview', label: 'Google AI Overviews' },
       ],
+    });
+  });
+
+  describe('bought credits', () => {
+    afterEach(() => {
+      delete process.env.POST0_SEO_PACKS_ENABLED;
+    });
+
+    it('are part of what is left, and can be bought only while the switch is on', async () => {
+      const { service, buy, spend } = setup();
+      const plain = { left: 300, limit: 300, monthly: true };
+      await expect(service.credits('org')).resolves.toEqual(plain);
+
+      buy(500);
+      spend(290);
+      const withExtra = { left: 510, limit: 300, monthly: true, extra: 500 };
+      await expect(service.credits('org')).resolves.toEqual(withExtra);
+      expect((await service.getChecks('org')).credits).toEqual(withExtra);
+
+      process.env.POST0_SEO_PACKS_ENABLED = 'true';
+      await expect(service.credits('org')).resolves.toEqual({
+        ...withExtra,
+        canBuy: true,
+      });
+      // the packs switch alone turns nothing on
+      delete process.env.POST0_SEO_ENABLED;
+      await expect(service.credits('org')).resolves.toEqual(withExtra);
+    });
+
+    it('pay what the allowance cannot, and the charge says how much it paid', async () => {
+      const { service, charge, buy, spend } = setup();
+      buy(500);
+      spend(297);
+
+      const { id } = (await service.startCheck('org', body))!;
+
+      expect(charge).toHaveBeenCalledWith(id, 'org', 'seo_credits', 4, 3);
+    });
+
+    it('start a check when the whole allowance is used up', async () => {
+      const { service, charge, buy, spend } = setup();
+      buy(4);
+      spend(300);
+
+      const { id } = (await service.startCheck('org', body))!;
+
+      expect(charge).toHaveBeenCalledWith(id, 'org', 'seo_credits', 4, 0);
+    });
+
+    it('are offered in the refusal only while they can be bought', async () => {
+      const { service, charge, spend } = setup();
+      spend(300);
+
+      await expect(service.startCheck('org', body)).rejects.toMatchObject({
+        status: 409,
+        message: 'Not enough credits for this check',
+      });
+      process.env.POST0_SEO_PACKS_ENABLED = 'true';
+      await expect(service.startCheck('org', body)).rejects.toMatchObject({
+        status: 409,
+        message:
+          'Not enough credits for this check. Extra credits can be bought on the SEO page.',
+      });
+      expect(charge).not.toHaveBeenCalled();
     });
   });
 
