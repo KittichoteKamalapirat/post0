@@ -16,7 +16,28 @@ import type { SeoOverview } from './seo.types';
 
 const api = vi.hoisted(() => ({ request: vi.fn() }));
 const account = vi.hoisted(() => ({ role: 'SUPERADMIN', post0Guest: false }));
-const nav = vi.hoisted(() => ({ search: '' }));
+const nav = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const state = {
+    search: '',
+    replaced: [] as string[],
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    go: (url: string) => {
+      state.search = url.split('?')[1] ?? '';
+      listeners.forEach((listener) => listener());
+    },
+    replace: (url: string) => {
+      state.replaced.push(url);
+      state.go(url);
+    },
+  };
+  return state;
+});
 
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
@@ -31,10 +52,16 @@ vi.mock(
   '@post0/frontend/components/launches/helpers/use.open.composer',
   () => ({ useOpenComposer: () => vi.fn() })
 );
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(nav.search),
-}));
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useRouter: () => ({ push: nav.go, replace: nav.replace }),
+    useSearchParams: () =>
+      new URLSearchParams(
+        useSyncExternalStore(nav.subscribe, () => nav.search)
+      ),
+  };
+});
 vi.mock('@post0/react/translation/get.transation.service.client', async () => {
   const { createInstance } = await import('i18next');
   const en = await import(
@@ -107,6 +134,7 @@ const assign = vi.fn();
 
 beforeEach(() => {
   nav.search = '';
+  nav.replaced = [];
   account.role = 'SUPERADMIN';
   account.post0Guest = false;
   state = {
@@ -183,8 +211,7 @@ const show = () =>
     </SWRConfig>
   );
 
-const getMore = () =>
-  screen.findByRole('button', { name: 'Get more credits' });
+const getMore = () => screen.findByRole('button', { name: 'Get more credits' });
 const openDialog = async () => {
   fireEvent.click(await getMore());
   await screen.findByRole('button', { name: 'Buy 500 credits for $9.00' });
@@ -195,11 +222,14 @@ it.each([
   [{ left: 500, monthly: true }, '0 of 30 monthly credits left · 500 extra'],
   [{ left: 517, monthly: false }, '17 of 30 free credits left · 500 extra'],
   [{ left: 17, monthly: true, extra: 0 }, '17 of 30 credits left this month'],
-])('shows what is left of the plan apart from what was bought (%o)', async (patch, line) => {
-  state.credits = { ...state.credits, ...patch };
-  show();
-  expect(await screen.findByText(line)).toBeTruthy();
-});
+])(
+  'shows what is left of the plan apart from what was bought (%o)',
+  async (patch, line) => {
+    state.credits = { ...state.credits, ...patch };
+    show();
+    expect(await screen.findByText(line)).toBeTruthy();
+  }
+);
 
 it.each([
   ['packs are switched off', { canBuy: undefined }, {}],
@@ -210,9 +240,7 @@ it.each([
   Object.assign(account, who);
   show();
   await screen.findByText(/monthly credits left/);
-  expect(
-    screen.queryByRole('button', { name: 'Get more credits' })
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Get more credits' })).toBeNull();
 });
 
 it('lists the packs, what they do and what was bought before', async () => {
@@ -334,6 +362,52 @@ it('does not say credits were added when the payment was refused', async () => {
     )
   ).toBeTruthy();
   expect(screen.queryByText(/^Thank you/)).toBeNull();
+});
+
+it.each([
+  ['added', { paid: true, added: true }, /^Thank you/],
+  ['refused', { paid: true, added: false }, /^We got your payment/],
+])(
+  'leaves the return address once the credits are %s, and says so still',
+  async (_, answered, words) => {
+    state.confirm = () => reply(answered);
+    nav.search = 'pack=success&session=cs_test_1';
+    show();
+
+    await screen.findByText(words);
+    await act(async () => {});
+    expect(nav.replaced).toEqual(['/seo']);
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(posted('/seo/credits/confirm')).toHaveLength(1);
+  }
+);
+
+it('keeps the return address while the payment is not confirmed, so a refresh asks again', async () => {
+  state.confirm = () => reply({ paid: false, added: false });
+  nav.search = 'pack=success&session=cs_test_1';
+  show();
+
+  await screen.findByText(/^Your payment is not confirmed yet./);
+  await act(async () => {});
+  expect(nav.replaced).toEqual([]);
+});
+
+it('does not pull a buyer back from the tab they have moved to', async () => {
+  let answer!: () => void;
+  state.confirm = () =>
+    new Promise(
+      (resolve) => (answer = () => resolve(reply({ paid: true, added: true })))
+    );
+  nav.search = 'pack=success&session=cs_test_1';
+  show();
+  await screen.findByText('Adding your extra credits...');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Google rank' }));
+  await act(async () => answer());
+
+  expect(nav.replaced).toEqual([]);
+  expect(nav.search).toBe('tab=ranks');
+  expect(screen.getByText(/^Thank you/)).toBeTruthy();
 });
 
 it('confirms nothing on an ordinary visit', async () => {
