@@ -958,6 +958,8 @@ it('tracks a finished check from its result, asking before it replaces another s
   const button = await screen.findByRole('button', {
     name: 'Track these instead',
   });
+  // tracking is on, for other keywords, so the fold must not say it is off
+  expect(screen.queryByText('Off')).toBeNull();
 
   api.confirm.mockResolvedValueOnce(false);
   await act(async () => {
