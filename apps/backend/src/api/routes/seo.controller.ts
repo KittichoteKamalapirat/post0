@@ -55,6 +55,11 @@ export class SeoController {
     return this._seoService.getCheck(org.id, id);
   }
 
+  @Get('/checks/:id/todos')
+  getTodos(@GetOrgFromRequest() org: Organization, @Param('id') id: string) {
+    return this._seoService.getTodos(org.id, id);
+  }
+
   @Post('/trackers')
   startTracker(
     @GetOrgFromRequest() org: Organization,

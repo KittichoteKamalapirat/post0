@@ -191,6 +191,8 @@ const setup = ({
       updatePendingAnswer: save,
       saveOtherBrands: saveOthers,
       endCheck: end,
+      getTodoState: async (org: string, id: string) =>
+        owns(org, id) ? { ...checks.find((c) => c.id === id) } : null,
       claimTodoTry: async (org: string, id: string, max: number) => {
         const check = checks.find(
           (c) =>

@@ -124,6 +124,8 @@ export type SeoTodo = {
   question?: string;
   domain?: string;
 };
+// null: not made. making: another reader is at it, so ask again
+export type SeoTodos = { todos: SeoTodo[] | null; making: boolean };
 
 // the AI search form, filled from a website
 export type SeoSetup = {

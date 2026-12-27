@@ -160,6 +160,42 @@ export class SeoRepository {
     });
   }
 
+  // the to-do list of a check, and whether it may still be asked for
+  getTodoState(org: string, id: string) {
+    return this._seoCheck.model.seoCheck.findFirst({
+      where: {
+        id,
+        organizationId: org,
+      },
+      select: {
+        status: true,
+        todos: true,
+        todoTries: true,
+      },
+    });
+  }
+
+  // counted before the model is asked, so a call cut off counts too
+  claimTodoTry(org: string, id: string, max: number) {
+    return this._seoCheck.model.seoCheck.updateMany({
+      where: {
+        id,
+        organizationId: org,
+        status: 'done',
+        todos: null,
+        todoTries: { lt: max },
+      },
+      data: { todoTries: { increment: 1 } },
+    });
+  }
+
+  saveTodos(org: string, id: string, todos: string) {
+    return this._seoCheck.model.seoCheck.updateMany({
+      where: { id, organizationId: org, todos: null },
+      data: { todos },
+    });
+  }
+
   getRunningChecks(org: string) {
     return this._seoCheck.model.seoCheck.findMany({
       where: {
