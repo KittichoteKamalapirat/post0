@@ -61,6 +61,9 @@ const ABOUT_A_WEEK = 10 * 24 * 60 * 60 * 1000;
 const MAX_TODOS = 3;
 const MAX_NEW_BRANDS = 5;
 
+// the longest gap between two checks that still says a keyword moved
+const COMPARED_DAYS = 14;
+
 const day = (date: Date) => dayjs.utc(date).format('D MMMM');
 const strong = (text: string) => `<strong>${escapeHtml(text)}</strong>`;
 const heading = (text: string) =>
@@ -183,6 +186,13 @@ const movedLine = (
     : `${name}: now at ${current.position}, it was not in the top ${depth}`;
 };
 
+// a check found weeks ago is no longer what a keyword moved from
+const recent = (row: SeoTrackedKeyword): SeoTrackedKeyword =>
+  row.previous &&
+  dayjs(row.current?.date).diff(row.previous.date, 'day') > COMPARED_DAYS
+    ? { ...row, change: row.change && 'unknown' }
+    : row;
+
 // The Google rank part of an email, or all of it. Its summary is safe for a
 // subject line, as it holds numbers only
 const rankPart = ({
@@ -190,7 +200,7 @@ const rankPart = ({
   place,
   depth,
   latest,
-  rows,
+  rows: tracked,
   nextRunAt,
 }: RankWeek) => {
   if (latest?.status === 'failed') {
@@ -206,6 +216,7 @@ const rankPart = ({
     };
   }
 
+  const rows = tracked.map(recent);
   const count = (change: string) =>
     rows.filter((p) => p.change === change).length;
   const moves = [
