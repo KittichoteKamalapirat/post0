@@ -418,7 +418,8 @@ export class SeoRepository {
     });
   }
 
-  // the check it is started from is its first run
+  // The check it is started from is its first run. The customer has seen it, so
+  // it owes no report, even as a run of a weekly check they stopped
   createTracker(
     org: string,
     data: {
@@ -431,20 +432,33 @@ export class SeoRepository {
     },
     checkId: string
   ) {
-    return this._seoTracker.model.seoTracker.create({
-      data: {
-        organizationId: org,
-        ...data,
-        checks: { connect: { id: checkId, organizationId: org } },
-      },
-      select: { id: true },
+    return this._transaction.model.$transaction(async (tx) => {
+      await tx.seoCheck.updateMany({
+        where: { id: checkId, organizationId: org },
+        data: { reportDue: false },
+      });
+      return tx.seoTracker.create({
+        data: {
+          organizationId: org,
+          ...data,
+          checks: { connect: { id: checkId, organizationId: org } },
+        },
+        select: { id: true },
+      });
     });
   }
 
+  // nobody is told about the runs of a weekly check that was stopped
   stopTracker(org: string, id: string) {
-    return this._seoTracker.model.seoTracker.updateMany({
-      where: { id, organizationId: org, deletedAt: null },
-      data: { deletedAt: new Date() },
+    return this._transaction.model.$transaction(async (tx) => {
+      await tx.seoCheck.updateMany({
+        where: { trackerId: id, organizationId: org, reportDue: true },
+        data: { reportDue: false },
+      });
+      return tx.seoTracker.updateMany({
+        where: { id, organizationId: org, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
     });
   }
 
