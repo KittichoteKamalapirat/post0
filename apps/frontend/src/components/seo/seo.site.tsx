@@ -1,0 +1,177 @@
+'use client';
+
+import 'reflect-metadata';
+import { Dispatch, FC, FormEvent, SetStateAction, useState } from 'react';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { Button } from '@post0/react/form/button';
+import { Input } from '@post0/react/form/input';
+import {
+  RowButton,
+  SettingsEmpty,
+  SettingsHeader,
+  SettingsSection,
+} from '@post0/frontend/components/design/primitives';
+import { SiteCheckReport } from '@post0/frontend/components/post0-site/site-check';
+import { SeoWebsiteDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import {
+  useSeoOverview,
+  useSeoSiteCheck,
+} from '@post0/frontend/components/seo/use.seo';
+import {
+  invalidFields,
+  Problem,
+} from '@post0/frontend/components/seo/seo.form';
+
+// typed is null until the customer writes in the field, asked is the website
+// whose result is shown
+export type SeoSiteDraft = { typed: string | null; asked: string };
+
+export const emptySiteDraft: SeoSiteDraft = { typed: null, asked: '' };
+
+export const SeoSite: FC<{
+  draft: SeoSiteDraft;
+  setDraft: Dispatch<SetStateAction<SeoSiteDraft>>;
+}> = ({ draft, setDraft }) => {
+  const t = useT();
+  const { data: overview } = useSeoOverview();
+  const { data, error, isValidating, mutate } = useSeoSiteCheck(draft.asked);
+  const [invalid, setInvalid] = useState(false);
+  // until then, the website of the last AI search check
+  const address = draft.typed ?? overview?.checks[0]?.domain ?? '';
+  const result = error ? undefined : data;
+
+  const problem = () => {
+    if (!error) {
+      return null;
+    }
+    // our own limit per address, which has no words for a customer
+    if (error.message.startsWith('ThrottlerException')) {
+      return t(
+        'seo_site_busy',
+        'That is a lot of checks. Please try again in an hour.'
+      );
+    }
+    // the checker says what is wrong with a website in words for its owner
+    return (
+      ([400, 422, 429].includes(error.status!) && error.message) ||
+      t('seo_site_failed', 'We could not check this website. Please try again.')
+    );
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (isValidating) {
+      return;
+    }
+    const wrong = !!invalidFields(SeoWebsiteDto, { domain: address }).size;
+    setInvalid(wrong);
+    if (wrong) {
+      return;
+    }
+    if (address === draft.asked) {
+      void mutate();
+      return;
+    }
+    setDraft({ typed: address, asked: address });
+  };
+
+  const reading = t(
+    'seo_site_reading',
+    'Reading {{site}}. This can take up to half a minute.',
+    {
+      site: draft.asked,
+      // React escapes it already
+      interpolation: { escapeValue: false },
+    }
+  );
+
+  return (
+    <>
+      <SettingsHeader
+        description={t(
+          'seo_site_description',
+          'See what ChatGPT, Claude, Perplexity and Google AI find on a website, and what to fix.'
+        )}
+      />
+      <form onSubmit={submit} noValidate>
+        <SettingsSection title={t('seo_site_new', 'Check a website')}>
+          <div className="flex items-end gap-[12px] px-[18px] py-[14px] mobile:flex-col mobile:items-stretch">
+            <div className="flex-1 min-w-0">
+              <Input
+                disableForm
+                removeError
+                name="site"
+                label="Website"
+                translationKey="seo_website"
+                aria-label={t('seo_website', 'Website')}
+                placeholder="example.com"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                value={address}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, typed: e.target.value }))
+                }
+              />
+            </div>
+            <Button type="submit" loading={isValidating} className="shrink-0">
+              {t('seo_check_site', 'Check my site')}
+            </Button>
+          </div>
+          <div className="flex flex-col gap-[2px] px-[18px] py-[12px]">
+            <p className="text-[13px] text-post0-muted">
+              {t(
+                'seo_site_free',
+                'Free. We check your home page, and nothing is saved.'
+              )}
+            </p>
+            <Problem
+              text={
+                invalid &&
+                t('seo_website_problem', 'Write a website like example.com.')
+              }
+            />
+            <Problem text={!isValidating && problem()} />
+          </div>
+        </SettingsSection>
+      </form>
+
+      <p role="status" className="sr-only">
+        {isValidating
+          ? reading
+          : result
+          ? `${result.verdict} ${result.score}/100`
+          : ''}
+      </p>
+      {isValidating && !result && (
+        <SettingsEmpty>
+          <span className="[overflow-wrap:anywhere]">{reading}</span>
+        </SettingsEmpty>
+      )}
+      {!!result && (
+        <div className="flex flex-col gap-[24px]">
+          <SiteCheckReport result={result} layout="panel" />
+          <div className="flex flex-wrap items-center gap-[10px]">
+            <RowButton disabled={isValidating} onClick={() => mutate()}>
+              {t('seo_site_check_again', 'Check again')}
+            </RowButton>
+            <span className="text-[13px] text-post0-muted">
+              {t(
+                'seo_site_checked_at',
+                'Checked at {{time}}. We read a site again after two minutes.',
+                {
+                  time: new Date(result.checkedAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                  interpolation: { escapeValue: false },
+                }
+              )}
+            </span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

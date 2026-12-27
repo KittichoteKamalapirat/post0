@@ -36,12 +36,17 @@ import {
   SeoRanks,
 } from '@post0/frontend/components/seo/seo.ranks';
 import {
+  emptySiteDraft,
+  SeoSite,
+  SeoSiteDraft,
+} from '@post0/frontend/components/seo/seo.site';
+import {
   SeoKeywordInput,
   SeoOverview,
   SeoRankInput,
 } from '@post0/frontend/components/seo/seo.types';
 
-const TABS = ['ai', 'keywords', 'ranks'] as const;
+const TABS = ['ai', 'keywords', 'ranks', 'site'] as const;
 type Tab = (typeof TABS)[number];
 
 const address = (tab: Tab, opened?: { result?: string; lookup?: string }) => {
@@ -162,10 +167,12 @@ export const Seo: FC = () => {
   const [keywordDraft, setKeywordDraft] =
     useState<SeoKeywordInput>(emptyKeywordDraft);
   const [rankDraft, setRankDraft] = useState<SeoRankInput>(emptyRankDraft);
+  const [siteDraft, setSiteDraft] = useState<SeoSiteDraft>(emptySiteDraft);
   const names: Record<Tab, string> = {
     ai: t('seo_tab_ai', 'AI search'),
     keywords: t('seo_tab_keywords', 'Keyword ideas'),
     ranks: t('seo_tab_ranks', 'Google rank'),
+    site: t('seo_tab_site', 'Site check'),
   };
   // a stored result of the keyword or rank tab
   const lookups = {
@@ -215,6 +222,9 @@ export const Seo: FC = () => {
         )}
         {tab === 'ranks' && (
           <SeoRanks draft={rankDraft} setDraft={setRankDraft} {...lookups} />
+        )}
+        {tab === 'site' && (
+          <SeoSite draft={siteDraft} setDraft={setSiteDraft} />
         )}
       </div>
     </div>
