@@ -484,6 +484,24 @@ describe('SEO MCP tools', () => {
     );
   });
 
+  it('says which weeks to compare', () => {
+    expect(toolsFor(null).getPost0SeoScore.description).toContain(
+      'compare the last two weeks that have a score'
+    );
+  });
+
+  it('says that a missing to-do list is not an empty one', () => {
+    const tool = toolsFor(null).getPost0AiSearchCheck;
+    const todos = tool.outputSchema['~standard'].jsonSchema.output({
+      target: 'draft-07',
+    }).properties.results.properties.todos;
+
+    for (const text of [tool.description, todos.description]) {
+      expect(text).toContain('null when there is no list to give');
+      expect(text).toContain('empty when there is nothing to suggest');
+    }
+  });
+
   describe('starting an AI search check', () => {
     it('reads the request as the app does and charges a credit per question and assistant', async () => {
       const { call, checks, charge, tools } = setup();
@@ -664,6 +682,54 @@ describe('SEO MCP tools', () => {
       );
       // our reading of the answers, never the provider's text
       expect(JSON.stringify(result)).not.toContain('schedule posts.');
+    });
+
+    it('still gives a finished check when its to-do list cannot be read', async () => {
+      const { call, answer, seo } = setup();
+      await call('checkPost0AiSearch', check);
+      answer(() => answered('Acme does.', 'acme.com'));
+      jest.spyOn(seo, 'getTodos').mockRejectedValue(new Error('redis down'));
+
+      expect(
+        await call('getPost0AiSearchCheck', { checkId: 'check-1' })
+      ).toMatchObject({
+        status: 'done',
+        results: { score: { percent: 100 }, todos: null },
+      });
+    });
+
+    it('leaves out a source address over 2000 characters and reads only the start of its title', async () => {
+      const { call, answer, tools } = setup();
+      await call('checkPost0AiSearch', check);
+      answer(() => ({
+        state: 'answered',
+        answer: 'Acme does.',
+        citations: [
+          {
+            url: `https://reddit.com/${'a'.repeat(2000)}`,
+            domain: 'reddit.com',
+            title: `Start${' '.repeat(400)}end`,
+            position: 1,
+          },
+        ],
+      }));
+
+      const result = await call('getPost0AiSearchCheck', {
+        checkId: 'check-1',
+      });
+
+      expect(result.results.sources).toEqual([
+        {
+          domain: 'reddit.com',
+          kind: 'community',
+          answers: 4,
+          url: null,
+          title: 'Start',
+        },
+      ]);
+      expect(tools.getPost0AiSearchCheck.outputSchema.parse(result)).toEqual(
+        result
+      );
     });
 
     it('says why a check failed', async () => {
@@ -1230,6 +1296,18 @@ describe('SEO MCP tools', () => {
       expect(tools.checkPost0Site.outputSchema.safeParse(result).success).toBe(
         true
       );
+    });
+
+    it('leaves out a website address over 2000 characters', async () => {
+      const { call, siteChecker } = setup();
+      siteChecker.check.mockResolvedValue({
+        ...siteResult,
+        url: `https://acme.com/${'a'.repeat(2000)}`,
+      });
+
+      expect(
+        await call('checkPost0Site', { domain: 'acme.com' })
+      ).toMatchObject({ url: null, host: 'acme.com' });
     });
 
     it('passes on why the website could not be read', async () => {
