@@ -176,6 +176,21 @@ integration('SEO site audits in PostgreSQL', () => {
     expect(await repository.getRunningAudits(org)).toHaveLength(2);
   });
 
+  it('leaves a cut off audit out of the count, and deletes only its own', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const { id } = await repository.createAudit(org, 'acme.com', 50);
+    await repository.createAudit(org, 'acme.com', 50);
+
+    await repository.endAudit(org, id, { status: 'failed', cutOff: true });
+    expect(await repository.countAuditsSince(org, new Date(0))).toBe(1);
+
+    await repository.deleteAudit(other, id);
+    expect(await repository.getAudit(org, id)).not.toBeNull();
+    await repository.deleteAudit(org, id);
+    expect(await repository.getAudit(org, id)).toBeNull();
+  });
+
   it('counts a workspace that only has a site audit as used', async () => {
     const org = await workspace();
     await repository.createAudit(org, 'acme.com', 50);
@@ -215,7 +230,7 @@ integration('SEO site audits in PostgreSQL', () => {
     const { id } = await service.start(org, { domain: 'acme.com' });
     await service.run(org, id);
 
-    const audit = await service.get(org, id);
+    const audit = await service.get(org, id, 1);
     expect(audit).toMatchObject({ status: 'done', pagesRead: 2 });
     expect(audit.pages.map((p) => [p.url, p.severity])).toEqual([
       ['https://acme.com/', 'problem'],
