@@ -1489,14 +1489,20 @@ it('keeps what was typed while the website was read', async () => {
 });
 
 it('does not fill in one website with what another said', async () => {
+  const CHANGED =
+    'Nothing was filled in, because you changed the website while we read it.';
   const finish = heldSetup();
   show();
   await website('post0.ai');
   press(FILL);
 
   type('Website', 'other.com');
+  // said at once, not when the answer about the other website arrives
+  expect(screen.getByText(CHANGED)).toBeTruthy();
+  expect(screen.queryByText(READING)).toBeNull();
   await finish();
 
+  expect(screen.getByText(CHANGED)).toBeTruthy();
   expect(value('Brand name')).toBe('');
   expect(value('Question 1')).toBe('');
   expect(screen.queryByText(FILLED)).toBeNull();
@@ -1797,7 +1803,9 @@ it("offers the site check as a fourth tab, with the last check's website", async
   expect(nav.last()).toBe('/seo?tab=site');
   await vi.waitFor(() => expect(value('Website')).toBe(BRAND.domain));
   expect(
-    screen.getByText('Free. We check your home page, and nothing is saved.')
+    screen.getByText(
+      'Free. We check your home page and keep the result for two minutes.'
+    )
   ).toBeTruthy();
   // looking is not asking
   expect(posted('/seo/site')).toEqual([]);
@@ -1815,11 +1823,14 @@ it('brings the open tab into view where the tabs scroll sideways', async () => {
   Element.prototype.scrollIntoView = function (this: Element) {
     shown.push(this.textContent);
   };
-  show();
-  await siteTab();
+  try {
+    show();
+    await siteTab();
 
-  expect(shown.at(-1)).toBe('Site check');
-  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    expect(shown.at(-1)).toBe('Site check');
+  } finally {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  }
 });
 
 it("shows the shared checker's result, with a stranger's words as text", async () => {

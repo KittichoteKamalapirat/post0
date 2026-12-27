@@ -131,6 +131,9 @@ describe('OpenaiService.listRecommendedBrands', () => {
       expect(messages).toHaveLength(2);
       expect(response_format.json_schema.name).toBe('seoSetup');
       expect(response_format.json_schema.strict).toBe(true);
+      const { properties } = response_format.json_schema.schema;
+      expect(properties.questions.maxItems).toBe(5);
+      expect(properties.competitors.maxItems).toBe(5);
     });
 
     it('fails when the model fills in nothing', async () => {

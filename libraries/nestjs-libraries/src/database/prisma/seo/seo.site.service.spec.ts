@@ -424,6 +424,32 @@ describe('what the model read off a website', () => {
     ]);
   });
 
+  it('leaves out a question that calls the brand by the name in its address', () => {
+    expect(
+      cleanSetup(
+        {
+          ...draft,
+          brand: 'Acme Inc',
+          questions: ['Is Acme any good?', 'Which tool schedules posts?'],
+        },
+        'www.acme.com'
+      ).questions
+    ).toEqual(['Which tool schedules posts?']);
+  });
+
+  it('keeps a question with the ordinary word an address starts with', () => {
+    expect(
+      cleanSetup(
+        {
+          ...draft,
+          brand: 'Blue Cup Roasters',
+          questions: ['Where can I buy good coffee?'],
+        },
+        'coffee.com'
+      ).questions
+    ).toEqual(['Where can I buy good coffee?']);
+  });
+
   it('drops an address the form would refuse, and keeps the name', () => {
     expect(
       cleanSetup(
