@@ -1,4 +1,5 @@
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { COMMUNITY_SITES } from '@post0/nestjs-libraries/database/prisma/seo/seo.sites';
 import type { SeoSiteKind } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 export const AI_RECOMMEND_QUESTION_MIN = 10;
@@ -44,6 +45,30 @@ export const aiRecommendBrand = (typed?: string) =>
 // One spelling of a host: no ending dot, and no "www." in front of a name
 export const aiRecommendHost = (hostname: string) =>
   hostname.replace(/\.$/, '').replace(/^www\.(?=.+\.)/, '');
+
+export const AI_RECOMMEND_SHARED_SITE =
+  'That is a shared site. Type your brand name so we know what to look for.';
+
+// Many businesses have a page on one of these, so the host names none of them
+const SHARED_SITES = [
+  ...COMMUNITY_SITES,
+  'etsy.com',
+  'ebay.com',
+  'amazon.com',
+  'linktr.ee',
+  'beacons.ai',
+  'pinterest.com',
+  'threads.net',
+  'threads.com',
+  'github.com',
+  'gumroad.com',
+  'substack.com',
+  'apps.apple.com',
+  'play.google.com',
+];
+
+export const aiRecommendSharedSite = (host: string) =>
+  SHARED_SITES.includes(host.replace(/^(m|mobile)\./, ''));
 
 // what is left of an address's name, "getacme" and "acmeapp" are acme
 export const aiRecommendStem = (label: string) =>

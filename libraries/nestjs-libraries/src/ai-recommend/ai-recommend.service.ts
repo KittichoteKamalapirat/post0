@@ -26,6 +26,8 @@ import {
   aiRecommendOwnNames,
   aiRecommendQuestionProblem,
   AiRecommendResult,
+  AI_RECOMMEND_SHARED_SITE,
+  aiRecommendSharedSite,
   aiRecommendStem,
   aiRecommendText,
   aiRecommendTextProblem,
@@ -64,6 +66,8 @@ type Kept = {
   site: string;
   question: string;
   checkedAt: string;
+  // on a shared site the typed name is who the check is for, from the start
+  brand?: string;
 } & ({ status: 'pending' | 'failed' } | ({ status: 'done' } & Answered));
 
 const labelOf = (domain: string) =>
@@ -155,7 +159,9 @@ const excerptOf = (answer: string) => {
 
 const view = (kept: Kept, typed?: string): AiRecommendResult => {
   const { id, site, question, checkedAt } = kept;
-  const given = aiRecommendBrand(typed);
+  // a shared host is nobody's own site
+  const shared = aiRecommendSharedSite(site);
+  const given = aiRecommendBrand(typed) || (shared ? kept.brand! : '');
   const brand =
     given || (kept.status === 'done' ? kept.brand : brandFrom(site, ''));
   const base = { id, site, brand, question, checkedAt };
@@ -176,7 +182,7 @@ const view = (kept: Kept, typed?: string): AiRecommendResult => {
     };
   }
 
-  const own = { name: brand, domain: site, own: true };
+  const own = { name: brand, domain: shared ? undefined : site, own: true };
   const [match] = matchBrands(
     kept.answer,
     kept.sources.map((domain) => ({ domain })),
@@ -219,7 +225,7 @@ const view = (kept: Kept, typed?: string): AiRecommendResult => {
       ).map(({ name, own }) => ({ name, own })),
     sources: kept.sources
       .slice(0, MAX_SOURCES)
-      .map((domain) => ({ domain, kind: siteKind(domain, site) })),
+      .map((domain) => ({ domain, kind: siteKind(domain, shared ? '' : site) })),
     excerpt: excerptOf(kept.answer),
   };
 };
@@ -281,7 +287,7 @@ export class AiRecommendService {
   }
 
   private async run(
-    { id, site, question }: Pick<Kept, 'id' | 'site' | 'question'>,
+    { id, site, question, brand }: Kept,
     counter: string
   ) {
     // the day's slot comes back only when the call is known to have cost nothing
@@ -290,6 +296,7 @@ export class AiRecommendService {
         id,
         site,
         question,
+        brand,
         checkedAt: new Date().toISOString(),
         status: 'failed',
       });
@@ -301,11 +308,14 @@ export class AiRecommendService {
     try {
       const [answer, title] = await Promise.all([
         this._dataforseoService.liveAiAnswer('chatgpt', question),
-        // for the name only, so a page that cannot be read stops nothing
-        this._siteCheckService
-          .check(site)
-          .then((result) => result.seen.title)
-          .catch(() => ''),
+        // for the name only, so a page that cannot be read stops nothing. A
+        // name already typed needs none
+        brand
+          ? ''
+          : this._siteCheckService
+              .check(site)
+              .then((result) => result.seen.title)
+              .catch(() => ''),
       ]);
       if (answer.state !== 'answered') {
         await failed(!answer.cost);
@@ -324,7 +334,7 @@ export class AiRecommendService {
         question,
         checkedAt: new Date().toISOString(),
         status: 'done',
-        brand: brandFrom(site, title),
+        brand: brand || brandFrom(site, title),
         answer: answer.answer,
         sources: uniq(answer.citations.map((p) => aiRecommendHost(p.domain))),
         names,
@@ -343,18 +353,24 @@ export class AiRecommendService {
     const domain = aiRecommendHost(
       this._siteCheckService.address(site).hostname
     );
+    const shared = aiRecommendSharedSite(domain);
+    const called = aiRecommendBrand(brand);
     const problem =
       (brand && aiRecommendTextProblem(brand)) ||
+      (shared && !called ? AI_RECOMMEND_SHARED_SITE : null) ||
       aiRecommendQuestionProblem(
         question,
-        aiRecommendOwnNames(labelOf(domain), aiRecommendBrand(brand))
+        // the host's name is not the visitor's, sellers may well ask about it
+        aiRecommendOwnNames(shared ? '' : labelOf(domain), called)
       );
     if (problem) {
       throw new HttpException(problem, 400);
     }
     const asked = aiRecommendText(question);
     const id = createHash('sha256')
-      .update(`${domain}\n${asked.toLowerCase()}`)
+      .update(
+        [domain, asked, ...(shared ? [called] : [])].join('\n').toLowerCase()
+      )
       .digest('hex')
       .slice(0, 32);
 
@@ -372,6 +388,7 @@ export class AiRecommendService {
       question: asked,
       checkedAt: new Date().toISOString(),
       status: 'pending',
+      ...(shared && { brand: called }),
     };
     // one press asks, any other one waits for it
     if (!(await ioRedis.set(lockKey(id), '1', 'EX', RUN_SECONDS, 'NX'))) {

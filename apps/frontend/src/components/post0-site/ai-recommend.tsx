@@ -25,9 +25,12 @@ import {
 import {
   AI_RECOMMEND_BRAND_MAX,
   AI_RECOMMEND_QUESTION_MAX,
+  AI_RECOMMEND_SHARED_SITE,
+  aiRecommendHost,
   aiRecommendOwnNames,
   aiRecommendQuestionProblem,
   AiRecommendResult,
+  aiRecommendSharedSite,
   aiRecommendTextProblem,
 } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
 
@@ -59,16 +62,35 @@ const domainOf = (address: string) =>
     .replace(/\/$/, '')
     .toLowerCase();
 
-// a plain "acme.com" is called "acme". The server reads longer addresses
-const labelOf = (address: string) => {
-  const [label, end, more] = domainOf(address).split('/')[0].split('.');
-  return end && !more ? label : '';
+// the host of what is typed, as the server reads it, or nothing
+const hostOf = (address: string) => {
+  try {
+    return aiRecommendHost(
+      new URL(
+        /^[a-z][a-z0-9+.-]*:\/\//i.test(address)
+          ? address
+          : `https://${address}`
+      ).hostname
+    );
+  } catch {
+    return '';
+  }
 };
 
-const verdictOf = (result: AiRecommendResult) =>
-  result.named === null
-    ? `We could not tell if ChatGPT named ${result.site}`
-    : `ChatGPT ${result.named ? 'named' : 'did not name'} ${result.site}`;
+// a plain "acme.com" is called "acme". The server reads longer addresses, and
+// the name of a shared site is nobody's
+const labelOf = (address: string) => {
+  const host = hostOf(address);
+  const [label, end, more] = host.split('.');
+  return end && !more && !aiRecommendSharedSite(host) ? label : '';
+};
+
+const verdictOf = (result: AiRecommendResult) => {
+  const who = aiRecommendSharedSite(result.site) ? 'you' : result.site;
+  return result.named === null
+    ? `We could not tell if ChatGPT named ${who}`
+    : `ChatGPT ${result.named ? 'named' : 'did not name'} ${who}`;
+};
 
 const Brands: FC<{ result: AiRecommendResult }> = ({ result }) => {
   if (!result.brands) {
@@ -185,7 +207,9 @@ export const AiRecommend: FC<{
     error?.message ||
     (data?.status === 'failed' ? AI_RECOMMEND_UNAVAILABLE : '');
   const siteWrong = refused === BAD_SITE;
-  const brandWrong = !!refused && refused === aiRecommendTextProblem(brand);
+  const brandWrong =
+    refused === AI_RECOMMEND_SHARED_SITE ||
+    (!!refused && refused === aiRecommendTextProblem(brand));
   const questionWrong =
     !!refused &&
     refused ===
@@ -199,6 +223,11 @@ export const AiRecommend: FC<{
     if (data && !site && !question) {
       setSite(data.site);
       setQuestion(data.question);
+      // a shared site says nothing without the name
+      if (aiRecommendSharedSite(data.site)) {
+        setBrand(data.brand);
+        setNaming(true);
+      }
     }
   }, [data?.id]);
 
@@ -223,9 +252,16 @@ export const AiRecommend: FC<{
       question: question.trim(),
       brand: brand.trim(),
     };
-    const unshowable = aiRecommendTextProblem(typed.brand);
+    const unshowable =
+      aiRecommendTextProblem(typed.brand) ||
+      (!typed.brand && aiRecommendSharedSite(hostOf(typed.site))
+        ? AI_RECOMMEND_SHARED_SITE
+        : null);
     if (unshowable) {
       setRefused(unshowable);
+      if (unshowable === AI_RECOMMEND_SHARED_SITE) {
+        setNaming(true);
+      }
       return;
     }
     // only the name changed: the kept answer is read again, which costs nothing
@@ -440,7 +476,11 @@ export const AiRecommend: FC<{
               <span>
                 {name
                   ? `Looked for: ${done.brand}`
-                  : `We looked for the name “${done.brand}” and for ${done.site}.`}
+                  : `We looked for the name “${done.brand}”${
+                      aiRecommendSharedSite(done.site)
+                        ? ''
+                        : ` and for ${done.site}`
+                    }.`}
               </span>
               {!naming && (
                 <button
