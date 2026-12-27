@@ -148,8 +148,12 @@ describe('setup from a website', () => {
 
     await site.setup('org', acme);
 
-    const { words, ...data } = seen;
-    expect(draftSeoSetup.mock.calls[0][1]).toStrictEqual(data);
+    expect(draftSeoSetup.mock.calls[0][1]).toStrictEqual({
+      title: seen.title,
+      description: seen.description,
+      heading: seen.heading,
+      text: seen.text,
+    });
   });
 
   it('holds what the model says to the limits of the form', async () => {
