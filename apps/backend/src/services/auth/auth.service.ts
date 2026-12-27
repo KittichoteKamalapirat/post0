@@ -494,12 +494,18 @@ export class AuthService {
     );
   }
 
-  forgotReturn(body: ForgotReturnPasswordDto) {
+  async forgotReturn(body: ForgotReturnPasswordDto) {
     const user = AuthChecker.verifyPurposeJWT<{ id: string }>(
       body.token,
       'password-reset'
     );
     if (typeof user?.id !== 'string') {
+      return false;
+    }
+
+    // A reset link works once: the reset itself moves sessionsValidAfter
+    const current = await this._userService.getUserById(user.id);
+    if (!current || AuthChecker.issuedBefore(user, current.sessionsValidAfter)) {
       return false;
     }
 

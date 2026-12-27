@@ -1,3 +1,4 @@
+import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import {
   Body,
   Controller,
@@ -45,6 +46,7 @@ const pump = promisify(pipeline);
 @ApiTags('Public')
 @Controller('/public')
 export class PublicController {
+  private storage = UploadFactory.createStorage();
   constructor(
     private _trackService: TrackService,
     private _agentGraphInsertService: AgentGraphInsertService,
@@ -208,7 +210,9 @@ export class PublicController {
     @Req() req: Request
   ) {
     const { url } = query;
-    if (!url.endsWith('mp4')) {
+    // Only videos of this server's storage: the media settings read their
+    // frames through here
+    if (!url.endsWith('mp4') || !this.storage.isStoredUrl(url)) {
       return res.status(400).send('Invalid video URL');
     }
 
@@ -264,8 +268,11 @@ export class PublicController {
       throw new Error(`Upstream error: ${r.statusText}`);
     }
 
-    const type = r.headers.get('content-type') ?? 'application/octet-stream';
-    res.setHeader('Content-Type', type);
+    // The remote server's content type is not ours to repeat: this route only
+    // ever serves an mp4, never sniffed and never a document
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
 
     const contentRange = r.headers.get('content-range');
     if (contentRange) res.setHeader('Content-Range', contentRange);

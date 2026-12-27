@@ -234,6 +234,11 @@ class CloudflareStorage implements IUploadProvider {
     );
   }
 
+  isStoredUrl(url: string) {
+    const base = (this._uploadUrl || '').replace(/\/+$/, '');
+    return !!base && url.startsWith(base + '/');
+  }
+
   publicUrl(fileName: string) {
     return `${this._uploadUrl}/${fileName}`;
   }

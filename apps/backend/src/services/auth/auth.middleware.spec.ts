@@ -123,3 +123,35 @@ describe('session requests', () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('sessions after a password reset', () => {
+  const env = process.env;
+  beforeEach(() => {
+    process.env = { ...env, JWT_SECRET: 'test-secret' };
+  });
+  afterAll(() => {
+    process.env = env;
+  });
+
+  it('refuses a session that was signed before the reset', async () => {
+    const jwt = require('jsonwebtoken');
+    const now = Math.floor(Date.now() / 1000);
+    const use = (iat: number, next: jest.Mock) =>
+      new AuthMiddleware(
+        { getOrgsByUserId: jest.fn().mockResolvedValue([{ id: 'org', apiKey: 'k', users: [{ disabled: false }] }]) } as any,
+        { getUserById: jest.fn().mockResolvedValue({ id: 'u', activated: true, sessionsValidAfter: new Date((now - 60) * 1000) }) } as any
+      ).use(
+        { method: 'GET', headers: {}, cookies: { auth: jwt.sign({ id: 'u', email: 'a@b.c', activated: true, iat }, process.env.JWT_SECRET) } } as any,
+        {} as any,
+        next
+      );
+
+    const oldNext = jest.fn();
+    await expect(use(now - 3600, oldNext)).rejects.toBeTruthy();
+    expect(oldNext).not.toHaveBeenCalled();
+
+    const newNext = jest.fn();
+    await use(now, newNext);
+    expect(newNext).toHaveBeenCalledTimes(1);
+  });
+});
