@@ -1,5 +1,8 @@
 import 'reflect-metadata';
 import dayjs from 'dayjs';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { ListSeoAuditPagesDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 import { SeoAuditCrawler } from './seo.audit.crawler';
 import { SeoAuditRepository } from './seo.audit.repository';
@@ -393,6 +396,12 @@ describe('SeoAuditService', () => {
     expect(second.pageCount).toBe(2);
     expect(second.pages).toHaveLength(11);
     expect(second.pages[0].url).toBe('https://acme.com/p19');
+  });
+
+  it.each(['0', '2.5', 'two', '1e30'])('refuses page %s', (page) => {
+    const query = plainToInstance(ListSeoAuditPagesDto, { page });
+
+    expect(validateSync(query)).toHaveLength(1);
   });
 
   it('says why a website could not be read', async () => {
