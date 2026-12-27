@@ -190,7 +190,7 @@ export const Post0LinkCard = ({
 // Footer columns, Post Bridge style: every public section of the site, so
 // visitors and crawlers reach the tools, comparisons and guides from any page.
 // Labels stay short so each fits on one line; a column may hold two groups.
-// built for each request, a tool behind a switch may be off
+// Built for each request, as a tool behind a switch may be off.
 const footerColumns = () => [
   [
     {
