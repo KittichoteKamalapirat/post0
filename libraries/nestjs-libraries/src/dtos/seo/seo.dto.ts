@@ -285,6 +285,11 @@ export class UpdateSeoTrackerDto {
   emailEnabled: boolean;
 }
 
+export class StartSeoRankTrackerDto {
+  @IsUUID()
+  lookupId: string;
+}
+
 export class SuggestSeoQuestionsDto extends SeoBrandDto {
   @Transform(({ value }) => trim(value))
   @IsString()
@@ -304,12 +309,8 @@ export class SearchSeoKeywordsDto {
   market: SeoMarket;
 }
 
-export class CheckSeoRanksDto {
-  @Transform(bareDomain)
-  @IsFQDN()
-  @MaxLength(253)
-  domain: string;
-
+// the keywords of a rank check, and of weekly rank tracking
+export class SeoRankKeywordsDto {
   @Transform(({ value }) => (Array.isArray(value) ? value.map(trim) : value))
   @IsArray()
   @ArrayMinSize(1)
@@ -320,6 +321,13 @@ export class CheckSeoRanksDto {
   @MaxLength(80, { each: true })
   @Matches(NO_SEARCH_OPERATOR, { each: true })
   keywords: string[];
+}
+
+export class CheckSeoRanksDto extends SeoRankKeywordsDto {
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
 
   @IsIn(Object.keys(SEO_MARKETS))
   market: SeoMarket;
