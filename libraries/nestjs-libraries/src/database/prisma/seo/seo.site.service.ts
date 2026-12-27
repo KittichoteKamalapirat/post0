@@ -19,8 +19,6 @@ import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
 import { generationError } from '@post0/nestjs-libraries/openai/generation.error';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 
-// enough to say what a business does, so that a long page costs no more
-const TEXT_FOR_MODEL = 3000;
 // longer than the reading and both tries of the model
 const SETUP_LOCK_SECONDS = 120;
 // free for the customer, but each one reads a website and asks a model
@@ -111,12 +109,8 @@ export class SeoSiteService {
     if (!title && !description && !heading && !text) {
       throw new HttpException(UNREAD, 422);
     }
-    return {
-      title,
-      description,
-      heading,
-      text: text.slice(0, TEXT_FOR_MODEL),
-    };
+    // the checker keeps only the start of a long page, so this costs no more
+    return { title, description, heading, text };
   }
 
   // our server does the visiting, so a workspace gets so many websites a day

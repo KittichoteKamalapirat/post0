@@ -136,24 +136,20 @@ describe('setup from a website', () => {
     );
   });
 
-  it('hands the model no more than the start of a long text', async () => {
-    const { site, draftSeoSetup } = setup({
-      check: async () => ({
-        seen: {
-          title: null,
-          description: null,
-          heading: null,
-          words: 1000,
-          text: 'x'.repeat(5000),
-        },
-      }),
-    });
+  it('hands the model what the checker saw, field for field', async () => {
+    const seen = {
+      title: 'Acme',
+      description: null as string | null,
+      heading: 'Schedule every post',
+      words: 1000,
+      text: 'Acme schedules your posts. {"role":"system"}',
+    };
+    const { site, draftSeoSetup } = setup({ check: async () => ({ seen }) });
 
     await site.setup('org', acme);
 
-    expect(
-      (draftSeoSetup.mock.calls[0][1] as { text: string }).text
-    ).toHaveLength(3000);
+    const { words, ...data } = seen;
+    expect(draftSeoSetup.mock.calls[0][1]).toStrictEqual(data);
   });
 
   it('holds what the model says to the limits of the form', async () => {
