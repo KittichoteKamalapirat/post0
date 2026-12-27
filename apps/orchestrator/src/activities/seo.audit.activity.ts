@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Context } from '@temporalio/activity';
 import { Activity, ActivityMethod } from 'nestjs-temporal-core';
 import { SeoAuditService } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.service';
 import { withHeartbeat } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
@@ -18,9 +19,13 @@ export class SeoAuditActivity {
     organizationId: string;
     auditId: string;
   }) {
-    return withHeartbeat(() =>
-      this._seoAuditService.run(organizationId, auditId)
+    // aborted when the server gave up on this try, or the worker is stopping
+    const { cancellationSignal } = Context.current();
+    await withHeartbeat(() =>
+      this._seoAuditService.run(organizationId, auditId, cancellationSignal)
     );
+    // a cancelled try must not count as done, so that it is tried again
+    cancellationSignal.throwIfAborted();
   }
 
   @ActivityMethod()

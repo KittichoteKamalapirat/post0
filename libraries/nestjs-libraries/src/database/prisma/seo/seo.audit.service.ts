@@ -192,8 +192,8 @@ export class SeoAuditService {
   }
 
   // What the background work does. A try that follows another one keeps the
-  // pages already read
-  async run(org: string, id: string) {
+  // pages already read. `signal` aborts when the server gave up on this try
+  async run(org: string, id: string, signal?: AbortSignal) {
     const audit = await this._repository.getAudit(org, id);
     if (audit?.status !== 'running') {
       return;
@@ -208,14 +208,19 @@ export class SeoAuditService {
       {
         maxPages: audit.maxPages,
         known,
-        onPage: (row) =>
+        signal,
+        goOn: async () =>
+          (await this._repository.getAudit(org, id))?.status === 'running',
+        onPage: async (row) =>
+          !signal?.aborted &&
           this._repository.addPage(org, id, {
             ...row,
             position: position++,
           }),
       }
     );
-    if ('stopped' in crawl) {
+    // what an abandoned try made of the website is not to be believed
+    if (signal?.aborted || 'stopped' in crawl) {
       return;
     }
     if ('refused' in crawl) {

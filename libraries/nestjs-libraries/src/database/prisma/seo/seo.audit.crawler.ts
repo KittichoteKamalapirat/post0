@@ -439,19 +439,24 @@ export class SeoAuditCrawler {
   }
 
   // `known` is what an earlier try already read, it is not asked for again.
-  // `onPage` keeps each new row, and says whether to go on
+  // `onPage` keeps each new row and `goOn` is asked before each batch: false
+  // from either stops. `signal` aborts what is in flight
   async crawl(
     start: URL,
     {
       maxPages,
       known = [],
       onPage,
+      goOn,
+      signal,
       until = AbortSignal.timeout(BUDGET_MS),
       gapMs = GAP_MS,
     }: {
       maxPages: number;
       known?: SeoAuditRow[];
       onPage: (row: SeoAuditRow) => Promise<boolean>;
+      goOn?: () => Promise<boolean>;
+      signal?: AbortSignal;
       until?: AbortSignal;
       gapMs?: number;
     }
@@ -465,7 +470,10 @@ export class SeoAuditCrawler {
         await new Promise((done) => setTimeout(done, wait));
       }
     };
-    const pace = { until, turn };
+    const pace = {
+      until: signal ? AbortSignal.any([until, signal]) : until,
+      turn,
+    };
 
     const robotsFiles = new Map<
       string,
@@ -603,8 +611,12 @@ export class SeoAuditCrawler {
         count < maxPages &&
         tries < maxPages * TRIES_PER_PAGE &&
         !toldToWait() &&
-        !until.aborted
+        !pace.until.aborted
       ) {
+        // a stop must not wait for the next page worth keeping
+        if (goOn && !(await goOn())) {
+          return false;
+        }
         const batch: typeof queue = [];
         while (
           queue.length &&
