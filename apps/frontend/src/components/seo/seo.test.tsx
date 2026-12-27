@@ -1138,7 +1138,7 @@ it('offers to repeat a finished check every week, and says what that costs', asy
     screen.getByText('2 questions x 3 assistants: up to 6 credits a week.')
   ).toBeTruthy();
   expect(screen.queryByText(/Only your first/)).toBeNull();
-  expect(screen.queryByText(/free credits|waits until/)).toBeNull();
+  expect(screen.queryByText(/free credits|monthly credits renew/)).toBeNull();
   await act(async () => press('Check this every week'));
 
   expect(posted('/seo/trackers')).toEqual([{ checkId: 'c1' }]);
@@ -1182,7 +1182,7 @@ it('does not start a weekly check a free workspace cannot pay for once', async (
   expect(posted('/seo/trackers')).toEqual([]);
 });
 
-it('starts it for a paid workspace short of credits, and says it waits', async () => {
+it('does not start it for a paid workspace short of one run, and says until when', async () => {
   state.overview = overview({
     credits: { left: 3, limit: 300, monthly: true },
   });
@@ -1190,11 +1190,16 @@ it('starts it for a paid workspace short of credits, and says it waits', async (
 
   expect(
     screen.getByText(
-      'You have 3 credits left. A weekly check waits until you have 6.'
+      'A week uses 6 credits and you have 3. You can start it when your monthly credits renew.'
     )
   ).toBeTruthy();
+  expect(weeklyButton().disabled).toBe(true);
+  // there is a plan already
+  expect(
+    screen.queryByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeNull();
   await act(async () => press('Check this every week'));
-  expect(posted('/seo/trackers')).toEqual([{ checkId: 'c1' }]);
+  expect(posted('/seo/trackers')).toEqual([]);
 });
 
 it('says only the first 5 questions are repeated', async () => {
