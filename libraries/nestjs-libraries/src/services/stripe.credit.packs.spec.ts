@@ -10,6 +10,8 @@ jest.mock('stripe', () => {
     paymentIntents: { retrieve: jest.fn() },
     customers: { create: jest.fn() },
     subscriptions: { list: jest.fn() },
+    charges: { list: jest.fn() },
+    invoices: { retrieve: jest.fn() },
   };
   return {
     __esModule: true,
@@ -689,6 +691,119 @@ describe('buying a pack of credits', () => {
         added: false,
       });
       expect(purchases).toEqual([]);
+    });
+  });
+});
+
+// a payment as Stripe lists it, newest first
+const charge = (over: Record<string, any> = {}) => ({
+  id: 'ch_sub',
+  status: 'succeeded',
+  amount: 2900,
+  currency: 'usd',
+  created: Math.floor(Date.now() / 1000) - 3600,
+  refunded: false,
+  amount_refunded: 0,
+  invoice: 'in_1',
+  metadata: {} as Record<string, string>,
+  ...over,
+});
+
+describe('what reads the customer’s payments', () => {
+  const org = { id: 'org', paymentId: 'cus_1' } as any;
+  const monthly = (over: Record<string, any> = {}) => ({
+    id: 'sub_1',
+    status: 'active',
+    discounts: [] as string[],
+    items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+    ...over,
+  });
+  const paid = (...charges: ReturnType<typeof charge>[]) =>
+    api.charges.list.mockImplementation(
+      async ({ limit }: { limit: number }) => ({
+        data: charges.slice(0, limit),
+      })
+    );
+  const subscribed = (...subscriptions: Record<string, any>[]) =>
+    api.subscriptions.list.mockResolvedValue({ data: subscriptions });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.STRIPE_DISCOUNT_ID = 'discount';
+    subscribed(monthly());
+    api.invoices.retrieve.mockResolvedValue({
+      parent: { subscription_details: { subscription: 'sub_1' } },
+    });
+  });
+  afterEach(() => {
+    delete process.env.STRIPE_DISCOUNT_ID;
+  });
+
+  describe('the retention discount', () => {
+    it.each([
+      ['is offered on a payment over $10', [charge()], monthly(), true],
+      [
+        'goes by the latest payment only',
+        [charge({ amount: 1000 }), charge()],
+        monthly(),
+        false,
+      ],
+      ['is not offered before any payment', [], monthly(), false],
+      [
+        'is not offered on a yearly plan',
+        [charge()],
+        monthly({
+          items: { data: [{ price: { recurring: { interval: 'year' } } }] },
+        }),
+        false,
+      ],
+      [
+        'is not offered twice',
+        [charge()],
+        monthly({ discounts: ['di_1'] }),
+        false,
+      ],
+    ])('%s', async (_, charges, subscription, offered) => {
+      const { stripe } = setup();
+      paid(...charges);
+      subscribed(subscription);
+
+      await expect(stripe.checkDiscount(org)).resolves.toBe(offered);
+    });
+  });
+
+  describe('the self refund', () => {
+    const preview = () => {
+      const { stripe, subscriptions } = setup();
+      jest
+        .spyOn(subscriptions, 'getSubscriptionByOrganizationId')
+        .mockResolvedValue({
+          subscriptionTier: 'STANDARD',
+          period: 'MONTHLY',
+        } as never);
+      return stripe.chatbaseRefundPreview('org');
+    };
+
+    it('gives back the last subscription payment', async () => {
+      paid(charge());
+
+      await expect(preview()).resolves.toMatchObject({
+        eligible: true,
+        chargeId: 'ch_sub',
+        amount: 29,
+      });
+    });
+
+    it.each([
+      ['the subscription', charge({ amount_refunded: 100 })],
+      ['any other payment', charge({ id: 'ch_one', refunded: true })],
+    ])('is given once, also after a refund of %s', async (_, refunded) => {
+      paid(refunded, charge());
+
+      await expect(preview()).resolves.toEqual({
+        eligible: false,
+        reason: 'A refund was already issued for this customer',
+      });
     });
   });
 });
