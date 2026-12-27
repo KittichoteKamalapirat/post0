@@ -28,6 +28,7 @@ import {
   aiRecommendOwnNames,
   aiRecommendQuestionProblem,
   AiRecommendResult,
+  aiRecommendTextProblem,
 } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
 
 const EXAMPLES = [
@@ -184,6 +185,7 @@ export const AiRecommend: FC<{
     error?.message ||
     (data?.status === 'failed' ? AI_RECOMMEND_UNAVAILABLE : '');
   const siteWrong = refused === BAD_SITE;
+  const brandWrong = !!refused && refused === aiRecommendTextProblem(brand);
   const questionWrong =
     !!refused &&
     refused ===
@@ -221,6 +223,11 @@ export const AiRecommend: FC<{
       question: question.trim(),
       brand: brand.trim(),
     };
+    const unshowable = aiRecommendTextProblem(typed.brand);
+    if (unshowable) {
+      setRefused(unshowable);
+      return;
+    }
     // only the name changed: the kept answer is read again, which costs nothing
     if (
       done &&
@@ -325,6 +332,8 @@ export const AiRecommend: FC<{
                   autoFocus={!initialBrand}
                   maxLength={AI_RECOMMEND_BRAND_MAX}
                   aria-label="Your brand name"
+                  aria-invalid={brandWrong}
+                  aria-describedby={invalid}
                   placeholder="Your brand name"
                   className={fieldClassName}
                 />
@@ -420,12 +429,18 @@ export const AiRecommend: FC<{
             <h2 className="text-center text-[32px] font-[700] leading-[1.1] tracking-[-0.02em] [overflow-wrap:anywhere] [text-wrap:balance] sm:text-[48px]">
               {verdictOf(done)}
             </h2>
-            <p className="mx-auto mt-[16px] max-w-[560px] text-center text-[17px] leading-[1.5] [overflow-wrap:anywhere] [text-wrap:balance]">
+            <p className="mt-[16px] text-center text-[13px] text-post0-muted">
+              The question a visitor asked
+            </p>
+            <p className="mx-auto mt-[4px] max-w-[560px] text-center text-[17px] leading-[1.5] [overflow-wrap:anywhere] [text-wrap:balance]">
               “{done.question}”
             </p>
             <p className="mt-[10px] text-center text-[14px] leading-[1.6] text-post0-muted [overflow-wrap:anywhere]">
+              {/* a typed name, maybe by whoever made the link, not a finding */}
               <span>
-                We looked for the name “{done.brand}” and for {done.site}.
+                {name
+                  ? `Looked for: ${done.brand}`
+                  : `We looked for the name “${done.brand}” and for ${done.site}.`}
               </span>
               {!naming && (
                 <button

@@ -20,13 +20,15 @@ import {
 import { siteKind } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
 import {
   AI_RECOMMEND_BRAND_MAX,
+  aiRecommendBrand,
   AiRecommendDto,
   aiRecommendOwnNames,
   aiRecommendQuestionProblem,
   AiRecommendResult,
   aiRecommendStem,
+  aiRecommendText,
+  aiRecommendTextProblem,
 } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
-import { asText } from '@post0/nestjs-libraries/integrations/social/public-link';
 
 // long enough for a shared link to be opened
 const KEPT_SECONDS = 24 * 3600;
@@ -152,7 +154,7 @@ const excerptOf = (answer: string) => {
 
 const view = (kept: Kept, typed?: string): AiRecommendResult => {
   const { id, site, question, checkedAt } = kept;
-  const given = asText(typed, AI_RECOMMEND_BRAND_MAX);
+  const given = aiRecommendBrand(typed);
   const brand =
     given || (kept.status === 'done' ? kept.brand : brandFrom(site, ''));
   const base = { id, site, brand, question, checkedAt };
@@ -340,17 +342,16 @@ export class AiRecommendService {
     const domain = this._siteCheckService
       .address(site)
       .hostname.replace(/^www\./, '');
-    const problem = aiRecommendQuestionProblem(
-      question,
-      aiRecommendOwnNames(
-        labelOf(domain),
-        asText(brand, AI_RECOMMEND_BRAND_MAX)
-      )
-    );
+    const problem =
+      (brand && aiRecommendTextProblem(brand)) ||
+      aiRecommendQuestionProblem(
+        question,
+        aiRecommendOwnNames(labelOf(domain), aiRecommendBrand(brand))
+      );
     if (problem) {
       throw new HttpException(problem, 400);
     }
-    const asked = asText(question, Infinity)!;
+    const asked = aiRecommendText(question);
     const id = createHash('sha256')
       .update(`${domain}\n${asked.toLowerCase()}`)
       .digest('hex')

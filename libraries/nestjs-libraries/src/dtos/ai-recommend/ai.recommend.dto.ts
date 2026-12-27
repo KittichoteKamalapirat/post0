@@ -9,6 +9,38 @@ const EXAMPLE = 'What is the best app to schedule TikTok videos?';
 export const AI_RECOMMEND_OWN_NAME =
   'Ask the question without your name, the way a buyer who has not heard of you would.';
 
+// What a stranger types is shown on our own pages. So it has one spelling, and
+// carries no address, no phone number and nothing that hides or reorders text
+export const aiRecommendText = (typed: string) =>
+  typed.normalize('NFKC').replace(/\s+/g, ' ').trim();
+
+// ".js" is no address, "Node.js" is a thing people ask about
+const CONTACT = [
+  /:\/\/|@/,
+  /[\p{L}\p{N}-]\.(?!js(?![\p{L}\p{N}]))\p{L}{2}/iu,
+  /\p{Nd}([\s\p{Pd}.()+]*\p{Nd}){6}/u,
+];
+
+export const aiRecommendTextProblem = (typed: string) => {
+  const text = aiRecommendText(typed);
+  if (/[\p{Cf}\p{Surrogate}]/u.test(typed) || /\p{Cc}/u.test(text)) {
+    return 'Take out the hidden characters and type it again.';
+  }
+  if (CONTACT.some((pattern) => pattern.test(text))) {
+    return 'Leave out web addresses, email addresses and phone numbers.';
+  }
+  return null;
+};
+
+// The name as it is looked for, or nothing when it may not be shown
+export const aiRecommendBrand = (typed?: string) =>
+  typed && !aiRecommendTextProblem(typed)
+    ? aiRecommendText(typed)
+        .slice(0, AI_RECOMMEND_BRAND_MAX)
+        .replace(/\p{Surrogate}/gu, '')
+        .trim()
+    : '';
+
 // what is left of an address's name, "getacme" and "acmeapp" are acme
 export const aiRecommendStem = (label: string) =>
   label.replace(/^(get|try|use|join)|(app|hq)$/g, '');
@@ -46,15 +78,19 @@ export const aiRecommendQuestionProblem = (
   question: string,
   ownNames: string[] = []
 ) => {
-  const text = question.trim();
-  if (/[\r\n\u2028\u2029]/.test(text)) {
+  if (/[\r\n\u2028\u2029]/.test(question.trim())) {
     return 'Write your question on one line.';
   }
+  const text = aiRecommendText(question);
   if (
     text.length < AI_RECOMMEND_QUESTION_MIN ||
     text.length > AI_RECOMMEND_QUESTION_MAX
   ) {
     return `Write a question of ${AI_RECOMMEND_QUESTION_MIN} to ${AI_RECOMMEND_QUESTION_MAX} characters.`;
+  }
+  const unshowable = aiRecommendTextProblem(question);
+  if (unshowable) {
+    return unshowable;
   }
   const words = text.match(/\p{L}{2,}/gu)?.length ?? 0;
   if (words < 3 || !ASKS_FOR_A_CHOICE.test(text)) {
