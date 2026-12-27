@@ -375,9 +375,42 @@ describe('the paused email', () => {
   it('tells a free workspace its credits do not come back', () => {
     const { html } = pausedEmail(short, { left: 0, monthly: false });
 
-    expect(words(html)).toContain('Free credits are given once');
+    expect(words(html)).toContain(
+      'Free credits are given once. With a plan that has monthly credits, the check starts again.'
+    );
     expect(html).toContain('/billing"');
     expect(words(html)).not.toContain('by itself');
+    expect(words(html)).not.toContain('more credits');
+  });
+
+  it('offers a free workspace more credits where they are sold', () => {
+    const free = { left: 0, monthly: false, canBuy: true };
+    const check = pausedEmail(short, free);
+    const ranks = rankPausedEmail(
+      { domain: 'acme.com', weeklyCredits: 3 },
+      free
+    );
+
+    expect(words(check.html)).toContain(
+      'With a plan that has monthly credits, or if you get more credits , the check starts again.'
+    );
+    expect(words(ranks.html)).toContain(
+      'or if you get more credits , rank tracking starts again.'
+    );
+    expect(check.html).toMatch(/href="[^"]*\/seo"[^>]*>get more credits<\/a>/);
+    expect(ranks.html).toMatch(
+      /href="[^"]*\/seo\?tab=ranks"[^>]*>get more credits<\/a>/
+    );
+    // a plan is still the main way offered
+    expect(check.html).toContain('/billing"');
+  });
+
+  it('tells a monthly plan the same whether or not packs are sold', () => {
+    const plan = { left: 4, monthly: true };
+
+    expect(pausedEmail(short, { ...plan, canBuy: true })).toEqual(
+      pausedEmail(short, plan)
+    );
   });
 });
 

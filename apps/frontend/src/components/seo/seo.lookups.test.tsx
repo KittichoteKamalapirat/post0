@@ -42,6 +42,9 @@ const nav = vi.hoisted(() => {
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
 }));
+vi.mock('@post0/frontend/components/layout/user.context', () => ({
+  useUser: () => ({ role: 'ADMIN' }),
+}));
 vi.mock('@post0/react/helpers/delete.dialog', () => ({
   deleteDialog: api.confirm,
 }));
@@ -901,6 +904,51 @@ it('says why tracking is paused', async () => {
     )
   ).toBeTruthy();
   expect(screen.queryByText(/Next check:/)).toBeNull();
+});
+
+const spent = { left: 0, limit: 30, monthly: false };
+const short = { left: 1, limit: 30, monthly: false };
+
+it.each([
+  ['offers more credits next to a plan, where they are sold', true],
+  ['offers only a plan where they are not', false],
+])('a paused free rank check %s', async (_, canBuy) => {
+  state.ranks = lookups({
+    credits: { ...spent, ...(canBuy ? { canBuy } : {}) },
+  });
+  state.tracker = tracking({ pausedReason: 'credits' });
+  await openRanks();
+  await screen.findByText('Paused: your free credits are used up.');
+
+  expect(
+    card().getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+  expect(
+    !!card().queryByRole('button', { name: 'Get more credits' })
+  ).toBe(canBuy);
+});
+
+it.each([
+  [
+    true,
+    'A weekly check needs more credits or a plan with monthly credits. A week uses 2 credits and you have 1.',
+  ],
+  [
+    false,
+    'A weekly check needs a plan with monthly credits. A week uses 2 credits and you have 1.',
+  ],
+])('says why tracking cannot start (packs sold: %s)', async (canBuy, words) => {
+  state.ranks = lookups({
+    credits: { ...short, ...(canBuy ? { canBuy } : {}) },
+    lookups: [checkedRanks],
+  });
+  await openRanks();
+  await screen.findByRole('button', { name: 'Track these every week' });
+
+  expect(card().getByText(words)).toBeTruthy();
+  expect(
+    !!card().queryByRole('button', { name: 'Get more credits' })
+  ).toBe(canBuy);
 });
 
 it('changes the tracked keywords, and says what is wrong first', async () => {
