@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import Page from '../../app/(app)/tools/does-chatgpt-recommend-you/page';
+import Page, {
+  generateMetadata,
+} from '../../app/(app)/tools/does-chatgpt-recommend-you/page';
 import sitemap from '../../app/sitemap';
 import { post0SearchIndex } from './post0-agents';
 import { post0LlmsText } from './post0-llms';
@@ -60,5 +62,37 @@ it.each([
     vi.stubEnv('POST0_SEO_ENABLED', value as string);
 
     expect((await form()).weekly).toBe(weekly);
+  }
+);
+
+const metadata = (searchParams: { id?: string; brand?: string }) =>
+  generateMetadata({ searchParams: Promise.resolve(searchParams) });
+
+it.each(['', 'false'])(
+  'gives a page that is off no title of its own: %j',
+  async (value) => {
+    vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', value);
+
+    await expect(metadata({})).rejects.toThrow('NOT_FOUND');
+  }
+);
+
+it.each([
+  [{}, undefined],
+  [{ id: 'ab'.repeat(16) }, { index: false, follow: false }],
+  [{ brand: 'Acme' }, { index: false, follow: false }],
+  [{ id: '' }, { index: false, follow: false }],
+])(
+  'keeps a result out of search engines: %j',
+  async (searchParams, robots) => {
+    vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', 'true');
+
+    const meta = await metadata(searchParams);
+
+    expect(meta.robots).toEqual(robots);
+    expect(meta.title).toBe('Does ChatGPT Recommend You? Free AI Answer Check');
+    expect(meta.alternates?.canonical).toContain(
+      '/tools/does-chatgpt-recommend-you'
+    );
   }
 );
