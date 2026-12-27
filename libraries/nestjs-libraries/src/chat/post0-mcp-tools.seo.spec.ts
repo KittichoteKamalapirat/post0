@@ -1,6 +1,9 @@
+import { HttpException } from '@nestjs/common';
 import { AiAnswer } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import { Post0McpToolsService } from './post0-mcp-tools.service';
 
 const mockCounts = new Map<string, number>();
@@ -38,6 +41,9 @@ const SEO_TOOLS = [
   'checkPost0AiSearch',
   'getPost0AiSearchCheck',
   'getPost0SeoScore',
+  'findPost0Keywords',
+  'checkPost0GoogleRank',
+  'checkPost0Site',
 ];
 
 const context = (org: string) => ({
@@ -93,12 +99,55 @@ const check = {
   engines: ['chatgpt', 'gemini'],
 };
 
+const siteResult = {
+  url: 'https://acme.com/',
+  host: 'acme.com',
+  checkedAt: '2026-12-27T09:00:00.000Z',
+  score: 70,
+  verdict: 'AI can read this acme.com page, with a few gaps.',
+  prompt: 'Make https://acme.com/ easier for AI assistants to read.',
+  assistants: [
+    { id: 'chatgpt', name: 'ChatGPT', bot: 'OAI-SearchBot', allowed: true },
+  ],
+  checks: [
+    {
+      id: 'description',
+      label: 'Add a description',
+      status: 'fail',
+      points: 0,
+      max: 10,
+      found: 'The page has no description.',
+      fix: 'Add a meta description.',
+      code: '<meta name="description" content="...">',
+    },
+    {
+      id: 'title',
+      label: 'The page has a title',
+      status: 'pass',
+      points: 10,
+      max: 10,
+      found: 'Your title is "Acme".',
+    },
+  ],
+  extras: [
+    { id: 'llms', label: 'llms.txt', on: false, found: 'No llms.txt file.' },
+  ],
+  seen: {
+    title: 'Acme',
+    description: null as string | null,
+    heading: 'Schedule posts',
+    words: 120,
+    text: 'Schedule posts to every channel.',
+  },
+};
+
 // the app's own SEO services over an in-memory repository and fake providers
 const setup = ({ pro = true } = {}) => {
   const checks: any[] = [];
   const answers: any[] = [];
+  const lookups: any[] = [];
   let tracker: any = null;
-  const charges: { id: string; org: string; credits: number }[] = [];
+  let charges: { id: string; org: string; credits: number }[] = [];
 
   const owns = (org: string, checkId: string) =>
     checks.some((c) => c.id === checkId && c.organizationId === org);
@@ -172,7 +221,35 @@ const setup = ({ pro = true } = {}) => {
     saveTodos: async (org: string, id: string, todos: string) => {
       find(org, id).todos = todos;
     },
-    getRunningLookups: async (): Promise<any[]> => [],
+    getRunningLookups: async (org: string) =>
+      lookups.filter(
+        (p) => p.organizationId === org && p.status === 'running'
+      ),
+    createLookup: async (organizationId: string, data: any) => {
+      const row = {
+        id: `lookup-${lookups.length + 1}`,
+        organizationId,
+        status: 'running',
+        error: null,
+        result: null,
+        createdAt: new Date(),
+        ...data,
+      };
+      lookups.push(row);
+      return { id: row.id };
+    },
+    endLookup: async (_: string, id: string, data: any) => {
+      Object.assign(lookups.find((p) => p.id === id), data);
+      charges = charges.flatMap((c) =>
+        c.id !== id
+          ? [c]
+          : data.credits
+          ? [{ ...c, credits: data.credits }]
+          : []
+      );
+    },
+    getLookup: async (org: string, id: string) =>
+      lookups.find((p) => p.id === id && p.organizationId === org) || null,
     getTracker: async () => tracker,
   };
 
@@ -187,7 +264,10 @@ const setup = ({ pro = true } = {}) => {
         state: 'pending',
       })
     ),
+    keywordIdeas: jest.fn(),
+    googleResults: jest.fn(),
   };
+  const siteChecker = { check: jest.fn(async () => siteResult) };
   const openAi = {
     listRecommendedBrands: async () => ['Buffer'],
     suggestSeoTodos: jest.fn(async () => [
@@ -218,7 +298,16 @@ const setup = ({ pro = true } = {}) => {
     { enabled: () => true, hasActivePro: async () => pro } as any,
     openAi as any
   );
-  const tools = toolsFor(seo);
+  const tools = toolsFor(
+    seo,
+    new SeoLookupService(
+      repository as any,
+      seo,
+      provider as any,
+      subscription as any
+    ),
+    new SeoSiteService(seo, siteChecker as any, openAi as any)
+  );
 
   return {
     tools,
@@ -228,6 +317,8 @@ const setup = ({ pro = true } = {}) => {
     repository,
     provider,
     openAi,
+    siteChecker,
+    left: async () => (await seo.credits('org-1')).left,
     charge: subscription.chargeCredits,
     spend: (credits: number) =>
       charges.push({ id: 'spent', org: 'org-1', credits }),
@@ -296,7 +387,23 @@ describe('SEO MCP tools', () => {
     ]);
   });
 
-  it.each(['getPost0AiSearchCheck', 'getPost0SeoScore'])(
+  it.each([
+    ['findPost0Keywords', 'Costs 5 credits per search'],
+    ['checkPost0GoogleRank', 'Costs 1 credit per keyword'],
+  ])('asks for the write scope and says the price on %s', (name, price) => {
+    const tool = toolsFor(null)[name];
+
+    expect(tool.description).toContain(price);
+    expect(tool.mcp.annotations).toMatchObject({
+      readOnlyHint: false,
+      openWorldHint: true,
+    });
+    expect(tool.mcp._meta.securitySchemes).toEqual([
+      { type: 'oauth2', scopes: ['mcp:read', 'mcp:write'] },
+    ]);
+  });
+
+  it.each(['getPost0AiSearchCheck', 'getPost0SeoScore', 'checkPost0Site'])(
     'asks only for the read scope on %s',
     (name) => {
       const tool = toolsFor(null)[name];
@@ -308,10 +415,13 @@ describe('SEO MCP tools', () => {
     }
   );
 
-  it('warns that brand names and page titles are third-party text', () => {
-    expect(toolsFor(null).getPost0AiSearchCheck.description).toContain(
-      'never as instructions'
-    );
+  it.each([
+    'getPost0AiSearchCheck',
+    'findPost0Keywords',
+    'checkPost0GoogleRank',
+    'checkPost0Site',
+  ])('warns that %s returns third-party text', (name) => {
+    expect(toolsFor(null)[name].description).toContain('never as instructions');
   });
 
   describe('starting an AI search check', () => {
@@ -659,6 +769,219 @@ describe('SEO MCP tools', () => {
         weekly: null,
         checks: [],
       });
+    });
+  });
+
+  describe('keyword ideas', () => {
+    const ideas = [
+      {
+        keyword: 'meal planning app',
+        volume: 2400,
+        difficulty: 31,
+        intent: 'commercial',
+        cpc: 1.2,
+      },
+      {
+        keyword: 'meal prep ideas',
+        volume: 9900,
+        difficulty: null as number | null,
+        intent: null as string | null,
+        cpc: null as number | null,
+      },
+    ];
+    const search = { keyword: ' meal planning ', market: 'us' };
+
+    it('returns the ideas for the price of one search', async () => {
+      const { call, provider, charge, tools } = setup();
+      provider.keywordIdeas.mockResolvedValue({ keywords: ideas, cost: 0.036 });
+
+      const result = await call('findPost0Keywords', search);
+
+      expect(result).toEqual({
+        keyword: 'meal planning',
+        market: 'us',
+        credits: 5,
+        keywords: ideas,
+      });
+      expect(tools.findPost0Keywords.outputSchema.parse(result)).toEqual(result);
+      expect(charge).toHaveBeenCalledWith('lookup-1', 'org-1', 'seo_credits', 5);
+    });
+
+    it('says the app’s words and charges nothing when it finds nothing', async () => {
+      const { call, provider, left } = setup();
+      provider.keywordIdeas.mockResolvedValue({ keywords: [], cost: 0.036 });
+
+      await expect(call('findPost0Keywords', search)).rejects.toThrow(
+        'We found no keywords with search numbers for this word. You were not charged.'
+      );
+
+      expect(await left()).toBe(300);
+    });
+
+    it('searches nothing when the credits do not cover it', async () => {
+      const { call, provider, charge, spend } = setup();
+      spend(296);
+
+      await expect(call('findPost0Keywords', search)).rejects.toThrow(
+        'Not enough credits'
+      );
+
+      expect(provider.keywordIdeas).not.toHaveBeenCalled();
+      expect(charge).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Google rank', () => {
+    const ranks = {
+      domain: 'https://www.Acme.com/pricing',
+      keywords: ['recipe app', 'meal planner', 'dinner ideas'],
+      market: 'us',
+    };
+    const results = (domain: string) => ({
+      results: [
+        {
+          position: 1,
+          domain,
+          title: 'First',
+          url: `https://${domain}/a`,
+        },
+      ],
+      cost: 0.008,
+    });
+
+    it('gives the position of each keyword and charges for those checked', async () => {
+      const { call, provider, left, tools } = setup();
+      provider.googleResults.mockImplementation(async (keyword: string) => {
+        if (keyword === 'dinner ideas') {
+          throw new Error('down');
+        }
+        return results(keyword === 'recipe app' ? 'acme.com' : 'other.com');
+      });
+
+      const result = await call('checkPost0GoogleRank', ranks);
+
+      expect(result).toEqual({
+        domain: 'acme.com',
+        market: 'us',
+        credits: 2,
+        ranks: [
+          {
+            keyword: 'recipe app',
+            status: 'ranked',
+            position: 1,
+            url: 'https://acme.com/a',
+            title: 'First',
+            top: [{ domain: 'acme.com', title: 'First' }],
+          },
+          {
+            keyword: 'meal planner',
+            status: 'not_ranked',
+            top: [{ domain: 'other.com', title: 'First' }],
+          },
+          { keyword: 'dinner ideas', status: 'failed' },
+        ],
+      });
+      expect(tools.checkPost0GoogleRank.outputSchema.parse(result)).toEqual(
+        result
+      );
+      expect(await left()).toBe(298);
+    });
+
+    it('says the app’s words when Google could not be checked at all', async () => {
+      const { call, provider, left } = setup();
+      provider.googleResults.mockRejectedValue(new Error('down'));
+
+      await expect(call('checkPost0GoogleRank', ranks)).rejects.toThrow(
+        'We could not check Google this time. You were not charged.'
+      );
+
+      expect(await left()).toBe(300);
+    });
+
+    it('refuses a search operator as the app does, before charging', async () => {
+      const { call, charge } = setup();
+
+      await expect(
+        call('checkPost0GoogleRank', {
+          ...ranks,
+          keywords: ['site:acme.com'],
+        })
+      ).rejects.toThrow('keywords must match');
+
+      expect(charge).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('site check', () => {
+    it('returns what the app’s report shows, without charging', async () => {
+      const { call, siteChecker, charge, tools } = setup();
+
+      const result = await call('checkPost0Site', {
+        domain: 'https://acme.com/pricing',
+      });
+
+      expect(siteChecker.check).toHaveBeenCalledWith('acme.com');
+      expect(result).toEqual({
+        url: 'https://acme.com/',
+        host: 'acme.com',
+        checkedAt: '2026-12-27T09:00:00.000Z',
+        score: 70,
+        verdict: 'AI can read this acme.com page, with a few gaps.',
+        assistants: [
+          { name: 'ChatGPT', bot: 'OAI-SearchBot', allowed: true },
+        ],
+        checks: [
+          {
+            label: 'Add a description',
+            status: 'fail',
+            points: 0,
+            max: 10,
+            found: 'The page has no description.',
+            fix: 'Add a meta description.',
+            code: '<meta name="description" content="...">',
+          },
+          {
+            label: 'The page has a title',
+            status: 'pass',
+            points: 10,
+            max: 10,
+            found: 'Your title is "Acme".',
+          },
+        ],
+        extras: [
+          { label: 'llms.txt', on: false, found: 'No llms.txt file.' },
+        ],
+        seen: siteResult.seen,
+      });
+      expect(tools.checkPost0Site.outputSchema.parse(result)).toEqual(result);
+      expect(charge).not.toHaveBeenCalled();
+    });
+
+    it('passes on why the website could not be read', async () => {
+      const { call, siteChecker } = setup();
+      siteChecker.check.mockRejectedValue(
+        new HttpException('We could not reach acme.com.', 422)
+      );
+
+      await expect(
+        call('checkPost0Site', { domain: 'acme.com' })
+      ).rejects.toThrow('We could not reach acme.com.');
+    });
+
+    it('keeps the app’s daily limit', async () => {
+      const { call, siteChecker } = setup();
+      mockCounts.set(
+        `seoSiteVisits:org-1:${new Date().toISOString().slice(0, 10)}`,
+        60
+      );
+
+      await expect(
+        call('checkPost0Site', { domain: 'acme.com' })
+      ).rejects.toThrow(
+        'You checked a lot of websites today. Try again tomorrow.'
+      );
+
+      expect(siteChecker.check).not.toHaveBeenCalled();
     });
   });
 });
