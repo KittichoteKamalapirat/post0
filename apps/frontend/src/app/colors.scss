@@ -17,6 +17,11 @@
   --post0-green: #00bc7d; // Tailwind Emerald 500 for success marks
   --post0-green-ink: #006045; // Emerald 800 for small text
   --post0-amber: #b7791f;
+  // Score colors, each at least 3:1 on the canvas for large numbers
+  --post0-score-good: #00935f;
+  --post0-score-fair: #b88600;
+  --post0-score-weak: #dc5f00;
+  --post0-score-poor: var(--post0-accent);
 
   --new-back-drop: #242b2e;
   --new-settings: #f4f1eb;
