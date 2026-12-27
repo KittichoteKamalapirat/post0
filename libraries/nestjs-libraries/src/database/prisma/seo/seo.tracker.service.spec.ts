@@ -1,0 +1,810 @@
+import dayjs from 'dayjs';
+import { AiAnswer } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { SeoService } from './seo.service';
+import { SeoTrackerService } from './seo.tracker.service';
+
+const mockCounts = new Map<string, number>();
+const mockLocks = new Set<string>();
+jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: {
+    incr: async (key: string) => {
+      mockCounts.set(key, (mockCounts.get(key) || 0) + 1);
+      return mockCounts.get(key);
+    },
+    expire: async () => 1,
+    set: async (key: string) => {
+      if (mockLocks.has(key)) {
+        return null;
+      }
+      mockLocks.add(key);
+      return 'OK';
+    },
+    del: async (key: string) => mockLocks.delete(key),
+  },
+}));
+jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
+  OpenaiService: class {},
+}));
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service',
+  () => ({ SubscriptionService: class {} })
+);
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/post0/post0-access.service',
+  () => ({ Post0AccessService: class {} })
+);
+
+const status = (code: number) => ({ status: code });
+const QUESTIONS = ['Which tool schedules posts?', 'Which one is cheapest?'];
+const inDays = (days: number) => dayjs().add(days, 'day');
+const named = (answer = 'Acme.'): AiAnswer => ({
+  state: 'answered',
+  answer,
+  citations: [],
+});
+
+// the rows the two services read and write, kept in memory
+const setup = ({ configured = true } = {}) => {
+  const checks: any[] = [];
+  const answers: any[] = [];
+  const trackers: any[] = [];
+  const deleted = new Set<string>();
+  let charges: { id: string; org: string; at: Date; credits: number }[] = [];
+  let replies: (engine: string, question: string) => AiAnswer = () => named();
+
+  const submit = jest.fn(async (_: string, __: string, tag: string) => ({
+    taskId: tag,
+    cost: 0.002,
+  }));
+  const recommend = jest.fn(async (): Promise<string[]> => ['Buffer']);
+  const charge = jest.fn(
+    async (id: string, org: string, _type: string, credits: number) => {
+      charges.push({ id, org, at: new Date(), credits });
+    }
+  );
+
+  const owns = (org: string, checkId: string) =>
+    checks.some((c) => c.id === checkId && c.organizationId === org);
+  const answersOf = (checkId: string) =>
+    answers.filter((a) => a.checkId === checkId).map((a) => ({ ...a }));
+  const active = (id: string) =>
+    trackers.find((t) => t.id === id && !t.deletedAt);
+  const live = (t: any) => !t.deletedAt && !deleted.has(t.organizationId);
+  const createCheck = async (
+    organizationId: string,
+    data: any,
+    rows: any[]
+  ) => {
+    const id = `check-${checks.length + 1}`;
+    checks.push({
+      id,
+      organizationId,
+      status: 'running',
+      error: null,
+      trackerId: null,
+      createdAt: new Date(),
+      ...data,
+    });
+    const created = rows.map((row, index) => ({
+      id: `${id}-answer-${index}`,
+      checkId: id,
+      status: 'pending',
+      taskId: null,
+      answer: null,
+      citations: null,
+      brands: null,
+      others: null,
+      createdAt: new Date(),
+      ...row,
+    }));
+    answers.push(...created);
+    return { id, answers: created.map((a) => ({ ...a })) };
+  };
+
+  const repository = {
+    createCheck: jest.fn(createCheck),
+    createRunCheck: jest.fn(
+      async (org: string, run: any, data: any, rows: any[]) => {
+        const tracker = active(run.trackerId);
+        if (
+          !tracker ||
+          tracker.pausedReason ||
+          +tracker.nextRunAt !== +run.due
+        ) {
+          return;
+        }
+        tracker.nextRunAt = run.next;
+        return createCheck(org, { ...data, trackerId: tracker.id }, rows);
+      }
+    ),
+    getChecks: async (org: string) =>
+      checks
+        .filter((c) => c.organizationId === org)
+        .map((c) => ({ ...c, answers: answersOf(c.id) }))
+        .reverse(),
+    getCheck: async (org: string, id: string) =>
+      owns(org, id)
+        ? { ...checks.find((c) => c.id === id), answers: answersOf(id) }
+        : null,
+    getRunningChecks: async (org: string) =>
+      checks
+        .filter((c) => c.organizationId === org && c.status === 'running')
+        .map((c) => ({ ...c })),
+    getRunningTrackerChecks: async () =>
+      checks
+        .filter(
+          (c) =>
+            c.trackerId &&
+            c.status === 'running' &&
+            !deleted.has(c.organizationId)
+        )
+        .map((c) => ({ ...c })),
+    getPendingAnswers: async (org: string, checkId: string) =>
+      owns(org, checkId)
+        ? answersOf(checkId).filter((a) => a.status === 'pending')
+        : [],
+    getAnswerStatuses: async (org: string, checkId: string) =>
+      owns(org, checkId) ? answersOf(checkId) : [],
+    updatePendingAnswer: async (org: string, id: string, data: any) => {
+      const answer = answers.find(
+        (a) => a.id === id && a.status === 'pending' && owns(org, a.checkId)
+      );
+      if (answer) {
+        Object.assign(answer, data);
+      }
+      return { count: answer ? 1 : 0 };
+    },
+    saveOtherBrands: async (_: string, id: string, others: string) => {
+      answers.find((a) => a.id === id).others = others;
+    },
+    endCheck: async (org: string, id: string, data: any) => {
+      const check = checks.find(
+        (c) => c.id === id && c.status === 'running' && owns(org, id)
+      );
+      if (!check) {
+        return;
+      }
+      Object.assign(check, data);
+      charges = charges.flatMap((c) =>
+        c.id !== id
+          ? [c]
+          : data.credits
+          ? [{ ...c, credits: data.credits }]
+          : []
+      );
+    },
+    getRunningLookups: async (): Promise<[]> => [],
+    getTracker: async (org: string) => {
+      const tracker = trackers.find(
+        (t) => t.organizationId === org && !t.deletedAt
+      );
+      return tracker
+        ? {
+            ...tracker,
+            checks: checks
+              .filter((c) => c.trackerId === tracker.id && c.status === 'done')
+              .sort((a, b) => +b.createdAt - +a.createdAt)
+              .slice(0, 12)
+              .map((c) => ({ ...c, answers: answersOf(c.id) })),
+          }
+        : null;
+    },
+    createTracker: async (org: string, data: any, checkId: string) => {
+      const tracker = {
+        id: `tracker-${trackers.length + 1}`,
+        organizationId: org,
+        pausedReason: null,
+        deletedAt: null,
+        updatedAt: new Date(),
+        ...data,
+      };
+      trackers.push(tracker);
+      checks.find(
+        (c) => c.id === checkId && c.organizationId === org
+      ).trackerId = tracker.id;
+      return { id: tracker.id };
+    },
+    stopTracker: async (org: string, id: string) => {
+      const tracker = active(id);
+      if (!tracker || tracker.organizationId !== org) {
+        return { count: 0 };
+      }
+      tracker.deletedAt = new Date();
+      return { count: 1 };
+    },
+    getDueTrackers: jest.fn(async () =>
+      trackers
+        .filter(
+          (t) => live(t) && !t.pausedReason && +t.nextRunAt <= Date.now()
+        )
+        .map((t) => ({ ...t }))
+    ),
+    getPausedTrackers: async () =>
+      trackers
+        .filter((t) => live(t) && t.pausedReason)
+        .map((t) => ({ ...t })),
+    pauseTracker: async (id: string, due: Date, next: Date) => {
+      const tracker = active(id);
+      if (tracker && +tracker.nextRunAt === +due) {
+        Object.assign(tracker, { pausedReason: 'credits', nextRunAt: next });
+      }
+    },
+    setTrackerPause: async (id: string, pausedReason: string | null) => {
+      const tracker = active(id);
+      if (tracker?.pausedReason) {
+        tracker.pausedReason = pausedReason;
+      }
+    },
+  };
+
+  const provider = {
+    enabled: () => configured,
+    submitAiAnswer: submit,
+    readAiAnswer: async (engine: string, taskId: string) =>
+      replies(engine, answers.find((a) => a.id === taskId).question),
+  };
+  const service = new SeoService(
+    repository as any,
+    provider as any,
+    {
+      usedCredits: async (org: string, from: dayjs.Dayjs) =>
+        charges
+          .filter((c) => c.org === org && !from.isAfter(c.at))
+          .reduce((all, c) => all + c.credits, 0),
+      chargeCredits: charge,
+    } as any,
+    { enabled: () => true, hasActivePro: async () => true } as any,
+    { listRecommendedBrands: recommend } as any
+  );
+  const tracking = new SeoTrackerService(
+    repository as any,
+    service,
+    provider as any
+  );
+
+  // a finished check the customer ran by hand
+  const checked = async ({
+    org = 'org',
+    questions = QUESTIONS,
+    engines = ['chatgpt', 'gemini'],
+    daysAgo = 0,
+  } = {}) => {
+    const { id } = await service.startCheck(org, {
+      brand: 'Acme',
+      domain: 'acme.com',
+      competitors: [{ name: 'Rival', domain: 'rival.io' }],
+      questions,
+      engines: engines as any,
+    });
+    mockLocks.clear();
+    await service.getCheck(org, id);
+    mockLocks.clear();
+    checks.find((c) => c.id === id).createdAt = inDays(-daysAgo).toDate();
+    submit.mockClear();
+    charge.mockClear();
+    return id;
+  };
+  const tracked = async (options: Parameters<typeof checked>[0] = {}) => {
+    const checkId = await checked(options);
+    const { id } = await tracking.start(options.org || 'org', { checkId });
+    return trackers.find((t) => t.id === id);
+  };
+  const makeDue = (tracker: any, daysAgo = 0) => {
+    tracker.nextRunAt = dayjs()
+      .subtract(daysAgo, 'day')
+      .subtract(1, 'second')
+      .toDate();
+  };
+  // one cycle of the sweep, with the locks of the cycle before long gone
+  const sweep = async () => {
+    mockLocks.clear();
+    await tracking.collectRuns();
+    mockLocks.clear();
+    await tracking.startDueRuns();
+    mockLocks.clear();
+  };
+  const spend = (credits: number, org = 'org') =>
+    charges.push({
+      id: `spent-${charges.length}`,
+      org,
+      at: new Date(),
+      credits,
+    });
+  const unspend = () => {
+    charges = charges.filter((c) => !c.id.startsWith('spent-'));
+  };
+  const runsOf = (tracker: any) =>
+    checks.filter((c) => c.trackerId === tracker.id);
+
+  return {
+    service,
+    tracking,
+    repository,
+    checks,
+    answers,
+    trackers,
+    deleted,
+    submit,
+    charge,
+    recommend,
+    checked,
+    tracked,
+    makeDue,
+    sweep,
+    spend,
+    unspend,
+    runsOf,
+    charges: () => charges,
+    reply: (by: typeof replies) => {
+      replies = by;
+    },
+    left: async (org = 'org') => (await service.getChecks(org)).credits.left,
+    view: async (org = 'org') => (await service.getChecks(org)).tracker,
+  };
+};
+
+describe('SeoTrackerService', () => {
+  beforeEach(() => {
+    mockCounts.clear();
+    mockLocks.clear();
+    process.env.POST0_SEO_ENABLED = 'true';
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    delete process.env.POST0_SEO_ENABLED;
+    jest.restoreAllMocks();
+  });
+
+  describe('starting from a check', () => {
+    it('copies what the check asked, the first 5 questions only', async () => {
+      const { tracked, trackers } = setup();
+      const questions = [1, 2, 3, 4, 5, 6, 7].map((n) => `Question ${n}?`);
+
+      await tracked({ questions, engines: ['chatgpt', 'gemini'] });
+
+      expect(trackers).toEqual([
+        expect.objectContaining({
+          organizationId: 'org',
+          brand: 'Acme',
+          domain: 'acme.com',
+          competitors: JSON.stringify([
+            { name: 'Rival', domain: 'rival.io' },
+          ]),
+          questions: questions.slice(0, 5),
+          engines: ['chatgpt', 'gemini'],
+        }),
+      ]);
+    });
+
+    it('shows that check as the first point of the history', async () => {
+      const { checked, tracking, view } = setup();
+      const checkId = await checked();
+
+      await tracking.start('org', { checkId });
+
+      expect(await view()).toMatchObject({
+        brand: 'Acme',
+        domain: 'acme.com',
+        questions: QUESTIONS,
+        engines: ['chatgpt', 'gemini'],
+        pausedReason: null,
+        weeklyCredits: 4,
+        history: [
+          {
+            checkId,
+            score: { percent: 100, mentioned: 4, answered: 4 },
+          },
+        ],
+      });
+    });
+
+    it.each([
+      { daysAgo: 2, inNextDays: 5 },
+      { daysAgo: 30, inNextDays: 7 },
+    ])(
+      'runs next in $inNextDays days after a check $daysAgo days old',
+      async ({ daysAgo, inNextDays }) => {
+        const { tracked } = setup();
+
+        const tracker = await tracked({ daysAgo });
+
+        expect(
+          Math.abs(inDays(inNextDays).diff(tracker.nextRunAt, 'minute'))
+        ).toBeLessThan(2);
+      }
+    );
+
+    it('keeps one weekly check for a workspace', async () => {
+      const { checked, tracking, trackers } = setup();
+      await tracking.start('org', { checkId: await checked() });
+
+      await expect(
+        tracking.start('org', { checkId: await checked() })
+      ).rejects.toMatchObject({
+        status: 409,
+        message: 'You already have a weekly check. Stop it first.',
+      });
+      expect(trackers).toHaveLength(1);
+    });
+
+    it('does not track a check of another workspace, or one not finished', async () => {
+      const { checked, tracking, service, reply, trackers } = setup();
+      const theirs = await checked({ org: 'other' });
+      reply(() => ({ state: 'pending' }));
+      const { id: running } = await service.startCheck('org', {
+        brand: 'Acme',
+        domain: 'acme.com',
+        questions: QUESTIONS,
+        engines: ['chatgpt'],
+      });
+
+      await expect(
+        tracking.start('org', { checkId: theirs })
+      ).rejects.toMatchObject(status(404));
+      await expect(
+        tracking.start('org', { checkId: running })
+      ).rejects.toMatchObject(status(400));
+      expect(trackers).toEqual([]);
+    });
+
+    it('is not there with the switch off, and cannot start without the provider', async () => {
+      const off = setup();
+      const id = await off.checked();
+      delete process.env.POST0_SEO_ENABLED;
+      await expect(
+        off.tracking.start('org', { checkId: id })
+      ).rejects.toMatchObject(status(404));
+      await expect(off.tracking.stop('org', 'any')).rejects.toMatchObject(
+        status(404)
+      );
+
+      process.env.POST0_SEO_ENABLED = 'true';
+      const unconfigured = setup({ configured: false });
+      await expect(
+        unconfigured.tracking.start('org', { checkId: id })
+      ).rejects.toMatchObject(status(503));
+    });
+
+    it('stops for its own workspace, keeps the checks and can start again', async () => {
+      const { tracked, tracking, view, checks, trackers } = setup();
+      const tracker = await tracked();
+
+      await expect(tracking.stop('other', tracker.id)).rejects.toMatchObject(
+        status(404)
+      );
+      await tracking.stop('org', tracker.id);
+
+      expect(await view()).toBeNull();
+      expect(checks).toHaveLength(1);
+      await expect(tracking.stop('org', tracker.id)).rejects.toMatchObject(
+        status(404)
+      );
+      await tracking.start('org', { checkId: checks[0].id });
+      expect(trackers).toHaveLength(2);
+    });
+  });
+
+  describe('a weekly run', () => {
+    it('asks again when due and charges what the same check costs by hand', async () => {
+      const { tracked, sweep, makeDue, runsOf, submit, charge, service } =
+        setup();
+      const tracker = await tracked();
+      await sweep();
+      expect(submit).not.toHaveBeenCalled();
+
+      makeDue(tracker);
+      await sweep();
+
+      const run = runsOf(tracker)[1];
+      expect(run).toMatchObject({
+        brand: 'Acme',
+        domain: 'acme.com',
+        competitors: JSON.stringify([{ name: 'Rival', domain: 'rival.io' }]),
+      });
+      expect(charge.mock.calls).toEqual([[run.id, 'org', 'seo_credits', 4]]);
+      expect(submit).toHaveBeenCalledTimes(4);
+      expect(
+        Math.abs(inDays(7).diff(tracker.nextRunAt, 'minute'))
+      ).toBeLessThan(2);
+      expect((await service.getCheck('org', run.id)).answers).toHaveLength(4);
+    });
+
+    it('is collected by the next cycle, with nobody reading it', async () => {
+      const { tracked, sweep, makeDue, runsOf, recommend, answers, view } =
+        setup();
+      const tracker = await tracked();
+      recommend.mockClear();
+      makeDue(tracker);
+
+      await sweep();
+      expect(runsOf(tracker)[1].status).toBe('running');
+      await sweep();
+
+      const run = runsOf(tracker)[1];
+      expect(run.status).toBe('done');
+      // the other brands are looked up as for a customer's own read
+      expect(recommend).toHaveBeenCalledTimes(4);
+      expect(
+        answers.filter((a) => a.checkId === run.id).map((a) => a.others)
+      ).toEqual(Array(4).fill('["Buffer"]'));
+      expect((await view()).history.map((p) => p.checkId)).toEqual([
+        runsOf(tracker)[0].id,
+        run.id,
+      ]);
+    });
+
+    it('gives back the answers that failed', async () => {
+      const { tracked, sweep, makeDue, reply, left, charges, runsOf } =
+        setup();
+      const tracker = await tracked();
+      expect(await left()).toBe(296);
+      reply((engine) =>
+        engine === 'gemini'
+          ? { state: 'failed', answer: null, citations: [] }
+          : named()
+      );
+      makeDue(tracker);
+
+      await sweep();
+      await sweep();
+
+      expect(charges().at(-1)).toMatchObject({
+        id: runsOf(tracker)[1].id,
+        credits: 2,
+      });
+      expect(await left()).toBe(294);
+    });
+
+    it('does nothing when run again', async () => {
+      const { tracked, sweep, makeDue, checks, charge, submit } = setup();
+      makeDue(await tracked());
+      await sweep();
+      await sweep();
+      charge.mockClear();
+      submit.mockClear();
+
+      await sweep();
+      await sweep();
+
+      expect(checks).toHaveLength(2);
+      expect(charge).not.toHaveBeenCalled();
+      expect(submit).not.toHaveBeenCalled();
+    });
+
+    it('is started once when two sweeps read the same due tracker', async () => {
+      const { tracked, tracking, makeDue, repository, runsOf, charge } =
+        setup();
+      const tracker = await tracked();
+      makeDue(tracker);
+      // both read the list before either has claimed it
+      const due = await repository.getDueTrackers();
+      repository.getDueTrackers.mockResolvedValueOnce(due);
+      repository.getDueTrackers.mockResolvedValueOnce(due);
+
+      await tracking.startDueRuns();
+      await tracking.startDueRuns();
+
+      expect(runsOf(tracker)).toHaveLength(2);
+      expect(charge).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not started twice by a retry of a cycle that broke half way', async () => {
+      const { tracked, tracking, makeDue, runsOf, charge } = setup();
+      const first = await tracked();
+      const second = await tracked({ org: 'other' });
+      makeDue(first);
+      makeDue(second);
+      charge.mockImplementationOnce(async () => {
+        throw new Error('database down');
+      });
+
+      await tracking.startDueRuns();
+      mockLocks.clear();
+      await tracking.startDueRuns();
+
+      // the one that could not be charged is not tried again this week
+      expect([runsOf(first).length, runsOf(second).length]).toEqual([2, 2]);
+      expect(charge).toHaveBeenCalledTimes(2);
+      expect(runsOf(first)[1]).toMatchObject({ status: 'failed', credits: 0 });
+    });
+
+    it('waits while another check of the workspace is running', async () => {
+      const { tracked, sweep, makeDue, service, reply, runsOf } = setup();
+      const tracker = await tracked();
+      reply(() => ({ state: 'pending' }));
+      await service.startCheck('org', {
+        brand: 'Acme',
+        domain: 'acme.com',
+        questions: QUESTIONS,
+        engines: ['chatgpt'],
+      });
+      makeDue(tracker);
+      const due = tracker.nextRunAt;
+
+      await sweep();
+      expect(runsOf(tracker)).toHaveLength(1);
+      expect(tracker.nextRunAt).toBe(due);
+
+      reply(() => named());
+      await sweep();
+      expect(runsOf(tracker)).toHaveLength(2);
+    });
+
+    it('keeps to the checks a day may run', async () => {
+      const { tracked, sweep, makeDue, runsOf } = setup();
+      const tracker = await tracked();
+      mockCounts.set(`seoChecks:org:${dayjs().toISOString().slice(0, 10)}`, 20);
+      makeDue(tracker);
+
+      await sweep();
+
+      expect(runsOf(tracker)).toHaveLength(1);
+      mockCounts.clear();
+      await sweep();
+      expect(runsOf(tracker)).toHaveLength(2);
+    });
+
+    it('pauses without the credits for all of it, and goes on when there are enough', async () => {
+      const {
+        tracked,
+        sweep,
+        makeDue,
+        spend,
+        unspend,
+        runsOf,
+        charge,
+        view,
+      } = setup();
+      const tracker = await tracked();
+      // 3 left of 300, a run needs 4
+      spend(293);
+      makeDue(tracker);
+
+      await sweep();
+
+      expect(charge).not.toHaveBeenCalled();
+      expect(runsOf(tracker)).toHaveLength(1);
+      expect(await view()).toMatchObject({
+        pausedReason: 'credits',
+        weeklyCredits: 4,
+      });
+      expect(
+        Math.abs(inDays(7).diff(tracker.nextRunAt, 'minute'))
+      ).toBeLessThan(2);
+
+      await sweep();
+      expect((await view()).pausedReason).toBe('credits');
+
+      unspend();
+      await sweep();
+      // it runs at its next due time, not before
+      expect((await view()).pausedReason).toBeNull();
+      expect(runsOf(tracker)).toHaveLength(1);
+
+      makeDue(tracker);
+      await sweep();
+      expect(runsOf(tracker)).toHaveLength(2);
+      expect(charge).toHaveBeenCalledTimes(1);
+    });
+
+    it('runs at once when a pause ends after the run was due', async () => {
+      const { tracked, sweep, makeDue, spend, unspend, runsOf } = setup();
+      const tracker = await tracked();
+      spend(296);
+      makeDue(tracker);
+      await sweep();
+      makeDue(tracker, 3);
+
+      unspend();
+      await sweep();
+
+      expect(runsOf(tracker)).toHaveLength(2);
+    });
+
+    it('does not run a stopped tracker, or one of a deleted workspace', async () => {
+      const { tracked, tracking, sweep, makeDue, deleted, submit } = setup();
+      const stopped = await tracked();
+      const gone = await tracked({ org: 'other' });
+      await tracking.stop('org', stopped.id);
+      deleted.add('other');
+      makeDue(stopped);
+      makeDue(gone);
+
+      await sweep();
+
+      expect(submit).not.toHaveBeenCalled();
+    });
+
+    it('still closes the run of a tracker that was stopped', async () => {
+      const { tracked, tracking, sweep, makeDue, runsOf } = setup();
+      const tracker = await tracked();
+      makeDue(tracker);
+      await sweep();
+      await tracking.stop('org', tracker.id);
+
+      await sweep();
+
+      expect(runsOf(tracker)[1].status).toBe('done');
+    });
+
+    it('goes on to the others when one workspace fails', async () => {
+      const { tracked, sweep, makeDue, runsOf, service } = setup();
+      const broken = await tracked();
+      const fine = await tracked({ org: 'other' });
+      const credits = service.credits.bind(service);
+      jest.spyOn(service, 'credits').mockImplementation(async (org) => {
+        if (org === 'org') {
+          throw new Error('database down');
+        }
+        return credits(org);
+      });
+      makeDue(broken);
+      makeDue(fine);
+
+      await expect(sweep()).resolves.toBeUndefined();
+
+      expect([runsOf(broken).length, runsOf(fine).length]).toEqual([1, 2]);
+    });
+
+    it('does nothing with the switch off or the provider not set up', async () => {
+      const { tracked, sweep, makeDue, submit, runsOf } = setup();
+      const tracker = await tracked();
+      makeDue(tracker);
+      delete process.env.POST0_SEO_ENABLED;
+
+      await sweep();
+
+      expect(submit).not.toHaveBeenCalled();
+      expect(runsOf(tracker)).toHaveLength(1);
+
+      process.env.POST0_SEO_ENABLED = 'true';
+      const unconfigured = setup({ configured: false });
+      const due = jest.spyOn(unconfigured.repository, 'getDueTrackers');
+      await unconfigured.sweep();
+      expect(due).not.toHaveBeenCalled();
+    });
+  });
+
+  it('shows the last 12 finished runs, oldest first', async () => {
+    const { tracked, view, checks, answers, trackers } = setup();
+    const tracker = await tracked({ daysAgo: 100 });
+    for (let week = 1; week <= 13; week++) {
+      const id = `run-${week}`;
+      checks.push({
+        id,
+        organizationId: 'org',
+        trackerId: trackers[0].id,
+        status: week === 12 ? 'failed' : 'done',
+        createdAt: inDays(-100 + week * 7).toDate(),
+      });
+      // week 13 is named in one answer of two
+      answers.push(
+        ...[week < 13, false].map((mentioned, index) => ({
+          id: `${id}-${index}`,
+          checkId: id,
+          status: 'answered',
+          brands: JSON.stringify([{ own: true, mentioned }]),
+        }))
+      );
+    }
+
+    const { history } = await view();
+
+    expect(history).toHaveLength(12);
+    expect(history.map((p) => p.checkId)).toEqual([
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `run-${n}`),
+      'run-13',
+    ]);
+    expect(history.at(-1).score).toEqual({
+      percent: 0,
+      mentioned: 0,
+      answered: 2,
+    });
+    expect(history[0].score).toEqual({
+      percent: 50,
+      mentioned: 1,
+      answered: 2,
+    });
+    expect(tracker.id).toBe(trackers[0].id);
+  });
+});
