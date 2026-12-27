@@ -20,6 +20,12 @@ jest.mock('stripe', () => {
   };
 });
 const { api } = jest.requireMock('stripe');
+jest.mock('@sentry/nestjs', () => ({ captureException: jest.fn() }));
+const { captureException } = jest.requireMock('@sentry/nestjs');
+// the pause between two tries of a write
+jest.mock('@post0/helpers/utils/timer', () => ({
+  timer: jest.fn(async () => {}),
+}));
 
 const TYPE = 'seo_credits';
 const PACK = {
@@ -366,12 +372,12 @@ describe('buying a pack of credits', () => {
 
   it('never throws when the database or Stripe fails', async () => {
     const { stripe, subscriptions, extra } = setup();
-    jest
+    const add = jest
       .spyOn(subscriptions, 'addCreditPurchase')
-      .mockRejectedValueOnce(new Error('database down'));
-    jest
+      .mockRejectedValue(new Error('database down'));
+    const refund = jest
       .spyOn(subscriptions, 'refundCreditPurchase')
-      .mockRejectedValueOnce(new Error('database down'));
+      .mockRejectedValue(new Error('database down'));
 
     await expect(stripe.processWebhook(completed())).resolves.toEqual({
       ok: true,
@@ -393,6 +399,8 @@ describe('buying a pack of credits', () => {
     );
 
     // the purchase is kept even when asking Stripe about refunds does not work
+    add.mockRestore();
+    refund.mockRestore();
     api.paymentIntents.retrieve.mockRejectedValue(new Error('down'));
     await expect(stripe.processWebhook(completed())).resolves.toEqual({
       ok: true,
@@ -430,6 +438,112 @@ describe('buying a pack of credits', () => {
       stripe.processWebhook(event('something.new', { metadata: {} }))
     ).resolves.toEqual({ ok: true });
     expect(purchases).toEqual([]);
+  });
+
+  describe('a write that fails', () => {
+    const down = () => new Error('database down');
+
+    it('is tried again while Stripe waits for the answer', async () => {
+      const { stripe, subscriptions, extra } = setup();
+      const add = jest
+        .spyOn(subscriptions, 'addCreditPurchase')
+        .mockRejectedValueOnce(down())
+        .mockRejectedValueOnce(down());
+
+      await expect(stripe.processWebhook(completed())).resolves.toEqual({
+        ok: true,
+      });
+
+      expect(add).toHaveBeenCalledTimes(3);
+      expect(await extra()).toBe(500);
+      expect(captureException).not.toHaveBeenCalled();
+    });
+
+    it('is reported after three tries, and the return page adds the credits', async () => {
+      const { stripe, subscriptions, purchases, extra } = setup();
+      const add = jest
+        .spyOn(subscriptions, 'addCreditPurchase')
+        .mockRejectedValue(down());
+
+      await expect(stripe.processWebhook(completed())).resolves.toEqual({
+        ok: true,
+      });
+
+      expect(add).toHaveBeenCalledTimes(3);
+      expect(purchases).toEqual([]);
+      expect(captureException.mock.calls).toEqual([
+        [
+          expect.objectContaining({ message: 'database down' }),
+          {
+            extra: {
+              stripeObjectId: 'cs_1',
+              stripeEventType: 'checkout.session.completed',
+              organizationId: 'org',
+            },
+          },
+        ],
+      ]);
+
+      add.mockRestore();
+      api.checkout.sessions.retrieve.mockResolvedValue(session());
+      await expect(stripe.confirmCredits('org', 'cs_1')).resolves.toEqual({
+        paid: true,
+        added: true,
+      });
+      expect(await extra()).toBe(500);
+    });
+
+    it('of a refund is tried and reported the same way', async () => {
+      const { stripe, subscriptions } = setup();
+      const refund = jest
+        .spyOn(subscriptions, 'refundCreditPurchase')
+        .mockRejectedValue(down());
+
+      await stripe.processWebhook(
+        event('charge.refunded', {
+          id: 'ch_1',
+          payment_intent: 'pi_1',
+          amount: 900,
+          amount_refunded: 900,
+          metadata: session().metadata,
+        })
+      );
+
+      expect(refund).toHaveBeenCalledTimes(3);
+      expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+        extra: {
+          stripeObjectId: 'ch_1',
+          stripeEventType: 'charge.refunded',
+          organizationId: 'org',
+        },
+      });
+    });
+
+    it('that is refused is reported without the buyer’s details', async () => {
+      const { stripe } = setup();
+
+      await stripe.processWebhook(
+        completed(
+          session({
+            amount_total: 100,
+            customer_details: { email: 'buyer@example.test', name: 'B' },
+          })
+        )
+      );
+
+      expect(captureException.mock.calls).toEqual([
+        [
+          expect.objectContaining({ message: 'stripe_credit_pack_refused' }),
+          {
+            extra: {
+              stripeObjectId: 'cs_1',
+              stripeEventType: 'checkout.session.completed',
+              organizationId: 'org',
+            },
+          },
+        ],
+      ]);
+    });
   });
 
   describe('refunds and disputes', () => {
@@ -515,6 +629,25 @@ describe('buying a pack of credits', () => {
 
       expect(both[0]).toEqual({ paid: true, added: true });
       expect(await extra()).toBe(500);
+    });
+
+    it('reports a paid checkout it has to refuse', async () => {
+      const { stripe } = setup();
+      api.checkout.sessions.retrieve.mockResolvedValue(
+        session({ amount_total: 100 })
+      );
+
+      await expect(stripe.confirmCredits('org', 'cs_1')).resolves.toEqual({
+        paid: true,
+        added: false,
+      });
+      expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
+        extra: {
+          stripeObjectId: 'cs_1',
+          stripeEventType: 'confirm',
+          organizationId: 'org',
+        },
+      });
     });
 
     it('does not show another workspace’s checkout', async () => {

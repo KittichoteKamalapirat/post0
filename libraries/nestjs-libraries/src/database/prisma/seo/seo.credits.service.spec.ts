@@ -64,25 +64,47 @@ describe('SEO credit packs', () => {
     delete process.env.POST0_SEO_PACKS_ENABLED;
   });
 
-  it.each([
-    ['the packs switch', { POST0_SEO_PACKS_ENABLED: undefined }],
-    ['the SEO switch', { POST0_SEO_ENABLED: undefined }],
-    ['a packs switch that is not "true"', { POST0_SEO_PACKS_ENABLED: '1' }],
-  ])('does not exist without %s', async (_, env) => {
+  const without = (env: Record<string, string | undefined>) => {
     for (const [key, value] of Object.entries(env)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-    const { service, provider } = setup();
+    return setup();
+  };
+
+  it.each([
+    ['the packs switch', { POST0_SEO_PACKS_ENABLED: undefined }],
+    ['the SEO switch', { POST0_SEO_ENABLED: undefined }],
+    ['a packs switch that is not "true"', { POST0_SEO_PACKS_ENABLED: '1' }],
+  ])('sells nothing without %s', async (_, env) => {
+    const { service, provider } = without(env);
 
     await expect(service.list('org')).rejects.toMatchObject(status(404));
     await expect(service.buy(org, user, 'seo_small')).rejects.toMatchObject(
       status(404)
     );
+    expect(provider.buyCredits).not.toHaveBeenCalled();
+  });
+
+  // a checkout opened while packs were sold can be paid after they stop
+  it('still confirms a paid checkout once packs are no longer sold', async () => {
+    const { service, provider } = without({
+      POST0_SEO_PACKS_ENABLED: undefined,
+    });
+
+    await expect(service.confirm('org', 'cs_1')).resolves.toEqual({
+      paid: true,
+      added: true,
+    });
+    expect(provider.confirmCredits).toHaveBeenCalledWith('org', 'cs_1');
+  });
+
+  it('confirms nothing without the SEO switch', async () => {
+    const { service, provider } = without({ POST0_SEO_ENABLED: undefined });
+
     await expect(service.confirm('org', 'cs_1')).rejects.toMatchObject(
       status(404)
     );
-    expect(provider.buyCredits).not.toHaveBeenCalled();
     expect(provider.confirmCredits).not.toHaveBeenCalled();
   });
 
