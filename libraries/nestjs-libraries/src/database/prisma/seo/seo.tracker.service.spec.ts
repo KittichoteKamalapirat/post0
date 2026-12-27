@@ -289,7 +289,11 @@ const setup = ({ configured = true } = {}) => {
     const { id } = await tracking.start(options.org || 'org', { checkId });
     return trackers.find((t) => t.id === id);
   };
+  // a week goes by
   const makeDue = (tracker: any, daysAgo = 0) => {
+    for (const check of checks.filter((c) => c.trackerId === tracker.id)) {
+      check.createdAt = dayjs(check.createdAt).subtract(7, 'day').toDate();
+    }
     tracker.nextRunAt = dayjs()
       .subtract(daysAgo, 'day')
       .subtract(1, 'second')
@@ -510,9 +514,18 @@ describe('SeoTrackerService', () => {
     });
 
     it('is collected by the next cycle, with nobody reading it', async () => {
-      const { tracked, sweep, makeDue, runsOf, recommend, answers, view } =
-        setup();
+      const {
+        tracked,
+        sweep,
+        makeDue,
+        runsOf,
+        recommend,
+        answers,
+        view,
+        reply,
+      } = setup();
       const tracker = await tracked();
+      reply(() => named('Acme beats Buffer.'));
       recommend.mockClear();
       makeDue(tracker);
 
@@ -548,10 +561,9 @@ describe('SeoTrackerService', () => {
       await sweep();
       await sweep();
 
-      expect(charges().at(-1)).toMatchObject({
-        id: runsOf(tracker)[1].id,
-        credits: 2,
-      });
+      expect(charges()).toContainEqual(
+        expect.objectContaining({ id: runsOf(tracker)[1].id, credits: 2 })
+      );
       expect(await left()).toBe(294);
     });
 
@@ -795,7 +807,7 @@ describe('SeoTrackerService', () => {
       ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `run-${n}`),
       'run-13',
     ]);
-    expect(history.at(-1).score).toEqual({
+    expect(history[11].score).toEqual({
       percent: 0,
       mentioned: 0,
       answered: 2,

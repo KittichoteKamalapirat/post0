@@ -1,14 +1,24 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
+import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
 import {
   CheckSeoRanksDto,
   ListSeoLookupsDto,
   SearchSeoKeywordsDto,
   StartSeoCheckDto,
+  StartSeoTrackerDto,
   SuggestSeoQuestionsDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
@@ -17,7 +27,8 @@ import {
 export class SeoController {
   constructor(
     private _seoService: SeoService,
-    private _seoLookupService: SeoLookupService
+    private _seoLookupService: SeoLookupService,
+    private _seoTrackerService: SeoTrackerService
   ) {}
 
   @Get('/checks')
@@ -36,6 +47,22 @@ export class SeoController {
   @Get('/checks/:id')
   getCheck(@GetOrgFromRequest() org: Organization, @Param('id') id: string) {
     return this._seoService.getCheck(org.id, id);
+  }
+
+  @Post('/trackers')
+  startTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: StartSeoTrackerDto
+  ) {
+    return this._seoTrackerService.start(org.id, body);
+  }
+
+  @Delete('/trackers/:id')
+  stopTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._seoTrackerService.stop(org.id, id);
   }
 
   @Post('/questions')

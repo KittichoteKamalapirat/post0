@@ -189,6 +189,7 @@ const setup = ({
       saveOtherBrands: saveOthers,
       endCheck: end,
       getRunningLookups: async (): Promise<[]> => [],
+      getTracker: async (): Promise<null> => null,
     } as any,
     client ||
       ({
