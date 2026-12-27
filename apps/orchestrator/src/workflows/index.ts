@@ -24,3 +24,4 @@ export * from './process.media.workflow';
 export * from './clipping.workflow';
 export * from './make.video.workflow';
 export * from './listening.workflow';
+export * from './seo.workflow';
