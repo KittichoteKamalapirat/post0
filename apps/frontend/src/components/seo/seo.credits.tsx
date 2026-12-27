@@ -167,7 +167,7 @@ const BuyCredits: FC<{ monthly: boolean }> = ({ monthly }) => {
   const modals = useModals();
 
   // the same people who manage billing
-  if (user?.post0Guest || !['ADMIN', 'SUPERADMIN'].includes(user?.role!)) {
+  if (user?.post0Guest || !['ADMIN', 'SUPERADMIN'].includes(user?.role ?? '')) {
     return null;
   }
 
