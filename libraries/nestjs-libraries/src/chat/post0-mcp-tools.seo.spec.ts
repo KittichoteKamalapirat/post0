@@ -965,6 +965,16 @@ describe('SEO MCP tools', () => {
       expect(tools.getPost0SeoScore.outputSchema.parse(result)).toEqual(result);
     });
 
+    it('says why more credits can be left than the limit', () => {
+      const { tools } = setup();
+      const [score] = published({ score: tools.getPost0SeoScore });
+
+      const { left } = (score.output as any).properties.credits.properties;
+      expect(left.description).toContain(
+        'extra credits bought, which are not part of the monthly limit'
+      );
+    });
+
     it('has no weekly score until the weekly check is turned on', async () => {
       const { call } = setup({ pro: false });
 
