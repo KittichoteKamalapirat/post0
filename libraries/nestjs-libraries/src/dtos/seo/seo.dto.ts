@@ -19,6 +19,7 @@ import {
   ValidateBy,
   ValidateNested,
 } from 'class-validator';
+import { creditPacks } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 
 export const SEO_ENGINES = {
   chatgpt: 'ChatGPT',
@@ -550,3 +551,28 @@ export class ListSeoAuditPagesDto {
   @Max(1000)
   page?: number;
 }
+
+export class BuySeoCreditsDto {
+  @IsIn(creditPacks.seo_credits.map((p) => p.id))
+  pack: string;
+}
+
+export class ConfirmSeoCreditsDto {
+  // the Stripe checkout the buyer comes back from
+  @Matches(/^cs_\w{1,200}$/)
+  session: string;
+}
+
+// the packs on sale and what the workspace bought, newest first
+export type SeoCreditPacks = {
+  packs: { id: string; credits: number; price: number }[];
+  purchases: {
+    id: string;
+    credits: number;
+    // as paid, in the currency's minor units
+    amount: number;
+    currency: string;
+    status: string;
+    createdAt: string;
+  }[];
+};
