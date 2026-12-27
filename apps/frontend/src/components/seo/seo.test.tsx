@@ -1844,12 +1844,12 @@ it("shows the shared checker's result, with a stranger's words as text", async (
   ).toBeTruthy();
   expect(posted('/seo/site')).toEqual([{ domain: 'tomandjerry.com' }]);
   expect(screen.getByText('52')).toBeTruthy();
-  expect(screen.getByText('Kept out')).toBeTruthy();
+  expect(screen.getByText(SITE.checks[0].found)).toBeTruthy();
   expect(screen.getByText('What to fix')).toBeTruthy();
   expect(screen.getByText('What AI reads')).toBeTruthy();
   expect(screen.getByText(SITE.seen.title!)).toBeTruthy();
   expect(screen.getByText(SITE.seen.text)).toBeTruthy();
-  expect(screen.getByText(SITE.checks[1].found)).toBeTruthy();
+  expect(screen.getByText(SITE.checks[1].label)).toBeTruthy();
   expect(container.querySelectorAll('a, img, script')).toHaveLength(0);
 });
 

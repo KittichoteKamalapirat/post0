@@ -33,18 +33,13 @@ export const metadata: Metadata = post0PageMetadata({
 const parts = [
   {
     title: 'Can AI get in?',
-    points: 45,
-    body: 'We read your robots.txt for the crawlers behind five AI assistants, visit your page in their name, and look for a noindex mark.',
+    points: 51,
+    body: 'We read your robots.txt for the crawlers behind five AI assistants, visit your page in their name, and look for a noindex mark, a sitemap and an official address on another site.',
   },
   {
     title: 'Can AI read it?',
-    points: 45,
-    body: 'We open the page without running JavaScript, as most AI crawlers do, and look for real text, a title and a description.',
-  },
-  {
-    title: 'Is it clear?',
-    points: 10,
-    body: 'We look for one main heading, structured data and a sitemap. They help machines, but no assistant asks for them.',
+    points: 49,
+    body: 'We open the page without running JavaScript, as most AI crawlers do, and look for real text, a title, a description, one main heading and structured data.',
   },
 ];
 
@@ -133,7 +128,13 @@ export default async function AiReadinessCheckerPage({
           <h2 className="text-[28px] font-[700] tracking-[-0.02em]">
             What we check
           </h2>
-          <div className="mt-[32px] grid gap-[36px] md:grid-cols-3 md:gap-[48px]">
+          <p className="mt-[12px] max-w-[620px] text-[17px] leading-[1.55] text-post0-muted">
+            Ten things that decide whether AI can use your page. Four of them
+            carry 80 of the 100 points: AI is allowed in, your server answers,
+            the page is not hidden from search, and the text is there without
+            JavaScript.
+          </p>
+          <div className="mt-[32px] grid gap-[36px] md:grid-cols-2 md:gap-[48px]">
             {parts.map((part) => (
               <div key={part.title}>
                 <h3 className="text-[17px] font-[600]">{part.title}</h3>

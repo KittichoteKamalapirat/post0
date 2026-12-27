@@ -38,6 +38,8 @@ export type SitePage = {
   title: string | null;
   description: string | null;
   robots: string;
+  // the address the page names as its official one, as it is written
+  canonical: string;
   headings: string[];
   types: string[];
   scripts: number;
@@ -119,6 +121,7 @@ export const readPage = (
   let title = '';
   let description = '';
   let robots = '';
+  let canonical = '';
   let heading = '';
   let jsonLd: string | undefined;
   let scripts = 0;
@@ -148,6 +151,10 @@ export const readPage = (
           description ||= attribute('content');
         } else if (['robots', 'googlebot', 'bingbot'].includes(name)) {
           robots += `,${attribute('content')}`;
+        }
+      } else if (tag === 'link') {
+        if (/(^|\s)canonical(\s|$)/i.test(attribute('rel'))) {
+          canonical ||= attribute('href');
         }
       }
       if (!INLINE_TAGS.test(tag)) {
@@ -202,6 +209,7 @@ export const readPage = (
     title: asText(title) ?? null,
     description: asText(description) ?? null,
     robots,
+    canonical,
     headings: headings.filter(Boolean),
     types: [...types],
     scripts,

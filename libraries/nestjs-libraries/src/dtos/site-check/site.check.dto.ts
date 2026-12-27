@@ -19,7 +19,8 @@ export type SiteCheckItem = {
     | 'description'
     | 'heading'
     | 'structured'
-    | 'sitemap';
+    | 'sitemap'
+    | 'canonical';
   label: string;
   status: SiteCheckStatus;
   points: number;

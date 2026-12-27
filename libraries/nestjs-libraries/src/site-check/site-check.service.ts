@@ -4,6 +4,7 @@ import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.s
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import {
   asText,
+  isHostOn,
   isPlainWebUrl,
   readPublicUrl,
 } from '@post0/nestjs-libraries/integrations/social/public-link';
@@ -255,6 +256,7 @@ export class SiteCheckService {
       ...this.labelChecks(page),
       this.structuredCheck(page),
       await this.sitemapCheck(robots, url),
+      this.canonicalCheck(page, url),
     ];
 
     const host = url.hostname.replace(/^www\./, '');
@@ -350,7 +352,7 @@ export class SiteCheckService {
   private robotsCheck(assistants: SiteCheckAssistant[], status?: number) {
     const base = {
       id: 'robots' as const,
-      label: 'AI assistants are allowed in',
+      label: `${list(assistants.map((a) => a.name))} are allowed in`,
       task: 'Let every AI assistant in',
       max: 30,
     };
@@ -449,8 +451,12 @@ export class SiteCheckService {
         status === 'pass'
           ? `AI can read ${count} without running any code.`
           : page.scripts
-          ? `Only ${count} can be read without running JavaScript.`
-          : `There are only ${count} on the page.`,
+          ? `${
+              page.words ? `Only ${count}` : 'No words'
+            } can be read without running JavaScript.`
+          : page.words
+          ? `There are only ${count} on the page.`
+          : 'There are no words on the page.',
       fix: page.scripts
         ? 'Most AI crawlers do not run JavaScript. Send the main text in the HTML itself, with server rendering or a static build. If your page does have text, your site may have shown us a bot check instead, and AI may get the same.'
         : 'Say in plain text what you do, who it is for and what it costs. Text inside pictures does not count.',
@@ -464,7 +470,7 @@ export class SiteCheckService {
         id: 'title',
         label: 'The page has a title',
         task: 'Add a title',
-        max: 5,
+        max: 4,
         status: page.title ? 'pass' : 'fail',
         found: page.title ? `“${page.title}”` : 'The page has no title.',
         fix: 'Add a title that says what the site is, in the head of the page.',
@@ -474,7 +480,7 @@ export class SiteCheckService {
         id: 'description',
         label: 'The page describes itself',
         task: 'Add a description',
-        max: 5,
+        max: 4,
         status: page.description ? 'pass' : 'fail',
         found: page.description
           ? `“${page.description}”`
@@ -508,7 +514,7 @@ export class SiteCheckService {
       id: 'structured',
       label: 'Facts are labelled for machines',
       task: 'Label your facts for machines',
-      max: 3,
+      max: 2,
       status: page.types.length ? 'pass' : 'fail',
       found: page.types.length
         ? `The page has structured data: ${list(page.types.slice(0, 4))}.`
@@ -541,6 +547,38 @@ export class SiteCheckService {
         : 'We found no sitemap in robots.txt or at /sitemap.xml.',
       fix: 'Most site builders make one for you. Name it in robots.txt so crawlers find it.',
       code: `Sitemap: ${url.origin}/sitemap.xml`,
+    });
+  }
+
+  // A page may leave this out, search engines then choose by themselves. What
+  // does harm is a page that names another site, often a test site left behind
+  private canonicalCheck(page: SitePage, url: URL) {
+    const name = (address: URL) => address.hostname.replace(/^www\./, '');
+    let official = url;
+    try {
+      official = new URL(page.canonical, url);
+    } catch {
+      /** a broken address names no other site **/
+    }
+    // m.example.com may name example.com, and the other way round
+    const elsewhere =
+      !!official.hostname &&
+      !isHostOn(url, [name(official)]) &&
+      !isHostOn(official, [name(url)]);
+    return this.item({
+      id: 'canonical',
+      label: 'No other site is named as the official one',
+      task: 'Name your own site as the official one',
+      max: 3,
+      status: elsewhere ? 'fail' : 'pass',
+      found: elsewhere
+        ? `The page says its official address is on ${asText(
+            name(official),
+            80
+          )}, so AI may show that site instead.`
+        : 'The page names no other site as its official address.',
+      fix: 'Point the canonical link to this page, unless the other site is the one you want people to find.',
+      code: `<link rel="canonical" href="${url.origin}${url.pathname}">`,
     });
   }
 
