@@ -19,6 +19,7 @@ import {
 import { Seo } from './seo';
 import { seoDate } from './seo.lookups';
 import type { SeoAnswer, SeoCheck, SeoOverview } from './seo.types';
+import type { SeoTodo } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
 
 const api = vi.hoisted(() => ({
@@ -285,6 +286,7 @@ let state: {
   track: () => Promise<unknown>;
   setup: () => Promise<unknown>;
   site: () => Promise<unknown>;
+  todos: () => Promise<unknown>;
 };
 
 const posted = (path: string) =>
@@ -302,6 +304,7 @@ beforeEach(() => {
     track: () => reply({ id: 't1' }, 201),
     setup: () => reply(SETUP, 201),
     site: () => reply(SITE, 201),
+    todos: () => reply({ todos: [], making: false }),
   };
   api.request.mockReset();
   api.compose.mockReset();
@@ -327,6 +330,9 @@ beforeEach(() => {
     }
     if (path.startsWith('/seo/trackers')) {
       return options.method === 'DELETE' ? reply({ id: 't1' }) : state.track();
+    }
+    if (path.endsWith('/todos')) {
+      return state.todos();
     }
     const id = path.replace('/seo/checks/', '');
     return state.checks[id] ? reply(state.checks[id]) : reply({}, 404);
@@ -1672,4 +1678,145 @@ it('keeps the result over a look at another tab, and checks again when asked', a
     await screen.findByRole('heading', { name: 'AI can read it.' })
   ).toBeTruthy();
   expect(posted('/seo/site')).toHaveLength(2);
+});
+
+const TODOS: SeoTodo[] = [
+  {
+    id: '1',
+    kind: 'video',
+    title: 'Make a video about price',
+    why: 'AI named Buffer instead of you.',
+    question: CHEAP,
+  },
+  {
+    id: '2',
+    kind: 'post',
+    title: 'Write a post about price',
+    why: 'Later was named for this question.',
+    question: CHEAP,
+  },
+  {
+    id: '3',
+    kind: 'page',
+    title: 'Add a page about price',
+    why: 'This question has no answer that names you.',
+    question: CHEAP,
+  },
+  {
+    id: '4',
+    kind: 'listing',
+    title: 'Ask to be added to reddit.com',
+    why: 'An answer used reddit.com and named Buffer.',
+    domain: 'reddit.com',
+  },
+  {
+    id: '5',
+    kind: 'site',
+    title: 'Check that AI can read your website',
+    why: 'One answer used no page of yours.',
+  },
+];
+
+const listed = async (todos = TODOS) => {
+  state.todos = () => reply({ todos, making: false });
+  await openCheck();
+  return within(
+    (await screen.findByText('What to do next')).closest('section')!
+  );
+};
+
+const asked = () =>
+  api.request.mock.calls.filter(([path]) => path.endsWith('/todos')).length;
+
+it('puts what to do next above the score, each with why', async () => {
+  const list = await listed();
+
+  expect(
+    screen
+      .getByText('What to do next')
+      .compareDocumentPosition(screen.getByRole('heading', { name: SCORE })) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
+  expect(list.getAllByRole('listitem')).toHaveLength(5);
+  for (const todo of TODOS) {
+    expect(list.getByText(todo.title)).toBeTruthy();
+    expect(list.getByText(todo.why)).toBeTruthy();
+  }
+});
+
+it('starts each action from the question or site it is about', async () => {
+  const writeText = vi.fn(async () => undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  const list = await listed();
+
+  const video = list.getByRole('link', { name: `Make a video: ${CHEAP}` });
+  const address = new URL(video.getAttribute('href')!, 'https://post0.test');
+  expect(address.pathname).toBe('/create');
+  expect(address.searchParams.get('idea')).toBe(IDEA);
+
+  fireEvent.click(
+    list.getByRole('button', { name: `Write a post: ${CHEAP}` })
+  );
+  expect(api.compose).toHaveBeenCalledWith([{ content: CHEAP }]);
+
+  await act(async () => {
+    fireEvent.click(
+      list.getByRole('button', { name: `Copy question: ${CHEAP}` })
+    );
+  });
+  expect(writeText).toHaveBeenCalledWith(CHEAP);
+
+  const site = list.getByRole('link', { name: 'Open reddit.com' });
+  expect(site.getAttribute('href')).toBe('https://reddit.com/r/scheduling');
+  expect(site.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+
+  fireEvent.click(list.getByRole('button', { name: 'Check my site' }));
+  expect(nav.last()).toBe('/seo?tab=site');
+});
+
+it('offers a post instead of a video where Create is switched off', async () => {
+  api.createEnabled = false;
+  const list = await listed([TODOS[0]]);
+
+  expect(list.queryByRole('link')).toBeNull();
+  expect(
+    list.getByRole('button', { name: `Write a post: ${CHEAP}` })
+  ).toBeTruthy();
+});
+
+it.each([
+  ['is not made', () => reply({ todos: null, making: false })],
+  ['is empty', () => reply({ todos: [], making: false })],
+  ['cannot be read', () => reply({}, 500)],
+])('shows the result as before while the list %s', async (_, todos) => {
+  state.todos = todos;
+  await openCheck();
+  await act(async () => {});
+
+  expect(screen.queryByText('What to do next')).toBeNull();
+  expect(screen.getByText('Who AI recommends')).toBeTruthy();
+});
+
+it('asks again while the list is being made', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  state.todos = () => reply({ todos: null, making: true });
+  await openCheck();
+  await act(async () => {});
+  state.todos = () => reply({ todos: TODOS, making: false });
+
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+
+  expect(screen.getByText('What to do next')).toBeTruthy();
+  const times = asked();
+  await act(() => vi.advanceTimersByTimeAsync(30000));
+  expect(asked()).toBe(times);
+});
+
+it('asks for no list while the check is running', async () => {
+  state.checks.c1 = running;
+  nav.push('/seo?result=c1');
+  show();
+  await screen.findByRole('progressbar');
+
+  expect(asked()).toBe(0);
 });
