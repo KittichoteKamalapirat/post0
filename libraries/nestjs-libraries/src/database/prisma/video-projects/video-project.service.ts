@@ -26,8 +26,16 @@ import {
   COVER_SECONDS,
   FORMAT_LOOKS,
   IDEA_LENGTH,
+  LIST_COLUMNS,
+  LIST_THINGS,
+  LIST_TOPICS,
+  ListTopicDto,
   MakePictureDto,
+  MakeSheetDto,
   MakeVideoDto,
+  ROW_LENGTH,
+  SHOWS_LENGTH,
+  THING_LENGTH,
   VIDEO_LINE_LENGTH,
   VideoFormat,
   WriteScriptDto,
@@ -58,13 +66,29 @@ const VOICE_EXTENSIONS = ['.wav'];
 const PICTURE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 const PICTURE_RULES =
   'A vertical photo that opens a short video. The subject is in the middle of the lower half. The upper third is calm, words are placed over it later. No text, letters, logos, watermarks, phones or famous people.';
+const SHEET_RULES =
+  'A contact sheet with exactly 12 separate objects in a strict grid of 3 columns and 4 rows, every cell the same size. One object in each cell, seen whole, in the middle of its cell, with a wide empty margin around it. Nothing touches or crosses into another cell. Realistic studio photos cut out on one pure white background: no shadows, lines, frames, text, letters, logos, watermarks or people.';
 const SOMETHING_WENT_WRONG =
   'Something went wrong while making this video. Your credits were given back.';
 
 type Script = Pick<
   MakeVideoDto,
-  'lines' | 'openings' | 'caption' | 'pictures' | 'pictureIdea' | 'voiceId'
+  | 'lines'
+  | 'openings'
+  | 'caption'
+  | 'pictures'
+  | 'pictureIdea'
+  | 'voiceId'
+  | 'list'
+  | 'topics'
+  | 'topic'
 >;
+
+const shortened = (text: string, length = VIDEO_LINE_LENGTH) =>
+  withoutEmojis(text)
+    .replace(/[\s,;:]+$/, '')
+    .trim()
+    .slice(0, length);
 
 @Injectable()
 export class VideoProjectService {
@@ -109,7 +133,9 @@ export class VideoProjectService {
       ...project
     }: NonNullable<Awaited<ReturnType<VideoProjectRepository['getProject']>>>
   ) {
-    const { pictures, voiceId, ...words } = JSON.parse(script) as Script;
+    const { pictures, voiceId, topics, ...words } = JSON.parse(
+      script
+    ) as Script;
     const own = async (id?: string | null) => {
       const media = id && (await this._mediaService.getOwnMedia(org, id));
       return media
@@ -120,13 +146,22 @@ export class VideoProjectService {
           }
         : null;
     };
-    const [recording, voice, video, ownPictures, slides] = await Promise.all([
-      own(recordingId),
-      own(voiceId),
-      own(project.mediaId),
-      Promise.all((pictures || []).map(own)),
-      Promise.all(project.slides.map(own)),
-    ]);
+    const ownPicturesOf = (ids?: string[]) => Promise.all((ids || []).map(own));
+    const [recording, voice, video, ownPictures, slides, ownTopics] =
+      await Promise.all([
+        own(recordingId),
+        own(voiceId),
+        own(project.mediaId),
+        ownPicturesOf(pictures),
+        ownPicturesOf(project.slides),
+        topics &&
+          Promise.all(
+            topics.map(async (topic) => ({
+              ...topic,
+              pictures: await ownPicturesOf(topic.pictures),
+            }))
+          ),
+      ]);
     const whole = video && slides.every((slide) => slide);
     return {
       ...project,
@@ -137,6 +172,7 @@ export class VideoProjectService {
       recording,
       voice,
       pictures: ownPictures,
+      topics: ownTopics,
     };
   }
 
@@ -210,18 +246,20 @@ export class VideoProjectService {
     }
 
     try {
+      if (FORMAT_LOOKS[body.format].list) {
+        return await this.writeTopics(body.idea);
+      }
+
       const script = await this._openAi.writeAppVideoScript(
         body.format,
         body.idea
       );
-      const line = (text: string) =>
-        withoutEmojis(text).trim().slice(0, VIDEO_LINE_LENGTH);
       const openings = (script?.openings || [])
-        .map(line)
+        .map((p) => shortened(p))
         .filter((f) => f)
         .slice(0, 3);
       const rest = [script?.first, script?.second, script?.ending].map((p) =>
-        line(p || '')
+        shortened(p || '')
       );
       if (!openings.length || rest.some((p) => !p)) {
         throw new Error('The script came back incomplete');
@@ -238,6 +276,40 @@ export class VideoProjectService {
     } catch (err) {
       throw generationError(err);
     }
+  }
+
+  private async writeTopics(idea: string) {
+    const written = await this._openAi.writeTierLists(idea);
+    const topics = (written?.topics || [])
+      .map(({ hook, title, best, middle, worst, caption }) => {
+        const rows = [best, middle, worst];
+        return {
+          lines: [shortened(hook), shortened(title)],
+          caption: caption.slice(0, 2000),
+          list: {
+            rows: rows.map(({ name }) => shortened(name, ROW_LENGTH)),
+            things: rows
+              .flatMap(({ things }) => things.slice(0, LIST_COLUMNS))
+              .map(({ name, shows }, cell) => ({
+                name: shortened(name, THING_LENGTH),
+                shows: shortened(shows, SHOWS_LENGTH),
+                cell,
+              })),
+            ending: shortened(written?.ending || ''),
+          },
+        } satisfies ListTopicDto;
+      })
+      .filter(
+        ({ lines, list: { rows, things } }) =>
+          things.length === LIST_THINGS &&
+          [...lines, ...rows, ...things.map(({ name }) => name)].every((p) => p)
+      )
+      .slice(0, LIST_TOPICS);
+    if (!topics.length) {
+      throw new Error('The lists came back incomplete');
+    }
+
+    return { openings: [] as string[], ...topics[0], topics, topic: 0 };
   }
 
   // The browser sends every sound as a wav, whatever it was recorded in
@@ -265,7 +337,26 @@ export class VideoProjectService {
     return { id, path, name: 'Voice.wav' };
   }
 
-  async makePicture(org: string, { idea }: MakePictureDto) {
+  makePicture(org: string, { idea }: MakePictureDto) {
+    return this.drawPicture(org, `${idea}\n\n${PICTURE_RULES}`);
+  }
+
+  // One picture of everything in a list costs as much as a single one
+  makeSheet(org: string, { things }: MakeSheetDto) {
+    return this.drawPicture(
+      org,
+      `${SHEET_RULES}\n\nWhat to draw, from left to right and from top to bottom. Each line is a thing and the object that stands for it: draw only the object. If the object does not fit the thing, draw one that does:\n${things
+        .map((thing, index) => `${index + 1}. ${thing}`)
+        .join('\n')}`,
+      (picture) => this._renderer.tidySheet(picture)
+    );
+  }
+
+  private async drawPicture(
+    org: string,
+    prompt: string,
+    finish = async (picture: Buffer) => picture
+  ) {
     this.assertEnabled();
     const charge = `picture_${makeId(20)}`;
     await this.oneStart(org, async () => {
@@ -282,12 +373,13 @@ export class VideoProjectService {
 
     try {
       const picture = await this._openAi.generateImage(
-        `${idea}\n\n${PICTURE_RULES}`,
+        prompt,
         true,
         PICTURE_TIMEOUT
       );
+      const finished = await finish(Buffer.from(picture!, 'base64'));
       const path = await this.storage.uploadSimple(
-        `data:image/png;base64,${picture}`,
+        `data:image/png;base64,${finished.toString('base64')}`,
         org
       );
       const { id } = await this._mediaService.saveFile(
@@ -376,6 +468,9 @@ export class VideoProjectService {
       pictures,
       pictureIdea,
       voiceId,
+      list,
+      topics,
+      topic,
       ...body
     }: MakeVideoDto,
     client: NonNullable<ReturnType<TemporalService['client']['getRawClient']>>
@@ -403,6 +498,9 @@ export class VideoProjectService {
               lines,
               caption,
               pictures,
+              ...(FORMAT_LOOKS[body.format].list
+                ? { list, topics, topic }
+                : {}),
             } satisfies Script),
           }
         : {
@@ -596,7 +694,9 @@ export class VideoProjectService {
     }
 
     const org = project.organizationId;
-    const { lines, pictures, voiceId } = JSON.parse(project.script) as Script;
+    const { lines, pictures, voiceId, list } = JSON.parse(
+      project.script
+    ) as Script;
     if (project.mediaId) {
       // an earlier attempt already made and saved the video
       return this.finishVideo(org, id, lines, {
@@ -612,6 +712,7 @@ export class VideoProjectService {
     try {
       const job = {
         lines,
+        list,
         format: project.format as VideoFormat,
         captionStyle: project.captionStyle as CaptionStyle,
       };

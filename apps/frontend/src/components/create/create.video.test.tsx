@@ -74,6 +74,21 @@ const script = {
   caption: 'Paste a link and cook.',
 };
 
+const topicOf = (hook: string) => ({
+  lines: [hook, `${hook} list`],
+  caption: `${hook} caption`,
+  list: {
+    rows: ['Best', 'Fine', 'Never'],
+    things: Array.from({ length: 12 }, (_value, cell) => ({
+      name: `${hook} ${cell}`,
+      shows: `object ${cell}`,
+      cell,
+    })),
+    ending: 'Try Piiman',
+  },
+});
+const topics = ['Tools', 'Habits'].map(topicOf);
+
 let projects: VideoProject[];
 let left: number;
 let made: any[];
@@ -124,6 +139,16 @@ beforeEach(() => {
     if (path === '/video-projects/picture') {
       left -= 5;
       return reply({ id: 'drawn', path: '/drawn.png', name: 'AI picture.png' });
+    }
+    if (path === '/video-projects/sheet') {
+      left -= 5;
+      return reply({ id: 'sheet', path: '/sheet.png', name: 'AI picture.png' });
+    }
+    if (
+      path === '/video-projects/script' &&
+      JSON.parse(options.body as string).format === 'ranking'
+    ) {
+      return reply({ openings: [], ...topics[0], topics, topic: 0 });
     }
     if (path === '/video-projects/script') {
       return reply(
@@ -497,6 +522,30 @@ it('starts from the idea and the format in the link', async () => {
   expect(button(/Hook and app/).getAttribute('aria-pressed')).toBe('true');
 });
 
+it('writes the script at once when the link asks for it, one time', async () => {
+  window.history.replaceState(null, '', '/create?write=1');
+  api.search = 'format=tips&idea=kick%20serve&write=1';
+  show();
+
+  await waitFor(() => expect(window.location.search).toBe(''));
+  const scripts = () =>
+    api.request.mock.calls.filter(
+      ([path]) => path === '/video-projects/script'
+    );
+  expect(scripts()).toHaveLength(1);
+  expect(JSON.parse(String(scripts()[0][1]!.body))).toEqual({
+    format: 'tips',
+    idea: 'kick serve',
+  });
+  cleanup();
+
+  // a video needs a recording first
+  api.search = 'format=hook&idea=kick%20serve&write=1';
+  show();
+  await screen.findByLabelText('Your idea, in one sentence');
+  expect(scripts()).toHaveLength(1);
+});
+
 it('hands a finished video and its caption to the composer', async () => {
   await toEditor();
   fireEvent.click(button('Make video, 10 credits'));
@@ -697,3 +746,95 @@ it('asks for a channel instead of opening an empty composer', async () => {
   await waitFor(() => expect(api.addChannel).toHaveBeenCalledTimes(1));
   expect(api.openModal).not.toHaveBeenCalled();
 }, 10000);
+
+it('makes one topic of a ranking and keeps the others for later', async () => {
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Tier list/ }));
+  fireEvent.change(box('Your idea, in one sentence'), {
+    target: { value: 'Plan dinner' },
+  });
+  fireEvent.click(button('Write my script, free'));
+  await screen.findByRole('heading', { name: 'Tier list' });
+
+  // a thing takes its picture along, a new name gets a new one
+  fireEvent.click(button('Move Tools 0 down'));
+  expect(box('Row 2, thing 1').value).toBe('Tools 0');
+  expect(box('Row 1, thing 1').value).toBe('Tools 4');
+  fireEvent.change(box('Row 3, thing 4'), { target: { value: 'Meal kits' } });
+  fireEvent.click(button('Make 12 AI pictures, 5 credits'));
+  await screen.findByRole('button', { name: /Make new ones/ });
+  const asked = api.request.mock.calls.find(([path]) =>
+    path.endsWith('/sheet')
+  )![1];
+  expect(JSON.parse(asked.body).things).toEqual([
+    ...topics[0].list.things
+      .slice(0, 11)
+      .map(({ name, shows }) => `${name}: ${shows}`),
+    'Meal kits: object 11',
+  ]);
+
+  // the edits and the pictures wait while another topic is open
+  fireEvent.click(button(/Habits/));
+  expect(box('Row 1, thing 1').value).toBe('Habits 0');
+  expect(button(/Make 12 AI pictures/)).toBeTruthy();
+  fireEvent.click(button(/Tools/));
+  expect(box('Row 2, thing 1').value).toBe('Tools 0');
+  expect(button(/Make new ones/)).toBeTruthy();
+
+  fireEvent.click(button('Make slides, 10 credits'));
+  await screen.findByText(/285 of 300/);
+  expect(made[0]).toMatchObject({
+    format: 'ranking',
+    lines: topics[0].lines,
+    pictures: ['sheet', ''],
+    topic: 0,
+  });
+  expect(made[0].topics[0].list).toEqual(made[0].list);
+  expect(made[0].topics[0].pictures).toEqual(['sheet', '']);
+  expect(made[0].topics[1]).toEqual(topics[1]);
+  finish({
+    mediaId: 'slide-0',
+    path: '/slide-0.jpg',
+    slides: [0, 1].map((i) => ({
+      id: `slide-${i}`,
+      path: `/s${i}.jpg`,
+      name: '',
+    })),
+  });
+  await screen.findByText('Your slides are ready', {}, { timeout: 5000 });
+
+  // the next topic is a new post, and the made one is not paid for again
+  fireEvent.click(button(/Habits/));
+  expect(button('Make slides, 10 credits')).toBeTruthy();
+  fireEvent.click(button(/Tools/));
+  expect(button('Schedule')).toBeTruthy();
+
+  // pictures of the next topic are found again from the first post
+  fireEvent.click(button(/Habits/));
+  fireEvent.click(button('Make 12 AI pictures, 5 credits'));
+  await screen.findByRole('button', { name: /Make new ones/ });
+  fireEvent.click(button('Make slides, 10 credits'));
+  await screen.findByText(/270 of 300/);
+  fireEvent.click(button('Back'));
+  fireEvent.click(await screen.findByRole('button', { name: /Tools.*Ready/ }));
+  fireEvent.click(button(/Habits/));
+  expect(button(/Make new ones/)).toBeTruthy();
+}, 10000);
+
+it('needs every word of a ranking but the last line', async () => {
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Tier list/ }));
+  fireEvent.change(box('Your idea, in one sentence'), {
+    target: { value: 'Plan dinner' },
+  });
+  fireEvent.click(button('Write my script, free'));
+  await screen.findByRole('heading', { name: 'Tier list' });
+
+  fireEvent.change(box(/Your line under the list/), { target: { value: '' } });
+  expect(button(/Make slides/).disabled).toBe(false);
+  fireEvent.change(box('Row 1, thing 2'), { target: { value: ' ' } });
+  expect(button(/Make slides/).disabled).toBe(true);
+  expect(button(/Make 12/).disabled).toBe(true);
+  // nobody would find the empty one from another topic
+  expect(button(/Habits/).disabled).toBe(true);
+});

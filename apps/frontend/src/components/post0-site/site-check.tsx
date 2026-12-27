@@ -1,12 +1,20 @@
 'use client';
 
-import { FC, FormEvent, useEffect, useState } from 'react';
+import { FC, FormEvent, Fragment, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { capturePostHogEvent } from '@post0/frontend/components/layout/posthog.component';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
+import {
+  Chevron,
+  NumberArrow,
+  resultCardClassName,
+  resultCardTitleClassName,
+  scoreBand,
+} from '@post0/frontend/components/design/result';
+import { CountUp, Working } from '@post0/frontend/components/design/working';
 import { Post0CopyButton } from '@post0/frontend/components/post0-site/post0-copy-button';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import { useSiteCheck } from '@post0/frontend/components/post0-site/use.site.check';
@@ -47,16 +55,6 @@ const Mark: FC<{ status: SiteCheckStatus }> = ({ status }) => (
 
 const statusName = { pass: 'Passed', warn: 'Partly', fail: 'Missing' };
 
-// The color never stands alone, the number says the same
-const scoreBand = (score: number) =>
-  score >= 90
-    ? { name: 'Good', className: 'text-post0-score-good' }
-    : score >= 70
-    ? { name: 'Fair', className: 'text-post0-score-fair' }
-    : score >= 50
-    ? { name: 'Weak', className: 'text-post0-score-weak' }
-    : { name: 'Poor', className: 'text-post0-score-poor' };
-
 const Fix: FC<{ check: SiteCheckItem }> = ({ check }) => (
   <details className="group">
     <summary className="flex cursor-pointer list-none items-start gap-[14px] rounded-[8px] py-[18px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink [&::-webkit-details-marker]:hidden">
@@ -72,20 +70,7 @@ const Fix: FC<{ check: SiteCheckItem }> = ({ check }) => (
       <span className="shrink-0 text-[17px] font-[600] leading-[22px] tabular-nums text-post0-green-ink">
         +{check.max - check.points}
       </span>
-      <svg
-        viewBox="0 0 12 12"
-        fill="none"
-        aria-hidden="true"
-        className="mt-[5px] h-[12px] w-[12px] shrink-0 text-post0-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
-      >
-        <path
-          d="m2.5 4.5 3.5 3.5 3.5-3.5"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <Chevron className="mt-[5px] group-open:rotate-180" />
     </summary>
     <div className="pb-[22px]">
       <p className="text-[15px] leading-[1.6]">{check.fix}</p>
@@ -153,10 +138,6 @@ const LAYOUTS = {
   },
 };
 
-const cardClassName =
-  'rounded-[24px] border border-post0-line bg-white p-[20px] sm:px-[32px] sm:py-[28px]';
-const cardTitleClassName = 'text-[20px] font-[700] tracking-[-0.01em]';
-
 const Score: FC<{ score: number; label: string; className: string }> = ({
   score,
   label,
@@ -170,7 +151,7 @@ const Score: FC<{ score: number; label: string; className: string }> = ({
         className
       )}
     >
-      {score}
+      <CountUp to={score} />
     </span>
     <span className="text-[17px] font-[600]">{label}</span>
   </p>
@@ -231,7 +212,17 @@ export const SiteCheckReport: FC<{
           style.verdict
         )}
       >
-        {result.verdict}
+        {/* The site's name has the color of its score */}
+        {result.verdict.split(result.host).map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && (
+              <span className={scoreBand(result.score).className}>
+                {result.host}
+              </span>
+            )}
+            {part}
+          </Fragment>
+        ))}
       </h2>
       <div className={clsx('flex items-center justify-center', style.scores)}>
         <Score
@@ -241,23 +232,7 @@ export const SiteCheckReport: FC<{
         />
         {!!open.length && (
           <>
-            <svg
-              viewBox="0 0 48 24"
-              fill="none"
-              aria-hidden="true"
-              className={clsx(
-                'mb-[36px] shrink-0 text-post0-muted',
-                style.arrow
-              )}
-            >
-              <path
-                d="M2 12h43M36 3l9 9-9 9"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <NumberArrow className={clsx('mb-[36px]', style.arrow)} />
             <Score
               score={100}
               label={`After ${fixes}`}
@@ -269,8 +244,8 @@ export const SiteCheckReport: FC<{
 
       <div className={clsx('flex flex-col', style.cards)}>
         {!!open.length && (
-          <section className={cardClassName}>
-            <h3 className={cardTitleClassName}>What to fix</h3>
+          <section className={resultCardClassName}>
+            <h3 className={resultCardTitleClassName}>What to fix</h3>
             <div className="mt-[16px] divide-y divide-post0-hair border-t border-post0-hair">
               {open.map((check) => (
                 <Fix key={check.id} check={check} />
@@ -320,8 +295,8 @@ export const SiteCheckReport: FC<{
           </section>
         )}
 
-        <section className={cardClassName}>
-          <h3 className={cardTitleClassName}>
+        <section className={resultCardClassName}>
+          <h3 className={resultCardTitleClassName}>
             All {result.checks.length} checks
           </h3>
           <div className="mt-[20px] grid gap-x-[48px] gap-y-[28px] sm:grid-cols-2">
@@ -352,8 +327,8 @@ export const SiteCheckReport: FC<{
           </div>
         </section>
 
-        <section className={cardClassName}>
-          <h3 className={cardTitleClassName}>
+        <section className={resultCardClassName}>
+          <h3 className={resultCardTitleClassName}>
             What AI reads without JavaScript
           </h3>
           <div className="mt-[16px]">
@@ -365,20 +340,12 @@ export const SiteCheckReport: FC<{
   );
 };
 
-const Reading: FC<{ site: string }> = ({ site }) => (
-  <div className="mx-auto max-w-[620px] text-center">
-    <p className="text-[16px] text-post0-muted [overflow-wrap:anywhere]">
-      Reading {site}
-    </p>
-    <div className="mx-auto mt-[20px] h-[6px] w-[200px] rounded-full bg-post0-fill-strong motion-safe:animate-pulse" />
-  </div>
-);
-
 export const SiteCheck: FC<{ initialSite: string }> = ({ initialSite }) => {
   const [address, setAddress] = useState(initialSite);
   const [site, setSite] = useState(initialSite);
   const { data, error, isValidating, mutate } = useSiteCheck(site);
   const result = error ? undefined : data;
+  const busy = isValidating && !result;
 
   useEffect(() => {
     if (result) {
@@ -410,22 +377,24 @@ export const SiteCheck: FC<{ initialSite: string }> = ({ initialSite }) => {
       <section
         className={clsx(
           'px-6 md:px-12',
-          result ? 'pb-[56px] pt-[16px]' : 'pb-[72px] pt-[56px] md:pt-[88px]'
+          busy || result
+            ? 'pb-[56px] pt-[16px]'
+            : 'pb-[72px] pt-[56px] md:pt-[88px]'
         )}
       >
         <div className="mx-auto max-w-[760px] text-center">
-          {/* Once there is a result, it takes the stage */}
+          {/* The steps and then the result take the stage */}
           <h1
             className={clsx(
               'font-[700]',
-              result
+              busy || result
                 ? 'text-[20px] leading-[1.3] tracking-[-0.01em]'
                 : 'text-[42px] leading-[1.05] tracking-[-0.03em] [text-wrap:balance] md:text-[64px]'
             )}
           >
             Can AI read your website?
           </h1>
-          {!result && (
+          {!busy && !result && (
             <p className="mx-auto mt-[20px] max-w-[520px] text-[17px] leading-[1.55] text-post0-muted [text-wrap:balance] md:text-[19px]">
               See what ChatGPT, Claude, Perplexity and Google AI find on your
               site, and what to fix.
@@ -435,7 +404,7 @@ export const SiteCheck: FC<{ initialSite: string }> = ({ initialSite }) => {
             onSubmit={submit}
             className={clsx(
               'mx-auto flex max-w-[560px] items-center gap-[8px] rounded-full border border-post0-line bg-white p-[6px] shadow-[0_8px_30px_rgba(36,43,46,0.06)] focus-within:border-post0-ink',
-              result ? 'mt-[16px]' : 'mt-[36px]'
+              busy || result ? 'mt-[16px]' : 'mt-[36px]'
             )}
           >
             <input
@@ -471,6 +440,7 @@ export const SiteCheck: FC<{ initialSite: string }> = ({ initialSite }) => {
               {error.message}
             </p>
           ) : (
+            !busy &&
             !result && (
               <p className="mt-[18px] text-[14px] text-post0-muted">
                 Free. No sign-up.
@@ -524,7 +494,16 @@ export const SiteCheck: FC<{ initialSite: string }> = ({ initialSite }) => {
                 </div>
               </>
             ) : (
-              <Reading site={site} />
+              // the status above says it to a screen reader
+              <div aria-hidden="true">
+                <Working
+                  steps={[
+                    `Opening ${site}`,
+                    'Checking if AI apps are allowed in',
+                    'Reading the text they would see',
+                  ]}
+                />
+              </div>
             )}
           </div>
         </section>

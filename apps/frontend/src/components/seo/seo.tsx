@@ -7,9 +7,13 @@ import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
-  SettingsHeader,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
+import {
+  Fold,
+  Folds,
+  foldTextClassName,
+} from '@post0/frontend/components/design/result';
 import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
 import {
   emptyDraft,
@@ -21,11 +25,11 @@ import {
   useNamedIn,
 } from '@post0/frontend/components/seo/seo.result';
 import {
-  CreditsLeft,
   LoadFailed,
   PastLookups,
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
+import { WeeklyScore } from '@post0/frontend/components/seo/seo.weekly';
 import {
   emptyKeywordDraft,
   SeoKeywords,
@@ -35,12 +39,17 @@ import {
   SeoRanks,
 } from '@post0/frontend/components/seo/seo.ranks';
 import {
+  emptySiteDraft,
+  SeoSite,
+  SeoSiteDraft,
+} from '@post0/frontend/components/seo/seo.site';
+import {
   SeoKeywordInput,
   SeoOverview,
   SeoRankInput,
 } from '@post0/frontend/components/seo/seo.types';
 
-const TABS = ['ai', 'keywords', 'ranks'] as const;
+const TABS = ['ai', 'keywords', 'ranks', 'site'] as const;
 type Tab = (typeof TABS)[number];
 
 const address = (tab: Tab, opened?: { result?: string; lookup?: string }) => {
@@ -50,6 +59,10 @@ const address = (tab: Tab, opened?: { result?: string; lookup?: string }) => {
   }).toString();
   return query ? `/seo?${query}` : '/seo';
 };
+
+// on a phone the tabs scroll sideways, and the open one must not be out of sight
+const showTab = (pill: HTMLButtonElement | null) =>
+  pill?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 
 const AiSearch: FC<{
   opened: string | null;
@@ -102,13 +115,14 @@ const AiSearch: FC<{
 
   return (
     <>
-      <SettingsHeader
-        description={t(
-          'seo_description_page',
-          'See if ChatGPT, Gemini and Google AI Overviews name your brand when people ask them what to buy.'
-        )}
-        action={<CreditsLeft credits={data.credits} />}
-      />
+      {!!data.tracker && (
+        <WeeklyScore
+          tracker={data.tracker}
+          credits={data.credits}
+          onOpen={onOpen}
+          onChanged={() => mutate()}
+        />
+      )}
       <SeoForm
         overview={data}
         draft={draft}
@@ -119,25 +133,41 @@ const AiSearch: FC<{
         }}
         onRefresh={() => void mutate()}
       />
-      <PastLookups
-        title={t('seo_past_checks', 'Past checks')}
-        empty={t(
-          'seo_no_checks',
-          'No checks yet. Your results will show here.'
-        )}
-        onOpen={onOpen}
-        rows={data.checks.map((check) => ({
-          id: check.id,
-          label: check.brand,
-          description: `${seoDate(check.createdAt)} · ${check.domain}`,
-          summary: summary(check),
-          view: t('seo_view_check', 'View the check for {{brand}}', {
-            brand: check.brand,
-            // React escapes it already
-            interpolation: { escapeValue: false },
-          }),
-        }))}
-      />
+      <Folds>
+        <Fold
+          title={t('seo_past_checks', 'Past checks')}
+          aside={data.checks.length}
+        >
+          <PastLookups
+            empty={t(
+              'seo_no_checks',
+              'No checks yet. Your results will show here.'
+            )}
+            onOpen={onOpen}
+            rows={data.checks.map((check) => ({
+              id: check.id,
+              label: check.brand,
+              description: `${seoDate(check.createdAt)} · ${check.domain}`,
+              summary: summary(check),
+              view: t('seo_view_check', 'View the check for {{brand}}', {
+                brand: check.brand,
+                // React escapes it already
+                interpolation: { escapeValue: false },
+              }),
+            }))}
+          />
+        </Fold>
+        <Fold title={t('how_this_works', 'How this works')}>
+          <div className={foldTextClassName}>
+            <p>
+              {t(
+                'seo_how_form',
+                'We ask each assistant your questions, the way a buyer would, and look for your brand and your rivals in the answers. One answer uses one credit.'
+              )}
+            </p>
+          </div>
+        </Fold>
+      </Folds>
     </>
   );
 };
@@ -153,10 +183,12 @@ export const Seo: FC = () => {
   const [keywordDraft, setKeywordDraft] =
     useState<SeoKeywordInput>(emptyKeywordDraft);
   const [rankDraft, setRankDraft] = useState<SeoRankInput>(emptyRankDraft);
+  const [siteDraft, setSiteDraft] = useState<SeoSiteDraft>(emptySiteDraft);
   const names: Record<Tab, string> = {
     ai: t('seo_tab_ai', 'AI search'),
     keywords: t('seo_tab_keywords', 'Keyword ideas'),
     ranks: t('seo_tab_ranks', 'Google rank'),
+    site: t('seo_tab_site', 'Site check'),
   };
   // a stored result of the keyword or rank tab
   const lookups = {
@@ -171,17 +203,18 @@ export const Seo: FC = () => {
         <div
           role="group"
           aria-label={t('seo_tabs', 'SEO tools')}
-          className="flex flex-wrap gap-[8px]"
+          className="flex flex-wrap gap-[8px] mobile:flex-nowrap mobile:overflow-x-auto mobile:-mx-[12px] mobile:px-[12px] mobile:scroll-px-[12px] mobile:-my-[4px] mobile:py-[4px] mobile:[scrollbar-width:none] mobile:[&::-webkit-scrollbar]:hidden"
         >
           {TABS.map((name) => (
             <button
               key={name}
+              ref={tab === name ? showTab : undefined}
               type="button"
               aria-pressed={tab === name}
               onClick={() => router.push(address(name))}
               className={clsx(
                 tab === name ? pillPrimaryClassName : pillOutlineClassName,
-                'inline-flex h-[40px] px-[16px] text-[14px] mobile:h-[44px]'
+                'inline-flex shrink-0 whitespace-nowrap h-[40px] px-[16px] text-[14px] mobile:h-[44px] mobile:px-[12px]'
               )}
             >
               {names[name]}
@@ -206,6 +239,9 @@ export const Seo: FC = () => {
         )}
         {tab === 'ranks' && (
           <SeoRanks draft={rankDraft} setDraft={setRankDraft} {...lookups} />
+        )}
+        {tab === 'site' && (
+          <SeoSite draft={siteDraft} setDraft={setSiteDraft} />
         )}
       </div>
     </div>

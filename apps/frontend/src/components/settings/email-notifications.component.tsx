@@ -10,11 +10,13 @@ import {
 } from '@post0/frontend/components/design/primitives';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useVariables } from '@post0/react/helpers/variable.context';
 
 interface EmailNotifications {
   sendSuccessEmails: boolean;
   sendFailureEmails: boolean;
   sendStreakEmails: boolean;
+  sendWeeklyScoreEmails: boolean;
 }
 
 export const useEmailNotifications = () => {
@@ -38,12 +40,14 @@ const EmailNotificationsComponent = () => {
   const t = useT();
   const fetch = useFetch();
   const toaster = useToaster();
+  const { seoEnabled } = useVariables();
   const { data, isLoading } = useEmailNotifications();
 
   const [localSettings, setLocalSettings] = useState<EmailNotifications>({
     sendSuccessEmails: true,
     sendFailureEmails: true,
     sendStreakEmails: true,
+    sendWeeklyScoreEmails: true,
   });
 
   // Keep a ref to always have the latest state
@@ -117,6 +121,16 @@ const EmailNotificationsComponent = () => {
       ),
     },
   ];
+  if (seoEnabled) {
+    rows.push({
+      key: 'sendWeeklyScoreEmails',
+      label: t('weekly_score_emails', 'Weekly AI score emails'),
+      description: t(
+        'weekly_score_emails_description',
+        "Receive your workspace's weekly AI score check by email"
+      ),
+    });
+  }
 
   return (
     <SettingsSection title={t('email_notifications', 'Email notifications')}>

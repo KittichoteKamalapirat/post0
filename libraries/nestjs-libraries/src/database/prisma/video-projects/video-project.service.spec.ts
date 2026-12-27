@@ -89,7 +89,9 @@ const setup = ({ pro = true } = {}) => {
     return media;
   });
   const write = jest.fn();
-  const draw = jest.fn(async () => 'cGljdHVyZQ==');
+  const draw = jest.fn(async (_prompt: string) => 'cGljdHVyZQ==');
+  const writeLists = jest.fn();
+  const tidySheet = jest.fn(async (picture: Buffer) => picture);
 
   const change = (id: string, data: any) => {
     const project = projects.find((p) => p.id === id && p.status === 'making');
@@ -160,8 +162,12 @@ const setup = ({ pro = true } = {}) => {
       saveMediaInformation,
       deleteMedia: async (_org: string, id: string) => library.delete(id),
     } as any,
-    { writeAppVideoScript: write, generateImage: draw } as any,
-    { render, renderSlides } as any,
+    {
+      writeAppVideoScript: write,
+      writeTierLists: writeLists,
+      generateImage: draw,
+    } as any,
+    { render, renderSlides, tidySheet } as any,
     { client: { getRawClient: () => ({ workflow: { start } }) } } as any
   );
 
@@ -177,6 +183,8 @@ const setup = ({ pro = true } = {}) => {
     start,
     write,
     draw,
+    writeLists,
+    tidySheet,
     render,
     renderSlides,
     saveFile,
@@ -724,6 +732,125 @@ describe('VideoProjectService', () => {
       );
       await service.writeScript('other', ask);
       expect(write).toHaveBeenCalledTimes(51);
+    });
+  });
+
+  describe('a ranking', () => {
+    const row = (name: string) => ({
+      name,
+      things: [1, 2, 3, 4].map((n) => ({
+        name: `${name} ${n} 🍳`,
+        shows: `object ${name} ${n}`,
+      })),
+    });
+    const topic = {
+      hook: 'Dinner, ranked',
+      title: 'Dinner habits',
+      best: row('Best'),
+      middle: row('Fine'),
+      worst: row('Never'),
+      caption: 'Which one would you move?',
+    };
+    const things = Array.from({ length: 12 }, (_value, i) => `object ${i}`);
+
+    it('gives topics to choose from and leaves out a broken one', async () => {
+      const { service, writeLists } = setup();
+      writeLists.mockResolvedValue({
+        ending: 'Tidyroom plans dinner',
+        topics: [
+          { ...topic, best: { name: 'Best', things: [] } },
+          topic,
+          // the AI leaves a comma at the end now and then
+          { ...topic, hook: 'Be honest, ' },
+        ],
+      });
+
+      const script: any = await service.writeScript('org', {
+        format: 'ranking',
+        idea: 'Dinner',
+      });
+
+      expect(script).toMatchObject({
+        openings: [],
+        lines: ['Dinner, ranked', 'Dinner habits'],
+        topic: 0,
+      });
+      expect(script.topics.map((p: any) => p.lines[0])).toEqual([
+        'Dinner, ranked',
+        'Be honest',
+      ]);
+      expect(script.topics.map((p: any) => p.list.ending)).toEqual([
+        'Tidyroom plans dinner',
+        'Tidyroom plans dinner',
+      ]);
+      expect(script.list.rows).toEqual(['Best', 'Fine', 'Never']);
+      expect(script.list.things).toHaveLength(12);
+      expect(script.list.things[4]).toEqual({
+        name: 'Fine 1',
+        shows: 'object Fine 1',
+        cell: 4,
+      });
+
+      writeLists.mockResolvedValue({ topics: [] });
+      await expect(
+        service.writeScript('org', { format: 'ranking', idea: 'Dinner' })
+      ).rejects.toBeDefined();
+    });
+
+    it('draws everything in the list for the price of one picture', async () => {
+      const { service, draw, left } = setup();
+
+      await service.makeSheet('org', { things });
+
+      expect(draw).toHaveBeenCalledTimes(1);
+      expect(draw.mock.calls[0][0]).toContain('12. object 11');
+      expect(await left()).toBe(295);
+    });
+
+    it('gives the credits back when something is missing in the picture', async () => {
+      const { service, tidySheet, saveFile, left } = setup();
+      tidySheet.mockRejectedValue(new Error('Nothing was drawn for thing 8'));
+
+      await expect(service.makeSheet('org', { things })).rejects.toBeDefined();
+
+      expect(saveFile).not.toHaveBeenCalled();
+      expect(await left()).toBe(300);
+    });
+
+    it('makes two slides of the picked topic and keeps the others', async () => {
+      const { service, library, renderSlides } = setup();
+      library.set('sheet', { id: 'sheet', path: '/sheet.png', name: 'sheet' });
+      const list = {
+        rows: ['Best', 'Fine', 'Never'],
+        things: things.map((name, cell) => ({ name, shows: name, cell })),
+        ending: '',
+      };
+      const picked = {
+        lines: ['Dinner, ranked', 'Dinner habits'],
+        caption: 'Which one?',
+        list,
+      };
+
+      const { id } = await service.makeVideo('org', {
+        ...body,
+        format: 'ranking',
+        recordingId: undefined,
+        openings: [],
+        ...picked,
+        pictures: ['sheet', ''],
+        topics: [{ ...picked, pictures: ['sheet', ''] }, picked],
+        topic: 0,
+      });
+      await service.renderVideo(id);
+
+      expect(renderSlides).toHaveBeenCalledWith(
+        expect.objectContaining({ list, lines: picked.lines })
+      );
+      const project: any = await service.getProject('org', id);
+      expect(project).toMatchObject({ status: 'completed', list, topic: 0 });
+      expect(project.slides).toHaveLength(2);
+      expect(project.topics[0].pictures[0]).toMatchObject({ id: 'sheet' });
+      expect(project.topics[1].pictures).toEqual([]);
     });
   });
 });

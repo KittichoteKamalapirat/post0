@@ -14,6 +14,11 @@ import {
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
 import { CreateSlides } from '@post0/frontend/components/create/create.slides';
+import {
+  CreateListFields,
+  CreateSheet,
+  CreateTopics,
+} from '@post0/frontend/components/create/create.list';
 import { CreatePicture } from '@post0/frontend/components/create/create.picture';
 import {
   CreateVoice,
@@ -80,6 +85,7 @@ export const CreateEditor: FC<{
   // the AI is making the picture of the opening
   drawing: boolean;
   onDraw: () => void;
+  onTopic: (topic: number) => void;
   onVoice: (voice: Recording | null) => void;
   onBack: () => void;
   onMake: () => void;
@@ -96,6 +102,7 @@ export const CreateEditor: FC<{
   onPicture,
   drawing,
   onDraw,
+  onTopic,
   onVoice,
   onBack,
   onMake,
@@ -119,7 +126,11 @@ export const CreateEditor: FC<{
   const busy = stage === 'making';
   // a change stops the preview, and with it the voice being recorded
   const locked = busy || !['idle', 'missing'].includes(voiceState);
-  const emptyLine = draft.lines.some((line) => !line.trim());
+  const { list } = draft;
+  const emptyLine = [
+    ...draft.lines,
+    ...(list ? [...list.rows, ...list.things.map(({ name }) => name)] : []),
+  ].some((line) => !line.trim());
   const short = data.credits.left < data.cost;
 
   const setLine = (index: number, text: string) =>
@@ -155,7 +166,9 @@ export const CreateEditor: FC<{
       : voiceState === 'missing'
       ? t('create_voice_missing', 'Record your voice first')
       : emptyLine
-      ? t('create_empty_line', 'Every scene needs a line')
+      ? list
+        ? t('create_list_empty', 'Only the last line can be empty')
+        : t('create_empty_line', 'Every scene needs a line')
       : short
       ? t('create_no_credits', 'Not enough credits for this video')
       : '';
@@ -180,6 +193,8 @@ export const CreateEditor: FC<{
         <button
           type="button"
           onClick={onBack}
+          // the pictures being drawn only fit this list
+          disabled={drawing && !!list}
           className={`${pillOutlineClassName} inline-flex h-[40px] px-[16px] text-[14px]`}
         >
           {t('create_back', 'Back')}
@@ -271,6 +286,39 @@ export const CreateEditor: FC<{
               </div>
             </section>
           )}
+          {list && (
+            <>
+              <CreateTopics
+                draft={draft}
+                disabled={locked || drawing || emptyLine}
+                onTopic={(topic) => {
+                  setScene(0);
+                  onTopic(topic);
+                }}
+              />
+              <Block title={t('create_sheet', 'Pictures')}>
+                <CreateSheet
+                  picture={draft.pictures?.[0]}
+                  cost={data.pictureCost}
+                  short={data.credits.left < data.pictureCost}
+                  disabled={locked || drawing || emptyLine}
+                  drawing={drawing}
+                  onDraw={() => {
+                    setScene(1);
+                    onDraw();
+                  }}
+                />
+              </Block>
+              <Block title={t('create_script', 'Script')}>
+                <CreateListFields
+                  draft={draft}
+                  onDraft={onDraft}
+                  disabled={locked || drawing}
+                  onScene={setScene}
+                />
+              </Block>
+            </>
+          )}
           {picturing && (
             <Block title={t('create_opening_picture', 'Opening picture')}>
               <CreatePicture
@@ -292,88 +340,90 @@ export const CreateEditor: FC<{
               />
             </Block>
           )}
-          <Block title={t('create_script', 'Script')}>
-            <div className="flex flex-col">
-              {scenes.map((name, index) => (
-                <div
-                  key={name}
-                  className={clsx(
-                    'flex gap-[12px] p-[12px] mx-[-12px] mobile:mx-0 rounded-[12px] transition-colors',
-                    scene === index && 'bg-post0-tint'
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className="shrink-0 w-[36px] h-[36px] rounded-[10px] bg-white border border-post0-line flex items-center justify-center text-[14px] font-[700]"
+          {!list && (
+            <Block title={t('create_script', 'Script')}>
+              <div className="flex flex-col">
+                {scenes.map((name, index) => (
+                  <div
+                    key={name}
+                    className={clsx(
+                      'flex gap-[12px] p-[12px] mx-[-12px] mobile:mx-0 rounded-[12px] transition-colors',
+                      scene === index && 'bg-post0-tint'
+                    )}
                   >
-                    {!slides ? index + 1 : index || <Type size={16} />}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <label className="block text-[13px] text-post0-muted">
-                      {name}
-                      <textarea
-                        rows={2}
-                        maxLength={VIDEO_LINE_LENGTH}
-                        disabled={locked}
-                        value={draft.lines[index]}
-                        onFocus={() => {
-                          setPlaying(false);
-                          setScene(index);
-                        }}
-                        onChange={(event) =>
-                          setLine(index, withoutEmojis(event.target.value))
-                        }
-                        className="mt-[4px] block w-full resize-none px-[12px] py-[10px] rounded-[8px] border border-post0-line bg-white text-[14px] mobile:text-[16px] leading-[1.4] text-post0-ink outline-none focus-visible:border-post0-ink disabled:opacity-60"
-                      />
-                    </label>
-                    {slides && (
-                      <div className="mt-[8px] flex items-center gap-[8px]">
-                        <RecordingButton
-                          recording={draft.pictures?.[index] || null}
-                          accept={PICTURE_ACCEPT}
-                          fileLabel={t(
-                            'create_picture_file',
-                            'Picture for slide {{number}}',
-                            { number: index + 1 }
-                          )}
-                          addLabel={t('create_add_picture', 'Add picture')}
-                          disabled={locked || pictureUpload.uploading}
-                          uploading={
-                            pictureUpload.uploading &&
-                            pictureUpload.index === index
-                          }
-                          progress={pictureUpload.progress}
-                          onFiles={(files) => {
+                    <span
+                      aria-hidden
+                      className="shrink-0 w-[36px] h-[36px] rounded-[10px] bg-white border border-post0-line flex items-center justify-center text-[14px] font-[700]"
+                    >
+                      {!slides ? index + 1 : index || <Type size={16} />}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <label className="block text-[13px] text-post0-muted">
+                        {name}
+                        <textarea
+                          rows={2}
+                          maxLength={VIDEO_LINE_LENGTH}
+                          disabled={locked}
+                          value={draft.lines[index]}
+                          onFocus={() => {
+                            setPlaying(false);
                             setScene(index);
-                            onPicture(index, files);
                           }}
+                          onChange={(event) =>
+                            setLine(index, withoutEmojis(event.target.value))
+                          }
+                          className="mt-[4px] block w-full resize-none px-[12px] py-[10px] rounded-[8px] border border-post0-line bg-white text-[14px] mobile:text-[16px] leading-[1.4] text-post0-ink outline-none focus-visible:border-post0-ink disabled:opacity-60"
                         />
-                        {draft.pictures?.[index] && (
-                          <button
-                            type="button"
-                            disabled={locked}
-                            onClick={() => onPicture(index, null)}
-                            aria-label={t(
-                              'create_remove_picture',
-                              'Remove the picture of slide {{number}}',
+                      </label>
+                      {slides && (
+                        <div className="mt-[8px] flex items-center gap-[8px]">
+                          <RecordingButton
+                            recording={draft.pictures?.[index] || null}
+                            accept={PICTURE_ACCEPT}
+                            fileLabel={t(
+                              'create_picture_file',
+                              'Picture for slide {{number}}',
                               { number: index + 1 }
                             )}
-                            className="shrink-0 w-[44px] h-[44px] rounded-full flex items-center justify-center text-post0-muted outline-none hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink"
-                          >
-                            <X size={16} aria-hidden />
-                          </button>
-                        )}
-                      </div>
-                    )}
+                            addLabel={t('create_add_picture', 'Add picture')}
+                            disabled={locked || pictureUpload.uploading}
+                            uploading={
+                              pictureUpload.uploading &&
+                              pictureUpload.index === index
+                            }
+                            progress={pictureUpload.progress}
+                            onFiles={(files) => {
+                              setScene(index);
+                              onPicture(index, files);
+                            }}
+                          />
+                          {draft.pictures?.[index] && (
+                            <button
+                              type="button"
+                              disabled={locked}
+                              onClick={() => onPicture(index, null)}
+                              aria-label={t(
+                                'create_remove_picture',
+                                'Remove the picture of slide {{number}}',
+                                { number: index + 1 }
+                              )}
+                              className="shrink-0 w-[44px] h-[44px] rounded-full flex items-center justify-center text-post0-muted outline-none hover:bg-post0-hover focus-visible:ring-2 focus-visible:ring-post0-ink"
+                            >
+                              <X size={16} aria-hidden />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </Block>
+                ))}
+              </div>
+            </Block>
+          )}
         </div>
         <div
           ref={preview}
-          className="scroll-mt-[80px] flex-[0_1_310px] min-w-[240px] mobile:flex-none mobile:order-first mobile:w-[230px] mobile:self-center"
+          className="sticky top-[20px] mobile:static scroll-mt-[80px] flex-[0_1_310px] min-w-[240px] mobile:flex-none mobile:order-first mobile:w-[230px] mobile:self-center"
         >
           {slides ? (
             <CreateSlides

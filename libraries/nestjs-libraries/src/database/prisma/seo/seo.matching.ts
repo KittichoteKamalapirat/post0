@@ -1,4 +1,5 @@
 // Adapted from OpenSEO (MIT), Copyright (c) 2026 Ben Senescu, see OPENSEO-LICENSE
+import { uniqBy, sortBy } from 'lodash';
 import { parse } from 'tldts';
 
 export type Brand = { name: string; domain?: string; own: boolean };
@@ -8,9 +9,17 @@ export type BrandMatch = Brand & {
   firstMention: number | null;
 };
 
+const MAX_OTHER_BRANDS = 15;
+// each name is searched for in the answer while the server waits
+export const MAX_MODEL_NAMES = 50;
+const MAX_OTHER_NAME = 80;
+
 // A link whose label is a number or its own host is a source marker, not text
 const isSourceMarker = (label: string, url: string) => {
-  const text = label.replace(/^\[|\]$/g, '').trim().toLowerCase();
+  const text = label
+    .replace(/^\[|\]$/g, '')
+    .trim()
+    .toLowerCase();
   if (/^\d+$/.test(text)) {
     return true;
   }
@@ -24,24 +33,26 @@ const isSourceMarker = (label: string, url: string) => {
 
 // The provider's text is not ours to trust: the bounded repeats in this file, and
 // [ \t] where \s would run over blank lines, keep it from holding up the server
-const markdownToText = (markdown: string) =>
+export const markdownToText = (markdown: string) =>
   markdown
     .replace(/!\[[^\]]{0,500}\]\([^)\s]{0,2000}\)/g, '')
     .replace(
       /\[((?:[^[\]]|\[[^\]]{0,100}\]){0,500})\]\((https?:\/\/[^)\s]{1,2000})\)/g,
       // Google writes a name and links it again: "Acme[Acme](url)"
       (_, label: string, url: string, offset: number, whole: string) =>
-        isSourceMarker(label, url) || whole.endsWith(label, offset)
-          ? ''
-          : label
+        isSourceMarker(label, url) || whole.endsWith(label, offset) ? '' : label
     )
     .replace(/\*\*|__|`/g, '')
     .replace(/^#{1,6}[ \t]+/gm, '')
-    .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1');
+    // a rule between sections, with the blank line after it
+    .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\n+/gm, '')
+    .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1')
+    // "1\." and "Acme\." are how Markdown writes a plain dot
+    .replace(/\\([.\-*_#()[\]!+>~`|])/g, '$1');
 
 // "acme.com" is written "Acme". Only a registrable domain has such a name,
 // "shop.acme.com" would give "shop"
-const domainStem = (domain: string) => {
+export const domainStem = (domain: string) => {
   const parsed = parse(domain);
   return parsed.hostname === parsed.domain ? parsed.domainWithoutSuffix : null;
 };
@@ -58,28 +69,39 @@ const letters = (text: string) =>
 const spellsDomain = (name: string, domain: string, stem: string) =>
   name.trim().toLowerCase() === domain || letters(name) === letters(stem);
 
-const nameParts = ({ name, domain }: Brand) => {
+// the ways a brand can be written
+const spellings = ({ name, domain }: Brand) => {
   const stem = domain && domainStem(domain);
   return [name, domain, stem && spellsDomain(name, domain, stem) && stem]
     .map((p) => plain((p || '').trim()))
-    .filter((p) => p.length >= 2)
-    .map((p) =>
-      p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
-    );
+    .filter((p) => p.length >= 2);
 };
+
+const nameParts = (brand: Brand) =>
+  spellings(brand).map((p) =>
+    p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
+  );
+
+// the domain itself or one of its subdomains
+export const onSite = (host: string, domain: string) =>
+  host === domain || host.endsWith(`.${domain}`);
+
+// what the answer says, where names are looked for
+export const answerProse = (answer: string) =>
+  // a name inside an address is not a mention
+  plain(
+    markdownToText(answer).replace(
+      /(?:https?:\/\/|www\.)[^\s<>]+|[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}.-]{1,253}\.\p{L}{2,}/giu,
+      (address) => ' '.repeat(address.length)
+    )
+  );
 
 export const matchBrands = (
   answer: string,
   citations: { domain: string }[],
   brands: Brand[]
 ): BrandMatch[] => {
-  // a name inside an address is not a mention
-  const prose = plain(
-    markdownToText(answer).replace(
-      /(?:https?:\/\/|www\.)[^\s<>]+|[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}.-]{1,253}\.\p{L}{2,}/giu,
-      (address) => ' '.repeat(address.length)
-    )
-  );
+  const prose = answerProse(answer);
 
   return brands.map((brand) => {
     const names = nameParts(brand);
@@ -101,11 +123,64 @@ export const matchBrands = (
       mentioned: at >= 0,
       cited:
         !!brand.domain &&
-        citations.some(
-          (c) =>
-            c.domain === brand.domain || c.domain.endsWith(`.${brand.domain}`)
-        ),
+        citations.some((c) => onSite(c.domain, brand.domain as string)),
       firstMention: at >= 0 ? at : null,
     };
   });
+};
+
+// one key for a name however it is accented, spaced or punctuated. Only Latin
+// accents go: in other scripts the marks tell names apart
+export const brandKey = (name: string) =>
+  name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+
+const words = (name: string) => name.split(/\s+/).map(brandKey).filter(Boolean);
+
+// whether one name begins with the whole words of the other
+const begins = (name: string[], start: string[]) =>
+  start.length > 0 && start.every((word, index) => word === name[index]);
+
+// The names come from a model and are not trusted: one stays only if the answer
+// says it and it is not a brand we already follow. "Blue Bottle" is Blue Bottle
+// Coffee, so a shorter or longer form of a known name is left out too, and so is
+// the "acme" of acme.com
+export const otherBrands = (
+  answer: string,
+  names: unknown[],
+  known: Brand[]
+): string[] => {
+  const ours = new Set(
+    known
+      .flatMap((brand) => [
+        ...spellings(brand),
+        (brand.domain && domainStem(brand.domain)) || '',
+      ])
+      .map(brandKey)
+  );
+  const ourWords = known.map((brand) => words(brand.name));
+  const isOurs = (name: string) =>
+    ours.has(brandKey(name)) ||
+    ourWords.some(
+      (mine) => begins(mine, words(name)) || begins(words(name), mine)
+    );
+  const listed = names
+    .slice(0, MAX_MODEL_NAMES)
+    .map((name) => (typeof name === 'string' ? name.trim() : ''))
+    .filter(
+      (name) =>
+        name.length <= MAX_OTHER_NAME && !!brandKey(name) && !isOurs(name)
+    )
+    .map((name) => ({ name, own: false }));
+  const said = matchBrands(answer, [], listed).filter((p) => p.mentioned);
+
+  return sortBy(
+    uniqBy(said, (p) => brandKey(p.name)),
+    'firstMention'
+  )
+    .slice(0, MAX_OTHER_BRANDS)
+    .map((p) => p.name);
 };

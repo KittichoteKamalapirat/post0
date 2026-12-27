@@ -15,6 +15,7 @@ function setup(storage: Record<string, unknown> = { removeOrganizationFiles: moc
     media: { updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     inspiration: { deleteMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     listener: { deleteMany: jest.fn() },
+    seoTracker: { deleteMany: jest.fn() },
     agentNote: { deleteMany: jest.fn() },
     leagueMember: { deleteMany: jest.fn() },
     errors: { deleteMany: jest.fn() },
@@ -45,6 +46,7 @@ describe('account removal', () => {
     expect(prisma.oAuthAuthorization.deleteMany).toHaveBeenCalledWith({ where });
     expect(prisma.inspiration.deleteMany).toHaveBeenCalledWith({ where });
     expect(prisma.listener.deleteMany).toHaveBeenCalledWith({ where });
+    expect(prisma.seoTracker.deleteMany).toHaveBeenCalledWith({ where });
     expect(prisma.leagueMember.deleteMany).toHaveBeenCalledWith({ where });
     expect(prisma.agentNote.deleteMany).toHaveBeenCalledWith({
       where: { integration: where },

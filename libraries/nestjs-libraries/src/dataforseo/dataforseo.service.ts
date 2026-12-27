@@ -9,15 +9,18 @@ import {
   SeoMarket,
   SeoSite,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 
 // code is the HTTP status, DataForSEO's status code, or 0 when nothing came back.
 // cost is what the provider said it billed, a call that timed out may have been
-// billed without saying so
+// billed without saying so. free is true only when it answered that it billed
+// nothing
 export class DataforseoError extends Error {
   constructor(
     message: string,
     readonly code: number,
-    readonly cost = 0
+    readonly cost = 0,
+    readonly free = false
   ) {
     super(message);
     this.name = 'DataforseoError';
@@ -53,6 +56,9 @@ export type AiAnswer =
       citations: AiCitation[];
       cost?: number;
     };
+
+// growth is in percent, against the time before
+export type RisingSearch = { query: string; growth: number };
 
 export type SerpResult = SeoSite & { position: number; url: string | null };
 
@@ -124,14 +130,23 @@ const OK = 20000;
 const TASK_CREATED = 20100;
 // created, handed to a worker, in the queue
 const TASK_IN_PROGRESS = [TASK_CREATED, 40601, 40602];
-// Someone is waiting on both. Submissions go out at once, so a start takes about
-// this long at worst, and reads end inside the 10 seconds of a round's lock
+// Someone is waiting on both. Submissions go out at once, and so do reads, so
+// each lasts as long as one call. The SEO locks are sized on these two
 const SUBMIT_TIMEOUT = 20 * 1000;
 const READ_TIMEOUT = 8 * 1000;
 const LABS_TIMEOUT = 20 * 1000;
-// Following Google's redirect links can add 40 seconds, and nginx gives a
-// request 60
+// DataForSEO says a live answer can take 120 seconds. Nobody may wait for it
+// inside a request
+const LIVE_ANSWER_TIMEOUT = 130 * 1000;
+// A rank check can first spend READ_TIMEOUT on an old AI check, and nginx gives
+// a request 60 seconds
 const SERP_TIMEOUT = 50 * 1000;
+const TREND_RANGES: Record<TrendPeriod, string> = {
+  30: 'past_30_days',
+  90: 'past_90_days',
+  365: 'past_12_months',
+};
+const TRENDS_TIMEOUT = 50 * 1000;
 // Labs bills each task and each row
 const KEYWORDS_PER_SOURCE = 50;
 const MAX_KEYWORDS = 80;
@@ -144,6 +159,15 @@ const withoutNul = (text: string) => text.replace(/\0/g, '');
 // DataForSEO decodes %-escapes in keywords
 const literal = (keyword: string) =>
   keyword.replace(/%/g, '%25').replace(/\+/g, '%2B');
+
+// Google Trends refuses these characters, and a comma would split the words
+const forTrends = (keyword: string) =>
+  literal(
+    keyword
+      .replace(/[<>\\|"\-+=~!:*()[\]{},]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 
 const shortText = (value: unknown) =>
   typeof value === 'string' && value.trim()
@@ -265,6 +289,21 @@ const organicResults = (items: any[]): SerpResult[] =>
       };
     });
 
+const answerFrom = (
+  reading: Reading,
+  cost: number
+): Exclude<AiAnswer, { state: 'pending' }> => {
+  const charged = cost > 0 ? { cost } : {};
+  return reading.state === 'answered'
+    ? {
+        state: reading.state,
+        answer: capped(withoutNul(reading.answer)),
+        citations: citationsFrom(reading.sources),
+        ...charged,
+      }
+    : { state: reading.state, answer: null, citations: [], ...charged };
+};
+
 @Injectable()
 export class DataforseoService {
   enabled() {
@@ -318,14 +357,16 @@ export class DataforseoService {
     }
 
     const task = data?.tasks?.[0];
-    const cost: number = task?.cost ?? data?.cost ?? 0;
+    const reported = task?.cost ?? data?.cost;
+    const cost: number = reported ?? 0;
     if (!response.ok || data?.status_code !== OK || !task) {
       throw new DataforseoError(
         `DataForSEO ${path}: ${response.status} ${data?.status_code || ''} ${
           data?.status_message || ''
         }`,
         (response.ok && data?.status_code) || response.status,
-        cost
+        cost,
+        reported === 0
       );
     }
 
@@ -381,15 +422,24 @@ export class DataforseoService {
       ? read(task.result?.[0])
       : { state: 'failed' };
 
-    const charged = task.cost > 0 ? { cost: task.cost } : {};
-    return reading.state === 'answered'
-      ? {
-          state: reading.state,
-          answer: capped(withoutNul(reading.answer)),
-          citations: citationsFrom(reading.sources),
-          ...charged,
-        }
-      : { state: reading.state, answer: null, citations: [], ...charged };
+    return answerFrom(reading, task.cost);
+  }
+
+  // Asked and answered in one call, at about three times the price of a queued
+  // question
+  async liveAiAnswer(engine: SeoEngine, question: string) {
+    const { path, task, read } = AI_ENDPOINTS[engine];
+    const { result, cost } = await this.live(
+      `${path}/live/advanced`,
+      {
+        keyword: literal(question),
+        location_code: UNITED_STATES,
+        language_code: 'en',
+        ...task,
+      },
+      LIVE_ANSWER_TIMEOUT
+    );
+    return answerFrom(read(result), cost);
   }
 
   // A live task answers in the same call
@@ -403,7 +453,8 @@ export class DataforseoService {
       throw new DataforseoError(
         `DataForSEO ${path}: ${done.statusCode} ${done.statusMessage}`,
         done.statusCode,
-        done.cost
+        done.cost,
+        done.cost === 0
       );
     }
     return { result: done.result?.[0], cost: done.cost };
@@ -478,6 +529,53 @@ export class DataforseoService {
       keywords: orderBy(keywords, isSeed, 'desc').slice(0, MAX_KEYWORDS),
       cost,
     };
+  }
+
+  // What people who search YouTube for a word also search for, in a period:
+  // the searches that grew most, and the ones that are always popular
+  async youtubeTrends(
+    keyword: string,
+    period: TrendPeriod,
+    market?: SeoMarket
+  ) {
+    const path = '/v3/keywords_data/google_trends/explore/live';
+    const { result, cost } = await this.live(
+      path,
+      {
+        keywords: [forTrends(keyword)],
+        type: 'youtube',
+        time_range: TREND_RANGES[period],
+        item_types: ['google_trends_queries_list'],
+        ...(market
+          ? {
+              location_code: SEO_MARKETS[market].locationCode,
+              language_code: SEO_MARKETS[market].languageCode,
+            }
+          : {}),
+      },
+      TRENDS_TIMEOUT
+    );
+    if (!result) {
+      throw new DataforseoError(
+        `DataForSEO ${path}: no trends came back`,
+        0,
+        cost
+      );
+    }
+
+    // a niche few people search for has no list, or an empty one
+    const lists = result.items?.find(
+      (p: any) => p?.type === 'google_trends_queries_list'
+    )?.data;
+    const rising: RisingSearch[] = (lists?.rising || []).flatMap((p: any) => {
+      const query = shortText(p?.query);
+      const growth = numberOrNull(p?.value);
+      return query && growth ? [{ query, growth }] : [];
+    });
+    const top: string[] = (lists?.top || []).flatMap(
+      (p: any) => shortText(p?.query) || []
+    );
+    return { rising: orderBy(rising, 'growth', 'desc'), top, cost };
   }
 
   // Google's organic results for a keyword, down to position 30

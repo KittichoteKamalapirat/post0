@@ -71,6 +71,22 @@ export const useFormats = (): Format[] => {
       ],
     },
     {
+      id: 'ranking',
+      name: t('create_format_ranking', 'Tier list'),
+      note: t('create_format_ranking_note', 'Two slides people argue about'),
+      line: t('create_format_ranking_line', 'Dinner ideas, ranked'),
+      look: 'bg-[#f3e9d2] text-[#242b2e]',
+      shapes: [
+        `inset-x-[12%] top-[44%] h-[46%] bg-white ${outline}`,
+        'start-[12%] w-[16%] top-[44%] h-[15.5%] bg-[#ff7a66]',
+        'start-[12%] w-[16%] top-[59.5%] h-[15%] bg-[#ffce54]',
+        'start-[12%] w-[16%] top-[74.5%] h-[15.5%] bg-[#8ec5f4]',
+        'start-[34%] end-[18%] top-[51%] h-[2.5%] bg-[#242b2e]/70',
+        'start-[34%] end-[18%] top-[66%] h-[2.5%] bg-[#242b2e]/70',
+        'start-[34%] end-[18%] top-[81%] h-[2.5%] bg-[#242b2e]/70',
+      ],
+    },
+    {
       id: 'feature',
       name: t('create_format_feature', 'One feature'),
       note: t('create_format_feature_note', 'Show a single thing it does well'),
@@ -365,7 +381,13 @@ export const CreateStart: FC<{
             </button>
           </div>
           <p role="status" className="mt-[10px] text-[13px] text-post0-muted">
-            {slides
+            {FORMAT_LOOKS[format].list
+              ? t(
+                  'create_list_start_hint',
+                  'You get 5 topics to choose from. Each one is 2 slides: a short hook, then a ranking. You only pay when you make them: {{cost}} credits.',
+                  { cost: data.cost }
+                )
+              : slides
               ? t(
                   'create_slides_hint',
                   'You get 4 slides to swipe. You can add a picture to each one in the next step. You only pay when you make them: {{cost}} credits.',

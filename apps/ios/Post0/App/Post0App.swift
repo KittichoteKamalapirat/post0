@@ -19,6 +19,10 @@ struct Post0App: App {
         fixtureSettings = arguments.contains("-post0FixtureSettings")
         fixtureScenario = scenario
         _model = StateObject(wrappedValue: appModel)
+        if !isFixtureMode && !isFixtureAuthenticated {
+            // Decode the intro frames off the main thread, so its first frame doesn't wait on them.
+            Task.detached(priority: .userInitiated) { _ = LaunchIntro.frames }
+        }
     }
 
     var body: some Scene {

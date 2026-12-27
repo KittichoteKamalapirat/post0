@@ -95,6 +95,7 @@ module.exports = {
           'score-fair': 'var(--post0-score-fair)',
           'score-weak': 'var(--post0-score-weak)',
           'score-poor': 'var(--post0-score-poor)',
+          rival: 'var(--post0-rival)',
         },
         newBgColor: 'var(--new-bgColor)',
         newBackdrop: 'var(--new-back-drop)',
@@ -146,6 +147,7 @@ module.exports = {
         fade: 'fadeOut 0.5s ease-in-out',
         normalFadeIn: 'normalFadeIn 0.5s ease-in-out',
         fadeIn: 'normalFadeIn 0.2s ease-in-out forwards',
+        working: 'working 1.1s ease-in-out infinite',
         normalFadeOut: 'normalFadeOut 0.5s linear 5s forwards',
         overflow: 'overFlow 0.5s ease-in-out forwards',
         overflowReverse: 'overFlowReverse 0.5s ease-in-out forwards',
@@ -260,6 +262,10 @@ module.exports = {
             opacity: 1,
             transform: 'translateY(0)',
           },
+        },
+        working: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(250%)' },
         },
         newMessages: {
           '0%': {

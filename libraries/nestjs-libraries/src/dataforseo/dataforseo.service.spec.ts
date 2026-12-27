@@ -127,6 +127,29 @@ describe('DataforseoService', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ['a refusal', { status_code: 40200, cost: 0 }, 200, true],
+      ['a refused login', { status_code: 40100, cost: 0 }, 401, true],
+      ['a refusal that names no cost', { status_code: 40100 }, 401, false],
+      [
+        'a failure that was billed',
+        { status_code: 50000, cost: 0.004, tasks: [] },
+        200,
+        false,
+      ],
+      ['an error page', '<html>bad gateway</html>', 502, false],
+      ['a success that is not JSON', 'nonsense', 200, false],
+    ])(
+      'says whether %s is known to have cost nothing',
+      async (_, body, status, free) => {
+        answer(body, status);
+
+        await expect(
+          service.post('/v3/x/task_post', {})
+        ).rejects.toMatchObject({ free });
+      }
+    );
+
     it('does not try again after a timeout, which may be billed', async () => {
       fetchMock.mockRejectedValue(
         Object.assign(new Error('timed out'), { name: 'TimeoutError' })
@@ -135,6 +158,7 @@ describe('DataforseoService', () => {
       await expect(service.post('/v3/x/task_post', {})).rejects.toMatchObject({
         code: 0,
         cost: 0,
+        free: false,
       });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
@@ -365,6 +389,69 @@ describe('DataforseoService', () => {
       await expect(
         service.readAiAnswer('chatgpt', 'task-1')
       ).rejects.toMatchObject({ code: 500 });
+    });
+  });
+
+  describe('an answer in one live call', () => {
+    const live = (task: object) => answer(envelope(task));
+
+    it('asks the live endpoint once and reads what came back', async () => {
+      live({
+        cost: 0.004,
+        result: [
+          {
+            markdown: 'Try **Acme**.',
+            sources: [{ url: 'https://www.acme.com/a?utm_source=x' }],
+          },
+        ],
+      });
+
+      expect(
+        await service.liveAiAnswer('chatgpt', 'Which 100% + tax app is best?')
+      ).toEqual({
+        state: 'answered',
+        answer: 'Try **Acme**.',
+        citations: [
+          {
+            url: 'https://www.acme.com/a',
+            domain: 'acme.com',
+            title: null,
+            position: 1,
+          },
+        ],
+        cost: 0.004,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://api.dataforseo.com/v3/ai_optimization/chat_gpt/llm_scraper/live/advanced'
+      );
+      expect(sent()).toEqual([
+        {
+          keyword: 'Which 100%25 %2B tax app is best?',
+          location_code: 2840,
+          language_code: 'en',
+        },
+      ]);
+    });
+
+    it('says what an answer with no text cost', async () => {
+      live({ cost: 0.004, result: [{ sources: [] }] });
+
+      expect(await service.liveAiAnswer('chatgpt', 'Which app?')).toEqual({
+        state: 'failed',
+        answer: null,
+        citations: [],
+        cost: 0.004,
+      });
+    });
+
+    it('throws when the provider refuses, without trying again', async () => {
+      live({ status_code: 40501, status_message: 'Invalid Field.', cost: 0 });
+
+      await expect(
+        service.liveAiAnswer('chatgpt', 'Which app?')
+      ).rejects.toMatchObject({ code: 40501, cost: 0, free: true });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -774,6 +861,74 @@ describe('DataforseoService', () => {
         error
       );
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('youtubeTrends', () => {
+    const lists = (data: unknown) =>
+      answer(
+        envelope({
+          cost: 0.011,
+          result: [{ items: [{ type: 'google_trends_queries_list', data }] }],
+        })
+      );
+
+    it('asks for the searches around one word on YouTube, worldwide', async () => {
+      lists({ top: [], rising: [] });
+
+      expect(await service.youtubeTrends('  cook-ware, "easy"  ', '30')).toEqual({
+        rising: [],
+        top: [],
+        cost: 0.011,
+      });
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://api.dataforseo.com/v3/keywords_data/google_trends/explore/live'
+      );
+      expect(sent()).toEqual([
+        {
+          keywords: ['cook ware easy'],
+          type: 'youtube',
+          time_range: 'past_30_days',
+          item_types: ['google_trends_queries_list'],
+        },
+      ]);
+    });
+
+    it('reads both lists, most growth first, and skips broken rows', async () => {
+      lists({
+        top: [{ query: 'tennis serve', value: 100 }, { value: 3 }],
+        rising: [
+          { query: 'serve toss', value: 90 },
+          { query: 'kick serve', value: 41250 },
+          { query: null, value: 70 },
+          { query: 'no number', value: null },
+        ],
+      });
+
+      expect(await service.youtubeTrends('tennis serve', '365', 'th')).toEqual({
+        rising: [
+          { query: 'kick serve', growth: 41250 },
+          { query: 'serve toss', growth: 90 },
+        ],
+        top: ['tennis serve'],
+        cost: 0.011,
+      });
+      expect(sent()[0]).toMatchObject({
+        time_range: 'past_12_months',
+        location_code: 2764,
+        language_code: 'th',
+      });
+    });
+
+    it('takes a niche without lists as empty, and no result as a failure', async () => {
+      answer(envelope({ result: [{ items: null }] }));
+      expect(await service.youtubeTrends('tiny', '90')).toMatchObject({
+        rising: [],
+        top: [],
+      });
+
+      answer(envelope({ result: null }));
+      await expect(service.youtubeTrends('tiny', '90')).rejects.toThrow('no trends');
     });
   });
 });

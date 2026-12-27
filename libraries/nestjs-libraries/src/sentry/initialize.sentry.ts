@@ -49,6 +49,10 @@ export const initializeSentry = (appName: string, allowLogs = false) => {
       integrations: [
         // Add our Profiling integration
         nodeProfilingIntegration(),
+        // A stranger's question to the free ChatGPT check stays out of events
+        Sentry.httpIntegration({
+          ignoreIncomingRequestBody: (url) => url.includes('/public/ai-recommend'),
+        }),
         Sentry.consoleLoggingIntegration({ levels: ['log', 'info', 'warn', 'error', 'debug', 'assert', 'trace'] }),
         // AI calls are traced for timing and errors only; prompts and outputs are users' content and stay out.
         Sentry.openAIIntegration({

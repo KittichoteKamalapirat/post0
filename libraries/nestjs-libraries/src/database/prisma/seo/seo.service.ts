@@ -1,15 +1,30 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { countBy, uniq, uniqBy } from 'lodash';
-import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
+import { uniqBy } from 'lodash';
+import pLimit from 'p-limit';
+import {
+  SeoRepository,
+  SeoRun,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import {
   Brand,
   BrandMatch,
   matchBrands,
+  otherBrands,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
+import {
+  insights,
+  scoreOf,
+  summarize,
+  tally,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
+import {
+  keepTodos,
+  todoInput,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.todo';
 import {
   AiCitation,
   DataforseoError,
@@ -20,6 +35,7 @@ import { generationError } from '@post0/nestjs-libraries/openai/generation.error
 import {
   SEO_ENGINES,
   SeoEngine,
+  SeoTodos,
   StartSeoCheckDto,
   SuggestSeoQuestionsDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
@@ -34,6 +50,10 @@ const ANSWER_COST = 1;
 const PRO_CREDITS = 300;
 const FREE_CREDITS = 30;
 const MAX_CHECKS_PER_DAY = 20;
+// a model that fails this often for one check is not asked about it again
+const TODO_TRIES = 3;
+// its one call gives up after 20 seconds
+const TODO_LOCK_SECONDS = 30;
 // Suggesting questions is free for the customer and not for us
 const MAX_SUGGESTIONS_PER_DAY = 50;
 const STALE_MINUTES = 60;
@@ -47,6 +67,20 @@ const CUT_OFF = 'This did not finish. You were not charged.';
 const CHECK_FAILED =
   'No assistant could answer this time. Your credits were given back.';
 const CANNOT_RUN = 'AI search checks cannot be run right now';
+const STARTING = 'Another check is being started';
+// A round reads every waiting answer at once, 8 seconds at worst, then asks the
+// model about them, 10 seconds a call at worst. No call starts after 12 seconds,
+// so a round ends within 22 and can't outlive its lock
+const ROUND_LOCK_SECONDS = 25;
+// Nobody waits on the sweep, so it asks about every answer of a weekly run, at
+// most 15 of them, 5 at a time: its round ends within 38
+const SWEEP_LOCK_SECONDS = 45;
+const MODEL_CALLS_AT_ONCE = 5;
+const LAST_MODEL_CALL_MS = 12 * 1000;
+// how often a page that polls gets a round
+const ROUND_EVERY_SECONDS = 10;
+// a start waits 8 seconds on an old check, then 20 on its submissions
+const START_LOCK_SECONDS = 45;
 
 type RunningCheck = {
   id: string;
@@ -55,49 +89,51 @@ type RunningCheck = {
   competitors: string;
 };
 
-type Answered = { status: string; brands: BrandMatch[] };
+export const creditsFor = ({
+  questions,
+  engines,
+}: {
+  questions: string[];
+  engines: string[];
+}) => questions.length * engines.length * ANSWER_COST;
 
-const isNamed = (brand?: BrandMatch) =>
-  !!brand && (brand.mentioned || brand.cited);
+// the brands of each answer come as they are stored
+const readBrands = (answers: { status: string; brands: string | null }[]) =>
+  answers.map((a) => ({
+    status: a.status,
+    brands: JSON.parse(a.brands || '[]') as BrandMatch[],
+  }));
 
-// only answered questions count: an assistant that said nothing is no verdict
-const tally = (answers: Answered[]) => {
-  const answered = answers.filter((a) => a.status === 'answered');
-  const own = answered.map((a) => a.brands.find((b) => b.own));
-  return {
-    answered: answered.length,
-    named: own.filter(isNamed).length,
-    cited: own.filter((b) => b?.cited).length,
-  };
-};
+// a check's answers with their stored JSON read
+const readAnswers = (
+  answers: NonNullable<Awaited<ReturnType<SeoRepository['getCheck']>>>['answers']
+) =>
+  answers.map(({ citations, brands, others, ...answer }) => ({
+    answer: {
+      ...answer,
+      citations: JSON.parse(citations || '[]') as AiCitation[],
+      brands: JSON.parse(brands || '[]') as BrandMatch[],
+    },
+    others: others ? (JSON.parse(others) as string[]) : null,
+  }));
 
-const summarize = (
-  answers: (Answered & { engine: string; citations: AiCitation[] })[],
-  competitors: { name: string }[]
-) => {
-  const answered = answers.filter((a) => a.status === 'answered');
-  const domains = countBy(
-    answered.flatMap((a) => uniq(a.citations.map((c) => c.domain)))
-  );
-
-  return {
-    overall: tally(answers),
-    engines: uniq(answers.map((a) => a.engine)).map((engine) => ({
-      engine,
-      ...tally(answers.filter((a) => a.engine === engine)),
-    })),
-    rivals: competitors.map(({ name }) => ({
-      name,
-      named: answered.filter((a) =>
-        a.brands.some((b) => !b.own && b.name === name && isNamed(b))
-      ).length,
-    })),
-    domains: Object.entries(domains)
-      .map(([domain, count]) => ({ domain, count }))
-      .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain))
-      .slice(0, 10),
-  };
-};
+const toTracker = ({
+  checks,
+  ...tracker
+}: NonNullable<Awaited<ReturnType<SeoRepository['getTracker']>>>) => ({
+  ...tracker,
+  weeklyCredits: creditsFor(tracker),
+  // the newest were read, they are shown oldest first. The check it started from
+  // asked up to 10 questions, so every point counts the tracked ones only
+  history: [...checks].reverse().map(({ id, status, createdAt, answers }) => ({
+    checkId: id,
+    status,
+    createdAt,
+    score: scoreOf(
+      readBrands(answers.filter((a) => tracker.questions.includes(a.question)))
+    ),
+  })),
+});
 
 @Injectable()
 export class SeoService {
@@ -109,8 +145,12 @@ export class SeoService {
     private _openAi: OpenaiService
   ) {}
 
+  static enabled() {
+    return process.env.POST0_SEO_ENABLED === 'true';
+  }
+
   assertEnabled() {
-    if (process.env.POST0_SEO_ENABLED !== 'true') {
+    if (!SeoService.enabled()) {
       throw new HttpException('Not found', 404);
     }
   }
@@ -193,6 +233,8 @@ export class SeoService {
     );
   }
 
+  // Returns the text of an answer this call saved, so only one reader asks about
+  // it
   private async read(
     org: string,
     answer: {
@@ -202,7 +244,7 @@ export class SeoService {
       createdAt: Date;
     },
     brands: Brand[]
-  ) {
+  ): Promise<string | undefined> {
     if (answer.taskId) {
       try {
         const read = await this._dataforseoService.readAiAnswer(
@@ -210,20 +252,24 @@ export class SeoService {
           answer.taskId
         );
         if (read.state !== 'pending') {
-          await this._seoRepository.updatePendingAnswer(org, answer.id, {
-            status: read.state,
-            ...(read.cost ? { cost: read.cost } : {}),
-            ...(read.state === 'answered'
-              ? {
-                  answer: read.answer,
-                  citations: JSON.stringify(read.citations),
-                  brands: JSON.stringify(
-                    matchBrands(read.answer, read.citations, brands)
-                  ),
-                }
-              : {}),
-          });
-          return;
+          const { count } = await this._seoRepository.updatePendingAnswer(
+            org,
+            answer.id,
+            {
+              status: read.state,
+              ...(read.cost ? { cost: read.cost } : {}),
+              ...(read.state === 'answered'
+                ? {
+                    answer: read.answer,
+                    citations: JSON.stringify(read.citations),
+                    brands: JSON.stringify(
+                      matchBrands(read.answer, read.citations, brands)
+                    ),
+                  }
+                : {}),
+            }
+          );
+          return count && read.state === 'answered' ? read.answer : undefined;
         }
       } catch (err) {
         console.error(`SEO answer ${answer.id} could not be read:`, err);
@@ -241,28 +287,84 @@ export class SeoService {
     }
   }
 
-  // There is no background job: whoever looks at a running check fetches what
-  // the provider has ready, which costs nothing
-  private async collect(org: string, check: RunningCheck) {
-    // also keeps a page that polls to one round of calls every 10 seconds
-    if (
-      !(await ioRedis.set(`seoCollect:${check.id}`, '1', 'EX', 10, 'NX'))
-    ) {
+  // Who the answer recommends that the customer did not list. An extra on top of
+  // a saved answer: it never fails it and costs no credits. One that did not
+  // work saves nothing, which reads as unknown rather than as nobody
+  private async findOtherBrands(
+    org: string,
+    id: string,
+    answer: string,
+    brands: Brand[]
+  ) {
+    try {
+      const names = await this._openAi.listRecommendedBrands(
+        answer,
+        brands.map((p) => p.name)
+      );
+      await this._seoRepository.saveOtherBrands(
+        org,
+        id,
+        JSON.stringify(otherBrands(answer, names, brands))
+      );
+    } catch (err) {
+      console.error(`SEO answer ${id}: no other brands saved:`, err);
+    }
+  }
+
+  // Whoever looks at a running check fetches what the provider has ready, which
+  // costs nothing. A weekly run has no reader, so the sweep looks. The model is
+  // asked for the customer reading the check, as long as a request may take, and
+  // by the sweep about all of them. Anyone else is closing old work on the way to
+  // something with its own time to spend
+  async collect(
+    org: string,
+    check: RunningCheck,
+    { askModel }: { askModel?: 'in_time' | 'all' } = {}
+  ) {
+    const key = `seoCollect:${check.id}`;
+    const started = Date.now();
+    const lock = askModel === 'all' ? SWEEP_LOCK_SECONDS : ROUND_LOCK_SECONDS;
+    if (!(await ioRedis.set(key, '1', 'EX', lock, 'NX'))) {
       return;
     }
 
-    const brands: Brand[] = [
-      { name: check.brand, domain: check.domain, own: true },
-      ...(JSON.parse(check.competitors) as Omit<Brand, 'own'>[]).map((p) => ({
-        ...p,
-        own: false,
-      })),
-    ];
-    const pending = await this._seoRepository.getPendingAnswers(org, check.id);
-    // all at once, so that a round ends before its lock does
-    await Promise.all(pending.map((answer) => this.read(org, answer, brands)));
+    try {
+      const brands: Brand[] = [
+        { name: check.brand, domain: check.domain, own: true },
+        ...(JSON.parse(check.competitors) as Omit<Brand, 'own'>[]).map((p) => ({
+          ...p,
+          own: false,
+        })),
+      ];
+      const pending = await this._seoRepository.getPendingAnswers(
+        org,
+        check.id
+      );
+      const inTurn = pLimit(MODEL_CALLS_AT_ONCE);
+      await Promise.all(
+        pending.map(async (answer) => {
+          const text = await this.read(org, answer, brands);
+          if (text && askModel) {
+            await inTurn(async () => {
+              if (
+                askModel === 'all' ||
+                Date.now() - started < LAST_MODEL_CALL_MS
+              ) {
+                await this.findOtherBrands(org, answer.id, text, brands);
+              }
+            });
+          }
+        })
+      );
 
-    await this.finish(org, check.id);
+      // Only the holder of the lock closes a check, and it does so after its
+      // model calls, so none is ever done with a call still open
+      await this.finish(org, check.id);
+    } finally {
+      const left =
+        ROUND_EVERY_SECONDS - Math.floor((Date.now() - started) / 1000);
+      await (left > 0 ? ioRedis.expire(key, left) : ioRedis.del(key));
+    }
   }
 
   private async submit(
@@ -301,7 +403,10 @@ export class SeoService {
     this.assertEnabled();
     // before the list, which must show what reading the balance closed
     const credits = await this.credits(org);
-    const checks = await this._seoRepository.getChecks(org);
+    const [checks, tracker] = await Promise.all([
+      this._seoRepository.getChecks(org),
+      this._seoRepository.getTracker(org),
+    ]);
 
     return {
       credits,
@@ -311,14 +416,10 @@ export class SeoService {
         label,
       })),
       checks: checks.map(({ answers, ...check }) => {
-        const { answered, named } = tally(
-          answers.map((a) => ({
-            status: a.status,
-            brands: JSON.parse(a.brands || '[]'),
-          }))
-        );
+        const { answered, named } = tally(readBrands(answers));
         return { ...check, answers: answers.length, named, answered };
       }),
+      tracker: tracker ? toTracker(tracker) : null,
     };
   }
 
@@ -326,7 +427,7 @@ export class SeoService {
     this.assertEnabled();
     let check = await this._seoRepository.getCheck(org, id);
     if (check?.status === 'running') {
-      await this.collect(org, check);
+      await this.collect(org, check, { askModel: 'in_time' });
       check = await this._seoRepository.getCheck(org, id);
     }
     if (!check) {
@@ -334,18 +435,78 @@ export class SeoService {
     }
 
     const competitors = JSON.parse(check.competitors) as Omit<Brand, 'own'>[];
-    const answers = check.answers.map(({ citations, brands, ...answer }) => ({
-      ...answer,
-      citations: JSON.parse(citations || '[]') as AiCitation[],
-      brands: JSON.parse(brands || '[]') as BrandMatch[],
-    }));
+    const read = readAnswers(check.answers);
+    const answers = read.map((p) => p.answer);
 
     return {
       ...check,
       competitors,
       answers,
-      summary: summarize(answers, competitors),
+      summary: summarize(answers),
+      insights: insights(
+        read.map(({ answer, others }) => ({ ...answer, others })),
+        check,
+        competitors
+      ),
     };
+  }
+
+  async getTodos(org: string, id: string) {
+    this.assertEnabled();
+    return this.makeTodos(org, id);
+  }
+
+  // What to do next, made once from what a finished check stores and kept on
+  // it, at no cost in credits
+  async makeTodos(org: string, id: string): Promise<SeoTodos> {
+    const state = await this._seoRepository.getTodoState(org, id);
+    if (!state) {
+      throw new HttpException('Check not found', 404);
+    }
+    if (state.todos) {
+      return { todos: JSON.parse(state.todos), making: false };
+    }
+    if (state.status !== 'done' || state.todoTries >= TODO_TRIES) {
+      return { todos: null, making: false };
+    }
+
+    const key = `seoTodos:${id}`;
+    if (!(await ioRedis.set(key, '1', 'EX', TODO_LOCK_SECONDS, 'NX'))) {
+      return { todos: null, making: true };
+    }
+
+    try {
+      const { count } = await this._seoRepository.claimTodoTry(
+        org,
+        id,
+        TODO_TRIES
+      );
+      // saved by another reader since the look above
+      if (!count) {
+        return { todos: null, making: true };
+      }
+
+      const check = (await this._seoRepository.getCheck(org, id))!;
+      const input = todoInput(
+        check,
+        JSON.parse(check.competitors),
+        readAnswers(check.answers).map(({ answer, others }) => ({
+          ...answer,
+          others,
+        }))
+      );
+      // nothing was answered, so there is nothing to go by
+      const todos = input.score
+        ? keepTodos(await this._openAi.suggestSeoTodos(input), input)
+        : [];
+      await this._seoRepository.saveTodos(org, id, JSON.stringify(todos));
+      return { todos, making: false };
+    } catch (err) {
+      console.error(`SEO check ${id}: no to-do list:`, err);
+      return { todos: null, making: false };
+    } finally {
+      await ioRedis.del(key);
+    }
   }
 
   async startCheck(org: string, body: StartSeoCheckDto) {
@@ -354,28 +515,47 @@ export class SeoService {
       throw new HttpException(CANNOT_RUN, 503);
     }
 
-    return this.withStartLock(org, 'Another check is being started', () =>
+    return this.withStartLock(org, STARTING, () =>
       this.createAndSubmit(org, body)
     );
   }
 
-  // Everything that spends SEO credits starts under it: two starts at the same
-  // moment would both see the same credits
-  async withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
-    if (!(await ioRedis.set(`seoStart:${org}`, '1', 'EX', 30, 'NX'))) {
+  // A weekly run starts the way a check the customer starts does, under the
+  // same lock, limits and charge
+  startRun(org: string, body: StartSeoCheckDto, run: SeoRun) {
+    return this.withStartLock(org, STARTING, () =>
+      this.createAndSubmit(org, body, run)
+    );
+  }
+
+  // one at a time of what `key` names, so that a double click starts one
+  async withLock<T>(
+    key: string,
+    seconds: number,
+    busy: string,
+    work: () => Promise<T>
+  ) {
+    if (!(await ioRedis.set(key, '1', 'EX', seconds, 'NX'))) {
       throw new HttpException(busy, 429);
     }
 
     try {
       return await work();
     } finally {
-      await ioRedis.del(`seoStart:${org}`);
+      await ioRedis.del(key);
     }
+  }
+
+  // Everything that spends SEO credits starts under it: two starts at the same
+  // moment would both see the same credits
+  withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
+    return this.withLock(`seoStart:${org}`, START_LOCK_SECONDS, busy, work);
   }
 
   private async createAndSubmit(
     org: string,
-    { brand, domain, competitors, questions, engines }: StartSeoCheckDto
+    { brand, domain, competitors, questions, engines }: StartSeoCheckDto,
+    run?: SeoRun
   ) {
     // one that has its answers but was never opened must not block the next
     await Promise.all(
@@ -390,7 +570,7 @@ export class SeoService {
       );
     }
 
-    const cost = questions.length * engines.length * ANSWER_COST;
+    const cost = creditsFor({ questions, engines });
     if ((await this.credits(org)).left < cost) {
       throw new HttpException('Not enough credits for this check', 409);
     }
@@ -402,20 +582,25 @@ export class SeoService {
       );
     }
 
-    const { id, answers } = await this._seoRepository.createCheck(
-      org,
-      {
-        brand,
-        domain,
-        competitors: JSON.stringify(
-          (competitors || []).map(({ name, domain }) => ({ name, domain }))
-        ),
-        credits: cost,
-      },
-      questions.flatMap((question) =>
-        engines.map((engine) => ({ question, engine }))
-      )
+    const check = {
+      brand,
+      domain,
+      competitors: JSON.stringify(
+        (competitors || []).map(({ name, domain }) => ({ name, domain }))
+      ),
+      credits: cost,
+    };
+    const asked = questions.flatMap((question) =>
+      engines.map((engine) => ({ question, engine }))
     );
+    const created = await (run
+      ? this._seoRepository.createRunCheck(org, run, check, asked)
+      : this._seoRepository.createCheck(org, check, asked));
+    // another sweep took this week's run
+    if (!created) {
+      return;
+    }
+    const { id, answers } = created;
 
     try {
       // the check id is the id of the charge, which is how it is refunded

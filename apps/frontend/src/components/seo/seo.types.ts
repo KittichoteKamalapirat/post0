@@ -1,5 +1,6 @@
 import type {
   SeoEngine,
+  SeoInsights,
   SeoKeyword,
   SeoLookupKind,
   SeoMarket,
@@ -20,6 +21,28 @@ export type SeoOverview = {
     createdAt: string;
     named: number;
     answered: number;
+  }[];
+  tracker: SeoTracker | null;
+};
+
+// the one check that is repeated every week, its latest scores oldest first
+export type SeoTracker = {
+  id: string;
+  brand: string;
+  domain: string;
+  questions: string[];
+  engines: SeoEngine[];
+  nextRunAt: string;
+  pausedReason: string | null;
+  weeklyCredits: number;
+  // the weekly result by email, to everyone in the workspace
+  emailEnabled: boolean;
+  history: {
+    checkId: string;
+    // failed: nothing could be asked that week, and nothing was charged
+    status: Exclude<SeoCheckStatus, 'running'>;
+    createdAt: string;
+    score: SeoInsights['score'];
   }[];
 };
 
@@ -46,9 +69,8 @@ export type SeoCheck = {
   summary: {
     overall: SeoTally;
     engines: (SeoTally & { engine: SeoEngine })[];
-    rivals: { name: string; named: number }[];
-    domains: { domain: string; count: number }[];
   };
+  insights: SeoInsights;
 };
 
 export type SeoCredits = SeoOverview['credits'];

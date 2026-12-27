@@ -40,6 +40,11 @@ const nav = vi.hoisted(() => {
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
 }));
+// the composer is not what these tests are about, and is a large tree to load
+vi.mock(
+  '@post0/frontend/components/launches/helpers/use.open.composer',
+  () => ({ useOpenComposer: () => vi.fn() })
+);
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
   return {
@@ -258,7 +263,8 @@ it('keeps the tab in the address and what was typed on the way', async () => {
   show();
   const tab = (name: string) =>
     screen.getByRole('button', { name }).getAttribute('aria-pressed');
-  await screen.findByRole('button', { name: 'Start check' });
+  await screen.findByRole('button', { name: 'Fill in' });
+  press('Fill it in myself');
   expect(tab('AI search')).toBe('true');
   type('Brand name', 'Acme');
 

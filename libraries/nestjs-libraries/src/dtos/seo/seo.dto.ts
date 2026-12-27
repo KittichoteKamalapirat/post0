@@ -4,10 +4,12 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsFQDN,
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   MinLength,
@@ -87,6 +89,64 @@ export type SeoRank = { keyword: string } & (
   | { status: 'failed' }
 );
 
+// what a check's answers add up to, computed when it is read
+export type SeoScore = { percent: number; mentioned: number; answered: number };
+export type SeoBrandKind = 'own' | 'listed' | 'other';
+export type SeoSiteKind = 'own' | 'rival' | 'community' | 'other';
+export type SeoInsights = {
+  score: SeoScore | null;
+  brands: { name: string; kind: SeoBrandKind; count: number }[];
+  sources: {
+    domain: string;
+    kind: SeoSiteKind;
+    count: number;
+    url: string;
+    title: string | null;
+  }[];
+  // brands is null when who was named instead is not known
+  gaps: { question: string; brands: string[] | null }[];
+};
+
+// what to do next after a check. A video, post or page answers `question`, a
+// listing is asking `domain` to add them, community is answering `question` there
+export const SEO_TODO_KINDS = [
+  'video',
+  'post',
+  'page',
+  'listing',
+  'community',
+  'site',
+] as const;
+export type SeoTodoKind = (typeof SEO_TODO_KINDS)[number];
+export type SeoTodo = {
+  id: string;
+  kind: SeoTodoKind;
+  title: string;
+  why: string;
+  question?: string;
+  domain?: string;
+};
+// null: not made. making: another reader is at it, so ask again
+export type SeoTodos = { todos: SeoTodo[] | null; making: boolean };
+
+// the AI search form, filled from a website
+export type SeoSetup = {
+  brand: string;
+  description: string;
+  questions: string[];
+  competitors: { name: string; domain?: string }[];
+};
+
+// the same as the model lists it, before it is checked
+export type SeoSetupDraft = {
+  brand: string;
+  description: string;
+  questions: string[];
+  competitors: { name: string; domain?: string | null }[];
+};
+
+// a weekly check asks no more of a check's questions than this
+export const SEO_TRACKED_QUESTIONS = 5;
 export const SEO_RANK_DEPTH = 30;
 export const SEO_MAX_RANK_KEYWORDS = 10;
 
@@ -97,9 +157,8 @@ const NO_SEARCH_OPERATOR =
 const trim = (value: unknown) =>
   typeof value === 'string' ? value.trim() : value;
 
-// "https://www.Acme.com/pricing" is stored as "acme.com", the same form a cited
-// page's host takes
-const bareDomain = ({ value }: { value: unknown }) => {
+// "https://www.Acme.com/pricing" names the host "www.acme.com"
+const hostName = ({ value }: { value: unknown }) => {
   const text = trim(value);
   if (typeof text !== 'string') {
     return text;
@@ -110,12 +169,16 @@ const bareDomain = ({ value }: { value: unknown }) => {
   try {
     return new URL(
       /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`
-    ).hostname
-      .replace(/^www\./, '')
-      .replace(/\.$/, '');
+    ).hostname.replace(/\.$/, '');
   } catch {
     return text;
   }
+};
+
+// stored without "www.", the same form a cited page's host takes
+const bareDomain = (params: { value: unknown }) => {
+  const host = hostName(params);
+  return typeof host === 'string' ? host.replace(/^www\./, '') : host;
 };
 
 class SeoBrandDto {
@@ -171,6 +234,16 @@ export class StartSeoCheckDto extends SeoBrandDto {
   engines: SeoEngine[];
 }
 
+export class StartSeoTrackerDto {
+  @IsUUID()
+  checkId: string;
+}
+
+export class UpdateSeoTrackerDto {
+  @IsBoolean()
+  emailEnabled: boolean;
+}
+
 export class SuggestSeoQuestionsDto extends SeoBrandDto {
   @Transform(({ value }) => trim(value))
   @IsString()
@@ -209,6 +282,14 @@ export class CheckSeoRanksDto {
 
   @IsIn(Object.keys(SEO_MARKETS))
   market: SeoMarket;
+}
+
+// a website to read. "www." stays, some sites only answer there
+export class SeoWebsiteDto {
+  @Transform(hostName)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
 }
 
 export class ListSeoLookupsDto {

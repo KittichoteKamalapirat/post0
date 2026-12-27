@@ -1,10 +1,16 @@
+import { randomUUID } from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { AiAnswer } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { SubscriptionRepository } from '../subscriptions/subscription.repository';
 import { unusedWorkspace } from '../organizations/workspace-content';
+import { NotificationService } from '../notifications/notification.service';
+import { NotificationsRepository } from '../notifications/notifications.repository';
+import { OrganizationRepository } from '../organizations/organization.repository';
+import { UsersRepository } from '../users/users.repository';
 import { SeoLookupService } from './seo.lookup.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
+import { SeoTrackerService } from './seo.tracker.service';
 
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
@@ -45,7 +51,7 @@ integration('SEO in PostgreSQL', () => {
   beforeAll(() => {
     db = new PrismaClient({ datasourceUrl: url });
     const model = { model: db } as never;
-    repository = new SeoRepository(model, model, model, model);
+    repository = new SeoRepository(model, model, model, model, model);
     credits = new SubscriptionRepository(model, model, model, model, model);
     const provider = {
       enabled: () => true,
@@ -102,7 +108,10 @@ integration('SEO in PostgreSQL', () => {
       } as never,
       subscription,
       { enabled: () => false } as never,
-      {} as never
+      {
+        listRecommendedBrands: async () => ['Buffer'],
+        suggestSeoTodos: async () => [],
+      } as never
     );
     lookups = new SeoLookupService(
       repository,
@@ -176,6 +185,26 @@ integration('SEO in PostgreSQL', () => {
     expect(await db.seoAnswer.findUnique({ where: { id } })).toMatchObject({
       status: 'answered',
       answer: 'first',
+    });
+  });
+
+  it('keeps the other brands of an answer once, for its own workspace', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const { answers } = await create(org);
+    const [{ id }] = answers;
+
+    const early = await repository.saveOtherBrands(org, id, 'early');
+    await repository.updatePendingAnswer(org, id, { status: 'answered' });
+    const stranger = await repository.saveOtherBrands(other, id, 'stranger');
+    const first = await repository.saveOtherBrands(org, id, 'first');
+    const second = await repository.saveOtherBrands(org, id, 'second');
+
+    expect([early.count, stranger.count, first.count, second.count]).toEqual([
+      0, 0, 1, 0,
+    ]);
+    expect(await db.seoAnswer.findUnique({ where: { id } })).toMatchObject({
+      others: 'first',
     });
   });
 
@@ -278,7 +307,7 @@ integration('SEO in PostgreSQL', () => {
     const model = { model: db } as never;
 
     await expect(
-      new SeoRepository(model, model, model, {
+      new SeoRepository(model, model, model, model, {
         model: crashing,
       } as never).endCheck(org, id, { status: 'done', credits: 2 })
     ).rejects.toThrow('crash');
@@ -437,7 +466,7 @@ integration('SEO in PostgreSQL', () => {
     const model = { model: db } as never;
 
     await expect(
-      new SeoRepository(model, model, model, {
+      new SeoRepository(model, model, model, model, {
         model: crashing,
       } as never).endLookup(org, id, {
         status: 'failed',
@@ -475,6 +504,12 @@ integration('SEO in PostgreSQL', () => {
   const longAgo = (minutes: number) => ({
     createdAt: new Date(Date.now() - minutes * 60 * 1000),
   });
+  const longAgoDue = () => ({ nextRunAt: longAgo(1).createdAt });
+  const lookedAt = (id: string, minutesAgo: number) =>
+    db.seoTracker.update({
+      where: { id },
+      data: { updatedAt: longAgo(minutesAgo).createdAt },
+    });
   const spend = (org: string, amount: number) =>
     credits.chargeCredits(`spent-${org}`, org, 'seo_credits', amount);
   const balance = async (org: string) => (await service.credits(org)).left;
@@ -515,6 +550,509 @@ integration('SEO in PostgreSQL', () => {
       credits: 0,
     });
     expect(await balance(org)).toBe(1);
+  });
+
+  const tracker = async (org: string, nextRunAt = longAgo(1).createdAt) => {
+    const { id: checkId } = await create(org);
+    await db.seoCheck.update({
+      where: { id: checkId },
+      data: { status: 'done' },
+    });
+    const { id } = await repository.createTracker(
+      org,
+      {
+        brand: 'Acme',
+        domain: 'acme.com',
+        competitors: '[]',
+        questions: body.questions,
+        engines: body.engines,
+        nextRunAt,
+      },
+      checkId
+    );
+    return { id, checkId, due: nextRunAt };
+  };
+  const claim = (
+    org: string,
+    { id, due }: { id: string; due: Date },
+    next = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  ) =>
+    repository.createRunCheck(
+      org,
+      { trackerId: id, due, next },
+      { brand: 'Acme', domain: 'acme.com', competitors: '[]', credits: 1 },
+      [{ question: body.questions[0], engine: 'chatgpt' }]
+    );
+  const runs = (trackerId: string) =>
+    db.seoCheck.count({ where: { trackerId } });
+
+  it('gives the run of a due tracker to one of two claimers', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+
+    const claimed = await Promise.all([claim(org, due), claim(org, due)]);
+
+    expect(claimed.filter(Boolean)).toHaveLength(1);
+    // the check it started from, and the one run
+    expect(await runs(due.id)).toBe(2);
+    expect(await db.seoCheck.count({ where: { organizationId: org } })).toBe(2);
+  });
+
+  it('claims nothing for a stopped or paused tracker, or another workspace', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+
+    expect(await claim(await workspace(), due)).toBeUndefined();
+    await repository.pauseTracker(org, due.id, due.due);
+    expect(await claim(org, due)).toBeUndefined();
+    await repository.setTrackerPause(org, due.id, null);
+    await repository.stopTracker(org, due.id);
+    expect(await claim(org, due)).toBeUndefined();
+
+    expect(await runs(due.id)).toBe(1);
+  });
+
+  it('keeps the week owed through a pause, and gives it out once', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+
+    await repository.pauseTracker(org, due.id, due.due);
+    expect(
+      await db.seoTracker.findUnique({ where: { id: due.id } })
+    ).toMatchObject({ pausedReason: 'credits', nextRunAt: due.due });
+    await repository.setTrackerPause(org, due.id, null);
+    const claimed = await Promise.all([claim(org, due), claim(org, due)]);
+
+    expect(claimed.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('pauses and resumes a tracker for its own workspace only', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const due = await tracker(org);
+    const reason = async () =>
+      (await db.seoTracker.findUnique({ where: { id: due.id } }))?.pausedReason;
+
+    await repository.pauseTracker(other, due.id, due.due);
+    expect(await reason()).toBeNull();
+    await repository.pauseTracker(org, due.id, due.due);
+    await repository.setTrackerPause(other, due.id, null);
+    expect(await reason()).toBe('credits');
+    await repository.setTrackerPause(org, due.id, null);
+    expect(await reason()).toBeNull();
+  });
+
+  it('lists the due, paused and running ones of live workspaces', async () => {
+    const [org, gone, later] = [
+      await workspace(),
+      await workspace(),
+      await workspace(),
+    ];
+    const due = await tracker(org);
+    const deleted = await tracker(gone);
+    await claim(gone, deleted, deleted.due);
+    await db.organization.update({
+      where: { id: gone },
+      data: { deletedAt: new Date() },
+    });
+    const notYet = await tracker(later, new Date(Date.now() + 60 * 60 * 1000));
+    const ids = async (rows: Promise<{ id: string }[]>) =>
+      (await rows).map((p) => p.id);
+    const mine = [due.id, deleted.id, notYet.id];
+    const listed = async (rows: Promise<{ id: string }[]>) =>
+      (await ids(rows)).filter((id) => mine.includes(id));
+
+    expect(await listed(repository.getDueTrackers(1000))).toEqual([due.id]);
+    expect(await listed(repository.getPausedTrackers(1000))).toEqual([]);
+    await repository.pauseTracker(org, due.id, due.due);
+    expect(await listed(repository.getDueTrackers(1000))).toEqual([]);
+    await lookedAt(due.id, 61);
+    expect(await listed(repository.getPausedTrackers(1000))).toEqual([due.id]);
+    expect(
+      (await repository.getRunningTrackerChecks(1000)).filter(
+        (c) => c.organizationId === gone
+      )
+    ).toEqual([]);
+  });
+
+  it('runs a due tracker once, collects it and charges it once', async () => {
+    const org = await workspace();
+    answer = { state: 'answered', answer: 'Acme.', citations: [] };
+    failing = ['gemini'];
+    const { id: checkId } = await service.startCheck(org, body);
+    await service.getCheck(org, checkId);
+    const provider = { enabled: () => true } as never;
+    const notifications = {
+      inAppNotification: jest.fn(),
+      sendWeeklyScoreEmails: jest.fn(),
+    };
+    const tracking = new SeoTrackerService(
+      repository,
+      service,
+      provider,
+      notifications as never
+    );
+    const { id } = await tracking.start(org, { checkId });
+    await db.seoTracker.update({ where: { id }, data: longAgoDue() });
+
+    for (let cycle = 0; cycle < 3; cycle++) {
+      await tracking.collectRuns();
+      await tracking.startDueRuns();
+    }
+
+    const checks = await db.seoCheck.findMany({
+      where: { trackerId: id },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, status: true, credits: true },
+    });
+    expect(checks.map((c) => [c.status, c.credits])).toEqual([
+      ['done', 2],
+      ['done', 2],
+    ]);
+    expect(await charged(org)).toEqual(
+      expect.arrayContaining(
+        checks.map((c) => ({ id: c.id, credits: 2, type: 'seo_credits' }))
+      )
+    );
+    expect(await charged(org)).toHaveLength(2);
+    expect((await service.getChecks(org)).tracker?.history).toEqual(
+      checks.map((c) =>
+        expect.objectContaining({
+          checkId: c.id,
+          score: { percent: 100, mentioned: 2, answered: 2 },
+        })
+      )
+    );
+    expect(
+      notifications.sendWeeklyScoreEmails.mock.calls.filter(
+        ([to]) => to === org
+      )
+    ).toHaveLength(1);
+  });
+
+  const member = async (
+    org: string,
+    {
+      disabled = false,
+      ...user
+    }: {
+      disabled?: boolean;
+      activated?: boolean;
+      deletedAt?: Date;
+      sendWeeklyScoreEmails?: boolean;
+    } = {}
+  ) => {
+    const email = `${randomUUID()}@example.com`;
+    await db.userOrganization.create({
+      data: {
+        disabled,
+        organization: { connect: { id: org } },
+        user: { create: { email, timezone: 0, ...user } },
+      },
+    });
+    return email;
+  };
+  // the sweep with the real path from a weekly result to each member's email
+  const telling = (send: jest.Mock) => {
+    const model = { model: db } as never;
+    return new SeoTrackerService(
+      repository,
+      service,
+      { enabled: () => true } as never,
+      new NotificationService(
+        new NotificationsRepository(model, model),
+        { sendEmail: send } as never,
+        new OrganizationRepository(model, model, model),
+        {} as never
+      )
+    );
+  };
+  // a weekly run that has ended and that nobody was told about
+  const untold = async () => {
+    const org = await workspace();
+    const run = await claim(org, await tracker(org));
+    await repository.endCheck(org, run!.id, { status: 'done', credits: 0 });
+    return org;
+  };
+  const sentTo = (send: jest.Mock, members: string[]) =>
+    send.mock.calls.map(([to]) => to).filter((to) => members.includes(to));
+
+  it('emails a weekly result only to members who can still open the workspace', async () => {
+    const org = await untold();
+    const members = [
+      await member(org),
+      await member(org, { disabled: true }),
+      await member(org, { activated: false }),
+      await member(org, { deletedAt: new Date() }),
+    ];
+    const send = jest.fn();
+
+    await telling(send).collectRuns();
+
+    expect(sentTo(send, members)).toEqual([members[0]]);
+  });
+
+  it('emails the paused notice only to members who can still open the workspace', async () => {
+    const org = await workspace();
+    await tracker(org);
+    await db.credits.create({
+      data: { organizationId: org, credits: 300, type: 'seo_credits' },
+    });
+    const members = [
+      await member(org),
+      await member(org, { disabled: true }),
+      await member(org, { sendWeeklyScoreEmails: false }),
+    ];
+    const send = jest.fn();
+
+    await telling(send).startDueRuns();
+
+    expect(sentTo(send, members)).toEqual([members[0]]);
+  });
+
+  it('stops emailing a member who switches their own weekly email off', async () => {
+    const org = await untold();
+    const members = [await member(org), await member(org)];
+    const model = { model: db } as never;
+    const users = new UsersRepository(model, model, model);
+    const { id } = await db.user.findFirstOrThrow({
+      where: { email: members[1] },
+    });
+    const others = {
+      sendSuccessEmails: true,
+      sendFailureEmails: true,
+      sendStreakEmails: true,
+    };
+    await users.updateEmailNotifications(id, {
+      ...others,
+      sendWeeklyScoreEmails: false,
+    });
+    // a client that does not know the switch leaves it as it is
+    await users.updateEmailNotifications(id, others);
+    const send = jest.fn();
+
+    await telling(send).collectRuns();
+
+    expect(sentTo(send, members)).toEqual([members[0]]);
+    expect(await users.getEmailNotifications(id)).toEqual({
+      ...others,
+      sendWeeklyScoreEmails: false,
+    });
+  });
+
+  it('emails the other members when the send to one cannot start', async () => {
+    const org = await untold();
+    const members = [await member(org), await member(org)];
+    const send = jest.fn(async (to: string) => {
+      if (to === members[0]) {
+        throw new Error('the queue is down');
+      }
+    });
+
+    await telling(send).collectRuns();
+
+    expect(sentTo(send, members).sort()).toEqual([...members].sort());
+  });
+
+  it('owes the report of a weekly run until one claim, once it has ended', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const run = await claim(org, due);
+    const owed = async () =>
+      (await repository.getRunsToReport(1000)).filter(
+        (p) => p.organizationId === org
+      );
+
+    expect(await owed()).toEqual([]);
+    await repository.endCheck(org, run!.id, { status: 'done', credits: 0 });
+    // the check the tracker was started from owes none
+    expect(await owed()).toEqual([
+      { id: run!.id, organizationId: org, trackerId: due.id },
+    ]);
+    const stranger = await repository.claimRunReport(
+      await workspace(),
+      run!.id
+    );
+    const claims = await Promise.all([
+      repository.claimRunReport(org, run!.id),
+      repository.claimRunReport(org, run!.id),
+    ]);
+
+    expect(stranger.count).toBe(0);
+    expect(claims.map((c) => c.count).sort()).toEqual([0, 1]);
+    expect(await owed()).toEqual([]);
+  });
+
+  it('owes no report for a stopped tracker or a run over a week old', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const run = await claim(org, due);
+    await repository.endCheck(org, run!.id, { status: 'done', credits: 0 });
+    const owed = async () =>
+      (await repository.getRunsToReport(1000)).filter(
+        (p) => p.organizationId === org
+      );
+
+    await db.seoCheck.update({
+      where: { id: run!.id },
+      data: { createdAt: longAgo(8 * 24 * 60).createdAt },
+    });
+    expect(await owed()).toEqual([]);
+    await db.seoCheck.update({
+      where: { id: run!.id },
+      data: { createdAt: new Date() },
+    });
+    await repository.stopTracker(org, due.id);
+    expect(await owed()).toEqual([]);
+  });
+
+  it('owes no report for a run that was stopped or starts another weekly check', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const run = (await claim(org, due))!.id;
+    await repository.endCheck(org, run, { status: 'done', credits: 0 });
+    const owes = async () =>
+      (await db.seoCheck.findUniqueOrThrow({ where: { id: run } })).reportDue;
+
+    await repository.stopTracker(await workspace(), due.id);
+    expect(await owes()).toBe(true);
+    await repository.stopTracker(org, due.id);
+    expect(await owes()).toBe(false);
+
+    // one still owing, as a run stopped before this was
+    await db.seoCheck.update({ where: { id: run }, data: { reportDue: true } });
+    await repository.createTracker(
+      org,
+      {
+        brand: 'Acme',
+        domain: 'acme.com',
+        competitors: '[]',
+        questions: body.questions,
+        engines: body.engines,
+        nextRunAt: new Date(),
+      },
+      run
+    );
+    expect(await owes()).toBe(false);
+  });
+
+  it('counts a try at a to-do list up to the cap and keeps one list', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const { id } = await create(org);
+    const tries = async (workspaceId = org) =>
+      (await repository.claimTodoTry(workspaceId, id, 2)).count;
+
+    expect(await tries()).toBe(0);
+    await db.seoCheck.update({ where: { id }, data: { status: 'done' } });
+    expect(await tries(other)).toBe(0);
+    expect([await tries(), await tries(), await tries()]).toEqual([1, 1, 0]);
+
+    expect((await repository.saveTodos(other, id, '[1]')).count).toBe(0);
+    await repository.saveTodos(org, id, '[2]');
+    await repository.saveTodos(org, id, '[3]');
+    expect(await repository.getTodoState(org, id)).toEqual({
+      status: 'done',
+      todos: '[2]',
+      todoTries: 2,
+    });
+    expect(await repository.getTodoState(other, id)).toBeNull();
+  });
+
+  it('changes the email switch of its own workspace only', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const on = async () =>
+      (await repository.getTracker(org))?.emailEnabled;
+    // updatedAt says when a paused one was last looked at
+    const { createdAt: looked } = longAgo(90);
+    const where = { id: due.id };
+    await db.seoTracker.update({ where, data: { updatedAt: looked } });
+
+    expect(await on()).toBe(true);
+    await repository.setTrackerEmail(await workspace(), due.id, false);
+    expect(await on()).toBe(true);
+    await repository.setTrackerEmail(org, due.id, false);
+    expect(await on()).toBe(false);
+    expect(await db.seoTracker.findUniqueOrThrow({ where })).toMatchObject({
+      updatedAt: looked,
+    });
+  });
+
+  it('scores the history on the tracked questions only', async () => {
+    const org = await workspace();
+    const { id: checkId, answers } = await create(org);
+    // the check asked c, a and b, and is named in b only
+    for (const { id, question } of answers) {
+      await repository.updatePendingAnswer(org, id, {
+        status: 'answered',
+        brands: JSON.stringify([{ own: true, mentioned: question === 'b' }]),
+      });
+    }
+    await db.seoCheck.update({
+      where: { id: checkId },
+      data: { status: 'done' },
+    });
+    await repository.createTracker(
+      org,
+      {
+        brand: 'Acme',
+        domain: 'acme.com',
+        competitors: '[]',
+        questions: ['c', 'a'],
+        engines: ['chatgpt'],
+        nextRunAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+      checkId
+    );
+
+    expect((await service.getChecks(org)).tracker?.history).toEqual([
+      expect.objectContaining({
+        score: { percent: 0, mentioned: 0, answered: 2 },
+      }),
+    ]);
+  });
+
+  it('keeps a week that failed in the history, not one still running', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const run = await claim(org, due);
+    const history = async () =>
+      (await service.getChecks(org)).tracker?.history.map((p) => ({
+        checkId: p.checkId,
+        status: p.status,
+        score: p.score,
+      }));
+    const first = { checkId: due.checkId, status: 'done', score: null };
+
+    expect(await history()).toEqual([first]);
+    await repository.endCheck(org, run!.id, {
+      status: 'failed',
+      error: 'No assistant could answer this time.',
+      credits: 0,
+    });
+
+    expect(await history()).toEqual([
+      first,
+      { checkId: run!.id, status: 'failed', score: null },
+    ]);
+  });
+
+  it('lists a paused tracker an hour after it was last looked at', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const listed = async () =>
+      (await repository.getPausedTrackers(1000)).some((p) => p.id === due.id);
+
+    await repository.pauseTracker(org, due.id, due.due);
+    expect(await listed()).toBe(false);
+    await lookedAt(due.id, 59);
+    expect(await listed()).toBe(false);
+    await lookedAt(due.id, 61);
+    expect(await listed()).toBe(true);
+    // writing the same reason again is a look
+    await repository.setTrackerPause(org, due.id, 'credits');
+    expect(await listed()).toBe(false);
   });
 
   it('counts a workspace with a lookup as used', async () => {

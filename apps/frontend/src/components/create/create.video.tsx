@@ -1,6 +1,7 @@
 'use client';
 
 import { FC, useEffect, useRef, useState } from 'react';
+import { isEqual } from 'lodash';
 import { useSearchParams } from 'next/navigation';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useToaster } from '@post0/react/toaster/toaster';
@@ -22,9 +23,11 @@ import {
   useVideoProjects,
 } from '@post0/frontend/components/create/use.video.projects';
 import { useScheduleVideo } from '@post0/frontend/components/create/use.schedule.video';
-import type {
+import {
   Draft,
+  pickTopic,
   Recording,
+  sameVideo,
   VideoProject,
 } from '@post0/frontend/components/create/create.types';
 
@@ -60,7 +63,7 @@ export const CreateVideo: FC = () => {
     data?.projects.find(({ status }) => status === 'making')?.id,
     () => void mutate()
   );
-  const { writeScript, makeVideo, makePicture } = useVideoActions();
+  const { writeScript, makeVideo, makePicture, makeSheet } = useVideoActions();
   const schedule = useScheduleVideo();
 
   const [step, setStep] = useState<'start' | 'writing' | 'edit'>('start');
@@ -150,6 +153,20 @@ export const CreateVideo: FC = () => {
     setStep('edit');
   };
 
+  // a link can ask for the script too. Only for slides, a video needs a
+  // recording first, and only once: a reload must not write over the script
+  const asked = useRef(search.get('write') === '1');
+  useEffect(() => {
+    if (!asked.current) {
+      return;
+    }
+    asked.current = false;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (FORMAT_LOOKS[format].slides && idea.trim().length > 2) {
+      void write();
+    }
+  }, []);
+
   const make = async () => {
     setStarting(true);
     const { data: made, error: reason } = await makeVideo(draft!);
@@ -167,13 +184,20 @@ export const CreateVideo: FC = () => {
 
   const draw = async () => {
     setDrawing(true);
-    const { data: picture, error: reason } = await makePicture(
-      draft!.pictureIdea!
-    );
+    const { list, pictureIdea } = draft!;
+    const { data: picture, error: reason } = await (list
+      ? makeSheet(
+          [...list.things]
+            .sort((a, b) => a.cell - b.cell)
+            .map(({ name, shows }) => `${name}: ${shows}`)
+        )
+      : makePicture(pictureIdea!));
     if (picture) {
-      // it was paid for, so a new script for the same format takes it too
+      // it was paid for, so a new script for the same format takes it too. The
+      // pictures of a list only fit that list
       setDraft((current) =>
-        current && FORMAT_LOOKS[current.format].picture
+        current &&
+        (list ? current.list === list : FORMAT_LOOKS[current.format].picture)
           ? withPicture(current, 0, picture)
           : current
       );
@@ -205,6 +229,19 @@ export const CreateVideo: FC = () => {
       voice: project.voice,
       pictures: project.pictures,
       pictureIdea: project.pictureIdea,
+      list: project.list,
+      // pictures that were made for one of them after this project
+      topics: project.topics?.map((topic) =>
+        topic.pictures?.[0]
+          ? topic
+          : data!.projects
+              .flatMap(({ topics }) => topics || [])
+              .find(
+                ({ list, pictures }) =>
+                  !!pictures?.[0] && isEqual(list, topic.list)
+              ) || topic
+      ),
+      topic: project.topic,
     });
     setStep('edit');
   };
@@ -238,7 +275,9 @@ export const CreateVideo: FC = () => {
           {t('create_writing', 'Writing your script')}
         </h2>
         <p className="text-[15px] text-post0-muted">
-          {t('create_writing_hint', '3 opening lines and a free preview.')}
+          {FORMAT_LOOKS[format].list
+            ? t('create_list_writing_hint', '5 topics and a free preview.')
+            : t('create_writing_hint', '3 opening lines and a free preview.')}
         </p>
       </div>
     );
@@ -269,6 +308,19 @@ export const CreateVideo: FC = () => {
         }}
         drawing={drawing}
         onDraw={() => void draw()}
+        onTopic={(topic) => {
+          const next = pickTopic(draft, topic);
+          setDraft(next);
+          // it may have been made before, and must not be paid for again
+          setProjectId(
+            data.projects.find(
+              (project) =>
+                project.format === next.format &&
+                !!project.path &&
+                sameVideo(next, project)
+            )?.id || null
+          );
+        }}
         onVoice={(voice) =>
           setDraft((current) => current && { ...current, voice })
         }

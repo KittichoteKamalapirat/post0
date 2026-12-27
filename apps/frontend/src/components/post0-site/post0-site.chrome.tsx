@@ -7,7 +7,7 @@ import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.con
 import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-comparisons';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
 import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
-import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { post0LiveTools } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
 import {
   pillOutlineClassName,
@@ -190,7 +190,8 @@ export const Post0LinkCard = ({
 // Footer columns, Post Bridge style: every public section of the site, so
 // visitors and crawlers reach the tools, comparisons and guides from any page.
 // Labels stay short so each fits on one line; a column may hold two groups.
-const footerColumns = [
+// Built for each request, as a tool behind a switch may be off.
+const footerColumns = () => [
   [
     {
       title: 'Product',
@@ -237,7 +238,7 @@ const footerColumns = [
   [
     {
       title: 'Free tools',
-      links: POST0_TOOLS.map((tool) => ({
+      links: post0LiveTools().map((tool) => ({
         href: `/tools/${tool.slug}`,
         label: tool.label,
       })),
@@ -287,7 +288,7 @@ export const Post0SiteFooter = async () => {
         </div>
         {/* Two columns on phones, three on tablets, all five side by side on wide screens */}
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 xl:grid-cols-5">
-          {footerColumns.map((groups) => (
+          {footerColumns().map((groups) => (
             <div key={groups[0].title} className="min-w-0 space-y-8">
               {groups.map((column) => (
                 <div key={column.title}>
