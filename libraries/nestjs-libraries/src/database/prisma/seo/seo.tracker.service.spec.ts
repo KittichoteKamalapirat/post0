@@ -1053,6 +1053,31 @@ describe('SeoTrackerService', () => {
       expect(world.toDo).toHaveBeenCalledTimes(1);
     });
 
+    it('calls no question lost for an assistant that gave no answer', async () => {
+      const world = setup();
+      const [first] = QUESTIONS;
+      // only Gemini named them, and this week Gemini shows nothing for it
+      world.reply((engine, question) =>
+        engine === 'gemini' && question === first ? named() : named('Buffer.')
+      );
+      await started(world);
+      mockLocks.clear();
+      await world.tracking.collectRuns();
+      world.email.mockClear();
+      const tracker = world.trackers[0];
+      world.reply((engine, question) =>
+        engine === 'gemini' && question === first
+          ? { state: 'no_answer', answer: null, citations: [] }
+          : named('Buffer.')
+      );
+      world.makeDue(tracker);
+      await world.sweep();
+      await world.sweep();
+
+      expect(world.email).toHaveBeenCalledTimes(1);
+      expect(world.email.mock.calls[0][2]).not.toContain('Questions you lost');
+    });
+
     it('never sends two when two sweeps report at once', async () => {
       const world = setup();
       await started(world);

@@ -17,9 +17,10 @@ const brand = (name: string, own: boolean, mentioned: boolean): BrandMatch => ({
 const answer = (
   question: string,
   named: boolean,
-  { listed = false, others = [] as string[] | null } = {}
+  { listed = false, others = [] as string[] | null, engine = 'chatgpt' } = {}
 ) => ({
   question,
+  engine,
   status: 'answered',
   brands: [brand('Acme', true, named), brand('Buffer', false, listed)],
   others,
@@ -49,6 +50,15 @@ const thisWeek = (answers: WeekRun['answers'], todos: any[] = []) => ({
 });
 const lastWeek = (answers: WeekRun['answers'], date = '2026-12-20') =>
   run('c1', date, answers);
+
+// an assistant that showed no answer to the question
+const silent = (question: string, engine: string) => ({
+  question,
+  engine,
+  status: 'no_answer',
+  brands: [],
+  others: null,
+});
 
 // 25%, then 50% of four answers
 const QUARTER = [
@@ -155,6 +165,57 @@ describe('the weekly email', () => {
     );
 
     expect(words(html)).not.toContain('Questions you gained');
+  });
+
+  describe('a question gained or lost', () => {
+    const overview = { engine: 'google_ai_overview' };
+    const told = (now: WeekRun['answers'], before: WeekRun['answers']) =>
+      words(weeklyEmail(thisWeek(now), lastWeek(before), tracker).html);
+
+    it('is not lost because the assistant that named you said nothing', () => {
+      expect(
+        told(
+          [answer(BEST, false), silent(BEST, overview.engine)],
+          [answer(BEST, false), answer(BEST, true, overview)]
+        )
+      ).not.toContain('Questions you lost');
+    });
+
+    it('is not gained because that assistant said nothing before', () => {
+      expect(
+        told(
+          [answer(BEST, false), answer(BEST, true, overview)],
+          [answer(BEST, false), silent(BEST, overview.engine)]
+        )
+      ).not.toContain('Questions you gained');
+    });
+
+    it('is lost when an assistant that answered both weeks dropped you', () => {
+      expect(
+        told(
+          [answer(BEST, false), silent(BEST, overview.engine)],
+          [answer(BEST, true), answer(BEST, true, overview)]
+        )
+      ).toContain(`Questions you lost ${BEST}`);
+    });
+
+    it('is gained when an assistant that answered both weeks names you', () => {
+      expect(
+        told(
+          [answer(BEST, true), answer(BEST, false, overview)],
+          [answer(BEST, false), silent(BEST, overview.engine)]
+        )
+      ).toContain(`Questions you gained ${BEST}`);
+    });
+
+    it('is neither when no assistant answered it both weeks', () => {
+      const text = told(
+        [silent(BEST, 'chatgpt'), answer(BEST, false, overview)],
+        [answer(BEST, true), silent(BEST, overview.engine)]
+      );
+      expect(text).not.toContain('Questions you lost');
+      expect(text).not.toContain('Questions you gained');
+    });
   });
 
   it('counts the tracked questions only', () => {
