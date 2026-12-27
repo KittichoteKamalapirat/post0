@@ -141,13 +141,9 @@ export class SeoTrackerService {
   // Every write asks that the run is still due, so a cycle that is tried again,
   // or two at once, start it once
   private async run(tracker: SeoSweptTracker) {
-    const next = weekAfter();
+    // a pause leaves the run due, so it goes ahead once the credits are back
     if (!(await this.canPay(tracker))) {
-      await this._seoRepository.pauseTracker(
-        tracker.id,
-        tracker.nextRunAt,
-        next
-      );
+      await this._seoRepository.pauseTracker(tracker.id, tracker.nextRunAt);
       return;
     }
 
@@ -160,7 +156,7 @@ export class SeoTrackerService {
         questions: tracker.questions,
         engines: tracker.engines as SeoEngine[],
       },
-      { trackerId: tracker.id, due: tracker.nextRunAt, next }
+      { trackerId: tracker.id, due: tracker.nextRunAt, next: weekAfter() }
     );
   }
 

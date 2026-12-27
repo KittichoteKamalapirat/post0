@@ -384,10 +384,10 @@ export class SeoRepository {
     });
   }
 
-  pauseTracker(id: string, due: Date, next: Date) {
+  pauseTracker(id: string, due: Date) {
     return this._seoTracker.model.seoTracker.updateMany({
       where: waiting(id, due),
-      data: { pausedReason: 'credits', nextRunAt: next },
+      data: { pausedReason: 'credits' },
     });
   }
 

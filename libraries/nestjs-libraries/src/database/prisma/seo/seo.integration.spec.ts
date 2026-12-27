@@ -590,7 +590,7 @@ integration('SEO in PostgreSQL', () => {
     const due = await tracker(org);
 
     expect(await claim(await workspace(), due)).toBeUndefined();
-    await repository.pauseTracker(due.id, due.due, due.due);
+    await repository.pauseTracker(due.id, due.due);
     expect(await claim(org, due)).toBeUndefined();
     await repository.setTrackerPause(due.id, null);
     await repository.stopTracker(org, due.id);
@@ -635,7 +635,7 @@ integration('SEO in PostgreSQL', () => {
 
     expect(await listed(repository.getDueTrackers(1000))).toEqual([due.id]);
     expect(await listed(repository.getPausedTrackers(1000))).toEqual([]);
-    await repository.pauseTracker(due.id, due.due, due.due);
+    await repository.pauseTracker(due.id, due.due);
     expect(await listed(repository.getDueTrackers(1000))).toEqual([]);
     expect(await listed(repository.getPausedTrackers(1000))).toEqual([due.id]);
     expect(

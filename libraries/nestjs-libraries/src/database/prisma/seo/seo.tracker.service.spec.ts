@@ -223,10 +223,10 @@ const setup = ({ configured = true } = {}) => {
       trackers
         .filter((t) => live(t) && t.pausedReason)
         .map((t) => ({ ...t })),
-    pauseTracker: async (id: string, due: Date, next: Date) => {
+    pauseTracker: async (id: string, due: Date) => {
       const tracker = active(id);
       if (tracker && +tracker.nextRunAt === +due) {
-        Object.assign(tracker, { pausedReason: 'credits', nextRunAt: next });
+        tracker.pausedReason = 'credits';
       }
     },
     setTrackerPause: async (id: string, pausedReason: string | null) => {
