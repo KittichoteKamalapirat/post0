@@ -2071,15 +2071,22 @@ const listed = async (todos = TODOS) => {
 const asked = () =>
   api.request.mock.calls.filter(([path]) => path.endsWith('/todos')).length;
 
-it('puts what to do next above the score, each with why', async () => {
+it('adds what to do next under the summary, each with why', async () => {
   const list = await listed();
 
-  expect(
-    screen
-      .getByText('What to do next')
-      .compareDocumentPosition(screen.getByRole('heading', { name: SCORE })) &
-      Node.DOCUMENT_POSITION_FOLLOWING
-  ).toBeTruthy();
+  // it arrives after the page, so what is already being read stays put
+  const inOrder = [
+    screen.getByRole('heading', { name: SCORE }),
+    screen.getByText('By assistant'),
+    screen.getByText('What to do next'),
+    screen.getByText('Who AI recommends'),
+  ];
+  inOrder.slice(1).forEach((later, at) =>
+    expect(
+      inOrder[at].compareDocumentPosition(later) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  );
   expect(list.getAllByRole('listitem')).toHaveLength(6);
   for (const todo of TODOS) {
     expect(list.getByText(todo.title)).toBeTruthy();
