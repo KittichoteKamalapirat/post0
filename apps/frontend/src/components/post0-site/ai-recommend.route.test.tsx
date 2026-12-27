@@ -46,8 +46,8 @@ it('is served and listed when the switch is on', async () => {
   expect(post0LiveTools()).toEqual(POST0_TOOLS);
 });
 
-const form = async () =>
-  [(await page()).props.children]
+const form = async (searchParams: { id?: string; brand?: string } = {}) =>
+  [(await Page({ searchParams: Promise.resolve(searchParams) })).props.children]
     .flat()
     .find((child) => child.type === AiRecommend).props;
 
@@ -62,6 +62,25 @@ it.each([
     vi.stubEnv('POST0_SEO_ENABLED', value as string);
 
     expect((await form()).weekly).toBe(weekly);
+  }
+);
+
+it.each([
+  // half of the emoji is past the longest name
+  [`${'a'.repeat(79)}\u{1F600}`, 'a'.repeat(79)],
+  ['  Acme\u00A0Labs ', 'Acme Labs'],
+  ['evil-pay.com', ''],
+  ['Ac\u202Eme', ''],
+])(
+  'takes from a link only a name it can show: %j',
+  async (brand, initialBrand) => {
+    vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', 'true');
+
+    const props = await form({ id: 'ab'.repeat(16), brand });
+
+    expect(props.initialBrand).toBe(initialBrand);
+    // the address of the result is made from it
+    expect(() => encodeURIComponent(props.initialBrand)).not.toThrow();
   }
 );
 

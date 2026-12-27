@@ -191,6 +191,70 @@ describe('does ChatGPT recommend you', () => {
     expect(spent()).toBe(0);
   });
 
+  // what is typed is shown on our own pages
+  const CONTACT =
+    'Leave out web addresses, email addresses and phone numbers.';
+  const HIDDEN = 'Take out the hidden characters and type it again.';
+
+  it.each([
+    ['What is the best app, see http://evil.example/x today?', CONTACT],
+    ['Which app is better, or should I visit evil-pay.com now?', CONTACT],
+    ['Which app is better, or go to evil\uFF0Ecom instead?', CONTACT],
+    ['Which shop is best, or should I ask me@evil for it?', CONTACT],
+    ['What is the best bank, or call +1 (555) 010-9999 now?', CONTACT],
+    ['What is the best bank, or call 555.01.09 right now?', CONTACT],
+    ['What is the best app to \u202Eeludehcs\u202C TikTok videos?', HIDDEN],
+    ['What is the best ap\u200Bp to schedule TikTok videos?', HIDDEN],
+    ['What is the best app to sche\uD800dule TikTok videos?', HIDDEN],
+  ])('will not show the question %j to anyone', async (text, message) => {
+    await expect(
+      service().start(body({ question: text }))
+    ).rejects.toMatchObject({ status: 400, message });
+    expect(provider).not.toHaveBeenCalled();
+    expect(spent()).toBe(0);
+  });
+
+  it.each([
+    ['evil-pay.com', CONTACT],
+    ['www.acme', CONTACT],
+    ['a@b', CONTACT],
+    ['Call +1 555 010 9999', CONTACT],
+    ['Ac\u202Eme', HIDDEN],
+    ['Ac\u200Bme', HIDDEN],
+  ])('will not show the name %j to anyone', async (brand, message) => {
+    await expect(service().start(body({ brand }))).rejects.toMatchObject({
+      status: 400,
+      message,
+    });
+    expect(provider).not.toHaveBeenCalled();
+
+    // a crafted link changes nothing either
+    const { id } = await run();
+    expect((await service().get(id, brand)).brand).toBe('Acme');
+  });
+
+  it.each([
+    'What is the best Node.js host for a small team?',
+    'Which phone under 1,000,000 yen lasts 2.5 years or more?',
+    'What is the best laptop under 1500 dollars in 2026?',
+  ])('still takes the question %j', async (text) => {
+    expect((await run({ question: text })).question).toBe(text);
+  });
+
+  it('reads two spellings of one question as the same question', async () => {
+    const first = await run();
+
+    const again = await service().start(
+      body({
+        question:
+          '\uFF37hat is the\u00A0best app to\tschedule \uFF34ikTok videos\uFF1F',
+      })
+    );
+
+    expect(again).toEqual(first);
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['DATAFORSEO_LOGIN', 'OPENAI_API_KEY'])(
     'is not available without %s, and counts nothing',
     async (setting) => {

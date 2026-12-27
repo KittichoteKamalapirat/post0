@@ -431,6 +431,40 @@ it('asks anew when the question changed', async () => {
   expect(posts()).toHaveLength(1);
 });
 
+it('says whose words the question is, and what was looked for', async () => {
+  visit(ID);
+  await screen.findByRole('heading', { name: 'ChatGPT did not name acme.com' });
+
+  expect(screen.getByText('The question a visitor asked')).toBeTruthy();
+  expect(screen.queryByText(/^Looked for:/)).toBeNull();
+});
+
+it('shows a name that came with the link as what was looked for', async () => {
+  gets = [{ ...RESULT, brand: 'Globex' }];
+  visit(ID, 'Globex');
+  await screen.findByRole('heading', { name: 'ChatGPT did not name acme.com' });
+
+  expect(screen.getByText('Looked for: Globex').tagName).not.toMatch(/^H/);
+  expect(screen.queryByText(/We looked for the name/)).toBeNull();
+});
+
+it.each([
+  ['evil-pay.com', 'Leave out web addresses, email addresses and phone numbers.'],
+  ['Ac\u200Bme', 'Take out the hidden characters and type it again.'],
+])('will not look for the name %j', async (typed, message) => {
+  visit(ID);
+  await screen.findByRole('heading', { name: 'ChatGPT did not name acme.com' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Not your name?' }));
+  const brand = screen.getByLabelText('Your brand name');
+  type(brand, typed);
+  await press();
+
+  expect(screen.getByRole('alert').textContent).toBe(message);
+  expect(brand.getAttribute('aria-invalid')).toBe('true');
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 it('says when a result is no longer kept', async () => {
   const gone =
     'This result is no longer kept. Results last a day. Run the check again.';
