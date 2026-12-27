@@ -2,6 +2,7 @@
 
 import { FC, useEffect, useState } from 'react';
 import { useSWRConfig } from 'swr';
+import { useRouter, useSearchParams } from 'next/navigation';
 import clsx from 'clsx';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { timer } from '@post0/helpers/utils/timer';
@@ -261,9 +262,21 @@ export const PackReturn: FC<{ session: string }> = ({ session }) => {
   const fetch = useFetch();
   const mounted = useMounted();
   const { mutate } = useSWRConfig();
+  const router = useRouter();
+  const returning = useSearchParams().get('session');
   const [outcome, setOutcome] = useState<
     'checking' | 'added' | 'refused' | 'later'
   >('checking');
+  const answered = outcome === 'added' || outcome === 'refused';
+
+  // answered, so a refresh must not say it all again. One not confirmed yet
+  // keeps its address, and a refresh asks again. A buyer who has moved on
+  // stays where they are
+  useEffect(() => {
+    if (answered && returning) {
+      router.replace('/seo');
+    }
+  }, [answered, returning]);
 
   useEffect(() => {
     const confirm = async () => {

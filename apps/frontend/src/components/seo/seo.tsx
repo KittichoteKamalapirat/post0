@@ -178,8 +178,11 @@ export const Seo: FC = () => {
   const router = useRouter();
   const params = useSearchParams();
   const tab: Tab = TABS.find((p) => p === params.get('tab')) || 'ai';
-  // the payment page sends a buyer back here with the checkout they paid
-  const bought = params.get('pack') === 'success' && params.get('session');
+  // the payment page sends a buyer back here with the checkout they paid. Kept
+  // here, as the address is cleaned once it is answered
+  const [bought] = useState(
+    () => params.get('pack') === 'success' && params.get('session')
+  );
   // kept here so the forms are still filled in after looking at a result or
   // another tab
   const [draft, setDraft] = useState<SeoDraft>(emptyDraft);
