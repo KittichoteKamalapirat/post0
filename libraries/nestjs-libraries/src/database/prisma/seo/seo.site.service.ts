@@ -1,0 +1,149 @@
+import { HttpException, Injectable } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { uniqBy } from 'lodash';
+import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import {
+  matchBrands,
+  onSite,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
+import {
+  SeoCompetitorDto,
+  SeoSetup,
+  SeoSetupDraft,
+  SeoWebsiteDto,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
+import { asText } from '@post0/nestjs-libraries/integrations/social/public-link';
+import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
+import { generationError } from '@post0/nestjs-libraries/openai/generation.error';
+import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
+
+// enough to say what a business does, so that a long page costs no more
+const TEXT_FOR_MODEL = 3000;
+// longer than the reading and both tries of the model
+const SETUP_LOCK_SECONDS = 120;
+// free for the customer, but each one reads a website and asks a model
+const MAX_SETUPS_PER_DAY = 10;
+const UNREAD =
+  'We could not read that website. You can still fill in the form yourself.';
+
+// what the model listed, held to the limits of the form it fills
+export const cleanSetup = (draft: SeoSetupDraft, domain: string): SeoSetup => {
+  const site = domain.replace(/^www\./, '');
+  const brand = asText(draft.brand, 80) || '';
+  const description = asText(draft.description, 600) || '';
+  const own = [{ name: brand, domain: site, own: true }];
+
+  return {
+    brand,
+    description: description.length >= 10 ? description : '',
+    questions: uniqBy(
+      draft.questions
+        .map((p) => asText(p, Infinity) || '')
+        .filter(
+          (p) =>
+            p.length >= 5 &&
+            p.length <= 300 &&
+            // a question that names the customer says nothing about who gets named
+            !matchBrands(p, [], own)[0].mentioned
+        ),
+      (p) => p.toLowerCase()
+    ).slice(0, 5),
+    competitors: uniqBy(
+      draft.competitors.flatMap((p) => {
+        const rival = plainToInstance(SeoCompetitorDto, {
+          name: asText(p.name, 80) || '',
+          domain: p.domain || undefined,
+        });
+        const wrong = validateSync(rival).map((error) => error.property);
+        if (wrong.includes('name')) {
+          return [];
+        }
+        return [
+          {
+            name: rival.name,
+            ...(rival.domain && !wrong.includes('domain')
+              ? { domain: rival.domain }
+              : {}),
+          },
+        ];
+      }),
+      (p) => p.name.toLowerCase()
+    )
+      .filter(
+        (p) =>
+          p.name.toLowerCase() !== brand.toLowerCase() &&
+          !(p.domain && onSite(p.domain, site))
+      )
+      .slice(0, 5),
+  };
+};
+
+@Injectable()
+export class SeoSiteService {
+  constructor(
+    private _seoService: SeoService,
+    private _siteCheckService: SiteCheckService,
+    private _openAi: OpenaiService
+  ) {}
+
+  // what the home page says, as the shared checker reads it
+  private async read(domain: string) {
+    let seen: SiteCheckResult['seen'];
+    try {
+      ({ seen } = await this._siteCheckService.check(domain));
+    } catch (err) {
+      // the checker's reasons are written for its own page, not for this form
+      throw err instanceof HttpException ? new HttpException(UNREAD, 422) : err;
+    }
+
+    const { title, description, heading, text } = seen;
+    if (!title && !description && !heading && !text) {
+      throw new HttpException(UNREAD, 422);
+    }
+    return {
+      title,
+      description,
+      heading,
+      text: text.slice(0, TEXT_FOR_MODEL),
+    };
+  }
+
+  async setup(org: string, { domain }: SeoWebsiteDto) {
+    this._seoService.assertEnabled();
+    if (!process.env.OPENAI_API_KEY) {
+      throw new HttpException(
+        'We cannot fill in from a website right now. You can still fill in the form yourself.',
+        503
+      );
+    }
+
+    return this._seoService.withLock(
+      `seoSetup:${org}`,
+      SETUP_LOCK_SECONDS,
+      'We are already reading your website. Wait for it to finish.',
+      async () => {
+        if (
+          (await this._seoService.countToday('seoSetup', org)) >
+          MAX_SETUPS_PER_DAY
+        ) {
+          throw new HttpException(
+            'You filled in from a website a lot today. Try again tomorrow.',
+            429
+          );
+        }
+
+        const page = await this.read(domain);
+        try {
+          return cleanSetup(
+            await this._openAi.draftSeoSetup(domain, page),
+            domain
+          );
+        } catch (err) {
+          throw generationError(err);
+        }
+      }
+    );
+  }
+}

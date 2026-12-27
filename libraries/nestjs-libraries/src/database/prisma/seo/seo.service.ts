@@ -457,11 +457,14 @@ export class SeoService {
     );
   }
 
-  // Everything that spends SEO credits starts under it: two starts at the same
-  // moment would both see the same credits
-  async withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
-    const key = `seoStart:${org}`;
-    if (!(await ioRedis.set(key, '1', 'EX', START_LOCK_SECONDS, 'NX'))) {
+  // one at a time of what `key` names, so that a double click starts one
+  async withLock<T>(
+    key: string,
+    seconds: number,
+    busy: string,
+    work: () => Promise<T>
+  ) {
+    if (!(await ioRedis.set(key, '1', 'EX', seconds, 'NX'))) {
       throw new HttpException(busy, 429);
     }
 
@@ -470,6 +473,12 @@ export class SeoService {
     } finally {
       await ioRedis.del(key);
     }
+  }
+
+  // Everything that spends SEO credits starts under it: two starts at the same
+  // moment would both see the same credits
+  withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
+    return this.withLock(`seoStart:${org}`, START_LOCK_SECONDS, busy, work);
   }
 
   private async createAndSubmit(

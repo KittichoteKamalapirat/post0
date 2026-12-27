@@ -13,10 +13,12 @@ import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
+import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import {
   CheckSeoRanksDto,
   ListSeoLookupsDto,
   SearchSeoKeywordsDto,
+  SeoWebsiteDto,
   StartSeoCheckDto,
   StartSeoTrackerDto,
   SuggestSeoQuestionsDto,
@@ -28,7 +30,8 @@ export class SeoController {
   constructor(
     private _seoService: SeoService,
     private _seoLookupService: SeoLookupService,
-    private _seoTrackerService: SeoTrackerService
+    private _seoTrackerService: SeoTrackerService,
+    private _seoSiteService: SeoSiteService
   ) {}
 
   @Get('/checks')
@@ -100,5 +103,13 @@ export class SeoController {
     @Body() body: CheckSeoRanksDto
   ) {
     return this._seoLookupService.checkRanks(org.id, body);
+  }
+
+  @Post('/setup')
+  setup(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoWebsiteDto
+  ) {
+    return this._seoSiteService.setup(org.id, body);
   }
 }
