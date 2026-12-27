@@ -1137,13 +1137,16 @@ struct SettingsView: View {
     }
 
     private var signOutButton: some View {
-        Button(role: .destructive) { confirmSignOut = true } label: {
-            row(isSigningOut ? "Signing out…" : "Sign out", icon: "rectangle.portrait.and.arrow.right", indicator: nil)
+        Button { confirmSignOut = true } label: {
+            row(isSigningOut ? "Logging out…" : "Log out", icon: "rectangle.portrait.and.arrow.right", indicator: nil)
                 .foregroundStyle(Post0Design.ink)
         }
         .accessibilityIdentifier("signOutButton")
-        .confirmationDialog("Sign out of Post0?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Sign out", role: .destructive) {
+        // An alert, not a confirmation dialog: on iOS 26 a confirmation dialog
+        // turns into a popover pointing at the row, which looks like a tooltip.
+        .alert("Log out of Post0?", isPresented: $confirmSignOut) {
+            Button("Cancel", role: .cancel) {}
+            Button("Log out") {
                 Task {
                     isSigningOut = true
                     await onSignOut()
@@ -1151,7 +1154,8 @@ struct SettingsView: View {
                     dismiss()
                 }
             }
-            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You can log back in any time.")
         }
     }
 
