@@ -210,7 +210,8 @@ export class AiRecommendService {
     { id, site, question }: Pick<Kept, 'id' | 'site' | 'question'>,
     counter: string
   ) {
-    const failed = async (billed: number) => {
+    // the day's slot comes back only when the call is known to have cost nothing
+    const failed = async (free: boolean) => {
       await this.save({
         id,
         site,
@@ -218,7 +219,7 @@ export class AiRecommendService {
         checkedAt: new Date().toISOString(),
         status: 'failed',
       });
-      if (!billed) {
+      if (free) {
         await ioRedis.decr(counter);
       }
     };
@@ -233,7 +234,7 @@ export class AiRecommendService {
           .catch(() => ''),
       ]);
       if (answer.state !== 'answered') {
-        await failed(answer.cost || 0);
+        await failed(!answer.cost);
         return;
       }
 
@@ -256,7 +257,7 @@ export class AiRecommendService {
       });
     } catch (err) {
       console.error(`AI recommend ${id} failed:`, err);
-      await failed(err instanceof DataforseoError ? err.cost : 0);
+      await failed(err instanceof DataforseoError && err.free);
     } finally {
       await ioRedis.del(lockKey(id));
     }

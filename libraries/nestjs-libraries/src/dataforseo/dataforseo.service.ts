@@ -13,12 +13,14 @@ import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topi
 
 // code is the HTTP status, DataForSEO's status code, or 0 when nothing came back.
 // cost is what the provider said it billed, a call that timed out may have been
-// billed without saying so
+// billed without saying so. free is true only when it answered that it billed
+// nothing
 export class DataforseoError extends Error {
   constructor(
     message: string,
     readonly code: number,
-    readonly cost = 0
+    readonly cost = 0,
+    readonly free = false
   ) {
     super(message);
     this.name = 'DataforseoError';
@@ -355,14 +357,16 @@ export class DataforseoService {
     }
 
     const task = data?.tasks?.[0];
-    const cost: number = task?.cost ?? data?.cost ?? 0;
+    const reported = task?.cost ?? data?.cost;
+    const cost: number = reported ?? 0;
     if (!response.ok || data?.status_code !== OK || !task) {
       throw new DataforseoError(
         `DataForSEO ${path}: ${response.status} ${data?.status_code || ''} ${
           data?.status_message || ''
         }`,
         (response.ok && data?.status_code) || response.status,
-        cost
+        cost,
+        reported === 0
       );
     }
 
@@ -449,7 +453,8 @@ export class DataforseoService {
       throw new DataforseoError(
         `DataForSEO ${path}: ${done.statusCode} ${done.statusMessage}`,
         done.statusCode,
-        done.cost
+        done.cost,
+        done.cost === 0
       );
     }
     return { result: done.result?.[0], cost: done.cost };
