@@ -174,6 +174,25 @@ describe('seoAuditReport', () => {
     expect(kinds(result, '/busy')).toEqual(['busy']);
   });
 
+  it('lists a page it could not check, and takes nothing for it', () => {
+    const result = report([
+      home(['/unread']),
+      bare('/unread', { status: null, failure: 'robots' }),
+    ]);
+
+    expect(kinds(result, '/unread')).toEqual(['not_checked']);
+    expect(issue(result, 'broken_links')).toBeUndefined();
+    expect(issue(result, 'not_loading')).toBeUndefined();
+    expect(result.score).toBe(100);
+    // it was not read, so it is not counted as read
+    expect(result.report.pages).toEqual({
+      total: 1,
+      problem: 0,
+      warning: 0,
+      fine: 1,
+    });
+  });
+
   it('reports redirects that go round or take two steps', () => {
     const result = report([
       home(['/loop', '/old', '/one']),

@@ -35,6 +35,8 @@ let pages: Record<string, Answer>;
 let asked: string[];
 let dispatchers: unknown[];
 let agents: string[];
+// hosts where nothing answers
+let silent: string[];
 let server: Server;
 let port: number;
 
@@ -69,6 +71,9 @@ const fakeNames = () =>
     asked.push(url.href);
     dispatchers.push(init.dispatcher);
     agents.push(init.headers['user-agent']);
+    if (silent.includes(url.host)) {
+      return Promise.reject(new TypeError('nothing there'));
+    }
     return realFetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, {
       redirect: init.redirect,
       signal: init.signal,
@@ -115,6 +120,7 @@ beforeEach(() => {
   asked = [];
   dispatchers = [];
   agents = [];
+  silent = [];
   fakeNames();
 });
 afterEach(() => jest.restoreAllMocks());
@@ -452,6 +458,77 @@ describe('SeoAuditCrawler', () => {
       refused: expect.stringMatching(/redirects more than 10 times/),
     });
   });
+
+  const WWW = 'www.shop.fixture.test';
+  const onWww = (path: string) => `https://${WWW}${path}`;
+
+  it('reports a link to a host that does not answer as a page that does not load', async () => {
+    silent = [WWW];
+    serve({ '/': html(links(onWww('/x'))) });
+
+    const { rows, blocked } = await read();
+
+    expect(rows[1].facts).toEqual({
+      finalUrl: onWww('/x'),
+      hops: 0,
+      status: null,
+      failure: 'unreachable',
+    });
+    expect(blocked).toBe(0);
+    expect(asked).not.toContain(onWww('/x'));
+  });
+
+  it('does not say robots.txt asked anything when it fails on the www address', async () => {
+    serve({
+      '/': html(links(onWww('/x'))),
+      [`${WWW}/robots.txt`]: { status: 500 },
+      [`${WWW}/x`]: html('x'),
+    });
+
+    const { rows, blocked, linksDone } = await read();
+
+    expect(rows[1].facts).toEqual({
+      finalUrl: onWww('/x'),
+      hops: 0,
+      status: null,
+      failure: 'robots',
+    });
+    expect(blocked).toBe(0);
+    expect(linksDone).toBe(false);
+    // a website whose rules cannot be read is left alone
+    expect(asked).not.toContain(onWww('/x'));
+  });
+
+  it.each([
+    [
+      'the www address cannot show its robots.txt',
+      { [`${WWW}/robots.txt`]: { status: 503 }, '/': moved(onWww('/')) },
+      [],
+      /sends visitors to www\.shop\.fixture\.test, where we could not read robots\.txt/,
+    ],
+    [
+      'the www address does not answer',
+      { '/': moved(onWww('/')) },
+      [WWW],
+      /sends visitors to www\.shop\.fixture\.test, which did not answer/,
+    ],
+    [
+      'robots.txt says to slow down',
+      { '/robots.txt': { status: 429 } },
+      [],
+      /asked us to slow down/,
+    ],
+  ])(
+    'says what really happened when %s',
+    async (_, answers, hosts, message) => {
+      silent = hosts as string[];
+      serve(answers as Record<string, Answer>);
+
+      const { result } = await crawl();
+
+      expect(result).toEqual({ refused: expect.stringMatching(message) });
+    }
+  );
 
   it('does not follow robots.txt to a bare address', async () => {
     serve({
