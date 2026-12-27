@@ -49,6 +49,7 @@ model Organization {
   sets                Sets[]
   seoChecks           SeoCheck[]
   seoLookups          SeoLookup[]
+  seoTrackers         SeoTracker[]
   signatures          Signatures[]
   subscription        Subscription?
   tags                Tags[]
@@ -1070,9 +1071,37 @@ model SeoCheck {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id])
+  // the weekly check this is a point of, empty for one the customer started
+  trackerId      String?
+  tracker        SeoTracker?  @relation(fields: [trackerId], references: [id])
   answers        SeoAnswer[]
 
   @@index([organizationId, createdAt])
+  @@index([trackerId])
+}
+
+// An AI search check asked again every week. A workspace has one at a time,
+// deletedAt set: stopped
+model SeoTracker {
+  id             String       @id @default(uuid())
+  organizationId String
+  brand          String
+  domain         String
+  // JSON [{name, domain?}]
+  competitors    String
+  questions      String[]
+  engines        String[]
+  nextRunAt      DateTime
+  // empty, or credits: the workspace could not pay for a run
+  pausedReason   String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  checks         SeoCheck[]
+
+  @@index([organizationId])
+  @@index([nextRunAt])
 }
 
 model SeoAnswer {

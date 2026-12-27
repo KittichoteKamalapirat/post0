@@ -1130,6 +1130,8 @@ export class IntegrationRepository {
       this._prisma.inspiration.deleteMany({ where }),
       // runs and items go with their listener
       this._prisma.listener.deleteMany({ where }),
+      // its checks stay, no longer linked to it
+      this._prisma.seoTracker.deleteMany({ where }),
       // its weeks go with it, and it leaves the boards of the other members
       this._prisma.leagueMember.deleteMany({ where }),
       // the channel rows stay as tombstones, their public notes do not
