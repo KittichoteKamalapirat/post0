@@ -56,6 +56,31 @@ const CREDIT_PACK_EVENTS = new Set([
 const idOf = (value: string | { id: string } | null) =>
   typeof value === 'string' ? value : value?.id || '';
 
+// more than any pack holds
+const MAX_PACK_CREDITS = 1_000_000;
+
+// What a checkout sold. We write it on the session with our secret key and a
+// buyer cannot change it, so a pack that has since changed or gone is still
+// credited as it was paid for
+const soldBy = ({ creditType, packId, credits, amount }: Stripe.Metadata) => {
+  if (!packId || !Object.keys(creditPacks).includes(creditType)) {
+    return null;
+  }
+  // a checkout without its price is held to the list as it is now
+  if (!amount) {
+    const pack = creditPacks[creditType].find((p) => p.id === packId);
+    return pack
+      ? { credits: pack.credits, amount: Math.round(pack.price * 100) }
+      : null;
+  }
+
+  const sale = { credits: Number(credits), amount: Number(amount) };
+  return Object.values(sale).every((n) => Number.isSafeInteger(n) && n > 0) &&
+    sale.credits <= MAX_PACK_CREDITS
+    ? sale
+    : null;
+};
+
 @PaymentProvider({ provider: STRIPE_PROVIDER })
 export class StripeService extends PaymentProviderAbstract {
   platform: PaymentPlatform = 'web';
@@ -154,8 +179,8 @@ export class StripeService extends PaymentProviderAbstract {
     return { ok: true };
   }
 
-  // One payment on the workspace's Stripe customer. The metadata says which
-  // pack it pays, what is credited comes from our own list
+  // One payment on the workspace's Stripe customer. The metadata is the record
+  // of the sale: the pack, its credits and its price in minor units
   async buyCredits(
     organizationId: string,
     pack: CreditPackSale,
@@ -163,6 +188,7 @@ export class StripeService extends PaymentProviderAbstract {
   ) {
     const org = await this._organizationService.getOrgById(organizationId);
     const customer = await this.createOrGetCustomer(org!);
+    const amount = Math.round(pack.price * 100);
     const metadata = {
       service: 'post0',
       kind: 'credit_pack',
@@ -170,6 +196,7 @@ export class StripeService extends PaymentProviderAbstract {
       creditType: pack.type,
       packId: pack.id,
       credits: String(pack.credits),
+      amount: String(amount),
     };
     const back = process.env['FRONTEND_URL'] + returnPath;
 
@@ -186,7 +213,7 @@ export class StripeService extends PaymentProviderAbstract {
           quantity: 1,
           price_data: {
             currency: 'usd',
-            unit_amount: pack.price * 100,
+            unit_amount: amount,
             product_data: { name: pack.name },
           },
         },
@@ -223,7 +250,7 @@ export class StripeService extends PaymentProviderAbstract {
   }
 
   // Records a paid pack, once however often and from wherever it is asked.
-  // False when this is not a paid pack of ours at the price we ask
+  // False when this is not a paid pack of ours at the price it was sold for
   private async addCreditPack(session: Stripe.Checkout.Session) {
     const { service, kind, organizationId, creditType, packId } =
       session.metadata || {};
@@ -242,14 +269,14 @@ export class StripeService extends PaymentProviderAbstract {
     const currency = converted?.source_currency ?? session.currency;
     const subtotal = converted?.amount_subtotal ?? session.amount_subtotal;
     const total = converted?.amount_total ?? session.amount_total;
-    const pack = creditPacks[creditType]?.find?.((p) => p.id === packId);
+    const sale = soldBy(session.metadata!);
 
     // the total may hold tax on top of the price, never less than it
     if (
-      !pack ||
+      !sale ||
       !organizationId ||
       currency !== 'usd' ||
-      subtotal !== pack.price * 100 ||
+      subtotal !== sale.amount ||
       !(total! >= subtotal)
     ) {
       console.error('stripe_credit_pack_refused', {
@@ -268,7 +295,7 @@ export class StripeService extends PaymentProviderAbstract {
       organizationId,
       type: creditType,
       packId,
-      credits: pack.credits,
+      credits: sale.credits,
       amount: total!,
       currency,
       stripeSessionId: session.id,
@@ -279,7 +306,7 @@ export class StripeService extends PaymentProviderAbstract {
         session: session.id,
         organizationId,
         packId,
-        credits: pack.credits,
+        credits: sale.credits,
       });
     }
 

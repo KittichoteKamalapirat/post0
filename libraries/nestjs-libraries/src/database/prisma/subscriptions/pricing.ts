@@ -126,8 +126,8 @@ export interface CreditPack {
 }
 
 // Packs of extra credits, by the type of credit they top up. Every number here
-// is provisional. A checkout that is already open is refused when its pack's
-// price changes before it is paid, so a new price is safest under a new id
+// is provisional. A checkout keeps what it was sold with, so a pack can change
+// or go while one is open
 export const creditPacks: Record<string, CreditPack[]> = {
   seo_credits: [
     { id: 'seo_small', credits: 500, price: 9 },
