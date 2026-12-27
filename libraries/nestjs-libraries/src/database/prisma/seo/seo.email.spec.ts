@@ -1,5 +1,12 @@
 import { BrandMatch } from './seo.matching';
-import { pausedEmail, weeklyEmail, WeekRun } from './seo.email';
+import {
+  pausedEmail,
+  rankEmail,
+  rankPausedEmail,
+  RankWeek,
+  weeklyEmail,
+  WeekRun,
+} from './seo.email';
 
 const BEST = 'Which tool schedules posts?';
 const CHEAP = 'What is the cheapest scheduler?';
@@ -371,5 +378,181 @@ describe('the paused email', () => {
     expect(words(html)).toContain('Free credits are given once');
     expect(html).toContain('/billing"');
     expect(words(html)).not.toContain('by itself');
+  });
+});
+
+const checked = '2026-12-27T12:00:00.000Z';
+// where a keyword was in one check, null when not in the top results
+const spot = (position: number | null) => ({
+  date: checked,
+  status: position ? ('ranked' as const) : ('not_ranked' as const),
+  position,
+  url: null,
+});
+const row = (
+  keyword: string,
+  change: RankWeek['rows'][number]['change'],
+  current: RankWeek['rows'][number]['current'],
+  previous: RankWeek['rows'][number]['previous'] = null
+) => ({ keyword, change, current, previous, history: [] });
+const rankWeek = (rows: RankWeek['rows'], status = 'done'): RankWeek => ({
+  domain: 'acme.com',
+  place: 'United States (English)',
+  depth: 30,
+  nextRunAt: '2027-01-03T12:00:00.000Z',
+  latest: { lookupId: 'lookup-2', status, date: checked },
+  rows,
+});
+const MOVES = [
+  row('post scheduler', 'up', spot(3), spot(8)),
+  row('social planner', 'up', spot(5), spot(null)),
+  row('social calendar', 'down', spot(12), spot(3)),
+  row('auto poster', 'down', spot(null), spot(7)),
+  row('buffer alternative', 'same', spot(4), spot(4)),
+  row('tiktok scheduler', 'same', spot(null), spot(null)),
+  row('pin scheduler', 'new', spot(9)),
+  row('reel planner', 'new', spot(null)),
+  row('story planner', null, { ...spot(null), status: 'failed' }),
+  row('added later', null, null),
+];
+
+describe('the weekly Google rank email', () => {
+  const site = process.env.FRONTEND_URL;
+  beforeAll(() => {
+    process.env.FRONTEND_URL = 'https://post0.test/';
+  });
+  afterAll(() => {
+    process.env.FRONTEND_URL = site;
+  });
+
+  it('says which keywords moved, and where they are now', () => {
+    const { subject, html, text } = rankEmail(rankWeek(MOVES));
+
+    expect(subject).toBe('Your Google rank this week: 2 up, 2 down');
+    for (const line of [
+      'acme.com on Google, United States (English), checked on 27 December.',
+      'post scheduler: up from 8 to 3',
+      'social planner: now at 5, it was not in the top 30',
+      'social calendar: down from 3 to 12',
+      'auto poster: no longer in the top 30, it was at 7',
+      'pin scheduler: at 9, checked for the first time',
+      'reel planner: not in the top 30, checked for the first time',
+      'story planner: could not be checked, and you were not charged for it',
+      'No change: buffer alternative at 4; tiktok scheduler not in the top 30.',
+    ]) {
+      expect(words(html)).toContain(line);
+    }
+    expect(words(html)).not.toContain('added later');
+    expect(html).toContain('href="https://post0.test/seo?tab=ranks"');
+    expect(html).toContain('href="https://post0.test/profile"');
+    expect(words(html)).toContain(
+      'You get this because weekly rank tracking for acme.com is on.'
+    );
+    expect(text).toBe(`${subject} https://post0.test/seo?tab=ranks`);
+  });
+
+  it('counts only one way when nothing moved the other', () => {
+    expect(rankEmail(rankWeek(MOVES.slice(0, 1))).subject).toBe(
+      'Your Google rank this week: 1 up'
+    );
+  });
+
+  it('says so when nothing moved', () => {
+    expect(rankEmail(rankWeek([MOVES[4], MOVES[5]])).subject).toBe(
+      'Your Google rank this week: no change'
+    );
+  });
+
+  it('claims no change only for what it could compare', () => {
+    const unread = row(
+      'post scheduler',
+      'unknown',
+      { ...spot(null), unread: 2 },
+      spot(5)
+    );
+    const { subject, html } = rankEmail(rankWeek([unread]));
+
+    expect(subject).toBe('Your Google rank this week');
+    expect(words(html)).toContain(
+      'post scheduler: not found, but some results could not be read'
+    );
+  });
+
+  it('says plainly that a week failed', () => {
+    const { subject, html } = rankEmail(rankWeek([MOVES[8]], 'failed'));
+
+    expect(subject).toBe('We could not check your Google rank this week');
+    expect(words(html)).toContain(
+      'We could not check Google for acme.com this week, and you were not charged. The next check is on 3 January.'
+    );
+  });
+
+  it('keeps what the customer wrote out of the subject, and escapes it', () => {
+    const evil = '<img src=x onerror="alert(1)">';
+    const { subject, html } = rankEmail({
+      ...rankWeek([
+        row(evil, 'up', spot(1), spot(2)),
+        row(evil, 'same', spot(2), spot(2)),
+      ]),
+      domain: evil,
+    });
+
+    expect(subject).toBe('Your Google rank this week: 1 up');
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;img src=x');
+  });
+
+  it('goes inside the weekly AI email when both are on', () => {
+    const { subject, html, text } = weeklyEmail(
+      thisWeek(HALF),
+      lastWeek(QUARTER),
+      tracker,
+      rankWeek(MOVES)
+    );
+
+    expect(subject).toBe('Your AI score this week: 50% (up from 25%)');
+    expect(words(html)).toContain('AI named Acme in 2 of 4 answers.');
+    expect(words(html)).toContain('Google rank');
+    expect(words(html)).toContain('post scheduler: up from 8 to 3');
+    expect(html).toContain('href="https://post0.test/seo?result=c2"');
+    expect(html).toContain('href="https://post0.test/seo?tab=ranks"');
+    expect(words(html)).toContain(
+      'You get this because the weekly AI check for Acme and weekly rank tracking for acme.com are on.'
+    );
+    expect(text).toBe(
+      `${subject} https://post0.test/seo?result=c2 Your Google rank this week: 2 up, 2 down https://post0.test/seo?tab=ranks`
+    );
+  });
+
+  it('goes with a week the AI check failed too', () => {
+    const { subject, html } = weeklyEmail(
+      { ...run('c2', '2026-12-27', [], true), todos: [] },
+      null,
+      tracker,
+      rankWeek(MOVES)
+    );
+
+    expect(subject).toBe('We could not check your AI score this week');
+    expect(words(html)).toContain('post scheduler: up from 8 to 3');
+  });
+
+  it('says once that tracking is paused, and what a week costs', () => {
+    const { subject, html, text } = rankPausedEmail(
+      { domain: 'acme.com', weeklyCredits: 3 },
+      { left: 1, monthly: true }
+    );
+
+    expect(subject).toBe('Your weekly Google rank tracking is paused');
+    expect(words(html)).toContain(
+      "There are not enough credits for this week's rank check of acme.com. A week uses up to 3 credits and you have 1."
+    );
+    expect(html).toContain('href="https://post0.test/seo?tab=ranks"');
+    expect(text).toContain(subject);
+    expect(
+      rankPausedEmail(
+        { domain: 'acme.com', weeklyCredits: 3 },
+        { left: 1, monthly: false }
+      ).html
+    ).toContain('href="https://post0.test/billing"');
   });
 });
