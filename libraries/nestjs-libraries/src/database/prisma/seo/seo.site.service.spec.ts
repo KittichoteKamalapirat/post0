@@ -274,14 +274,14 @@ describe('the site check in the app', () => {
     const check = jest.fn(async () => result);
     const { site } = setup({ check });
 
-    await expect(site.check(acme)).resolves.toBe(result);
+    await expect(site.check('org', acme)).resolves.toBe(result);
     expect(check).toHaveBeenCalledWith('acme.com');
   });
 
   it('reads the home page through the shared checker', async () => {
     const { site } = setup();
 
-    await expect(site.check(acme)).resolves.toMatchObject({
+    await expect(site.check('org', acme)).resolves.toMatchObject({
       url: 'https://www.acme.com/',
       host: 'acme.com',
       seen: { title: 'Acme', heading: 'Schedule every post' },
@@ -293,7 +293,7 @@ describe('the site check in the app', () => {
     const { site } = setup();
     routes['https://www.acme.com/'] = answer('PNG', 'image/png');
 
-    await expect(site.check(acme)).rejects.toMatchObject({
+    await expect(site.check('org', acme)).rejects.toMatchObject({
       status: 422,
       message:
         'That address is a file, not a web page. Enter a page of the site.',
@@ -304,10 +304,25 @@ describe('the site check in the app', () => {
     delete process.env.POST0_SEO_ENABLED;
     const { site } = setup();
 
-    await expect(
-      Promise.resolve().then(() => site.check(acme))
-    ).rejects.toMatchObject({ status: 404 });
+    await expect(site.check('org', acme)).rejects.toMatchObject({
+      status: 404,
+    });
     expect(asked).toEqual([]);
+  });
+
+  it('runs 60 times a day for a workspace', async () => {
+    const check = jest.fn(async () => ({}));
+    const { site } = setup({ check });
+    for (let i = 0; i < 60; i++) {
+      await site.check('org', acme);
+    }
+
+    await expect(site.check('org', acme)).rejects.toMatchObject({
+      status: 429,
+      message: 'You checked a lot of websites today. Try again tomorrow.',
+    });
+    expect(check).toHaveBeenCalledTimes(60);
+    await expect(site.check('other', acme)).resolves.toBeDefined();
   });
 });
 
