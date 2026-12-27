@@ -1,6 +1,6 @@
 'use client';
 
-import { FC } from 'react';
+import { ComponentProps, FC } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { escape } from 'lodash';
@@ -139,45 +139,75 @@ const Sites: FC<{ check: SeoCheck }> = ({ check }) => {
   ) : null;
 };
 
+// what a question AI was asked can be turned into
+export const useQuestionActions = (brand: string) => {
+  const t = useT();
+  const toaster = useToaster();
+  const compose = useOpenComposer();
+  const idea = (question: string) =>
+    t(
+      'seo_post_idea',
+      'Answer this question people ask AI: "{{question}}". Show how {{brand}} helps.',
+      {
+        question,
+        brand,
+        // React escapes it already
+        interpolation: { escapeValue: false },
+      }
+    );
+
+  return {
+    idea,
+    // the Create page takes 500 characters. The cut can leave half of an
+    // emoji, which cannot be written in an address
+    videoAddress: (question: string) =>
+      `/create?format=tips&idea=${encodeURIComponent(
+        idea(question)
+          .slice(0, 500)
+          .replace(/\p{Surrogate}/gu, '')
+      )}&write=1`,
+    // the post starts from the question, not from the idea, which is a note to
+    // the writer and could be published by mistake. The composer reads HTML
+    write: (question: string): void => {
+      void compose([{ content: escape(question) }]);
+    },
+    copy: async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toaster.show(t('copied', 'Copied'), 'success');
+      } catch {
+        toaster.show(
+          t('copy_failed', 'Could not copy. Select the text instead.'),
+          'warning'
+        );
+      }
+    },
+  };
+};
+
+// a link that looks like a RowButton
+export const RowLink: FC<
+  Omit<ComponentProps<typeof Link>, 'className' | 'prefetch'>
+> = (props) => (
+  <Link
+    {...props}
+    prefetch={false}
+    // the ::after makes it 44px on phones
+    className={`${pillOutlineClassName} relative inline-flex shrink-0 h-[34px] px-[14px] text-[13px] mobile:h-[40px] mobile:after:content-[""] mobile:after:absolute mobile:after:inset-x-0 mobile:after:-inset-y-[3px]`}
+  />
+);
+
 const Gap: FC<{
   brand: string;
   gap: SeoCheck['insights']['gaps'][number];
-  onWrite: (question: string) => void;
-}> = ({ brand, gap, onWrite }) => {
+}> = ({ brand, gap }) => {
   const t = useT();
-  const toaster = useToaster();
   const { createEnabled } = useVariables();
+  const { idea, videoAddress, write, copy } = useQuestionActions(brand);
   const named = useActionLabel(gap.question);
-  const idea = t(
-    'seo_post_idea',
-    'Answer this question people ask AI: "{{question}}". Show how {{brand}} helps.',
-    {
-      question: gap.question,
-      brand,
-      // React escapes it already
-      interpolation: { escapeValue: false },
-    }
-  );
-  // the Create page takes 500 characters. The cut can leave half of an emoji,
-  // which cannot be written in an address
-  const video = `/create?format=tips&idea=${encodeURIComponent(
-    idea.slice(0, 500).replace(/\p{Surrogate}/gu, '')
-  )}&write=1`;
   const videoText = t('seo_make_video', 'Make a video');
   const copyText = t('seo_copy_post_idea', 'Copy post idea');
   const writeText = t('seo_write_post', 'Write a post');
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(idea);
-      toaster.show(t('copied', 'Copied'), 'success');
-    } catch {
-      toaster.show(
-        t('copy_failed', 'Could not copy. Select the text instead.'),
-        'warning'
-      );
-    }
-  };
 
   return (
     <li className="min-w-0 flex flex-col gap-[10px] p-[16px] rounded-[12px] bg-white border border-post0-line [overflow-wrap:anywhere]">
@@ -194,22 +224,22 @@ const Gap: FC<{
       )}
       <div className="flex flex-wrap gap-[8px]">
         {createEnabled && (
-          <Link
-            href={video}
-            prefetch={false}
+          <RowLink
+            href={videoAddress(gap.question)}
             aria-label={named(videoText)}
-            // a RowButton to the eye, the ::after makes it 44px on phones
-            className={`${pillOutlineClassName} relative inline-flex shrink-0 h-[34px] px-[14px] text-[13px] mobile:h-[40px] mobile:after:content-[""] mobile:after:absolute mobile:after:inset-x-0 mobile:after:-inset-y-[3px]`}
           >
             {videoText}
-          </Link>
+          </RowLink>
         )}
-        <RowButton aria-label={named(copyText)} onClick={() => void copy()}>
+        <RowButton
+          aria-label={named(copyText)}
+          onClick={() => void copy(idea(gap.question))}
+        >
           {copyText}
         </RowButton>
         <RowButton
           aria-label={named(writeText)}
-          onClick={() => onWrite(gap.question)}
+          onClick={() => write(gap.question)}
         >
           {writeText}
         </RowButton>
@@ -220,13 +250,7 @@ const Gap: FC<{
 
 const Gaps: FC<{ check: SeoCheck }> = ({ check }) => {
   const t = useT();
-  const compose = useOpenComposer();
   const { gaps } = check.insights;
-  // the post starts from the question, not from the idea, which is a note to
-  // the writer and could be published by mistake. The composer reads HTML
-  const write = (question: string): void => {
-    void compose([{ content: escape(question) }]);
-  };
 
   return (
     <section className="flex flex-col gap-[10px]">
@@ -236,12 +260,7 @@ const Gaps: FC<{ check: SeoCheck }> = ({ check }) => {
       {gaps.length ? (
         <ul className="flex flex-col gap-[10px]">
           {gaps.map((gap) => (
-            <Gap
-              key={gap.question}
-              brand={check.brand}
-              gap={gap}
-              onWrite={write}
-            />
+            <Gap key={gap.question} brand={check.brand} gap={gap} />
           ))}
         </ul>
       ) : (
