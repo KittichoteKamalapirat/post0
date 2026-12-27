@@ -58,6 +58,11 @@ const CREDIT_PACK_EVENTS = new Set([
 const idOf = (value: string | { id: string } | null) =>
   typeof value === 'string' ? value : value?.id || '';
 
+// A charge carries its payment's metadata. A pack of extra credits says nothing
+// about the subscription, so what looks at a plan's payments skips it
+const paidForPack = ({ metadata }: Stripe.Charge) =>
+  metadata?.kind === 'credit_pack';
+
 const CREDIT_PACK_TRIES = 3;
 // more than any pack holds
 const MAX_PACK_CREDITS = 1_000_000;
@@ -1190,10 +1195,11 @@ export class StripeService extends PaymentProviderAbstract {
 
     const list = await stripe.charges.list({
       customer,
-      limit: 1,
+      limit: 10,
     });
 
-    if (!list.data.filter((f) => f.amount > 1000).length) {
+    const latest = list.data.find((f) => !paidForPack(f));
+    if (!latest || latest.amount <= 1000) {
       return false;
     }
 
@@ -1863,7 +1869,7 @@ export class StripeService extends PaymentProviderAbstract {
         customer,
         limit: 100,
       })
-    ).data.filter((f) => f.status === 'succeeded');
+    ).data.filter((f) => f.status === 'succeeded' && !paidForPack(f));
 
     if (charges.some((f) => f.refunded || f.amount_refunded > 0)) {
       return {
