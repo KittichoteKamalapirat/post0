@@ -14,10 +14,6 @@ import {
   POST0_SITE,
 } from '@post0/frontend/components/post0-site/post0-site.config';
 import {
-  cardClassName,
-  cardTitleClassName,
-} from '@post0/frontend/components/post0-site/site-check';
-import {
   AI_RECOMMEND_UNAVAILABLE,
   useAiRecommendResult,
   useAskAiRecommend,
@@ -33,6 +29,10 @@ import {
   aiRecommendSharedSite,
   aiRecommendTextProblem,
 } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
+
+const cardClassName =
+  'rounded-[24px] border border-post0-line bg-white p-[20px] sm:px-[32px] sm:py-[28px]';
+const cardTitleClassName = 'text-[20px] font-[700] tracking-[-0.01em]';
 
 const EXAMPLES = [
   'What is the best app to schedule TikTok videos?',

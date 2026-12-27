@@ -1,12 +1,26 @@
 'use client';
 
 import { FC, useEffect, useRef, useState } from 'react';
+import clsx from 'clsx';
+import Link from 'next/link';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useToaster } from '@post0/react/toaster/toaster';
+import { useVariables } from '@post0/react/helpers/variable.context';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
+import {
+  BigNumber,
+  BigNumbers,
+  Fold,
+  Folds,
+  foldTextClassName,
+  ResultCard,
+  ResultHeadline,
+  resultRowsClassName,
+} from '@post0/frontend/components/design/result';
+import { seen, Working } from '@post0/frontend/components/design/working';
 import {
   ChannelPicker,
   ConnectChannel,
@@ -19,11 +33,10 @@ import type {
   WhatNext as Answer,
 } from '@post0/frontend/components/tools/tools.types';
 
-const GROUPS = ['repeat', 'newHook', 'stop', 'usual'] as const;
-type Group = NextMark | 'usual';
+const MARKS = ['repeat', 'newHook', 'stop'] as const;
 
 // What each mark is called, and what to do with the posts that have it
-const useGroups = (): Record<Group, { name: string; advice: string }> => {
+const useMarks = (): Record<NextMark, { name: string; advice: string }> => {
   const t = useT();
   return {
     repeat: {
@@ -47,27 +60,27 @@ const useGroups = (): Record<Group, { name: string; advice: string }> => {
         'Few views and few shares. Leave this format and try another one.'
       ),
     },
-    usual: {
-      name: t('next_usual', 'No clear sign'),
-      advice: t(
-        'next_usual_advice',
-        'These fit none of the three. Leave them as they are.'
-      ),
-    },
   };
+};
+
+const MARK_COLORS: Record<NextMark, string> = {
+  repeat: 'bg-[#e6f6ef] text-post0-green-ink',
+  newHook: 'bg-[#fbefd2] text-[#6b4a00]',
+  stop: 'bg-[#fbe4e2] text-[#8f1d24]',
 };
 
 const PostRow: FC<{ post: NextPost }> = ({ post }) => {
   const t = useT();
+  const marks = useMarks();
   const title = post.hook || t('next_no_words', 'A post without words');
   return (
-    <li className="flex items-center gap-[14px] p-[14px] rounded-[16px] bg-white border border-post0-line mobile:flex-col mobile:items-stretch mobile:gap-[8px]">
+    <li className="flex items-center gap-[14px] py-[14px]">
       <div className="min-w-0 flex-1">
         <a
           href={post.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[15px] leading-[1.35] font-[600] underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+          className="text-[16px] leading-[1.35] font-[600] underline-offset-2 hover:underline [overflow-wrap:anywhere]"
         >
           {title}
         </a>
@@ -76,22 +89,27 @@ const PostRow: FC<{ post: NextPost }> = ({ post }) => {
             day: 'numeric',
             month: 'short',
           })}
-        </p>
-      </div>
-      <p className="shrink-0 text-end text-[14px] leading-[1.4] mobile:text-start">
-        <span className="font-[600]">
+          {' · '}
           {t('next_views', '{{views}} views', {
             views: post.views.toLocaleString(),
           })}
+          {post.shares === null
+            ? null
+            : ` · ${t('next_shares', '{{shares}} shares per 1,000 views', {
+                shares: post.shares.toLocaleString(),
+              })}`}
+        </p>
+      </div>
+      {post.mark && (
+        <span
+          className={clsx(
+            'shrink-0 min-w-[84px] px-[12px] py-[6px] rounded-full text-center text-[13px] font-[600]',
+            MARK_COLORS[post.mark]
+          )}
+        >
+          {marks[post.mark].name}
         </span>
-        {post.shares === null ? null : (
-          <span className="block text-post0-muted">
-            {t('next_shares', '{{shares}} shares per 1,000 views', {
-              shares: post.shares.toLocaleString(),
-            })}
-          </span>
-        )}
-      </p>
+      )}
     </li>
   );
 };
@@ -104,7 +122,8 @@ export const WhatNext: FC<{
   const t = useT();
   const toaster = useToaster();
   const whatNext = useWhatNext();
-  const groups = useGroups();
+  const marks = useMarks();
+  const { createEnabled } = useVariables();
   const [picked, setPicked] = useState<string>();
   const [working, setWorking] = useState(false);
   // the answer keeps its channel, the list can change under it
@@ -121,7 +140,7 @@ export const WhatNext: FC<{
 
   const run = async () => {
     setWorking(true);
-    const { data, error } = await whatNext(channel.id);
+    const { data, error } = await seen(whatNext(channel.id));
     setWorking(false);
     if (!data) {
       toaster.show(
@@ -148,10 +167,10 @@ export const WhatNext: FC<{
   );
 
   const how = (
-    <p className="text-[13px] leading-[1.45] text-post0-muted">
+    <p className={foldTextClassName}>
       {t(
         'next_how',
-        'How this works: Post0 reads up to 30 posts you published with Post0 in the last 90 days. The last 3 days are left out, because those posts are still getting views. Each post is held against your own channel. Repeat has at least 2 times your usual views, and 1,000 or more. New hook has fewer views than usual, but at least 5 shares and 1.5 times your usual share rate. Stop has half your usual views or less, and no more shares than usual. These are Post0 rules of thumb, not numbers from the platform. No AI is used and your numbers stay in Post0.'
+        'Post0 reads up to 30 posts you published with Post0 in the last 90 days. The last 3 days are left out, because those posts are still getting views. Each post is held against your own channel. Repeat has at least 2 times your usual views, and 1,000 or more. New hook has fewer views than usual, but at least 5 shares and 1.5 times your usual share rate. Stop has half your usual views or less, and no more shares than usual. These are Post0 rules of thumb, not numbers from the platform. No AI is used and your numbers stay in Post0.'
       )}
     </p>
   );
@@ -172,112 +191,159 @@ export const WhatNext: FC<{
   }
 
   if (result) {
-    const inGroup = (group: Group) =>
-      result.posts.filter(({ mark }) => (mark ?? 'usual') === group);
+    const inMark = (mark: NextMark | null) =>
+      result.posts.filter((post) => post.mark === mark);
     // the posts come with the most views first
-    const [best] = inGroup('repeat');
-    const [hidden] = inGroup('newHook');
+    const [best] = inMark('repeat');
+    const [hidden] = inMark('newHook');
+    const first = best || hidden;
+    const marked = MARKS.flatMap(inMark);
+    const again = !!best?.hook && createEnabled;
+    const unclear = inMark(null);
+    const title = first?.hook || t('next_no_words', 'A post without words');
+    const mainClassName = `${pillPrimaryClassName} flex w-full max-w-[420px] mx-auto min-h-[56px] px-[20px] text-[17px]`;
     return (
       <div
         ref={resultRef}
         tabIndex={-1}
-        className="max-w-[760px] mx-auto flex flex-col gap-[24px] outline-none"
+        className="max-w-[760px] mx-auto flex flex-col gap-[28px] outline-none"
       >
-        <div className="p-[20px] rounded-[18px] bg-white border border-post0-line">
-          <p className="text-[14px] text-post0-muted [overflow-wrap:anywhere]">
+        <div className="flex flex-col gap-[10px] text-center">
+          <p className="text-[15px] text-post0-muted [overflow-wrap:anywhere]">
             {result.channel.name}
           </p>
-          <h2 className="mt-[4px] text-[22px] leading-[1.25] font-[700] [overflow-wrap:anywhere]">
+          <ResultHeadline>
             {result.missing
               ? t('next_too_few', 'Too early to tell')
               : best
               ? t('next_do_repeat', 'Make another one like “{{hook}}”', {
-                  hook: best.hook || t('next_no_words', 'A post without words'),
+                  hook: title,
                   interpolation: { escapeValue: false },
                 })
               : hidden
               ? t('next_do_new_hook', 'Post “{{hook}}” again with a new hook', {
-                  hook:
-                    hidden.hook || t('next_no_words', 'A post without words'),
+                  hook: title,
                   interpolation: { escapeValue: false },
                 })
               : t(
                   'next_do_new',
                   'No post stands out yet. Try a format you have not used before.'
                 )}
-          </h2>
-          <p className="mt-[8px] text-[14px] leading-[1.4] text-post0-muted">
-            {result.missing
-              ? t(
-                  'next_missing',
-                  'Post0 needs 10 posts that are at least 3 days old to know what is usual for you. It found {{found}}.',
-                  { found: result.posts.length }
-                )
-              : t(
-                  'next_usual_numbers',
-                  'Usual for this channel: {{views}} views a post, and {{shares}} shares per 1,000 views.',
-                  {
-                    views: result.usual.views.toLocaleString(),
-                    shares: result.usual.shares.toLocaleString(),
-                  }
-                )}
-          </p>
-          {result.unread ? (
-            <p className="mt-[4px] text-[14px] leading-[1.4] text-post0-muted">
+          </ResultHeadline>
+          {result.missing > 0 && (
+            <p className="text-[15px] leading-[1.45] text-post0-muted">
               {t(
-                'next_unread',
-                'Posts left out because the platform gave no numbers: {{count}}.',
-                { count: result.unread }
+                'next_missing',
+                'Post0 needs 10 posts that are at least 3 days old to know what is usual for you. It found {{found}}.',
+                { found: result.posts.length }
               )}
             </p>
-          ) : null}
+          )}
         </div>
-        {result.missing ? (
-          result.posts.length ? (
-            <ul className="flex flex-col gap-[10px]">
-              {result.posts.map((post) => (
+        {best && result.usual.views > 0 && (
+          <BigNumbers>
+            <BigNumber
+              value={t('next_times', '{{times}}x', {
+                times: (
+                  Math.round((best.views / result.usual.views) * 10) / 10
+                ).toLocaleString(),
+              })}
+              label={t('next_times_label', 'your usual views')}
+              className="text-post0-score-good"
+            />
+          </BigNumbers>
+        )}
+        {again && (
+          <Link
+            href={`/create?format=tips&idea=${encodeURIComponent(
+              best.hook.slice(0, 500).replace(/\p{Surrogate}/gu, '')
+            )}&write=1`}
+            prefetch={false}
+            className={mainClassName}
+          >
+            {t('next_make_another', 'Make another one')}
+          </Link>
+        )}
+        {!!hidden && (
+          <button
+            type="button"
+            onClick={onTestHook}
+            className={
+              again
+                ? `${pillOutlineClassName} inline-flex self-center h-[44px] px-[20px] text-[14px]`
+                : mainClassName
+            }
+          >
+            {t('next_test_hook', 'Test a new hook')}
+          </button>
+        )}
+        {marked.length > 0 && (
+          <ResultCard title={t('next_your_posts', 'Your posts')}>
+            <ul className={resultRowsClassName}>
+              {marked.map((post) => (
                 <PostRow key={post.id} post={post} />
               ))}
             </ul>
-          ) : null
-        ) : (
-          GROUPS.filter((group) => inGroup(group).length).map((group) => (
-            <section key={group} aria-labelledby={`next-${group}`}>
-              <h3 id={`next-${group}`} className="text-[18px] font-[700]">
-                {groups[group].name}
-              </h3>
-              <p className="mt-[2px] mb-[12px] text-[14px] leading-[1.4] text-post0-muted">
-                {groups[group].advice}
-                {group === 'repeat' && inGroup(group).length > 1
-                  ? ` ${t(
-                      'next_compare',
-                      'Put these next to each other: what they share is what works.'
-                    )}`
-                  : null}
-              </p>
-              <ul className="flex flex-col gap-[10px]">
-                {inGroup(group).map((post) => (
+          </ResultCard>
+        )}
+        <Folds>
+          {unclear.length > 0 && (
+            <Fold
+              title={
+                result.missing
+                  ? t('next_your_posts', 'Your posts')
+                  : t('next_usual', 'No clear sign')
+              }
+              aside={unclear.length}
+            >
+              <ul className="divide-y divide-post0-hair">
+                {unclear.map((post) => (
                   <PostRow key={post.id} post={post} />
                 ))}
               </ul>
-              {group === 'newHook' ? (
-                <button
-                  type="button"
-                  onClick={onTestHook}
-                  className={`${pillOutlineClassName} mt-[12px] inline-flex h-[44px] px-[20px] text-[14px] mobile:w-full`}
-                >
-                  {t('next_test_hook', 'Test a new hook')}
-                </button>
-              ) : null}
-            </section>
-          ))
-        )}
-        {how}
-        <div>
+            </Fold>
+          )}
+          <Fold title={t('how_this_works', 'How this works')}>
+            <div className={foldTextClassName}>
+              {MARKS.map((mark) => (
+                <p key={mark}>
+                  <span className="font-[600] text-post0-ink">
+                    {marks[mark].name}
+                  </span>
+                  {': '}
+                  {marks[mark].advice}
+                </p>
+              ))}
+              {!result.missing && (
+                <p>
+                  {t(
+                    'next_usual_numbers',
+                    'Usual for this channel: {{views}} views a post, and {{shares}} shares per 1,000 views.',
+                    {
+                      views: result.usual.views.toLocaleString(),
+                      shares: result.usual.shares.toLocaleString(),
+                    }
+                  )}
+                </p>
+              )}
+              {result.unread > 0 && (
+                <p>
+                  {t(
+                    'next_unread',
+                    'Posts left out because the platform gave no numbers: {{count}}.',
+                    { count: result.unread }
+                  )}
+                </p>
+              )}
+              {how}
+            </div>
+          </Fold>
+        </Folds>
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={() => setResult(null)}
-            className={`${pillOutlineClassName} inline-flex h-[44px] px-[20px] text-[14px] mobile:w-full`}
+            className={`${pillOutlineClassName} inline-flex h-[44px] px-[20px] text-[14px]`}
           >
             {t('next_another', 'Check another channel')}
           </button>
@@ -286,11 +352,23 @@ export const WhatNext: FC<{
     );
   }
 
+  if (working) {
+    return (
+      <Working
+        steps={[
+          t('next_step_read', 'Reading your posts'),
+          t('next_step_usual', 'Working out what is usual for you'),
+          t('next_step_compare', 'Holding each post against it'),
+        ]}
+      />
+    );
+  }
+
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (channel && !working) {
+        if (channel) {
           void run();
         }
       }}
@@ -305,15 +383,15 @@ export const WhatNext: FC<{
         <div className="flex flex-wrap items-center gap-[8px]">
           <button
             type="submit"
-            disabled={!channel || working}
+            disabled={!channel}
             className={`${pillPrimaryClassName} inline-flex ms-auto h-[44px] px-[20px] text-[14px] mobile:w-full`}
           >
-            {working
-              ? t('next_working', 'Reading your posts')
-              : t('next_run', 'Show me what to post')}
+            {t('next_run', 'Show me what to post')}
           </button>
         </div>
-        {how}
+        <Folds>
+          <Fold title={t('how_this_works', 'How this works')}>{how}</Fold>
+        </Folds>
       </div>
     </form>
   );

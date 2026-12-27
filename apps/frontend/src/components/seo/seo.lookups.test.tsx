@@ -263,7 +263,8 @@ it('keeps the tab in the address and what was typed on the way', async () => {
   show();
   const tab = (name: string) =>
     screen.getByRole('button', { name }).getAttribute('aria-pressed');
-  await screen.findByRole('button', { name: 'Start check' });
+  await screen.findByRole('button', { name: 'Fill in' });
+  press('Fill it in myself');
   expect(tab('AI search')).toBe('true');
   type('Brand name', 'Acme');
 

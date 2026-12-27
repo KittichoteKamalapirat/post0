@@ -43,7 +43,9 @@ export interface AdScore extends Tries {
   score: number;
   format: AdFormat;
   parts: { key: AdPart; points: number; note: string }[];
-  fixes: string[];
+  // one sentence on the whole ad
+  verdict: string;
+  fixes: { part: AdPart; title: string; text: string }[];
 }
 
 export interface CreatorTools {

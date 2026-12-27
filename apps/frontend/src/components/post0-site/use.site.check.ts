@@ -3,13 +3,14 @@
 import useSWR from 'swr';
 import { useCallback } from 'react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { seen } from '@post0/frontend/components/design/working';
 import { send } from '@post0/frontend/components/create/use.video.projects';
 import type { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
 
 export const useSiteCheck = (site: string) => {
   const fetch = useFetch();
   const load = useCallback(async (path: string) => {
-    const answer = await send<SiteCheckResult>(fetch(path));
+    const answer = await seen(send<SiteCheckResult>(fetch(path)));
     if ('data' in answer) {
       return answer.data;
     }

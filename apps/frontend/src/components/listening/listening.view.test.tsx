@@ -506,9 +506,8 @@ it('shows the idea with its source, and opens only a web link', async () => {
   await screen.findByText('Idea 1');
 
   expect(card('Idea 1').getByText('reddit.com')).toBeTruthy();
-  expect(card('Idea 1').getByText('Match 81/100')).toBeTruthy();
+  expect(card('Idea 1').getByLabelText('Match 81/100')).toBeTruthy();
   expect(card('Idea 1').getByText('Question 1')).toBeTruthy();
-  expect(card('Idea 1').getByText('Someone asks 1')).toBeTruthy();
   const link = card('Idea 1').getByRole('link', {
     name: /^Open conversation:/,
   });
@@ -648,7 +647,9 @@ it('shows the ideas of one listener when picked, and loads more', async () => {
   open();
   await screen.findByText('Idea 1');
   expect(screen.queryByText('Idea 3')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 
+  press('See all ideas');
   press('Load more');
   expect(await screen.findByText('Idea 4')).toBeTruthy();
 
@@ -970,4 +971,36 @@ it('names each button after the listener or the idea it acts on', async () => {
   expect(
     screen.getByRole('link', { name: 'Open conversation: Idea 1' })
   ).toBeTruthy();
+});
+
+it('folds the listeners away once there are ideas, not when one failed', async () => {
+  open();
+  await screen.findByText('Idea 1');
+  const fold = () =>
+    screen.getByText('Listening for “Home cooks”').closest('details')!;
+  expect(
+    screen.getByRole('heading', { name: '2 ideas from real questions' })
+  ).toBeTruthy();
+  expect(fold().open).toBe(false);
+  cleanup();
+
+  listeners = [listener(1, { lastRun: checked({ error: 'no' }) })];
+  open();
+  await screen.findByText('Idea 1');
+  expect(fold().open).toBe(true);
+});
+
+it('shows three ideas, and the others when asked', async () => {
+  matches = [match(1), match(2), match(3), match(4)];
+  api.request.mockImplementation((path: string, init?: RequestInit) =>
+    path.startsWith('/listeners/matches?')
+      ? reply({ pages: 1, results: structuredClone(matches) })
+      : serve(path, init)
+  );
+  open();
+  await screen.findByText('Idea 3');
+  expect(screen.queryByText('Idea 4')).toBeNull();
+
+  press('See all ideas');
+  expect(screen.getByText('Idea 4')).toBeTruthy();
 });

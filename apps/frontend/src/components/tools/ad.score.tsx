@@ -9,8 +9,24 @@ import {
   pillOutlineClassName,
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
+import {
+  BigNumber,
+  BigNumbers,
+  Fold,
+  Folds,
+  foldTextClassName,
+  NumberArrow,
+  ResultCard,
+  ResultHeadline,
+  resultRowsClassName,
+  scoreBand,
+} from '@post0/frontend/components/design/result';
+import {
+  CountUp,
+  seen,
+  Working,
+} from '@post0/frontend/components/design/working';
 import { DropFiles } from '@post0/frontend/components/layout/drop.files';
-import { scoreLook } from '@post0/frontend/components/tools/hook.score';
 import { useAdScore } from '@post0/frontend/components/tools/use.tools';
 import {
   AD_PART_POINTS,
@@ -85,7 +101,7 @@ export const AdScorer: FC<{
     [picture]
   );
 
-  const ready = !!picture && !working && tries.left > 0;
+  const ready = !!picture && tries.left > 0;
 
   const pick = ([file]: File[]) => {
     if (!file) {
@@ -110,7 +126,7 @@ export const AdScorer: FC<{
 
   const run = async () => {
     setWorking(true);
-    const { data, error } = await scoreAd(picture!.file);
+    const { data, error } = await seen(scoreAd(picture!.file));
     setWorking(false);
     if (!data) {
       toaster.show(
@@ -125,6 +141,20 @@ export const AdScorer: FC<{
     onScored({ left: data.left, limit: data.limit });
   };
 
+  const copyFixes = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        result!.fixes.map(({ title, text }) => `${title}\n${text}`).join('\n\n')
+      );
+      toaster.show(t('copied', 'Copied'), 'success');
+    } catch {
+      toaster.show(
+        t('copy_failed', 'Could not copy. Select the text instead.'),
+        'warning'
+      );
+    }
+  };
+
   const triesText = t(
     'ad_tries_left',
     '{{left}} of {{limit}} free ad scores left today',
@@ -132,105 +162,162 @@ export const AdScorer: FC<{
   );
 
   if (result) {
+    // the most a part can still get, once for each part that has a fix
+    const missing = (key: AdPart) =>
+      AD_PART_POINTS -
+      (result.parts.find((part) => part.key === key)?.points ?? 0);
+    const fixes = result.fixes.map((fix, index) => ({
+      ...fix,
+      more:
+        result.fixes.findIndex(({ part }) => part === fix.part) === index
+          ? missing(fix.part)
+          : 0,
+    }));
+    const after = fixes.reduce((sum, { more }) => sum + more, result.score);
     return (
       <div
         ref={resultRef}
         tabIndex={-1}
-        className="max-w-[760px] mx-auto flex flex-col gap-[16px] outline-none"
+        className="max-w-[760px] mx-auto flex flex-col gap-[28px] outline-none"
       >
-        <div className="flex items-center gap-[16px]">
+        <div className="flex flex-col items-center gap-[18px]">
           <img
             src={picture?.url}
             alt={t('ad_picture_alt', 'Your ad')}
-            className="shrink-0 w-[96px] h-[120px] object-contain rounded-[16px] bg-post0-fill"
+            className="max-w-[120px] max-h-[120px] rounded-[12px] border border-post0-line"
           />
-          <div className="shrink-0 flex flex-col items-center justify-center w-[96px] h-[96px] rounded-[24px] bg-post0-ink text-white">
-            <span className="text-[40px] leading-none font-[800]">
-              {result.score}
-            </span>
-            <span className="text-[12px] text-white/80">
-              {t('hook_out_of', 'out of 100')}
-            </span>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[13px] font-[600] text-post0-muted">
-              {t('format_name_label', 'The format')}
-            </p>
-            <h2 className="text-[20px] leading-[1.2] font-[700]">
-              {formatNames[result.format]}
-            </h2>
-          </div>
+          <ResultHeadline>{result.verdict}</ResultHeadline>
         </div>
-        <h3 className="mt-[8px] text-[14px] font-[700] text-post0-muted">
-          {t('ad_fixes', 'What to fix first')}
-        </h3>
-        <ol className="flex flex-col gap-[10px]">
-          {result.fixes.map((fix, index) => (
-            <li
-              key={`${index}-${fix}`}
-              className="flex gap-[12px] p-[14px] rounded-[16px] bg-white border border-post0-line text-[15px] leading-[1.4]"
-            >
-              <span className="font-[700]">{index + 1}</span>
-              <span className="min-w-0 [overflow-wrap:anywhere]">{fix}</span>
-            </li>
-          ))}
-        </ol>
-        <h3 className="mt-[8px] text-[14px] font-[700] text-post0-muted">
-          {t('ad_parts', 'Where the points come from')}
-        </h3>
-        <ul className="flex flex-col gap-[10px]">
-          {result.parts.map(({ key, points, note }) => (
-            <li
-              key={key}
-              className="flex items-start gap-[14px] p-[14px] rounded-[16px] bg-white border border-post0-line"
-            >
-              <span
-                role="img"
-                aria-label={t('ad_points', '{{points}} of {{most}} points', {
-                  points,
-                  most: AD_PART_POINTS,
+        <BigNumbers>
+          <BigNumber
+            value={<CountUp to={result.score} />}
+            label={t('ad_now', 'Now')}
+            className={scoreBand(result.score).className}
+          />
+          {after > result.score && (
+            <>
+              <NumberArrow />
+              <BigNumber
+                value={<CountUp to={after} />}
+                label={t('ad_after', 'Up to, after {{count}} fixes', {
+                  count: fixes.length,
                 })}
-                className={clsx(
-                  'shrink-0 flex items-center justify-center w-[60px] h-[44px] rounded-[12px] text-[15px] font-[800]',
-                  scoreLook((points / AD_PART_POINTS) * 100)
-                )}
-              >
-                {points}/{AD_PART_POINTS}
-              </span>
-              <div className="min-w-0">
-                <p className="text-[16px] font-[600]">{partNames[key]}</p>
-                <p className="text-[14px] leading-[1.4] text-post0-muted [overflow-wrap:anywhere]">
-                  {note}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <p className="text-[13px] leading-[1.4] text-post0-muted">
-          {t(
-            'ad_estimate',
-            'The score is an AI opinion of the picture, not a promise of results. Words in [brackets] are for your real numbers.'
+                className={scoreBand(after).className}
+              />
+            </>
           )}
-        </p>
-        <div className="flex flex-wrap items-center gap-[8px]">
+        </BigNumbers>
+        <ResultCard title={t('ad_what_to_fix', 'What to fix')}>
+          <ol className={resultRowsClassName}>
+            {fixes.map(({ title, text, more }, index) => (
+              <li
+                key={index}
+                className="flex items-start gap-[14px] py-[16px] [overflow-wrap:anywhere]"
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-[17px] leading-[1.35] font-[600]">
+                    {title}
+                  </p>
+                  <p className="mt-[4px] text-[15px] leading-[1.5] text-post0-muted">
+                    {text}
+                  </p>
+                </div>
+                {more > 0 && (
+                  <span className="shrink-0 text-[17px] leading-[1.35] font-[600] tabular-nums text-post0-green-ink">
+                    +{more}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            onClick={() => void copyFixes()}
+            className={`${pillPrimaryClassName} mt-[8px] flex w-full min-h-[56px] px-[20px] text-[17px]`}
+          >
+            {t('ad_copy_fixes', 'Copy the fixes')}
+          </button>
+        </ResultCard>
+        <Folds>
+          <Fold title={t('ad_parts', 'Where the points come from')}>
+            <ul className="divide-y divide-post0-hair">
+              {result.parts.map(({ key, points, note }) => (
+                <li key={key} className="flex items-start gap-[14px] py-[12px]">
+                  <span
+                    role="img"
+                    aria-label={t(
+                      'ad_points',
+                      '{{points}} of {{most}} points',
+                      { points, most: AD_PART_POINTS }
+                    )}
+                    className={clsx(
+                      'shrink-0 w-[56px] text-[17px] leading-[1.4] font-[700] tabular-nums',
+                      scoreBand((points / AD_PART_POINTS) * 100).className
+                    )}
+                  >
+                    {points}/{AD_PART_POINTS}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[16px] font-[600]">{partNames[key]}</p>
+                    <p className="text-[14px] leading-[1.45] text-post0-muted [overflow-wrap:anywhere]">
+                      {note}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Fold>
+          <Fold title={t('how_this_works', 'How this works')}>
+            <div className={foldTextClassName}>
+              <p>
+                {t('ad_format_is', 'The format of this ad: {{format}}.', {
+                  format: formatNames[result.format],
+                })}
+              </p>
+              <p>
+                {t(
+                  'ad_up_to',
+                  'An ad gets up to {{most}} points for each of five things. The second number is the most your ad can get when the things with a fix get all their points.',
+                  { most: AD_PART_POINTS }
+                )}
+              </p>
+              <p>
+                {t(
+                  'ad_estimate',
+                  'The score is an AI opinion of the picture, not a promise of results. Words in [brackets] are for your real numbers.'
+                )}
+              </p>
+            </div>
+          </Fold>
+        </Folds>
+        <div className="flex flex-col items-center gap-[12px]">
           <button
             type="button"
             onClick={() => {
               setResult(null);
               setPicture(undefined);
             }}
-            className={`${pillPrimaryClassName} inline-flex h-[44px] px-[20px] text-[14px] mobile:w-full`}
+            className={`${pillOutlineClassName} inline-flex h-[44px] px-[20px] text-[14px]`}
           >
             {t('ad_another', 'Score another ad')}
           </button>
-          <span
-            role="status"
-            className="ms-auto text-[13px] text-post0-muted mobile:ms-0"
-          >
+          <p role="status" className="text-[13px] text-post0-muted">
             {triesText}
-          </span>
+          </p>
         </div>
       </div>
+    );
+  }
+
+  if (working) {
+    return (
+      <Working
+        steps={[
+          t('ad_step_open', 'Opening your picture'),
+          t('ad_step_score', 'Scoring five things in it'),
+          t('ad_step_fix', 'Picking what to fix'),
+        ]}
+      />
     );
   }
 
@@ -255,7 +342,6 @@ export const AdScorer: FC<{
       <div className="max-w-[760px] mx-auto flex flex-col gap-[12px]">
         <DropFiles
           onDrop={pick}
-          disabled={working}
           className="overflow-hidden flex flex-col items-center justify-center gap-[14px] min-h-[220px] p-[20px] rounded-[18px] bg-white border border-post0-line"
         >
           <input
@@ -278,7 +364,6 @@ export const AdScorer: FC<{
           ) : null}
           <button
             type="button"
-            disabled={working}
             onClick={() => input.current?.click()}
             className={`${pillOutlineClassName} inline-flex gap-[8px] h-[44px] px-[18px] text-[14px]`}
           >
@@ -311,9 +396,7 @@ export const AdScorer: FC<{
             disabled={!ready}
             className={`${pillPrimaryClassName} inline-flex ms-auto h-[44px] px-[20px] text-[14px] mobile:w-full`}
           >
-            {working
-              ? t('ad_working', 'Looking at your ad')
-              : t('ad_run', 'Score my ad')}
+            {t('ad_run', 'Score my ad')}
           </button>
         </div>
       </div>

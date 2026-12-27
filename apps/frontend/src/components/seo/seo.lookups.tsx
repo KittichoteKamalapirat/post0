@@ -191,7 +191,8 @@ export const useStartLookup = ({
 };
 
 export const PastLookups: FC<{
-  title: string;
+  // left out where the list is in a fold that has the title
+  title?: string;
   empty: string;
   rows: {
     id: string;
@@ -206,7 +207,7 @@ export const PastLookups: FC<{
 
   return (
     <section className="flex flex-col gap-[10px]">
-      <SectionLabel className="px-[4px]">{title}</SectionLabel>
+      {!!title && <SectionLabel className="px-[4px]">{title}</SectionLabel>}
       {rows.length ? (
         <SettingsCard>
           {rows.map((row) => (
