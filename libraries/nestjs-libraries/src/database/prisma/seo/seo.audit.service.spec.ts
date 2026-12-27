@@ -308,7 +308,7 @@ describe('SeoAuditService', () => {
     const { begin, service, audits } = setup();
     await service.fail('org', await begin());
     await begin();
-    audits[1].updatedAt = dayjs().subtract(11, 'minute').toDate();
+    audits[1].updatedAt = dayjs().subtract(41, 'minute').toDate();
     await service.cancel('org', await begin());
 
     // two were cut off, so two of the three are left
@@ -585,13 +585,14 @@ describe('SeoAuditService', () => {
     expect(JSON.stringify([audits, pages])).toBe(running);
   });
 
-  it('closes a check that stopped moving', async () => {
+  it('closes a check that stopped moving, not one that waits its turn', async () => {
     const { begin, service, audits } = setup();
     const id = await begin();
-    audits[0].updatedAt = dayjs().subtract(9, 'minute').toDate();
+    // the background work gives up after 35 minutes, the wait included
+    audits[0].updatedAt = dayjs().subtract(36, 'minute').toDate();
     expect((await service.get('org', id)).status).toBe('running');
 
-    audits[0].updatedAt = dayjs().subtract(11, 'minute').toDate();
+    audits[0].updatedAt = dayjs().subtract(41, 'minute').toDate();
 
     expect((await service.list('org')).audits[0]).toMatchObject({
       status: 'failed',
