@@ -265,7 +265,10 @@ export class SeoAuditCrawler {
       maxBytes: MAX_PAGE_BYTES,
       accept: PAGE_ACCEPT,
     });
-    if (!opened || opened.kind !== 'answer') {
+    if (!opened) {
+      return undefined;
+    }
+    if (opened.kind !== 'answer') {
       return opened;
     }
     const { response, hops, failure } = opened;
