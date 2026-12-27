@@ -222,6 +222,13 @@ const running: SeoCheck = {
   status: 'running',
 };
 
+const SETUP = {
+  brand: 'Post0 Inc',
+  description: 'A post scheduler for small shops.',
+  questions: [BEST, CHEAP],
+  competitors: [{ name: 'Buffer', domain: 'buffer.com' }, { name: 'Later' }],
+};
+
 const reply = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: async () => body });
 
@@ -231,6 +238,7 @@ let state: {
   start: () => Promise<unknown>;
   questions: () => Promise<unknown>;
   track: () => Promise<unknown>;
+  setup: () => Promise<unknown>;
 };
 
 const posted = (path: string) =>
@@ -246,6 +254,7 @@ beforeEach(() => {
     start: () => reply({ id: 'c1' }, 201),
     questions: () => reply({ questions: [] }),
     track: () => reply({ id: 't1' }, 201),
+    setup: () => reply(SETUP, 201),
   };
   api.request.mockReset();
   api.compose.mockReset();
@@ -262,6 +271,9 @@ beforeEach(() => {
     }
     if (path === '/seo/questions') {
       return state.questions();
+    }
+    if (path === '/seo/setup') {
+      return state.setup();
     }
     if (path.startsWith('/seo/trackers')) {
       return options.method === 'DELETE' ? reply({ id: 't1' }) : state.track();
@@ -1265,4 +1277,187 @@ it('does not offer a second weekly check', async () => {
     screen.queryByRole('button', { name: 'Check this every week' })
   ).toBeNull();
   expect(screen.queryByText('Weekly check is on')).toBeNull();
+});
+
+const value = (label: string) =>
+  (screen.getByLabelText(label) as HTMLInputElement).value;
+const DESCRIPTION = 'What does your product do? One line is enough.';
+const FILL = 'Fill in from my website';
+const FILLED =
+  'Filled in. We never change what you typed. Check everything before you start.';
+
+const website = async (address: string) => {
+  await screen.findByRole('button', { name: FILL });
+  type('Website', address);
+};
+// a setup that answers when the test says so
+const heldSetup = () => {
+  let finish!: () => void;
+  state.setup = () =>
+    new Promise((resolve) => (finish = () => resolve(reply(SETUP, 201))));
+  return () => act(async () => finish());
+};
+
+it('fills the form from a website, all of it still to be changed', async () => {
+  show();
+  await website('https://www.post0.ai/pricing');
+  press(FILL);
+
+  expect(await screen.findByText(FILLED)).toBeTruthy();
+  expect(posted('/seo/setup')).toEqual([
+    { domain: 'https://www.post0.ai/pricing' },
+  ]);
+  expect(value('Website')).toBe('https://www.post0.ai/pricing');
+  expect(value('Brand name')).toBe('Post0 Inc');
+  expect(value(DESCRIPTION)).toBe(SETUP.description);
+  expect(value('Question 1')).toBe(BEST);
+  expect(value('Question 2')).toBe(CHEAP);
+  expect(screen.queryByLabelText('Question 3')).toBeNull();
+  expect(value('Rival 1 name')).toBe('Buffer');
+  expect(value('Rival 1 website')).toBe('buffer.com');
+  expect(value('Rival 2 name')).toBe('Later');
+  expect(value('Rival 2 website')).toBe('');
+  // nothing is started, and so nothing is charged
+  expect(posted('/seo/checks')).toEqual([]);
+
+  type('Brand name', 'Post0');
+  expect(value('Brand name')).toBe('Post0');
+});
+
+it('leaves what the customer wrote, and adds its questions after theirs', async () => {
+  show();
+  await website('post0.ai');
+  type('Brand name', 'Mine');
+  type('Question 1', 'My own question?');
+  press('Add a question');
+  // the same one as the website's, said differently
+  type('Question 2', BEST.toUpperCase());
+  press('Add a rival');
+  type('Rival 1 name', 'Hootsuite');
+  press(FILL);
+
+  expect(await screen.findByText(FILLED)).toBeTruthy();
+  expect(value('Brand name')).toBe('Mine');
+  expect(value('Question 1')).toBe('My own question?');
+  expect(value('Question 2')).toBe(BEST.toUpperCase());
+  expect(value('Question 3')).toBe(CHEAP);
+  expect(screen.queryByLabelText('Question 4')).toBeNull();
+  expect(value('Rival 1 name')).toBe('Hootsuite');
+  expect(screen.queryByLabelText('Rival 2 name')).toBeNull();
+  expect(value(DESCRIPTION)).toBe(SETUP.description);
+});
+
+it('adds no question past the ten the form takes', async () => {
+  show();
+  await website('post0.ai');
+  for (let i = 1; i <= 9; i++) {
+    if (i > 1) {
+      press('Add a question');
+    }
+    type(`Question ${i}`, `My question number ${i}?`);
+  }
+  press(FILL);
+
+  expect(await screen.findByText(FILLED)).toBeTruthy();
+  expect(value('Question 9')).toBe('My question number 9?');
+  expect(value('Question 10')).toBe(BEST);
+  expect(screen.queryByLabelText('Question 11')).toBeNull();
+});
+
+it('keeps what was typed while the website was read', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+  expect(
+    screen.getByText('Reading your website. This can take up to a minute.')
+  ).toBeTruthy();
+
+  type('Brand name', 'Typed meanwhile');
+  type('Question 1', 'Typed meanwhile too?');
+  await finish();
+
+  expect(value('Brand name')).toBe('Typed meanwhile');
+  expect(value('Question 1')).toBe('Typed meanwhile too?');
+  expect(value('Question 2')).toBe(BEST);
+});
+
+it('does not fill in one website with what another said', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+
+  type('Website', 'other.com');
+  await finish();
+
+  expect(value('Brand name')).toBe('');
+  expect(value('Question 1')).toBe('');
+  expect(screen.queryByText(FILLED)).toBeNull();
+});
+
+it('wants a website before it reads one', async () => {
+  show();
+  await website('not a website');
+  press(FILL);
+
+  expect(screen.getByText('Write a website like example.com.')).toBeTruthy();
+  expect(posted('/seo/setup')).toEqual([]);
+});
+
+it.each([
+  [
+    422,
+    'We could not read that website. You can still fill in the form yourself.',
+  ],
+  [429, 'You filled in from a website a lot today. Try again tomorrow.'],
+  [
+    503,
+    'We cannot fill in from a website right now. You can still fill in the form yourself.',
+  ],
+  [500, 'We could not fill in the form. Try again, or fill it in yourself.'],
+])('says why nothing was filled in after a %s', async (status, message) => {
+  state.setup = () =>
+    reply(
+      {
+        message:
+          status === 429
+            ? 'You filled in from a website a lot today. Try again tomorrow.'
+            : 'internal words',
+      },
+      status
+    );
+  show();
+  await website('post0.ai');
+  press(FILL);
+
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(screen.queryByText('internal words')).toBeNull();
+  expect(screen.queryByText(FILLED)).toBeNull();
+  expect(value('Brand name')).toBe('');
+});
+
+it('says so when the website said nothing to fill in', async () => {
+  state.setup = () =>
+    reply({ brand: '', description: '', questions: [], competitors: [] }, 201);
+  show();
+  await website('post0.ai');
+  press(FILL);
+
+  expect(
+    await screen.findByText(
+      'We found nothing there to fill in. You can still fill in the form yourself.'
+    )
+  ).toBeTruthy();
+});
+
+it('reads the website once while a reading is under way', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+  // a key press reaches a button that no longer takes the pointer
+  press(FILL);
+  expect(posted('/seo/setup')).toHaveLength(1);
+  await finish();
 });
