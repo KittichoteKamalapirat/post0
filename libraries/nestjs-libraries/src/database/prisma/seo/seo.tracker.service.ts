@@ -138,6 +138,21 @@ export class SeoTrackerService {
     return left >= creditsFor(tracker);
   }
 
+  // Written whatever happens, so one that cannot be checked goes to the back of
+  // the line too
+  private async recheck(tracker: SeoSweptTracker) {
+    let pays = false;
+    try {
+      pays = await this.canPay(tracker);
+    } finally {
+      await this._seoRepository.setTrackerPause(
+        tracker.organizationId,
+        tracker.id,
+        pays ? null : 'credits'
+      );
+    }
+  }
+
   // Every write asks that the run is still due, so a cycle that is tried again,
   // or two at once, start it once
   private async run(tracker: SeoSweptTracker) {
@@ -173,12 +188,7 @@ export class SeoTrackerService {
     await this.each(
       'paused tracker',
       await this._seoRepository.getPausedTrackers(PER_CYCLE),
-      async (tracker) =>
-        this._seoRepository.setTrackerPause(
-          tracker.organizationId,
-          tracker.id,
-          (await this.canPay(tracker)) ? null : 'credits'
-        )
+      (tracker) => this.recheck(tracker)
     );
     await this.each(
       'tracker',

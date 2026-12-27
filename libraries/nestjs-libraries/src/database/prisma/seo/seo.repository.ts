@@ -4,6 +4,7 @@ import {
 } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import dayjs from 'dayjs';
 import { SeoLookupKind } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 type NewCheck = {
@@ -376,10 +377,15 @@ export class SeoRepository {
     });
   }
 
-  // the one looked at longest ago comes first
+  // A look costs a plan lookup, so one an hour. updatedAt says when the last one
+  // was, and the one looked at longest ago comes first
   getPausedTrackers(take: number) {
     return this._seoTracker.model.seoTracker.findMany({
-      where: { ...live, pausedReason: { not: null } },
+      where: {
+        ...live,
+        pausedReason: { not: null },
+        updatedAt: { lte: dayjs().subtract(1, 'hour').toDate() },
+      },
       orderBy: { updatedAt: 'asc' },
       select: sweptSelect,
       take,
