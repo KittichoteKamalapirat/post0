@@ -3,6 +3,7 @@
 import 'reflect-metadata';
 import { Dispatch, FC, FormEvent, SetStateAction, useState } from 'react';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { Button } from '@post0/react/form/button';
 import { Input } from '@post0/react/form/input';
 import {
@@ -13,54 +14,102 @@ import {
 } from '@post0/frontend/components/design/primitives';
 import { SiteCheckReport } from '@post0/frontend/components/post0-site/site-check';
 import { SeoWebsiteDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
-import {
-  useSeoOverview,
-  useSeoSiteCheck,
-} from '@post0/frontend/components/seo/use.seo';
+import type { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
+import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
+import { seoDate } from '@post0/frontend/components/seo/seo.lookups';
 import {
   invalidFields,
   Problem,
+  serverMessage,
 } from '@post0/frontend/components/seo/seo.form';
 
-// typed is null until the customer writes in the field, asked is the website
-// whose result is shown
-export type SeoSiteDraft = { typed: string | null; asked: string };
+// A check is something the customer asks for, not data to keep fresh: each press
+// asks the server and nothing asks on its own. The page keeps the answer, so a
+// look at another tab loses nothing
+export type SeoSiteDraft = {
+  // null until the customer writes in the field
+  typed: string | null;
+  // the website of the last press, reading until its answer is in
+  asked: string;
+  reading: boolean;
+  answer: { result: SiteCheckResult } | { problem: string } | null;
+};
 
-export const emptySiteDraft: SeoSiteDraft = { typed: null, asked: '' };
+export const emptySiteDraft: SeoSiteDraft = {
+  typed: null,
+  asked: '',
+  reading: false,
+  answer: null,
+};
+
+// a result can be on screen long after it was made, so an old one says its day
+const checkedAt = (value: string) => {
+  const date = new Date(value);
+  const time = date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return date.toDateString() === new Date().toDateString()
+    ? time
+    : `${seoDate(value)}, ${time}`;
+};
 
 export const SeoSite: FC<{
   draft: SeoSiteDraft;
   setDraft: Dispatch<SetStateAction<SeoSiteDraft>>;
 }> = ({ draft, setDraft }) => {
   const t = useT();
+  const fetch = useFetch();
   const { data: overview } = useSeoOverview();
-  const { data, error, isValidating, mutate } = useSeoSiteCheck(draft.asked);
   const [invalid, setInvalid] = useState(false);
   // until then, the website of the last AI search check
   const address = draft.typed ?? overview?.checks[0]?.domain ?? '';
-  const result = error ? undefined : data;
+  const { reading, answer } = draft;
+  const result = answer && 'result' in answer ? answer.result : null;
+  const problem = answer && 'problem' in answer ? answer.problem : null;
 
-  const problem = () => {
-    if (!error) {
-      return null;
-    }
+  const failed = () =>
+    t('seo_site_failed', 'We could not check this website. Please try again.');
+
+  const why = async (response: Response) => {
+    const message = await serverMessage(response);
     // our own limit per address, which has no words for a customer
-    if (error.message.startsWith('ThrottlerException')) {
+    if (message?.startsWith('ThrottlerException')) {
       return t(
         'seo_site_busy',
         'That is a lot of checks. Please try again in an hour.'
       );
     }
     // the checker says what is wrong with a website in words for its owner
-    return (
-      ([400, 422, 429].includes(error.status!) && error.message) ||
-      t('seo_site_failed', 'We could not check this website. Please try again.')
-    );
+    return ([400, 422, 429].includes(response.status) && message) || failed();
+  };
+
+  const check = async (domain: string) => {
+    setDraft((d) => ({
+      ...d,
+      asked: domain,
+      reading: true,
+      // what is shown stays up while the same website is read again
+      answer: d.asked === domain ? d.answer : null,
+    }));
+    let next: SeoSiteDraft['answer'];
+    try {
+      const response = await fetch('/seo/site', {
+        method: 'POST',
+        body: JSON.stringify({ domain }),
+      });
+      next = response.ok
+        ? { result: await response.json() }
+        : { problem: await why(response) };
+    } catch {
+      next = { problem: failed() };
+    }
+    setDraft((d) => ({ ...d, reading: false, answer: next }));
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (isValidating) {
+    if (reading) {
       return;
     }
     const wrong = !!invalidFields(SeoWebsiteDto, { domain: address }).size;
@@ -68,14 +117,11 @@ export const SeoSite: FC<{
     if (wrong) {
       return;
     }
-    if (address === draft.asked) {
-      void mutate();
-      return;
-    }
-    setDraft({ typed: address, asked: address });
+    setDraft((d) => ({ ...d, typed: address }));
+    void check(address);
   };
 
-  const reading = t(
+  const readingText = t(
     'seo_site_reading',
     'Reading {{site}}. This can take up to half a minute.',
     {
@@ -115,7 +161,7 @@ export const SeoSite: FC<{
                 }
               />
             </div>
-            <Button type="submit" loading={isValidating} className="shrink-0">
+            <Button type="submit" loading={reading} className="shrink-0">
               {t('seo_check_site', 'Check my site')}
             </Button>
           </div>
@@ -132,28 +178,28 @@ export const SeoSite: FC<{
                 t('seo_website_problem', 'Write a website like example.com.')
               }
             />
-            <Problem text={!isValidating && problem()} />
+            <Problem text={!reading && problem} />
           </div>
         </SettingsSection>
       </form>
 
       <p role="status" className="sr-only">
-        {isValidating
-          ? reading
+        {reading
+          ? readingText
           : result
           ? `${result.verdict} ${result.score}/100`
           : ''}
       </p>
-      {isValidating && !result && (
+      {reading && !result && (
         <SettingsEmpty>
-          <span className="[overflow-wrap:anywhere]">{reading}</span>
+          <span className="[overflow-wrap:anywhere]">{readingText}</span>
         </SettingsEmpty>
       )}
       {!!result && (
         <div className="flex flex-col gap-[24px]">
           <SiteCheckReport result={result} layout="panel" />
           <div className="flex flex-wrap items-center gap-[10px]">
-            <RowButton disabled={isValidating} onClick={() => mutate()}>
+            <RowButton disabled={reading} onClick={() => check(draft.asked)}>
               {t('seo_site_check_again', 'Check again')}
             </RowButton>
             <span className="text-[13px] text-post0-muted">
@@ -161,10 +207,7 @@ export const SeoSite: FC<{
                 'seo_site_checked_at',
                 'Checked at {{time}}. We read a site again after two minutes.',
                 {
-                  time: new Date(result.checkedAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }),
+                  time: checkedAt(result.checkedAt),
                   interpolation: { escapeValue: false },
                 }
               )}

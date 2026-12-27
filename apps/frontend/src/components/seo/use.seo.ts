@@ -7,7 +7,6 @@ import type {
   SeoLookupKind,
   SeoTodos,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
-import type { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
 import {
   SeoCheck,
   SeoLookup,
@@ -83,37 +82,4 @@ export const useSeoTodos = (id: string) => {
     revalidateOnReconnect: false,
     shouldRetryOnError: false,
   });
-};
-
-// The shared checker's answer for one website. Nothing is stored, so only this
-// page holds it, and it is asked for again only when the customer says so
-export const useSeoSiteCheck = (domain: string) => {
-  const fetch = useFetch();
-  const load = useCallback(
-    async ([path]: [string, string]) => {
-      const response = await fetch(path, {
-        method: 'POST',
-        body: JSON.stringify({ domain }),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw Object.assign(
-          new Error(typeof body?.message === 'string' ? body.message : ''),
-          { status: response.status }
-        );
-      }
-      return response.json();
-    },
-    [fetch, domain]
-  );
-  return useSWR<SiteCheckResult, Error & { status?: number }>(
-    domain ? ['/seo/site', domain] : null,
-    load,
-    {
-      revalidateIfStale: false,
-      revalidateOnFocus: false,
-      revalidateOnReconnect: false,
-      shouldRetryOnError: false,
-    }
-  );
 };
