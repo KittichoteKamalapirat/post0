@@ -190,19 +190,23 @@ describe('the weekly email', () => {
     expect(words(html)).not.toContain('Later');
   });
 
-  it('gives the first three things to do', () => {
+  it('gives the first three things to do, with the question of each', () => {
     const todos = [1, 2, 3, 4].map((n) => ({
       id: String(n),
       kind: 'post',
       title: `Write post number ${n}`,
       why: `Reason ${n}.`,
+      // a listing has no question
+      ...(n === 2 ? {} : { question: BEST }),
     }));
     const { html } = weeklyEmail(thisWeek(HALF, todos), null, tracker);
 
     expect(words(html)).toContain(
-      'What to do next Write post number 1 Reason 1. Write post number 2'
+      `What to do next Write post number 1 “${BEST}” Reason 1. Write post number 2 Reason 2.`
     );
-    expect(words(html)).toContain('Write post number 3 Reason 3.');
+    expect(words(html)).toContain(
+      `Write post number 3 “${BEST}” Reason 3.`
+    );
     expect(words(html)).not.toContain('Write post number 4');
   });
 
@@ -246,7 +250,15 @@ describe('the weekly email', () => {
             others: [evil],
           },
         ],
-        [{ id: '1', kind: 'post', title: `Write ${evil}`, why: evil }]
+        [
+          {
+            id: '1',
+            kind: 'post',
+            title: `Write ${evil}`,
+            why: evil,
+            question,
+          },
+        ]
       ),
       lastWeek([
         {
@@ -261,8 +273,8 @@ describe('the weekly email', () => {
 
     expect(html).not.toContain('<img');
     expect(html).not.toContain('onerror="');
-    // brand (twice), question, new brand, title and why
-    expect(html.split('&lt;img').length - 1).toBe(6);
+    // brand (twice), question, new brand, and a to-do's title, question and why
+    expect(html.split('&lt;img').length - 1).toBe(7);
   });
 });
 

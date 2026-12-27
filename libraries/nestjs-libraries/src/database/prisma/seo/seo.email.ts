@@ -191,11 +191,16 @@ export const weeklyEmail = (
             `New this week in AI answers: ${escapeHtml(brands.join(', '))}.`
           )
         : '',
+      // a reason can say "this question", so the question goes with it
       todos.length
         ? heading('What to do next') +
           list(
-            todos.map(
-              ({ title, why }) => `${strong(title)}<br />${escapeHtml(why)}`
+            todos.map(({ title, question, why }) =>
+              [
+                strong(title),
+                ...(question ? [`“${escapeHtml(question)}”`] : []),
+                escapeHtml(why),
+              ].join('<br />')
             )
           )
         : '',
