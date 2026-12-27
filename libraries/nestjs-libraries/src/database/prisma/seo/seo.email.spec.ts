@@ -485,6 +485,7 @@ describe('the weekly Google rank email', () => {
     expect(words(html)).toContain(
       'We could not check Google for acme.com this week, and you were not charged. The next check is on 3 January.'
     );
+    expect(words(html)).not.toContain('No change');
   });
 
   it('keeps what the customer wrote out of the subject, and escapes it', () => {
@@ -544,7 +545,10 @@ describe('the weekly Google rank email', () => {
 
     expect(subject).toBe('Your weekly Google rank tracking is paused');
     expect(words(html)).toContain(
-      "There are not enough credits for this week's rank check of acme.com. A week uses up to 3 credits and you have 1."
+      "There are not enough credits for this week's rank check of acme.com"
+    );
+    expect(words(html)).toContain(
+      'A week uses up to 3 credits and you have 1.'
     );
     expect(html).toContain('href="https://post0.test/seo?tab=ranks"');
     expect(text).toContain(subject);

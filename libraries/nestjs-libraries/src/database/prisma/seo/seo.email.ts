@@ -19,7 +19,12 @@ import {
   escapeHtml,
   siteUrl,
 } from '@post0/nestjs-libraries/emails/email.templates';
-import type { SeoTodo } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import type {
+  SeoRankPoint,
+  SeoRankTracking,
+  SeoTodo,
+  SeoTrackedKeyword,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 dayjs.extend(utc);
 
@@ -41,6 +46,16 @@ export type WeekRun = {
 // html goes inside the layout every email has, text is the bell's line
 export type SeoEmail = { subject: string; html: string; text: string };
 
+// what an email says about a week of rank tracking
+export type RankWeek = Pick<
+  SeoRankTracking,
+  'domain' | 'latest' | 'rows' | 'nextRunAt'
+> & {
+  // the country searched, as the product names it, and how far down
+  place: string;
+  depth: number;
+};
+
 // runs are 7 days apart, so a longer gap means a week was missed
 const ABOUT_A_WEEK = 10 * 24 * 60 * 60 * 1000;
 const MAX_TODOS = 3;
@@ -55,21 +70,43 @@ const list = (items: string[]) =>
     .map((item) => `<li style="margin:0 0 8px">${item}</li>`)
     .join('')}</ul>`;
 
+const RANKS = '/seo?tab=ranks';
+
+// what is on for an email to be sent, and where everyone can turn it off
+type Source = { name: string; what: string; path: string };
+const aiCheck = (brand: string): Source => ({
+  name: 'AI check',
+  what: `the weekly AI check for ${escapeHtml(brand)}`,
+  path: '/seo',
+});
+const rankTracking = (domain: string): Source => ({
+  name: 'rank tracking',
+  what: `weekly rank tracking for ${escapeHtml(domain)}`,
+  path: RANKS,
+});
+
 // the layout centers its body, which a list cannot be read in
 const page = (
-  brand: string,
+  sources: Source[],
   body: string,
   button: { label: string; path: string }
-) =>
-  `<div style="text-align:left">${body}</div>${emailButton(
+) => {
+  const off =
+    sources.length > 1
+      ? `turn off the ${sources
+          .map((p) => emailLink(p.name, `${siteUrl()}${p.path}`))
+          .join(' or ')} for everyone`
+      : emailLink('turn it off for everyone', `${siteUrl()}${sources[0].path}`);
+  return `<div style="text-align:left">${body}</div>${emailButton(
     button.label,
     `${siteUrl()}${button.path}`
-  )}<p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#6b6f70">You get this because the weekly AI check for ${escapeHtml(
-    brand
-  )} is on. ${emailLink(
+  )}<p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#6b6f70">You get this because ${sources
+    .map((p) => p.what)
+    .join(' and ')} ${sources.length > 1 ? 'are' : 'is'} on. ${emailLink(
     'Stop getting it yourself',
     `${siteUrl()}/profile`
-  )}, or ${emailLink('turn it off for everyone', `${siteUrl()}/seo`)}.</p>`;
+  )}, or ${off}.</p>`;
+};
 
 const tracked = ({ answers }: WeekRun, questions: string[]) =>
   answers.filter((a) => questions.includes(a.question));
@@ -109,20 +146,132 @@ const newBrands = (now: WeekRun, before: WeekRun, questions: string[]) => {
   return [...found.values()].slice(0, MAX_NEW_BRANDS);
 };
 
+const spot = (point: SeoRankPoint, depth: number) =>
+  point.status === 'ranked'
+    ? `at ${point.position}`
+    : `not in the top ${depth}`;
+
+// a keyword that was compared and moved, or that there is something to say of
+const movedLine = (
+  { keyword, change, current, previous }: SeoTrackedKeyword,
+  depth: number
+) => {
+  const name = escapeHtml(keyword);
+  if (current?.status === 'failed') {
+    return `${name}: could not be checked, and you were not charged for it`;
+  }
+  // added since the last check, or said together with the others that stayed
+  if (!current || change === 'same') {
+    return '';
+  }
+  const ranked = current.status === 'ranked';
+  if (change === 'new') {
+    return `${name}: ${spot(current, depth)}, checked for the first time`;
+  }
+  if (change === 'unknown') {
+    return ranked || !current.unread
+      ? `${name}: ${spot(current, depth)}`
+      : `${name}: not found, but some results could not be read`;
+  }
+  if (!ranked) {
+    return `${name}: no longer in the top ${depth}, it was at ${
+      previous!.position
+    }`;
+  }
+  return previous!.status === 'ranked'
+    ? `${name}: ${change} from ${previous!.position} to ${current.position}`
+    : `${name}: now at ${current.position}, it was not in the top ${depth}`;
+};
+
+// The Google rank part of an email, or all of it. Its summary is safe for a
+// subject line, as it holds numbers only
+const rankPart = ({
+  domain,
+  place,
+  depth,
+  latest,
+  rows,
+  nextRunAt,
+}: RankWeek) => {
+  if (latest?.status === 'failed') {
+    return {
+      summary: 'We could not check your Google rank this week',
+      body: emailParagraph(
+        `We could not check Google for ${strong(
+          domain
+        )} this week, and you were not charged. The next check is on ${day(
+          new Date(nextRunAt)
+        )}.`
+      ),
+    };
+  }
+
+  const count = (change: string) =>
+    rows.filter((p) => p.change === change).length;
+  const moves = [
+    [count('up'), 'up'],
+    [count('down'), 'down'],
+  ]
+    .filter(([n]) => n)
+    .map(([n, way]) => `${n} ${way}`)
+    .join(', ');
+  const stayed = rows.filter((p) => p.change === 'same');
+  const lines = rows.map((row) => movedLine(row, depth)).filter(Boolean);
+  const unchanged = !moves && stayed.length && !lines.length;
+
+  return {
+    summary: `Your Google rank this week${
+      moves ? `: ${moves}` : unchanged ? ': no change' : ''
+    }`,
+    body: [
+      emailParagraph(
+        `${strong(domain)} on Google, ${escapeHtml(place)}, checked on ${day(
+          new Date(latest!.date)
+        )}.`
+      ),
+      lines.length ? list(lines) : '',
+      stayed.length
+        ? emailParagraph(
+            `No change: ${stayed
+              .map((p) => `${escapeHtml(p.keyword)} ${spot(p.current!, depth)}`)
+              .join('; ')}.`
+          )
+        : '',
+    ].join(''),
+  };
+};
+
+// the rank part goes along when the workspace tracks ranks too, so that a week
+// is one email
 export const weeklyEmail = (
   thisWeek: WeekRun & { todos: SeoTodo[] },
   lastWeek: WeekRun | null,
-  tracker: { brand: string; questions: string[]; nextRunAt: Date }
+  tracker: { brand: string; questions: string[]; nextRunAt: Date },
+  rank?: RankWeek | null
 ): SeoEmail => {
   const { brand, questions } = tracker;
   const link = `${siteUrl()}/seo?result=${thisWeek.checkId}`;
+  const also = rank && rankPart(rank);
   const email = (subject: string, body: string): SeoEmail => ({
     subject,
-    html: page(brand, body, {
-      label: 'See this check',
-      path: `/seo?result=${thisWeek.checkId}`,
-    }),
-    text: `${subject} ${link}`,
+    html: page(
+      [aiCheck(brand), ...(rank ? [rankTracking(rank.domain)] : [])],
+      body +
+        (also
+          ? heading('Google rank') +
+            also.body +
+            emailParagraph(
+              emailLink('See your rank tracking', `${siteUrl()}${RANKS}`)
+            )
+          : ''),
+      {
+        label: 'See this check',
+        path: `/seo?result=${thisWeek.checkId}`,
+      }
+    ),
+    text: `${subject} ${link}${
+      also ? ` ${also.summary} ${siteUrl()}${RANKS}` : ''
+    }`,
   });
 
   if (thisWeek.failed) {
@@ -215,6 +364,52 @@ export const weeklyEmail = (
   );
 };
 
+// a week of rank tracking for a workspace with no weekly AI email to carry it
+export const rankEmail = (rank: RankWeek): SeoEmail => {
+  const { summary, body } = rankPart(rank);
+  return {
+    subject: summary,
+    html: page([rankTracking(rank.domain)], body, {
+      label: 'See your rank tracking',
+      path: RANKS,
+    }),
+    text: `${summary} ${siteUrl()}${RANKS}`,
+  };
+};
+
+// what comes after credits run out
+const resumes = (monthly: boolean, what: string) =>
+  emailParagraph(
+    monthly
+      ? 'It starts again by itself once you have enough, for example when your monthly credits renew.'
+      : `Free credits are given once. With a plan that has monthly credits, ${what} starts again.`
+  );
+
+export const rankPausedEmail = (
+  tracker: { domain: string; weeklyCredits: number },
+  credits: { left: number; monthly: boolean }
+): SeoEmail => {
+  const subject = 'Your weekly Google rank tracking is paused';
+
+  return {
+    subject,
+    html: page(
+      [rankTracking(tracker.domain)],
+      emailParagraph(
+        `There are not enough credits for this week's rank check of ${strong(
+          tracker.domain
+        )}. A week uses up to ${tracker.weeklyCredits} credits and you have ${
+          credits.left
+        }.`
+      ) + resumes(credits.monthly, 'rank tracking'),
+      credits.monthly
+        ? { label: 'Open rank tracking', path: RANKS }
+        : { label: 'See plans', path: '/billing' }
+    ),
+    text: `${subject}: not enough credits. ${siteUrl()}${RANKS}`,
+  };
+};
+
 // said once, when the workspace cannot pay for a week
 export const pausedEmail = (
   tracker: { brand: string; weeklyCredits: number },
@@ -225,19 +420,14 @@ export const pausedEmail = (
   return {
     subject,
     html: page(
-      tracker.brand,
+      [aiCheck(tracker.brand)],
       emailParagraph(
         `There are not enough credits for this week's check of ${strong(
           tracker.brand
         )}. A week uses up to ${tracker.weeklyCredits} credits and you have ${
           credits.left
         }.`
-      ) +
-        emailParagraph(
-          credits.monthly
-            ? 'It starts again by itself once you have enough, for example when your monthly credits renew.'
-            : 'Free credits are given once. With a plan that has monthly credits, the check starts again.'
-        ),
+      ) + resumes(credits.monthly, 'the check'),
       credits.monthly
         ? { label: 'Open SEO', path: '/seo' }
         : { label: 'See plans', path: '/billing' }
