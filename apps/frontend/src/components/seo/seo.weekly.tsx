@@ -356,19 +356,9 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
   const assistants = check.summary.engines.length;
   const cost = tracked * assistants * data.cost.answer;
   const { left, monthly } = data.credits;
-  // monthly credits come back and a paused check picks up, free ones never do
-  const cannotPay = !monthly && left < cost;
-  const note = !monthly
-    ? t(
-        'seo_weekly_free_runs_out',
-        'Your free credits do not renew. The weekly check pauses when they run out.'
-      )
-    : left < cost &&
-      t(
-        'seo_weekly_waits',
-        'You have {{count}} credits left. A weekly check waits until you have {{cost}}.',
-        { count: left, cost }
-      );
+  // no start without one whole run's credits: monthly ones come back, free ones
+  // never do
+  const cannotPay = left < cost;
 
   const start = async () => {
     const failed = t(
@@ -435,20 +425,32 @@ export const WeeklyStart: FC<{ check: SeoCheck }> = ({ check }) => {
           )}
         </p>
       )}
-      {cannotPay ? (
-        <>
-          <Problem
-            text={t(
-              'seo_weekly_needs_plan',
-              'A weekly check needs a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
-              { count: cost, left }
-            )}
-          />
-          <UpgradeButton />
-        </>
-      ) : (
-        !!note && <p className="text-[13px] font-[600]">{note}</p>
+      {!cannotPay && !monthly && (
+        <p className="text-[13px] font-[600]">
+          {t(
+            'seo_weekly_free_runs_out',
+            'Your free credits do not renew. The weekly check pauses when they run out.'
+          )}
+        </p>
       )}
+      {cannotPay && (
+        <Problem
+          text={
+            monthly
+              ? t(
+                  'seo_weekly_wait_renewal',
+                  'A week uses {{count}} credits and you have {{left}}. You can start it when your monthly credits renew.',
+                  { count: cost, left }
+                )
+              : t(
+                  'seo_weekly_needs_plan',
+                  'A weekly check needs a plan with monthly credits. A week uses {{count}} credits and you have {{left}}.',
+                  { count: cost, left }
+                )
+          }
+        />
+      )}
+      {cannotPay && !monthly && <UpgradeButton />}
       <Problem text={error} />
     </div>
   );
