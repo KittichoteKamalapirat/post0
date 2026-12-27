@@ -1450,9 +1450,10 @@ integration('SEO in PostgreSQL', () => {
       expect(await owed(org)).toEqual([]);
     });
 
-    it('holds a report for the weekly AI email, while that one is coming', async () => {
+    it('holds a report for the weekly AI email, only while that one is about to go', async () => {
       const org = await workspace();
-      await ran(org, await track(org));
+      const run = await ran(org, await track(org));
+      const nextRunAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
       const ai = await db.seoTracker.create({
         data: {
           organizationId: org,
@@ -1461,7 +1462,7 @@ integration('SEO in PostgreSQL', () => {
           competitors: '[]',
           questions: ['Which tool?'],
           engines: ['chatgpt'],
-          nextRunAt: nextWeek(),
+          nextRunAt,
         },
       });
       const set = (data: object) =>
@@ -1477,6 +1478,32 @@ integration('SEO in PostgreSQL', () => {
         expect(await owed(org)).toHaveLength(1);
         await set({ pausedReason: null, emailEnabled: true, deletedAt: null });
       }
+      await set({ nextRunAt: nextWeek() });
+      expect(await owed(org)).toHaveLength(1);
+      // the AI check has run and has not told of it yet
+      await db.seoCheck.create({
+        data: {
+          organizationId: org,
+          trackerId: ai.id,
+          brand: 'Acme',
+          domain: 'acme.com',
+          competitors: '[]',
+          credits: 1,
+          reportDue: true,
+        },
+      });
+      expect(await owed(org)).toEqual([]);
+      // never for more than two days
+      await db.seoLookup.update({
+        where: { id: run },
+        data: { createdAt: longAgo(49 * 60).createdAt },
+      });
+      expect(await owed(org)).toHaveLength(1);
+      await db.seoLookup.update({
+        where: { id: run },
+        data: { createdAt: new Date() },
+      });
+      expect(await owed(org)).toEqual([]);
       // with its own email off there is nothing to hold, only the bell rings
       await db.seoRankTracker.updateMany({
         where: { organizationId: org },

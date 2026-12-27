@@ -5,7 +5,10 @@ import { omit, sortBy } from 'lodash';
 export const rankMemory = ({
   deleted,
   settle,
+  aiTrackers = () => [],
 }: {
+  // the weekly AI checks of a workspace that were not stopped
+  aiTrackers?: (org: string) => any[];
   // workspaces that were deleted
   deleted: Set<string>;
   // what becomes of a charge when its row ends
@@ -195,7 +198,12 @@ export const rankMemory = ({
             p.reportDue &&
             ended(p) &&
             !deleted.has(p.organizationId) &&
-            active(p.trackerId)
+            active(p.trackerId) &&
+            // left for the weekly AI email
+            (!active(p.trackerId).emailEnabled ||
+              !aiTrackers(p.organizationId).some(
+                (ai) => ai.emailEnabled && !ai.pausedReason
+              ))
         ),
         (p) => p.createdAt
       )
