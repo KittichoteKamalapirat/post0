@@ -91,9 +91,12 @@ const setup = ({ configured = true } = {}) => {
         c.id !== id ? [c] : credits ? [{ ...c, credits }] : []
       )),
   });
+  // the weekly AI check of a workspace, none unless a test sets one
+  const ai = new Map<string, object>();
   const repository = {
     ...rows,
     getRunningChecks: async (): Promise<[]> => [],
+    getTracker: async (org: string) => ai.get(org) ?? null,
   };
 
   const provider = { enabled: () => configured, googleResults };
@@ -157,7 +160,16 @@ const setup = ({ configured = true } = {}) => {
   const paid = (org = 'org') =>
     charges.filter((c) => c.org === org).map((c) => c.credits);
 
+  const weeklyAiCheck = (inDaysFromNow: number, extra = {}, org = 'org') =>
+    ai.set(org, {
+      emailEnabled: true,
+      pausedReason: null,
+      nextRunAt: inDays(inDaysFromNow).toDate(),
+      ...extra,
+    });
+
   return {
+    weeklyAiCheck,
     service,
     lookups,
     trackers,
@@ -332,6 +344,51 @@ describe('tracking the keywords of a finished rank check', () => {
     }
 
     expect(await tracked()).toEqual(before);
+  });
+});
+
+describe('the first weekly run with a weekly AI check on', () => {
+  // how far off it is, in days
+  const firstRunIn = async (env: ReturnType<typeof setup>) =>
+    dayjs((await env.tracked()).nextRunAt).diff(dayjs(), 'minute') / (24 * 60);
+  const anHourBefore = (days: number) => days - 1 / 24;
+
+  it.each([
+    ['is due in 5 days', 5, 5],
+    ['is due in 7 days', 7, 7],
+    // a run that close to the check just paid for says nothing new
+    ['is due tomorrow', 1, 8],
+    ['is overdue', -3, 4],
+  ])('is an hour before an AI check that %s', async (_, due, expected) => {
+    const env = setup();
+    env.weeklyAiCheck(due);
+
+    await env.track();
+
+    expect(await firstRunIn(env)).toBeCloseTo(anHourBefore(expected), 2);
+  });
+
+  it.each([
+    ['is paused', { pausedReason: 'credits' }],
+    ['sends no email', { emailEnabled: false }],
+  ])('is a week out when the AI check %s', async (_, extra) => {
+    const env = setup();
+    env.weeklyAiCheck(3, extra);
+    env.weeklyAiCheck(3, {}, 'other');
+
+    await env.track();
+
+    expect(await firstRunIn(env)).toBeCloseTo(7, 2);
+  });
+
+  it('lines up again when other keywords are tracked instead', async () => {
+    const env = setup();
+    await env.track();
+    env.weeklyAiCheck(5);
+
+    await env.service.start('org', { lookupId: await env.check() });
+
+    expect(await firstRunIn(env)).toBeCloseTo(anHourBefore(5), 2);
   });
 });
 

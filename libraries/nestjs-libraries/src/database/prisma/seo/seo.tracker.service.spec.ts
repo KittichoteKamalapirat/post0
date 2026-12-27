@@ -1534,6 +1534,27 @@ describe('SeoTrackerService', () => {
       expect(env.sent.filter((e) => e.html.includes(MOVED))).toHaveLength(1);
     });
 
+    it('puts both in one email, week after week, when rank tracking starts after', async () => {
+      const env = world();
+      await env.tracked();
+      jest.setSystemTime(at(0, 12));
+      await env.trackRanks();
+      env.places['post scheduler'] = 3;
+
+      await env.sweepUntil(at(8, 0));
+
+      expect(env.sent).toHaveLength(1);
+      expect(env.sent[0].subject).toContain('AI score');
+      expect(env.sent[0].html).toContain(MOVED);
+
+      env.places['post scheduler'] = 2;
+      await env.sweepUntil(at(15, 0));
+
+      expect(env.sent).toHaveLength(2);
+      expect(env.sent[1].subject).toContain('AI score');
+      expect(env.sent[1].html).toContain('post scheduler: up from 3 to 2');
+    });
+
     it('sends the rank result on its own when the AI check is a week away', async () => {
       const env = world();
       jest.setSystemTime(at(0, 12));
