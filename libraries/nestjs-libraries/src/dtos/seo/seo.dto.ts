@@ -13,6 +13,7 @@ import {
   IsUUID,
   Matches,
   MaxLength,
+  Max,
   Min,
   MinLength,
   ValidateBy,
@@ -538,5 +539,6 @@ export class ListSeoAuditPagesDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1000)
   page?: number;
 }
