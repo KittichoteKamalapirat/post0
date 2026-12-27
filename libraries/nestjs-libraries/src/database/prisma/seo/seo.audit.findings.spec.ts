@@ -195,6 +195,31 @@ describe('seoAuditReport', () => {
     ]);
   });
 
+  it('takes points once for a circle, however many steps it has', () => {
+    const result = report([
+      home(['/loop']),
+      bare('/loop', { status: null, failure: 'loop', hops: 2 }),
+    ]);
+
+    expect(kinds(result, '/loop')).toEqual(['redirect_loop']);
+  });
+
+  it('does not call a long chain a circle', () => {
+    const result = report([
+      home(['/far']),
+      bare('/far', { status: null, failure: 'redirects', hops: 10 }),
+    ]);
+
+    expect(result.findings.get(url('/far'))).toEqual([
+      {
+        kind: 'redirect_chain',
+        detail: `More than 10 redirects from ${url('/far')}, so we stopped`,
+      },
+    ]);
+    // nothing says the page at the end is broken
+    expect(issue(result, 'broken_links')).toBeUndefined();
+  });
+
   it('leaves a redirect to a page already read out of the pages', () => {
     const result = report([
       home(['/about', '/about-us']),

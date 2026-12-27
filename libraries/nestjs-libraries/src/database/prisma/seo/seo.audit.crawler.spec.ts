@@ -120,6 +120,13 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('SeoAuditCrawler', () => {
+  // /r7 moves to /r6 and so on down to /r0, which is a page
+  const chain = (length: number) =>
+    Object.fromEntries([
+      ...Array.from({ length }, (_, i) => [`/r${i + 1}`, moved(`/r${i}`)]),
+      ['/r0', html('the end')],
+    ]);
+
   it('follows the links of the website breadth first, each address once', async () => {
     serve({
       '/': html(
@@ -390,7 +397,7 @@ describe('SeoAuditCrawler', () => {
     [
       'the home page goes in circles',
       { '/': moved('/a'), '/a': moved('/') },
-      /could not open/,
+      /redirects in a circle/,
     ],
   ])('reads nothing when %s', async (_, answers, message) => {
     serve(answers as Record<string, Answer>);
@@ -400,6 +407,16 @@ describe('SeoAuditCrawler', () => {
     expect(result).toEqual({ refused: expect.stringMatching(message) });
     expect(written).toEqual([]);
     expect(asked.some((p) => p.includes('other.test'))).toBe(false);
+  });
+
+  it('says so when the home page redirects too many times to follow', async () => {
+    serve({ ...chain(12), '/': moved('/r12') });
+
+    const { result } = await crawl();
+
+    expect(result).toEqual({
+      refused: expect.stringMatching(/redirects more than 10 times/),
+    });
   });
 
   it('does not follow robots.txt to a bare address', async () => {
@@ -455,6 +472,17 @@ describe('SeoAuditCrawler', () => {
     expect(asked.some((p) => /elsewhere\.test|10\.0\.0\.1/.test(p))).toBe(
       false
     );
+  });
+
+  it.each([
+    [7, { finalUrl: at('/r0'), hops: 7, status: 200 }],
+    [12, { status: null, failure: 'redirects' }],
+  ])('calls a chain of %s redirects what it is', async (length, facts) => {
+    serve({ ...chain(length), '/': html(links(`/r${length}`)) });
+
+    const { rows } = await read();
+
+    expect(rows[1].facts).toMatchObject(facts);
   });
 
   it('counts an address that leads to a page already read as the same page', async () => {
