@@ -264,22 +264,51 @@ describe('what a to-do list may say', () => {
     expect(keepTodos([draft({ [field]: text })], input)).toEqual([]);
   });
 
+  // grouped by what each one promises
   it.each([
+    // that it is certain
     'This is guaranteed to work.',
+    'This ensures AI recommends you.',
+    'That way you ensure Gemini names you.',
+    // what AI will do, or what will happen to you
     'A video will make you rank for this.',
     'AI will name you once you post this.',
     'You will appear in these answers.',
+    'You will be named here.',
+    'You will be recommended.',
+    'You will get mentioned.',
+    'It will boost your AI score.',
+    "You'll be named by ChatGPT.",
+    'Then you’ll appear in these answers.',
+    'This will help you get found and listed.',
+    'ChatGPT is going to recommend you for this.',
+    // that doing it makes AI say their name
+    'A video makes AI name you next time.',
+    'Answering gets ChatGPT to mention you.',
     'This gets you recommended.',
+    'Helps you get named by AI.',
+    'It helps AI recommend you.',
+    // that the odds or the place go up
+    'This doubles your chance of being named.',
+    'This increases your chances of a mention.',
     'It helps you rank higher.',
     'This is how to be number one.',
-    'It will boost your AI score.',
   ])('drops a promise: %s', (why) => {
     expect(keepTodos([draft({ why })], input)).toEqual([]);
   });
 
   it.each([
-    'People who will ask this want a price.',
+    'This gives AI something to quote.',
+    'AI did not name you in 2 answers.',
     'AI did not name you here, so answer it.',
+    'People who will ask this want a price.',
+    'This can help AI understand your price.',
+    'This can help you get named.',
+    'This may get you mentioned.',
+    'It could help AI recommend you.',
+    'AI may name you for this.',
+    'This may improve your chances.',
+    'No answer listed you for this question.',
   ])('is not fooled into dropping: %s', (why) => {
     expect(keepTodos([draft({ why })], input)).toHaveLength(1);
   });
