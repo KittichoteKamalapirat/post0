@@ -264,6 +264,78 @@ describe('what a to-do list may say', () => {
     expect(keepTodos([draft({ [field]: text })], input)).toEqual([]);
   });
 
+  // one answer to one question, so the only counts are 0 and 1
+  const single = (title: string | null = null, rival = 'Hootsuite') =>
+    todoInput(CHECK, [], [
+      {
+        ...answer(CHEAP, false, [rival]),
+        citations: [page('reddit.com', title)],
+      },
+    ]);
+
+  it('takes no number from the title of a source', () => {
+    const titled = single('Best 10 tools of 2026');
+    for (const why of [
+      'You were named in 10 answers.',
+      'Read since 2026 by everyone.',
+    ]) {
+      expect(keepTodos([draft({ why })], titled)).toEqual([]);
+    }
+  });
+
+  it('takes a number from a question', () => {
+    const question = 'Which app exports 3.5 minute videos in 4K?';
+    const asked = todoInput(CHECK, [], [answer(question, false, [])]);
+    expect(
+      keepTodos(
+        [draft({ question, why: 'Show a 3.5 minute export in the video.' })],
+        asked
+      )
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    'Hootsuite was named in eleven answers.',
+    'Hootsuite was named twice.',
+    'This is double what you had.',
+    'AI read a dozen pages.',
+    'Dozens of people ask this.',
+    'Half of the answers skipped you.',
+    'Twenty people ask this.',
+    'Thirty percent of answers named it.',
+    'Hundreds of creators search this.',
+  ])('drops a number written as a word with nothing behind it: %s', (why) => {
+    expect(keepTodos([draft({ why })], single())).toEqual([]);
+  });
+
+  it.each([
+    'Double-check that AI can read your website.',
+    'One answer named Hootsuite instead.',
+  ])('keeps a number word that claims nothing: %s', (why) => {
+    expect(keepTodos([draft({ why })], single())).toHaveLength(1);
+  });
+
+  it('keeps a number that is part of a name', () => {
+    expect(
+      keepTodos(
+        [draft({ why: '1Password and 7-Eleven were named, you were not.' })],
+        todoInput(CHECK, [{ name: '1Password' }, { name: '7-Eleven' }], [
+          answer(CHEAP, false, []),
+        ])
+      )
+    ).toHaveLength(1);
+  });
+
+  it('keeps a word that the counts support', () => {
+    const half = todoInput(CHECK, [], [
+      answer(CHEAP, true, []),
+      answer(CHEAP, false, []),
+    ]);
+    expect(
+      keepTodos([draft({ why: 'Half of the two answers named you.' })], half)
+    ).toHaveLength(1);
+  });
+
   // grouped by what each one promises
   it.each([
     // that it is certain
