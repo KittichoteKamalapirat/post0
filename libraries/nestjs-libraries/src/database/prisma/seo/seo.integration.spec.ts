@@ -590,9 +590,9 @@ integration('SEO in PostgreSQL', () => {
     const due = await tracker(org);
 
     expect(await claim(await workspace(), due)).toBeUndefined();
-    await repository.pauseTracker(due.id, due.due);
+    await repository.pauseTracker(org, due.id, due.due);
     expect(await claim(org, due)).toBeUndefined();
-    await repository.setTrackerPause(due.id, null);
+    await repository.setTrackerPause(org, due.id, null);
     await repository.stopTracker(org, due.id);
     expect(await claim(org, due)).toBeUndefined();
 
@@ -603,14 +603,30 @@ integration('SEO in PostgreSQL', () => {
     const org = await workspace();
     const due = await tracker(org);
 
-    await repository.pauseTracker(due.id, due.due);
+    await repository.pauseTracker(org, due.id, due.due);
     expect(
       await db.seoTracker.findUnique({ where: { id: due.id } })
     ).toMatchObject({ pausedReason: 'credits', nextRunAt: due.due });
-    await repository.setTrackerPause(due.id, null);
+    await repository.setTrackerPause(org, due.id, null);
     const claimed = await Promise.all([claim(org, due), claim(org, due)]);
 
     expect(claimed.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('pauses and resumes a tracker for its own workspace only', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const due = await tracker(org);
+    const reason = async () =>
+      (await db.seoTracker.findUnique({ where: { id: due.id } }))?.pausedReason;
+
+    await repository.pauseTracker(other, due.id, due.due);
+    expect(await reason()).toBeNull();
+    await repository.pauseTracker(org, due.id, due.due);
+    await repository.setTrackerPause(other, due.id, null);
+    expect(await reason()).toBe('credits');
+    await repository.setTrackerPause(org, due.id, null);
+    expect(await reason()).toBeNull();
   });
 
   it('lists the due, paused and running ones of live workspaces', async () => {
@@ -635,7 +651,7 @@ integration('SEO in PostgreSQL', () => {
 
     expect(await listed(repository.getDueTrackers(1000))).toEqual([due.id]);
     expect(await listed(repository.getPausedTrackers(1000))).toEqual([]);
-    await repository.pauseTracker(due.id, due.due);
+    await repository.pauseTracker(org, due.id, due.due);
     expect(await listed(repository.getDueTrackers(1000))).toEqual([]);
     expect(await listed(repository.getPausedTrackers(1000))).toEqual([due.id]);
     expect(
