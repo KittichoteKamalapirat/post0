@@ -411,10 +411,16 @@ export class SeoRepository {
     });
   }
 
-  setTrackerEmail(org: string, id: string, emailEnabled: boolean) {
+  // updatedAt stays as it was: it says when a paused one was last looked at
+  async setTrackerEmail(org: string, id: string, emailEnabled: boolean) {
+    const where = { id, organizationId: org, deletedAt: null };
+    const tracker = await this._seoTracker.model.seoTracker.findFirst({
+      where,
+      select: { updatedAt: true },
+    });
     return this._seoTracker.model.seoTracker.updateMany({
-      where: { id, organizationId: org, deletedAt: null },
-      data: { emailEnabled },
+      where,
+      data: { emailEnabled, updatedAt: tracker?.updatedAt },
     });
   }
 

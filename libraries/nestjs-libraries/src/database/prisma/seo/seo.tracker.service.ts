@@ -192,10 +192,12 @@ export class SeoTrackerService {
     organizationId: string;
     trackerId: string | null;
   }) {
-    const { todos, making } = await this._seoService.makeTodos(
-      organizationId,
-      id
-    );
+    // the list goes in the email only, and making it costs a model call
+    const emailed = (await this._seoRepository.getTracker(organizationId))
+      ?.emailEnabled;
+    const { todos, making } = emailed
+      ? await this._seoService.makeTodos(organizationId, id)
+      : { todos: null, making: false };
     if (making) {
       return;
     }
