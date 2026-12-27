@@ -96,7 +96,15 @@ export class SeoSiteService {
       ({ seen } = await this._siteCheckService.check(domain));
     } catch (err) {
       // the checker's reasons are written for its own page, not for this form
-      throw err instanceof HttpException ? new HttpException(UNREAD, 422) : err;
+      if (!(err instanceof HttpException)) {
+        throw err;
+      }
+      throw err.getStatus() === 429
+        ? new HttpException(
+            'This website was checked a lot in the last hour. Please try again later.',
+            429
+          )
+        : new HttpException(UNREAD, 422);
     }
 
     const { title, description, heading, text } = seen;
@@ -145,6 +153,9 @@ export class SeoSiteService {
       SETUP_LOCK_SECONDS,
       'We are already reading your website. Wait for it to finish.',
       async () => {
+        await this.countVisit(org);
+        const page = await this.read(domain);
+        // counted when the model is asked, a website we could not read is free
         if (
           (await this._seoService.countToday('seoSetup', org)) >
           MAX_SETUPS_PER_DAY
@@ -155,7 +166,6 @@ export class SeoSiteService {
           );
         }
 
-        const page = await this.read(domain);
         try {
           return cleanSetup(
             await this._openAi.draftSeoSetup(domain, page),
