@@ -51,19 +51,27 @@ const Action: FC<{ todo: SeoTodo; check: SeoCheck }> = ({ todo, check }) => {
       </RowButton>
     );
   }
-  if (todo.kind === 'listing') {
-    const source = check.insights.sources.find((p) => p.domain === todo.domain);
+  if (todo.kind === 'listing' || todo.kind === 'community') {
+    // the page an answer to this question used, else any page of the site
+    const page =
+      check.answers
+        .filter((p) => p.question === todo.question)
+        .flatMap((p) => p.citations)
+        .find((p) => p.domain === todo.domain) ||
+      check.insights.sources.find((p) => p.domain === todo.domain);
+    const text = t('seo_open_site', 'Open {{site}}', {
+      site: todo.domain,
+      // React escapes it already
+      interpolation: { escapeValue: false },
+    });
     return (
       <RowLink
-        href={webUrl(source?.url || null) || `https://${todo.domain}`}
+        href={webUrl(page?.url || null) || `https://${todo.domain}`}
         target="_blank"
         rel="noopener noreferrer nofollow"
+        aria-label={todo.question ? named(text) : undefined}
       >
-        {t('seo_open_site', 'Open {{site}}', {
-          site: todo.domain,
-          // React escapes it already
-          interpolation: { escapeValue: false },
-        })}
+        {text}
       </RowLink>
     );
   }

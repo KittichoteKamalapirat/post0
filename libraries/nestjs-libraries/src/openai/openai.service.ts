@@ -882,9 +882,10 @@ Give at most 5 items, the most useful first. Each is one action of one of these 
 video: a short video that answers one of the questions. Give that question.
 post: a social post that answers one of the questions. Give that question.
 page: a page on their own website that answers one of the questions. Give that question.
-listing: asking a website to add them. Only for a site in sources whose kind is community or other and whose rivals_named is not empty. Give its domain.
+listing: asking a website to add them. Only for a site in sources whose kind is other and whose rivals_named is not empty. Give its domain.
+community: answering one of the questions on a community site. Only for a site in sources whose kind is community and whose rivals_named is not empty. Give its domain and one of the questions in that source's questions.
 site: checking that AI can read their website. Give the question or the source domain that shows why.
-Copy a question or a domain exactly as the data writes it, and leave the other one null.
+Copy a question or a domain exactly as the data writes it. Only community takes both, for every other kind leave the other one null.
 title: at most 80 characters, starting with one of these words: ${SEO_TITLE_VERBS.join(', ')}.
 why: one sentence of at most 200 characters saying which result in the data calls for this.
 Write no web address other than the customer's website or a domain in sources.

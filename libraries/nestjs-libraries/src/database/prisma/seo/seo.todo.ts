@@ -27,6 +27,8 @@ export type SeoTodoInput = {
     title: string | null;
     // who was named in the answers that used this site
     rivals_named: string[];
+    // the questions those answers were to
+    questions: string[];
   }[];
   gaps: {
     question: string;
@@ -186,18 +188,22 @@ export const todoInput = (
         (p) => p.kind !== 'other' || others.indexOf(p) < MAX_OTHER_BRANDS
       )
       .map(({ name, kind, count }) => ({ name, kind, answers: count })),
-    sources: sources.map(({ domain, kind, count, title }) => ({
-      domain,
-      kind,
-      answers: count,
-      // a page's title is a stranger's text, so only so much of it goes out
-      title: title && cut(oneLine(title), MAX_SOURCE_TITLE),
-      rivals_named: uniq(
-        answered
-          .filter((a) => a.citations.some((p) => p.domain === domain))
-          .flatMap((a) => rivalsNamed(a).map((p) => p.name))
-      ),
-    })),
+    sources: sources.map(({ domain, kind, count, title }) => {
+      const used = answered.filter((a) =>
+        a.citations.some((p) => p.domain === domain)
+      );
+      return {
+        domain,
+        kind,
+        answers: count,
+        // a page's title is a stranger's text, so only so much of it goes out
+        title: title && cut(oneLine(title), MAX_SOURCE_TITLE),
+        rivals_named: uniq(
+          used.flatMap((a) => rivalsNamed(a).map((p) => p.name))
+        ),
+        questions: uniq(used.map((a) => a.question)),
+      };
+    }),
     gaps: gaps.map(({ question, brands }) => ({
       question,
       answers: answered.filter((a) => a.question === question).length,
@@ -339,16 +345,26 @@ const keep = (
       reference = { question };
       break;
     case 'listing':
-      // a place others are on, not their own site or a rival's
-      if (
-        !source ||
-        !['community', 'other'].includes(source.kind) ||
-        !source.rivals_named.length
-      ) {
+      // a site somebody can be asked at, that others are on: not their own, not
+      // a rival's and not a community
+      if (source?.kind !== 'other' || !source.rivals_named.length) {
         return;
       }
       reference = { domain: source.domain };
       title = `Ask to be added to ${source.domain}`;
+      break;
+    case 'community':
+      // nobody adds you to a community, but anyone can answer there
+      if (
+        source?.kind !== 'community' ||
+        !source.rivals_named.length ||
+        !question ||
+        !source.questions.includes(question)
+      ) {
+        return;
+      }
+      reference = { question, domain: source.domain };
+      title = `Answer this question on ${source.domain}`;
       break;
     case 'site':
       if (!question && !source) {
@@ -389,7 +405,7 @@ export const keepTodos = (
 
   return uniqBy(
     kept,
-    ({ kind, question, domain }) => `${kind} ${question || domain || ''}`
+    ({ kind, question, domain }) => `${kind} ${question || ''} ${domain || ''}`
   )
     .slice(0, MAX_TODOS)
     .map((todo, index) => ({ id: String(index + 1), ...todo }));

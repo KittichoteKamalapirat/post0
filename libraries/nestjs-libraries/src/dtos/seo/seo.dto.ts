@@ -107,13 +107,14 @@ export type SeoInsights = {
   gaps: { question: string; brands: string[] | null }[];
 };
 
-// what to do next after a check. A video, post or page answers `question`,
-// a listing is asking `domain` to add them
+// what to do next after a check. A video, post or page answers `question`, a
+// listing is asking `domain` to add them, community is answering `question` there
 export const SEO_TODO_KINDS = [
   'video',
   'post',
   'page',
   'listing',
+  'community',
   'site',
 ] as const;
 export type SeoTodoKind = (typeof SEO_TODO_KINDS)[number];
