@@ -193,6 +193,25 @@ describe('seoAuditReport', () => {
     });
   });
 
+  it('takes nothing for a page that was busy, and calls no link to it broken', () => {
+    const result = report([
+      home(['/busy', '/down']),
+      bare('/busy', { status: 429 }),
+      bare('/down', { status: 503 }),
+    ]);
+
+    expect(kinds(result, '/busy')).toEqual(['busy']);
+    expect(kinds(result, '/down')).toEqual(['busy']);
+    expect(issue(result, 'broken_links')).toBeUndefined();
+    expect(result.score).toBe(100);
+    expect(result.report.pages.total).toBe(1);
+  });
+
+  it('does not say a page that refused us is closed to visitors', () => {
+    expect(SEO_AUDIT_KINDS.closed.title).toBe('We were refused this page');
+    expect(SEO_AUDIT_KINDS.closed.severity).toBe('warning');
+  });
+
   it('reports redirects that go round or take two steps', () => {
     const result = report([
       home(['/loop', '/old', '/one']),

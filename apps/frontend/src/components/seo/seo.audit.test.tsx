@@ -270,6 +270,19 @@ it('says when it stopped before the end', async () => {
   ).toBeTruthy();
 });
 
+it('says when the website asked it to slow down', async () => {
+  audits = [audit()];
+  details.a1 = detail({ report: { ...detail().report!, limit: 'busy' } });
+
+  show();
+
+  expect(
+    await screen.findByText(
+      'The website asked us to slow down, so we stopped after 12 pages.'
+    )
+  ).toBeTruthy();
+});
+
 it('says when it skipped addresses that differ after a question mark', async () => {
   audits = [audit()];
   details.a1 = detail({ report: { ...detail().report!, limit: 'variants' } });

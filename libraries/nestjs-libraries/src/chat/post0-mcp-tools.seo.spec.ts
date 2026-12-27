@@ -1695,7 +1695,7 @@ describe('SEO MCP tools', () => {
       ]);
     });
 
-    it.each(['pages', 'time', 'variants'])(
+    it.each(['pages', 'time', 'busy', 'variants'])(
       'passes on that a check stopped early: %s',
       async (limit) => {
         const audits = double();

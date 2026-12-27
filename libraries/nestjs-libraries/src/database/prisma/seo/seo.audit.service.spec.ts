@@ -182,9 +182,13 @@ const setup = () => {
   const temporal = {
     client: { getRawClient: () => ({ workflow: { start } }) },
   };
+  // no pause between requests, there is nobody to be gentle with
+  const crawler = new SeoAuditCrawler();
+  const crawl = crawler.crawl.bind(crawler);
+  crawler.crawl = (start, options) => crawl(start, { ...options, gapMs: 0 });
   const service = new SeoAuditService(
     repository as unknown as SeoAuditRepository,
-    new SeoAuditCrawler(),
+    crawler,
     new SiteCheckService(),
     new SeoService(
       {} as never,

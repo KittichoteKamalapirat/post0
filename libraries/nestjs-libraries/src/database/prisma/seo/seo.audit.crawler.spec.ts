@@ -91,6 +91,8 @@ const crawl = async (
       written.push(row);
       return true;
     },
+    // no pause between requests, there is nobody to be gentle with
+    gapMs: 0,
     ...over,
   });
   return { result, written };
@@ -542,6 +544,67 @@ describe('SeoAuditCrawler', () => {
       refused: expect.stringMatching(/robots\.txt/),
     });
     expect(asked).toEqual([at('/robots.txt')]);
+  });
+
+  const inner = () => asked.filter((p) => /\/p\d+$/.test(p));
+  const many = (answers: (id: number) => Answer) => {
+    const ids = Array.from({ length: 12 }, (_, i) => i);
+    serve({
+      '/': html(links(...ids.map((id) => `/p${id}`))),
+      ...Object.fromEntries(ids.map((id) => [`/p${id}`, answers(id)])),
+    });
+  };
+
+  it.each([429, 503])(
+    'stops soon when the website keeps answering %s',
+    async (status) => {
+      many(() => ({ status }));
+
+      const { rows, limit, linksDone } = await read();
+
+      expect(limit).toBe('busy');
+      expect(linksDone).toBe(false);
+      // 3 in a row, and the other one already on its way
+      expect(inner()).toHaveLength(4);
+      expect(rows).toHaveLength(5);
+    }
+  );
+
+  it('carries on past a busy answer now and then', async () => {
+    many((id) => (id % 3 ? html(`${id}`) : { status: 503 }));
+
+    const { rows, limit } = await read();
+
+    expect(rows).toHaveLength(13);
+    expect(limit).toBeNull();
+  });
+
+  it('says the website was busy when the home page is', async () => {
+    serve({ '/': { status: 503 } });
+
+    const { result } = await crawl();
+
+    expect(result).toEqual({
+      refused: expect.stringMatching(/asked us to slow down \(error 503\)/),
+    });
+  });
+
+  it('pauses between requests', async () => {
+    serve({ '/': html(links('/a', '/b')), '/a': html('a'), '/b': html('b') });
+    const at: number[] = [];
+    const through = (global.fetch as jest.Mock).getMockImplementation()!;
+    (global.fetch as jest.Mock).mockImplementation((input: any, init: any) => {
+      at.push(Date.now());
+      return through(input, init);
+    });
+
+    // the pause nobody asked to change
+    await crawl({ gapMs: undefined });
+
+    // robots.txt, the home page, the sitemap and two pages
+    expect(at).toHaveLength(5);
+    const gaps = at.slice(1).map((time, i) => time - at[i]);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(240);
   });
 
   it('records the status of a page that does not load', async () => {
