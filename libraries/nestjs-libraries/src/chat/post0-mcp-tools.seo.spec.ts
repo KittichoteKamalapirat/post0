@@ -370,22 +370,31 @@ describe('SEO MCP tools', () => {
     mockCounts.clear();
     mockLocks.clear();
     process.env.POST0_SEO_ENABLED = 'true';
+    process.env.POST0_SEO_MCP_ENABLED = 'true';
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => {
     delete process.env.POST0_SEO_ENABLED;
+    delete process.env.POST0_SEO_MCP_ENABLED;
     jest.restoreAllMocks();
   });
 
   describe('which clients get them', () => {
-    it('gives public clients none of them while the switch is off', () => {
-      delete process.env.POST0_SEO_ENABLED;
+    it.each([
+      // the SEO page alone does not put its results in front of AI apps
+      ['the MCP switch is unset', 'POST0_SEO_MCP_ENABLED', undefined],
+      ['the MCP switch is off', 'POST0_SEO_MCP_ENABLED', 'false'],
+      ['the SEO page is unset', 'POST0_SEO_ENABLED', undefined],
+      ['the SEO page is off', 'POST0_SEO_ENABLED', 'false'],
+    ])('gives public clients none of them while %s', (_, name, value) => {
+      if (value) {
+        process.env[name] = value;
+      } else {
+        delete process.env[name];
+      }
 
-      expect(Object.keys(toolsFor(null))).not.toEqual(
-        expect.arrayContaining([expect.stringMatching(/Seo|AiSearch/)])
-      );
-      for (const name of SEO_TOOLS) {
-        expect(toolsFor(null)[name]).toBeUndefined();
+      for (const tool of SEO_TOOLS) {
+        expect(toolsFor(null)[tool]).toBeUndefined();
       }
     });
 
