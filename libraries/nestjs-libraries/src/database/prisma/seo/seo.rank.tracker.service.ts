@@ -153,13 +153,16 @@ export class SeoRankTrackerService {
       const last = max([lookup.createdAt, tracker?.lookups[0]?.createdAt]);
       const data = { keywords, nextRunAt: await this.firstRun(org, last!) };
       if (tracker?.domain === domain && tracker?.market === market) {
-        await this._seoRepository.retrackRankTracker(
+        const { count } = await this._seoRepository.retrackRankTracker(
           org,
           tracker!.id,
           data,
           lookup.id
         );
-        return { id: tracker!.id };
+        // none when it was stopped meanwhile, then it is tracked anew
+        if (count) {
+          return { id: tracker!.id };
+        }
       }
 
       return this._seoRepository.createRankTracker(
