@@ -672,6 +672,40 @@ integration('SEO in PostgreSQL', () => {
     );
   });
 
+  it('scores the history on the tracked questions only', async () => {
+    const org = await workspace();
+    const { id: checkId, answers } = await create(org);
+    // the check asked c, a and b, and is named in b only
+    for (const { id, question } of answers) {
+      await repository.updatePendingAnswer(org, id, {
+        status: 'answered',
+        brands: JSON.stringify([{ own: true, mentioned: question === 'b' }]),
+      });
+    }
+    await db.seoCheck.update({
+      where: { id: checkId },
+      data: { status: 'done' },
+    });
+    await repository.createTracker(
+      org,
+      {
+        brand: 'Acme',
+        domain: 'acme.com',
+        competitors: '[]',
+        questions: ['c', 'a'],
+        engines: ['chatgpt'],
+        nextRunAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+      checkId
+    );
+
+    expect((await service.getChecks(org)).tracker?.history).toEqual([
+      expect.objectContaining({
+        score: { percent: 0, mentioned: 0, answered: 2 },
+      }),
+    ]);
+  });
+
   it('counts a workspace with a lookup as used', async () => {
     const org = await workspace();
     await running(org);

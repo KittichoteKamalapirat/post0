@@ -402,6 +402,31 @@ describe('SeoTrackerService', () => {
       });
     });
 
+    // the check it starts from asks up to 10, every later run the first 5
+    it('scores every point on the tracked questions only', async () => {
+      const { checked, tracking, service, sweep, makeDue, trackers, view, reply } =
+        setup();
+      // named in questions 6 to 10 only
+      reply((_, question) =>
+        named(Number(question.match(/\d+/)![0]) > 5 ? 'Acme.' : 'Rival.')
+      );
+      const checkId = await checked({
+        questions: Array.from({ length: 10 }, (_, i) => `Question ${i + 1}?`),
+        engines: ['chatgpt'],
+      });
+      await tracking.start('org', { checkId });
+      makeDue(trackers[0]);
+      await sweep();
+      await sweep();
+
+      const none = { percent: 0, mentioned: 0, answered: 5 };
+      expect((await view()).history.map((p) => p.score)).toEqual([none, none]);
+      // the check's own page still counts all it asked
+      expect(
+        (await service.getCheck('org', checkId)).insights.score
+      ).toMatchObject({ percent: 50, answered: 10 });
+    });
+
     it.each([
       { daysAgo: 2, inNextDays: 5 },
       { daysAgo: 30, inNextDays: 7 },
