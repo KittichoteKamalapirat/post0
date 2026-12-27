@@ -80,7 +80,9 @@ describe('Public homepage', () => {
     expect(text).toContain(
       'does not use Google APIs to create, alter or distribute AI-generated content'
     );
-    expect(text).toContain('Our Terms forbid posting intimate or sexual imagery');
+    expect(text).toContain(
+      'Our Terms forbid posting intimate or sexual imagery'
+    );
     expect(page.querySelector('footer a[href="/terms"]')).toBeTruthy();
   });
   it('answers in the page text what its structured data says', async () => {

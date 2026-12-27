@@ -485,8 +485,8 @@ export default async function Post0PublicHome() {
         </div>
       </section>
 
-      {/* Google's branding review (PR #230) needs the purpose and the privacy link
-          visible here; the API use and AI rules are in the questions below. */}
+      {/* Google's branding review needs the purpose and the privacy link visible
+          here; the API use and AI rules are in the questions below. */}
       <section id="about" className="px-6 pb-20 md:px-12 md:pb-28">
         <p className="mx-auto max-w-3xl text-center leading-7 text-[#625f58]">
           Post0 is a social media publishing and scheduling app. Read our{' '}
