@@ -713,14 +713,18 @@ export class OrganizationRepository {
     });
   }
 
-  // the members who can still open the workspace
+  // the members who can still open the workspace and want the weekly score
   getWeeklyScoreEmailRecipients(orgId: string) {
     return this._userOrg.model.userOrganization.findMany({
       where: {
         organizationId: orgId,
         disabled: false,
         organization: { deletedAt: null },
-        user: { activated: true, deletedAt: null },
+        user: {
+          activated: true,
+          deletedAt: null,
+          sendWeeklyScoreEmails: true,
+        },
       },
       select: { user: { select: { email: true } } },
     });

@@ -1303,7 +1303,7 @@
   "seo_weekly_stop_yes": "Stop",
   "seo_weekly_stop_failed": "We could not stop the weekly check. Try again.",
   "seo_weekly_email": "Email me the weekly result",
-  "seo_weekly_email_who": "Everyone in this workspace gets it.",
+  "seo_weekly_email_who": "Everyone in this workspace gets it, unless they turn it off for themselves.",
   "seo_weekly_email_failed": "We could not save that. Try again.",
   "seo_weekly_start": "Check this every week",
   "seo_weekly_cost": "{{questions}} x {{assistants}}: up to {{credits}} a week.",

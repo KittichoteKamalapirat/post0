@@ -1207,7 +1207,9 @@ it('turns the weekly email off from the weekly card', async () => {
   const toggle = await emailSwitch();
   expect(toggle.getAttribute('aria-checked')).toBe('true');
   expect(
-    screen.getByText('Everyone in this workspace gets it.')
+    screen.getByText(
+      'Everyone in this workspace gets it, unless they turn it off for themselves.'
+    )
   ).toBeTruthy();
 
   await act(async () => fireEvent.click(toggle));

@@ -67,9 +67,9 @@ const page = (
   )}<p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#6b6f70">You get this because the weekly AI check for ${escapeHtml(
     brand
   )} is on. ${emailLink(
-    'Turn these emails off on the SEO page',
-    `${siteUrl()}/seo`
-  )}.</p>`;
+    'Stop getting it yourself',
+    `${siteUrl()}/profile`
+  )}, or ${emailLink('turn it off for everyone', `${siteUrl()}/seo`)}.</p>`;
 
 const tracked = ({ answers }: WeekRun, questions: string[]) =>
   answers.filter((a) => questions.includes(a.question));

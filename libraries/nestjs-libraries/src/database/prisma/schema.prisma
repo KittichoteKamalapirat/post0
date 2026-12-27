@@ -145,6 +145,7 @@ model User {
   sendSuccessEmails     Boolean              @default(true)
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
+  sendWeeklyScoreEmails Boolean              @default(true)
   oauthAuthorizations   OAuthAuthorization[]
   authIdentities        AuthIdentity[]
   post0Account          Post0Account[]

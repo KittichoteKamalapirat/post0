@@ -311,7 +311,10 @@ export const WeeklyScore: FC<{
         <div className="flex-1 min-w-0 flex flex-col gap-[2px] text-[13px]">
           <p className="font-[600]">{emailLabel}</p>
           <p className="text-post0-muted">
-            {t('seo_weekly_email_who', 'Everyone in this workspace gets it.')}
+            {t(
+              'seo_weekly_email_who',
+              'Everyone in this workspace gets it, unless they turn it off for themselves.'
+            )}
           </p>
         </div>
         <Switch
