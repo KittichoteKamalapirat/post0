@@ -1119,6 +1119,7 @@
   "seo_packs_load_failed": "Could not load the credit packs.",
   "seo_past_purchases": "Past purchases",
   "seo_purchase_refunded": "{{credits}} credits · Refunded",
+  "seo_purchase_partly_refunded": "{{credits}} credits · Partly refunded, {{removed}} removed",
   "seo_pack_checking": "Adding your extra credits...",
   "seo_pack_added": "Thank you. Your extra credits were added. A paused weekly check starts again by itself, usually within an hour.",
   "seo_pack_refused": "We got your payment but could not add the credits. Please contact support and we will fix it.",

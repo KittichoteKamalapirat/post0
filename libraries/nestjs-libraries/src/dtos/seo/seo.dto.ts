@@ -569,6 +569,8 @@ export type SeoCreditPacks = {
   purchases: {
     id: string;
     credits: number;
+    // taken back for a refund
+    removedCredits: number;
     // as paid, in the currency's minor units
     amount: number;
     currency: string;

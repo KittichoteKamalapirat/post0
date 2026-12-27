@@ -133,6 +133,7 @@ const CreditPacks: FC<{ monthly: boolean }> = ({ monthly }) => {
           <SettingsCard>
             {data.purchases.map((purchase) => {
               const credits = purchase.credits.toLocaleString('en-US');
+              const removed = purchase.removedCredits.toLocaleString('en-US');
               return (
                 <SettingsRow
                   key={purchase.id}
@@ -143,6 +144,12 @@ const CreditPacks: FC<{ monthly: boolean }> = ({ monthly }) => {
                           'seo_purchase_refunded',
                           '{{credits}} credits · Refunded',
                           { credits }
+                        )
+                      : purchase.status === 'partly_refunded'
+                      ? t(
+                          'seo_purchase_partly_refunded',
+                          '{{credits}} credits · Partly refunded, {{removed}} removed',
+                          { credits, removed }
                         )
                       : t('seo_pack_credits', '{{credits}} credits', {
                           credits,

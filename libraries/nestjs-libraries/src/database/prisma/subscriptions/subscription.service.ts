@@ -446,7 +446,7 @@ export class SubscriptionService {
           {
             refundedAmount,
             removedCredits: purchase.removedCredits + removed,
-            status: share === 1 ? 'refunded' : 'paid',
+            status: share === 1 ? 'refunded' : 'partly_refunded',
           }
         );
       if (count) {

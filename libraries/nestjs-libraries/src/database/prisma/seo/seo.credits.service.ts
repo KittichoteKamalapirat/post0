@@ -40,13 +40,14 @@ export class SeoCreditsService {
       packs: creditPacks[SEO_CREDITS_TYPE],
       purchases: purchases
         .slice(0, HISTORY)
-        .map(({ id, credits, amount, currency, status, createdAt }) => ({
-          id,
-          credits,
-          amount,
-          currency,
-          status,
-          createdAt,
+        .map((purchase) => ({
+          id: purchase.id,
+          credits: purchase.credits,
+          removedCredits: purchase.removedCredits,
+          amount: purchase.amount,
+          currency: purchase.currency,
+          status: purchase.status,
+          createdAt: purchase.createdAt,
         })),
     };
   }
