@@ -1,6 +1,6 @@
 // The to-do list of a check: what the model is told, and what of its reply is
 // kept. Pure, so both are tested on their own
-import { uniq, uniqBy } from 'lodash';
+import { escapeRegExp, orderBy, uniq, uniqBy } from 'lodash';
 import { parse } from 'tldts';
 import {
   insights,
@@ -70,17 +70,52 @@ const MAX_TITLE = 80;
 const MAX_WHY = 200;
 const MAX_SOURCE_TITLE = 200;
 
-const NUMBER_WORDS = [
-  'two',
-  'three',
-  'four',
-  'five',
-  'six',
-  'seven',
-  'eight',
-  'nine',
-  'ten',
-];
+// numbers written as words. "one" is left out, it is mostly not a count
+const NUMBER_WORDS = new Map<string, number>([
+  ...[
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+    'ten',
+    'eleven',
+    'twelve',
+    'thirteen',
+    'fourteen',
+    'fifteen',
+    'sixteen',
+    'seventeen',
+    'eighteen',
+    'nineteen',
+    'twenty',
+  ].map((word, index): [string, number] => [word, index + 2]),
+  ['zero', 0],
+  ['thirty', 30],
+  ['forty', 40],
+  ['fifty', 50],
+  ['sixty', 60],
+  ['seventy', 70],
+  ['eighty', 80],
+  ['ninety', 90],
+  ['hundred', 100],
+  ['hundreds', 100],
+  ['thousand', 1000],
+  ['thousands', 1000],
+  ['million', 1000000],
+  ['millions', 1000000],
+  ['twice', 2],
+  ['double', 2],
+  ['doubles', 2],
+  ['doubled', 2],
+  ['dozen', 12],
+  ['dozens', 12],
+  // of the answers, so half is 50 percent
+  ['half', 50],
+]);
 
 // "can get you named" is a possibility, "gets you named" a promise
 const UNHEDGED = String.raw`(?<!\b(?:can|may|might|could)\s(?:also\s)?(?:help\s(?:you\s)?)?)`;
@@ -176,11 +211,53 @@ const numbersIn = (text: string) => [
   ...[...text.matchAll(/(?<![\p{L}\d.,])\d+(?:[.,]\d+)*/gu)].map(([n]) =>
     Number(n.replace(/,/g, ''))
   ),
-  ...[...text.toLowerCase().matchAll(/\p{L}+/gu)].flatMap(([word]) => {
-    const index = NUMBER_WORDS.indexOf(word);
-    return index < 0 ? [] : [index + 2];
-  }),
+  ...[
+    ...text
+      .toLowerCase()
+      .replace(/\bdouble[- ]check/g, ' ')
+      .matchAll(/\p{L}+/gu),
+  ].flatMap(([word]) => NUMBER_WORDS.get(word) ?? []),
 ];
+
+// what a number may rest on: the counts of the check and what its questions
+// say, never the title of a page
+const supported = ({
+  score,
+  brands,
+  sources,
+  gaps,
+  questions,
+}: SeoTodoInput) =>
+  new Set([
+    ...(score ? [score.percent, score.named_in_answers, score.answers] : []),
+    ...[...brands, ...sources, ...gaps].map((p) => p.answers),
+    ...questions.flatMap(numbersIn),
+  ]);
+
+// a number inside a name, as in "7-Eleven", claims nothing
+const withoutNames = (
+  text: string,
+  { website, brands, sources }: SeoTodoInput
+) =>
+  orderBy(
+    [website, ...brands.map((p) => p.name), ...sources.map((p) => p.domain)],
+    'length',
+    'desc'
+  )
+    .filter(
+      (name) => /\p{L}/u.test(name) && !NUMBER_WORDS.has(name.toLowerCase())
+    )
+    .reduce(
+      (left, name) =>
+        left.replace(
+          new RegExp(
+            `(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`,
+            'giu'
+          ),
+          ' '
+        ),
+      text
+    );
 
 const sameQuestion = (text: string) =>
   oneLine(text).toLowerCase().replace(/[?.!]+$/, '');
@@ -290,7 +367,7 @@ const keep = (
     !startsWithVerb(title) ||
     PROMISES.some((p) => p.test(said)) ||
     hasForeignAddress(said, input) ||
-    numbersIn(said).some((n) => !numbers.has(n))
+    numbersIn(withoutNames(said, input)).some((n) => !numbers.has(n))
   ) {
     return;
   }
@@ -307,7 +384,7 @@ export const keepTodos = (
   drafts: SeoTodoDraft[],
   input: SeoTodoInput
 ): SeoTodo[] => {
-  const numbers = new Set(numbersIn(JSON.stringify(input)));
+  const numbers = supported(input);
   const kept = drafts.flatMap((draft) => keep(draft, input, numbers) || []);
 
   return uniqBy(
