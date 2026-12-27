@@ -3,7 +3,10 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { uniqBy } from 'lodash';
 import pLimit from 'p-limit';
-import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
+import {
+  SeoRepository,
+  SeoRun,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
 import {
@@ -14,6 +17,7 @@ import {
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
   insights,
+  scoreOf,
   summarize,
   tally,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
@@ -54,10 +58,14 @@ const CUT_OFF = 'This did not finish. You were not charged.';
 const CHECK_FAILED =
   'No assistant could answer this time. Your credits were given back.';
 const CANNOT_RUN = 'AI search checks cannot be run right now';
+const STARTING = 'Another check is being started';
 // A round reads every waiting answer at once, 8 seconds at worst, then asks the
 // model about them, 10 seconds a call at worst. No call starts after 12 seconds,
 // so a round ends within 22 and can't outlive its lock
 const ROUND_LOCK_SECONDS = 25;
+// Nobody waits on the sweep, so it asks about every answer of a weekly run, at
+// most 15 of them, 5 at a time: its round ends within 38
+const SWEEP_LOCK_SECONDS = 45;
 const MODEL_CALLS_AT_ONCE = 5;
 const LAST_MODEL_CALL_MS = 12 * 1000;
 // how often a page that polls gets a round
@@ -72,6 +80,39 @@ type RunningCheck = {
   competitors: string;
 };
 
+export const creditsFor = ({
+  questions,
+  engines,
+}: {
+  questions: string[];
+  engines: string[];
+}) => questions.length * engines.length * ANSWER_COST;
+
+// the brands of each answer come as they are stored
+const readBrands = (answers: { status: string; brands: string | null }[]) =>
+  answers.map((a) => ({
+    status: a.status,
+    brands: JSON.parse(a.brands || '[]') as BrandMatch[],
+  }));
+
+const toTracker = ({
+  checks,
+  ...tracker
+}: NonNullable<Awaited<ReturnType<SeoRepository['getTracker']>>>) => ({
+  ...tracker,
+  weeklyCredits: creditsFor(tracker),
+  // the newest were read, they are shown oldest first. The check it started from
+  // asked up to 10 questions, so every point counts the tracked ones only
+  history: [...checks].reverse().map(({ id, status, createdAt, answers }) => ({
+    checkId: id,
+    status,
+    createdAt,
+    score: scoreOf(
+      readBrands(answers.filter((a) => tracker.questions.includes(a.question)))
+    ),
+  })),
+});
+
 @Injectable()
 export class SeoService {
   constructor(
@@ -82,8 +123,12 @@ export class SeoService {
     private _openAi: OpenaiService
   ) {}
 
+  static enabled() {
+    return process.env.POST0_SEO_ENABLED === 'true';
+  }
+
   assertEnabled() {
-    if (process.env.POST0_SEO_ENABLED !== 'true') {
+    if (!SeoService.enabled()) {
       throw new HttpException('Not found', 404);
     }
   }
@@ -244,18 +289,20 @@ export class SeoService {
     }
   }
 
-  // There is no background job: whoever looks at a running check fetches what
-  // the provider has ready, which costs nothing. The model is asked only for the
-  // customer reading the check. Anyone else is closing old work on the way to
+  // Whoever looks at a running check fetches what the provider has ready, which
+  // costs nothing. A weekly run has no reader, so the sweep looks. The model is
+  // asked for the customer reading the check, as long as a request may take, and
+  // by the sweep about all of them. Anyone else is closing old work on the way to
   // something with its own time to spend
-  private async collect(
+  async collect(
     org: string,
     check: RunningCheck,
-    { askModel = false } = {}
+    { askModel }: { askModel?: 'in_time' | 'all' } = {}
   ) {
     const key = `seoCollect:${check.id}`;
     const started = Date.now();
-    if (!(await ioRedis.set(key, '1', 'EX', ROUND_LOCK_SECONDS, 'NX'))) {
+    const lock = askModel === 'all' ? SWEEP_LOCK_SECONDS : ROUND_LOCK_SECONDS;
+    if (!(await ioRedis.set(key, '1', 'EX', lock, 'NX'))) {
       return;
     }
 
@@ -277,7 +324,10 @@ export class SeoService {
           const text = await this.read(org, answer, brands);
           if (text && askModel) {
             await inTurn(async () => {
-              if (Date.now() - started < LAST_MODEL_CALL_MS) {
+              if (
+                askModel === 'all' ||
+                Date.now() - started < LAST_MODEL_CALL_MS
+              ) {
                 await this.findOtherBrands(org, answer.id, text, brands);
               }
             });
@@ -331,7 +381,10 @@ export class SeoService {
     this.assertEnabled();
     // before the list, which must show what reading the balance closed
     const credits = await this.credits(org);
-    const checks = await this._seoRepository.getChecks(org);
+    const [checks, tracker] = await Promise.all([
+      this._seoRepository.getChecks(org),
+      this._seoRepository.getTracker(org),
+    ]);
 
     return {
       credits,
@@ -341,14 +394,10 @@ export class SeoService {
         label,
       })),
       checks: checks.map(({ answers, ...check }) => {
-        const { answered, named } = tally(
-          answers.map((a) => ({
-            status: a.status,
-            brands: JSON.parse(a.brands || '[]'),
-          }))
-        );
+        const { answered, named } = tally(readBrands(answers));
         return { ...check, answers: answers.length, named, answered };
       }),
+      tracker: tracker ? toTracker(tracker) : null,
     };
   }
 
@@ -356,7 +405,7 @@ export class SeoService {
     this.assertEnabled();
     let check = await this._seoRepository.getCheck(org, id);
     if (check?.status === 'running') {
-      await this.collect(org, check, { askModel: true });
+      await this.collect(org, check, { askModel: 'in_time' });
       check = await this._seoRepository.getCheck(org, id);
     }
     if (!check) {
@@ -395,8 +444,16 @@ export class SeoService {
       throw new HttpException(CANNOT_RUN, 503);
     }
 
-    return this.withStartLock(org, 'Another check is being started', () =>
+    return this.withStartLock(org, STARTING, () =>
       this.createAndSubmit(org, body)
+    );
+  }
+
+  // A weekly run starts the way a check the customer starts does, under the
+  // same lock, limits and charge
+  startRun(org: string, body: StartSeoCheckDto, run: SeoRun) {
+    return this.withStartLock(org, STARTING, () =>
+      this.createAndSubmit(org, body, run)
     );
   }
 
@@ -417,7 +474,8 @@ export class SeoService {
 
   private async createAndSubmit(
     org: string,
-    { brand, domain, competitors, questions, engines }: StartSeoCheckDto
+    { brand, domain, competitors, questions, engines }: StartSeoCheckDto,
+    run?: SeoRun
   ) {
     // one that has its answers but was never opened must not block the next
     await Promise.all(
@@ -432,7 +490,7 @@ export class SeoService {
       );
     }
 
-    const cost = questions.length * engines.length * ANSWER_COST;
+    const cost = creditsFor({ questions, engines });
     if ((await this.credits(org)).left < cost) {
       throw new HttpException('Not enough credits for this check', 409);
     }
@@ -444,20 +502,25 @@ export class SeoService {
       );
     }
 
-    const { id, answers } = await this._seoRepository.createCheck(
-      org,
-      {
-        brand,
-        domain,
-        competitors: JSON.stringify(
-          (competitors || []).map(({ name, domain }) => ({ name, domain }))
-        ),
-        credits: cost,
-      },
-      questions.flatMap((question) =>
-        engines.map((engine) => ({ question, engine }))
-      )
+    const check = {
+      brand,
+      domain,
+      competitors: JSON.stringify(
+        (competitors || []).map(({ name, domain }) => ({ name, domain }))
+      ),
+      credits: cost,
+    };
+    const asked = questions.flatMap((question) =>
+      engines.map((engine) => ({ question, engine }))
     );
+    const created = await (run
+      ? this._seoRepository.createRunCheck(org, run, check, asked)
+      : this._seoRepository.createCheck(org, check, asked));
+    // another sweep took this week's run
+    if (!created) {
+      return;
+    }
+    const { id, answers } = created;
 
     try {
       // the check id is the id of the charge, which is how it is refunded

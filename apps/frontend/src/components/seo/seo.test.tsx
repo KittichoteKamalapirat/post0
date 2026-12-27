@@ -17,18 +17,25 @@ import {
   summarize,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
 import { Seo } from './seo';
+import { seoDate } from './seo.lookups';
 import type { SeoAnswer, SeoCheck, SeoOverview } from './seo.types';
 
 const api = vi.hoisted(() => ({
   request: vi.fn(),
   compose: vi.fn(),
   toast: vi.fn(),
+  confirm: vi.fn(),
+  decide: vi.fn(),
+  // undefined where there is no paywall, as on an install without one
+  paywall: undefined as ReturnType<typeof vi.fn> | undefined,
   createEnabled: true,
 }));
 const nav = vi.hoisted(() => {
   let search = '';
   const listeners = new Set<() => void>();
+  let last = '';
   return {
+    last: () => last,
     get: () => search,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -37,6 +44,7 @@ const nav = vi.hoisted(() => {
       };
     },
     push: (url: string) => {
+      last = url;
       search = url.split('?')[1] ?? '';
       listeners.forEach((listener) => listener());
     },
@@ -53,6 +61,15 @@ vi.mock(
 );
 vi.mock('@post0/react/helpers/variable.context', () => ({
   useVariables: () => ({ createEnabled: api.createEnabled }),
+}));
+vi.mock('@post0/react/helpers/delete.dialog', () => ({
+  deleteDialog: api.confirm,
+}));
+vi.mock('@post0/frontend/components/layout/new-modal', () => ({
+  useDecisionModal: () => ({ open: api.decide }),
+}));
+vi.mock('@post0/frontend/components/billing/post0.paywall', () => ({
+  usePost0Paywall: () => api.paywall,
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: api.toast }),
@@ -90,6 +107,7 @@ const overview = (patch: Partial<SeoOverview> = {}): SeoOverview => ({
     { id: 'google_ai_overview', label: 'Google AI Overviews' },
   ],
   checks: [],
+  tracker: null,
   ...patch,
 });
 
@@ -212,6 +230,7 @@ let state: {
   checks: Record<string, SeoCheck>;
   start: () => Promise<unknown>;
   questions: () => Promise<unknown>;
+  track: () => Promise<unknown>;
 };
 
 const posted = (path: string) =>
@@ -226,10 +245,16 @@ beforeEach(() => {
     checks: { c1: done },
     start: () => reply({ id: 'c1' }, 201),
     questions: () => reply({ questions: [] }),
+    track: () => reply({ id: 't1' }, 201),
   };
   api.request.mockReset();
   api.compose.mockReset();
   api.toast.mockReset();
+  api.confirm.mockReset();
+  api.confirm.mockResolvedValue(true);
+  api.decide.mockReset();
+  api.decide.mockResolvedValue(true);
+  api.paywall = undefined;
   api.createEnabled = true;
   api.request.mockImplementation((path: string, options: RequestInit = {}) => {
     if (path === '/seo/checks') {
@@ -237,6 +262,9 @@ beforeEach(() => {
     }
     if (path === '/seo/questions') {
       return state.questions();
+    }
+    if (path.startsWith('/seo/trackers')) {
+      return options.method === 'DELETE' ? reply({ id: 't1' }) : state.track();
     }
     const id = path.replace('/seo/checks/', '');
     return state.checks[id] ? reply(state.checks[id]) : reply({}, 404);
@@ -849,4 +877,392 @@ it('offers to try again when the page cannot load', async () => {
   expect(
     await screen.findByRole('button', { name: 'Start check' })
   ).toBeTruthy();
+});
+
+// one point of the weekly history, `daysAgo` before the 27th of December
+const point = (
+  checkId: string,
+  daysAgo: number,
+  percent: number | null,
+  status: 'done' | 'failed' = 'done'
+) => ({
+  checkId,
+  status,
+  createdAt: new Date(Date.UTC(2026, 11, 27 - daysAgo, 12)).toISOString(),
+  score:
+    percent === null ? null : { percent, mentioned: 1, answered: 4 },
+});
+const day = (checkId: { createdAt: string }) => seoDate(checkId.createdAt);
+
+const tracker = (
+  history: ReturnType<typeof point>[],
+  patch: Partial<NonNullable<SeoOverview['tracker']>> = {}
+): NonNullable<SeoOverview['tracker']> => ({
+  id: 't1',
+  ...BRAND,
+  questions: [BEST, CHEAP],
+  engines: ['chatgpt', 'gemini'],
+  nextRunAt: '2027-01-03T12:00:00.000Z',
+  pausedReason: null,
+  weeklyCredits: 4,
+  history,
+  ...patch,
+});
+
+const weekly = () =>
+  screen.findByRole('region', { name: 'Your weekly AI score' });
+
+it('shows no weekly score until a check is repeated weekly', async () => {
+  show();
+  await screen.findByRole('button', { name: 'Start check' });
+
+  expect(
+    screen.queryByRole('region', { name: 'Your weekly AI score' })
+  ).toBeNull();
+});
+
+it('shows the latest weekly score, when it runs next and what it uses', async () => {
+  const history = [point('c0', 7, 25), point('c1', 0, 50)];
+  state.overview = overview({ tracker: tracker(history) });
+  show();
+  const card = within(await weekly());
+
+  expect(card.getByText('50%')).toBeTruthy();
+  expect(card.getByText('Up 25 points since last week')).toBeTruthy();
+  expect(
+    card.getByText(`Next check: ${seoDate('2027-01-03T12:00:00.000Z')}`)
+  ).toBeTruthy();
+  expect(card.getByText('Uses up to 4 credits a week')).toBeTruthy();
+  expect(
+    card.getByRole('button', { name: `${day(history[0])}: 25%` })
+  ).toBeTruthy();
+
+  fireEvent.click(
+    card.getByRole('button', { name: `${day(history[1])}: 50%` })
+  );
+  expect(await screen.findByRole('heading', { name: SCORE })).toBeTruthy();
+});
+
+it.each([
+  ['one point', [point('c1', 0, 50)]],
+  ['three', [point('c0', 14, 15), point('c1', 7, 40), point('c2', 0, 50)]],
+])('writes the first and last day under %s', async (_, history) => {
+  state.overview = overview({ tracker: tracker(history) });
+  show();
+  const card = within(await weekly());
+
+  // a phone has no hover to read a bar's day from
+  for (const [index, shown] of history.entries()) {
+    const end = index === 0 || index === history.length - 1;
+    expect(card.queryAllByText(day(shown))).toHaveLength(end ? 1 : 0);
+  }
+});
+
+it.each([
+  ['the first run', [point('c1', 0, 50)], 'First week'],
+  [
+    'a rise of one',
+    [point('c0', 7, 49), point('c1', 0, 50)],
+    'Up 1 point since last week',
+  ],
+  [
+    'a fall',
+    [point('c0', 7, 60), point('c1', 0, 50)],
+    'Down 10 points since last week',
+  ],
+  [
+    'no change',
+    [point('c0', 7, 50), point('c1', 0, 50)],
+    'Same as last week',
+  ],
+  [
+    'a week without answers in between',
+    [point('c0', 7, 40), point('cx', 3, null), point('c1', 0, 50)],
+    'Up 10 points since last week',
+  ],
+])('says how the score moved after %s', async (_, history, words) => {
+  state.overview = overview({ tracker: tracker(history) });
+  show();
+
+  expect(within(await weekly()).getByText(words)).toBeTruthy();
+});
+
+it('names the day of the last score when it is more than a week old', async () => {
+  const history = [point('c0', 30, 40), point('c1', 0, 50)];
+  state.overview = overview({ tracker: tracker(history) });
+  show();
+
+  expect(
+    within(await weekly()).getByText(
+      `Up 10 points since ${day(history[0])}`
+    )
+  ).toBeTruthy();
+});
+
+it.each([
+  [
+    'was not charged for a week that failed',
+    'failed' as const,
+    'We could not check this week. You were not charged.',
+  ],
+  [
+    'was charged and got no answer',
+    'done' as const,
+    'No assistant gave an answer this time',
+  ],
+])('keeps the last score and its date when it %s', async (_, status, words) => {
+  const history = [
+    point('c0', 14, 15),
+    point('c1', 7, 40),
+    point('c2', 0, null, status),
+  ];
+  state.overview = overview({ tracker: tracker(history) });
+  show();
+  const card = within(await weekly());
+
+  expect(card.getByText(words)).toBeTruthy();
+  expect(card.getByText('40%')).toBeTruthy();
+  expect(card.getByText(`on ${day(history[1])}`)).toBeTruthy();
+  expect(card.queryByText(/points|Same as|First week/)).toBeNull();
+  expect(
+    card.getByRole('button', { name: `${day(history[2])}: no answers` })
+  ).toBeTruthy();
+});
+
+it('says why a weekly check is paused, and what starts it again', async () => {
+  state.overview = overview({
+    tracker: tracker([point('c1', 0, 50)], { pausedReason: 'credits' }),
+  });
+  show();
+  const card = within(await weekly());
+
+  expect(
+    card.getByText(
+      'Paused: not enough credits. It starts again when you have 4 credits.'
+    )
+  ).toBeTruthy();
+  expect(card.queryByText(/Next check/)).toBeNull();
+});
+
+const free = (left: number) => ({ left, limit: 30, monthly: false });
+
+it.each([
+  ['used up', 0, 'Paused: your free credits are used up.'],
+  ['short of a week', 3, 'Paused: your free credits do not cover a weekly check.'],
+])(
+  'promises a free workspace with its credits %s nothing, and offers a plan',
+  async (_, left, words) => {
+    state.overview = overview({
+      credits: free(left),
+      tracker: tracker([point('c1', 0, 50)], { pausedReason: 'credits' }),
+    });
+    show();
+    const card = within(await weekly());
+
+    expect(card.getByText(words)).toBeTruthy();
+    expect(card.queryByText(/starts again|Next check/)).toBeNull();
+    await act(async () => press('Upgrade to Post0 Pro'));
+
+    expect(api.decide).toHaveBeenCalledWith(
+      expect.objectContaining({ approveLabel: 'Move to billing' })
+    );
+    expect(nav.last()).toBe('/billing');
+  }
+);
+
+it('gives a free workspace no date for a check its credits cannot pay', async () => {
+  // not paused yet: the last run has just taken what was left
+  state.overview = overview({
+    credits: free(0),
+    tracker: tracker([point('c1', 0, 50)]),
+  });
+  show();
+  const card = within(await weekly());
+
+  expect(card.getByText('Paused: your free credits are used up.')).toBeTruthy();
+  expect(card.queryByText(/Next check/)).toBeNull();
+});
+
+it('opens the paywall where there is one', async () => {
+  api.paywall = vi.fn();
+  state.overview = overview({
+    credits: free(0),
+    tracker: tracker([point('c1', 0, 50)], { pausedReason: 'credits' }),
+  });
+  show();
+  await weekly();
+
+  await act(async () => press('Upgrade to Post0 Pro'));
+
+  expect(api.paywall).toHaveBeenCalled();
+  expect(api.decide).not.toHaveBeenCalled();
+});
+
+it('stops the weekly check only after the customer says so', async () => {
+  state.overview = overview({ tracker: tracker([point('c1', 0, 50)]) });
+  api.confirm.mockResolvedValueOnce(false);
+  const deleted = () =>
+    api.request.mock.calls.filter(([, options]) => options?.method === 'DELETE')
+      .length;
+  show();
+  await weekly();
+
+  await act(async () => press('Stop weekly check'));
+  expect(deleted()).toBe(0);
+
+  state.overview = overview();
+  await act(async () => press('Stop weekly check'));
+
+  expect(api.request).toHaveBeenCalledWith('/seo/trackers/t1', {
+    method: 'DELETE',
+  });
+  expect(
+    screen.queryByRole('region', { name: 'Your weekly AI score' })
+  ).toBeNull();
+});
+
+const openDone = async () => {
+  nav.push('/seo?result=c1');
+  show();
+  await screen.findByRole('heading', { name: SCORE });
+};
+
+it('offers to repeat a finished check every week, and says what that costs', async () => {
+  state.track = () => {
+    state.overview = overview({ tracker: tracker([point('c1', 0, 25)]) });
+    return reply({ id: 't1' }, 201);
+  };
+  await openDone();
+
+  expect(
+    screen.getByText('2 questions x 3 assistants: up to 6 credits a week.')
+  ).toBeTruthy();
+  expect(screen.queryByText(/Only your first/)).toBeNull();
+  expect(screen.queryByText(/free credits|monthly credits renew/)).toBeNull();
+  await act(async () => press('Check this every week'));
+
+  expect(posted('/seo/trackers')).toEqual([{ checkId: 'c1' }]);
+  expect(screen.getByText('Weekly check is on')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Check this every week' })
+  ).toBeNull();
+});
+
+const weeklyButton = () =>
+  screen.getByRole('button', {
+    name: 'Check this every week',
+  }) as HTMLButtonElement;
+
+it('warns a free workspace that the weekly check will run out', async () => {
+  state.overview = overview({ credits: free(24) });
+  await openDone();
+
+  expect(
+    screen.getByText(
+      'Your free credits do not renew. The weekly check pauses when they run out.'
+    )
+  ).toBeTruthy();
+  expect(weeklyButton().disabled).toBe(false);
+});
+
+it('does not start a weekly check a free workspace cannot pay for once', async () => {
+  state.overview = overview({ credits: free(3) });
+  await openDone();
+
+  expect(
+    screen.getByText(
+      'A weekly check needs a plan with monthly credits. A week uses 6 credits and you have 3.'
+    )
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+  expect(weeklyButton().disabled).toBe(true);
+  await act(async () => press('Check this every week'));
+  expect(posted('/seo/trackers')).toEqual([]);
+});
+
+it('does not start it for a paid workspace short of one run, and says until when', async () => {
+  state.overview = overview({
+    credits: { left: 3, limit: 300, monthly: true },
+  });
+  await openDone();
+
+  expect(
+    screen.getByText(
+      'A week uses 6 credits and you have 3. You can start it when your monthly credits renew.'
+    )
+  ).toBeTruthy();
+  expect(weeklyButton().disabled).toBe(true);
+  // there is a plan already
+  expect(
+    screen.queryByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeNull();
+  await act(async () => press('Check this every week'));
+  expect(posted('/seo/trackers')).toEqual([]);
+});
+
+it('says only the first 5 questions are repeated', async () => {
+  state.checks.c1 = checked(
+    [1, 2, 3, 4, 5, 6, 7].map((n) =>
+      answer(`a${n}`, `Question ${n}?`, 'chatgpt', 'answered', {
+        answer: 'Buffer.',
+      })
+    )
+  );
+  nav.push('/seo?result=c1');
+  show();
+
+  expect(
+    await screen.findByText(
+      '5 questions x 1 assistant: up to 5 credits a week.'
+    )
+  ).toBeTruthy();
+  expect(
+    screen.getByText('Only your first 5 questions are tracked.')
+  ).toBeTruthy();
+});
+
+it('says why a weekly check could not start', async () => {
+  state.track = () =>
+    reply({ message: 'Something else is being started.' }, 429);
+  await openDone();
+
+  await act(async () => press('Check this every week'));
+
+  expect(screen.getByText('Something else is being started.')).toBeTruthy();
+  expect(weeklyButton().disabled).toBe(false);
+});
+
+it('shows the weekly check it did not know of when a start is refused for it', async () => {
+  state.track = () => {
+    // started from another tab
+    state.overview = overview({ tracker: tracker([point('c9', 0, 50)]) });
+    return reply(
+      { message: 'You already have a weekly check. Stop it first.' },
+      409
+    );
+  };
+  await openDone();
+
+  await act(async () => press('Check this every week'));
+
+  expect(
+    screen.getByText('You already have a weekly check. Stop it first.')
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Check this every week' })
+  ).toBeNull();
+  await act(async () => press('All checks'));
+  expect(await weekly()).toBeTruthy();
+});
+
+it('does not offer a second weekly check', async () => {
+  state.overview = overview({ tracker: tracker([point('c9', 0, 50)]) });
+  await openDone();
+
+  expect(
+    screen.queryByRole('button', { name: 'Check this every week' })
+  ).toBeNull();
+  expect(screen.queryByText('Weekly check is on')).toBeNull();
 });

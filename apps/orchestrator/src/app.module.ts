@@ -12,6 +12,7 @@ import { VideoProjectActivity } from '@post0/orchestrator/activities/video.proje
 import { VideoModule } from '@post0/nestjs-libraries/videos/video.module';
 import { HealthController } from '@post0/orchestrator/health.controller';
 import { ListeningActivity } from '@post0/orchestrator/activities/listening.activity';
+import { SeoActivity } from '@post0/orchestrator/activities/seo.activity';
 
 const activities = [
   PostActivity,
@@ -23,6 +24,7 @@ const activities = [
   ClippingActivity,
   VideoProjectActivity,
   ListeningActivity,
+  SeoActivity,
 ];
 @Module({
   imports: [

@@ -4,7 +4,48 @@ import {
 } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import dayjs from 'dayjs';
 import { SeoLookupKind } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+
+type NewCheck = {
+  brand: string;
+  domain: string;
+  competitors: string;
+  credits: number;
+};
+type NewAnswer = { question: string; engine: string };
+
+// the run of a weekly check that was due at `due`, the one after at `next`
+export type SeoRun = { trackerId: string; due: Date; next: Date };
+
+// gone once the run is claimed, or the tracker paused or stopped
+const waiting = (id: string, due: Date) => ({
+  id,
+  nextRunAt: due,
+  pausedReason: null as string | null,
+  deletedAt: null as Date | null,
+});
+
+// trackers the sweep may still act on, of any workspace
+const live = {
+  deletedAt: null as Date | null,
+  organization: { deletedAt: null as Date | null },
+};
+
+const sweptSelect = {
+  id: true,
+  organizationId: true,
+  brand: true,
+  domain: true,
+  competitors: true,
+  questions: true,
+  engines: true,
+  nextRunAt: true,
+} satisfies Prisma.SeoTrackerSelect;
+
+export type SeoSweptTracker = Prisma.SeoTrackerGetPayload<{
+  select: typeof sweptSelect;
+}>;
 
 @Injectable()
 export class SeoRepository {
@@ -12,21 +53,18 @@ export class SeoRepository {
     private _seoCheck: PrismaRepository<'seoCheck'>,
     private _seoAnswer: PrismaRepository<'seoAnswer'>,
     private _seoLookup: PrismaRepository<'seoLookup'>,
+    private _seoTracker: PrismaRepository<'seoTracker'>,
     private _transaction: PrismaTransaction
   ) {}
 
   createCheck(
     org: string,
-    data: {
-      brand: string;
-      domain: string;
-      competitors: string;
-      credits: number;
-    },
-    answers: { question: string; engine: string }[]
+    data: NewCheck & { trackerId?: string },
+    answers: NewAnswer[],
+    db: Pick<Prisma.TransactionClient, 'seoCheck'> = this._seoCheck.model
   ) {
     const now = Date.now();
-    return this._seoCheck.model.seoCheck.create({
+    return db.seoCheck.create({
       data: {
         organizationId: org,
         ...data,
@@ -46,6 +84,26 @@ export class SeoRepository {
           orderBy: { createdAt: 'asc' },
         },
       },
+    });
+  }
+
+  // The claim of a weekly run and its check are one write, so a run cut off
+  // here is either still due or has its check. Nothing comes back to a caller
+  // that lost the claim
+  createRunCheck(
+    org: string,
+    { trackerId, due, next }: SeoRun,
+    data: NewCheck,
+    answers: NewAnswer[]
+  ) {
+    return this._transaction.model.$transaction(async (tx) => {
+      const { count } = await tx.seoTracker.updateMany({
+        where: { ...waiting(trackerId, due), organizationId: org },
+        data: { nextRunAt: next },
+      });
+      return count
+        ? this.createCheck(org, { ...data, trackerId }, answers, tx)
+        : undefined;
     });
   }
 
@@ -115,6 +173,26 @@ export class SeoRepository {
         competitors: true,
         createdAt: true,
       },
+    });
+  }
+
+  // weekly runs of every workspace that have no reader to fetch their answers
+  getRunningTrackerChecks(take: number) {
+    return this._seoCheck.model.seoCheck.findMany({
+      where: {
+        status: 'running',
+        trackerId: { not: null },
+        organization: { deletedAt: null },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        organizationId: true,
+        brand: true,
+        domain: true,
+        competitors: true,
+      },
+      take,
     });
   }
 
@@ -221,6 +299,122 @@ export class SeoRepository {
         data,
       })
     );
+  }
+
+  // the weekly check of a workspace, with its last 12 ended runs, a failed one
+  // included so that its week shows
+  getTracker(org: string) {
+    return this._seoTracker.model.seoTracker.findFirst({
+      where: {
+        organizationId: org,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        brand: true,
+        domain: true,
+        questions: true,
+        engines: true,
+        nextRunAt: true,
+        pausedReason: true,
+        checks: {
+          where: { status: { in: ['done', 'failed'] } },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            answers: {
+              select: { question: true, status: true, brands: true },
+            },
+          },
+          take: 12,
+        },
+      },
+    });
+  }
+
+  // the check it is started from is its first run
+  createTracker(
+    org: string,
+    data: {
+      brand: string;
+      domain: string;
+      competitors: string;
+      questions: string[];
+      engines: string[];
+      nextRunAt: Date;
+    },
+    checkId: string
+  ) {
+    return this._seoTracker.model.seoTracker.create({
+      data: {
+        organizationId: org,
+        ...data,
+        checks: { connect: { id: checkId, organizationId: org } },
+      },
+      select: { id: true },
+    });
+  }
+
+  stopTracker(org: string, id: string) {
+    return this._seoTracker.model.seoTracker.updateMany({
+      where: { id, organizationId: org, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+  }
+
+  getDueTrackers(take: number) {
+    return this._seoTracker.model.seoTracker.findMany({
+      where: {
+        ...live,
+        pausedReason: null,
+        nextRunAt: { lte: new Date() },
+      },
+      orderBy: { nextRunAt: 'asc' },
+      select: sweptSelect,
+      take,
+    });
+  }
+
+  // A look costs a plan lookup, so one an hour. updatedAt says when the last one
+  // was, and the one looked at longest ago comes first
+  getPausedTrackers(take: number) {
+    return this._seoTracker.model.seoTracker.findMany({
+      where: {
+        ...live,
+        pausedReason: { not: null },
+        updatedAt: { lte: dayjs().subtract(1, 'hour').toDate() },
+      },
+      orderBy: { updatedAt: 'asc' },
+      select: sweptSelect,
+      take,
+    });
+  }
+
+  pauseTracker(org: string, id: string, due: Date) {
+    return this._seoTracker.model.seoTracker.updateMany({
+      where: { ...waiting(id, due), organizationId: org },
+      data: { pausedReason: 'credits' },
+    });
+  }
+
+  // for a paused tracker only, and writing the same reason again moves it to
+  // the back of the line
+  setTrackerPause(
+    org: string,
+    id: string,
+    pausedReason: 'credits' | null
+  ) {
+    return this._seoTracker.model.seoTracker.updateMany({
+      where: {
+        id,
+        organizationId: org,
+        deletedAt: null,
+        pausedReason: { not: null },
+      },
+      data: { pausedReason },
+    });
   }
 
   createLookup(

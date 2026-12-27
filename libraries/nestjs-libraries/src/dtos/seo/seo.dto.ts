@@ -8,6 +8,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   MinLength,
@@ -105,6 +106,8 @@ export type SeoInsights = {
   gaps: { question: string; brands: string[] | null }[];
 };
 
+// a weekly check asks no more of a check's questions than this
+export const SEO_TRACKED_QUESTIONS = 5;
 export const SEO_RANK_DEPTH = 30;
 export const SEO_MAX_RANK_KEYWORDS = 10;
 
@@ -187,6 +190,11 @@ export class StartSeoCheckDto extends SeoBrandDto {
   @ArrayUnique()
   @IsIn(Object.keys(SEO_ENGINES), { each: true })
   engines: SeoEngine[];
+}
+
+export class StartSeoTrackerDto {
+  @IsUUID()
+  checkId: string;
 }
 
 export class SuggestSeoQuestionsDto extends SeoBrandDto {

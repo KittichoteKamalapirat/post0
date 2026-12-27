@@ -25,6 +25,7 @@ import { webUrl } from '@post0/frontend/components/inspiration/inspiration.types
 import { SEO_ENGINES } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { useSeoCheck } from '@post0/frontend/components/seo/use.seo';
 import { SeoInsightSections } from '@post0/frontend/components/seo/seo.insights';
+import { WeeklyStart } from '@post0/frontend/components/seo/seo.weekly';
 import { SeoAnswer, SeoCheck } from '@post0/frontend/components/seo/seo.types';
 
 type AnswerState =
@@ -430,6 +431,7 @@ export const SeoResult: FC<{
           {check.status === 'done' && (
             <>
               <Score check={check} />
+              <WeeklyStart check={check} />
               <Assistants check={check} />
               <SeoInsightSections check={check} />
               <Questions check={check} />

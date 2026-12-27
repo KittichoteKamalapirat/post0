@@ -152,6 +152,7 @@ const setup = ({ pro = true, configured = true } = {}) => {
       );
       return found ? omit(found, 'organizationId', 'cost') : null;
     },
+    getTracker: async (): Promise<null> => null,
     getRunningLookups: async (org: string) =>
       lookups
         .filter((p) => p.organizationId === org && p.status === 'running')
