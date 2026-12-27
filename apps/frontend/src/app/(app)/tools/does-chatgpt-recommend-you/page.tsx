@@ -20,11 +20,26 @@ const title = 'Does ChatGPT Recommend You? Free AI Answer Check';
 const description =
   'Enter your website and one question a buyer would ask. See if ChatGPT names you, which brands it names instead and which sites it read. Free, no signup.';
 
-export const metadata: Metadata = post0PageMetadata({
-  title,
-  description,
-  path,
-});
+type Props = {
+  searchParams: Promise<{ id?: string | string[]; brand?: string | string[] }>;
+};
+
+// The 404 is decided here too, so it does not carry this page's title. One
+// visitor's result is not a page for search engines
+export async function generateMetadata({
+  searchParams,
+}: Props): Promise<Metadata> {
+  if (process.env.POST0_AI_RECOMMEND_ENABLED !== 'true') {
+    notFound();
+  }
+  const { id, brand } = await searchParams;
+  return {
+    ...post0PageMetadata({ title, description, path }),
+    ...(id !== undefined || brand !== undefined
+      ? { robots: { index: false, follow: false } }
+      : {}),
+  };
+}
 
 const parts = [
   {
@@ -81,9 +96,7 @@ const schema = post0Graph(
 
 export default async function DoesChatGptRecommendYouPage({
   searchParams,
-}: {
-  searchParams: Promise<{ id?: string | string[]; brand?: string | string[] }>;
-}) {
+}: Props) {
   if (process.env.POST0_AI_RECOMMEND_ENABLED !== 'true') {
     notFound();
   }
