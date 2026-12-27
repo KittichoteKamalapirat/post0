@@ -906,6 +906,36 @@ integration('SEO in PostgreSQL', () => {
     expect(await owed()).toEqual([]);
   });
 
+  it('owes no report for a run that was stopped or starts another weekly check', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const run = (await claim(org, due))!.id;
+    await repository.endCheck(org, run, { status: 'done', credits: 0 });
+    const owes = async () =>
+      (await db.seoCheck.findUniqueOrThrow({ where: { id: run } })).reportDue;
+
+    await repository.stopTracker(await workspace(), due.id);
+    expect(await owes()).toBe(true);
+    await repository.stopTracker(org, due.id);
+    expect(await owes()).toBe(false);
+
+    // one still owing, as a run stopped before this was
+    await db.seoCheck.update({ where: { id: run }, data: { reportDue: true } });
+    await repository.createTracker(
+      org,
+      {
+        brand: 'Acme',
+        domain: 'acme.com',
+        competitors: '[]',
+        questions: body.questions,
+        engines: body.engines,
+        nextRunAt: new Date(),
+      },
+      run
+    );
+    expect(await owes()).toBe(false);
+  });
+
   it('counts a try at a to-do list up to the cap and keeps one list', async () => {
     const org = await workspace();
     const other = await workspace();
