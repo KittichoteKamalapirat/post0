@@ -683,7 +683,10 @@ export const TrackStart: FC<{
   };
 
   return (
-    <Fold title={title} aside={t('seo_weekly_state_off', 'Off')}>
+    <Fold
+      title={title}
+      aside={tracker ? undefined : t('seo_weekly_state_off', 'Off')}
+    >
       <div className="flex flex-col items-start gap-[8px] mobile:items-stretch">
         {!!tracker && (
           <p className="text-[13px] text-post0-muted [overflow-wrap:anywhere]">
