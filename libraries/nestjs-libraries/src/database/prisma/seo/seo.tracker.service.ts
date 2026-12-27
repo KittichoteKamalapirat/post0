@@ -143,7 +143,11 @@ export class SeoTrackerService {
   private async run(tracker: SeoSweptTracker) {
     // a pause leaves the run due, so it goes ahead once the credits are back
     if (!(await this.canPay(tracker))) {
-      await this._seoRepository.pauseTracker(tracker.id, tracker.nextRunAt);
+      await this._seoRepository.pauseTracker(
+        tracker.organizationId,
+        tracker.id,
+        tracker.nextRunAt
+      );
       return;
     }
 
@@ -171,6 +175,7 @@ export class SeoTrackerService {
       await this._seoRepository.getPausedTrackers(PER_CYCLE),
       async (tracker) =>
         this._seoRepository.setTrackerPause(
+          tracker.organizationId,
           tracker.id,
           (await this.canPay(tracker)) ? null : 'credits'
         )

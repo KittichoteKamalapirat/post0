@@ -223,15 +223,19 @@ const setup = ({ configured = true } = {}) => {
       trackers
         .filter((t) => live(t) && t.pausedReason)
         .map((t) => ({ ...t })),
-    pauseTracker: async (id: string, due: Date) => {
+    pauseTracker: async (org: string, id: string, due: Date) => {
       const tracker = active(id);
-      if (tracker && +tracker.nextRunAt === +due) {
+      if (tracker?.organizationId === org && +tracker.nextRunAt === +due) {
         tracker.pausedReason = 'credits';
       }
     },
-    setTrackerPause: async (id: string, pausedReason: string | null) => {
+    setTrackerPause: async (
+      org: string,
+      id: string,
+      pausedReason: string | null
+    ) => {
       const tracker = active(id);
-      if (tracker?.pausedReason) {
+      if (tracker?.organizationId === org && tracker.pausedReason) {
         tracker.pausedReason = pausedReason;
       }
     },

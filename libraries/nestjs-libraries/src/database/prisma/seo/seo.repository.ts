@@ -384,18 +384,27 @@ export class SeoRepository {
     });
   }
 
-  pauseTracker(id: string, due: Date) {
+  pauseTracker(org: string, id: string, due: Date) {
     return this._seoTracker.model.seoTracker.updateMany({
-      where: waiting(id, due),
+      where: { ...waiting(id, due), organizationId: org },
       data: { pausedReason: 'credits' },
     });
   }
 
   // for a paused tracker only, and writing the same reason again moves it to
   // the back of the line
-  setTrackerPause(id: string, pausedReason: 'credits' | null) {
+  setTrackerPause(
+    org: string,
+    id: string,
+    pausedReason: 'credits' | null
+  ) {
     return this._seoTracker.model.seoTracker.updateMany({
-      where: { id, deletedAt: null, pausedReason: { not: null } },
+      where: {
+        id,
+        organizationId: org,
+        deletedAt: null,
+        pausedReason: { not: null },
+      },
       data: { pausedReason },
     });
   }
