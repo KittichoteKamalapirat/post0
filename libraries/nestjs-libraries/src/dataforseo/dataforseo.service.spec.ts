@@ -127,6 +127,29 @@ describe('DataforseoService', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ['a refusal', { status_code: 40200, cost: 0 }, 200, true],
+      ['a refused login', { status_code: 40100, cost: 0 }, 401, true],
+      ['a refusal that names no cost', { status_code: 40100 }, 401, false],
+      [
+        'a failure that was billed',
+        { status_code: 50000, cost: 0.004, tasks: [] },
+        200,
+        false,
+      ],
+      ['an error page', '<html>bad gateway</html>', 502, false],
+      ['a success that is not JSON', 'nonsense', 200, false],
+    ])(
+      'says whether %s is known to have cost nothing',
+      async (_, body, status, free) => {
+        answer(body, status);
+
+        await expect(
+          service.post('/v3/x/task_post', {})
+        ).rejects.toMatchObject({ free });
+      }
+    );
+
     it('does not try again after a timeout, which may be billed', async () => {
       fetchMock.mockRejectedValue(
         Object.assign(new Error('timed out'), { name: 'TimeoutError' })
@@ -135,6 +158,7 @@ describe('DataforseoService', () => {
       await expect(service.post('/v3/x/task_post', {})).rejects.toMatchObject({
         code: 0,
         cost: 0,
+        free: false,
       });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
@@ -426,7 +450,7 @@ describe('DataforseoService', () => {
 
       await expect(
         service.liveAiAnswer('chatgpt', 'Which app?')
-      ).rejects.toMatchObject({ code: 40501, cost: 0 });
+      ).rejects.toMatchObject({ code: 40501, cost: 0, free: true });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });

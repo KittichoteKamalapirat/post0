@@ -399,13 +399,55 @@ describe('does ChatGPT recommend you', () => {
   });
 
   it.each([
-    ['is down', () => Promise.reject(new Error('ECONNREFUSED secret'))],
     [
       'refuses the request',
       async () => dataforseo({ status_code: 40200, cost: 0, result: null }),
     ],
+    [
+      'refuses the login',
+      async () =>
+        new Response(JSON.stringify({ status_code: 40100, cost: 0 }), {
+          status: 401,
+        }),
+    ],
   ])(
-    'fails without details and counts nothing when the provider %s',
+    'fails and counts nothing when the provider %s and bills nothing',
+    async (_, broken) => {
+      provider.mockImplementation(broken);
+
+      expect((await run()).status).toBe('failed');
+      expect(spent()).toBe(0);
+
+      provider.mockImplementation(async () => dataforseo());
+      expect((await run()).status).toBe('done');
+      expect(provider).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it.each([
+    [
+      'cannot be reached',
+      () => Promise.reject(new Error('ECONNREFUSED secret')),
+    ],
+    [
+      'times out',
+      () =>
+        Promise.reject(
+          Object.assign(new Error('secret'), { name: 'TimeoutError' })
+        ),
+    ],
+    [
+      'sends a page that cannot be read',
+      async () => new Response('<html>secret</html>'),
+    ],
+    ['sends an error page', async () => new Response('secret', { status: 502 })],
+    [
+      'fails without saying what it billed',
+      async () =>
+        new Response(JSON.stringify({ status_code: 50000 }), { status: 500 }),
+    ],
+  ])(
+    'keeps the check counted when the provider %s, which may be billed',
     async (_, broken) => {
       provider.mockImplementation(broken);
 
@@ -419,13 +461,22 @@ describe('does ChatGPT recommend you', () => {
         excerpt: '',
       });
       expect(JSON.stringify(result)).not.toContain('secret');
-      expect(spent()).toBe(0);
-
-      provider.mockImplementation(async () => dataforseo());
-      expect((await run()).status).toBe('done');
-      expect(provider).toHaveBeenCalledTimes(2);
+      expect(spent()).toBe(1);
     }
   );
+
+  it('keeps counting a paid answer that could not be saved', async () => {
+    const set = mockStore.set.bind(mockStore);
+    jest.spyOn(mockStore, 'set').mockImplementation((key, value) => {
+      if (String(value).includes('"status":"done"')) {
+        throw new Error('redis is full');
+      }
+      return set(key, value);
+    });
+
+    expect((await run()).status).toBe('failed');
+    expect(spent()).toBe(1);
+  });
 
   it('keeps counting a failed answer the provider billed', async () => {
     provider.mockImplementation(async () =>
