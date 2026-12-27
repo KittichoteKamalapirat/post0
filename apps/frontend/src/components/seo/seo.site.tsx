@@ -71,18 +71,11 @@ export const SeoSite: FC<{
   const failed = () =>
     t('seo_site_failed', 'We could not check this website. Please try again.');
 
-  const why = async (response: Response) => {
-    const message = await serverMessage(response);
-    // our own limit per address, which has no words for a customer
-    if (message?.startsWith('ThrottlerException')) {
-      return t(
-        'seo_site_busy',
-        'That is a lot of checks. Please try again in an hour.'
-      );
-    }
-    // the checker says what is wrong with a website in words for its owner
-    return ([400, 422, 429].includes(response.status) && message) || failed();
-  };
+  // the checker says what is wrong with a website in words for its owner
+  const why = async (response: Response) =>
+    ([400, 422, 429].includes(response.status) &&
+      (await serverMessage(response))) ||
+    failed();
 
   const check = async (domain: string) => {
     setDraft((d) => ({

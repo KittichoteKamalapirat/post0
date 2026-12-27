@@ -1871,11 +1871,6 @@ it.each([
     'This site was checked many times in the last hour. Try again later.',
   ],
   [
-    429,
-    'ThrottlerException: Too Many Requests',
-    'That is a lot of checks. Please try again in an hour.',
-  ],
-  [
     500,
     'Internal server error',
     'We could not check this website. Please try again.',

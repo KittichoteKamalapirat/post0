@@ -1332,7 +1332,6 @@
   "seo_site_reading": "Reading {{site}}. This can take up to half a minute.",
   "seo_site_check_again": "Check again",
   "seo_site_checked_at": "Checked at {{time}}. We read a site again after two minutes.",
-  "seo_site_busy": "That is a lot of checks. Please try again in an hour.",
   "seo_site_failed": "We could not check this website. Please try again.",
   "create_format_hook": "Hook and app recording",
   "create_format_hook_note": "A strong first line, then your app",

@@ -25,6 +25,7 @@ const TEXT_FOR_MODEL = 3000;
 const SETUP_LOCK_SECONDS = 120;
 // free for the customer, but each one reads a website and asks a model
 const MAX_SETUPS_PER_DAY = 10;
+const MAX_SITE_VISITS_PER_DAY = 60;
 const UNREAD =
   'We could not read that website. You can still fill in the form yourself.';
 
@@ -110,9 +111,23 @@ export class SeoSiteService {
     };
   }
 
+  // our server does the visiting, so a workspace gets so many websites a day
+  private async countVisit(org: string) {
+    if (
+      (await this._seoService.countToday('seoSiteVisits', org)) >
+      MAX_SITE_VISITS_PER_DAY
+    ) {
+      throw new HttpException(
+        'You checked a lot of websites today. Try again tomorrow.',
+        429
+      );
+    }
+  }
+
   // the public tool's check as it is: nothing is charged or stored
-  async check({ domain }: SeoWebsiteDto) {
+  async check(org: string, { domain }: SeoWebsiteDto) {
     this._seoService.assertEnabled();
+    await this.countVisit(org);
     return this._siteCheckService.check(domain);
   }
 

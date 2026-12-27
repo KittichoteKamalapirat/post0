@@ -7,11 +7,8 @@ import {
   Post,
   Put,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
-import { ThrottlerRealIpGuard } from '@post0/nestjs-libraries/throttler/throttler.provider';
 import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
@@ -132,11 +129,11 @@ export class SeoController {
     return this._seoSiteService.setup(org.id, body);
   }
 
-  // free, but our server does the visiting, so it has the public tool's limit
   @Post('/site')
-  @UseGuards(ThrottlerRealIpGuard)
-  @Throttle({ default: { limit: 30, ttl: 3600000 } })
-  checkSite(@Body() body: SeoWebsiteDto) {
-    return this._seoSiteService.check(body);
+  checkSite(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoWebsiteDto
+  ) {
+    return this._seoSiteService.check(org.id, body);
   }
 }
