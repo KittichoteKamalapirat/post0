@@ -2,6 +2,7 @@
 
 import { FC, useEffect, useState } from 'react';
 import { useSWRConfig } from 'swr';
+import clsx from 'clsx';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { timer } from '@post0/helpers/utils/timer';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -187,9 +188,10 @@ const BuyCredits: FC<{ monthly: boolean }> = ({ monthly }) => {
   );
 };
 
-export const CreditsLeft: FC<{ credits: SeoCredits }> = ({
-  credits: { left, limit, monthly, extra, canBuy },
-}) => {
+export const CreditsLeft: FC<{
+  credits: SeoCredits;
+  className?: string;
+}> = ({ credits: { left, limit, monthly, extra, canBuy }, className }) => {
   const t = useT();
 
   const text = () => {
@@ -225,7 +227,7 @@ export const CreditsLeft: FC<{ credits: SeoCredits }> = ({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-[8px]">
+    <div className={clsx('flex flex-wrap items-center gap-[8px]', className)}>
       <div className="rounded-full bg-post0-fill px-[12px] py-[6px] text-[13px] font-[600] tabular-nums">
         {text()}
       </div>

@@ -1039,7 +1039,7 @@ export const SeoForm: FC<{
         </ResultCard>
       )}
       <div className="flex justify-center">
-        <CreditsLeft credits={overview.credits} />
+        <CreditsLeft credits={overview.credits} className="justify-center" />
       </div>
     </div>
   );
