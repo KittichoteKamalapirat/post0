@@ -82,10 +82,39 @@ const NUMBER_WORDS = [
   'ten',
 ];
 
+// "can get you named" is a possibility, "gets you named" a promise
+const UNHEDGED = String.raw`(?<!\b(?:can|may|might|could)\s(?:also\s)?(?:help\s(?:you\s)?)?)`;
+// being said by name in an AI answer
+const NAMED = String.raw`(?:named|names?|naming|recommend\w*|mention\w*|cite[ds]?|listed|lists? you|rank\w*|appear\w*|shows? up|shown|found|seen|featured|suggested|picked|chosen|included)`;
+const ASSISTANT = String.raw`(?:AI|ChatGPT|Gemini|Google|assistants?)`;
+
 const PROMISES = [
+  // that it is certain
   /guarantee/i,
-  /\bwill\s+(\w+\s+){0,3}?(rank|name|mention|recommend|cite|list|appear|show up)\b/i,
-  /\bgets?\s+you\s+(named|mentioned|recommended|cited|listed|ranked)\b/i,
+  new RegExp(String.raw`\bensur\w*\b[^.!?]{0,60}\b${NAMED}\b`, 'i'),
+  // what will happen
+  new RegExp(
+    String.raw`(?:\bwill\b|['’]ll\b|\bgoing to\b)\s+(?:[\p{L}'’]+\s+){0,4}?${NAMED}\b`,
+    'iu'
+  ),
+  // that doing it gets them named
+  new RegExp(
+    UNHEDGED +
+      String.raw`\b(?:makes?|making|gets?|getting|helps?|helping)\s+${ASSISTANT}\s+(?:to\s+)?(?:start\s+)?(?:name|recommend|mention|cite|list|rank|show|pick|choose|include|feature)\w*\b`,
+    'i'
+  ),
+  new RegExp(
+    UNHEDGED +
+      String.raw`\b(?:(?:gets?|makes?)\s+you|helps?\s+you\s+(?:to\s+)?(?:get|be|become))\s+(?:named|mentioned|recommended|cited|listed|ranked|featured|picked)\b`,
+    'i'
+  ),
+  // that the odds or the place go up
+  /\b(doubl|tripl|multipl)\w*\s+(your\s+|the\s+)?(chances?|odds)\b/i,
+  new RegExp(
+    UNHEDGED +
+      String.raw`\b(?:boost|raise|improve|increase)s?\s+(?:your\s+|the\s+)?(?:chances?|odds)\b`,
+    'i'
+  ),
   /\brank(s|ed|ing)?\s+(you\s+)?(first|higher|top)\b/i,
   /\bnumber one\b|#\s?1\b/i,
   /\b(boost|raise|improve|increase)s?\s+your\s+(\w+\s+)?(rank|ranking|score)\b/i,

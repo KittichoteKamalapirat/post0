@@ -888,7 +888,7 @@ Copy a question or a domain exactly as the data writes it, and leave the other o
 title: at most 80 characters, starting with one of these words: ${SEO_TITLE_VERBS.join(', ')}.
 why: one sentence of at most 200 characters saying which result in the data calls for this.
 Write no web address other than the customer's website or a domain in sources.
-Only use numbers that are in the data, written as digits. Never promise that anything will change what AI or Google says about them.
+Only use numbers that are in the data, written as digits. Never promise that anything will change what AI or Google says about them. Say what an action can or may do, never what it will do.
 Write in plain, simple English for someone who does not know SEO. Give an empty list when the results call for nothing.`,
             },
             { role: 'user', content: JSON.stringify(input) },
