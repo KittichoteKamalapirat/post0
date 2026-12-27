@@ -1320,6 +1320,7 @@
   "seo_fill_reading": "Reading your website. This can take up to a minute.",
   "seo_fill_done": "Filled in. We never change what you typed. Check everything before you start.",
   "seo_fill_nothing": "We found nothing there to fill in. You can still fill in the form yourself.",
+  "seo_fill_typed": "Nothing was filled in, you have typed it all already. Clear a field to fill it again.",
   "seo_fill_unreadable": "We could not read that website. You can still fill in the form yourself.",
   "seo_fill_unavailable": "We cannot fill in from a website right now. You can still fill in the form yourself.",
   "seo_fill_failed": "We could not fill in the form. Try again, or fill it in yourself.",

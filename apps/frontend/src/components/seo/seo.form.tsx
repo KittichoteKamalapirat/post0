@@ -4,7 +4,6 @@ import 'reflect-metadata';
 import { Dispatch, FC, SetStateAction, useState } from 'react';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { uniqBy } from 'lodash';
 import { Sparkles } from 'lucide-react';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -39,16 +38,24 @@ type Fill =
   | { step: 'read'; note: string }
   | { step: 'failed'; error: string };
 
-export type SeoDraft = {
+type Rival = { name: string; domain: string };
+
+// the fields a website can fill
+type Written = {
   brand: string;
-  domain: string;
   description: string;
-  competitors: { name: string; domain: string }[];
+  competitors: Rival[];
   questions: string[];
+};
+
+export type SeoDraft = Written & {
+  domain: string;
   engines: SeoEngine[];
   // kept with the form, so that a look at another tab loses none of it
   fill: Fill;
   suggestOpen: boolean;
+  // what the last fill put in the form, '' and [] where it put nothing
+  filled: Written;
 };
 
 export const emptyDraft: SeoDraft = {
@@ -60,6 +67,7 @@ export const emptyDraft: SeoDraft = {
   engines: Object.keys(SEO_ENGINES) as SeoEngine[],
   fill: { step: 'idle' },
   suggestOpen: false,
+  filled: { brand: '', description: '', competitors: [], questions: [] },
 };
 
 const toRequest = ({
@@ -76,28 +84,86 @@ const toRequest = ({
   engines,
 });
 
-// suggested questions go after the typed ones, as many as the form takes
-const withSuggested = (typed: string[], suggested: string[]) =>
-  uniqBy([...typed, ...suggested], (p) => p.toLowerCase()).slice(
-    0,
+// The rows the customer wrote stay where they are. The others, empty or still as
+// a fill left them, give their place to what is new
+const refill = <T,>(
+  rows: T[],
+  written: (row: T) => boolean,
+  fresh: T[],
+  max: number
+) => {
+  const added = fresh.slice(0, max - rows.filter(written).length);
+  const left = [...added];
+  return {
+    rows: [
+      ...rows.flatMap((row) => (written(row) ? [row] : left.splice(0, 1))),
+      ...left,
+    ],
+    added,
+  };
+};
+
+const sameAs = (text: string) => text.trim().toLowerCase();
+
+const withNewQuestions = (
+  rows: string[],
+  written: (question: string) => boolean,
+  suggested: string[]
+) => {
+  const asked = new Set(rows.filter(written).map(sameAs));
+  return refill(
+    rows,
+    written,
+    suggested.filter((p) => !asked.has(sameAs(p))),
     MAX_QUESTIONS
   );
+};
 
-// what a website said fills the fields still empty, nothing typed is changed
-const fillFrom = (draft: SeoDraft, setup: SeoSetup): SeoDraft => ({
-  ...draft,
-  brand: draft.brand.trim() ? draft.brand : setup.brand,
-  description: draft.description.trim() ? draft.description : setup.description,
-  questions: setup.questions.length
-    ? withSuggested(toRequest(draft).questions, setup.questions)
-    : draft.questions,
-  competitors: draft.competitors.some((p) => p.name.trim() || p.domain.trim())
-    ? draft.competitors
-    : setup.competitors.map(({ name, domain }) => ({
-        name,
-        domain: domain || '',
-      })),
-});
+// What a website says goes where the customer has written nothing. A field still
+// holding what the last fill put there counts as empty, so that a second website
+// replaces the first and whatever the customer changed stays
+const fillFrom = (draft: SeoDraft, setup: SeoSetup): SeoDraft => {
+  const before = draft.filled;
+  const free = (value: string, put: string) => !value.trim() || value === put;
+  const freeBrand = free(draft.brand, before.brand);
+  const freeDescription = free(draft.description, before.description);
+  const questions = withNewQuestions(
+    draft.questions,
+    (p) => !!p.trim() && !before.questions.includes(p),
+    setup.questions
+  );
+
+  const theirs = ({ name, domain }: Rival) =>
+    !!(name.trim() || domain.trim()) &&
+    !before.competitors.some((p) => p.name === name && p.domain === domain);
+  const own = draft.competitors.filter(theirs);
+  // a customer who listed their own rivals gets none added
+  const rivals =
+    own.length && !before.competitors.length
+      ? { rows: draft.competitors, added: [] }
+      : refill(
+          draft.competitors,
+          theirs,
+          setup.competitors
+            .map(({ name, domain }) => ({ name, domain: domain || '' }))
+            .filter((p) => !own.some((o) => sameAs(o.name) === sameAs(p.name))),
+          MAX_RIVALS
+        );
+
+  return {
+    ...draft,
+    brand: freeBrand ? setup.brand : draft.brand,
+    description: freeDescription ? setup.description : draft.description,
+    questions: questions.rows.length ? questions.rows : [''],
+    competitors: rivals.rows,
+    filled: {
+      brand: freeBrand ? setup.brand : '',
+      description: freeDescription ? setup.description : '',
+      questions: questions.added,
+      competitors: rivals.added,
+    },
+  };
+};
 
 export const invalidFields = (dto: new () => object, body: object) =>
   new Set(
@@ -274,10 +340,13 @@ export const SeoForm: FC<{
         return;
       }
       const { questions } = await response.json();
-      change({
-        questions: withSuggested(request.questions, questions),
+      // into the form as it is now, which a fill may have changed since
+      setDraft((d) => ({
+        ...d,
+        questions: withNewQuestions(d.questions, (p) => !!p.trim(), questions)
+          .rows,
         suggestOpen: false,
-      });
+      }));
     } catch {
       setSuggestError(failed);
     } finally {
@@ -350,36 +419,34 @@ export const SeoForm: FC<{
         fail(error!);
         return;
       }
-      if (
-        !setup.brand &&
-        !setup.description &&
-        !setup.questions.length &&
-        !setup.competitors.length
-      ) {
-        land((d) => ({
-          ...d,
-          fill: {
-            step: 'read',
-            note: t(
-              'seo_fill_nothing',
-              'We found nothing there to fill in. You can still fill in the form yourself.'
-            ),
-          },
-        }));
-        return;
-      }
-      land((d) => ({
-        ...fillFrom(d, setup),
-        // where the description is, so it can be read and changed
-        suggestOpen: d.suggestOpen || !!setup.description,
-        fill: {
-          step: 'read',
-          note: t(
-            'seo_fill_done',
-            'Filled in. We never change what you typed. Check everything before you start.'
-          ),
-        },
-      }));
+      const said = !!(
+        setup.brand ||
+        setup.description ||
+        setup.questions.length ||
+        setup.competitors.length
+      );
+      const nothing = t(
+        'seo_fill_nothing',
+        'We found nothing there to fill in. You can still fill in the form yourself.'
+      );
+      const typed = t(
+        'seo_fill_typed',
+        'Nothing was filled in, you have typed it all already. Clear a field to fill it again.'
+      );
+      const done = t(
+        'seo_fill_done',
+        'Filled in. We never change what you typed. Check everything before you start.'
+      );
+      land((d) => {
+        const next = fillFrom(d, setup);
+        const put = Object.values(next.filled).some((p) => p.length);
+        return {
+          ...next,
+          // where the description is, so it can be read and changed
+          suggestOpen: d.suggestOpen || !!setup.description,
+          fill: { step: 'read', note: put ? done : said ? typed : nothing },
+        };
+      });
     } catch {
       fail(fillFailed());
     }
