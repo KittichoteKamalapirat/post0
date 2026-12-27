@@ -72,11 +72,14 @@ export const useSeoLookup = (id: string) => {
   });
 };
 
-// The to-do list of a finished check, made the first time it is asked for
+// The to-do list of a finished check, made the first time it is asked for. That
+// takes under a minute, so after two it is not coming
 export const useSeoTodos = (id: string) => {
   const load = useLoad();
+  const since = useRef(Date.now());
   return useSWR<SeoTodos>(`/seo/checks/${encodeURIComponent(id)}/todos`, load, {
-    refreshInterval: (data) => (data?.making ? 5000 : 0),
+    refreshInterval: (data) =>
+      data?.making && Date.now() - since.current < 2 * 60 * 1000 ? 5000 : 0,
     // each try at a list costs us a model call, so not on every look back
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
