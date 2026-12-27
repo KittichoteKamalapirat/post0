@@ -616,16 +616,20 @@ describe('does ChatGPT recommend you', () => {
   it('stops at the daily cap, but still shows the answers it has', async () => {
     process.env.POST0_AI_RECOMMEND_DAILY_CAP = '1';
     const first = await run();
+    const another = body({ question: 'What is the best planner for Reels?' });
 
-    await expect(
-      service().start(body({ site: 'other.com' }))
-    ).rejects.toMatchObject({ status: 429, message: USED_UP });
+    await expect(service().start(another)).rejects.toMatchObject({
+      status: 429,
+      message: USED_UP,
+    });
     // refused presses do not pile up, and leave nothing behind
-    await expect(
-      service().start(body({ site: 'other.com' }))
-    ).rejects.toMatchObject({ status: 429 });
+    await expect(service().start(another)).rejects.toMatchObject({
+      status: 429,
+    });
     expect(spent()).toBe(1);
     expect(await service().start(body())).toEqual(first);
+    // a question already paid for costs nothing, whoever asks it
+    expect((await run({ site: 'other.com' })).status).toBe('done');
     expect(provider).toHaveBeenCalledTimes(1);
   });
 

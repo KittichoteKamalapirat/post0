@@ -189,6 +189,8 @@ export const AiRecommend: FC<{
   const [sending, setSending] = useState(false);
   const [refused, setRefused] = useState('');
   const questionField = useRef<HTMLInputElement>(null);
+  // a check asked here is counted, a link somebody opened is not
+  const askedHere = useRef('');
   const ask = useAskAiRecommend(weekly);
   const { data, error } = useAiRecommendResult(id, name);
 
@@ -227,7 +229,9 @@ export const AiRecommend: FC<{
   useEffect(() => {
     if (done) {
       window.scrollTo({ top: 0 });
-      capturePostHogEvent('ai_recommend_finished', { named: done.named });
+      if (done.id === askedHere.current) {
+        capturePostHogEvent('ai_recommend_finished', { named: done.named });
+      }
     }
   }, [done?.id]);
 
@@ -290,6 +294,7 @@ export const AiRecommend: FC<{
       setRefused(answer.error);
       return;
     }
+    askedHere.current = answer.data.id;
     setId(answer.data.id);
     setName(typed.brand);
     window.history.replaceState(

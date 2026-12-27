@@ -61,6 +61,12 @@ type Answered = {
   names: string[] | null;
 };
 
+// What was said to a question. The site is never sent, so one paid answer
+// serves every site that asks the same
+type Said = Pick<Answered, 'answer' | 'sources' | 'names'> & {
+  askedAt: string;
+};
+
 type Kept = {
   id: string;
   site: string;
@@ -232,6 +238,10 @@ const view = (kept: Kept, typed?: string): AiRecommendResult => {
 
 const recordKey = (id: string) => `aiRecommend:${id}`;
 const lockKey = (id: string) => `aiRecommend:lock:${id}`;
+const saidKey = (question: string) =>
+  `aiRecommendAnswer:${createHash('sha256')
+    .update(question.toLowerCase())
+    .digest('hex')}`;
 
 // The free "does ChatGPT recommend you" tool on the site. It is open to anyone
 // and every new question is paid for
@@ -286,9 +296,45 @@ export class AiRecommendService {
     return counter;
   }
 
+  // a paid call. Its answer is kept for the question when it is whole
+  private async ask(id: string, question: string) {
+    const answer = await this._dataforseoService.liveAiAnswer(
+      'chatgpt',
+      question
+    );
+    if (answer.state !== 'answered') {
+      return { cost: answer.cost };
+    }
+
+    const names = await this._openAi
+      .listRecommendedBrands(answer.answer, [])
+      .catch((err): null => {
+        console.error(`AI recommend ${id}: no brands listed:`, err);
+        return null;
+      });
+    const said: Said = {
+      answer: answer.answer,
+      sources: uniq(answer.citations.map((p) => aiRecommendHost(p.domain))),
+      names,
+      askedAt: new Date().toISOString(),
+    };
+    if (names) {
+      await ioRedis.set(
+        saidKey(question),
+        JSON.stringify(said),
+        'EX',
+        KEPT_SECONDS
+      );
+    }
+    return said;
+  }
+
   private async run(
     { id, site, question, brand }: Kept,
-    counter: string
+    // already paid for by an earlier check, or else null
+    known: Said | null,
+    // the day's counter this check was counted in, when it is paid for
+    counter?: string
   ) {
     // the day's slot comes back only when the call is known to have cost nothing
     const failed = async (free: boolean) => {
@@ -300,14 +346,14 @@ export class AiRecommendService {
         checkedAt: new Date().toISOString(),
         status: 'failed',
       });
-      if (free) {
+      if (free && counter) {
         await ioRedis.decr(counter);
       }
     };
 
     try {
-      const [answer, title] = await Promise.all([
-        this._dataforseoService.liveAiAnswer('chatgpt', question),
+      const [said, title] = await Promise.all([
+        known || this.ask(id, question),
         // for the name only, so a page that cannot be read stops nothing. A
         // name already typed needs none
         brand
@@ -317,27 +363,20 @@ export class AiRecommendService {
               .then((result) => result.seen.title)
               .catch(() => ''),
       ]);
-      if (answer.state !== 'answered') {
-        await failed(!answer.cost);
+      if (!('answer' in said)) {
+        await failed(!said.cost);
         return;
       }
 
-      const names = await this._openAi
-        .listRecommendedBrands(answer.answer, [])
-        .catch((err): null => {
-          console.error(`AI recommend ${id}: no brands listed:`, err);
-          return null;
-        });
+      const { askedAt, ...answered } = said;
       await this.save({
         id,
         site,
         question,
-        checkedAt: new Date().toISOString(),
+        checkedAt: askedAt,
         status: 'done',
         brand: brand || brandFrom(site, title),
-        answer: answer.answer,
-        sources: uniq(answer.citations.map((p) => aiRecommendHost(p.domain))),
-        names,
+        ...answered,
       });
     } catch (err) {
       console.error(`AI recommend ${id} failed:`, err);
@@ -413,7 +452,8 @@ export class AiRecommendService {
       return view(pending, brand);
     }
 
-    let counter: string;
+    let said: Said | null;
+    let counter: string | undefined;
     try {
       // the one that held the lock may have finished since we looked
       const finished = await this.read(id);
@@ -421,7 +461,9 @@ export class AiRecommendService {
         await ioRedis.del(lockKey(id));
         return view(finished, brand);
       }
-      counter = await this.countToday();
+      const earlier = await ioRedis.get(saidKey(asked));
+      said = earlier ? JSON.parse(earlier) : null;
+      counter = said ? undefined : await this.countToday();
       await this.save(pending);
     } catch (err) {
       await ioRedis.del(lockKey(id));
@@ -429,7 +471,7 @@ export class AiRecommendService {
     }
 
     // not waited for: a live answer can take longer than a request may
-    this.run(pending, counter).catch((err) =>
+    this.run(pending, said, counter).catch((err) =>
       console.error(`AI recommend ${id} was not saved:`, err)
     );
     return view(pending, brand);
