@@ -1695,6 +1695,26 @@ describe('SEO MCP tools', () => {
       ]);
     });
 
+    it.each([
+      ['auditPost0Site', { domain: 'acme.com' }, 'call getPost0SiteAudit'],
+      ['getPost0SiteAudit', {}, 'Try getPost0SiteAudit again'],
+    ] as const)(
+      'says what to do when %s breaks, without talk of paid calls',
+      async (name, input, advice) => {
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const audits = double();
+        audits.start.mockRejectedValue(new Error('select secret from users'));
+        audits.get.mockRejectedValue(new Error('select secret from users'));
+
+        const failure = await call(tools(audits)[name], input).catch(
+          (err: Error) => err.message
+        );
+
+        expect(failure).toContain(advice);
+        expect(failure).not.toMatch(/paid|keyword|secret/);
+      }
+    );
+
     it.each(['pages', 'time', 'busy', 'variants'])(
       'passes on that a check stopped early: %s',
       async (limit) => {
