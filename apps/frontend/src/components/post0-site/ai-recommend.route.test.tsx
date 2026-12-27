@@ -16,8 +16,8 @@ vi.mock('./site-account', () => ({ getSiteAccount: vi.fn(async () => null) }));
 // the footer is async, so the pages are rendered without their frame
 vi.mock('./post0-site.chrome', async (original) => ({
   ...(await original<typeof import('./post0-site.chrome')>()),
-  Post0SiteHeader: () => null,
-  Post0SiteFooter: () => null,
+  Post0SiteHeader: (): null => null,
+  Post0SiteFooter: (): null => null,
 }));
 vi.mock('next/navigation', () => ({
   notFound: (): never => {
