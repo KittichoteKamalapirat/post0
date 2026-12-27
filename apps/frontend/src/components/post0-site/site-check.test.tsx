@@ -98,16 +98,14 @@ it('shows a visitor the score, the checks and a link to the result', async () =>
   ).toBeTruthy();
   expect(request).toHaveBeenCalledWith('/public/site-check?url=acme.com');
   expect(screen.getByText('59')).toBeTruthy();
-  expect(screen.getByText('/ 100')).toBeTruthy();
-  expect(screen.getByText('Kept out')).toBeTruthy();
-  expect(screen.getByText('Allowed')).toBeTruthy();
+  expect(screen.getByText('100')).toBeTruthy();
+  expect(screen.getByText('After 1 fix')).toBeTruthy();
   for (const text of [
     'What to fix',
-    'Let every AI assistant in',
     'Add these lines to your robots.txt.',
-    'What works',
+    'All 2 checks',
     'The text is there without JavaScript',
-    'Good to know',
+    'Good to know, but not scored',
     'You have none.',
     'What AI reads',
     'Acme, the post planner',
@@ -115,7 +113,16 @@ it('shows a visitor the score, the checks and a link to the result', async () =>
   ]) {
     expect(screen.getByText(text)).toBeTruthy();
   }
+  // once as a fix, once in the list of all checks
+  expect(screen.getAllByText('Let every AI assistant in')).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy prompt to fix it' })
+    );
+  });
+  expect(copied).toHaveBeenCalledWith(RESULT.prompt);
 
   await act(async () => {
     fireEvent.click(
@@ -125,6 +132,23 @@ it('shows a visitor the score, the checks and a link to the result', async () =>
   expect(copied).toHaveBeenCalledWith(
     `${POST0_SITE.url}/tools/ai-readiness-checker?site=acme.com`
   );
+});
+
+it('shows one score and no fixes when there is nothing to fix', async () => {
+  request.mockImplementation(() =>
+    reply({
+      ...RESULT,
+      score: 100,
+      prompt: null,
+      checks: RESULT.checks.slice(1),
+    })
+  );
+  visit();
+
+  expect(await screen.findByText('Good')).toBeTruthy();
+  expect(screen.getAllByText('100')).toHaveLength(1);
+  expect(screen.queryByText('What to fix')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Copy prompt/ })).toBeNull();
 });
 
 it('shows a visitor why there is no result', async () => {

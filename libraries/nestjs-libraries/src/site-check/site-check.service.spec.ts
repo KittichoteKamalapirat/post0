@@ -142,6 +142,22 @@ describe('site check', () => {
   });
 
   it.each([
+    ['', 'pass'],
+    ['<link rel="canonical" href="/">', 'pass'],
+    ['<link rel="canonical" href="https://www.acme.com/">', 'pass'],
+    ['<link rel="canonical" href="https://">', 'pass'],
+    ['<link rel="canonical" href="https://m.acme.com/">', 'pass'],
+    ['<link rel="canonical" href="about:blank">', 'pass'],
+    ['<link rel="canonical" href="https://notacme.com/">', 'fail'],
+    ['<link rel="canonical" href="https://staging.acme.dev/">', 'fail'],
+  ])('reads the official address %s', async (link, status) => {
+    site(({ pathname }) =>
+      pathname === '/' ? { body: `${link}${PAGE}` } : undefined
+    );
+    expect(point(await check('acme.com'), 'canonical').status).toBe(status);
+  });
+
+  it.each([
     'http://127.0.0.1',
     'http://2130706433',
     'https://[::1]',

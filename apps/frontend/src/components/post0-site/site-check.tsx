@@ -6,7 +6,6 @@ import { capturePostHogEvent } from '@post0/frontend/components/layout/posthog.c
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
-  SectionLabel,
 } from '@post0/frontend/components/design/primitives';
 import { Post0CopyButton } from '@post0/frontend/components/post0-site/post0-copy-button';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
@@ -48,7 +47,7 @@ const Mark: FC<{ status: SiteCheckStatus }> = ({ status }) => (
 
 const statusName = { pass: 'Passed', warn: 'Partly', fail: 'Missing' };
 
-// The color never stands alone, the word next to the score says the same
+// The color never stands alone, the number says the same
 const scoreBand = (score: number) =>
   score >= 90
     ? { name: 'Good', className: 'text-post0-score-good' }
@@ -58,48 +57,26 @@ const scoreBand = (score: number) =>
     ? { name: 'Weak', className: 'text-post0-score-weak' }
     : { name: 'Poor', className: 'text-post0-score-poor' };
 
-// Each check is one piece of the bar, as wide as the points it is worth
-const ScoreBar: FC<{ checks: SiteCheckItem[]; className: string }> = ({
-  checks,
-  className,
-}) => (
-  <div className={clsx('flex h-[6px] gap-[3px]', className)} aria-hidden="true">
-    {checks.map((check) => (
-      <span
-        key={check.id}
-        style={{ flexGrow: check.max }}
-        className="basis-0 overflow-hidden rounded-full bg-post0-fill-strong"
-      >
-        <span
-          style={{ width: `${(check.points / check.max) * 100}%` }}
-          className="block h-full rounded-full bg-current"
-        />
-      </span>
-    ))}
-  </div>
-);
-
-const Fix: FC<{ check: SiteCheckItem; open: boolean }> = ({ check, open }) => (
-  <details open={open} className="group">
+const Fix: FC<{ check: SiteCheckItem }> = ({ check }) => (
+  <details className="group">
     <summary className="flex cursor-pointer list-none items-start gap-[14px] rounded-[8px] py-[18px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink [&::-webkit-details-marker]:hidden">
-      <Mark status={check.status} />
       <span className="min-w-0 flex-1">
         <span className="sr-only">{statusName[check.status]}: </span>
-        <span className="block text-[16px] font-[600] leading-[20px]">
+        <span className="block text-[17px] font-[600] leading-[22px]">
           {check.label}
         </span>
         <span className="mt-[6px] block text-[15px] leading-[1.5] text-post0-muted [overflow-wrap:anywhere]">
           {check.found}
         </span>
       </span>
-      <span className="shrink-0 text-[13px] leading-[20px] tabular-nums text-post0-muted">
+      <span className="shrink-0 text-[17px] font-[600] leading-[22px] tabular-nums text-post0-green-ink">
         +{check.max - check.points}
       </span>
       <svg
         viewBox="0 0 12 12"
         fill="none"
         aria-hidden="true"
-        className="mt-[4px] h-[12px] w-[12px] shrink-0 text-post0-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+        className="mt-[5px] h-[12px] w-[12px] shrink-0 text-post0-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
       >
         <path
           d="m2.5 4.5 3.5 3.5 3.5-3.5"
@@ -110,7 +87,7 @@ const Fix: FC<{ check: SiteCheckItem; open: boolean }> = ({ check, open }) => (
         />
       </svg>
     </summary>
-    <div className="pb-[22px] sm:ps-[34px]">
+    <div className="pb-[22px]">
       <p className="text-[15px] leading-[1.6]">{check.fix}</p>
       {!!check.code && (
         <div className="relative mt-[14px]">
@@ -131,7 +108,7 @@ const Seen: FC<{ seen: SiteCheckResult['seen']; host: string }> = ({
   seen,
   host,
 }) => (
-  <div className="rounded-[16px] border border-post0-line bg-white p-[24px] [overflow-wrap:anywhere] sm:p-[28px]">
+  <div className="border-t border-post0-hair pt-[20px] [overflow-wrap:anywhere]">
     <p className="text-[13px] text-post0-muted">{host}</p>
     <p className="mt-[4px] text-[18px] font-[600] leading-[1.35]">
       {seen.title || 'No title'}
@@ -158,34 +135,86 @@ const Seen: FC<{ seen: SiteCheckResult['seen']; host: string }> = ({
 );
 
 // The signed-in app shows the same result in its own narrower column, under its
-// own tabs, so there it is one column in smaller type
+// own tabs, so there it is in smaller type
 const LAYOUTS = {
   page: {
+    report: 'mx-auto max-w-[760px]',
     verdict:
-      'max-w-[640px] text-[30px] font-[700] leading-[1.15] tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[40px]',
-    score:
-      'text-[72px] font-[700] leading-[0.8] tracking-[-0.04em] tabular-nums sm:text-[96px]',
-    bar: 'mt-[32px]',
-    assistants: 'mt-[40px]',
-    body: 'mt-[64px] grid gap-[56px] lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-[72px]',
-    heading: 'text-[22px] font-[700] tracking-[-0.01em]',
-    section: 'mt-[48px]',
-    aside:
-      'min-w-0 order-first lg:order-none lg:sticky lg:top-[24px] lg:self-start',
+      'text-[26px] leading-[1.15] tracking-[-0.02em] sm:text-[34px] mt-[12px]',
+    scores: 'mt-[32px] gap-[18px] sm:mt-[44px] sm:gap-[44px]',
+    score: 'text-[clamp(64px,22.5vw,88px)] sm:text-[168px]',
+    arrow: 'w-[30px] sm:w-[56px]',
+    cards: 'mt-[36px] gap-[20px] sm:mt-[48px]',
   },
   panel: {
-    verdict:
-      'text-[20px] font-[700] leading-[1.3] tracking-[-0.01em] [overflow-wrap:anywhere]',
-    score:
-      'text-[48px] font-[700] leading-[0.8] tracking-[-0.03em] tabular-nums',
-    bar: 'mt-[20px]',
-    assistants: 'mt-[20px]',
-    body: 'mt-[32px] flex flex-col gap-[32px]',
-    heading: 'text-[16px] font-[700]',
-    section: 'mt-[32px]',
-    aside: 'min-w-0',
+    report: '',
+    verdict: 'text-[20px] leading-[1.3] tracking-[-0.01em]',
+    scores: 'mt-[24px] gap-[18px] sm:gap-[28px]',
+    score: 'text-[72px]',
+    arrow: 'w-[30px]',
+    cards: 'mt-[28px] gap-[16px]',
   },
 };
+
+const cardClassName =
+  'rounded-[24px] border border-post0-line bg-white p-[20px] sm:px-[32px] sm:py-[28px]';
+const cardTitleClassName = 'text-[20px] font-[700] tracking-[-0.01em]';
+
+const Score: FC<{ score: number; label: string; className: string }> = ({
+  score,
+  label,
+  className,
+}) => (
+  <p className="flex flex-col items-center gap-[18px]">
+    <span
+      className={clsx(
+        'font-[700] leading-[0.8] tracking-[-0.05em] tabular-nums',
+        scoreBand(score).className,
+        className
+      )}
+    >
+      {score}
+    </span>
+    <span className="text-[17px] font-[600]">{label}</span>
+  </p>
+);
+
+const ACCESS: SiteCheckItem['id'][] = [
+  'robots',
+  'server',
+  'noindex',
+  'sitemap',
+  'canonical',
+];
+
+const CheckGroup: FC<{ title: string; checks: SiteCheckItem[] }> = ({
+  title,
+  checks,
+}) => (
+  <div>
+    <h4 className="flex items-baseline justify-between gap-[12px] text-[17px] font-[600]">
+      {title}
+      <span className="shrink-0 text-[15px] font-[400] tabular-nums text-post0-muted">
+        {checks.filter((check) => check.status === 'pass').length} of{' '}
+        {checks.length}
+      </span>
+    </h4>
+    <ul className="mt-[12px] flex flex-col gap-[10px]">
+      {checks.map((check) => (
+        <li
+          key={check.id}
+          className="flex items-start gap-[10px] text-[15px] leading-[20px]"
+        >
+          <Mark status={check.status} />
+          <span className="sr-only">{statusName[check.status]}: </span>
+          <span className={clsx(check.status === 'pass' && 'text-post0-muted')}>
+            {check.label}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
 
 export const SiteCheckReport: FC<{
   result: SiteCheckResult;
@@ -195,121 +224,143 @@ export const SiteCheckReport: FC<{
   const open = result.checks
     .filter((check) => check.fix)
     .sort((a, b) => b.max - b.points - (a.max - a.points));
-  const passed = result.checks.filter((check) => !check.fix);
-  const band = scoreBand(result.score);
+  const fixes = open.length === 1 ? '1 fix' : `${open.length} fixes`;
 
   return (
-    <div className="motion-safe:animate-fadeIn">
-      <div className="flex flex-col-reverse gap-[20px] sm:flex-row sm:items-end sm:justify-between sm:gap-[48px]">
-        <div className="min-w-0 max-w-[640px]">
-          <h2 className={style.verdict}>{result.verdict}</h2>
-          {!!result.prompt && (
-            <div className="mt-[20px] flex flex-wrap items-center gap-x-[16px] gap-y-[10px]">
-              <Post0CopyButton
-                text={result.prompt}
-                label="Copy prompt to fix this"
-                className={`min-h-[44px] border-post0-ink ${pillPrimaryClassName}`}
-              />
-              <span className="text-[14px] text-post0-muted">
-                Paste it into the AI that works on your site.
-              </span>
-            </div>
-          )}
-        </div>
-        <p className="flex shrink-0 items-end gap-[10px] leading-none">
-          <span className={clsx(style.score, band.className)}>
-            {result.score}
-          </span>
-          <span className="flex flex-col gap-[6px] text-[16px]">
-            <span className="font-[600]">{band.name}</span>
-            <span className="text-post0-muted">/ 100</span>
-          </span>
-        </p>
-      </div>
-      <div className={style.bar}>
-        <ScoreBar checks={result.checks} className={band.className} />
-      </div>
-
-      <ul
+    <div className={clsx('motion-safe:animate-fadeIn', style.report)}>
+      <h2
         className={clsx(
-          style.assistants,
-          'grid overflow-hidden rounded-[16px] border border-post0-line bg-white divide-y divide-post0-hair sm:grid-cols-5 sm:divide-x sm:divide-y-0'
+          'mx-auto max-w-[620px] text-center font-[700] [overflow-wrap:anywhere] [text-wrap:balance]',
+          style.verdict
         )}
       >
-        {result.assistants.map((assistant) => (
-          <li
-            key={assistant.id}
-            className="flex items-center justify-between gap-[8px] px-[20px] py-[14px] sm:flex-col sm:items-start sm:py-[18px]"
-          >
-            <span className="text-[15px] font-[600]">{assistant.name}</span>
-            <span className="flex items-center gap-[8px] text-[14px] text-post0-muted">
-              <Mark status={assistant.allowed ? 'pass' : 'fail'} />
-              {assistant.allowed ? 'Allowed' : 'Kept out'}
-            </span>
-          </li>
-        ))}
-      </ul>
+        {result.verdict}
+      </h2>
+      <div className={clsx('flex items-center justify-center', style.scores)}>
+        <Score
+          score={result.score}
+          label={open.length ? 'Now' : scoreBand(result.score).name}
+          className={style.score}
+        />
+        {!!open.length && (
+          <>
+            <svg
+              viewBox="0 0 48 24"
+              fill="none"
+              aria-hidden="true"
+              className={clsx(
+                'mb-[36px] shrink-0 text-post0-muted',
+                style.arrow
+              )}
+            >
+              <path
+                d="M2 12h43M36 3l9 9-9 9"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <Score
+              score={100}
+              label={`After ${fixes}`}
+              className={style.score}
+            />
+          </>
+        )}
+      </div>
 
-      <div className={style.body}>
-        <div className="min-w-0">
-          {!!open.length && (
-            <section>
-              <h3 className={style.heading}>What to fix</h3>
-              <div className="mt-[12px] divide-y divide-post0-hair border-y border-post0-hair">
-                {open.map((check, index) => (
-                  <Fix key={check.id} check={check} open={index === 0} />
-                ))}
+      <div className={clsx('flex flex-col', style.cards)}>
+        {!!open.length && (
+          <section className={cardClassName}>
+            <h3 className={cardTitleClassName}>What to fix</h3>
+            <div className="mt-[16px] divide-y divide-post0-hair border-t border-post0-hair">
+              {open.map((check) => (
+                <Fix key={check.id} check={check} />
+              ))}
+            </div>
+            {!!result.prompt && (
+              <div className="mt-[8px] text-center">
+                <Post0CopyButton
+                  text={result.prompt}
+                  label={
+                    open.length === 1
+                      ? 'Copy prompt to fix it'
+                      : `Copy prompt to fix all ${open.length}`
+                  }
+                  icon={
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      aria-hidden="true"
+                      className="me-[12px] h-[20px] w-[20px]"
+                    >
+                      <rect
+                        x="7"
+                        y="7"
+                        width="10"
+                        height="10"
+                        rx="2.5"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                      />
+                      <path
+                        d="M13 7V5.5A2.5 2.5 0 0 0 10.5 3h-5A2.5 2.5 0 0 0 3 5.5v5A2.5 2.5 0 0 0 5.5 13H7"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  }
+                  className={`min-h-[60px] w-full border-post0-ink !text-[18px] ${pillPrimaryClassName}`}
+                />
+                <p className="mt-[14px] text-[15px] text-post0-muted">
+                  Paste it into the AI that works on your site.
+                </p>
               </div>
-            </section>
-          )}
+            )}
+          </section>
+        )}
 
-          {!!passed.length && (
-            <section className={clsx(!!open.length && style.section)}>
-              <h3 className={style.heading}>What works</h3>
-              <ul className="mt-[12px] divide-y divide-post0-hair border-y border-post0-hair">
-                {passed.map((check) => (
-                  <li
-                    key={check.id}
-                    className="flex items-start gap-[14px] py-[14px]"
-                  >
-                    <Mark status="pass" />
-                    <span className="min-w-0">
-                      <span className="block text-[15px] font-[600] leading-[20px]">
-                        {check.label}
-                      </span>
-                      <span className="mt-[2px] line-clamp-2 text-[14px] leading-[1.5] text-post0-muted [overflow-wrap:anywhere]">
-                        {check.found}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section className={style.section}>
-            <h3 className={style.heading}>Good to know</h3>
-            <p className="mt-[4px] text-[14px] text-post0-muted">
-              These do not change your score.
-            </p>
-            <dl className="mt-[12px] divide-y divide-post0-hair border-y border-post0-hair">
+        <section className={cardClassName}>
+          <h3 className={cardTitleClassName}>
+            All {result.checks.length} checks
+          </h3>
+          <div className="mt-[20px] grid gap-x-[48px] gap-y-[28px] sm:grid-cols-2">
+            <CheckGroup
+              title="Can AI get in?"
+              checks={result.checks.filter((c) => ACCESS.includes(c.id))}
+            />
+            <CheckGroup
+              title="Can AI read it?"
+              checks={result.checks.filter((c) => !ACCESS.includes(c.id))}
+            />
+          </div>
+          <div className="mt-[28px] border-t border-post0-hair pt-[20px]">
+            <h4 className="text-[15px] font-[600]">
+              Good to know, but not scored
+            </h4>
+            <dl className="mt-[6px]">
               {result.extras.map((extra) => (
                 <div
                   key={extra.id}
-                  className="grid gap-[2px] py-[14px] text-[14px] leading-[1.5] sm:grid-cols-[150px_1fr] sm:gap-[16px]"
+                  className="grid gap-[2px] py-[8px] text-[15px] leading-[1.5] sm:grid-cols-[150px_1fr] sm:gap-[16px]"
                 >
-                  <dt className="font-[600]">{extra.label}</dt>
+                  <dt>{extra.label}</dt>
                   <dd className="text-post0-muted">{extra.found}</dd>
                 </div>
               ))}
             </dl>
-          </section>
-        </div>
+          </div>
+        </section>
 
-        <aside className={style.aside}>
-          <SectionLabel className="mb-[12px]">What AI reads</SectionLabel>
-          <Seen seen={result.seen} host={result.host} />
-        </aside>
+        <section className={cardClassName}>
+          <h3 className={cardTitleClassName}>What AI reads</h3>
+          <div className="mt-[16px]">
+            <Seen seen={result.seen} host={result.host} />
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -446,7 +497,7 @@ export const SiteCheck: FC<{ initialSite: string }> = ({ initialSite }) => {
             {result ? (
               <>
                 <SiteCheckReport result={result} />
-                <div className="mt-[56px] flex flex-wrap items-center gap-[10px]">
+                <div className="mx-auto mt-[32px] flex max-w-[760px] flex-wrap items-center gap-[10px]">
                   <Post0CopyButton
                     text={`${
                       POST0_SITE.url
