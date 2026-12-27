@@ -1,0 +1,576 @@
+import 'reflect-metadata';
+import dns from 'node:dns';
+import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
+import { gzipSync } from 'node:zlib';
+import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { SeoAuditCrawler, SeoAuditRow } from './seo.audit.crawler';
+
+type Answer = {
+  status?: number;
+  type?: string;
+  headers?: Record<string, string>;
+  body?: string | Buffer;
+};
+
+const HOME = 'https://shop.fixture.test/';
+const at = (path: string) => new URL(path, HOME).href;
+
+const html = (body: string, head = '<title>Shoes</title>', lang = 'en') => ({
+  body: `<!doctype html><html lang="${lang}"><head>${head}</head><body>${body}</body></html>`,
+});
+const links = (...paths: string[]) =>
+  paths.map((path) => `<a href="${path}">more</a>`).join(' ');
+const moved = (location: string, status = 301) => ({
+  status,
+  headers: { location },
+});
+
+// every address as "host/path?query", the site under test by default
+let pages: Record<string, Answer>;
+let asked: string[];
+let dispatchers: unknown[];
+let agents: string[];
+let server: Server;
+let port: number;
+
+const serve = (answers: Record<string, Answer>) => {
+  pages = Object.fromEntries(
+    Object.entries(answers).map(([path, answer]) => [
+      path.startsWith('/') ? `shop.fixture.test${path}` : path,
+      answer,
+    ])
+  );
+};
+
+const answer = (req: IncomingMessage, res: ServerResponse) => {
+  const found = pages[`${req.headers['x-host']}${req.url}`] ?? {
+    status: 404,
+    body: 'not here',
+  };
+  res.writeHead(found.status ?? 200, {
+    'content-type': found.type ?? 'text/html; charset=utf-8',
+    ...found.headers,
+  });
+  res.end(found.body ?? '');
+};
+
+const realFetch = global.fetch;
+
+// The names of the fixture do not exist, so what the crawler asks for is sent
+// to the local server, after checking it asked through the safe connection
+const fakeNames = () =>
+  jest.spyOn(global, 'fetch').mockImplementation((input: any, init: any) => {
+    const url = new URL(String(input));
+    asked.push(url.href);
+    dispatchers.push(init.dispatcher);
+    agents.push(init.headers['user-agent']);
+    return realFetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, {
+      redirect: init.redirect,
+      signal: init.signal,
+      headers: { ...init.headers, 'x-host': url.host },
+    });
+  });
+
+const crawl = async (
+  over: Partial<Parameters<SeoAuditCrawler['crawl']>[1]> = {}
+) => {
+  const written: SeoAuditRow[] = [];
+  const result = await new SeoAuditCrawler().crawl(new URL(HOME), {
+    maxPages: 50,
+    onPage: async (row) => {
+      written.push(row);
+      return true;
+    },
+    ...over,
+  });
+  return { result, written };
+};
+
+const read = async (over: Parameters<typeof crawl>[0] = {}) => {
+  const { result, written } = await crawl(over);
+  if (!('rows' in result)) {
+    throw new Error(JSON.stringify(result));
+  }
+  return { ...result, written };
+};
+
+const paths = (rows: SeoAuditRow[]) =>
+  rows.map((p) => p.url.replace(HOME, '/'));
+
+beforeAll(async () => {
+  server = createServer(answer);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  port = (server.address() as { port: number }).port;
+});
+afterAll(async () => {
+  server.closeAllConnections();
+  await new Promise((done) => server.close(done));
+});
+beforeEach(() => {
+  asked = [];
+  dispatchers = [];
+  agents = [];
+  fakeNames();
+});
+afterEach(() => jest.restoreAllMocks());
+
+describe('SeoAuditCrawler', () => {
+  it('follows the links of the website breadth first, each address once', async () => {
+    serve({
+      '/': html(
+        links(
+          '/a',
+          '/b#top',
+          '/b?utm_source=x',
+          'https://elsewhere.test/out',
+          'mailto:me@shop.fixture.test',
+          'javascript:void(0)',
+          'ftp://shop.fixture.test/file',
+          '/photo.jpg',
+          '/cdn-cgi/l/email-protection'
+        )
+      ),
+      '/a': html(links('/c', '/', '/b')),
+      '/b': html(links('/c')),
+      '/c': html('the end'),
+    });
+
+    const { rows, limit, linksDone, home } = await read();
+
+    expect(paths(rows)).toEqual(['/', '/a', '/b', '/c']);
+    expect(home).toBe(HOME);
+    expect(limit).toBeNull();
+    expect(linksDone).toBe(true);
+    expect(rows[0].facts.content!.links).toEqual([at('/a'), at('/b')]);
+    expect(asked.filter((p) => !/robots|sitemap/.test(p))).toEqual([
+      HOME,
+      at('/a'),
+      at('/b'),
+      at('/c'),
+    ]);
+  });
+
+  it('asks everything through the connection that refuses private addresses, by name', async () => {
+    serve({ '/': html(links('/a')), '/a': html('a') });
+
+    await read();
+
+    expect(dispatchers.length).toBeGreaterThan(3);
+    expect(dispatchers.every((p) => p === ssrfSafeDispatcher)).toBe(true);
+    expect(agents.every((p) => p.includes('Post0SiteCheck/1.0'))).toBe(true);
+  });
+
+  it('keeps what a visitor without JavaScript finds on a page', async () => {
+    serve({
+      '/': html(
+        `<h1>Running shoes</h1><p>${'soft light shoes '.repeat(40)}</p>
+         <img src="a.png"><img src="b.png" alt=""><img src="c.png" alt="c">
+         <noscript><img src="pixel.gif"></noscript>
+         <template><a href="/never">x</a><img src="d.png"></template>
+         <script>document.write('<a href="/also-never">x</a>')</script>`,
+        `<title>Shoes</title><meta name="description" content="We sell shoes">
+         <link rel="canonical" href="/home"><base href="/">`,
+        'th'
+      ),
+    });
+
+    const { rows } = await read();
+
+    expect(rows[0].facts).toEqual({
+      finalUrl: HOME,
+      hops: 0,
+      status: 200,
+      content: {
+        title: 'Shoes',
+        description: 'We sell shoes',
+        headings: 1,
+        words: expect.any(Number),
+        canonical: at('/home'),
+        noindex: false,
+        imagesWithoutAlt: 1,
+        lang: 'th',
+        links: [],
+      },
+    });
+    expect(rows[0].facts.content!.words).toBeGreaterThan(100);
+  });
+
+  it('sees noindex in the header as well as in the page', async () => {
+    serve({
+      '/': html(links('/a', '/b')),
+      '/a': { ...html('a'), headers: { 'x-robots-tag': 'noindex' } },
+      '/b': html('b', '<meta name="robots" content="none">'),
+    });
+
+    const { rows } = await read();
+
+    expect(rows.map((p) => p.facts.content!.noindex)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('stops at the page limit', async () => {
+    serve({
+      '/': html(links('/a', '/b', '/c', '/d')),
+      '/a': html('a'),
+      '/b': html('b'),
+      '/c': html('c'),
+      '/d': html('d'),
+    });
+
+    const { rows, limit, linksDone } = await read({ maxPages: 3 });
+
+    expect(paths(rows)).toEqual(['/', '/a', '/b']);
+    expect(limit).toBe('pages');
+    expect(linksDone).toBe(false);
+    expect(asked).not.toContain(at('/c'));
+  });
+
+  it('never asks for what robots.txt keeps it from', async () => {
+    serve({
+      '/robots.txt': {
+        type: 'text/plain',
+        body: 'User-agent: *\nDisallow: /nothing\n\nUser-agent: Post0SiteCheck\nDisallow: /private',
+      },
+      '/': html(links('/private/a', '/open', '/hop')),
+      '/open': html('open'),
+      '/hop': moved('/private/b'),
+      '/private/a': html('secret'),
+      '/private/b': html('secret'),
+    });
+
+    const { rows, blocked } = await read();
+
+    expect(paths(rows)).toEqual(['/', '/open']);
+    expect(blocked).toBe(2);
+    expect(asked.some((p) => p.includes('/private'))).toBe(false);
+  });
+
+  it.each([
+    [
+      'robots.txt fails',
+      { '/robots.txt': { status: 500 }, '/': html('a') },
+      /robots\.txt/,
+    ],
+    [
+      'robots.txt keeps it out',
+      {
+        '/robots.txt': { type: 'text/plain', body: 'User-agent: *\nDisallow: /' },
+        '/': html('a'),
+      },
+      /asks us not to read it/,
+    ],
+    ['the home page is gone', {}, /error 404/],
+    [
+      'the website turns it away',
+      { '/': { status: 403 } },
+      /turned our checker away \(error 403\)/,
+    ],
+    [
+      'the home page leads elsewhere',
+      { '/': moved('https://other.test/') },
+      /sends visitors to other\.test\. Check that website instead/,
+    ],
+    [
+      'the home page is a file',
+      { '/': { type: 'application/pdf', body: '%PDF' } },
+      /not a web page/,
+    ],
+    [
+      'the home page goes in circles',
+      { '/': moved('/a'), '/a': moved('/') },
+      /could not open/,
+    ],
+  ])('reads nothing when %s', async (_, answers, message) => {
+    serve(answers as Record<string, Answer>);
+
+    const { result, written } = await crawl();
+
+    expect(result).toEqual({ refused: expect.stringMatching(message) });
+    expect(written).toEqual([]);
+    expect(asked.some((p) => p.includes('other.test'))).toBe(false);
+  });
+
+  it('records the status of a page that does not load', async () => {
+    serve({
+      '/': html(links('/gone', '/down')),
+      '/down': { status: 500 },
+    });
+
+    const { rows, linksDone } = await read();
+
+    expect(rows.slice(1).map((p) => p.facts)).toEqual([
+      { finalUrl: at('/gone'), hops: 0, status: 404 },
+      { finalUrl: at('/down'), hops: 0, status: 500 },
+    ]);
+    // a page that is down may have had links
+    expect(linksDone).toBe(false);
+  });
+
+  it('follows redirects within the website and no further', async () => {
+    serve({
+      '/': html(links('/old', '/away', '/loop', '/new', '/inner')),
+      '/old': moved('/older'),
+      '/older': moved('https://www.shop.fixture.test/new', 302),
+      'www.shop.fixture.test/new': html('new'),
+      '/new': html('new without www'),
+      '/away': moved('https://elsewhere.test/in'),
+      '/loop': moved('/loop'),
+      '/inner': moved('http://10.0.0.1/admin'),
+    });
+
+    const { rows } = await read();
+
+    expect(paths(rows)).toEqual(['/', '/old', '/loop', '/new']);
+    expect(rows[1].facts).toMatchObject({
+      finalUrl: 'https://www.shop.fixture.test/new',
+      hops: 2,
+    });
+    expect(rows[2].facts).toMatchObject({ status: null, failure: 'loop' });
+    expect(asked.some((p) => /elsewhere\.test|10\.0\.0\.1/.test(p))).toBe(false);
+  });
+
+  it('counts an address that leads to a page already read as the same page', async () => {
+    serve({
+      '/': html(links('/a', '/about-us')),
+      '/a': html('a'),
+      '/about-us': moved('/a'),
+    });
+
+    const { rows } = await read();
+
+    expect(rows[2].facts).toEqual({
+      finalUrl: at('/a'),
+      hops: 1,
+      status: 200,
+      alias: true,
+    });
+  });
+
+  it('reads the sitemap, index and all, and visits what only it lists', async () => {
+    serve({
+      '/robots.txt': {
+        type: 'text/plain',
+        body: `Sitemap: ${at('/maps.xml')}`,
+      },
+      '/maps.xml': {
+        type: 'application/xml',
+        body: `<?xml version="1.0"?><sitemapindex><sitemap><loc>${at(
+          '/one.xml'
+        )}</loc></sitemap><sitemap><loc>https://elsewhere.test/two.xml</loc></sitemap></sitemapindex>`,
+      },
+      '/one.xml': {
+        type: 'application/xml',
+        body: `<urlset><url><loc>${HOME}</loc></url><url><loc><![CDATA[${at(
+          '/hidden?b=2&a=1'
+        )}]]></loc></url><url><loc>${at(
+          '/linked'
+        )}</loc></url><url><loc>https://elsewhere.test/x</loc></url></urlset>`,
+      },
+      '/': html(links('/linked')),
+      '/linked': html('linked'),
+      '/hidden?a=1&b=2': html('hidden'),
+    });
+
+    const { rows, sitemap } = await read();
+
+    expect(paths(rows)).toEqual(['/', '/linked', '/hidden?a=1&b=2']);
+    expect(sitemap).toEqual({
+      // the file on another website is not read
+      state: 'partial',
+      urls: [HOME, at('/hidden?a=1&b=2'), at('/linked')],
+    });
+    expect(asked.some((p) => p.includes('elsewhere.test'))).toBe(false);
+  });
+
+  it('decodes the addresses of a sitemap', async () => {
+    serve({
+      '/sitemap.xml': {
+        type: 'application/xml',
+        body: `<urlset><url><loc>${at('/s?x=1')}&amp;y=2</loc></url></urlset>`,
+      },
+      '/': html('home'),
+    });
+
+    const { sitemap } = await read();
+
+    expect(sitemap).toEqual({ state: 'read', urls: [at('/s?x=1&y=2')] });
+  });
+
+  it.each([
+    ['there is none', {}, 'none'],
+    [
+      '/sitemap.xml answers with a web page',
+      { '/sitemap.xml': html('not a sitemap') },
+      'none',
+    ],
+    [
+      'the one robots.txt names does not load',
+      {
+        '/robots.txt': {
+          type: 'text/plain',
+          body: `Sitemap: ${at('/gone.xml')}`,
+        },
+      },
+      'unreadable',
+    ],
+    [
+      'it is packed',
+      {
+        '/sitemap.xml': {
+          type: 'application/gzip',
+          body: gzipSync(`<urlset><loc>${HOME}</loc></urlset>`),
+        },
+      },
+      'unreadable',
+    ],
+  ])('says what became of the sitemap when %s', async (_, answers, state) => {
+    serve({ '/': html('home'), ...(answers as Record<string, Answer>) });
+
+    const { sitemap } = await read();
+
+    expect(sitemap).toEqual({ state, urls: [] });
+  });
+
+  it('gives up on addresses that only differ by what follows the question mark', async () => {
+    serve({
+      '/': html(links('/cal?m=1', '/cal?m=2', '/cal?m=3', '/cal?m=4')),
+      '/cal?m=1': html('1'),
+      '/cal?m=2': html('2'),
+      '/cal?m=3': html('3'),
+      '/cal?m=4': html('4'),
+    });
+
+    const { rows, linksDone } = await read();
+
+    expect(paths(rows)).toEqual(['/', '/cal?m=1', '/cal?m=2', '/cal?m=3']);
+    expect(linksDone).toBe(false);
+  });
+
+  it('gives up on a path that keeps getting longer', async () => {
+    const deep = (level: number) => `/${'d/'.repeat(level)}`;
+    serve(
+      Object.fromEntries(
+        Array.from({ length: 20 }, (_, level) => [
+          level ? deep(level) : '/',
+          html(links(deep(level + 1))),
+        ])
+      )
+    );
+
+    const { rows, linksDone } = await read();
+
+    // the home page and ten levels down
+    expect(rows).toHaveLength(11);
+    expect(linksDone).toBe(false);
+  });
+
+  it('reads no more than a set amount of a page, however it is packed', async () => {
+    const huge = `<html><body>${'<p>word word word</p>'.repeat(400000)}${links(
+      '/past-the-limit'
+    )}</body></html>`;
+    serve({
+      '/': html(links('/huge', '/bomb')),
+      '/huge': { body: huge },
+      '/bomb': {
+        headers: { 'content-encoding': 'gzip' },
+        body: gzipSync(huge),
+      },
+    });
+
+    const { rows } = await read();
+
+    expect(paths(rows)).toEqual(['/', '/huge', '/bomb']);
+    expect(asked).not.toContain(at('/past-the-limit'));
+  });
+
+  it('asks only for what an earlier try did not read', async () => {
+    serve({
+      '/': html(links('/a', '/b')),
+      '/a': html(links('/c')),
+      '/b': html('b'),
+      '/c': html('c'),
+    });
+    const first = await read({ maxPages: 2 });
+    asked = [];
+
+    const { rows, written } = await read({ known: first.rows });
+
+    expect(paths(rows)).toEqual(['/', '/a', '/b', '/c']);
+    expect(paths(written)).toEqual(['/b', '/c']);
+    expect(asked).not.toContain(HOME);
+    expect(asked).not.toContain(at('/a'));
+  });
+
+  it('stops when it is told to', async () => {
+    serve({ '/': html(links('/a', '/b', '/c')), '/a': html('a') });
+
+    const result = await new SeoAuditCrawler().crawl(new URL(HOME), {
+      maxPages: 50,
+      onPage: async () => false,
+    });
+
+    expect(result).toEqual({ stopped: true });
+    expect(asked).not.toContain(at('/a'));
+  });
+
+  it('stops when its time is up, without blaming the page it was reading', async () => {
+    const time = new AbortController();
+    serve({ '/': html(links('/a', '/b')), '/a': html('a'), '/b': html('b') });
+
+    const { rows, limit, linksDone } = await read({
+      until: time.signal,
+      onPage: async () => {
+        time.abort();
+        return true;
+      },
+    });
+
+    expect(paths(rows)).toEqual(['/']);
+    expect(limit).toBe('time');
+    expect(linksDone).toBe(false);
+  });
+
+  it('falls back to http when the website has no https', async () => {
+    serve({ '/': html('home') });
+    jest.restoreAllMocks();
+    fakeNames();
+    const through = (global.fetch as jest.Mock).getMockImplementation()!;
+    (global.fetch as jest.Mock).mockImplementation((input: any, init: any) =>
+      String(input).startsWith('https:')
+        ? Promise.reject(new TypeError('no https'))
+        : through(input, init)
+    );
+
+    const { home } = await read();
+
+    expect(home).toBe('http://shop.fixture.test/');
+  });
+
+  it('does not connect to a name that points into a private network', async () => {
+    jest.restoreAllMocks();
+    const lookup = jest
+      .spyOn(dns, 'lookup')
+      .mockImplementation(((_: string, options: any, done: any) =>
+        done(
+          null,
+          options.all ? [{ address: '10.0.0.5', family: 4 }] : '10.0.0.5',
+          4
+        )) as any);
+    const started = Date.now();
+
+    const result = await new SeoAuditCrawler().crawl(
+      new URL('https://inside.fixture.test/'),
+      { maxPages: 5, onPage: async () => true }
+    );
+
+    expect(lookup).toHaveBeenCalled();
+    expect(result).toEqual({
+      refused: expect.stringMatching(/robots\.txt|could not open/),
+    });
+    // refused at the lookup, not after waiting for a machine that is not there
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+});
