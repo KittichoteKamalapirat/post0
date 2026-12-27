@@ -151,7 +151,7 @@ export const emailLayout = ({
         <tr>
           <td align="center" style="padding:20px 4px 0;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">
             Sent by <a href="${site}" target="_blank" style="color:${colors.muted}">Post0</a>, the social media scheduler.<br />
-            <a href="${site}/settings" target="_blank" style="color:${colors.muted}">Email preferences</a>
+            <a href="${site}/profile" target="_blank" style="color:${colors.muted}">Email preferences</a>
           </td>
         </tr>
       </table>
