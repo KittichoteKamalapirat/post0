@@ -1500,6 +1500,23 @@ integration('SEO in PostgreSQL', () => {
       expect(await inLine()).toEqual([ids[1]]);
     });
 
+    it('reads the newest of two live trackers of a workspace', async () => {
+      const org = await workspace();
+      const row = {
+        organizationId: org,
+        domain: 'acme.com',
+        market: 'us',
+        keywords: watched,
+        nextRunAt: nextWeek(),
+      };
+      await db.seoRankTracker.create({
+        data: { ...row, createdAt: longAgo(60).createdAt },
+      });
+      const newest = await db.seoRankTracker.create({ data: row });
+
+      expect((await repository.getRankTracker(org))!.id).toBe(newest.id);
+    });
+
     it('lists the weekly runs that have not ended, of live workspaces', async () => {
       const [org, gone] = [await workspace(), await workspace()];
       // one the customer is running by hand

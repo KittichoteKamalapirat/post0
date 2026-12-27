@@ -88,9 +88,10 @@ export const rankMemory = ({
       settle(id, data.credits);
     },
     getRankTracker: jest.fn(async (org: string) => {
-      const tracker = trackers.find(
-        (t) => t.organizationId === org && !t.deletedAt
-      );
+      const tracker = sortBy(
+        trackers.filter((t) => t.organizationId === org && !t.deletedAt),
+        (t) => -t.createdAt
+      )[0];
       return tracker
         ? {
             ...tracker,
@@ -111,6 +112,7 @@ export const rankMemory = ({
         pausedReason: null,
         deletedAt: null,
         emailEnabled: true,
+        createdAt: new Date(),
         updatedAt: new Date(),
         ...data,
       };

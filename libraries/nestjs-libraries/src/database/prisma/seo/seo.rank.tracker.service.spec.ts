@@ -546,6 +546,25 @@ describe('the weekly rank run', () => {
     env.trackers.forEach((t, i) => (t.nextRunAt = inDays(i - 20).toDate()));
   };
 
+  // two live rows got past the start lock
+  it('runs only the newest of two trackers of a workspace, and stops the other', async () => {
+    const env = setup();
+    const id = await env.track();
+    const older = {
+      ...env.trackers[0],
+      id: 'tracker-older',
+      createdAt: inDays(-1).toDate(),
+    };
+    env.trackers.unshift(older);
+    env.makeDue();
+
+    await env.service.startDueRuns();
+
+    expect(env.paid()).toEqual([2, 2]);
+    expect(older.deletedAt).toBeTruthy();
+    expect((await env.tracked()).id).toBe(id);
+  });
+
   it('gets past ten that cannot be run', async () => {
     const env = setup();
     await eleven(env);
