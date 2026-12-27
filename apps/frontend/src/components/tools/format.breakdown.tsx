@@ -7,6 +7,7 @@ import {
   pillOutlineClassName,
   pillPrimaryClassName,
 } from '@post0/frontend/components/design/primitives';
+import { seen, Working } from '@post0/frontend/components/design/working';
 import { useFormatBreakdown } from '@post0/frontend/components/tools/use.tools';
 import {
   FORMAT_IDEA_LENGTH,
@@ -45,12 +46,11 @@ export const FormatBreakdown: FC<{
   const ready =
     words.trim().length >= VIDEO_WORDS_MIN_LENGTH &&
     !!idea.trim() &&
-    !working &&
     tries.left > 0;
 
   const run = async () => {
     setWorking(true);
-    const { data, error } = await breakDown(words, idea);
+    const { data, error } = await seen(breakDown(words, idea));
     setWorking(false);
     if (!data) {
       toaster.show(
@@ -156,6 +156,18 @@ export const FormatBreakdown: FC<{
     );
   }
 
+  if (working) {
+    return (
+      <Working
+        steps={[
+          t('format_step_read', 'Reading the video'),
+          t('format_step_name', 'Finding its format'),
+          t('format_step_write', 'Writing yours in the same format'),
+        ]}
+      />
+    );
+  }
+
   return (
     <form
       onSubmit={(event) => {
@@ -233,9 +245,7 @@ export const FormatBreakdown: FC<{
             disabled={!ready}
             className={`${pillPrimaryClassName} inline-flex ms-auto h-[44px] px-[20px] text-[14px] mobile:w-full`}
           >
-            {working
-              ? t('format_working', 'Reading the video')
-              : t('format_run', 'Get the format')}
+            {t('format_run', 'Get the format')}
           </button>
         </div>
       </div>

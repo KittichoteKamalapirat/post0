@@ -199,17 +199,13 @@ const DONE: Stored[] = [
   answer('a3', BEST, 'google_ai_overview', 'no_answer'),
   answer('a4', CHEAP, 'chatgpt', 'answered', {
     answer: 'Buffer has a free plan, and Later too.',
-    citations: [
-      cited('https://reddit.com/r/scheduling', null, 'reddit.com'),
-    ],
+    citations: [cited('https://reddit.com/r/scheduling', null, 'reddit.com')],
     found: ['Later'],
   }),
   answer('a5', CHEAP, 'gemini', 'failed'),
   answer('a6', CHEAP, 'google_ai_overview', 'answered', {
     answer: 'See the list.',
-    citations: [
-      cited('https://tomandjerry.com/list', null, 'tomandjerry.com'),
-    ],
+    citations: [cited('https://tomandjerry.com/list', null, 'tomandjerry.com')],
   }),
 ];
 
@@ -355,8 +351,16 @@ const type = (label: string, value: string) =>
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
 
+// the form without what a website says, as a customer opens it
+const byHand = async () => {
+  await screen.findByRole('button', { name: 'Fill in' });
+  const open = screen.queryByRole('button', { name: 'Fill it in myself' });
+  if (open) {
+    fireEvent.click(open);
+  }
+};
 const fill = async () => {
-  await screen.findByRole('button', { name: 'Start check' });
+  await byHand();
   type('Brand name', 'Post0');
   type('Website', 'https://www.post0.ai/pricing');
   type('Question 1', BEST);
@@ -379,24 +383,24 @@ it('shows the credits left, for a month or for good', async () => {
 it('counts the cost from filled questions and chosen assistants', async () => {
   show();
   await fill();
-  expect(screen.getByText('3 answers, 3 credits')).toBeTruthy();
+  expect(screen.getByText('Uses 3 credits')).toBeTruthy();
 
   press('Add a question');
-  expect(screen.getByText('3 answers, 3 credits')).toBeTruthy();
+  expect(screen.getByText('Uses 3 credits')).toBeTruthy();
   type('Question 2', CHEAP);
-  expect(screen.getByText('6 answers, 6 credits')).toBeTruthy();
+  expect(screen.getByText('Uses 6 credits')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('checkbox', { name: 'Gemini' }));
   fireEvent.click(
     screen.getByRole('checkbox', { name: 'Google AI Overviews' })
   );
   press('Remove question 2');
-  expect(screen.getByText('1 answer, 1 credit')).toBeTruthy();
+  expect(screen.getByText('Uses 1 credit')).toBeTruthy();
 });
 
 it('says what is wrong and sends nothing', async () => {
   show();
-  await screen.findByRole('button', { name: 'Start check' });
+  await byHand();
   fireEvent.click(screen.getByRole('checkbox', { name: 'ChatGPT' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Gemini' }));
   fireEvent.click(
@@ -435,7 +439,7 @@ it('starts a check without the empty rows and shows its result', async () => {
 
   press('Start check');
 
-  expect(await screen.findByRole('heading', { name: SCORE })).toBeTruthy();
+  expect(await screen.findByText(SCORE)).toBeTruthy();
   expect(posted('/seo/checks')).toEqual([
     {
       brand: 'Post0',
@@ -563,7 +567,7 @@ it('adds suggested questions after the ones already written', async () => {
   const suggested = [1, 2, 3, 4, 5].map((n) => `Suggested question ${n}?`);
   state.questions = () => reply({ questions: suggested }, 201);
   show();
-  await screen.findByRole('button', { name: 'Start check' });
+  await byHand();
   press('Suggest questions');
 
   press('Write 5 questions');
@@ -575,7 +579,7 @@ it('adds suggested questions after the ones already written', async () => {
 
   expect(await screen.findByDisplayValue(suggested[4])).toBeTruthy();
   expect(screen.getByDisplayValue(BEST)).toBeTruthy();
-  expect(screen.getByText('18 answers, 18 credits')).toBeTruthy();
+  expect(screen.getByText('Uses 18 credits')).toBeTruthy();
   expect(posted('/seo/questions')).toEqual([
     {
       brand: 'Post0',
@@ -617,7 +621,7 @@ it('writes a check id into the address safely', async () => {
     ],
   });
   show();
-  await screen.findByRole('button', { name: 'Start check' });
+  await screen.findByRole('button', { name: 'Fill in' });
 
   press('View the check for Acme');
 
@@ -643,9 +647,7 @@ it('lists past checks and opens one', async () => {
   expect(await screen.findByText('Named in 2 of 4 answers')).toBeTruthy();
   press('View the check for Tom & Jerry');
 
-  expect(
-    await screen.findByRole('heading', { name: 'Tom & Jerry' })
-  ).toBeTruthy();
+  expect(await screen.findByText(SCORE)).toBeTruthy();
 });
 
 it('shows each question and assistant as named, not named, no answer or failed', async () => {
@@ -672,19 +674,19 @@ it('shows each question and assistant as named, not named, no answer or failed',
     'Google AI OverviewsNot named',
   ]);
 
-  expect(screen.getByRole('heading', { name: SCORE })).toBeTruthy();
-  expect(screen.getByText('25%')).toBeTruthy();
+  expect(screen.getByText(SCORE)).toBeTruthy();
+  expect(screen.getByText('25')).toBeTruthy();
   expect(
     screen.getByText(/Your website was a source in 2 answers\./)
   ).toBeTruthy();
 });
 
 const section = (title: string) =>
-  within(screen.getByText(title).closest('section')!);
+  within(screen.getByText(title).closest('details')!);
 const openCheck = async () => {
   nav.push('/seo?result=c1');
   show();
-  await screen.findByRole('heading', { name: SCORE });
+  await screen.findByText(SCORE);
 };
 
 it('ranks the brands, marking the customer and the ones found', async () => {
@@ -903,12 +905,12 @@ it('shows progress while running and asks again until it is done', async () => {
     '1'
   );
   expect(screen.getAllByText('Waiting')).toHaveLength(2);
-  expect(screen.queryByRole('heading', { name: SCORE })).toBeNull();
+  expect(screen.queryByText(SCORE)).toBeNull();
 
   state.checks.c1 = done;
   await act(() => vi.advanceTimersByTimeAsync(10000));
 
-  expect(screen.getByRole('heading', { name: SCORE })).toBeTruthy();
+  expect(screen.getByText(SCORE)).toBeTruthy();
   expect(screen.queryByRole('progressbar')).toBeNull();
 });
 
@@ -942,9 +944,7 @@ it('offers to try again when the page cannot load', async () => {
   expect(await screen.findByText('Could not load AI search.')).toBeTruthy();
   press('Try again');
 
-  expect(
-    await screen.findByRole('button', { name: 'Start check' })
-  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Fill in' })).toBeTruthy();
 });
 
 // one point of the weekly history, `daysAgo` before the 27th of December
@@ -957,8 +957,7 @@ const point = (
   checkId,
   status,
   createdAt: new Date(Date.UTC(2026, 11, 27 - daysAgo, 12)).toISOString(),
-  score:
-    percent === null ? null : { percent, mentioned: 1, answered: 4 },
+  score: percent === null ? null : { percent, mentioned: 1, answered: 4 },
 });
 const day = (checkId: { createdAt: string }) => seoDate(checkId.createdAt);
 
@@ -983,7 +982,7 @@ const weekly = () =>
 
 it('shows no weekly score until a check is repeated weekly', async () => {
   show();
-  await screen.findByRole('button', { name: 'Start check' });
+  await screen.findByRole('button', { name: 'Fill in' });
 
   expect(
     screen.queryByRole('region', { name: 'Your weekly AI score' })
@@ -1009,7 +1008,7 @@ it('shows the latest weekly score, when it runs next and what it uses', async ()
   fireEvent.click(
     card.getByRole('button', { name: `${day(history[1])}: 50%` })
   );
-  expect(await screen.findByRole('heading', { name: SCORE })).toBeTruthy();
+  expect(await screen.findByText(SCORE)).toBeTruthy();
 });
 
 it.each([
@@ -1039,11 +1038,7 @@ it.each([
     [point('c0', 7, 60), point('c1', 0, 50)],
     'Down 10 points since last week',
   ],
-  [
-    'no change',
-    [point('c0', 7, 50), point('c1', 0, 50)],
-    'Same as last week',
-  ],
+  ['no change', [point('c0', 7, 50), point('c1', 0, 50)], 'Same as last week'],
   [
     'a week without answers in between',
     [point('c0', 7, 40), point('cx', 3, null), point('c1', 0, 50)],
@@ -1062,9 +1057,7 @@ it('names the day of the last score when it is more than a week old', async () =
   show();
 
   expect(
-    within(await weekly()).getByText(
-      `Up 10 points since ${day(history[0])}`
-    )
+    within(await weekly()).getByText(`Up 10 points since ${day(history[0])}`)
   ).toBeTruthy();
 });
 
@@ -1117,7 +1110,11 @@ const free = (left: number) => ({ left, limit: 30, monthly: false });
 
 it.each([
   ['used up', 0, 'Paused: your free credits are used up.'],
-  ['short of a week', 3, 'Paused: your free credits do not cover a weekly check.'],
+  [
+    'short of a week',
+    3,
+    'Paused: your free credits do not cover a weekly check.',
+  ],
 ])(
   'promises a free workspace with its credits %s nothing, and offers a plan',
   async (_, left, words) => {
@@ -1234,9 +1231,7 @@ it.each([
 
     await act(async () => fireEvent.click(toggle));
 
-    expect(
-      screen.getByText('We could not save that. Try again.')
-    ).toBeTruthy();
+    expect(screen.getByText('We could not save that. Try again.')).toBeTruthy();
     expect((await emailSwitch()).getAttribute('aria-checked')).toBe('true');
   }
 );
@@ -1244,7 +1239,7 @@ it.each([
 const openDone = async () => {
   nav.push('/seo?result=c1');
   show();
-  await screen.findByRole('heading', { name: SCORE });
+  await screen.findByText(SCORE);
 };
 
 it('offers to repeat a finished check every week, and says what that costs', async () => {
@@ -1259,18 +1254,18 @@ it('offers to repeat a finished check every week, and says what that costs', asy
   ).toBeTruthy();
   expect(screen.queryByText(/Only your first/)).toBeNull();
   expect(screen.queryByText(/free credits|monthly credits renew/)).toBeNull();
-  await act(async () => press('Check this every week'));
+  await act(async () => press('Start the weekly check'));
 
   expect(posted('/seo/trackers')).toEqual([{ checkId: 'c1' }]);
   expect(screen.getByText('Weekly check is on')).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'Check this every week' })
+    screen.queryByRole('button', { name: 'Start the weekly check' })
   ).toBeNull();
 });
 
 const weeklyButton = () =>
   screen.getByRole('button', {
-    name: 'Check this every week',
+    name: 'Start the weekly check',
   }) as HTMLButtonElement;
 
 it('warns a free workspace that the weekly check will run out', async () => {
@@ -1298,7 +1293,7 @@ it('does not start a weekly check a free workspace cannot pay for once', async (
     screen.getByRole('button', { name: 'Upgrade to Post0 Pro' })
   ).toBeTruthy();
   expect(weeklyButton().disabled).toBe(true);
-  await act(async () => press('Check this every week'));
+  await act(async () => press('Start the weekly check'));
   expect(posted('/seo/trackers')).toEqual([]);
 });
 
@@ -1318,7 +1313,7 @@ it('does not start it for a paid workspace short of one run, and says until when
   expect(
     screen.queryByRole('button', { name: 'Upgrade to Post0 Pro' })
   ).toBeNull();
-  await act(async () => press('Check this every week'));
+  await act(async () => press('Start the weekly check'));
   expect(posted('/seo/trackers')).toEqual([]);
 });
 
@@ -1348,7 +1343,7 @@ it('says why a weekly check could not start', async () => {
     reply({ message: 'Something else is being started.' }, 429);
   await openDone();
 
-  await act(async () => press('Check this every week'));
+  await act(async () => press('Start the weekly check'));
 
   expect(screen.getByText('Something else is being started.')).toBeTruthy();
   expect(weeklyButton().disabled).toBe(false);
@@ -1365,13 +1360,13 @@ it('shows the weekly check it did not know of when a start is refused for it', a
   };
   await openDone();
 
-  await act(async () => press('Check this every week'));
+  await act(async () => press('Start the weekly check'));
 
   expect(
     screen.getByText('You already have a weekly check. Stop it first.')
   ).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'Check this every week' })
+    screen.queryByRole('button', { name: 'Start the weekly check' })
   ).toBeNull();
   await act(async () => press('All checks'));
   expect(await weekly()).toBeTruthy();
@@ -1382,7 +1377,7 @@ it('does not offer a second weekly check', async () => {
   await openDone();
 
   expect(
-    screen.queryByRole('button', { name: 'Check this every week' })
+    screen.queryByRole('button', { name: 'Start the weekly check' })
   ).toBeNull();
   expect(screen.queryByText('Weekly check is on')).toBeNull();
 });
@@ -1390,7 +1385,9 @@ it('does not offer a second weekly check', async () => {
 const value = (label: string) =>
   (screen.getByLabelText(label) as HTMLInputElement).value;
 const DESCRIPTION = 'What does your product do? One line is enough.';
-const FILL = 'Fill in from my website';
+const FILL = 'Fill in';
+// the first step on screen while a website is read
+const READING = 'Opening your website';
 const FILLED =
   'Filled in. We never change what you typed. Check everything before you start.';
 
@@ -1435,6 +1432,7 @@ it('fills the form from a website, all of it still to be changed', async () => {
 it('leaves what the customer wrote, and adds its questions after theirs', async () => {
   show();
   await website('post0.ai');
+  await byHand();
   type('Brand name', 'Mine');
   type('Question 1', 'My own question?');
   press('Add a question');
@@ -1458,6 +1456,7 @@ it('leaves what the customer wrote, and adds its questions after theirs', async 
 it('adds no question past the ten the form takes', async () => {
   show();
   await website('post0.ai');
+  await byHand();
   for (let i = 1; i <= 9; i++) {
     if (i > 1) {
       press('Add a question');
@@ -1476,10 +1475,9 @@ it('keeps what was typed while the website was read', async () => {
   const finish = heldSetup();
   show();
   await website('post0.ai');
+  await byHand();
   press(FILL);
-  expect(
-    screen.getByText('Reading your website. This can take up to a minute.')
-  ).toBeTruthy();
+  expect(screen.getByText(READING)).toBeTruthy();
 
   type('Brand name', 'Typed meanwhile');
   type('Question 1', 'Typed meanwhile too?');
@@ -1505,8 +1503,8 @@ it('does not fill in one website with what another said', async () => {
   await finish();
 
   expect(screen.getByText(CHANGED)).toBeTruthy();
-  expect(value('Brand name')).toBe('');
-  expect(value('Question 1')).toBe('');
+  // nothing to show, so the rest of the form stays away
+  expect(screen.queryByLabelText('Brand name')).toBeNull();
   expect(screen.queryByText(FILLED)).toBeNull();
 });
 
@@ -1590,6 +1588,7 @@ it('keeps what the customer changed, where it was, when another website is read'
 it('changes no letter of a question the customer wrote', async () => {
   show();
   await website('post0.ai');
+  await byHand();
   type('Question 1', '  My question?  ');
   press('Add a question');
   type('Question 2', 'MY QUESTION?');
@@ -1606,6 +1605,7 @@ it('changes no letter of a question the customer wrote', async () => {
 it('says nothing was filled in when all of it is typed already', async () => {
   show();
   await website('post0.ai');
+  await byHand();
   type('Brand name', 'Mine');
   press('Suggest questions');
   type(DESCRIPTION, 'What I wrote about my product.');
@@ -1634,6 +1634,7 @@ it('keeps a fill that lands while questions are being written', async () => {
     );
   show();
   await website('post0.ai');
+  await byHand();
   type('Brand name', 'Post0');
   press('Suggest questions');
   type(DESCRIPTION, 'Schedules posts for shops.');
@@ -1644,7 +1645,6 @@ it('keeps a fill that lands while questions are being written', async () => {
   expect(questions()).toEqual([BEST, CHEAP, 'Which tool plans a week?']);
 });
 
-const READING = 'Reading your website. This can take up to a minute.';
 const leaveAndReturn = async () => {
   press('Keyword ideas');
   press('AI search');
@@ -1745,6 +1745,7 @@ it.each([
   expect(await screen.findByText(message)).toBeTruthy();
   expect(screen.queryByText('internal words')).toBeNull();
   expect(screen.queryByText(FILLED)).toBeNull();
+  await byHand();
   expect(value('Brand name')).toBe('');
 });
 
@@ -2076,18 +2077,23 @@ it('adds what to do next under the summary, each with why', async () => {
 
   // it arrives after the page, so what is already being read stays put
   const inOrder = [
-    screen.getByRole('heading', { name: SCORE }),
-    screen.getByText('By assistant'),
+    screen.getByText(SCORE),
     screen.getByText('What to do next'),
     screen.getByText('Who AI recommends'),
+    screen.getByText('By assistant'),
   ];
-  inOrder.slice(1).forEach((later, at) =>
-    expect(
-      inOrder[at].compareDocumentPosition(later) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
-  );
-  expect(list.getAllByRole('listitem')).toHaveLength(6);
+  inOrder
+    .slice(1)
+    .forEach((later, at) =>
+      expect(
+        inOrder[at].compareDocumentPosition(later) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    );
+  const more = list.getByText('More to do').closest('details')!;
+  expect(more.open).toBe(false);
+  expect(more.querySelectorAll('li')).toHaveLength(3);
+  expect(list.getAllByRole('listitem', { hidden: true })).toHaveLength(6);
   for (const todo of TODOS) {
     expect(list.getByText(todo.title)).toBeTruthy();
     expect(list.getByText(todo.why)).toBeTruthy();
@@ -2104,9 +2110,7 @@ it('starts each action from the question or site it is about', async () => {
   expect(address.pathname).toBe('/create');
   expect(address.searchParams.get('idea')).toBe(IDEA);
 
-  fireEvent.click(
-    list.getByRole('button', { name: `Write a post: ${CHEAP}` })
-  );
+  fireEvent.click(list.getByRole('button', { name: `Write a post: ${CHEAP}` }));
   expect(api.compose).toHaveBeenCalledWith([{ content: CHEAP }]);
 
   await act(async () => {
@@ -2130,8 +2134,16 @@ it('starts each action from the question or site it is about', async () => {
 });
 
 it.each([
-  ['the page cited for it', 'https://reddit.com/r/cheap', 'https://reddit.com/r/cheap'],
-  ['no address that is not a web one', 'javascript:alert(1)', 'https://reddit.com'],
+  [
+    'the page cited for it',
+    'https://reddit.com/r/cheap',
+    'https://reddit.com/r/cheap',
+  ],
+  [
+    'no address that is not a web one',
+    'javascript:alert(1)',
+    'https://reddit.com',
+  ],
 ])('opens, for a question to answer on a site, %s', async (_, url, href) => {
   state.checks.c1 = checked([
     answer('a1', BEST, 'chatgpt', 'answered', {

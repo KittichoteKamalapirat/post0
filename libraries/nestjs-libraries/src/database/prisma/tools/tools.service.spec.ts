@@ -55,14 +55,27 @@ const body = {
 };
 
 const part = (points: number) => ({ points, note: ' A note. ' });
+const fix = (part: string, title: string) => ({
+  part,
+  title,
+  text: ' Do it. ',
+});
 const adScore = {
+  verdict: ' It is clear, but nobody knows what to do next. ',
   format: 'usVsThem',
   stop: part(14.4),
   clear: part(25),
   offer: part(9),
   trust: part(-3),
   next: part(0),
-  fixes: [' Make the headline bigger ', '', 'Add a button', 'Third', 'Fourth'],
+  fixes: [
+    fix('stop', ' Make the headline bigger '),
+    fix('clear', ''),
+    fix('colors', 'Not one of the parts'),
+    fix('next', 'Add a button'),
+    fix('trust', 'Third'),
+    fix('offer', 'Fourth'),
+  ],
 };
 
 const picture = (width: number, height: number) =>
@@ -396,7 +409,12 @@ describe('ToolsService', () => {
         { key: 'trust', points: 0, note: 'A note.' },
         { key: 'next', points: 0, note: 'A note.' },
       ],
-      fixes: ['Make the headline bigger', 'Add a button', 'Third'],
+      verdict: 'It is clear, but nobody knows what to do next.',
+      fixes: [
+        { part: 'stop', title: 'Make the headline bigger', text: 'Do it.' },
+        { part: 'next', title: 'Add a button', text: 'Do it.' },
+        { part: 'trust', title: 'Third', text: 'Do it.' },
+      ],
       left: 4,
       limit: 5,
     });

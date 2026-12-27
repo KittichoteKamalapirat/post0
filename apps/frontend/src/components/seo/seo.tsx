@@ -7,9 +7,13 @@ import { useT } from '@post0/react/translation/get.transation.service.client';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
-  SettingsHeader,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
+import {
+  Fold,
+  Folds,
+  foldTextClassName,
+} from '@post0/frontend/components/design/result';
 import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
 import {
   emptyDraft,
@@ -21,7 +25,6 @@ import {
   useNamedIn,
 } from '@post0/frontend/components/seo/seo.result';
 import {
-  CreditsLeft,
   LoadFailed,
   PastLookups,
   seoDate,
@@ -112,13 +115,6 @@ const AiSearch: FC<{
 
   return (
     <>
-      <SettingsHeader
-        description={t(
-          'seo_description_page',
-          'See if ChatGPT, Gemini and Google AI Overviews name your brand when people ask them what to buy.'
-        )}
-        action={<CreditsLeft credits={data.credits} />}
-      />
       {!!data.tracker && (
         <WeeklyScore
           tracker={data.tracker}
@@ -137,25 +133,41 @@ const AiSearch: FC<{
         }}
         onRefresh={() => void mutate()}
       />
-      <PastLookups
-        title={t('seo_past_checks', 'Past checks')}
-        empty={t(
-          'seo_no_checks',
-          'No checks yet. Your results will show here.'
-        )}
-        onOpen={onOpen}
-        rows={data.checks.map((check) => ({
-          id: check.id,
-          label: check.brand,
-          description: `${seoDate(check.createdAt)} · ${check.domain}`,
-          summary: summary(check),
-          view: t('seo_view_check', 'View the check for {{brand}}', {
-            brand: check.brand,
-            // React escapes it already
-            interpolation: { escapeValue: false },
-          }),
-        }))}
-      />
+      <Folds>
+        <Fold
+          title={t('seo_past_checks', 'Past checks')}
+          aside={data.checks.length}
+        >
+          <PastLookups
+            empty={t(
+              'seo_no_checks',
+              'No checks yet. Your results will show here.'
+            )}
+            onOpen={onOpen}
+            rows={data.checks.map((check) => ({
+              id: check.id,
+              label: check.brand,
+              description: `${seoDate(check.createdAt)} · ${check.domain}`,
+              summary: summary(check),
+              view: t('seo_view_check', 'View the check for {{brand}}', {
+                brand: check.brand,
+                // React escapes it already
+                interpolation: { escapeValue: false },
+              }),
+            }))}
+          />
+        </Fold>
+        <Fold title={t('how_this_works', 'How this works')}>
+          <div className={foldTextClassName}>
+            <p>
+              {t(
+                'seo_how_form',
+                'We ask each assistant your questions, the way a buyer would, and look for your brand and your rivals in the answers. One answer uses one credit.'
+              )}
+            </p>
+          </div>
+        </Fold>
+      </Folds>
     </>
   );
 };

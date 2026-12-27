@@ -10,11 +10,11 @@ import { useVariables } from '@post0/react/helpers/variable.context';
 import {
   pillOutlineClassName,
   RowButton,
-  SectionLabel,
+  SettingsCard,
   SettingsEmpty,
   SettingsRow,
-  SettingsSection,
 } from '@post0/frontend/components/design/primitives';
+import { Fold } from '@post0/frontend/components/design/result';
 import { webUrl } from '@post0/frontend/components/inspiration/inspiration.types';
 import { useOpenComposer } from '@post0/frontend/components/launches/helpers/use.open.composer';
 import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
@@ -38,44 +38,46 @@ const Recommended: FC<{ check: SeoCheck }> = ({ check }) => {
   const found = brands.filter((p) => p.kind === 'other').slice(0, MAX_FOUND);
 
   return (
-    <SettingsSection title={t('seo_who_ai_recommends', 'Who AI recommends')}>
-      {brands
-        .filter((p) => p.kind !== 'other' || found.includes(p))
-        .map((brand, index) => (
-          <div
-            key={index}
-            className={clsx(brand.kind === 'own' && 'bg-post0-fill')}
-          >
-            <SettingsRow
-              label={
-                <span
-                  className={clsx(
-                    '[overflow-wrap:anywhere]',
-                    brand.kind === 'own' && 'font-[700]'
-                  )}
-                >
-                  {brand.kind === 'own'
-                    ? t('seo_you', '{{brand}} (you)', {
-                        brand: brand.name,
-                        // React escapes it already
-                        interpolation: { escapeValue: false },
-                      })
-                    : brand.name}
-                </span>
-              }
-              description={
-                brand.kind === 'other'
-                  ? t('seo_not_on_rivals_list', 'Not on your rivals list')
-                  : undefined
-              }
+    <Fold title={t('seo_who_ai_recommends', 'Who AI recommends')}>
+      <SettingsCard>
+        {brands
+          .filter((p) => p.kind !== 'other' || found.includes(p))
+          .map((brand, index) => (
+            <div
+              key={index}
+              className={clsx(brand.kind === 'own' && 'bg-post0-fill')}
             >
-              <div className="shrink-0 text-[14px] text-post0-muted tabular-nums">
-                {inAnswers(brand.count)}
-              </div>
-            </SettingsRow>
-          </div>
-        ))}
-    </SettingsSection>
+              <SettingsRow
+                label={
+                  <span
+                    className={clsx(
+                      '[overflow-wrap:anywhere]',
+                      brand.kind === 'own' && 'font-[700]'
+                    )}
+                  >
+                    {brand.kind === 'own'
+                      ? t('seo_you', '{{brand}} (you)', {
+                          brand: brand.name,
+                          // React escapes it already
+                          interpolation: { escapeValue: false },
+                        })
+                      : brand.name}
+                  </span>
+                }
+                description={
+                  brand.kind === 'other'
+                    ? t('seo_not_on_rivals_list', 'Not on your rivals list')
+                    : undefined
+                }
+              >
+                <div className="shrink-0 text-[14px] text-post0-muted tabular-nums">
+                  {inAnswers(brand.count)}
+                </div>
+              </SettingsRow>
+            </div>
+          ))}
+      </SettingsCard>
+    </Fold>
   );
 };
 
@@ -90,52 +92,57 @@ const Sites: FC<{ check: SeoCheck }> = ({ check }) => {
   };
 
   return check.insights.sources.length ? (
-    <SettingsSection title={t('seo_sites_ai_reads', 'Sites AI reads')}>
-      {check.insights.sources.map((site) => {
-        const link = webUrl(site.url);
-        const title = site.title || t('seo_example_page', 'Example page');
-        return (
-          <SettingsRow
-            key={site.domain}
-            label={
-              <span className="flex flex-wrap items-center gap-[8px] [overflow-wrap:anywhere]">
-                {site.domain}
-                {site.kind !== 'other' && (
-                  <span
-                    className={clsx(
-                      'inline-flex items-center h-[22px] px-[8px] rounded-full text-[12px] font-[600] whitespace-nowrap',
-                      site.kind === 'own'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-post0-fill-strong text-post0-ink'
-                    )}
+    <Fold
+      title={t('seo_sites_ai_reads', 'Sites AI reads')}
+      aside={check.insights.sources.length}
+    >
+      <SettingsCard>
+        {check.insights.sources.map((site) => {
+          const link = webUrl(site.url);
+          const title = site.title || t('seo_example_page', 'Example page');
+          return (
+            <SettingsRow
+              key={site.domain}
+              label={
+                <span className="flex flex-wrap items-center gap-[8px] [overflow-wrap:anywhere]">
+                  {site.domain}
+                  {site.kind !== 'other' && (
+                    <span
+                      className={clsx(
+                        'inline-flex items-center h-[22px] px-[8px] rounded-full text-[12px] font-[600] whitespace-nowrap',
+                        site.kind === 'own'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-post0-fill-strong text-post0-ink'
+                      )}
+                    >
+                      {kinds[site.kind]}
+                    </span>
+                  )}
+                </span>
+              }
+              description={
+                link ? (
+                  <a
+                    href={link}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="underline underline-offset-2 [overflow-wrap:anywhere]"
                   >
-                    {kinds[site.kind]}
-                  </span>
-                )}
-              </span>
-            }
-            description={
-              link ? (
-                <a
-                  href={link}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="underline underline-offset-2 [overflow-wrap:anywhere]"
-                >
-                  {title}
-                </a>
-              ) : (
-                title
-              )
-            }
-          >
-            <div className="shrink-0 text-[14px] text-post0-muted tabular-nums">
-              {inAnswers(site.count)}
-            </div>
-          </SettingsRow>
-        );
-      })}
-    </SettingsSection>
+                    {title}
+                  </a>
+                ) : (
+                  title
+                )
+              }
+            >
+              <div className="shrink-0 text-[14px] text-post0-muted tabular-nums">
+                {inAnswers(site.count)}
+              </div>
+            </SettingsRow>
+          );
+        })}
+      </SettingsCard>
+    </Fold>
   ) : null;
 };
 
@@ -248,15 +255,16 @@ const Gap: FC<{
   );
 };
 
-const Gaps: FC<{ check: SeoCheck }> = ({ check }) => {
+const Gaps: FC<{ check: SeoCheck; open: boolean }> = ({ check, open }) => {
   const t = useT();
   const { gaps } = check.insights;
 
   return (
-    <section className="flex flex-col gap-[10px]">
-      <SectionLabel className="px-[4px]">
-        {t('seo_where_missing', 'Where you are missing')}
-      </SectionLabel>
+    <Fold
+      title={t('seo_where_missing', 'Where you are missing')}
+      aside={gaps.length}
+      open={open}
+    >
       {gaps.length ? (
         <ul className="flex flex-col gap-[10px]">
           {gaps.map((gap) => (
@@ -271,15 +279,19 @@ const Gaps: FC<{ check: SeoCheck }> = ({ check }) => {
           )}
         </SettingsEmpty>
       )}
-    </section>
+    </Fold>
   );
 };
 
-export const SeoInsightSections: FC<{ check: SeoCheck }> = ({ check }) =>
+export const SeoInsightSections: FC<{
+  check: SeoCheck;
+  // the gaps are what to do next while there is no list of that
+  openGaps: boolean;
+}> = ({ check, openGaps }) =>
   check.insights.score ? (
     <>
+      <Gaps check={check} open={openGaps} />
       <Recommended check={check} />
       <Sites check={check} />
-      <Gaps check={check} />
     </>
   ) : null;

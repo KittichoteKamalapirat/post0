@@ -58,7 +58,12 @@ const adScore = {
     { key: 'stop', points: 15, note: 'The red cross catches the eye.' },
     { key: 'clear', points: 6, note: 'The small print is unreadable.' },
   ],
-  fixes: ['Cut the small print', 'Add a [4.8 stars] line'],
+  verdict: 'The colors work, but nobody can read it.',
+  fixes: [
+    { part: 'clear', title: 'Cut the small print', text: 'Keep one line.' },
+    { part: 'stop', title: 'Add a face', text: 'Put it on [the left].' },
+    { part: 'clear', title: 'Make it bigger', text: 'Use one font.' },
+  ],
 };
 
 let channels: { id: string; name: string; picture: null; identifier: string }[];
@@ -186,7 +191,7 @@ const test = (field: HTMLTextAreaElement, line: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Test my line' }));
 };
 
-it('scores a line, shows three stronger versions and one test fewer', async () => {
+it('scores a line next to the best new one, and lists the others', async () => {
   const field = await open();
   expect(screen.getByText('10 of 10 free tests left today')).toBeTruthy();
   expect(
@@ -196,36 +201,57 @@ it('scores a line, shows three stronger versions and one test fewer', async () =
 
   test(field, ' Here are some tips ');
 
-  expect(await screen.findByText('38')).toBeTruthy();
+  expect(
+    (await screen.findByText('Your line')).parentElement!.textContent
+  ).toBe('38Your line');
+  expect(screen.getByText('Best new line').parentElement!.textContent).toBe(
+    '91Best new line'
+  );
   expect(screen.getByText('Here are some tips')).toBeTruthy();
-  expect(screen.getByText('No number and no result.')).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { name: 'No number and no result.' })
+  ).toBeTruthy();
+  expect(screen.getByText('I cook dinner in [9 minutes]')).toBeTruthy();
   expect(
     screen
       .getAllByRole('listitem')
-      .slice(0, 3)
+      .slice(0, 2)
       .map((item) => item.textContent)
-  ).toEqual([
-    '91I cook dinner in [9 minutes]Copy',
-    '79Stop chopping firstCopy',
-    '64Three things slow cooks doCopy',
-  ]);
+  ).toEqual(['79Stop chopping firstCopy', '64Three things slow cooks doCopy']);
   expect(screen.getByText('9 of 10 free tests left today')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Test another line' }));
   expect(screen.getByText('9 of 10 free tests left today')).toBeTruthy();
 });
 
-it('copies a stronger version', async () => {
+it('says the line is the best one when no new line beats it', async () => {
+  result.score = 95;
+  test(await open(), 'Here are some tips');
+
+  expect(await screen.findByText('Your line')).toBeTruthy();
+  result.score = 38;
+  expect(screen.queryByText('Best new line')).toBeNull();
+  expect(
+    screen.getByRole('heading', { name: 'Other ways to say it' })
+  ).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(3);
+});
+
+it('copies the best line or another one', async () => {
   const writeText = vi.fn(async () => undefined);
   Object.assign(navigator, { clipboard: { writeText } });
   test(await open(), 'Here are some tips');
 
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Copy' }))[1]);
-
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Copy this line' })
+  );
   await waitFor(() =>
     expect(api.toast).toHaveBeenCalledWith('Copied', 'success')
   );
-  expect(writeText).toHaveBeenCalledWith('Stop chopping first');
+  expect(writeText).toHaveBeenLastCalledWith('I cook dinner in [9 minutes]');
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Copy' })[0]);
+  expect(writeText).toHaveBeenLastCalledWith('Stop chopping first');
 });
 
 it('says why when the server refuses, and keeps the line', async () => {
@@ -237,7 +263,13 @@ it('says why when the server refuses, and keeps the line', async () => {
   await waitFor(() =>
     expect(api.toast).toHaveBeenCalledWith('Come back tomorrow.', 'warning')
   );
-  expect(field.value).toBe('Here are some tips');
+  expect(
+    (
+      screen.getByLabelText(
+        'The first line of your video'
+      ) as HTMLTextAreaElement
+    ).value
+  ).toBe('Here are some tips');
 });
 
 it('hides a crash behind plain words', async () => {
@@ -355,7 +387,9 @@ const openAd = async () => {
 };
 const ad = (type = 'image/png') => new File(['ad'], 'ad', { type });
 
-it('scores an ad, names its format and says what to fix first', async () => {
+it('scores an ad, says how far each fix takes it, and copies the fixes', async () => {
+  const writeText = vi.fn(async () => undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
   const { file, run } = await openAd();
   expect(screen.getByText('5 of 5 free ad scores left today')).toBeTruthy();
   expect(run.disabled).toBe(true);
@@ -364,21 +398,35 @@ it('scores an ad, names its format and says what to fix first', async () => {
   fireEvent.change(file, { target: { files: [picture] } });
   fireEvent.click(run);
 
-  expect(await screen.findByText('61')).toBeTruthy();
+  expect((await screen.findByText('Now')).parentElement!.textContent).toBe(
+    '61Now'
+  );
   expect(api.request.mock.calls.at(-1)![1].body.get('file').name).toBe('ad');
-  expect(screen.getByRole('heading', { name: 'Us vs them' })).toBeTruthy();
   expect(
-    screen
-      .getAllByRole('listitem')
-      .slice(0, 4)
-      .map((item) => item.textContent)
+    screen.getByRole('heading', {
+      name: 'The colors work, but nobody can read it.',
+    })
+  ).toBeTruthy();
+  // 14 more for clear and 5 for stop, and clear counts once
+  expect(
+    screen.getByText('Up to, after 3 fixes').parentElement!.textContent
+  ).toBe('80Up to, after 3 fixes');
+  expect(
+    screen.getAllByRole('listitem').map((item) => item.textContent)
   ).toEqual([
-    '1Cut the small print',
-    '2Add a [4.8 stars] line',
+    'Cut the small printKeep one line.+14',
+    'Add a facePut it on [the left].+5',
+    'Make it biggerUse one font.',
     '15/20Stops the scrollThe red cross catches the eye.',
     '6/20Clear at a glanceThe small print is unreadable.',
   ]);
+  expect(screen.getByText('The format of this ad: Us vs them.')).toBeTruthy();
   expect(screen.getByText('4 of 5 free ad scores left today')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Copy the fixes' }));
+  expect(writeText).toHaveBeenCalledWith(
+    'Cut the small print\nKeep one line.\n\nAdd a face\nPut it on [the left].\n\nMake it bigger\nUse one font.'
+  );
 
   fireEvent.click(screen.getByRole('button', { name: 'Score another ad' }));
   expect(screen.queryByAltText('Your ad')).toBeNull();
@@ -429,15 +477,33 @@ it('grades the picked channel and says what to try where it is weak', async () =
   expect(JSON.parse(String(api.request.mock.calls.at(-1)![1].body))).toEqual({
     integration: 'insta',
   });
-  expect(screen.getByRole('heading', { name: 'Andy IG' })).toBeTruthy();
+  expect(screen.getByText('Andy IG')).toBeTruthy();
+  expect(
+    screen.getByRole('heading', {
+      name: 'People like your posts, but few send them on.',
+    })
+  ).toBeTruthy();
+  expect(screen.getByText('Your grade').parentElement!.textContent).toBe(
+    'CYour grade'
+  );
   expect(
     screen.getAllByRole('listitem').map((item) => item.textContent)
   ).toEqual([
-    'APeople like it: Grade ALikes for every 100 views: 5.2',
-    'DPeople send it on: Grade DShares for every 100 views: 0.1' +
+    'APeople like it: Grade A',
+    'DPeople send it on: Grade D' +
       'Try this: make a video for one kind of person, so viewers send it to that person.',
   ]);
+  expect(screen.getByText('Shares for every 100 views: 0.1')).toBeTruthy();
   expect(screen.getAllByText(/No AI is used/).length).toBeGreaterThan(0);
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'See what to post next' })
+  );
+  expect(
+    screen
+      .getByRole('button', { name: 'What to post next' })
+      .getAttribute('aria-pressed')
+  ).toBe('true');
 });
 
 it('says so when a channel has too few views to grade', async () => {
@@ -482,33 +548,44 @@ const findTopics = async () => {
 it('finds rising topics and links each to a script and to YouTube', async () => {
   await findTopics();
 
-  expect(await screen.findByText('Rising around tennis serve')).toBeTruthy();
+  expect(
+    await screen.findByRole('heading', {
+      name: '“kick & serve” is growing fastest.',
+    })
+  ).toBeTruthy();
+  expect(screen.getByText('Breakout')).toBeTruthy();
   expect(
     screen.getAllByRole('listitem').map((item) => item.textContent)
-  ).toEqual([
-    'kick & serveBreakoutSee on YouTubeWrite a script',
-    'serve toss+1,250%See on YouTubeWrite a script',
-    'slow motion serveSee on YouTubeWrite a script',
-  ]);
+  ).toEqual(['+1,250%serve tossWrite', 'slow motion serveWrite']);
   expect(JSON.parse(String(api.request.mock.calls.at(-1)![1].body))).toEqual({
     niche: 'tennis serve',
     period: '365',
   });
-  expect(screen.getByText(/^Last 12 months\. Growth/)).toBeTruthy();
+  expect(screen.getAllByText('Last 12 months')).toHaveLength(2);
   expect(screen.getByText(/Few searches are growing here/)).toBeTruthy();
   expect(screen.getByText('4 of 5 free searches left today')).toBeTruthy();
   expect(
     screen
-      .getByRole('link', { name: 'Write a script: kick & serve' })
+      .getByRole('link', { name: 'Write a script about it' })
       .getAttribute('href')
   ).toBe('/create?format=tips&idea=kick%20%26%20serve&write=1');
+  expect(
+    screen
+      .getByRole('link', { name: 'Write a script: serve toss' })
+      .getAttribute('href')
+  ).toBe('/create?format=tips&idea=serve%20toss&write=1');
+  expect(
+    screen
+      .getByRole('link', { name: 'See on YouTube: serve toss' })
+      .getAttribute('href')
+  ).toBe('https://www.youtube.com/results?search_query=serve%20toss');
 });
 
 it('shows topics without a script link while Create is off', async () => {
   api.createEnabled = false;
   await findTopics();
 
-  await screen.findByText('Rising around tennis serve');
+  await screen.findByText('“kick & serve” is growing fastest.');
   expect(screen.queryByRole('link', { name: /Write a script/ })).toBeNull();
 });
 
@@ -539,28 +616,44 @@ it('says what to post next and groups the posts by what to do', async () => {
   expect(JSON.parse(String(api.request.mock.calls.at(-1)![1].body))).toEqual({
     integration: 'insta',
   });
+  expect(screen.getByText('your usual views').parentElement!.textContent).toBe(
+    '24xyour usual views'
+  );
   expect(
-    screen
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent)
-  ).toEqual(['Repeat', 'New hook', 'Stop', 'No clear sign']);
+    screen.getByRole('link', { name: 'Make another one' }).getAttribute('href')
+  ).toBe('/create?format=tips&idea=Three%20serve%20mistakes&write=1');
   expect(
     screen.getAllByRole('listitem').map((item) => item.textContent)
   ).toEqual([
+    expect.stringMatching(/^Three serve mistakes.*Repeat$/),
     expect.stringMatching(
-      /^Three serve mistakes.*24,000 views6.1 shares per 1,000 views$/
+      /^Why your toss drifts.*600 views · 50 shares per 1,000 viewsNew hook$/
     ),
-    expect.stringMatching(/^Why your toss drifts.*600 views50 shares/),
-    expect.stringMatching(/^A post without words.*300 views$/),
-    expect.stringMatching(/^My warm-up.*1,000 views2 shares/),
+    expect.stringMatching(/^A post without words.*300 viewsStop$/),
+    expect.stringMatching(
+      /^My warm-up.*1,000 views · 2 shares per 1,000 views$/
+    ),
   ]);
   expect(
     screen
-      .getByRole('link', { name: 'Three serve mistakes' })
+      .getByRole('link', { name: 'Why your toss drifts' })
       .getAttribute('href')
-  ).toBe('https://tiktok.test/24000');
+  ).toBe('https://tiktok.test/600');
   expect(screen.getByText(/platform gave no numbers: 1\./)).toBeTruthy();
+});
 
+it('sends a post that needs a new hook to the hook test', async () => {
+  next = {
+    ...next,
+    posts: (next.posts as unknown[]).slice(1),
+  };
+  await openNext();
+
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Post “Why your toss drifts” again with a new hook',
+    })
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Test a new hook' }));
   expect(
     screen
@@ -583,7 +676,9 @@ it('shows the posts without marks while there are too few', async () => {
   ).toBeTruthy();
   expect(screen.getByText(/It found 2\./)).toBeTruthy();
   expect(screen.getAllByRole('listitem')).toHaveLength(2);
-  expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
+  expect(
+    screen.queryByRole('heading', { name: 'Your other posts' })
+  ).toBeNull();
 });
 
 it('says why when the posts could not be read', async () => {

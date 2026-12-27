@@ -326,6 +326,7 @@ export class ToolsService {
       query.toLowerCase() === niche.toLowerCase();
     const rising = answer.rising
       .filter(({ query }) => !isNiche(query))
+      .sort((a, b) => b.growth - a.growth)
       .slice(0, MAX_TOPICS)
       .map(({ query, growth }) => ({
         query,
@@ -382,10 +383,15 @@ export class ToolsService {
       note: text(answer?.[key]?.note, 300),
     }));
     const fixes = (answer?.fixes || [])
-      .map((fix) => text(fix, 300))
-      .filter(Boolean)
+      .map((fix) => ({
+        part: AD_PARTS.find((key) => key === fix?.part),
+        title: text(fix?.title, 100),
+        text: text(fix?.text, 300),
+      }))
+      .filter((fix) => fix.part && fix.title && fix.text)
       .slice(0, MAX_FIXES);
-    if (parts.some(({ note }) => !note) || !fixes.length) {
+    const verdict = text(answer?.verdict, 200);
+    if (parts.some(({ note }) => !note) || !fixes.length || !verdict) {
       throw generationError(new Error('The ad score came back incomplete'));
     }
 
@@ -393,6 +399,7 @@ export class ToolsService {
       score: parts.reduce((sum, { points }) => sum + points, 0),
       format: AD_FORMATS.find((name) => name === answer.format) || 'other',
       parts,
+      verdict,
       fixes,
       ...tries,
     };

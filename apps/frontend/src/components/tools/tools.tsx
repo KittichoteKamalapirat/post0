@@ -127,7 +127,7 @@ export const Tools: FC = () => {
         <WhatNext {...data.grade} onTestHook={() => setTool('hookTest')} />
       </div>
       <div hidden={tool !== 'grade'}>
-        <GradeAccount {...data.grade} />
+        <GradeAccount {...data.grade} onPlan={() => setTool('next')} />
       </div>
     </div>
   );
