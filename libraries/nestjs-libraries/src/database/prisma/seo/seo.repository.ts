@@ -41,6 +41,7 @@ const sweptSelect = {
   questions: true,
   engines: true,
   nextRunAt: true,
+  emailEnabled: true,
 } satisfies Prisma.SeoTrackerSelect;
 
 export type SeoSweptTracker = Prisma.SeoTrackerGetPayload<{
@@ -59,7 +60,7 @@ export class SeoRepository {
 
   createCheck(
     org: string,
-    data: NewCheck & { trackerId?: string },
+    data: NewCheck & { trackerId?: string; reportDue?: boolean },
     answers: NewAnswer[],
     db: Pick<Prisma.TransactionClient, 'seoCheck'> = this._seoCheck.model
   ) {
@@ -102,7 +103,12 @@ export class SeoRepository {
         data: { nextRunAt: next },
       });
       return count
-        ? this.createCheck(org, { ...data, trackerId }, answers, tx)
+        ? this.createCheck(
+            org,
+            { ...data, trackerId, reportDue: true },
+            answers,
+            tx
+          )
         : undefined;
     });
   }
@@ -232,6 +238,34 @@ export class SeoRepository {
     });
   }
 
+  // ended weekly runs of every workspace that nobody was told about yet, one
+  // older than a week is old news
+  getRunsToReport(take: number) {
+    return this._seoCheck.model.seoCheck.findMany({
+      where: {
+        reportDue: true,
+        status: { in: ['done', 'failed'] },
+        createdAt: { gte: dayjs().subtract(7, 'day').toDate() },
+        organization: { deletedAt: null },
+        tracker: { deletedAt: null },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        organizationId: true,
+        trackerId: true,
+      },
+      take,
+    });
+  }
+
+  claimRunReport(org: string, id: string) {
+    return this._seoCheck.model.seoCheck.updateMany({
+      where: { id, organizationId: org, reportDue: true },
+      data: { reportDue: false },
+    });
+  }
+
   getPendingAnswers(org: string, checkId: string) {
     return this._seoAnswer.model.seoAnswer.findMany({
       where: {
@@ -353,6 +387,7 @@ export class SeoRepository {
         engines: true,
         nextRunAt: true,
         pausedReason: true,
+        emailEnabled: true,
         checks: {
           where: { status: { in: ['done', 'failed'] } },
           orderBy: { createdAt: 'desc' },
@@ -361,12 +396,24 @@ export class SeoRepository {
             status: true,
             createdAt: true,
             answers: {
-              select: { question: true, status: true, brands: true },
+              select: {
+                question: true,
+                status: true,
+                brands: true,
+                others: true,
+              },
             },
           },
           take: 12,
         },
       },
+    });
+  }
+
+  setTrackerEmail(org: string, id: string, emailEnabled: boolean) {
+    return this._seoTracker.model.seoTracker.updateMany({
+      where: { id, organizationId: org, deletedAt: null },
+      data: { emailEnabled },
     });
   }
 

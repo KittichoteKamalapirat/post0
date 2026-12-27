@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -25,6 +26,7 @@ import {
   StartSeoCheckDto,
   StartSeoTrackerDto,
   SuggestSeoQuestionsDto,
+  UpdateSeoTrackerDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 @ApiTags('SEO')
@@ -66,6 +68,15 @@ export class SeoController {
     @Body() body: StartSeoTrackerDto
   ) {
     return this._seoTrackerService.start(org.id, body);
+  }
+
+  @Put('/trackers/:id')
+  updateTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: UpdateSeoTrackerDto
+  ) {
+    return this._seoTrackerService.setEmail(org.id, id, body);
   }
 
   @Delete('/trackers/:id')

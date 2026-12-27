@@ -91,7 +91,8 @@ export class NotificationService {
     orgId: string,
     subject: string,
     message: string,
-    type?: NotificationType
+    type?: NotificationType,
+    addTo: 'top' | 'bottom' = 'top'
   ) {
     const userOrg = await this._organizationRepository.getAllUsersOrgs(orgId);
     for (const user of userOrg?.users || []) {
@@ -105,7 +106,12 @@ export class NotificationService {
           continue;
         }
       }
-      await this.sendEmail(user.user.email, subject, message);
+      await this._emailService.sendEmail(
+        user.user.email,
+        subject,
+        message,
+        addTo
+      );
     }
   }
 

@@ -1108,6 +1108,24 @@ describe('SeoTrackerService', () => {
       expect(world.runsOf(tracker)).toHaveLength(3);
     });
 
+    it('waits for a list that a reader is making', async () => {
+      const world = setup();
+      const tracker = await started(world);
+      const run = world.runsOf(tracker)[1];
+      mockLocks.clear();
+      mockLocks.set(`seoTodos:${run.id}`, Date.now() + 30_000);
+
+      await world.tracking.collectRuns();
+      expect(world.email).not.toHaveBeenCalled();
+
+      mockLocks.clear();
+      await world.tracking.collectRuns();
+      expect(world.email).toHaveBeenCalledTimes(1);
+      expect(world.email.mock.calls[0][2]).toContain(
+        'Write a post about prices'
+      );
+    });
+
     it('sends without the list when the model fails', async () => {
       const world = setup();
       world.toDo.mockRejectedValue(new Error('down'));

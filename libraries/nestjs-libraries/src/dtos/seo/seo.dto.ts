@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsFQDN,
   IsIn,
   IsOptional,
@@ -235,6 +236,11 @@ export class StartSeoCheckDto extends SeoBrandDto {
 export class StartSeoTrackerDto {
   @IsUUID()
   checkId: string;
+}
+
+export class UpdateSeoTrackerDto {
+  @IsBoolean()
+  emailEnabled: boolean;
 }
 
 export class SuggestSeoQuestionsDto extends SeoBrandDto {
