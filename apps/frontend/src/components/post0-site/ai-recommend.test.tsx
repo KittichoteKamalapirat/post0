@@ -84,10 +84,19 @@ afterEach(() => {
 });
 
 const cache = () => new Map();
-const visit = (initialId = '', initialBrand = '', provider = cache()) =>
+const visit = (
+  initialId = '',
+  initialBrand = '',
+  provider = cache(),
+  weekly = false
+) =>
   render(
     <SWRConfig value={{ provider: () => provider }}>
-      <AiRecommend initialId={initialId} initialBrand={initialBrand}>
+      <AiRecommend
+        initialId={initialId}
+        initialBrand={initialBrand}
+        weekly={weekly}
+      >
         <p>How it works</p>
       </AiRecommend>
     </SWRConfig>
@@ -277,34 +286,54 @@ it('says when the brands could not be listed', async () => {
   expect(screen.getByText('It gave no sources for this answer.')).toBeTruthy();
 });
 
+const LIMIT = 'You have used your 3 free checks for today. Come back tomorrow';
+const CAP = 'The free checks for today are used up. Come back tomorrow.';
 it.each([
   [
+    false,
     { message: 'ThrottlerException: Too Many Requests' },
     429,
-    'You have used your 3 free checks for today. Come back tomorrow, or sign up to check your own questions.',
+    `${LIMIT}.`,
   ],
   [
-    {
-      message:
-        'The free checks for today are used up. Come back tomorrow, or sign up to check your own questions.',
-    },
+    true,
+    { message: 'ThrottlerException: Too Many Requests' },
     429,
-    'The free checks for today are used up. Come back tomorrow, or sign up to check your own questions.',
+    `${LIMIT}, or sign up to check your own questions.`,
   ],
+  [false, { message: CAP }, 429, CAP],
   [
+    false,
     { message: 'Internal server error' },
     503,
     'This check is not available right now. Please try again later.',
   ],
-])('says in plain words why %j', async (body, status, words) => {
-  post = () => reply(body, status);
-  visit();
+])(
+  'says in plain words why, weekly check %j: %j',
+  async (weekly, body, status, words) => {
+    post = () => reply(body, status);
+    visit('', '', cache(), weekly);
 
-  await ask();
+    await ask();
 
-  expect(screen.getByRole('alert').textContent).toBe(words);
-  expect(window.location.search).toBe('');
-});
+    expect(screen.getByRole('alert').textContent).toBe(words);
+    expect(window.location.search).toBe('');
+  }
+);
+
+it.each([
+  [true, 'Answers change. Check every week.'],
+  [false, 'Now give people something to find.'],
+])(
+  'offers the weekly check only where it is on: %j',
+  (weekly, heading) => {
+    visit('', '', cache(), weekly);
+
+    expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
+    expect(document.body.textContent?.includes('every week')).toBe(weekly);
+    expect(signUp()).toHaveLength(1);
+  }
+);
 
 it('says when the check failed', async () => {
   gets = [{ ...PENDING, status: 'failed' }];

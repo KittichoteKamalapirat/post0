@@ -3,6 +3,7 @@ import Page from '../../app/(app)/tools/does-chatgpt-recommend-you/page';
 import sitemap from '../../app/sitemap';
 import { post0SearchIndex } from './post0-agents';
 import { post0LlmsText } from './post0-llms';
+import { AiRecommend } from './ai-recommend';
 import { post0LiveTools, POST0_TOOLS } from './post0-tools';
 
 vi.mock('next/navigation', () => ({
@@ -42,3 +43,22 @@ it('is served and listed when the switch is on', async () => {
   expect(listed()).toEqual([true, true, true, true]);
   expect(post0LiveTools()).toEqual(POST0_TOOLS);
 });
+
+const form = async () =>
+  [(await page()).props.children]
+    .flat()
+    .find((child) => child.type === AiRecommend).props;
+
+it.each([
+  [undefined, false],
+  ['false', false],
+  ['true', true],
+])(
+  'offers the weekly check when its own switch is %j: %j',
+  async (value, weekly) => {
+    vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', 'true');
+    vi.stubEnv('POST0_SEO_ENABLED', value as string);
+
+    expect((await form()).weekly).toBe(weekly);
+  }
+);

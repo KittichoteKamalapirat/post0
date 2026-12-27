@@ -39,8 +39,7 @@ jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
 
 const UNAVAILABLE =
   'This check is not available right now. Please try again later.';
-const USED_UP =
-  'The free checks for today are used up. Come back tomorrow, or sign up to check your own questions.';
+const USED_UP = 'The free checks for today are used up. Come back tomorrow.';
 
 const ANSWER = `The best options for scheduling TikTok videos:
 
@@ -137,6 +136,7 @@ afterEach(() => {
   delete process.env.DATAFORSEO_PASSWORD;
   delete process.env.OPENAI_API_KEY;
   delete process.env.POST0_AI_RECOMMEND_DAILY_CAP;
+  delete process.env.POST0_SEO_ENABLED;
   jest.restoreAllMocks();
 });
 
@@ -447,6 +447,28 @@ describe('does ChatGPT recommend you', () => {
     expect(await service().start(body())).toEqual(first);
     expect(provider).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [undefined, USED_UP],
+    ['false', USED_UP],
+    [
+      'true',
+      'The free checks for today are used up. Come back tomorrow, or sign up to check your own questions.',
+    ],
+  ])(
+    'mentions checking your own questions only while that is on: %j',
+    async (weekly, message) => {
+      if (weekly !== undefined) {
+        process.env.POST0_SEO_ENABLED = weekly;
+      }
+      process.env.POST0_AI_RECOMMEND_DAILY_CAP = '0';
+
+      await expect(service().start(body())).rejects.toMatchObject({
+        status: 429,
+        message,
+      });
+    }
+  );
 
   it.each([
     [undefined, 200],
