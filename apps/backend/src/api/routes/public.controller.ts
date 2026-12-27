@@ -8,6 +8,7 @@ import {
   Req,
   Res,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
@@ -28,6 +29,10 @@ import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webh
 import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { AgentRunService } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.service';
 import { CreatePublicCommentDto } from '@post0/nestjs-libraries/dtos/comments/add.comment.dto';
+import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
+import { SiteCheckDto } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
+import { Throttle } from '@nestjs/throttler';
+import { ThrottlerRealIpGuard } from '@post0/nestjs-libraries/throttler/throttler.provider';
 
 const pump = promisify(pipeline);
 
@@ -39,7 +44,8 @@ export class PublicController {
     private _agentGraphInsertService: AgentGraphInsertService,
     private _postsService: PostsService,
     private _subscriptionService: SubscriptionService,
-    private _agentRunService: AgentRunService
+    private _agentRunService: AgentRunService,
+    private _siteCheckService: SiteCheckService
   ) {}
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
@@ -57,6 +63,15 @@ export class PublicController {
   @Get('/agent-run')
   async getAgentRun() {
     return { run: await this._agentRunService.getRun() };
+  }
+
+  // The free AI readiness checker on the site. It visits an address a stranger
+  // typed, so each visitor gets a limit
+  @Get('/site-check')
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 30, ttl: 3600000 } })
+  async checkSite(@Query() query: SiteCheckDto) {
+    return this._siteCheckService.check(query.url);
   }
 
   @Get(`/posts/:id`)
