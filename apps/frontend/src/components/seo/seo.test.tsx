@@ -1502,6 +1502,69 @@ it('does not fill in one website with what another said', async () => {
   expect(screen.queryByText(FILLED)).toBeNull();
 });
 
+const READING = 'Reading your website. This can take up to a minute.';
+const leaveAndReturn = async () => {
+  press('Keyword ideas');
+  press('AI search');
+  await screen.findByRole('button', { name: FILL });
+};
+
+it('is still reading after a look at another tab, and says how it went', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+  await leaveAndReturn();
+
+  expect(screen.getByText(READING)).toBeTruthy();
+  press(FILL);
+  expect(posted('/seo/setup')).toHaveLength(1);
+
+  await finish();
+  expect(screen.getByText(FILLED)).toBeTruthy();
+  expect(value('Brand name')).toBe('Post0 Inc');
+  expect(value(DESCRIPTION)).toBe(SETUP.description);
+});
+
+it('says how a reading went that ended while another tab was open', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+  press('Keyword ideas');
+  await finish();
+  press('AI search');
+
+  expect(await screen.findByText(FILLED)).toBeTruthy();
+  expect(value(DESCRIPTION)).toBe(SETUP.description);
+});
+
+it('says why a reading failed after a look at another tab', async () => {
+  state.setup = () => reply({}, 422);
+  show();
+  await website('post0.ai');
+  await act(async () => press(FILL));
+  await leaveAndReturn();
+
+  expect(
+    screen.getByText(
+      'We could not read that website. You can still fill in the form yourself.'
+    )
+  ).toBeTruthy();
+});
+
+it('drops the note about the fill once a check is started', async () => {
+  show();
+  await website('post0.ai');
+  press(FILL);
+  await screen.findByText(FILLED);
+  await act(async () => press('Start check'));
+  await act(async () => press('All checks'));
+
+  expect(await screen.findByRole('button', { name: FILL })).toBeTruthy();
+  expect(screen.queryByText(FILLED)).toBeNull();
+});
+
 it('wants a website before it reads one', async () => {
   show();
   await website('not a website');
