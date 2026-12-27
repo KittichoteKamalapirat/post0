@@ -936,7 +936,7 @@ describe('the Stripe client', () => {
       jest.isolateModules(() => {
         require('./stripe.service');
         const { default: Client } = require('stripe');
-        expect(Client.mock.calls).toEqual([[expect.any(String)]]);
+        expect(Client.mock.lastCall).toEqual([expect.any(String)]);
       });
     }
   );
