@@ -536,9 +536,9 @@ export type SeoAuditPageResult = {
 };
 export type SeoAuditDetail = SeoAudit & {
   report: SeoAuditReport | null;
-  // one page of them, in the order they were read
+  // one page of them, in the order they were read, when one was asked for
   pages: SeoAuditPageResult[];
-  page: number;
+  page: number | null;
   pageCount: number;
 };
 

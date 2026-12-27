@@ -141,24 +141,26 @@ export class SeoAuditService {
     };
   }
 
-  async get(org: string, id: string, page = 1): Promise<SeoAuditDetail> {
+  async get(org: string, id: string, page?: number): Promise<SeoAuditDetail> {
     this._seoService.assertEnabled();
     await this.closeCutOff(org);
     const audit = await this.find(org, id);
     const report = audit.report as SeoAuditReport | null;
-    // findings are written when the audit finishes
-    const rows = report
-      ? await this._repository.getPages(
-          org,
-          id,
-          (page - 1) * PAGES_PER_VIEW,
-          PAGES_PER_VIEW
-        )
-      : [];
+    // findings are written when the audit finishes. The rows are large, and
+    // neither the screen nor the chat tool shows them: read only when asked for
+    const rows =
+      report && page
+        ? await this._repository.getPages(
+            org,
+            id,
+            (page - 1) * PAGES_PER_VIEW,
+            PAGES_PER_VIEW
+          )
+        : [];
     return {
       ...view(audit),
       report,
-      page,
+      page: page ?? null,
       pageCount: report ? Math.ceil(audit.pagesRead / PAGES_PER_VIEW) : 0,
       pages: rows.map((row) => {
         const facts = row.facts as unknown as SeoAuditPageFacts;
