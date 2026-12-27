@@ -419,7 +419,7 @@ describe('tracking the keywords of a finished rank check', () => {
   });
 
   it('takes only a finished rank check of the same workspace', async () => {
-    const { check, service, lookups, tracked } = setup();
+    const { check, service, lookups } = setup();
     const theirs = await check('other');
     const mine = await check();
 
