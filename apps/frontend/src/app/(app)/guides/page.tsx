@@ -6,7 +6,7 @@ import {
   Post0SiteHeader,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import { POST0_GUIDES } from '@post0/frontend/components/post0-site/post0-guides';
-import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { post0LiveTools } from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { post0LiveBlogPosts } from '@post0/frontend/components/post0-site/blog/post0-blog';
 
@@ -51,7 +51,7 @@ export default function Post0GuidesIndex() {
             Free, no signup, and they run in your browser.
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {POST0_TOOLS.map((tool) => (
+            {post0LiveTools().map((tool) => (
               <Post0LinkCard
                 key={tool.slug}
                 href={`/tools/${tool.slug}`}

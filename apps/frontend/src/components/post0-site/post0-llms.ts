@@ -14,7 +14,7 @@ import { POST0_COMPARISONS } from '@post0/frontend/components/post0-site/post0-c
 import { POST0_ASSISTANTS } from '@post0/frontend/components/post0-site/post0-assistants';
 import {
   POST0_BEST_TIME_PLATFORMS,
-  POST0_TOOLS,
+  post0LiveTools,
 } from '@post0/frontend/components/post0-site/post0-tools';
 import { POST0_CROSS_POSTS } from '@post0/frontend/components/post0-site/post0-cross-post';
 import { POST0_PLATFORM_PAGES } from '@post0/frontend/components/post0-site/post0-platforms';
@@ -77,7 +77,7 @@ ${POST0_GUIDES.map(
 
 No signup; everything runs in the browser.
 
-${POST0_TOOLS.map(
+${post0LiveTools().map(
   (tool) => `- [${tool.title}](${POST0_SITE.url}/tools/${tool.slug}): ${tool.summary}`
 ).join('\n')}
 ${POST0_BEST_TIME_PLATFORMS.map(

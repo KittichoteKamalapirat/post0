@@ -153,9 +153,9 @@ const LAYOUTS = {
   },
 };
 
-const cardClassName =
+export const cardClassName =
   'rounded-[24px] border border-post0-line bg-white p-[20px] sm:px-[32px] sm:py-[28px]';
-const cardTitleClassName = 'text-[20px] font-[700] tracking-[-0.01em]';
+export const cardTitleClassName = 'text-[20px] font-[700] tracking-[-0.01em]';
 
 const Score: FC<{ score: number; label: string; className: string }> = ({
   score,

@@ -15,6 +15,8 @@ export type Post0Tool = {
   label: string;
   summary: string;
   updatedOn: string;
+  // The variable that has to be 'true' before the page is served or listed
+  switch?: string;
 };
 
 // Update when the scheduler quiz in post0-comparisons.ts changes.
@@ -100,6 +102,9 @@ export const YOUTUBE_THUMBNAIL_SIZES = [
 
 // Update when the crawler names or checks in site-check.service.ts change.
 export const SITE_CHECK_CHECKED_ON = '2026-12-27';
+
+// Update when the checks in ai-recommend.service.ts change.
+export const AI_RECOMMEND_CHECKED_ON = '2026-12-27';
 
 // Update when the posting windows below change.
 export const POSTING_WINDOWS_CHECKED_ON = '2026-11-13';
@@ -218,6 +223,15 @@ export const POST0_TOOLS: Post0Tool[] = [
     updatedOn: SITE_CHECK_CHECKED_ON,
   },
   {
+    slug: 'does-chatgpt-recommend-you',
+    title: 'Does ChatGPT recommend you?',
+    label: 'ChatGPT recommendation check',
+    summary:
+      'Enter your website and one question a buyer would ask, and see if ChatGPT names you, who it names instead and which sites it read.',
+    updatedOn: AI_RECOMMEND_CHECKED_ON,
+    switch: 'POST0_AI_RECOMMEND_ENABLED',
+  },
+  {
     slug: 'social-media-scheduler-quiz',
     title: 'Which social media scheduler should I use?',
     label: 'Scheduler quiz',
@@ -226,6 +240,12 @@ export const POST0_TOOLS: Post0Tool[] = [
     updatedOn: SCHEDULER_QUIZ_CHECKED_ON,
   },
 ];
+
+// What visitors can reach today. Read on the server, at request time
+export const post0LiveTools = () =>
+  POST0_TOOLS.filter(
+    (tool) => !tool.switch || process.env[tool.switch] === 'true'
+  );
 
 // Starting posting windows for the best time to post tool, in the audience's
 // local time. TikTok, Instagram and YouTube do not publish best times, so

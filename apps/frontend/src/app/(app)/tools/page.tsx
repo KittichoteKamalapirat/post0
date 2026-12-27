@@ -4,7 +4,7 @@ import {
   Post0SiteFooter,
   Post0SiteHeader,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
-import { POST0_TOOLS } from '@post0/frontend/components/post0-site/post0-tools';
+import { post0LiveTools } from '@post0/frontend/components/post0-site/post0-tools';
 import { post0PageMetadata } from '@post0/frontend/components/post0-site/post0-site.schema';
 
 export const metadata: Metadata = post0PageMetadata({
@@ -28,7 +28,7 @@ export default function Post0ToolsIndex() {
             and LinkedIn. No signup, and your files never leave your browser.
           </p>
           <div className="mt-10 grid gap-4">
-            {POST0_TOOLS.map((tool) => (
+            {post0LiveTools().map((tool) => (
               <Link
                 key={tool.slug}
                 href={`/tools/${tool.slug}`}
