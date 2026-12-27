@@ -1,6 +1,7 @@
 // The to-do list of a check: what the model is told, and what of its reply is
 // kept. Pure, so both are tested on their own
 import { uniq, uniqBy } from 'lodash';
+import { parse } from 'tldts';
 import {
   insights,
   ReadAnswer,
@@ -67,6 +68,7 @@ const MAX_TODOS = 5;
 const MAX_OTHER_BRANDS = 10;
 const MAX_TITLE = 80;
 const MAX_WHY = 200;
+const MAX_SOURCE_TITLE = 200;
 
 const NUMBER_WORDS = [
   'two',
@@ -88,6 +90,14 @@ const PROMISES = [
   /\bnumber one\b|#\s?1\b/i,
   /\b(boost|raise|improve|increase)s?\s+your\s+(\w+\s+)?(rank|ranking|score)\b/i,
 ];
+
+const oneLine = (text: string) => (text || '').replace(/\s+/g, ' ').trim();
+
+// cut between words, so that nothing reads as half of one
+const cut = (text: string, max: number) =>
+  text.length <= max
+    ? text
+    : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
 
 export const todoInput = (
   check: { brand: string; domain: string },
@@ -116,7 +126,8 @@ export const todoInput = (
       domain,
       kind,
       answers: count,
-      title,
+      // a page's title is a stranger's text, so only so much of it goes out
+      title: title && cut(oneLine(title), MAX_SOURCE_TITLE),
       rivals_named: uniq(
         answered
           .filter((a) => a.citations.some((p) => p.domain === domain))
@@ -142,14 +153,6 @@ const numbersIn = (text: string) => [
   }),
 ];
 
-const oneLine = (text: string) => (text || '').replace(/\s+/g, ' ').trim();
-
-// cut between words, so that nothing reads as half of one
-const cut = (text: string, max: number) =>
-  text.length <= max
-    ? text
-    : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
-
 const sameQuestion = (text: string) =>
   oneLine(text).toLowerCase().replace(/[?.!]+$/, '');
 
@@ -159,6 +162,41 @@ const siteName = (text: string) =>
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '')
     .replace(/\/.*$/, '');
+
+// what a mail program makes a link of: a scheme, "www.", or a bare name with a
+// real ending, so not "e.g.", "3.5" or "Node.js"
+const ADDRESS =
+  /(?:[a-z][a-z0-9+.-]*:\/\/|\bwww\.)\S+|[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+(?:[/?#]\S*)?/giu;
+
+const addressesIn = (text: string) =>
+  [...text.matchAll(ADDRESS)].flatMap(([found]) => {
+    const address = found.toLowerCase().replace(/[^\p{L}\p{N}/]+$/u, '');
+    const rest = address
+      .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+      .replace(/^www\./, '');
+    const [host, ...path] = rest.split(/[/?#]/);
+    return rest !== address || parse(host).isIcann
+      ? [{ host, path: path.join('/') }]
+      : [];
+  });
+
+// Anything on the customer's own site may be named. Anywhere else only the bare
+// domain of a source, or one the customer typed, never a page the model chose
+const hasForeignAddress = (said: string, input: SeoTodoInput) => {
+  const own = siteName(input.website);
+  const typed = [
+    ...input.questions,
+    ...input.brands.filter((p) => p.kind !== 'other').map((p) => p.name),
+  ];
+  const known = new Set([
+    ...input.sources.map((p) => siteName(p.domain)),
+    ...typed.flatMap(addressesIn).map((p) => p.host),
+  ]);
+  return addressesIn(said).some(
+    ({ host, path }) =>
+      host !== own && !host.endsWith(`.${own}`) && (!known.has(host) || !!path)
+  );
+};
 
 const startsWithVerb = (title: string) =>
   SEO_TITLE_VERBS.includes(title.split(' ')[0]);
@@ -222,6 +260,7 @@ const keep = (
     !why ||
     !startsWithVerb(title) ||
     PROMISES.some((p) => p.test(said)) ||
+    hasForeignAddress(said, input) ||
     numbersIn(said).some((n) => !numbers.has(n))
   ) {
     return;
