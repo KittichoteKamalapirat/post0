@@ -1,7 +1,11 @@
+import { randomUUID } from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { AiAnswer } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { SubscriptionRepository } from '../subscriptions/subscription.repository';
 import { unusedWorkspace } from '../organizations/workspace-content';
+import { NotificationService } from '../notifications/notification.service';
+import { NotificationsRepository } from '../notifications/notifications.repository';
+import { OrganizationRepository } from '../organizations/organization.repository';
 import { SeoLookupService } from './seo.lookup.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
@@ -25,10 +29,6 @@ jest.mock(
 jest.mock(
   '@post0/nestjs-libraries/database/prisma/post0/post0-access.service',
   () => ({ Post0AccessService: class {} })
-);
-jest.mock(
-  '@post0/nestjs-libraries/database/prisma/notifications/notification.service',
-  () => ({ NotificationService: class {} })
 );
 
 // Use a disposable, migrated local DB only. Never use the application's DB by default.
@@ -725,6 +725,94 @@ integration('SEO in PostgreSQL', () => {
     expect(
       notifications.sendEmailsToOrg.mock.calls.filter(([to]) => to === org)
     ).toHaveLength(1);
+  });
+
+  const member = async (
+    org: string,
+    {
+      disabled = false,
+      ...user
+    }: { disabled?: boolean; activated?: boolean; deletedAt?: Date } = {}
+  ) => {
+    const email = `${randomUUID()}@example.com`;
+    await db.userOrganization.create({
+      data: {
+        disabled,
+        organization: { connect: { id: org } },
+        user: { create: { email, timezone: 0, ...user } },
+      },
+    });
+    return email;
+  };
+  // the sweep with the real path from a weekly result to each member's email
+  const telling = (send: jest.Mock) => {
+    const model = { model: db } as never;
+    return new SeoTrackerService(
+      repository,
+      service,
+      { enabled: () => true } as never,
+      new NotificationService(
+        new NotificationsRepository(model, model),
+        { sendEmail: send } as never,
+        new OrganizationRepository(model, model, model),
+        {} as never
+      )
+    );
+  };
+  // a weekly run that has ended and that nobody was told about
+  const untold = async () => {
+    const org = await workspace();
+    const run = await claim(org, await tracker(org));
+    await repository.endCheck(org, run!.id, { status: 'done', credits: 0 });
+    return org;
+  };
+  const sentTo = (send: jest.Mock, members: string[]) =>
+    send.mock.calls.map(([to]) => to).filter((to) => members.includes(to));
+
+  it('emails a weekly result only to members who can still open the workspace', async () => {
+    const org = await untold();
+    const members = [
+      await member(org),
+      await member(org, { disabled: true }),
+      await member(org, { activated: false }),
+      await member(org, { deletedAt: new Date() }),
+    ];
+    const send = jest.fn();
+
+    await telling(send).collectRuns();
+
+    expect(sentTo(send, members)).toEqual([members[0]]);
+  });
+
+  it('emails the paused notice only to members who can still open the workspace', async () => {
+    const org = await workspace();
+    await tracker(org);
+    await db.credits.create({
+      data: { organizationId: org, credits: 300, type: 'seo_credits' },
+    });
+    const members = [
+      await member(org),
+      await member(org, { disabled: true }),
+    ];
+    const send = jest.fn();
+
+    await telling(send).startDueRuns();
+
+    expect(sentTo(send, members)).toEqual([members[0]]);
+  });
+
+  it('emails the other members when the send to one cannot start', async () => {
+    const org = await untold();
+    const members = [await member(org), await member(org)];
+    const send = jest.fn(async (to: string) => {
+      if (to === members[0]) {
+        throw new Error('the queue is down');
+      }
+    });
+
+    await telling(send).collectRuns();
+
+    expect(sentTo(send, members).sort()).toEqual([...members].sort());
   });
 
   it('owes the report of a weekly run until one claim, once it has ended', async () => {
