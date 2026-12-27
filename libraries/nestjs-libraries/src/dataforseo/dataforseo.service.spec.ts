@@ -368,6 +368,69 @@ describe('DataforseoService', () => {
     });
   });
 
+  describe('an answer in one live call', () => {
+    const live = (task: object) => answer(envelope(task));
+
+    it('asks the live endpoint once and reads what came back', async () => {
+      live({
+        cost: 0.004,
+        result: [
+          {
+            markdown: 'Try **Acme**.',
+            sources: [{ url: 'https://www.acme.com/a?utm_source=x' }],
+          },
+        ],
+      });
+
+      expect(
+        await service.liveAiAnswer('chatgpt', 'Which 100% + tax app is best?')
+      ).toEqual({
+        state: 'answered',
+        answer: 'Try **Acme**.',
+        citations: [
+          {
+            url: 'https://www.acme.com/a',
+            domain: 'acme.com',
+            title: null,
+            position: 1,
+          },
+        ],
+        cost: 0.004,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://api.dataforseo.com/v3/ai_optimization/chat_gpt/llm_scraper/live/advanced'
+      );
+      expect(sent()).toEqual([
+        {
+          keyword: 'Which 100%25 %2B tax app is best?',
+          location_code: 2840,
+          language_code: 'en',
+        },
+      ]);
+    });
+
+    it('says what an answer with no text cost', async () => {
+      live({ cost: 0.004, result: [{ sources: [] }] });
+
+      expect(await service.liveAiAnswer('chatgpt', 'Which app?')).toEqual({
+        state: 'failed',
+        answer: null,
+        citations: [],
+        cost: 0.004,
+      });
+    });
+
+    it('throws when the provider refuses, without trying again', async () => {
+      live({ status_code: 40501, status_message: 'Invalid Field.', cost: 0 });
+
+      await expect(
+        service.liveAiAnswer('chatgpt', 'Which app?')
+      ).rejects.toMatchObject({ code: 40501, cost: 0 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   // one response per call, matched by the path asked for
   const route = (answers: Record<string, () => Response | Promise<Response>>) =>
     fetchMock.mockImplementation(async (url: string) => {
