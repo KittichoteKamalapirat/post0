@@ -259,12 +259,14 @@ withFfmpeg('AppRecordingRenderer', () => {
       sharp(
         Buffer.from(
           `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1536"><rect width="1024" height="1536" fill="#f8f7f5"/>${colors
-            .map(
-              (color, i) =>
-                `<rect x="${(i % 3) * 341 + 30 + ((i * 37) % 50)}" y="${
-                  Math.floor(i / 3) * 384 + 50 + ((i * 53) % 70)
-                }" width="230" height="230" fill="${color}"/>`
-            )
+            .map((color, i) => {
+              const x = (i % 3) * 341 + 30 + ((i * 37) % 50);
+              const y = Math.floor(i / 3) * 384 + 50 + ((i * 53) % 70);
+              // with a smudge around it that is hardly there
+              return `<rect x="${x}" y="${y}" width="230" height="230" fill="#eeedeb"/><circle cx="${
+                x + 115
+              }" cy="${y + 115}" r="115" fill="${color}"/>`;
+            })
             .join('')}</svg>`
         )
       )
@@ -287,7 +289,10 @@ withFfmpeg('AppRecordingRenderer', () => {
       expect(probe(sheet).video).toMatchObject({ width: 1280, height: 960 });
       COLORS.forEach((color, i) => {
         const [x, y] = [(i % 4) * 320, Math.floor(i / 4) * 320];
-        expect(off(colour(sheet, x + 150, y + 150), color)).toBeLessThan(12);
+        // a little lighter with the white
+        expect(off(colour(sheet, x + 150, y + 150), color)).toBeLessThan(24);
+        // the smudge is gone
+        expect(colour(sheet, x + 18, y + 18)).toEqual([255, 255, 255]);
         // white between it and the next one
         if (i % 4 < 3) {
           expect(off(colour(sheet, x + 310, y + 150), '#ffffff')).toBeLessThan(
@@ -306,7 +311,7 @@ withFfmpeg('AppRecordingRenderer', () => {
         );
       const sheet = join(directory, 'sheet.png');
       writeFileSync(sheet, await without(7));
-      expect(off(colour(sheet, 150, 150), COLORS[0])).toBeLessThan(12);
+      expect(off(colour(sheet, 150, 150), COLORS[0])).toBeLessThan(20);
       await expect(without(7, 8)).rejects.toThrow('drawn');
     });
 

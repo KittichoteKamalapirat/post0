@@ -760,7 +760,8 @@ describe('VideoProjectService', () => {
         topics: [
           { ...topic, best: { name: 'Best', things: [] } },
           topic,
-          { ...topic, hook: 'Be honest' },
+          // the AI leaves a comma at the end now and then
+          { ...topic, hook: 'Be honest, ' },
         ],
       });
 
