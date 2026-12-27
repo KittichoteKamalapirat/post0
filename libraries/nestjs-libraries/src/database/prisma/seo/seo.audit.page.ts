@@ -33,7 +33,8 @@ export type SeoAuditPageFacts = {
   hops: number;
   // null: it never answered
   status: number | null;
-  failure?: 'timeout' | 'unreachable' | 'loop';
+  // loop: back to an address it passed. redirects: more than we follow
+  failure?: 'timeout' | 'unreachable' | 'loop' | 'redirects';
   // another row already holds what is at finalUrl
   alias?: boolean;
   // for a page that loaded

@@ -170,7 +170,14 @@ export function seoAuditReport({
 
   for (const row of rows) {
     const { url, facts } = row;
-    if (facts.hops > 1) {
+    // a circle is one fault, however many steps it takes to come round
+    if (facts.failure === 'redirects') {
+      add(
+        url,
+        'redirect_chain',
+        `More than ${facts.hops} redirects from ${url}, so we stopped`
+      );
+    } else if (facts.hops > 1 && facts.failure !== 'loop') {
       add(url, 'redirect_chain', `${facts.hops} redirects from ${url}`);
     }
     if (facts.alias) {

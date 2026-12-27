@@ -34,7 +34,7 @@ const PAGE_ACCEPT = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1';
 const PAGE_TIMEOUT_MS = 8000;
 const BUDGET_MS = 4 * 60_000;
 const CONCURRENCY = 2;
-const MAX_REDIRECTS = 5;
+const MAX_REDIRECTS = 10;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_ROBOTS_BYTES = 512 * 1024;
 const MAX_SITEMAP_BYTES = 2 * 1024 * 1024;
@@ -176,7 +176,12 @@ const refusal = (visit: Visit | undefined, home: URL) => {
   }
   const status = visit?.facts.status;
   if (!status) {
-    return UNOPENED;
+    const failure = visit?.facts.failure;
+    return failure === 'loop'
+      ? 'The home page redirects in a circle.'
+      : failure === 'redirects'
+      ? `The home page redirects more than ${MAX_REDIRECTS} times.`
+      : UNOPENED;
   }
   if ([401, 403, 429, 503].includes(status)) {
     return `This website turned our checker away (error ${status}). It may be blocking tools like ours.`;
@@ -251,7 +256,7 @@ export class SeoAuditCrawler {
       }
       url = next;
     }
-    return { kind: 'answer', url, hops: MAX_REDIRECTS, failure: 'loop' };
+    return { kind: 'answer', url, hops: MAX_REDIRECTS, failure: 'redirects' };
   }
 
   // 'silent': nothing answered there. 'unreadable': it answered with an error,
@@ -271,7 +276,9 @@ export class SeoAuditCrawler {
     }
     const { response, failure } = opened;
     if (!response) {
-      return failure === 'loop' ? 'unreadable' : 'silent';
+      return failure === 'loop' || failure === 'redirects'
+        ? 'unreadable'
+        : 'silent';
     }
     if (response.status >= 500 || response.status === 429) {
       return 'unreadable';
