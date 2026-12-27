@@ -182,7 +182,9 @@ const setup = ({ configured = true } = {}) => {
         ? {
             ...tracker,
             checks: checks
-              .filter((c) => c.trackerId === tracker.id && c.status === 'done')
+              .filter(
+                (c) => c.trackerId === tracker.id && c.status !== 'running'
+              )
               .sort((a, b) => +b.createdAt - +a.createdAt)
               .slice(0, 12)
               .map((c) => ({ ...c, answers: answersOf(c.id) })),
@@ -805,6 +807,24 @@ describe('SeoTrackerService', () => {
     });
   });
 
+  it('shows a week nothing could be asked as a point without a score', async () => {
+    const { tracked, sweep, makeDue, submit, view, left } = setup();
+    const tracker = await tracked();
+    submit.mockRejectedValue(new Error('refused'));
+    makeDue(tracker);
+
+    await sweep();
+
+    expect(await left()).toBe(296);
+    expect((await view()).history).toEqual([
+      expect.objectContaining({
+        status: 'done',
+        score: expect.objectContaining({ percent: 100 }),
+      }),
+      expect.objectContaining({ status: 'failed', score: null }),
+    ]);
+  });
+
   it('shows the last 12 finished runs, oldest first', async () => {
     const { tracked, view, checks, answers, trackers } = setup();
     const tracker = await tracked({ daysAgo: 100 });
@@ -823,7 +843,7 @@ describe('SeoTrackerService', () => {
           id: `${id}-${index}`,
           checkId: id,
           question: QUESTIONS[index],
-          status: 'answered',
+          status: week === 12 ? 'failed' : 'answered',
           brands: JSON.stringify([{ own: true, mentioned }]),
         }))
       );
@@ -832,10 +852,11 @@ describe('SeoTrackerService', () => {
     const { history } = await view();
 
     expect(history).toHaveLength(12);
-    expect(history.map((p) => p.checkId)).toEqual([
-      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `run-${n}`),
-      'run-13',
-    ]);
+    // the failed week holds its place
+    expect(history.map((p) => p.checkId)).toEqual(
+      [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => `run-${n}`)
+    );
+    expect(history[10]).toMatchObject({ status: 'failed', score: null });
     expect(history[11].score).toEqual({
       percent: 0,
       mentioned: 0,

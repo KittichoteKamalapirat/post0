@@ -736,6 +736,31 @@ integration('SEO in PostgreSQL', () => {
     ]);
   });
 
+  it('keeps a week that failed in the history, not one still running', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const run = await claim(org, due);
+    const history = async () =>
+      (await service.getChecks(org)).tracker?.history.map((p) => ({
+        checkId: p.checkId,
+        status: p.status,
+        score: p.score,
+      }));
+    const first = { checkId: due.checkId, status: 'done', score: null };
+
+    expect(await history()).toEqual([first]);
+    await repository.endCheck(org, run!.id, {
+      status: 'failed',
+      error: 'No assistant could answer this time.',
+      credits: 0,
+    });
+
+    expect(await history()).toEqual([
+      first,
+      { checkId: run!.id, status: 'failed', score: null },
+    ]);
+  });
+
   it('counts a workspace with a lookup as used', async () => {
     const org = await workspace();
     await running(org);
