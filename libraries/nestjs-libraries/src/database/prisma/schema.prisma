@@ -49,6 +49,7 @@ model Organization {
   sets                Sets[]
   seoChecks           SeoCheck[]
   seoLookups          SeoLookup[]
+  seoRankTrackers     SeoRankTracker[]
   seoTrackers         SeoTracker[]
   signatures          Signatures[]
   subscription        Subscription?
@@ -1162,8 +1163,37 @@ model SeoLookup {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id])
+  // the weekly rank tracking this is a run of, empty for one the customer started
+  trackerId      String?
+  tracker        SeoRankTracker? @relation(fields: [trackerId], references: [id])
+  // a weekly run the workspace has not been told about yet
+  reportDue      Boolean      @default(false)
 
   @@index([organizationId, kind, createdAt])
+  @@index([trackerId])
+}
+
+// Keywords whose place on Google is checked every week, each run a rank check
+// like any other. A workspace has one at a time, deletedAt set: stopped
+model SeoRankTracker {
+  id             String       @id @default(uuid())
+  organizationId String
+  domain         String
+  market         String
+  keywords       String[]
+  nextRunAt      DateTime
+  // empty, or credits: the workspace could not pay for a run
+  pausedReason   String?
+  // whether the weekly result is emailed
+  emailEnabled   Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  lookups        SeoLookup[]
+
+  @@index([organizationId])
+  @@index([nextRunAt])
 }
 
 model Listener {
