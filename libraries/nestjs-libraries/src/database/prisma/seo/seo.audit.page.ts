@@ -1,6 +1,9 @@
 // @ts-ignore — parse5 ships no types for its tokenizer
 import Tokenizer from 'parse5/lib/tokenizer';
-import { isPlainWebUrl } from '@post0/nestjs-libraries/integrations/social/public-link';
+import {
+  asText,
+  isPlainWebUrl,
+} from '@post0/nestjs-libraries/integrations/social/public-link';
 
 // What a full site audit keeps about each address it asked for
 
@@ -161,7 +164,7 @@ export const readLinks = (html: string) => {
       continue;
     }
     if (tag === 'html') {
-      lang ||= (attribute('lang') ?? '').trim().slice(0, 40);
+      lang ||= asText(attribute('lang'), 40) ?? '';
     } else if (tag === 'base') {
       base ||= attribute('href') ?? '';
     } else if (tag === 'a' || tag === 'area') {
