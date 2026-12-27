@@ -2638,7 +2638,8 @@ export class Post0McpToolsService {
               domain: audit.domain,
               status: audit.status,
               date: audit.createdAt,
-              pagesRead: audit.pagesRead,
+              // once done, only what could be read: a busy page is not
+              pagesRead: report?.pages.total ?? audit.pagesRead,
               maxPages: audit.maxPages,
               score: audit.score,
               ...(audit.error ? { error: audit.error } : {}),
