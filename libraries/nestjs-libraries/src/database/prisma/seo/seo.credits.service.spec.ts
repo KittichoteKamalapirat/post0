@@ -23,7 +23,11 @@ jest.mock('@post0/nestjs-libraries/services/payment/payment.service', () => ({
 }));
 
 const org = { id: 'org', post0Guest: false } as any;
-const user = { id: 'user', post0Guest: false } as any;
+const user = {
+  id: 'user',
+  email: 'buyer@example.test',
+  post0Guest: false,
+} as any;
 const status = (code: number) => ({ status: code });
 
 const setup = () => {
@@ -149,7 +153,8 @@ describe('SEO credit packs', () => {
         price: 29,
         name: '2,000 SEO credits',
       },
-      '/seo'
+      '/seo',
+      'buyer@example.test'
     );
   });
 

@@ -548,6 +548,81 @@ describe('buying a pack of credits', () => {
     });
   });
 
+  describe('a workspace Stripe has no customer for', () => {
+    // a plan granted by an admin keeps a user id where the customer goes
+    const granted = () => {
+      const fixture = setup();
+      fixture.organizations.getOrgById.mockResolvedValue({
+        id: 'org',
+        name: 'Acme',
+        paymentId: 'b7e1c6f0-user-id',
+      });
+      const write = jest
+        .spyOn(fixture.subscriptions, 'updateCustomerId')
+        .mockResolvedValue(undefined as never);
+      api.checkout.sessions.create.mockResolvedValue({ url: 'https://pay' });
+      return { ...fixture, write };
+    };
+    const created = () => api.checkout.sessions.create.mock.calls[0][0];
+
+    it.each([
+      ['buyer@example.test', 'buyer@example.test'],
+      ['buyer', 'buyer@post0.ai'],
+    ])('pays with the email of %s', async (email, sent) => {
+      const { stripe, write } = granted();
+
+      await expect(
+        stripe.buyCredits('org', PACK, '/seo', email)
+      ).resolves.toEqual({ url: 'https://pay' });
+
+      expect(created()).not.toHaveProperty('customer');
+      expect(created().customer_email).toBe(sent);
+      expect(api.customers.create).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it('is still credited, and a refund still finds the pack', async () => {
+      const { stripe, extra } = granted();
+      await stripe.buyCredits('org', PACK, '/seo', 'buyer@example.test');
+      const { metadata } = created();
+
+      await stripe.processWebhook(
+        completed(session({ customer: null, metadata }))
+      );
+      expect(await extra()).toBe(500);
+
+      await stripe.processWebhook(
+        event('charge.refunded', {
+          payment_intent: 'pi_1',
+          customer: null,
+          amount: 900,
+          amount_refunded: 900,
+          metadata,
+        })
+      );
+      expect(await extra()).toBe(0);
+    });
+
+    it('gets one when the workspace never had a customer', async () => {
+      const { stripe, organizations, write } = granted();
+      organizations.getOrgById.mockResolvedValue({
+        id: 'org',
+        name: 'Acme',
+        paymentId: null as unknown as string,
+      });
+      organizations.getTeam.mockResolvedValue({
+        users: [{ user: { email: 'owner@example.test' } }],
+      });
+      api.customers.create.mockResolvedValue({ id: 'cus_new' });
+
+      await stripe.buyCredits('org', PACK, '/seo', 'buyer@example.test');
+
+      expect(created().customer).toBe('cus_new');
+      expect(created()).not.toHaveProperty('customer_email');
+      expect(write).toHaveBeenCalledWith('org', 'cus_new');
+    });
+  });
+
   describe('refunds and disputes', () => {
     const refunded = (amount_refunded: number) =>
       event('charge.refunded', {
