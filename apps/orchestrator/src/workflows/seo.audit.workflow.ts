@@ -33,7 +33,7 @@ export async function seoSiteAuditWorkflow(audit: {
 }) {
   try {
     await runSiteAudit(audit);
-  } catch (err) {
+  } catch {
     // a cancelled run still has to be closed
     await CancellationScope.nonCancellable(() => failSiteAudit(audit));
   }

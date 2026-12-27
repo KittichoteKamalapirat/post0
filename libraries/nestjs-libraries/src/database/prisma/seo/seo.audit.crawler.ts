@@ -330,7 +330,7 @@ export class SeoAuditCrawler {
       }
       const response = opened.kind === 'answer' ? opened.response : undefined;
       if (response?.status !== 200) {
-        failed += guessed && [404, 410].includes(response?.status!) ? 0 : 1;
+        failed += guessed && [404, 410].includes(response?.status ?? 0) ? 0 : 1;
         continue;
       }
       // a packed file is left packed: what it would open to is not bounded
@@ -465,7 +465,7 @@ export class SeoAuditCrawler {
       const key = pageKey(facts.finalUrl);
       // a page already read: only how this address led there is new
       if (answered && claimed.has(key)) {
-        const { content, ...way } = facts;
+        const { content: _content, ...way } = facts;
         facts = { ...way, alias: true };
       } else {
         count += 1;
