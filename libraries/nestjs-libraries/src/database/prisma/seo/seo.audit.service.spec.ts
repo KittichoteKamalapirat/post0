@@ -354,7 +354,7 @@ describe('SeoAuditService', () => {
 
     await service.run('org', id);
 
-    const audit = await service.get('org', id);
+    const audit = await service.get('org', id, 1);
     expect(audit).toMatchObject({
       status: 'done',
       domain: 'acme.com',
@@ -392,6 +392,22 @@ describe('SeoAuditService', () => {
     expect(second.pageCount).toBe(2);
     expect(second.pages).toHaveLength(11);
     expect(second.pages[0].url).toBe('https://acme.com/p19');
+  });
+
+  it('reads the page rows only when a page of them is asked for', async () => {
+    const { begin, service, repository } = setup();
+    const id = await begin();
+    await service.run('org', id);
+    const getPages = jest.spyOn(repository, 'getPages');
+
+    expect(await service.get('org', id)).toMatchObject({
+      status: 'done',
+      page: null,
+      pageCount: 1,
+      pages: [],
+    });
+    expect(getPages).not.toHaveBeenCalled();
+    expect((await service.get('org', id, 1)).pages).toHaveLength(2);
   });
 
   it.each(['0', '2.5', 'two', '1e30'])('refuses page %s', (page) => {
