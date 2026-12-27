@@ -973,6 +973,7 @@ const tracker = (
   nextRunAt: '2027-01-03T12:00:00.000Z',
   pausedReason: null,
   weeklyCredits: 4,
+  emailEnabled: true,
   history,
   ...patch,
 });
@@ -1188,6 +1189,55 @@ it('stops the weekly check only after the customer says so', async () => {
     screen.queryByRole('region', { name: 'Your weekly AI score' })
   ).toBeNull();
 });
+
+const EMAIL = 'Email me the weekly result';
+const emailSwitch = async () =>
+  within(await weekly()).getByRole('switch', { name: EMAIL });
+
+it('turns the weekly email off from the weekly card', async () => {
+  const history = [point('c1', 0, 50)];
+  state.overview = overview({ tracker: tracker(history) });
+  state.track = () => {
+    state.overview = overview({
+      tracker: tracker(history, { emailEnabled: false }),
+    });
+    return reply({ id: 't1' });
+  };
+  show();
+  const toggle = await emailSwitch();
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  expect(
+    screen.getByText('Everyone in this workspace gets it.')
+  ).toBeTruthy();
+
+  await act(async () => fireEvent.click(toggle));
+
+  expect(api.request).toHaveBeenCalledWith('/seo/trackers/t1', {
+    method: 'PUT',
+    body: JSON.stringify({ emailEnabled: false }),
+  });
+  expect((await emailSwitch()).getAttribute('aria-checked')).toBe('false');
+});
+
+it.each([
+  ['refused', () => reply({}, 500)],
+  ['lost', () => Promise.reject(new Error('offline'))],
+])(
+  'leaves the weekly email as it was when the change is %s',
+  async (_, answered) => {
+    state.overview = overview({ tracker: tracker([point('c1', 0, 50)]) });
+    state.track = answered;
+    show();
+    const toggle = await emailSwitch();
+
+    await act(async () => fireEvent.click(toggle));
+
+    expect(
+      screen.getByText('We could not save that. Try again.')
+    ).toBeTruthy();
+    expect((await emailSwitch()).getAttribute('aria-checked')).toBe('true');
+  }
+);
 
 const openDone = async () => {
   nav.push('/seo?result=c1');
