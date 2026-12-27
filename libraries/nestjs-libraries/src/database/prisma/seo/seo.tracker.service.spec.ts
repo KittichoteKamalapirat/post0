@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { AiAnswer } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { RankWeek } from './seo.email';
 import { SeoService } from './seo.service';
 import { SeoTrackerService } from './seo.tracker.service';
 
@@ -352,11 +353,19 @@ const setup = ({ configured = true } = {}) => {
     { enabled: () => true, hasActivePro: plan } as any,
     { listRecommendedBrands: recommend, suggestSeoTodos: toDo } as any
   );
+  // weekly rank tracking, which the sweep goes through this service for
+  const rank = {
+    startDueRuns: jest.fn(async (): Promise<void> => undefined),
+    reportRuns: jest.fn(async (): Promise<void> => undefined),
+    claimForEmail: jest.fn(async (): Promise<RankWeek | null> => null),
+    dueSoon: jest.fn(async () => false),
+  };
   const tracking = new SeoTrackerService(
     repository as any,
     service,
     provider as any,
-    { inAppNotification: bell, sendWeeklyScoreEmails: email } as any
+    { inAppNotification: bell, sendWeeklyScoreEmails: email } as any,
+    rank as any
   );
 
   // a finished check the customer ran by hand
@@ -428,6 +437,7 @@ const setup = ({ configured = true } = {}) => {
   return {
     service,
     tracking,
+    rank,
     repository,
     checks,
     answers,
@@ -1295,6 +1305,111 @@ describe('SeoTrackerService', () => {
 
       expect(world.email).not.toHaveBeenCalled();
       expect(world.bell).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('with weekly rank tracking', () => {
+    const week: RankWeek = {
+      domain: 'acme.com',
+      place: 'United States (English)',
+      depth: 30,
+      nextRunAt: inDays(7).toISOString(),
+      latest: {
+        lookupId: 'lookup-1',
+        status: 'done',
+        date: new Date().toISOString(),
+      },
+      rows: [
+        {
+          keyword: 'post scheduler',
+          change: 'up',
+          current: {
+            date: new Date().toISOString(),
+            status: 'ranked',
+            position: 3,
+            url: null,
+          },
+          previous: {
+            date: inDays(-7).toISOString(),
+            status: 'ranked',
+            position: 8,
+            url: null,
+          },
+          history: [],
+        },
+      ],
+    };
+    // a due weekly AI check, started but not yet collected
+    const started = async () => {
+      const env = setup();
+      const tracker = await env.tracked();
+      env.makeDue(tracker);
+      await env.sweep();
+      return { ...env, tracker };
+    };
+
+    it('runs the due rank checks after its own, and their reports after its own', async () => {
+      const env = await started();
+      const after: string[] = [];
+      env.rank.startDueRuns.mockImplementation(async () => {
+        after.push(`${env.runsOf(env.tracker).length} AI runs`);
+      });
+      env.rank.reportRuns.mockImplementation(async () => {
+        after.push(`${env.email.mock.calls.length} AI emails`);
+      });
+
+      await env.sweep();
+      env.makeDue(env.tracker);
+      await env.sweep();
+
+      expect(after).toEqual([
+        '1 AI emails',
+        '2 AI runs',
+        '1 AI emails',
+        '3 AI runs',
+      ]);
+    });
+
+    it('sends one email, with the rank part in it', async () => {
+      const env = await started();
+      env.rank.claimForEmail.mockResolvedValue(week);
+
+      await env.sweep();
+
+      expect(env.email).toHaveBeenCalledTimes(1);
+      const [, subject, html] = env.email.mock.calls[0];
+      expect(subject).toContain('Your AI score this week');
+      expect(html).toContain('post scheduler: up from 8 to 3');
+      expect(env.bell.mock.calls[0][2]).toContain(
+        'Your Google rank this week: 1 up'
+      );
+      expect(env.rank.claimForEmail).toHaveBeenCalledWith('org');
+    });
+
+    it('takes no rank part with its own email off', async () => {
+      const env = await started();
+      await env.tracking.setEmail('org', env.tracker.id, {
+        emailEnabled: false,
+      });
+
+      await env.sweep();
+
+      expect(env.bell).toHaveBeenCalledTimes(1);
+      expect(env.rank.claimForEmail).not.toHaveBeenCalled();
+    });
+
+    it('waits for a rank check about to run, while its own run is fresh', async () => {
+      const env = await started();
+      env.rank.dueSoon.mockResolvedValue(true);
+
+      await env.sweep();
+      expect(env.email).not.toHaveBeenCalled();
+
+      for (const check of env.runsOf(env.tracker)) {
+        check.createdAt = dayjs().subtract(61, 'minute').toDate();
+      }
+      await env.sweep();
+      expect(env.email).toHaveBeenCalledTimes(1);
     });
   });
 
