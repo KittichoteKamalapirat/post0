@@ -432,6 +432,10 @@ export class SubscriptionService {
         return;
       }
 
+      // What is unspent is read, not locked: a check charged between this and
+      // the write below can be paid with credits that are then taken back. It
+      // is no more than what is charged in that moment, the balance does not
+      // show below zero, and the excess comes out of the next pack bought
       const removed = Math.max(
         0,
         Math.min(
