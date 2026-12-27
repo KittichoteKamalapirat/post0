@@ -420,6 +420,24 @@ it('reads the same answer for a corrected name without a new check', async () =>
   expect(window.location.search).toBe(`?id=${ID}&brand=Later`);
 });
 
+it.each(['acme.com/pricing', 'https://WWW.acme.com./about?ref=1'])(
+  'takes %s for the same website when only the name changed',
+  async (address) => {
+    visit(ID);
+    await screen.findByRole('heading', {
+      name: 'ChatGPT did not name acme.com',
+    });
+
+    type(site(), address);
+    fireEvent.click(screen.getByRole('button', { name: 'Not your name?' }));
+    type(screen.getByLabelText('Your brand name'), 'Later');
+    await press();
+
+    expect(posts()).toHaveLength(0);
+    expect(window.location.search).toBe(`?id=${ID}&brand=Later`);
+  }
+);
+
 it('asks anew when the question changed', async () => {
   post = () => reply({ ...RESULT, id: 'cd'.repeat(16) }, 201);
   visit(ID);

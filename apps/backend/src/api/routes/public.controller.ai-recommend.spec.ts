@@ -10,25 +10,39 @@ import { PublicController } from './public.controller';
 jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
   OpenaiService: class {},
 }));
+const mockStore = new Map<string, unknown>();
+jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: {
+    get: async (key: string) => mockStore.get(key) ?? null,
+    set: async (key: string, value: unknown) => mockStore.set(key, value) && 'OK',
+    incr: async () => 1,
+    decr: async () => 0,
+    expire: async () => 1,
+    del: async (key: string) => mockStore.delete(key),
+  },
+}));
 
 // the real route with its real guard, over HTTP
 describe('POST /public/ai-recommend', () => {
   let app: INestApplication;
   let address: string;
+  let provider: DataforseoService;
 
   beforeEach(async () => {
-    const service = new AiRecommendService(
-      new SiteCheckService(),
-      new DataforseoService(),
-      {} as never
-    );
-    const [track, agent, posts, subscriptions, runs, site] =
+    mockStore.clear();
+    provider = new DataforseoService();
+    const site = new SiteCheckService();
+    site.check = jest.fn(async () => ({ seen: { title: 'Acme' } })) as never;
+    const service = new AiRecommendService(site, provider, {
+      listRecommendedBrands: async () => ['Buffer'],
+    } as never);
+    const [track, agent, posts, subscriptions, runs, checks] =
       Reflect.getMetadata('design:paramtypes', PublicController);
     const module = await Test.createTestingModule({
       imports: [ThrottlerModule.forRoot([{ ttl: 3600000, limit: 90 }])],
       controllers: [PublicController],
       providers: [
-        ...[track, agent, posts, subscriptions, runs, site].map((provide) => ({
+        ...[track, agent, posts, subscriptions, runs, checks].map((provide) => ({
           provide,
           useValue: {},
         })),
@@ -114,6 +128,37 @@ describe('POST /public/ai-recommend', () => {
       ])
     ).toEqual([503, 503, 503, 429]);
     expect(await statuses(['::ffff:5.5.5.2', '5.5.5.3'])).toEqual([503, 503]);
+  });
+
+  it('does not count asking for a result it already keeps', async () => {
+    process.env.POST0_AI_RECOMMEND_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test';
+    provider.enabled = () => true;
+    provider.liveAiAnswer = jest.fn(async () => ({
+      state: 'answered',
+      answer: 'Try **Buffer**.',
+      citations: [],
+      cost: 0.004,
+    })) as never;
+    const ask = async (question: string) =>
+      post('6.6.6.6', { ...body, question });
+    const { id } = await (await ask(body.question)).json();
+    for (let turn = 0; turn < 50; turn++) {
+      const kept = await fetch(`${address}/public/ai-recommend/${id}`);
+      if ((await kept.json()).status === 'done') {
+        break;
+      }
+    }
+
+    for (const same of [body.question, body.question.toUpperCase()]) {
+      expect((await ask(same)).status).toBe(201);
+      expect((await ask(`  ${same} `)).status).toBe(201);
+    }
+    // two more new questions use up the day
+    expect((await ask('What is the best planner for Reels?')).status).toBe(201);
+    expect((await ask('What is the best planner for Shorts?')).status).toBe(201);
+    expect((await ask('Which planner is best for bakers?')).status).toBe(429);
+    expect((await ask(body.question)).status).toBe(201);
   });
 
   it('refuses fields that are too long', async () => {
