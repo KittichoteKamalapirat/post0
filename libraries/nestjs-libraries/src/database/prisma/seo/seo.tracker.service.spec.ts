@@ -39,6 +39,10 @@ jest.mock(
   '@post0/nestjs-libraries/database/prisma/post0/post0-access.service',
   () => ({ Post0AccessService: class {} })
 );
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/notifications/notification.service',
+  () => ({ NotificationService: class {} })
+);
 
 const status = (code: number) => ({ status: code });
 const QUESTIONS = ['Which tool schedules posts?', 'Which one is cheapest?'];
@@ -63,6 +67,28 @@ const setup = ({ configured = true } = {}) => {
     cost: 0.002,
   }));
   const recommend = jest.fn(async (): Promise<string[]> => ['Buffer']);
+  const toDo = jest.fn(async (): Promise<any[]> => [
+    {
+      kind: 'post',
+      title: 'Write a post about prices',
+      why: 'People ask which one is cheapest.',
+      question: QUESTIONS[1],
+      domain: null,
+    },
+  ]);
+  // the bell's line, and the email to everyone in the workspace
+  const bell = jest.fn(
+    async (_org: string, _subject: string, _text: string) => undefined
+  );
+  const email = jest.fn(
+    async (
+      _org: string,
+      _subject: string,
+      _html: string,
+      _type: string,
+      _addTo: string
+    ) => undefined
+  );
   // the plan lookup, a call to RevenueCat in production
   const plan = jest.fn(async () => true);
   const charge = jest.fn(
@@ -91,6 +117,9 @@ const setup = ({ configured = true } = {}) => {
       error: null,
       trackerId: null,
       createdAt: new Date(),
+      todos: null,
+      todoTries: 0,
+      reportDue: false,
       ...data,
     });
     const created = rows.map((row, index) => ({
@@ -122,7 +151,11 @@ const setup = ({ configured = true } = {}) => {
           return;
         }
         tracker.nextRunAt = run.next;
-        return createCheck(org, { ...data, trackerId: tracker.id }, rows);
+        return createCheck(
+          org,
+          { ...data, trackerId: tracker.id, reportDue: true },
+          rows
+        );
       }
     ),
     getChecks: async (org: string) =>
@@ -147,6 +180,36 @@ const setup = ({ configured = true } = {}) => {
             !deleted.has(c.organizationId)
         )
         .map((c) => ({ ...c })),
+    getRunsToReport: async (take: number) =>
+      checks
+        .filter(
+          (c) =>
+            c.reportDue &&
+            c.status !== 'running' &&
+            +c.createdAt >= +inDays(-7) &&
+            !deleted.has(c.organizationId) &&
+            active(c.trackerId)
+        )
+        .slice(0, take)
+        .map((c) => ({ ...c })),
+    claimRunReport: async (org: string, id: string) => {
+      const check = checks.find(
+        (c) => c.id === id && c.reportDue && owns(org, id)
+      );
+      if (check) {
+        check.reportDue = false;
+      }
+      return { count: check ? 1 : 0 };
+    },
+    getTodoState: async (org: string, id: string) =>
+      owns(org, id) ? { ...checks.find((c) => c.id === id) } : null,
+    claimTodoTry: async (_: string, id: string) => {
+      checks.find((c) => c.id === id).todoTries++;
+      return { count: 1 };
+    },
+    saveTodos: async (_: string, id: string, todos: string) => {
+      checks.find((c) => c.id === id).todos = todos;
+    },
     getPendingAnswers: async (org: string, checkId: string) =>
       owns(org, checkId)
         ? answersOf(checkId).filter((a) => a.status === 'pending')
@@ -205,6 +268,7 @@ const setup = ({ configured = true } = {}) => {
         organizationId: org,
         pausedReason: null,
         deletedAt: null,
+        emailEnabled: true,
         updatedAt: new Date(),
         ...data,
       };
@@ -242,12 +306,26 @@ const setup = ({ configured = true } = {}) => {
         .map((t) => ({ ...t })),
     pauseTracker: async (org: string, id: string, due: Date) => {
       const tracker = active(id);
-      if (tracker?.organizationId === org && +tracker.nextRunAt === +due) {
-        Object.assign(tracker, {
-          pausedReason: 'credits',
-          updatedAt: new Date(),
-        });
+      if (
+        tracker?.organizationId !== org ||
+        tracker.pausedReason ||
+        +tracker.nextRunAt !== +due
+      ) {
+        return { count: 0 };
       }
+      Object.assign(tracker, {
+        pausedReason: 'credits',
+        updatedAt: new Date(),
+      });
+      return { count: 1 };
+    },
+    setTrackerEmail: async (org: string, id: string, on: boolean) => {
+      const tracker = active(id);
+      if (tracker?.organizationId !== org) {
+        return { count: 0 };
+      }
+      tracker.emailEnabled = on;
+      return { count: 1 };
     },
     setTrackerPause: async (
       org: string,
@@ -278,12 +356,13 @@ const setup = ({ configured = true } = {}) => {
       chargeCredits: charge,
     } as any,
     { enabled: () => true, hasActivePro: plan } as any,
-    { listRecommendedBrands: recommend } as any
+    { listRecommendedBrands: recommend, suggestSeoTodos: toDo } as any
   );
   const tracking = new SeoTrackerService(
     repository as any,
     service,
-    provider as any
+    provider as any,
+    { inAppNotification: bell, sendEmailsToOrg: email } as any
   );
 
   // a finished check the customer ran by hand
@@ -364,6 +443,9 @@ const setup = ({ configured = true } = {}) => {
     charge,
     recommend,
     plan,
+    toDo,
+    bell,
+    email,
     anHourLater,
     checked,
     tracked,
@@ -942,6 +1024,227 @@ describe('SeoTrackerService', () => {
       const due = jest.spyOn(unconfigured.repository, 'getDueTrackers');
       await unconfigured.sweep();
       expect(due).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('telling the workspace', () => {
+    const subjects = (email: jest.Mock) =>
+      email.mock.calls.map(([, subject]) => subject);
+    // a tracker whose first weekly run has just been started
+    const started = async (world: ReturnType<typeof setup>) => {
+      const tracker = await world.tracked();
+      world.makeDue(tracker);
+      await world.sweep();
+      return tracker;
+    };
+
+    it('sends a finished weekly run once, with what to do', async () => {
+      const world = setup();
+      await started(world);
+      expect(world.email).not.toHaveBeenCalled();
+
+      await world.sweep();
+      await world.sweep();
+
+      expect(world.email).toHaveBeenCalledTimes(1);
+      const [org, subject, html, type, queue] = world.email.mock.calls[0];
+      expect([org, type, queue]).toEqual(['org', 'info', 'bottom']);
+      expect(subject).toBe(
+        'Your AI score this week: 100% (same as last week)'
+      );
+      expect(html).toContain('Write a post about prices');
+      expect(world.bell.mock.calls).toEqual([
+        ['org', subject, expect.stringContaining(subject)],
+      ]);
+      expect(world.toDo).toHaveBeenCalledTimes(1);
+    });
+
+    it('never sends two when two sweeps report at once', async () => {
+      const world = setup();
+      await started(world);
+      mockLocks.clear();
+      await world.tracking.collectRuns();
+      mockLocks.clear();
+      // as though the first had not sent yet
+      world.email.mockClear();
+      world.checks[1].reportDue = true;
+
+      await Promise.all([
+        world.tracking.collectRuns(),
+        world.tracking.collectRuns(),
+      ]);
+
+      expect(world.email).toHaveBeenCalledTimes(1);
+    });
+
+    it('still sends a run the customer read first, and only once', async () => {
+      const world = setup();
+      const tracker = await started(world);
+      const run = world.runsOf(tracker)[1];
+      mockLocks.clear();
+      await world.service.getCheck('org', run.id);
+      expect(run.status).toBe('done');
+      expect(world.email).not.toHaveBeenCalled();
+
+      await world.sweep();
+      await world.sweep();
+
+      expect(world.email).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not try a failed send again, and goes on the week after', async () => {
+      const world = setup();
+      const tracker = await started(world);
+      world.email.mockRejectedValueOnce(new Error('mail is down'));
+
+      await world.sweep();
+      await world.sweep();
+      expect(world.email).toHaveBeenCalledTimes(1);
+
+      world.makeDue(tracker);
+      await world.sweep();
+      await world.sweep();
+      expect(world.email).toHaveBeenCalledTimes(2);
+      expect(world.runsOf(tracker)).toHaveLength(3);
+    });
+
+    it('sends without the list when the model fails', async () => {
+      const world = setup();
+      world.toDo.mockRejectedValue(new Error('down'));
+      await started(world);
+
+      await world.sweep();
+
+      expect(world.email).toHaveBeenCalledTimes(1);
+      expect(world.email.mock.calls[0][2]).not.toContain('What to do next');
+    });
+
+    it('says plainly that a week failed', async () => {
+      const world = setup();
+      const tracker = await world.tracked();
+      world.makeDue(tracker);
+      world.reply(() => ({ state: 'failed', answer: null, citations: [] }));
+
+      await world.sweep();
+      await world.sweep();
+
+      expect(subjects(world.email)).toEqual([
+        'We could not check your AI score this week',
+      ]);
+    });
+
+    it('keeps the bell and sends no email once the switch is off', async () => {
+      const world = setup();
+      const tracker = await started(world);
+
+      expect(
+        await world.tracking.setEmail('org', tracker.id, {
+          emailEnabled: false,
+        })
+      ).toEqual({ id: tracker.id });
+      await world.sweep();
+
+      expect(world.email).not.toHaveBeenCalled();
+      expect(world.bell).toHaveBeenCalledTimes(1);
+      expect((await world.view()).emailEnabled).toBe(false);
+    });
+
+    it('changes the switch of its own workspace only', async () => {
+      const world = setup();
+      const tracker = await world.tracked();
+      const off = { emailEnabled: false };
+
+      await expect(
+        world.tracking.setEmail('other', tracker.id, off)
+      ).rejects.toMatchObject(status(404));
+      delete process.env.POST0_SEO_ENABLED;
+      await expect(
+        world.tracking.setEmail('org', tracker.id, off)
+      ).rejects.toMatchObject(status(404));
+      expect(tracker.emailEnabled).toBe(true);
+    });
+
+    it('says nothing with the switch off', async () => {
+      const world = setup();
+      await started(world);
+      delete process.env.POST0_SEO_ENABLED;
+
+      await world.sweep();
+
+      expect(world.email).not.toHaveBeenCalled();
+      expect(world.bell).not.toHaveBeenCalled();
+    });
+
+    it('says nothing about a tracker that was stopped, or an old run', async () => {
+      const world = setup();
+      const tracker = await started(world);
+      const run = world.runsOf(tracker)[1];
+      mockLocks.clear();
+      await world.service.getCheck('org', run.id);
+
+      run.createdAt = inDays(-8).toDate();
+      await world.sweep();
+      run.createdAt = new Date();
+      await world.tracking.stop('org', tracker.id);
+      await world.sweep();
+
+      expect(world.email).not.toHaveBeenCalled();
+      expect(world.bell).not.toHaveBeenCalled();
+    });
+
+    it('says once that it paused, not at every look after', async () => {
+      const world = setup();
+      const tracker = await world.tracked();
+      // 3 left of 300, a run needs 4
+      world.spend(293);
+      world.makeDue(tracker);
+
+      await world.sweep();
+      world.anHourLater();
+      await world.sweep();
+      world.anHourLater();
+      await world.sweep();
+
+      expect(subjects(world.email)).toEqual(['Your weekly AI check is paused']);
+      expect(world.email.mock.calls[0][2]).toContain(
+        'A week uses up to 4 credits and you have 3.'
+      );
+      expect(world.bell).toHaveBeenCalledTimes(1);
+    });
+
+    it('says so again the next time it pauses', async () => {
+      const world = setup();
+      const tracker = await world.tracked();
+      world.spend(293);
+      world.makeDue(tracker);
+      await world.sweep();
+
+      world.unspend();
+      world.anHourLater();
+      await world.sweep();
+      await world.sweep();
+      world.spend(289);
+      world.makeDue(tracker);
+      await world.sweep();
+
+      expect(
+        subjects(world.email).filter((p) => p.includes('paused'))
+      ).toHaveLength(2);
+    });
+
+    it('sends no paused email once the switch is off', async () => {
+      const world = setup();
+      const tracker = await world.tracked();
+      await world.tracking.setEmail('org', tracker.id, {
+        emailEnabled: false,
+      });
+      world.spend(293);
+      world.makeDue(tracker);
+
+      await world.sweep();
+
+      expect(world.email).not.toHaveBeenCalled();
+      expect(world.bell).toHaveBeenCalledTimes(1);
     });
   });
 
