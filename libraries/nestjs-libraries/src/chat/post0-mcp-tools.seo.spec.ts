@@ -787,7 +787,7 @@ describe('SEO MCP tools', () => {
       const table = { model } as any;
       const tool = toolsFor(
         new SeoService(
-          new SeoRepository(table, table, table, table, table),
+          new SeoRepository(table, table, table, table, table, table),
           null!,
           null!,
           null!,
@@ -1220,7 +1220,7 @@ describe('SEO MCP tools', () => {
           },
         },
       } as any;
-      const repository = new SeoRepository(table, table, table, table, table);
+      const repository = new SeoRepository(table, table, table, table, table, table);
       const seo = new SeoService(
         repository,
         null!,

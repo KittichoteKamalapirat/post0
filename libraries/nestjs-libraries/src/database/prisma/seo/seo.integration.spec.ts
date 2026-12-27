@@ -466,7 +466,7 @@ integration('SEO in PostgreSQL', () => {
     const model = { model: db } as never;
 
     await expect(
-      new SeoRepository(model, model, model, model, {
+      new SeoRepository(model, model, model, model, model, {
         model: crashing,
       } as never).endLookup(org, id, {
         status: 'failed',
@@ -1162,9 +1162,9 @@ integration('SEO in PostgreSQL', () => {
           keywords: ['stolen'],
         }))!.count
       ).toBe(0);
-      expect(
-        (await repository.stopRankTracker(other, tracked.id)).count
-      ).toBe(0);
+      expect((await repository.stopRankTracker(other, tracked.id)).count).toBe(
+        0
+      );
       expect(
         (
           await repository.retrackRankTracker(
@@ -1178,14 +1178,21 @@ integration('SEO in PostgreSQL', () => {
       expect((await repository.claimRankReport(other, tracked.id)).count).toBe(
         0
       );
-      expect((await repository.pauseRankTracker(other, tracked.id, before.nextRunAt)).count).toBe(0);
-      expect(await claim(other, { id: tracked.id, due: before.nextRunAt })).toBeUndefined();
+      expect(
+        (await repository.pauseRankTracker(other, tracked.id, before.nextRunAt))
+          .count
+      ).toBe(0);
+      expect(
+        await claim(other, { id: tracked.id, due: before.nextRunAt })
+      ).toBeUndefined();
 
       expect(await stored(tracked.id)).toEqual(before);
       expect(
         await db.seoLookup.findUnique({ where: { id: theirs } })
       ).toMatchObject({ trackerId: null });
-      expect(await db.seoLookup.count({ where: { organizationId: other } })).toBe(1);
+      expect(
+        await db.seoLookup.count({ where: { organizationId: other } })
+      ).toBe(1);
     });
 
     it('cannot take the check of another workspace as its first run', async () => {
