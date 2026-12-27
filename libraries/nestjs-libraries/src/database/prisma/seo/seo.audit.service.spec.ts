@@ -294,16 +294,27 @@ describe('SeoAuditService', () => {
     await expect(begin()).resolves.toBeDefined();
   });
 
-  it('keeps one website from being checked without end', async () => {
+  it("does not let strangers use up a website's checks", async () => {
     const { begin } = setup();
-    for (let workspace = 0; workspace < 10; workspace++) {
+    for (let workspace = 0; workspace < 11; workspace++) {
       await begin(`org-${workspace}`, 'www.acme.com');
     }
 
-    await expect(begin('one-more', 'acme.com')).rejects.toMatchObject(
-      status(429)
-    );
-    await expect(begin('one-more', 'other.com')).resolves.toBeDefined();
+    await expect(begin('one-more', 'acme.com')).resolves.toBeDefined();
+  });
+
+  it('does not count a check that we cut off against the day', async () => {
+    const { begin, service, audits } = setup();
+    await service.fail('org', await begin());
+    await begin();
+    audits[1].updatedAt = dayjs().subtract(11, 'minute').toDate();
+    await service.cancel('org', await begin());
+
+    // two were cut off, so two of the three are left
+    await service.cancel('org', await begin());
+    await service.cancel('org', await begin());
+
+    await expect(begin()).rejects.toMatchObject(status(429));
   });
 
   it('keeps the last 10 checks', async () => {
@@ -328,11 +339,12 @@ describe('SeoAuditService', () => {
     start.mockRejectedValueOnce(new Error('down'));
 
     await expect(begin()).rejects.toMatchObject(status(503));
-    expect(audits[0]).toMatchObject({ status: 'failed' });
+    // nothing ran, so nothing is listed or counted
+    expect(audits).toHaveLength(0);
 
     temporal.client = undefined as never;
     await expect(begin()).rejects.toMatchObject(status(503));
-    expect(audits).toHaveLength(1);
+    expect(audits).toHaveLength(0);
   });
 
   it('reads the website, scores it and lists what is wrong page by page', async () => {
