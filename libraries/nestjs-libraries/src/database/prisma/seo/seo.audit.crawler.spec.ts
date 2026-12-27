@@ -363,6 +363,40 @@ describe('SeoAuditCrawler', () => {
 
   it.each([
     [
+      'a page robots.txt keeps it from may link on',
+      {
+        '/robots.txt': {
+          type: 'text/plain',
+          body: 'User-agent: *\nDisallow: /hub',
+        },
+      },
+      '<a href="/hub">hub</a>',
+    ],
+    [
+      'a page refused it',
+      { '/hub': { status: 403 } },
+      '<a href="/hub">hub</a>',
+    ],
+    [
+      'a page has more links than it keeps',
+      {},
+      Array.from({ length: 501 }, (_, i) => `<a href="/p${i}">x</a>`).join(''),
+    ],
+    [
+      'a page is longer than it reads',
+      {},
+      '<p>word word word</p>'.repeat(120000),
+    ],
+  ])('cannot say what nothing links to when %s', async (_, answers, body) => {
+    serve({ '/': html(body), ...(answers as Record<string, Answer>) });
+
+    const { linksDone } = await read({ maxPages: 600 });
+
+    expect(linksDone).toBe(false);
+  });
+
+  it.each([
+    [
       'robots.txt fails',
       { '/robots.txt': { status: 500 }, '/': html('a') },
       /robots\.txt/,

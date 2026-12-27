@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { SEO_AUDIT_KINDS } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { seoAuditReport } from './seo.audit.findings';
 import type { SeoAuditPageFacts } from './seo.audit.page';
 
@@ -258,6 +259,34 @@ describe('seoAuditReport', () => {
     ]);
 
     expect(issue(result, 'sitemap_unlinked')).toBeUndefined();
+  });
+
+  const unlinked = (result: ReturnType<typeof report>) =>
+    issue(result, 'sitemap_unlinked')?.pages.map((p) => p.url) ?? [];
+
+  it('counts a link from any page it read, the sitemap pages included', () => {
+    // the menu of the home page is built with JavaScript, so it has no links
+    const result = report([
+      home(),
+      row('/blog', { links: [url('/blog/one'), url('/blog/two')] }),
+      row('/blog/one'),
+      row('/blog/two'),
+    ]);
+
+    expect(unlinked(result)).toEqual([url('/blog')]);
+    expect(SEO_AUDIT_KINDS.sitemap_unlinked.title).toBe(
+      'In your sitemap, but no other page we read links to it'
+    );
+  });
+
+  it('does not count a page that links only to itself', () => {
+    const result = report([
+      home(),
+      // "#top" is a link to the page it is on
+      row('/alone', { links: [url('/alone'), url('/alone/')] }),
+    ]);
+
+    expect(unlinked(result)).toEqual([url('/alone')]);
   });
 
   it('says which pages the sitemap leaves out, when the whole sitemap was read', () => {
