@@ -3,6 +3,7 @@ import {
   CheckSeoRanksDto,
   ListSeoLookupsDto,
   SearchSeoKeywordsDto,
+  SeoWebsiteDto,
   StartSeoCheckDto,
   SuggestSeoQuestionsDto,
 } from './seo.dto';
@@ -192,5 +193,31 @@ describe('ListSeoLookupsDto', () => {
     for (const kind of [undefined, 'checks', ['keywords', 'ranks']]) {
       await expect(query({ kind })).rejects.toMatchObject({ status: 400 });
     }
+  });
+});
+
+describe('SeoWebsiteDto', () => {
+  it.each([
+    ['https://www.Acme.com/pricing?ref=1', 'www.acme.com'],
+    ['acme.com.', 'acme.com'],
+    ['  blog.acme.co.th  ', 'blog.acme.co.th'],
+    ['http://acme.com:8080', 'acme.com'],
+  ])('reads %s as %s', async (typed, domain) => {
+    await expect(read(SeoWebsiteDto, { domain: typed })).resolves.toEqual({
+      domain,
+    });
+  });
+
+  it.each([
+    'http://127.0.0.1',
+    '10.0.0.5',
+    '2130706433',
+    'https://[::1]/',
+    'localhost',
+    'redis',
+    '',
+    'not a website',
+  ])('refuses %j', async (domain) => {
+    await expect(read(SeoWebsiteDto, { domain })).rejects.toThrow();
   });
 });

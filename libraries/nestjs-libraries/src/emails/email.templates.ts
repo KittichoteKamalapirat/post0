@@ -30,7 +30,7 @@ export const escapeHtml = (value: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const siteUrl = () => (process.env.FRONTEND_URL || 'https://post0.ai').replace(/\/$/, '');
+export const siteUrl = () => (process.env.FRONTEND_URL || 'https://post0.ai').replace(/\/$/, '');
 
 export const emailButton = (label: string, href: string) => `
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:24px auto 8px">
@@ -151,7 +151,7 @@ export const emailLayout = ({
         <tr>
           <td align="center" style="padding:20px 4px 0;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">
             Sent by <a href="${site}" target="_blank" style="color:${colors.muted}">Post0</a>, the social media scheduler.<br />
-            <a href="${site}/settings" target="_blank" style="color:${colors.muted}">Email preferences</a>
+            <a href="${site}/profile" target="_blank" style="color:${colors.muted}">Email preferences</a>
           </td>
         </tr>
       </table>

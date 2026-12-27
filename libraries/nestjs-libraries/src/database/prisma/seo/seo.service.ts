@@ -22,6 +22,10 @@ import {
   tally,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
 import {
+  keepTodos,
+  todoInput,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.todo';
+import {
   AiCitation,
   DataforseoError,
   DataforseoService,
@@ -31,6 +35,7 @@ import { generationError } from '@post0/nestjs-libraries/openai/generation.error
 import {
   SEO_ENGINES,
   SeoEngine,
+  SeoTodos,
   StartSeoCheckDto,
   SuggestSeoQuestionsDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
@@ -45,6 +50,10 @@ const ANSWER_COST = 1;
 const PRO_CREDITS = 300;
 const FREE_CREDITS = 30;
 const MAX_CHECKS_PER_DAY = 20;
+// a model that fails this often for one check is not asked about it again
+const TODO_TRIES = 3;
+// its one call gives up after 20 seconds
+const TODO_LOCK_SECONDS = 30;
 // Suggesting questions is free for the customer and not for us
 const MAX_SUGGESTIONS_PER_DAY = 50;
 const STALE_MINUTES = 60;
@@ -93,6 +102,19 @@ const readBrands = (answers: { status: string; brands: string | null }[]) =>
   answers.map((a) => ({
     status: a.status,
     brands: JSON.parse(a.brands || '[]') as BrandMatch[],
+  }));
+
+// a check's answers with their stored JSON read
+const readAnswers = (
+  answers: NonNullable<Awaited<ReturnType<SeoRepository['getCheck']>>>['answers']
+) =>
+  answers.map(({ citations, brands, others, ...answer }) => ({
+    answer: {
+      ...answer,
+      citations: JSON.parse(citations || '[]') as AiCitation[],
+      brands: JSON.parse(brands || '[]') as BrandMatch[],
+    },
+    others: others ? (JSON.parse(others) as string[]) : null,
   }));
 
 const toTracker = ({
@@ -413,16 +435,7 @@ export class SeoService {
     }
 
     const competitors = JSON.parse(check.competitors) as Omit<Brand, 'own'>[];
-    const read = check.answers.map(
-      ({ citations, brands, others, ...answer }) => ({
-        answer: {
-          ...answer,
-          citations: JSON.parse(citations || '[]') as AiCitation[],
-          brands: JSON.parse(brands || '[]') as BrandMatch[],
-        },
-        others: others ? (JSON.parse(others) as string[]) : null,
-      })
-    );
+    const read = readAnswers(check.answers);
     const answers = read.map((p) => p.answer);
 
     return {
@@ -436,6 +449,64 @@ export class SeoService {
         competitors
       ),
     };
+  }
+
+  async getTodos(org: string, id: string) {
+    this.assertEnabled();
+    return this.makeTodos(org, id);
+  }
+
+  // What to do next, made once from what a finished check stores and kept on
+  // it, at no cost in credits
+  async makeTodos(org: string, id: string): Promise<SeoTodos> {
+    const state = await this._seoRepository.getTodoState(org, id);
+    if (!state) {
+      throw new HttpException('Check not found', 404);
+    }
+    if (state.todos) {
+      return { todos: JSON.parse(state.todos), making: false };
+    }
+    if (state.status !== 'done' || state.todoTries >= TODO_TRIES) {
+      return { todos: null, making: false };
+    }
+
+    const key = `seoTodos:${id}`;
+    if (!(await ioRedis.set(key, '1', 'EX', TODO_LOCK_SECONDS, 'NX'))) {
+      return { todos: null, making: true };
+    }
+
+    try {
+      const { count } = await this._seoRepository.claimTodoTry(
+        org,
+        id,
+        TODO_TRIES
+      );
+      // saved by another reader since the look above
+      if (!count) {
+        return { todos: null, making: true };
+      }
+
+      const check = (await this._seoRepository.getCheck(org, id))!;
+      const input = todoInput(
+        check,
+        JSON.parse(check.competitors),
+        readAnswers(check.answers).map(({ answer, others }) => ({
+          ...answer,
+          others,
+        }))
+      );
+      // nothing was answered, so there is nothing to go by
+      const todos = input.score
+        ? keepTodos(await this._openAi.suggestSeoTodos(input), input)
+        : [];
+      await this._seoRepository.saveTodos(org, id, JSON.stringify(todos));
+      return { todos, making: false };
+    } catch (err) {
+      console.error(`SEO check ${id}: no to-do list:`, err);
+      return { todos: null, making: false };
+    } finally {
+      await ioRedis.del(key);
+    }
   }
 
   async startCheck(org: string, body: StartSeoCheckDto) {
@@ -457,11 +528,14 @@ export class SeoService {
     );
   }
 
-  // Everything that spends SEO credits starts under it: two starts at the same
-  // moment would both see the same credits
-  async withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
-    const key = `seoStart:${org}`;
-    if (!(await ioRedis.set(key, '1', 'EX', START_LOCK_SECONDS, 'NX'))) {
+  // one at a time of what `key` names, so that a double click starts one
+  async withLock<T>(
+    key: string,
+    seconds: number,
+    busy: string,
+    work: () => Promise<T>
+  ) {
+    if (!(await ioRedis.set(key, '1', 'EX', seconds, 'NX'))) {
       throw new HttpException(busy, 429);
     }
 
@@ -470,6 +544,12 @@ export class SeoService {
     } finally {
       await ioRedis.del(key);
     }
+  }
+
+  // Everything that spends SEO credits starts under it: two starts at the same
+  // moment would both see the same credits
+  withStartLock<T>(org: string, busy: string, work: () => Promise<T>) {
+    return this.withLock(`seoStart:${org}`, START_LOCK_SECONDS, busy, work);
   }
 
   private async createAndSubmit(

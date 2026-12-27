@@ -19,6 +19,8 @@ import {
 import { Seo } from './seo';
 import { seoDate } from './seo.lookups';
 import type { SeoAnswer, SeoCheck, SeoOverview } from './seo.types';
+import type { SeoTodo } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import type { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
 
 const api = vi.hoisted(() => ({
   request: vi.fn(),
@@ -222,6 +224,57 @@ const running: SeoCheck = {
   status: 'running',
 };
 
+const SETUP = {
+  brand: 'Post0 Inc',
+  description: 'A post scheduler for small shops.',
+  questions: [BEST, CHEAP],
+  competitors: [{ name: 'Buffer', domain: 'buffer.com' }, { name: 'Later' }],
+};
+
+// a stranger's page, written to look like markup and links
+const SITE: SiteCheckResult = {
+  url: 'https://tomandjerry.com/',
+  host: 'tomandjerry.com',
+  checkedAt: '2026-12-27T01:00:00.000Z',
+  score: 52,
+  verdict: 'tomandjerry.com keeps out ChatGPT.',
+  prompt: 'Make https://tomandjerry.com/ easier for AI assistants to read.',
+  assistants: [
+    { id: 'chatgpt', name: 'ChatGPT', bot: 'OAI-SearchBot', allowed: false },
+    { id: 'claude', name: 'Claude', bot: 'Claude-SearchBot', allowed: true },
+  ],
+  checks: [
+    {
+      id: 'robots',
+      label: 'Let every AI assistant in',
+      status: 'warn',
+      points: 24,
+      max: 30,
+      found: 'Your robots.txt keeps out ChatGPT.',
+      fix: 'Add these lines to your robots.txt.',
+      code: 'User-agent: OAI-SearchBot',
+    },
+    {
+      id: 'title',
+      label: 'The page has a title',
+      status: 'pass',
+      points: 5,
+      max: 5,
+      found: '<script>alert(0)</script>',
+    },
+  ],
+  extras: [
+    { id: 'llms', label: 'llms.txt', on: false, found: 'You have none.' },
+  ],
+  seen: {
+    title: '<img src=x onerror=alert(1)>',
+    description: 'javascript:alert(2)',
+    heading: null,
+    words: 1234,
+    text: '<a href="https://evil.example">here</a> [there](javascript:alert(3))',
+  },
+};
+
 const reply = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: async () => body });
 
@@ -231,6 +284,9 @@ let state: {
   start: () => Promise<unknown>;
   questions: () => Promise<unknown>;
   track: () => Promise<unknown>;
+  setup: () => Promise<unknown>;
+  site: () => Promise<unknown>;
+  todos: () => Promise<unknown>;
 };
 
 const posted = (path: string) =>
@@ -246,6 +302,9 @@ beforeEach(() => {
     start: () => reply({ id: 'c1' }, 201),
     questions: () => reply({ questions: [] }),
     track: () => reply({ id: 't1' }, 201),
+    setup: () => reply(SETUP, 201),
+    site: () => reply(SITE, 201),
+    todos: () => reply({ todos: [], making: false }),
   };
   api.request.mockReset();
   api.compose.mockReset();
@@ -263,8 +322,17 @@ beforeEach(() => {
     if (path === '/seo/questions') {
       return state.questions();
     }
+    if (path === '/seo/setup') {
+      return state.setup();
+    }
+    if (path === '/seo/site') {
+      return state.site();
+    }
     if (path.startsWith('/seo/trackers')) {
       return options.method === 'DELETE' ? reply({ id: 't1' }) : state.track();
+    }
+    if (path.endsWith('/todos')) {
+      return state.todos();
     }
     const id = path.replace('/seo/checks/', '');
     return state.checks[id] ? reply(state.checks[id]) : reply({}, 404);
@@ -905,6 +973,7 @@ const tracker = (
   nextRunAt: '2027-01-03T12:00:00.000Z',
   pausedReason: null,
   weeklyCredits: 4,
+  emailEnabled: true,
   history,
   ...patch,
 });
@@ -1121,6 +1190,57 @@ it('stops the weekly check only after the customer says so', async () => {
   ).toBeNull();
 });
 
+const EMAIL = 'Email me the weekly result';
+const emailSwitch = async () =>
+  within(await weekly()).getByRole('switch', { name: EMAIL });
+
+it('turns the weekly email off from the weekly card', async () => {
+  const history = [point('c1', 0, 50)];
+  state.overview = overview({ tracker: tracker(history) });
+  state.track = () => {
+    state.overview = overview({
+      tracker: tracker(history, { emailEnabled: false }),
+    });
+    return reply({ id: 't1' });
+  };
+  show();
+  const toggle = await emailSwitch();
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  expect(
+    screen.getByText(
+      'Everyone in this workspace gets it, unless they turn it off for themselves.'
+    )
+  ).toBeTruthy();
+
+  await act(async () => fireEvent.click(toggle));
+
+  expect(api.request).toHaveBeenCalledWith('/seo/trackers/t1', {
+    method: 'PUT',
+    body: JSON.stringify({ emailEnabled: false }),
+  });
+  expect((await emailSwitch()).getAttribute('aria-checked')).toBe('false');
+});
+
+it.each([
+  ['refused', () => reply({}, 500)],
+  ['lost', () => Promise.reject(new Error('offline'))],
+])(
+  'leaves the weekly email as it was when the change is %s',
+  async (_, answered) => {
+    state.overview = overview({ tracker: tracker([point('c1', 0, 50)]) });
+    state.track = answered;
+    show();
+    const toggle = await emailSwitch();
+
+    await act(async () => fireEvent.click(toggle));
+
+    expect(
+      screen.getByText('We could not save that. Try again.')
+    ).toBeTruthy();
+    expect((await emailSwitch()).getAttribute('aria-checked')).toBe('true');
+  }
+);
+
 const openDone = async () => {
   nav.push('/seo?result=c1');
   show();
@@ -1265,4 +1385,839 @@ it('does not offer a second weekly check', async () => {
     screen.queryByRole('button', { name: 'Check this every week' })
   ).toBeNull();
   expect(screen.queryByText('Weekly check is on')).toBeNull();
+});
+
+const value = (label: string) =>
+  (screen.getByLabelText(label) as HTMLInputElement).value;
+const DESCRIPTION = 'What does your product do? One line is enough.';
+const FILL = 'Fill in from my website';
+const FILLED =
+  'Filled in. We never change what you typed. Check everything before you start.';
+
+const website = async (address: string) => {
+  await screen.findByRole('button', { name: FILL });
+  type('Website', address);
+};
+// a setup that answers when the test says so
+const heldSetup = () => {
+  let finish!: () => void;
+  state.setup = () =>
+    new Promise((resolve) => (finish = () => resolve(reply(SETUP, 201))));
+  return () => act(async () => finish());
+};
+
+it('fills the form from a website, all of it still to be changed', async () => {
+  show();
+  await website('https://www.post0.ai/pricing');
+  press(FILL);
+
+  expect(await screen.findByText(FILLED)).toBeTruthy();
+  expect(posted('/seo/setup')).toEqual([
+    { domain: 'https://www.post0.ai/pricing' },
+  ]);
+  expect(value('Website')).toBe('https://www.post0.ai/pricing');
+  expect(value('Brand name')).toBe('Post0 Inc');
+  expect(value(DESCRIPTION)).toBe(SETUP.description);
+  expect(value('Question 1')).toBe(BEST);
+  expect(value('Question 2')).toBe(CHEAP);
+  expect(screen.queryByLabelText('Question 3')).toBeNull();
+  expect(value('Rival 1 name')).toBe('Buffer');
+  expect(value('Rival 1 website')).toBe('buffer.com');
+  expect(value('Rival 2 name')).toBe('Later');
+  expect(value('Rival 2 website')).toBe('');
+  // nothing is started, and so nothing is charged
+  expect(posted('/seo/checks')).toEqual([]);
+
+  type('Brand name', 'Post0');
+  expect(value('Brand name')).toBe('Post0');
+});
+
+it('leaves what the customer wrote, and adds its questions after theirs', async () => {
+  show();
+  await website('post0.ai');
+  type('Brand name', 'Mine');
+  type('Question 1', 'My own question?');
+  press('Add a question');
+  // the same one as the website's, said differently
+  type('Question 2', BEST.toUpperCase());
+  press('Add a rival');
+  type('Rival 1 name', 'Hootsuite');
+  press(FILL);
+
+  expect(await screen.findByText(FILLED)).toBeTruthy();
+  expect(value('Brand name')).toBe('Mine');
+  expect(value('Question 1')).toBe('My own question?');
+  expect(value('Question 2')).toBe(BEST.toUpperCase());
+  expect(value('Question 3')).toBe(CHEAP);
+  expect(screen.queryByLabelText('Question 4')).toBeNull();
+  expect(value('Rival 1 name')).toBe('Hootsuite');
+  expect(screen.queryByLabelText('Rival 2 name')).toBeNull();
+  expect(value(DESCRIPTION)).toBe(SETUP.description);
+});
+
+it('adds no question past the ten the form takes', async () => {
+  show();
+  await website('post0.ai');
+  for (let i = 1; i <= 9; i++) {
+    if (i > 1) {
+      press('Add a question');
+    }
+    type(`Question ${i}`, `My question number ${i}?`);
+  }
+  press(FILL);
+
+  expect(await screen.findByText(FILLED)).toBeTruthy();
+  expect(value('Question 9')).toBe('My question number 9?');
+  expect(value('Question 10')).toBe(BEST);
+  expect(screen.queryByLabelText('Question 11')).toBeNull();
+});
+
+it('keeps what was typed while the website was read', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+  expect(
+    screen.getByText('Reading your website. This can take up to a minute.')
+  ).toBeTruthy();
+
+  type('Brand name', 'Typed meanwhile');
+  type('Question 1', 'Typed meanwhile too?');
+  await finish();
+
+  expect(value('Brand name')).toBe('Typed meanwhile');
+  expect(value('Question 1')).toBe('Typed meanwhile too?');
+  expect(value('Question 2')).toBe(BEST);
+});
+
+it('does not fill in one website with what another said', async () => {
+  const CHANGED =
+    'Nothing was filled in, because you changed the website while we read it.';
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+
+  type('Website', 'other.com');
+  // said at once, not when the answer about the other website arrives
+  expect(screen.getByText(CHANGED)).toBeTruthy();
+  expect(screen.queryByText(READING)).toBeNull();
+  await finish();
+
+  expect(screen.getByText(CHANGED)).toBeTruthy();
+  expect(value('Brand name')).toBe('');
+  expect(value('Question 1')).toBe('');
+  expect(screen.queryByText(FILLED)).toBeNull();
+});
+
+const OTHER_SETUP = {
+  brand: 'Table Co',
+  description: 'Books tables for small restaurants.',
+  questions: ['Which app books tables?', 'What do restaurants use to book?'],
+  competitors: [
+    { name: 'OpenTable', domain: 'opentable.com' },
+    { name: 'Resy', domain: 'resy.com' },
+  ],
+};
+const fillFromAnother = async (setup: object = OTHER_SETUP) => {
+  state.setup = () => reply(setup, 201);
+  type('Website', 'other.com');
+  await act(async () => press(FILL));
+};
+const rows = (label: RegExp) =>
+  screen
+    .queryAllByLabelText(label)
+    .map((input) => (input as HTMLInputElement).value);
+const questions = () => rows(/^Question \d+$/);
+const rivals = () => rows(/^Rival \d+ name$/);
+
+it('replaces what the last fill put with what the next website says', async () => {
+  show();
+  await website('post0.ai');
+  await act(async () => press(FILL));
+
+  await fillFromAnother();
+
+  expect(value('Brand name')).toBe('Table Co');
+  expect(value(DESCRIPTION)).toBe(OTHER_SETUP.description);
+  expect(questions()).toEqual(OTHER_SETUP.questions);
+  expect(rivals()).toEqual(['OpenTable', 'Resy']);
+  expect(value('Rival 1 website')).toBe('opentable.com');
+  expect(screen.getByText(FILLED)).toBeTruthy();
+});
+
+it('leaves nothing of the last website where the next says nothing', async () => {
+  show();
+  await website('post0.ai');
+  await act(async () => press(FILL));
+
+  await fillFromAnother({
+    brand: 'Table Co',
+    description: '',
+    questions: [],
+    competitors: [],
+  });
+
+  expect(value('Brand name')).toBe('Table Co');
+  expect(value(DESCRIPTION)).toBe('');
+  expect(questions()).toEqual(['']);
+  expect(rivals()).toEqual([]);
+});
+
+it('keeps what the customer changed, where it was, when another website is read', async () => {
+  show();
+  await website('post0.ai');
+  await act(async () => press(FILL));
+  type('Brand name', 'Post0');
+  type('Question 2', 'What is the cheapest reel scheduler?');
+  press('Add a question');
+  type('Question 3', 'My own question?');
+  type('Rival 2 name', 'Later Labs');
+
+  await fillFromAnother();
+
+  expect(value('Brand name')).toBe('Post0');
+  expect(value(DESCRIPTION)).toBe(OTHER_SETUP.description);
+  expect(questions()).toEqual([
+    OTHER_SETUP.questions[0],
+    'What is the cheapest reel scheduler?',
+    'My own question?',
+    OTHER_SETUP.questions[1],
+  ]);
+  expect(rivals()).toEqual(['OpenTable', 'Later Labs', 'Resy']);
+});
+
+it('changes no letter of a question the customer wrote', async () => {
+  show();
+  await website('post0.ai');
+  type('Question 1', '  My question?  ');
+  press('Add a question');
+  type('Question 2', 'MY QUESTION?');
+  await act(async () => press(FILL));
+
+  expect(questions()).toEqual([
+    '  My question?  ',
+    'MY QUESTION?',
+    BEST,
+    CHEAP,
+  ]);
+});
+
+it('says nothing was filled in when all of it is typed already', async () => {
+  show();
+  await website('post0.ai');
+  type('Brand name', 'Mine');
+  press('Suggest questions');
+  type(DESCRIPTION, 'What I wrote about my product.');
+  type('Question 1', BEST);
+  press('Add a rival');
+  type('Rival 1 name', 'Hootsuite');
+  state.setup = () => reply({ ...SETUP, questions: [BEST] }, 201);
+  await act(async () => press(FILL));
+
+  expect(
+    screen.getByText(
+      'Nothing was filled in, you have typed it all already. Clear a field to fill it again.'
+    )
+  ).toBeTruthy();
+  expect(screen.queryByText(FILLED)).toBeNull();
+  expect(questions()).toEqual([BEST]);
+});
+
+it('keeps a fill that lands while questions are being written', async () => {
+  let written!: () => void;
+  state.questions = () =>
+    new Promise(
+      (resolve) =>
+        (written = () =>
+          resolve(reply({ questions: ['Which tool plans a week?'] }, 201)))
+    );
+  show();
+  await website('post0.ai');
+  type('Brand name', 'Post0');
+  press('Suggest questions');
+  type(DESCRIPTION, 'Schedules posts for shops.');
+  press('Write 5 questions');
+  await act(async () => press(FILL));
+  await act(async () => written());
+
+  expect(questions()).toEqual([BEST, CHEAP, 'Which tool plans a week?']);
+});
+
+const READING = 'Reading your website. This can take up to a minute.';
+const leaveAndReturn = async () => {
+  press('Keyword ideas');
+  press('AI search');
+  await screen.findByRole('button', { name: FILL });
+};
+
+it('is still reading after a look at another tab, and says how it went', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+  await leaveAndReturn();
+
+  expect(screen.getByText(READING)).toBeTruthy();
+  press(FILL);
+  expect(posted('/seo/setup')).toHaveLength(1);
+
+  await finish();
+  expect(screen.getByText(FILLED)).toBeTruthy();
+  expect(value('Brand name')).toBe('Post0 Inc');
+  expect(value(DESCRIPTION)).toBe(SETUP.description);
+});
+
+it('says how a reading went that ended while another tab was open', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+  press('Keyword ideas');
+  await finish();
+  press('AI search');
+
+  expect(await screen.findByText(FILLED)).toBeTruthy();
+  expect(value(DESCRIPTION)).toBe(SETUP.description);
+});
+
+it('says why a reading failed after a look at another tab', async () => {
+  state.setup = () => reply({}, 422);
+  show();
+  await website('post0.ai');
+  await act(async () => press(FILL));
+  await leaveAndReturn();
+
+  expect(
+    screen.getByText(
+      'We could not read that website. You can still fill in the form yourself.'
+    )
+  ).toBeTruthy();
+});
+
+it('drops the note about the fill once a check is started', async () => {
+  show();
+  await website('post0.ai');
+  press(FILL);
+  await screen.findByText(FILLED);
+  await act(async () => press('Start check'));
+  await act(async () => press('All checks'));
+
+  expect(await screen.findByRole('button', { name: FILL })).toBeTruthy();
+  expect(screen.queryByText(FILLED)).toBeNull();
+});
+
+it('wants a website before it reads one', async () => {
+  show();
+  await website('not a website');
+  press(FILL);
+
+  expect(screen.getByText('Write a website like example.com.')).toBeTruthy();
+  expect(posted('/seo/setup')).toEqual([]);
+});
+
+it.each([
+  [
+    422,
+    'We could not read that website. You can still fill in the form yourself.',
+  ],
+  [429, 'You filled in from a website a lot today. Try again tomorrow.'],
+  [
+    503,
+    'We cannot fill in from a website right now. You can still fill in the form yourself.',
+  ],
+  [500, 'We could not fill in the form. Try again, or fill it in yourself.'],
+])('says why nothing was filled in after a %s', async (status, message) => {
+  state.setup = () =>
+    reply(
+      {
+        message:
+          status === 429
+            ? 'You filled in from a website a lot today. Try again tomorrow.'
+            : 'internal words',
+      },
+      status
+    );
+  show();
+  await website('post0.ai');
+  press(FILL);
+
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(screen.queryByText('internal words')).toBeNull();
+  expect(screen.queryByText(FILLED)).toBeNull();
+  expect(value('Brand name')).toBe('');
+});
+
+it('says so when the website said nothing to fill in', async () => {
+  state.setup = () =>
+    reply({ brand: '', description: '', questions: [], competitors: [] }, 201);
+  show();
+  await website('post0.ai');
+  press(FILL);
+
+  expect(
+    await screen.findByText(
+      'We found nothing there to fill in. You can still fill in the form yourself.'
+    )
+  ).toBeTruthy();
+});
+
+it('reads the website once while a reading is under way', async () => {
+  const finish = heldSetup();
+  show();
+  await website('post0.ai');
+  press(FILL);
+  // a key press reaches a button that no longer takes the pointer
+  press(FILL);
+  expect(posted('/seo/setup')).toHaveLength(1);
+  await finish();
+});
+
+const CHECK_SITE = 'Check my site';
+const siteTab = async () => {
+  press('Site check');
+  await screen.findByRole('button', { name: CHECK_SITE });
+};
+const lastChecked = () =>
+  overview({
+    checks: [
+      {
+        id: 'c1',
+        ...BRAND,
+        status: 'done',
+        createdAt: '2026-12-26T06:00:00.000Z',
+        named: 1,
+        answered: 4,
+      },
+    ],
+  });
+const checkSite = async (address: string) => {
+  await siteTab();
+  type('Website', address);
+  press(CHECK_SITE);
+};
+
+it("offers the site check as a fourth tab, with the last check's website", async () => {
+  state.overview = lastChecked();
+  show();
+  await siteTab();
+
+  expect(nav.last()).toBe('/seo?tab=site');
+  await vi.waitFor(() => expect(value('Website')).toBe(BRAND.domain));
+  expect(
+    screen.getByText(
+      'Free. We check your home page and keep the result for two minutes.'
+    )
+  ).toBeTruthy();
+  // looking is not asking
+  expect(posted('/seo/site')).toEqual([]);
+
+  // what the customer typed stays, even when that is nothing
+  type('Website', '');
+  press('AI search');
+  await siteTab();
+  expect(value('Website')).toBe('');
+});
+
+it('brings the open tab into view where the tabs scroll sideways', async () => {
+  const shown: (string | null)[] = [];
+  // jsdom has no layout, so it has no scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    shown.push(this.textContent);
+  };
+  try {
+    show();
+    await siteTab();
+
+    expect(shown.at(-1)).toBe('Site check');
+  } finally {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  }
+});
+
+it("shows the shared checker's result, with a stranger's words as text", async () => {
+  const { container } = show();
+  await checkSite('tomandjerry.com');
+
+  expect(
+    await screen.findByRole('heading', { name: SITE.verdict })
+  ).toBeTruthy();
+  expect(posted('/seo/site')).toEqual([{ domain: 'tomandjerry.com' }]);
+  expect(screen.getByText('52')).toBeTruthy();
+  expect(screen.getByText('Kept out')).toBeTruthy();
+  expect(screen.getByText('What to fix')).toBeTruthy();
+  expect(screen.getByText('What AI reads')).toBeTruthy();
+  expect(screen.getByText(SITE.seen.title!)).toBeTruthy();
+  expect(screen.getByText(SITE.seen.text)).toBeTruthy();
+  expect(screen.getByText(SITE.checks[1].found)).toBeTruthy();
+  expect(container.querySelectorAll('a, img, script')).toHaveLength(0);
+});
+
+it('checks on Enter too', async () => {
+  show();
+  await siteTab();
+  type('Website', 'tomandjerry.com');
+  fireEvent.submit(screen.getByLabelText('Website').closest('form')!);
+
+  expect(
+    await screen.findByRole('heading', { name: SITE.verdict })
+  ).toBeTruthy();
+});
+
+it('wants a website before it checks one', async () => {
+  show();
+  await checkSite('not a website');
+
+  expect(screen.getByText('Write a website like example.com.')).toBeTruthy();
+  expect(posted('/seo/site')).toEqual([]);
+});
+
+it.each([
+  [
+    422,
+    'We could not reach nowhere.com. Check the spelling, or try again in a minute.',
+    'We could not reach nowhere.com. Check the spelling, or try again in a minute.',
+  ],
+  [
+    429,
+    'This site was checked many times in the last hour. Try again later.',
+    'This site was checked many times in the last hour. Try again later.',
+  ],
+  [
+    500,
+    'Internal server error',
+    'We could not check this website. Please try again.',
+  ],
+])('says why there is no result after a %s', async (status, sent, shown) => {
+  state.site = () => reply({ message: sent }, status);
+  show();
+  await checkSite('nowhere.com');
+
+  expect((await screen.findByRole('alert')).textContent).toBe(shown);
+  expect(screen.queryByText('What AI reads')).toBeNull();
+});
+
+it('says it is reading, and asks once however often it is pressed', async () => {
+  let finish!: () => void;
+  state.site = () =>
+    new Promise((resolve) => (finish = () => resolve(reply(SITE, 201))));
+  show();
+  await checkSite('tomandjerry.com');
+  press(CHECK_SITE);
+  fireEvent.submit(screen.getByLabelText('Website').closest('form')!);
+
+  expect(
+    screen.getAllByText(
+      'Reading tomandjerry.com. This can take up to half a minute.'
+    ).length
+  ).toBeGreaterThan(0);
+  expect(posted('/seo/site')).toHaveLength(1);
+  await act(async () => finish());
+  expect(screen.getByRole('heading', { name: SITE.verdict })).toBeTruthy();
+});
+
+it('keeps the result over a look at another tab, and checks again when asked', async () => {
+  show();
+  await checkSite('tomandjerry.com');
+  await screen.findByRole('heading', { name: SITE.verdict });
+
+  press('Keyword ideas');
+  await siteTab();
+  expect(screen.getByRole('heading', { name: SITE.verdict })).toBeTruthy();
+  expect(value('Website')).toBe('tomandjerry.com');
+  expect(posted('/seo/site')).toHaveLength(1);
+
+  state.site = () => reply({ ...SITE, verdict: 'AI can read it.' }, 201);
+  press('Check again');
+  expect(
+    await screen.findByRole('heading', { name: 'AI can read it.' })
+  ).toBeTruthy();
+  expect(posted('/seo/site')).toHaveLength(2);
+});
+
+const heading = (name: string) => screen.findByRole('heading', { name });
+const saying = (verdict: string) => () => reply({ ...SITE, verdict }, 201);
+const checkAnother = (address: string) => {
+  type('Website', address);
+  press(CHECK_SITE);
+};
+
+it('asks the server on every press, also about a website checked before', async () => {
+  show();
+  state.site = saying('First look at one.');
+  await checkSite('one.com');
+  await heading('First look at one.');
+
+  state.site = saying('A look at two.');
+  checkAnother('two.com');
+  await heading('A look at two.');
+
+  state.site = saying('Second look at one.');
+  checkAnother('one.com');
+
+  expect(await heading('Second look at one.')).toBeTruthy();
+  expect(posted('/seo/site')).toEqual([
+    { domain: 'one.com' },
+    { domain: 'two.com' },
+    { domain: 'one.com' },
+  ]);
+});
+
+it('asks again about a website whose last check failed', async () => {
+  show();
+  await checkSite('one.com');
+  await heading(SITE.verdict);
+  state.site = () => reply({ message: 'We could not reach one.com.' }, 422);
+  press('Check again');
+  await screen.findByRole('alert');
+  state.site = saying('A look at two.');
+  checkAnother('two.com');
+  await heading('A look at two.');
+
+  state.site = saying('One is back.');
+  checkAnother('one.com');
+
+  expect(await heading('One is back.')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(posted('/seo/site')).toHaveLength(4);
+});
+
+it('does not ask by itself when the tab is opened again after an error', async () => {
+  show();
+  state.site = () => reply({ message: 'We could not reach one.com.' }, 422);
+  await checkSite('one.com');
+  await screen.findByRole('alert');
+
+  press('Keyword ideas');
+  await siteTab();
+  await act(async () => {});
+
+  expect(posted('/seo/site')).toHaveLength(1);
+  expect(screen.getByRole('alert').textContent).toBe(
+    'We could not reach one.com.'
+  );
+});
+
+it('gives the day of a result that is not from today', async () => {
+  const old = '2026-12-20T09:05:00.000Z';
+  const checkedAt = () => screen.getByText(/^Checked at /).textContent;
+  state.site = () => reply({ ...SITE, checkedAt: old }, 201);
+  show();
+  await checkSite('one.com');
+  await heading(SITE.verdict);
+  expect(checkedAt()).toContain(`${seoDate(old)}, `);
+
+  const now = new Date().toISOString();
+  state.site = () => reply({ ...SITE, checkedAt: now }, 201);
+  await act(async () => press('Check again'));
+
+  expect(checkedAt()).not.toContain(seoDate(old));
+  expect(checkedAt()).not.toContain(seoDate(now));
+});
+
+const TODOS: SeoTodo[] = [
+  {
+    id: '1',
+    kind: 'video',
+    title: 'Make a video about price',
+    why: 'AI named Buffer instead of you.',
+    question: CHEAP,
+  },
+  {
+    id: '2',
+    kind: 'post',
+    title: 'Write a post about price',
+    why: 'Later was named for this question.',
+    question: CHEAP,
+  },
+  {
+    id: '3',
+    kind: 'page',
+    title: 'Add a page about price',
+    why: 'This question has no answer that names you.',
+    question: CHEAP,
+  },
+  {
+    id: '4',
+    kind: 'community',
+    title: 'Answer this question on reddit.com',
+    why: 'An answer used reddit.com and named Buffer.',
+    question: CHEAP,
+    domain: 'reddit.com',
+  },
+  {
+    id: '5',
+    kind: 'site',
+    title: 'Check that AI can read your website',
+    why: 'One answer used no page of yours.',
+  },
+  {
+    id: '6',
+    kind: 'listing',
+    title: 'Ask to be added to tomandjerry.com',
+    why: 'Answers used tomandjerry.com.',
+    domain: 'tomandjerry.com',
+  },
+];
+
+const listed = async (todos = TODOS) => {
+  state.todos = () => reply({ todos, making: false });
+  await openCheck();
+  return within(
+    (await screen.findByText('What to do next')).closest('section')!
+  );
+};
+
+const asked = () =>
+  api.request.mock.calls.filter(([path]) => path.endsWith('/todos')).length;
+
+it('adds what to do next under the summary, each with why', async () => {
+  const list = await listed();
+
+  // it arrives after the page, so what is already being read stays put
+  const inOrder = [
+    screen.getByRole('heading', { name: SCORE }),
+    screen.getByText('By assistant'),
+    screen.getByText('What to do next'),
+    screen.getByText('Who AI recommends'),
+  ];
+  inOrder.slice(1).forEach((later, at) =>
+    expect(
+      inOrder[at].compareDocumentPosition(later) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  );
+  expect(list.getAllByRole('listitem')).toHaveLength(6);
+  for (const todo of TODOS) {
+    expect(list.getByText(todo.title)).toBeTruthy();
+    expect(list.getByText(todo.why)).toBeTruthy();
+  }
+});
+
+it('starts each action from the question or site it is about', async () => {
+  const writeText = vi.fn(async () => undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  const list = await listed();
+
+  const video = list.getByRole('link', { name: `Make a video: ${CHEAP}` });
+  const address = new URL(video.getAttribute('href')!, 'https://post0.test');
+  expect(address.pathname).toBe('/create');
+  expect(address.searchParams.get('idea')).toBe(IDEA);
+
+  fireEvent.click(
+    list.getByRole('button', { name: `Write a post: ${CHEAP}` })
+  );
+  expect(api.compose).toHaveBeenCalledWith([{ content: CHEAP }]);
+
+  await act(async () => {
+    fireEvent.click(
+      list.getByRole('button', { name: `Copy question: ${CHEAP}` })
+    );
+  });
+  expect(writeText).toHaveBeenCalledWith(CHEAP);
+
+  for (const [name, url] of [
+    [`Open reddit.com: ${CHEAP}`, 'https://reddit.com/r/scheduling'],
+    ['Open tomandjerry.com', 'https://tomandjerry.com/guide'],
+  ]) {
+    const site = list.getByRole('link', { name });
+    expect(site.getAttribute('href')).toBe(url);
+    expect(site.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+  }
+
+  fireEvent.click(list.getByRole('button', { name: 'Check my site' }));
+  expect(nav.last()).toBe('/seo?tab=site');
+});
+
+it.each([
+  ['the page cited for it', 'https://reddit.com/r/cheap', 'https://reddit.com/r/cheap'],
+  ['no address that is not a web one', 'javascript:alert(1)', 'https://reddit.com'],
+])('opens, for a question to answer on a site, %s', async (_, url, href) => {
+  state.checks.c1 = checked([
+    answer('a1', BEST, 'chatgpt', 'answered', {
+      answer: 'Buffer.',
+      citations: [cited('javascript:void(0)', null, 'reddit.com')],
+    }),
+    answer('a2', CHEAP, 'chatgpt', 'answered', {
+      answer: 'Buffer.',
+      citations: [cited(url, null, 'reddit.com')],
+    }),
+  ]);
+  state.todos = () => reply({ todos: [TODOS[3]], making: false });
+  nav.push('/seo?result=c1');
+  show();
+
+  const link = await screen.findByRole('link', {
+    name: `Open reddit.com: ${CHEAP}`,
+  });
+  expect(link.getAttribute('href')).toBe(href);
+});
+
+it('offers a post instead of a video where Create is switched off', async () => {
+  api.createEnabled = false;
+  const list = await listed([TODOS[0]]);
+
+  expect(list.queryByRole('link')).toBeNull();
+  expect(
+    list.getByRole('button', { name: `Write a post: ${CHEAP}` })
+  ).toBeTruthy();
+});
+
+it.each([
+  ['is not made', () => reply({ todos: null, making: false })],
+  ['is empty', () => reply({ todos: [], making: false })],
+  ['cannot be read', () => reply({}, 500)],
+])('shows the result as before while the list %s', async (_, todos) => {
+  state.todos = todos;
+  await openCheck();
+  await act(async () => {});
+
+  expect(screen.queryByText('What to do next')).toBeNull();
+  expect(screen.getByText('Who AI recommends')).toBeTruthy();
+});
+
+it('asks again while the list is being made', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  state.todos = () => reply({ todos: null, making: true });
+  await openCheck();
+  await act(async () => {});
+  state.todos = () => reply({ todos: TODOS, making: false });
+
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+
+  expect(screen.getByText('What to do next')).toBeTruthy();
+  const times = asked();
+  await act(() => vi.advanceTimersByTimeAsync(30000));
+  expect(asked()).toBe(times);
+});
+
+it.each([
+  ['a try fails', () => reply({}, 500), 5_000],
+  [
+    'two minutes pass with no list',
+    () => reply({ todos: null, making: true }),
+    3 * 60_000,
+  ],
+])('stops asking once %s', async (_, then, wait) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  state.todos = () => reply({ todos: null, making: true });
+  await openCheck();
+  await act(async () => {});
+  state.todos = then;
+  await act(() => vi.advanceTimersByTimeAsync(wait));
+  const times = asked();
+
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+  expect(times).toBeGreaterThan(1);
+  expect(asked()).toBe(times);
+});
+
+it('asks for no list while the check is running', async () => {
+  state.checks.c1 = running;
+  nav.push('/seo?result=c1');
+  show();
+  await screen.findByRole('progressbar');
+
+  expect(asked()).toBe(0);
 });

@@ -76,11 +76,10 @@ export class EmailService {
       return;
     }
 
-    const settingsUrl = `${process.env.FRONTEND_URL}/settings`;
-    // Mail clients show an unsubscribe link next to the sender, it opens the
-    // settings where the email notifications can be turned off
+    // Mail clients show an unsubscribe link next to the sender, it opens My
+    // profile, where the email notifications can be turned off
     const headers = process.env.FRONTEND_URL
-      ? { 'List-Unsubscribe': `<${settingsUrl}>` }
+      ? { 'List-Unsubscribe': `<${process.env.FRONTEND_URL}/profile>` }
       : undefined;
 
     // the logo already says Post0, so the heading drops the subject's tag

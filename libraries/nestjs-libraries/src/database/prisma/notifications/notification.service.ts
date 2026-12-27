@@ -109,6 +109,19 @@ export class NotificationService {
     }
   }
 
+  // one member whose send cannot start does not stop the others
+  async sendWeeklyScoreEmails(orgId: string, subject: string, html: string) {
+    const members =
+      await this._organizationRepository.getWeeklyScoreEmailRecipients(orgId);
+    for (const { user } of members) {
+      try {
+        await this._emailService.sendEmail(user.email, subject, html, 'bottom');
+      } catch (err) {
+        console.error(`Weekly score email of ${orgId} could not start:`, err);
+      }
+    }
+  }
+
   async sendEmail(to: string, subject: string, html: string, replyTo?: string) {
     await this._emailService.sendEmail(to, subject, html, 'top', replyTo);
   }

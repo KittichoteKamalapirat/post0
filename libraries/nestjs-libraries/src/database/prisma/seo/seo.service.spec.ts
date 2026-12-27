@@ -96,6 +96,7 @@ const setup = ({
   const recommend = jest.fn(
     async (_answer: string, _known: string[]): Promise<string[]> => []
   );
+  const toDo = jest.fn(async (_input: any): Promise<any[]> => []);
   const charge = jest.fn(
     async (id: string, org: string, _type: string, credits: number) => {
       charges.push({ id, org, at: new Date(), credits });
@@ -147,6 +148,8 @@ const setup = ({
           status: 'running',
           error: null,
           createdAt: new Date(),
+          todos: null,
+          todoTries: 0,
           ...data,
         };
         checks.push(check);
@@ -188,6 +191,31 @@ const setup = ({
       updatePendingAnswer: save,
       saveOtherBrands: saveOthers,
       endCheck: end,
+      getTodoState: async (org: string, id: string) =>
+        owns(org, id) ? { ...checks.find((c) => c.id === id) } : null,
+      claimTodoTry: async (org: string, id: string, max: number) => {
+        const check = checks.find(
+          (c) =>
+            c.id === id &&
+            owns(org, id) &&
+            c.status === 'done' &&
+            c.todos === null &&
+            c.todoTries < max
+        );
+        if (check) {
+          check.todoTries++;
+        }
+        return { count: check ? 1 : 0 };
+      },
+      saveTodos: async (org: string, id: string, todos: string) => {
+        const check = checks.find(
+          (c) => c.id === id && owns(org, id) && c.todos === null
+        );
+        if (check) {
+          check.todos = todos;
+        }
+        return { count: check ? 1 : 0 };
+      },
       getRunningLookups: async (): Promise<[]> => [],
       getTracker: async (): Promise<null> => null,
     } as any,
@@ -205,7 +233,11 @@ const setup = ({
       chargeCredits: charge,
     } as any,
     { enabled: () => true, hasActivePro: async () => pro } as any,
-    { suggestSeoQuestions: suggest, listRecommendedBrands: recommend } as any
+    {
+      suggestSeoQuestions: suggest,
+      listRecommendedBrands: recommend,
+      suggestSeoTodos: toDo,
+    } as any
   );
 
   const left = async (org = 'org') =>
@@ -252,6 +284,7 @@ const setup = ({
     end,
     recommend,
     saveOthers,
+    toDo,
   };
 };
 
@@ -1220,6 +1253,145 @@ describe('SeoService', () => {
       status(404)
     );
     expect((await service.getChecks('other')).checks).toEqual([]);
+  });
+
+  describe('what to do next', () => {
+    const video = (question: string) => ({
+      kind: 'video',
+      title: 'Make a video that answers this',
+      why: 'AI did not name you for this question.',
+      question,
+      domain: null,
+    });
+    const [BEST, CHEAP] = body.questions;
+
+    // a finished check where no answer names Acme
+    const finished = async (world: ReturnType<typeof setup>) => {
+      world.provider(() => answered('Rival is popular.', 'reddit.com'));
+      const { id } = await world.service.startCheck('org', body);
+      await world.open(id);
+      return id;
+    };
+
+    it('is made once from a finished check and kept', async () => {
+      const world = setup();
+      const id = await finished(world);
+      world.toDo.mockResolvedValue([video(CHEAP), video('Never asked?')]);
+
+      const list = {
+        todos: [
+          {
+            id: '1',
+            kind: 'video',
+            title: 'Make a video that answers this',
+            why: 'AI did not name you for this question.',
+            question: CHEAP,
+          },
+        ],
+        making: false,
+      };
+      expect(await world.service.getTodos('org', id)).toEqual(list);
+      expect(await world.service.getTodos('org', id)).toEqual(list);
+
+      expect(world.toDo).toHaveBeenCalledTimes(1);
+      expect(world.toDo.mock.calls[0][0]).toMatchObject({
+        brand: 'Acme',
+        score: { percent: 0, named_in_answers: 0, answers: 4 },
+        questions: [BEST, CHEAP],
+      });
+      expect(JSON.stringify(world.toDo.mock.calls[0][0])).not.toContain(
+        'Rival is popular.'
+      );
+      expect(world.charge).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps an empty list as made', async () => {
+      const world = setup();
+      const id = await finished(world);
+
+      expect((await world.service.getTodos('org', id)).todos).toEqual([]);
+      expect((await world.service.getTodos('org', id)).todos).toEqual([]);
+      expect(world.toDo).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks nothing about a check that is still running', async () => {
+      const world = setup();
+      const { id } = await world.service.startCheck('org', body);
+
+      expect(await world.service.getTodos('org', id)).toEqual({
+        todos: null,
+        making: false,
+      });
+      expect(world.toDo).not.toHaveBeenCalled();
+    });
+
+    it('has nothing to suggest when no assistant answered', async () => {
+      const world = setup();
+      world.provider(() => nothing('no_answer'));
+      const { id } = await world.service.startCheck('org', body);
+      await world.open(id);
+
+      expect((await world.service.getTodos('org', id)).todos).toEqual([]);
+      expect(world.toDo).not.toHaveBeenCalled();
+    });
+
+    it('asks a failing model three times and no more', async () => {
+      const world = setup();
+      const id = await finished(world);
+      world.toDo.mockRejectedValue(new Error('down'));
+
+      for (let read = 0; read < 5; read++) {
+        expect(await world.service.getTodos('org', id)).toEqual({
+          todos: null,
+          making: false,
+        });
+      }
+
+      expect(world.toDo).toHaveBeenCalledTimes(3);
+    });
+
+    it('saves what a later try brings', async () => {
+      const world = setup();
+      const id = await finished(world);
+      world.toDo
+        .mockRejectedValueOnce(new Error('down'))
+        .mockResolvedValue([video(BEST)]);
+
+      expect((await world.service.getTodos('org', id)).todos).toBeNull();
+      expect((await world.service.getTodos('org', id)).todos).toHaveLength(1);
+    });
+
+    it('asks once when two read at the same moment', async () => {
+      const world = setup();
+      const id = await finished(world);
+      let reply: (items: any[]) => void = () => undefined;
+      world.toDo.mockImplementation(
+        () => new Promise((resolve) => (reply = resolve))
+      );
+
+      const first = world.service.getTodos('org', id);
+      await new Promise((resolve) => setImmediate(resolve));
+      const second = await world.service.getTodos('org', id);
+      reply([video(BEST)]);
+
+      expect(second).toEqual({ todos: null, making: true });
+      expect((await first).todos).toHaveLength(1);
+      expect(world.toDo).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not shown to another workspace, or with the switch off', async () => {
+      const world = setup();
+      const id = await finished(world);
+
+      await expect(world.service.getTodos('other', id)).rejects.toMatchObject(
+        status(404)
+      );
+      delete process.env.POST0_SEO_ENABLED;
+      await expect(world.service.getTodos('org', id)).rejects.toMatchObject(
+        status(404)
+      );
+      expect(world.toDo).not.toHaveBeenCalled();
+    });
   });
 
   describe('suggesting questions', () => {

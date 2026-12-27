@@ -48,7 +48,8 @@ describe('email templates', () => {
     process.env.FRONTEND_URL = 'https://post0.ai';
     const html = emailLayout({ title: 'Hello', body: '<p>Body</p>' });
     expect(html).toContain('https://post0.ai/post0/email-logo.png');
-    expect(html).toContain('https://post0.ai/settings');
+    // the email switches are on My profile, /settings has none
+    expect(html).toContain('https://post0.ai/profile');
     expect(html).toContain('<p>Body</p>');
   });
 });

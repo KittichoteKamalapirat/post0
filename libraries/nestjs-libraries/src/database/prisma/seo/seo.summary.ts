@@ -16,7 +16,7 @@ import type {
 // not pull in the provider's client with it
 type Citation = { url: string; domain: string; title: string | null };
 type Answered = { status: string; brands: BrandMatch[] };
-type ReadAnswer = Answered & {
+export type ReadAnswer = Answered & {
   question: string;
   citations: Citation[];
   // names, null when they could not be told
@@ -77,7 +77,10 @@ export const scoreOf = (answers: Answered[]): SeoScore | null => {
 };
 
 // the brands one answer names besides the customer's, each once
-const rivalsNamed = ({ brands, others }: ReadAnswer) =>
+export const rivalsNamed = ({
+  brands,
+  others,
+}: Pick<ReadAnswer, 'brands' | 'others'>) =>
   uniqBy(
     [
       ...brands

@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -13,13 +14,16 @@ import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
+import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import {
   CheckSeoRanksDto,
   ListSeoLookupsDto,
   SearchSeoKeywordsDto,
+  SeoWebsiteDto,
   StartSeoCheckDto,
   StartSeoTrackerDto,
   SuggestSeoQuestionsDto,
+  UpdateSeoTrackerDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 @ApiTags('SEO')
@@ -28,7 +32,8 @@ export class SeoController {
   constructor(
     private _seoService: SeoService,
     private _seoLookupService: SeoLookupService,
-    private _seoTrackerService: SeoTrackerService
+    private _seoTrackerService: SeoTrackerService,
+    private _seoSiteService: SeoSiteService
   ) {}
 
   @Get('/checks')
@@ -49,12 +54,26 @@ export class SeoController {
     return this._seoService.getCheck(org.id, id);
   }
 
+  @Get('/checks/:id/todos')
+  getTodos(@GetOrgFromRequest() org: Organization, @Param('id') id: string) {
+    return this._seoService.getTodos(org.id, id);
+  }
+
   @Post('/trackers')
   startTracker(
     @GetOrgFromRequest() org: Organization,
     @Body() body: StartSeoTrackerDto
   ) {
     return this._seoTrackerService.start(org.id, body);
+  }
+
+  @Put('/trackers/:id')
+  updateTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: UpdateSeoTrackerDto
+  ) {
+    return this._seoTrackerService.setEmail(org.id, id, body);
   }
 
   @Delete('/trackers/:id')
@@ -100,5 +119,21 @@ export class SeoController {
     @Body() body: CheckSeoRanksDto
   ) {
     return this._seoLookupService.checkRanks(org.id, body);
+  }
+
+  @Post('/setup')
+  setup(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoWebsiteDto
+  ) {
+    return this._seoSiteService.setup(org.id, body);
+  }
+
+  @Post('/site')
+  checkSite(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoWebsiteDto
+  ) {
+    return this._seoSiteService.check(org.id, body);
   }
 }
