@@ -73,11 +73,15 @@ describe('Public homepage', () => {
     expect(about?.textContent).toContain(
       'social media publishing and scheduling app'
     );
-    expect(about?.textContent).toContain(
+    expect(about?.querySelector('a[href="/privacy"]')).toBeTruthy();
+    expect(text).toContain(
       'does not generate or edit images or videos with AI'
     );
-    expect(about?.querySelector('a[href="/terms"]')).toBeTruthy();
-    expect(about?.querySelector('a[href="/privacy"]')).toBeTruthy();
+    expect(text).toContain(
+      'does not use Google APIs to create, alter or distribute AI-generated content'
+    );
+    expect(text).toContain('Our Terms forbid posting intimate or sexual imagery');
+    expect(page.querySelector('footer a[href="/terms"]')).toBeTruthy();
   });
   it('answers in the page text what its structured data says', async () => {
     const page = document.createElement('div');
@@ -90,7 +94,7 @@ describe('Public homepage', () => {
     const faq = graph.find(
       (node: { '@type': string }) => node['@type'] === 'FAQPage'
     );
-    expect(faq.mainEntity.length).toBe(6);
+    expect(faq.mainEntity.length).toBe(7);
     for (const item of faq.mainEntity) {
       expect(page.textContent).toContain(item.name);
       expect(page.textContent).toContain(item.acceptedAnswer.text);

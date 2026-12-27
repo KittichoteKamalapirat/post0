@@ -108,7 +108,8 @@ const sharedPlatforms = joinWithAnd([...POST0_CORE_PLATFORMS, ...POST0_EXTRA_PLA
 export const POST0_FAQ: Post0Faq[] = [
   {
     question: 'What is Post0?',
-    answer: `Post0 helps you publish photos and videos to your social accounts. Choose the accounts, review each post and publish now or pick a time.`,
+    answer:
+      'Post0 is a social media publishing and scheduling app. It uploads the photos and videos you choose to the social accounts you connect, right away or at the time you pick, and shows whether each post went out.',
   },
   {
     question: 'Can I post one video to TikTok, Instagram and YouTube at the same time?',
@@ -121,12 +122,12 @@ export const POST0_FAQ: Post0Faq[] = [
   {
     question: 'How does Post0 use Google and YouTube APIs?',
     answer:
-      'When you connect YouTube, Post0 uses Google APIs to identify your channel, upload videos and thumbnails you select, and show your video statistics and channel analytics. You choose what to publish and when. Signing in with Google alone does not give Post0 access to your YouTube channel.',
+      'When you connect YouTube, Post0 uses Google APIs only to identify that channel, upload the videos and thumbnails you select, and show your video statistics and channel analytics. You choose what to publish and when. Signing in with Google alone does not give Post0 access to your YouTube channel.',
   },
   {
     question: 'Does Post0 generate AI videos?',
     answer:
-      'No. You can ask an AI assistant to schedule or publish media you provide. Post0 does not use Google APIs to create or distribute AI-generated non-consensual intimate imagery (NCII).',
+      'No. Post0 does not generate or edit images or videos with AI. You can ask an AI assistant to schedule or publish media you provide. Post0 does not use Google APIs to create, alter or distribute AI-generated content, including AI-generated non-consensual intimate imagery (NCII). Our Terms forbid posting intimate or sexual imagery of anyone without their consent, and we close accounts that do.',
   },
   {
     question: 'Can I connect several accounts on the same platform?',
