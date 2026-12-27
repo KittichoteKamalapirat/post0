@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
+import { max } from 'lodash';
 import {
   SeoRepository,
   SeoSweptRankTracker,
@@ -42,6 +43,8 @@ const NOT_FOUND = 'Rank tracking not found';
 const PER_CYCLE = 10;
 // a report costs an email at most
 const REPORTS_PER_CYCLE = 40;
+// a run sooner than this after a check would pay to learn nothing new
+const MIN_DAYS_APART = 2;
 
 const weeklyCredits = ({ keywords }: { keywords: string[] }) =>
   keywords.length * SEO_LOOKUP_PRICES.ranks;
@@ -135,8 +138,10 @@ export class SeoRankTrackerService {
       }
 
       const { domain, keywords, market } = JSON.parse(lookup.input);
-      const data = { keywords, nextRunAt: weekAfter(lookup.createdAt) };
       const tracker = await this._seoRepository.getRankTracker(org);
+      // an older check tracked instead must not bring the next paid run forward
+      const last = max([lookup.createdAt, tracker?.lookups[0]?.createdAt]);
+      const data = { keywords, nextRunAt: await this.firstRun(org, last!) };
       if (tracker?.domain === domain && tracker?.market === market) {
         await this._seoRepository.retrackRankTracker(
           org,
@@ -153,6 +158,22 @@ export class SeoRankTrackerService {
         lookup.id
       );
     });
+  }
+
+  // With a weekly AI check on, an hour before one of its runs, so that both
+  // results come in one email
+  private async firstRun(org: string, last: Date) {
+    const ai = await this._seoRepository.getTracker(org);
+    if (!ai?.emailEnabled || ai.pausedReason) {
+      return weekAfter(last);
+    }
+
+    const soonest = dayjs(last).add(MIN_DAYS_APART, 'day');
+    let run = dayjs(ai.nextRunAt).subtract(1, 'hour');
+    while (run.isBefore(dayjs()) || run.isBefore(soonest)) {
+      run = run.add(1, 'week');
+    }
+    return run.toDate();
   }
 
   private changed({ count }: { count: number }, id: string) {

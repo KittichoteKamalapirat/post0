@@ -1299,7 +1299,7 @@
   "seo_rank_track_down_date_other": "Down {{count}} since {{date}}",
   "seo_rank_track_history": "{{keyword}}: positions, oldest first: {{positions}}",
   "seo_rank_track_history_out": "not in the top 30",
-  "seo_rank_track_email_who": "Everyone in this workspace gets it, unless they turn it off for themselves. With the weekly AI check on, it comes in the same email.",
+  "seo_rank_track_email_who": "Everyone in this workspace gets it, unless they turn it off for themselves. When your weekly AI check runs soon after, both come in one email.",
   "seo_rank_track_save": "Save keywords",
   "seo_rank_track_edit": "Edit keywords",
   "seo_rank_track_stop": "Stop tracking",

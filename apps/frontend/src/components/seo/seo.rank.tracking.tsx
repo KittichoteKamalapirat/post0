@@ -438,7 +438,7 @@ const Tracked: FC<{
           <p className="text-post0-muted">
             {t(
               'seo_rank_track_email_who',
-              'Everyone in this workspace gets it, unless they turn it off for themselves. With the weekly AI check on, it comes in the same email.'
+              'Everyone in this workspace gets it, unless they turn it off for themselves. When your weekly AI check runs soon after, both come in one email.'
             )}
           </p>
         </div>
