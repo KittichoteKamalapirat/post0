@@ -15,6 +15,8 @@ type Answer = {
   type?: string;
   headers?: Record<string, string>;
   body?: string | Buffer;
+  // accepts the request and never answers it
+  hang?: boolean;
 };
 
 const HOME = 'https://shop.fixture.test/';
@@ -54,6 +56,9 @@ const answer = (req: IncomingMessage, res: ServerResponse) => {
     status: 404,
     body: 'not here',
   };
+  if (found.hang) {
+    return;
+  }
   res.writeHead(found.status ?? 200, {
     'content-type': found.type ?? 'text/html; charset=utf-8',
     ...found.headers,
@@ -605,6 +610,32 @@ describe('SeoAuditCrawler', () => {
     expect(at).toHaveLength(5);
     const gaps = at.slice(1).map((time, i) => time - at[i]);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(240);
+  });
+
+  it('reports a page that does not answer in time as slow, and goes on', async () => {
+    const wait = AbortSignal.timeout.bind(AbortSignal);
+    // the 8 seconds a page gets, made short
+    jest
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation((ms) => wait(ms === 8000 ? 300 : ms));
+    serve({
+      '/': html(links('/slow', '/ok')),
+      '/slow': { hang: true },
+      '/ok': html('fine'),
+    });
+
+    const { rows, linksDone, limit } = await read();
+
+    expect(rows.find((p) => p.url === at('/slow'))!.facts).toEqual({
+      finalUrl: at('/slow'),
+      hops: 0,
+      status: null,
+      failure: 'timeout',
+    });
+    expect(paths(rows)).toEqual(['/', '/slow', '/ok']);
+    // what it links to is not known
+    expect(linksDone).toBe(false);
+    expect(limit).toBeNull();
   });
 
   it('records the status of a page that does not load', async () => {
