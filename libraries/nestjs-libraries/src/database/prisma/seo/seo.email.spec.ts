@@ -103,7 +103,10 @@ describe('the weekly email', () => {
     expect(words(html)).not.toMatch(/you gained|you lost|New this week/);
     expect(html).toContain('href="https://post0.test/seo?result=c2"');
     expect(html).toContain('href="https://post0.test/seo"');
-    expect(words(html)).toContain('Turn these emails off on the SEO page');
+    expect(html).toContain('href="https://post0.test/profile"');
+    expect(words(html)).toContain(
+      'Stop getting it yourself , or turn it off for everyone'
+    );
     expect(text).toBe(
       'Your AI score this week: 25% (first week) https://post0.test/seo?result=c2'
     );

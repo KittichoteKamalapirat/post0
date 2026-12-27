@@ -6,6 +6,7 @@ import { unusedWorkspace } from '../organizations/workspace-content';
 import { NotificationService } from '../notifications/notification.service';
 import { NotificationsRepository } from '../notifications/notifications.repository';
 import { OrganizationRepository } from '../organizations/organization.repository';
+import { UsersRepository } from '../users/users.repository';
 import { SeoLookupService } from './seo.lookup.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
@@ -734,7 +735,12 @@ integration('SEO in PostgreSQL', () => {
     {
       disabled = false,
       ...user
-    }: { disabled?: boolean; activated?: boolean; deletedAt?: Date } = {}
+    }: {
+      disabled?: boolean;
+      activated?: boolean;
+      deletedAt?: Date;
+      sendWeeklyScoreEmails?: boolean;
+    } = {}
   ) => {
     const email = `${randomUUID()}@example.com`;
     await db.userOrganization.create({
@@ -795,12 +801,43 @@ integration('SEO in PostgreSQL', () => {
     const members = [
       await member(org),
       await member(org, { disabled: true }),
+      await member(org, { sendWeeklyScoreEmails: false }),
     ];
     const send = jest.fn();
 
     await telling(send).startDueRuns();
 
     expect(sentTo(send, members)).toEqual([members[0]]);
+  });
+
+  it('stops emailing a member who switches their own weekly email off', async () => {
+    const org = await untold();
+    const members = [await member(org), await member(org)];
+    const model = { model: db } as never;
+    const users = new UsersRepository(model, model, model);
+    const { id } = await db.user.findFirstOrThrow({
+      where: { email: members[1] },
+    });
+    const others = {
+      sendSuccessEmails: true,
+      sendFailureEmails: true,
+      sendStreakEmails: true,
+    };
+    await users.updateEmailNotifications(id, {
+      ...others,
+      sendWeeklyScoreEmails: false,
+    });
+    // a client that does not know the switch leaves it as it is
+    await users.updateEmailNotifications(id, others);
+    const send = jest.fn();
+
+    await telling(send).collectRuns();
+
+    expect(sentTo(send, members)).toEqual([members[0]]);
+    expect(await users.getEmailNotifications(id)).toEqual({
+      ...others,
+      sendWeeklyScoreEmails: false,
+    });
   });
 
   it('emails the other members when the send to one cannot start', async () => {
