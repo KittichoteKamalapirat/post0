@@ -66,7 +66,6 @@ import {
   StartSeoCheckDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import dayjs from 'dayjs';
-import { pick } from 'lodash';
 import utc from 'dayjs/plugin/utc';
 
 dayjs.extend(utc);
@@ -334,6 +333,9 @@ async function appErrors<T>(work: () => Promise<T>) {
   }
 }
 
+// No output schema of the SEO tools is strict: Mastra drops what one does not
+// name, so a field a service starts to return neither fails a call that was paid
+// for nor reaches the model
 const seoStatusSchema = z.enum(['running', 'done', 'failed']);
 
 const seoMarkets = Object.keys(SEO_MARKETS) as [SeoMarket, ...SeoMarket[]];
@@ -342,9 +344,10 @@ const seoMarketSchema = z.enum(seoMarkets).describe(
     .map(([id, { label }]) => `${id} ${label}`)
     .join(', ')}. Ask the user when unsure.`
 );
-const seoSiteSchema = z
-  .object({ domain: z.string().nullable(), title: z.string().nullable() })
-  .strict();
+const seoSiteSchema = z.object({
+  domain: z.string().nullable(),
+  title: z.string().nullable(),
+});
 
 const seoScoreSchema = z
   .object({
@@ -352,95 +355,72 @@ const seoScoreSchema = z
     mentioned: z.number(),
     answered: z.number(),
   })
-  .strict()
   .nullable()
   .describe(
     'The share of AI answers that say the brand’s name, or null when none answered.'
   );
 
-const seoResultsSchema = z
-  .object({
-    score: seoScoreSchema,
-    assistants: z.array(
-      z
-        .object({
-          engine: z.string(),
-          answered: z.number(),
-          named: z.number(),
-          cited: z
-            .number()
-            .describe('Answers that used the website as a source.'),
-        })
-        .strict()
-    ),
-    answers: z.array(
-      z
-        .object({
-          question: z.string(),
-          engine: z.string(),
-          result: z.enum([
-            'named',
-            'not_named',
-            'no_answer',
-            'failed',
-            'pending',
-          ]),
-          cited: z.boolean(),
-        })
-        .strict()
-    ),
-    brands: z.array(
-      z
-        .object({
-          name: z.string(),
-          kind: z
-            .enum(['own', 'listed', 'other'])
-            .describe(
-              'own: the user’s brand. listed: a rival the user named. other: found in the answers.'
-            ),
-          answers: z.number(),
-        })
-        .strict()
-    ),
-    sources: z.array(
-      z
-        .object({
-          domain: z.string(),
-          kind: z.enum(['own', 'rival', 'community', 'other']),
-          answers: z.number(),
-          url: z.string(),
-          title: z.string().nullable(),
-        })
-        .strict()
-    ),
-    gaps: z.array(
-      z
-        .object({
-          question: z.string(),
-          namedInstead: z
-            .array(z.string())
-            .nullable()
-            .describe(
-              'Who was named in place of the brand, or null when that could not be told.'
-            ),
-        })
-        .strict()
-    ),
-    todos: z
-      .array(
-        z
-          .object({
-            kind: z.enum(SEO_TODO_KINDS),
-            title: z.string(),
-            why: z.string(),
-            question: z.string().optional(),
-            domain: z.string().optional(),
-          })
-          .strict()
-      )
-      .nullable(),
-  })
-  .strict();
+const seoResultsSchema = z.object({
+  score: seoScoreSchema,
+  assistants: z.array(
+    z.object({
+      engine: z.string(),
+      answered: z.number(),
+      named: z.number(),
+      cited: z.number().describe('Answers that used the website as a source.'),
+    })
+  ),
+  answers: z.array(
+    z.object({
+      question: z.string(),
+      engine: z.string(),
+      result: z.enum(['named', 'not_named', 'no_answer', 'failed', 'pending']),
+      cited: z.boolean(),
+    })
+  ),
+  brands: z.array(
+    z.object({
+      name: z.string(),
+      kind: z
+        .enum(['own', 'listed', 'other'])
+        .describe(
+          'own: the user’s brand. listed: a rival the user named. other: found in the answers.'
+        ),
+      answers: z.number(),
+    })
+  ),
+  sources: z.array(
+    z.object({
+      domain: z.string(),
+      kind: z.enum(['own', 'rival', 'community', 'other']),
+      answers: z.number(),
+      url: z.string(),
+      title: z.string().nullable(),
+    })
+  ),
+  gaps: z.array(
+    z.object({
+      question: z.string(),
+      namedInstead: z
+        .array(z.string())
+        .nullable()
+        .describe(
+          'Who was named in place of the brand, or null when that could not be told.'
+        ),
+    })
+  ),
+  todos: z
+    .array(
+      z.object({
+        kind: z.enum(SEO_TODO_KINDS),
+        title: z.string(),
+        why: z.string(),
+        question: z.string().optional(),
+        domain: z.string().optional(),
+      })
+    )
+    .nullable(),
+});
 
 // What the app’s result screen shows of a check: our reading of the answers,
 // never the text of an answer
@@ -481,11 +461,7 @@ function seoResults(
       question,
       namedInstead: brands,
     })),
-    todos:
-      todos &&
-      todos.map((todo) =>
-        pick(todo, 'kind', 'title', 'why', 'question', 'domain')
-      ),
+    todos,
   };
 }
 
@@ -1965,19 +1941,15 @@ export class Post0McpToolsService {
               ),
           })
           .strict(),
-        outputSchema: z
-          .object({
-            checkId: z.string(),
-            credits: z
-              .number()
-              .describe(
-                'Credits held for this check. One comes back for each answer that fails.'
-              ),
-            answers: z
-              .number()
-              .describe('How many answers are being asked for.'),
-          })
-          .strict(),
+        outputSchema: z.object({
+          checkId: z.string(),
+          credits: z
+            .number()
+            .describe(
+              'Credits held for this check. One comes back for each answer that fails.'
+            ),
+          answers: z.number().describe('How many answers are being asked for.'),
+        }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
           return appErrors(async () => {
@@ -2013,22 +1985,18 @@ export class Post0McpToolsService {
               .describe('From checkPost0AiSearch or getPost0SeoScore.'),
           })
           .strict(),
-        outputSchema: z
-          .object({
-            checkId: z.string(),
-            brand: z.string(),
-            domain: z.string(),
-            status: seoStatusSchema,
-            credits: z.number(),
-            createdAt: z.string(),
-            progress: z
-              .object({ answersIn: z.number(), answers: z.number() })
-              .strict(),
-            results: seoResultsSchema.optional(),
-            error: z.string().optional(),
-            note: z.string().optional(),
-          })
-          .strict(),
+        outputSchema: z.object({
+          checkId: z.string(),
+          brand: z.string(),
+          domain: z.string(),
+          status: seoStatusSchema,
+          credits: z.number(),
+          createdAt: z.string(),
+          progress: z.object({ answersIn: z.number(), answers: z.number() }),
+          results: seoResultsSchema.optional(),
+          error: z.string().optional(),
+          note: z.string().optional(),
+        }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
           return appErrors(async () => {
@@ -2087,54 +2055,45 @@ export class Post0McpToolsService {
           _meta: { securitySchemes: readOnly },
         },
         inputSchema: z.object({}).strict(),
-        outputSchema: z
-          .object({
-            credits: z
-              .object({
-                left: z.number(),
-                limit: z.number(),
-                monthly: z
-                  .boolean()
-                  .describe('True when the credits renew every month.'),
-              })
-              .strict(),
-            weekly: z
-              .object({
-                brand: z.string(),
-                domain: z.string(),
-                questions: z.array(z.string()),
-                engines: z.array(z.string()),
-                nextRunAt: z.string(),
-                pausedReason: z.string().nullable(),
-                weeklyCredits: z.number(),
-                history: z.array(
-                  z
-                    .object({
-                      checkId: z.string(),
-                      status: seoStatusSchema,
-                      date: z.string(),
-                      score: seoScoreSchema,
-                    })
-                    .strict()
-                ),
-              })
-              .strict()
-              .nullable(),
-            checks: z.array(
-              z
-                .object({
+        outputSchema: z.object({
+          credits: z.object({
+            left: z.number(),
+            limit: z.number(),
+            monthly: z
+              .boolean()
+              .describe('True when the credits renew every month.'),
+          }),
+          weekly: z
+            .object({
+              brand: z.string(),
+              domain: z.string(),
+              questions: z.array(z.string()),
+              engines: z.array(z.string()),
+              nextRunAt: z.string(),
+              pausedReason: z.string().nullable(),
+              weeklyCredits: z.number(),
+              history: z.array(
+                z.object({
                   checkId: z.string(),
-                  brand: z.string(),
-                  domain: z.string(),
                   status: seoStatusSchema,
-                  createdAt: z.string(),
-                  named: z.number(),
-                  answered: z.number(),
+                  date: z.string(),
+                  score: seoScoreSchema,
                 })
-                .strict()
-            ),
-          })
-          .strict(),
+              ),
+            })
+            .nullable(),
+          checks: z.array(
+            z.object({
+              checkId: z.string(),
+              brand: z.string(),
+              domain: z.string(),
+              status: seoStatusSchema,
+              createdAt: z.string(),
+              named: z.number(),
+              answered: z.number(),
+            })
+          ),
+        }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
           return appErrors(async () => {
@@ -2194,30 +2153,26 @@ export class Post0McpToolsService {
             market: seoMarketSchema,
           })
           .strict(),
-        outputSchema: z
-          .object({
-            keyword: z.string(),
-            market: z.string(),
-            credits: z.number().describe('Credits this search cost.'),
-            keywords: z.array(
-              z
-                .object({
-                  keyword: z.string(),
-                  volume: z.number().describe('Searches a month.'),
-                  difficulty: z
-                    .number()
-                    .nullable()
-                    .describe('0 to 100: how hard it is to rank for.'),
-                  intent: z.enum(SEO_INTENTS).nullable(),
-                  cpc: z
-                    .number()
-                    .nullable()
-                    .describe('Cost per click in US dollars.'),
-                })
-                .strict()
-            ),
-          })
-          .strict(),
+        outputSchema: z.object({
+          keyword: z.string(),
+          market: z.string(),
+          credits: z.number().describe('Credits this search cost.'),
+          keywords: z.array(
+            z.object({
+              keyword: z.string(),
+              volume: z.number().describe('Searches a month.'),
+              difficulty: z
+                .number()
+                .nullable()
+                .describe('0 to 100: how hard it is to rank for.'),
+              intent: z.enum(SEO_INTENTS).nullable(),
+              cpc: z
+                .number()
+                .nullable()
+                .describe('Cost per click in US dollars.'),
+            })
+          ),
+        }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
           return appErrors(async () => {
@@ -2230,15 +2185,7 @@ export class Post0McpToolsService {
               keyword: body.keyword,
               market: body.market,
               credits: lookup.credits,
-              keywords: (lookup.result as SeoKeyword[]).map(
-                ({ keyword, volume, difficulty, intent, cpc }) => ({
-                  keyword,
-                  volume,
-                  difficulty,
-                  intent,
-                  cpc,
-                })
-              ),
+              keywords: lookup.result as SeoKeyword[],
             };
           });
         },
@@ -2271,31 +2218,27 @@ export class Post0McpToolsService {
             market: seoMarketSchema,
           })
           .strict(),
-        outputSchema: z
-          .object({
-            domain: z.string(),
-            market: z.string(),
-            credits: z.number().describe('Credits this check cost.'),
-            ranks: z.array(
-              z
-                .object({
-                  keyword: z.string(),
-                  status: z.enum(['ranked', 'not_ranked', 'failed']),
-                  position: z.number().optional(),
-                  url: z.string().nullable().optional(),
-                  title: z.string().nullable().optional(),
-                  top: z.array(seoSiteSchema).optional(),
-                  unread: z
-                    .number()
-                    .optional()
-                    .describe(
-                      'Results whose website could not be read, any of which could be the user’s.'
-                    ),
-                })
-                .strict()
-            ),
-          })
-          .strict(),
+        outputSchema: z.object({
+          domain: z.string(),
+          market: z.string(),
+          credits: z.number().describe('Credits this check cost.'),
+          ranks: z.array(
+            z.object({
+              keyword: z.string(),
+              status: z.enum(['ranked', 'not_ranked', 'failed']),
+              position: z.number().optional(),
+              url: z.string().nullable().optional(),
+              title: z.string().nullable().optional(),
+              top: z.array(seoSiteSchema).optional(),
+              unread: z
+                .number()
+                .optional()
+                .describe(
+                  'Results whose website could not be read, any of which could be the user’s.'
+                ),
+            })
+          ),
+        }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
           return appErrors(async () => {
@@ -2333,98 +2276,50 @@ export class Post0McpToolsService {
             domain: z.string().describe('The website, for example acme.com.'),
           })
           .strict(),
-        outputSchema: z
-          .object({
-            url: z.string(),
-            host: z.string(),
-            checkedAt: z.string(),
-            score: z.number(),
-            verdict: z.string(),
-            assistants: z.array(
-              z
-                .object({
-                  name: z.string(),
-                  bot: z.string(),
-                  allowed: z.boolean(),
-                })
-                .strict()
-            ),
-            checks: z.array(
-              z
-                .object({
-                  label: z.string(),
-                  status: z.enum(['pass', 'warn', 'fail']),
-                  points: z.number(),
-                  max: z.number(),
-                  found: z.string(),
-                  fix: z.string().optional(),
-                  code: z.string().optional(),
-                })
-                .strict()
-            ),
-            extras: z.array(
-              z
-                .object({
-                  label: z.string(),
-                  on: z.boolean(),
-                  found: z.string(),
-                })
-                .strict()
-            ),
-            seen: z
-              .object({
-                title: z.string().nullable(),
-                description: z.string().nullable(),
-                heading: z.string().nullable(),
-                words: z.number(),
-                text: z.string(),
-              })
-              .strict(),
-          })
-          .strict(),
+        outputSchema: z.object({
+          url: z.string(),
+          host: z.string(),
+          checkedAt: z.string(),
+          score: z.number(),
+          verdict: z.string(),
+          assistants: z.array(
+            z.object({
+              name: z.string(),
+              bot: z.string(),
+              allowed: z.boolean(),
+            })
+          ),
+          checks: z.array(
+            z.object({
+              label: z.string(),
+              status: z.enum(['pass', 'warn', 'fail']),
+              points: z.number(),
+              max: z.number(),
+              found: z.string(),
+              fix: z.string().optional(),
+              code: z.string().optional(),
+            })
+          ),
+          extras: z.array(
+            z.object({
+              label: z.string(),
+              on: z.boolean(),
+              found: z.string(),
+            })
+          ),
+          seen: z.object({
+            title: z.string().nullable(),
+            description: z.string().nullable(),
+            heading: z.string().nullable(),
+            words: z.number(),
+            text: z.string(),
+          }),
+        }),
         execute: async (input, context) => {
           const org = organizationId(input, context);
-          return appErrors(async () => {
-            const site = await this.seoSiteService.check(
-              org,
-              await appBody(SeoWebsiteDto, input)
-            );
-            return {
-              url: site.url,
-              host: site.host,
-              checkedAt: site.checkedAt,
-              score: site.score,
-              verdict: site.verdict,
-              // named one by one: the checker is shared with the public tool,
-              // and a field added there must not fail this tool’s output
-              assistants: site.assistants.map((row) =>
-                pick(row, 'name', 'bot', 'allowed')
-              ),
-              checks: site.checks.map((row) =>
-                pick(
-                  row,
-                  'label',
-                  'status',
-                  'points',
-                  'max',
-                  'found',
-                  'fix',
-                  'code'
-                )
-              ),
-              extras: site.extras.map((row) =>
-                pick(row, 'label', 'on', 'found')
-              ),
-              seen: pick(
-                site.seen,
-                'title',
-                'description',
-                'heading',
-                'words',
-                'text'
-              ),
-            };
-          });
+          return appErrors(async () =>
+            this.seoSiteService.check(org, await appBody(SeoWebsiteDto, input))
+          );
         },
       }),
     };
