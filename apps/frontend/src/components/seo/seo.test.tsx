@@ -2191,6 +2191,28 @@ it('asks again while the list is being made', async () => {
   expect(asked()).toBe(times);
 });
 
+it.each([
+  ['a try fails', () => reply({}, 500), 5_000],
+  [
+    'two minutes pass with no list',
+    () => reply({ todos: null, making: true }),
+    3 * 60_000,
+  ],
+])('stops asking once %s', async (_, then, wait) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  state.todos = () => reply({ todos: null, making: true });
+  await openCheck();
+  await act(async () => {});
+  state.todos = then;
+  await act(() => vi.advanceTimersByTimeAsync(wait));
+  const times = asked();
+
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+  expect(times).toBeGreaterThan(1);
+  expect(asked()).toBe(times);
+});
+
 it('asks for no list while the check is running', async () => {
   state.checks.c1 = running;
   nav.push('/seo?result=c1');
