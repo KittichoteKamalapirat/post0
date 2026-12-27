@@ -204,7 +204,9 @@ export const KeywordFields: FC<{
   onChange: (keywords: string[]) => void;
   // what the server's rules say is wrong with them, once a send was tried
   wrong?: ValidationError;
-}> = ({ keywords, onChange, wrong }) => {
+  // those of weekly tracking, named apart from the ones of the check form
+  tracked?: boolean;
+}> = ({ keywords, onChange, wrong, tracked }) => {
   const t = useT();
 
   return (
@@ -223,9 +225,17 @@ export const KeywordFields: FC<{
               removeError
               name={`keyword-${index}`}
               label=""
-              aria-label={t('seo_rank_keyword_number', 'Keyword {{number}}', {
-                number: index + 1,
-              })}
+              aria-label={
+                tracked
+                  ? t(
+                      'seo_rank_tracked_keyword_number',
+                      'Tracked keyword {{number}}',
+                      { number: index + 1 }
+                    )
+                  : t('seo_rank_keyword_number', 'Keyword {{number}}', {
+                      number: index + 1,
+                    })
+              }
               placeholder={t(
                 'seo_rank_keyword_placeholder',
                 'best meal planner app'
@@ -241,9 +251,17 @@ export const KeywordFields: FC<{
           </div>
           {keywords.length > 1 && (
             <RoundButton
-              label={t('seo_remove_keyword', 'Remove keyword {{number}}', {
-                number: index + 1,
-              })}
+              label={
+                tracked
+                  ? t(
+                      'seo_remove_tracked_keyword',
+                      'Remove tracked keyword {{number}}',
+                      { number: index + 1 }
+                    )
+                  : t('seo_remove_keyword', 'Remove keyword {{number}}', {
+                      number: index + 1,
+                    })
+              }
               onClick={() => onChange(keywords.filter((_, i) => i !== index))}
             >
               <CloseGlyph />

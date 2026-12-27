@@ -239,6 +239,51 @@ const Price: FC<{
   );
 };
 
+// free credits are given once, so short of a week there is no next check
+const outOfFree = (
+  { weeklyCredits }: SeoRankTracking,
+  { left, monthly }: SeoCredits
+) => !monthly && left < weeklyCredits;
+
+const isPaused = (tracker: SeoRankTracking, credits: SeoCredits) =>
+  !!tracker.pausedReason || outOfFree(tracker, credits);
+
+// why no check is coming
+const Paused: FC<{ tracker: SeoRankTracking; credits: SeoCredits }> = ({
+  tracker,
+  credits,
+}) => {
+  const t = useT();
+
+  if (!outOfFree(tracker, credits)) {
+    return (
+      <p role="status" className="font-[600] text-post0-ink">
+        {t(
+          'seo_weekly_paused',
+          'Paused: not enough credits. It starts again when you have {{count}} credits.',
+          { count: tracker.weeklyCredits }
+        )}
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <p role="status" className="font-[600] text-post0-ink">
+        {credits.left
+          ? t(
+              'seo_rank_track_free_short',
+              'Paused: your free credits do not cover a weekly rank check.'
+            )
+          : t('seo_weekly_free_used', 'Paused: your free credits are used up.')}
+      </p>
+      <div className="py-[4px]">
+        <UpgradeButton />
+      </div>
+    </>
+  );
+};
+
 const useStartTracking = (lookupId: string) => {
   const t = useT();
   const fetch = useFetch();
@@ -288,8 +333,6 @@ const Tracked: FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const path = `/seo/rank-trackers/${tracker.id}`;
-  // free credits are given once, so short of a week there is no next check
-  const outOfFree = !credits.monthly && credits.left < tracker.weeklyCredits;
   const emailLabel = t('seo_weekly_email', 'Email me the weekly result');
 
   const written = (draft || []).map((p) => p.trim()).filter(Boolean);
@@ -371,14 +414,30 @@ const Tracked: FC<{
           keywords={draft}
           onChange={setDraft}
           wrong={tried ? wrong() : undefined}
+          tracked
         />
         <Price cost={written.length * price} credits={credits} />
+        {written.length * price > credits.left && (
+          <p className="text-[13px] font-[600]">
+            {t(
+              'seo_rank_track_over',
+              'This is more than the {{count}} credits you have left. Tracking pauses if that is still so at the next check.',
+              { count: credits.left }
+            )}
+          </p>
+        )}
         <Problem text={error} />
         <div className="flex items-center gap-[10px]">
           <Button className="font-[600]" loading={busy} onClick={save}>
             {t('seo_rank_track_save', 'Save keywords')}
           </Button>
-          <RowButton onClick={() => setDraft(null)} disabled={busy}>
+          <RowButton
+            onClick={() => {
+              setError(null);
+              setDraft(null);
+            }}
+            disabled={busy}
+          >
             {t('cancel', 'Cancel')}
           </RowButton>
         </div>
@@ -460,31 +519,8 @@ const Tracked: FC<{
       </div>
       <div className="flex flex-col gap-[10px] border-t border-post0-hair pt-[14px]">
         <div className="flex flex-col gap-[2px] text-[13px] text-post0-muted">
-          {outOfFree ? (
-            <>
-              <p role="status" className="font-[600] text-post0-ink">
-                {credits.left
-                  ? t(
-                      'seo_rank_track_free_short',
-                      'Paused: your free credits do not cover a weekly rank check.'
-                    )
-                  : t(
-                      'seo_weekly_free_used',
-                      'Paused: your free credits are used up.'
-                    )}
-              </p>
-              <div className="py-[4px]">
-                <UpgradeButton />
-              </div>
-            </>
-          ) : tracker.pausedReason ? (
-            <p role="status" className="font-[600] text-post0-ink">
-              {t(
-                'seo_weekly_paused',
-                'Paused: not enough credits. It starts again when you have {{count}} credits.',
-                { count: tracker.weeklyCredits }
-              )}
-            </p>
+          {isPaused(tracker, credits) ? (
+            <Paused tracker={tracker} credits={credits} />
           ) : (
             <p>
               {t('seo_weekly_next', 'Next check: {{date}}', {
@@ -559,10 +595,7 @@ export const RankTracking: FC<{
   if (!data) {
     return error ? (
       <LoadFailed
-        text={t(
-          'seo_rank_track_load_failed',
-          'Could not load rank tracking.'
-        )}
+        text={t('seo_rank_track_load_failed', 'Could not load rank tracking.')}
         onRetry={() => mutate()}
       />
     ) : (
@@ -650,7 +683,13 @@ export const TrackStart: FC<{
   const title = t('seo_rank_track_title', 'Track every week');
   const sameSite = tracker?.domain === domain && tracker?.market === market;
   if (sameSite && sameWords(tracker!.keywords, keywords)) {
-    return (
+    return isPaused(tracker!, credits) ? (
+      <Fold title={title} aside={t('seo_rank_track_paused', 'Paused')}>
+        <div className="flex flex-col items-start gap-[2px] text-[13px]">
+          <Paused tracker={tracker!} credits={credits} />
+        </div>
+      </Fold>
+    ) : (
       <Fold title={title} aside={t('seo_weekly_state_on', 'On')}>
         <p className="flex items-center gap-[6px] text-[14px] font-[600]">
           <Check size={16} aria-hidden />
