@@ -225,6 +225,8 @@ export class SeoTrackerService {
           askModel: 'all',
         })
     );
+    // before any report, so a rank run closed here is told about with the rest
+    await this._seoRankTrackerService.closeCutOffRuns();
     await eachInSweep(
       'weekly report',
       await this._seoRepository.getRunsToReport(PER_CYCLE),

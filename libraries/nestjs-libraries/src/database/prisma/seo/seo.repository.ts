@@ -847,6 +847,20 @@ export class SeoRepository {
     });
   }
 
+  // weekly rank runs of every workspace that have not ended
+  getRunningRankRuns(take: number) {
+    return this._seoLookup.model.seoLookup.findMany({
+      where: {
+        status: 'running',
+        trackerId: { not: null },
+        organization: { deletedAt: null },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { organizationId: true },
+      take,
+    });
+  }
+
   // Ended weekly rank runs of every workspace that nobody was told about yet,
   // one a tracker, and after two weeks they are old news. One that waits for the
   // weekly AI email is left for it

@@ -306,6 +306,23 @@ export class SeoRankTrackerService {
     );
   }
 
+  // A run cut off with its process has nobody to close it, and it is told about
+  // only once it has ended
+  async closeCutOffRuns() {
+    if (!this.on()) {
+      return;
+    }
+
+    const runs = await this._seoRepository.getRunningRankRuns(
+      REPORTS_PER_CYCLE
+    );
+    await eachInSweep(
+      'cut off rank run',
+      runs.map(({ organizationId }) => ({ id: organizationId })),
+      ({ id }) => this._seoService.closeCutOffLookups(id)
+    );
+  }
+
   // ended weekly runs that no weekly AI email is going to carry
   async reportRuns() {
     if (!this.on()) {

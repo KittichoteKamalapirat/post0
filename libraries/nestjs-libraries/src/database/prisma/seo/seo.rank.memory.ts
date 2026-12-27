@@ -193,6 +193,16 @@ export const rankMemory = ({
       }
       return changed(tracker ? [tracker] : []);
     },
+    getRunningRankRuns: async (take: number) =>
+      lookups
+        .filter(
+          (p) =>
+            p.status === 'running' &&
+            p.trackerId &&
+            !deleted.has(p.organizationId)
+        )
+        .slice(0, take)
+        .map(({ organizationId }) => ({ organizationId })),
     getRankRunsToReport: async (take: number) =>
       sortBy(
         lookups.filter(

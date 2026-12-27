@@ -1450,6 +1450,24 @@ integration('SEO in PostgreSQL', () => {
       expect(await owed(org)).toEqual([]);
     });
 
+    it('lists the weekly runs that have not ended, of live workspaces', async () => {
+      const [org, gone] = [await workspace(), await workspace()];
+      // one the customer is running by hand
+      await repository.createLookup(org, { kind: 'ranks', input, credits: 2 });
+      await claim(org, await track(org));
+      await claim(gone, await track(gone));
+      await db.organization.update({
+        where: { id: gone },
+        data: { deletedAt: new Date() },
+      });
+
+      expect(
+        (await repository.getRunningRankRuns(1000)).filter((p) =>
+          [org, gone].includes(p.organizationId)
+        )
+      ).toEqual([{ organizationId: org }]);
+    });
+
     it('holds a report for the weekly AI email, only while that one is about to go', async () => {
       const org = await workspace();
       const run = await ran(org, await track(org));
