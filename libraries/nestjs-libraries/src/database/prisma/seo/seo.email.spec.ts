@@ -559,4 +559,15 @@ describe('the weekly Google rank email', () => {
       ).html
     ).toContain('href="https://post0.test/billing"');
   });
+
+  it('speaks of one credit for one keyword', () => {
+    const { html } = rankPausedEmail(
+      { domain: 'acme.com', weeklyCredits: 1 },
+      { left: 0, monthly: true }
+    );
+
+    expect(words(html)).toContain(
+      'A week uses up to 1 credit and you have 0.'
+    );
+  });
 });
