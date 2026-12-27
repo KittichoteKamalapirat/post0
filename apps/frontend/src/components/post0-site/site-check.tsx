@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, FormEvent, useEffect, useState } from 'react';
+import { FC, FormEvent, Fragment, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { capturePostHogEvent } from '@post0/frontend/components/layout/posthog.component';
 import {
@@ -231,7 +231,17 @@ export const SiteCheckReport: FC<{
           style.verdict
         )}
       >
-        {result.verdict}
+        {/* The site's name has the color of its score */}
+        {result.verdict.split(result.host).map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && (
+              <span className={scoreBand(result.score).className}>
+                {result.host}
+              </span>
+            )}
+            {part}
+          </Fragment>
+        ))}
       </h2>
       <div className={clsx('flex items-center justify-center', style.scores)}>
         <Score
