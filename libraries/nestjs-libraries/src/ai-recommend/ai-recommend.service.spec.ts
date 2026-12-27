@@ -297,6 +297,78 @@ describe('does ChatGPT recommend you', () => {
     });
   });
 
+  const answering = (markdown: string, names: string[] | null) => {
+    provider.mockImplementation(async () =>
+      dataforseo({ result: [{ markdown, sources: [] }] })
+    );
+    if (names) {
+      listed.mockResolvedValue(names);
+    } else {
+      listed.mockRejectedValue(new Error('model down'));
+    }
+  };
+  const PLAIN = 'Which app lets me write now and publish on a schedule?';
+  const WORD = 'Buffer lets you write now and post later.';
+
+  it.each([
+    ['later.com', WORD, ['Buffer'], false],
+    ['later.com', WORD, null, null],
+    // a capital that only says a sentence begins
+    ['later.com', 'Later you can edit it. Buffer is free.', null, null],
+    ['later.com', '- Later\n- Buffer', null, null],
+    ['later.com', 'Try Buffer, or plan with Later if you like.', null, true],
+    ['later.com', 'Try later.com if you post later.', null, true],
+    ['later.com', 'Later is a planner.', ['Later'], true],
+    ['later.com', 'Later Social is a planner.', ['Later Social'], true],
+    // days are written with a capital wherever they stand
+    ['monday.com', 'Buffer sends your posts on Monday morning.', null, null],
+    ['notion.so', 'Write the plan in Notion first.', null, true],
+    ['linear.app', 'Growth is rarely linear.', ['Buffer'], false],
+  ])(
+    'reads %s named in “%s”, listed %j, as %j',
+    async (site, markdown, names, named) => {
+      answering(markdown, names);
+
+      const result = await run({ site, question: PLAIN });
+
+      expect(result.named).toBe(named);
+      expect(result.brands?.some((p) => p.own) ?? false).toBe(
+        !!names && named === true
+      );
+    }
+  );
+
+  it('places a name that is a word where it is used as a name', async () => {
+    answering('You can post later. Use Buffer or Later.', ['Buffer', 'Later']);
+
+    expect((await run({ site: 'later.com', question: PLAIN })).brands).toEqual([
+      { name: 'Buffer', own: false },
+      { name: 'Later', own: true },
+    ]);
+  });
+
+  it.each([
+    ['later.com', undefined, 'What is the best app to post later?'],
+    ['acme.com', undefined, 'Is Acme the best app for a small shop?'],
+    ['getacme.com', undefined, 'Is acme any good for a small shop?'],
+    ['acme.co.uk', undefined, 'Which app is better than ACME’s planner?'],
+    ['acme.com', 'Blue Bottle', 'Is bluebottle the best coffee to buy online?'],
+    ['acme.com', 'Blue Bottle', 'Which coffee is better than Blue-Bottle?'],
+  ])(
+    'asks for the question without the name: %s, %j, “%s”',
+    async (site, brand, question) => {
+      await expect(
+        service().start(body({ site, brand, question }))
+      ).rejects.toMatchObject({
+        status: 400,
+        message:
+          'Ask the question without your name, the way a buyer who has not heard of you would.',
+      });
+      expect(provider).not.toHaveBeenCalled();
+      expect(spent()).toBe(0);
+    }
+  );
+
   it('looks for the name the visitor typed, without asking again', async () => {
     const first = await run();
     expect(first.named).toBe(false);

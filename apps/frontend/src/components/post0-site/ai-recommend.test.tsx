@@ -234,6 +234,37 @@ it('says when ChatGPT named the site, and marks it in the list', async () => {
   expect(screen.queryByText('Not named')).toBeNull();
 });
 
+it('says it cannot tell when the name is also a word', async () => {
+  gets = [{ ...RESULT, named: null, brands: null }];
+  visit(ID);
+
+  expect(
+    await screen.findByRole('heading', {
+      level: 2,
+      name: 'We could not tell if ChatGPT named acme.com',
+    })
+  ).toBeTruthy();
+});
+
+it.each([
+  ['acme.com', '', 'Is Acme the best app for a small shop?'],
+  ['https://www.getacme.com/x', '', 'Is acme any good for a small shop?'],
+])(
+  'does not spend a check on a question that names %s',
+  async (address, _, text) => {
+    visit();
+    type(site(), address);
+    type(question(), text);
+    await press();
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Ask the question without your name, the way a buyer who has not heard of you would.'
+    );
+    expect(question().getAttribute('aria-invalid')).toBe('true');
+    expect(posts()).toHaveLength(0);
+  }
+);
+
 it('says when the brands could not be listed', async () => {
   gets = [{ ...RESULT, brands: null, sources: [] }];
   visit(ID);
