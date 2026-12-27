@@ -1282,8 +1282,10 @@ export class Post0McpToolsService {
       }),
       // Shell agents PUT local files here; ChatGPT attaches files instead
       ...(variant === 'public' ? this.publicOnlyTools() : {}),
-      // Not on the reviewed ChatGPT surface, and nowhere while SEO is off
-      ...(variant === 'public' && SeoService.enabled() ? this.seoTools() : {}),
+      // Not on the reviewed ChatGPT surface, and only with both SEO switches on
+      ...(variant === 'public' && SeoService.mcpEnabled()
+        ? this.seoTools()
+        : {}),
     };
   }
 

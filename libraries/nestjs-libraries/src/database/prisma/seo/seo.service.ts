@@ -149,6 +149,11 @@ export class SeoService {
     return process.env.POST0_SEO_ENABLED === 'true';
   }
 
+  // whether AI apps connected over MCP get SEO tools, a switch of its own
+  static mcpEnabled() {
+    return SeoService.enabled() && process.env.POST0_SEO_MCP_ENABLED === 'true';
+  }
+
   assertEnabled() {
     if (!SeoService.enabled()) {
       throw new HttpException('Not found', 404);
