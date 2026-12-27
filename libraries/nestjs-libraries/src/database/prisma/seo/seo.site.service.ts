@@ -29,6 +29,10 @@ const MAX_SITE_VISITS_PER_DAY = 60;
 const UNREAD =
   'We could not read that website. You can still fill in the form yourself.';
 
+// "this tool" or "it" points at a page the assistant being asked never saw
+const NEEDS_THE_PAGE =
+  /\bthis (tool|app|product|service|platform|software|site|website|company)\b|\bits\b|\b(does|can|will|would|should) it\b/i;
+
 // what the model listed, held to the limits of the form it fills
 export const cleanSetup = (draft: SeoSetupDraft, domain: string): SeoSetup => {
   const site = domain.replace(/^www\./, '');
@@ -51,6 +55,7 @@ export const cleanSetup = (draft: SeoSetupDraft, domain: string): SeoSetup => {
           (p) =>
             p.length >= 5 &&
             p.length <= 300 &&
+            !NEEDS_THE_PAGE.test(p) &&
             // a question that names the customer says nothing about who gets named
             !matchBrands(p, [], own).some((match) => match.mentioned)
         ),
