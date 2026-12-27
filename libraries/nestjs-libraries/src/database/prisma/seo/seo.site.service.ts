@@ -110,6 +110,12 @@ export class SeoSiteService {
     };
   }
 
+  // the public tool's check as it is: nothing is charged or stored
+  async check({ domain }: SeoWebsiteDto) {
+    this._seoService.assertEnabled();
+    return this._siteCheckService.check(domain);
+  }
+
   async setup(org: string, { domain }: SeoWebsiteDto) {
     this._seoService.assertEnabled();
     if (!process.env.OPENAI_API_KEY) {
