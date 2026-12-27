@@ -26,26 +26,7 @@ import {
 
 import { STRIPE_PROVIDER } from '@post0/nestjs-libraries/services/payment/payment.providers';
 
-// STRIPE_API_URL points the client at a local stand-in for development, Stripe
-// itself when unset. A live key is never sent anywhere else
-const stripeHost = (): Stripe.StripeConfig => {
-  const url = process.env.STRIPE_API_URL;
-  if (!url || process.env.STRIPE_SECRET_KEY?.includes('_live_')) {
-    return {};
-  }
-
-  const { protocol, hostname, port } = new URL(url);
-  return {
-    protocol: protocol === 'http:' ? 'http' : 'https',
-    host: hostname,
-    port,
-  };
-};
-
-const stripe = new Stripe(
-  process.env.STRIPE_SECRET_KEY || 'sk_nothing',
-  stripeHost()
-);
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_nothing');
 
 // what Stripe says about the payment of a pack of extra credits
 const CREDIT_PACK_EVENTS = new Set([
