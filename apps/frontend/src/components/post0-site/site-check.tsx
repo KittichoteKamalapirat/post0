@@ -48,9 +48,22 @@ const Mark: FC<{ status: SiteCheckStatus }> = ({ status }) => (
 
 const statusName = { pass: 'Passed', warn: 'Partly', fail: 'Missing' };
 
+// The color never stands alone, the word next to the score says the same
+const scoreBand = (score: number) =>
+  score >= 90
+    ? { name: 'Good', className: 'text-post0-score-good' }
+    : score >= 70
+    ? { name: 'Fair', className: 'text-post0-score-fair' }
+    : score >= 50
+    ? { name: 'Weak', className: 'text-post0-score-weak' }
+    : { name: 'Poor', className: 'text-post0-score-poor' };
+
 // Each check is one piece of the bar, as wide as the points it is worth
-const ScoreBar: FC<{ checks: SiteCheckItem[] }> = ({ checks }) => (
-  <div className="flex h-[6px] gap-[3px]" aria-hidden="true">
+const ScoreBar: FC<{ checks: SiteCheckItem[]; className: string }> = ({
+  checks,
+  className,
+}) => (
+  <div className={clsx('flex h-[6px] gap-[3px]', className)} aria-hidden="true">
     {checks.map((check) => (
       <span
         key={check.id}
@@ -59,7 +72,7 @@ const ScoreBar: FC<{ checks: SiteCheckItem[] }> = ({ checks }) => (
       >
         <span
           style={{ width: `${(check.points / check.max) * 100}%` }}
-          className="block h-full rounded-full bg-post0-ink"
+          className="block h-full rounded-full bg-current"
         />
       </span>
     ))}
@@ -183,18 +196,38 @@ export const SiteCheckReport: FC<{
     .filter((check) => check.fix)
     .sort((a, b) => b.max - b.points - (a.max - a.points));
   const passed = result.checks.filter((check) => !check.fix);
+  const band = scoreBand(result.score);
 
   return (
     <div className="motion-safe:animate-fadeIn">
       <div className="flex flex-col-reverse gap-[20px] sm:flex-row sm:items-end sm:justify-between sm:gap-[48px]">
-        <h2 className={style.verdict}>{result.verdict}</h2>
-        <p className="shrink-0 leading-none">
-          <span className={style.score}>{result.score}</span>
-          <span className="ms-[6px] text-[16px] text-post0-muted">/ 100</span>
+        <div className="min-w-0 max-w-[640px]">
+          <h2 className={style.verdict}>{result.verdict}</h2>
+          {!!result.prompt && (
+            <div className="mt-[20px] flex flex-wrap items-center gap-x-[16px] gap-y-[10px]">
+              <Post0CopyButton
+                text={result.prompt}
+                label="Copy prompt to fix this"
+                className={`min-h-[44px] border-post0-ink ${pillPrimaryClassName}`}
+              />
+              <span className="text-[14px] text-post0-muted">
+                Paste it into the AI that works on your site.
+              </span>
+            </div>
+          )}
+        </div>
+        <p className="flex shrink-0 items-end gap-[10px] leading-none">
+          <span className={clsx(style.score, band.className)}>
+            {result.score}
+          </span>
+          <span className="flex flex-col gap-[6px] text-[16px]">
+            <span className="font-[600]">{band.name}</span>
+            <span className="text-post0-muted">/ 100</span>
+          </span>
         </p>
       </div>
       <div className={style.bar}>
-        <ScoreBar checks={result.checks} />
+        <ScoreBar checks={result.checks} className={band.className} />
       </div>
 
       <ul
@@ -221,16 +254,7 @@ export const SiteCheckReport: FC<{
         <div className="min-w-0">
           {!!open.length && (
             <section>
-              <div className="flex flex-wrap items-center justify-between gap-[12px]">
-                <h3 className={style.heading}>What to fix</h3>
-                {!!result.prompt && (
-                  <Post0CopyButton
-                    text={result.prompt}
-                    label="Copy all for your coding AI"
-                    className="border-post0-line bg-white hover:bg-post0-hover"
-                  />
-                )}
-              </div>
+              <h3 className={style.heading}>What to fix</h3>
               <div className="mt-[12px] divide-y divide-post0-hair border-y border-post0-hair">
                 {open.map((check, index) => (
                   <Fix key={check.id} check={check} open={index === 0} />
@@ -410,7 +434,9 @@ export const SiteCheck: FC<{ initialSite: string }> = ({ initialSite }) => {
         {isValidating
           ? `Reading ${site}`
           : result
-          ? `${result.verdict} ${result.score} out of 100.`
+          ? `${result.verdict} ${result.score} out of 100, ${
+              scoreBand(result.score).name
+            }.`
           : ''}
       </p>
 
