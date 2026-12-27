@@ -37,7 +37,7 @@ const KINDS: Partial<
 > = { own: 'Your site', community: 'Community' };
 
 const fieldClassName =
-  'h-[48px] w-full bg-transparent ps-[18px] text-[17px] text-post0-ink outline-none placeholder:text-post0-placeholder';
+  'h-[48px] w-full bg-transparent px-[18px] text-[17px] text-post0-ink outline-none placeholder:text-post0-placeholder';
 const rowsClassName =
   'mt-[16px] divide-y divide-post0-hair border-t border-post0-hair';
 const rowClassName = 'flex items-baseline gap-[12px] py-[12px] text-[16px]';
@@ -305,7 +305,7 @@ export const AiRecommend: FC<{
                 <Divider />
               </>
             )}
-            <div className="flex flex-col gap-[6px] sm:flex-row sm:items-center sm:gap-[8px]">
+            <div className="flex flex-col gap-[6px] pt-[6px] sm:flex-row sm:items-center sm:gap-[8px]">
               <input
                 ref={questionField}
                 value={question}
