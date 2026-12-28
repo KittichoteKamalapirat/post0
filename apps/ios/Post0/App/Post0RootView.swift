@@ -218,7 +218,7 @@ struct Post0RootView: View {
             .presentationBackground(Post0Design.canvas)
         }
         .sheet(isPresented: $showsSettings) {
-            settings(isTab: false)
+            settingsSheet
                 .presentationBackground(Post0Design.canvas)
         }
         .sheet(item: $managedPost) { row in
@@ -342,11 +342,9 @@ struct Post0RootView: View {
         }
     }
 
-    /// The Account tab of the workspace, and the sheet everywhere else.
-    private func settings(isTab: Bool) -> some View {
+    private var settingsSheet: some View {
         let previewPro = fixtureAuthenticated && ProcessInfo.processInfo.arguments.contains("-post0FixturePro")
         return SettingsView(
-            isTab: isTab,
             session: model.session,
             fixture: fixtureAuthenticated || fixtureMode,
             ownerScope: model.onboardingOwnerScope,
@@ -666,7 +664,7 @@ struct Post0RootView: View {
             PostsWorkspaceView(
                 model: model,
                 state: model.history,
-                account: { settings(isTab: true) },
+                onSettings: { showsSettings = true },
                 drafts: model.drafts,
                 canCompose: model.composer != nil && !model.isWorkingOnDraft,
                 onCompose: {

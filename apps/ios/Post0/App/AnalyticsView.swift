@@ -95,7 +95,6 @@ extension Provider {
 
 struct AnalyticsView: View {
     let channels: [ChannelSummary]
-    let bottomInset: CGFloat
     let load: (String, Int) async throws -> [ChannelMetric]
 
     @State private var channelID: String?
@@ -128,7 +127,6 @@ struct AnalyticsView: View {
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
-        .contentMargins(.bottom, bottomInset, for: .scrollContent)
         .refreshable { await reload() }
         .task(id: "\(selected?.id ?? "")|\(days)") { await reload() }
         .accessibilityIdentifier("analytics")

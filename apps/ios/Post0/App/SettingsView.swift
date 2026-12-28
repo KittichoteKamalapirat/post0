@@ -144,8 +144,6 @@ struct SettingsView: View {
     @State private var deleting = false
     @State private var switchFailed = false
 
-    /// The Account tab stays on screen, so it has no Done button and acts at once.
-    let isTab: Bool
     let session: Post0Session
     let fixture: Bool
     let ownerScope: String?
@@ -234,15 +232,13 @@ struct SettingsView: View {
             }
             .background(Post0Design.canvas.ignoresSafeArea())
             .accessibilityIdentifier("settingsView")
-            .navigationTitle(isTab ? "Account" : "Settings")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .post0NavigationBar()
             .toolbar {
-                if !isTab {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                            .accessibilityIdentifier("settingsDoneButton")
-                    }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("settingsDoneButton")
                 }
             }
         }
@@ -279,7 +275,12 @@ struct SettingsView: View {
             }
         }
         .onDisappear {
-            if let nextAction { perform(nextAction) }
+            switch nextAction {
+            case .connect(let provider): onConnect(provider)
+            case .plans: onShowPro()
+            case .replay: onResetOnboarding()
+            case nil: break
+            }
             nextAction = nil
         }
     }
@@ -335,8 +336,7 @@ struct SettingsView: View {
                     defer { switching = false }
                     do {
                         try await onWorkspaceChange(change, scope)
-                        // the tab stays open after a merge, so it reads the workspaces again
-                        if isTab { profileRetry += 1 } else { dismiss() }
+                        dismiss()
                     } catch {
                         actionError = (error as? Post0Session.WorkspaceFailure)?.message
                             ?? "Couldn’t confirm the change. Reopen Settings to refresh your workspaces."
@@ -1159,19 +1159,9 @@ struct SettingsView: View {
         }
     }
 
-    /// The sheet closes first, because the action may open another one.
     private func finish(_ action: Action) {
-        guard !isTab else { return perform(action) }
         nextAction = action
         dismiss()
-    }
-
-    private func perform(_ action: Action) {
-        switch action {
-        case .connect(let provider): onConnect(provider)
-        case .plans: onShowPro()
-        case .replay: onResetOnboarding()
-        }
     }
 }
 

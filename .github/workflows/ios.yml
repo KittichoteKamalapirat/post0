@@ -1,6 +1,6 @@
 name: iOS
 
-# Builds the iPhone app and runs its unit tests (and a few calendar and tab UI tests)
+# Builds the iPhone app and runs its unit tests (and a few calendar UI tests)
 # on a simulator. Build ignores apps/ios/**, so this is the only CI for iOS.
 on:
   pull_request:
@@ -41,17 +41,13 @@ jobs:
             -destination "id=$SIMULATOR" -only-testing:Post0Tests \
             -resultBundlePath "$RUNNER_TEMP/unit.xcresult" $SIGNING | tail -n 80
 
-      - name: Calendar and tab UI tests
+      - name: Calendar UI tests
         run: |
           xcodebuild test -project Post0.xcodeproj -scheme Post0 \
             -destination "id=$SIMULATOR" \
             -only-testing:Post0UITests/Post0UITests/testCalendarWeekView \
             -only-testing:Post0UITests/Post0UITests/testCalendarOpensDayAgenda \
             -only-testing:Post0UITests/Post0UITests/testCalendarAndScheduledPost \
-            -only-testing:Post0UITests/Post0UITests/testTabsMatchTheWebsitePhoneBar \
-            -only-testing:Post0UITests/Post0UITests/testAuthenticatedFixtureShowsNativeComposerAndAccounts \
-            -only-testing:Post0UITests/Post0UITests/testSettingsCanReplayOnboardingFromWelcome \
-            -only-testing:Post0UITests/Post0UITests/testInspirationTabFiltersSavedVideos \
             -resultBundlePath "$RUNNER_TEMP/ui.xcresult" $SIGNING | tail -n 80
 
       - name: Export screenshots
