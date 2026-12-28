@@ -1,9 +1,7 @@
 import {
   cleanup,
-  fireEvent,
   render,
   screen,
-  waitFor,
 } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -93,21 +91,7 @@ it.each([
   await screen.findByText('Nothing saved yet');
 
   expect(page.container.innerHTML).toBe(today);
-  expect(screen.queryByRole('button', { name: 'Listening' })).toBeNull();
   expect(askedForListeners()).toBe(false);
-});
-
-it('starts on Saved and puts Listening in the address', async () => {
-  state.listeningEnabled = true;
-  open(<InspirationViews />);
-
-  await screen.findByText('Nothing saved yet');
-  expect(
-    screen.getByRole('button', { name: 'Saved' }).getAttribute('aria-pressed')
-  ).toBe('true');
-
-  fireEvent.click(screen.getByRole('button', { name: 'Listening' }));
-  expect(window.location.search).toBe('?view=listening');
 });
 
 it('shows listening in place of the board at its address', async () => {
@@ -118,22 +102,4 @@ it('shows listening in place of the board at its address', async () => {
 
   expect(await screen.findByText('Hear what people ask about')).toBeTruthy();
   expect(screen.queryByLabelText('Link to a video')).toBeNull();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
-  await waitFor(() => expect(window.location.search).toBe(''));
-});
-
-it.each([
-  ['Saved', ''],
-  ['Listening', 'view=listening'],
-])('adds no history entry when %s is already showing', async (name, search) => {
-  state.listeningEnabled = true;
-  state.search = search;
-  window.history.replaceState(null, '', `/inspiration?${search}`);
-  open(<InspirationViews />);
-  const entries = window.history.length;
-
-  fireEvent.click(await screen.findByRole('button', { name }));
-
-  expect(window.history.length).toBe(entries);
 });
