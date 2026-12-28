@@ -29,7 +29,7 @@ export const howToPostAReelOnInstagram: Post0BlogPost = {
 
 ## Post later instead
 
-With a professional account you can schedule the Reel in the same flow. See [how to schedule a Reel](/blog/how-to-schedule-instagram-reels).
+With a public account you can schedule the Reel in the same flow. See [how to schedule a Reel](/blog/how-to-schedule-instagram-reels).
 
 ## Posting the same video to TikTok and Shorts
 

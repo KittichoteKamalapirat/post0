@@ -4,22 +4,22 @@ export const howToScheduleInstagramReels: Post0BlogPost = {
   slug: 'how-to-schedule-instagram-reels',
   title: 'How to Schedule a Reel on Instagram: Use Advanced Settings',
   description:
-    'Schedule a Reel in the Instagram app from the Advanced settings screen, or with a scheduling app. Steps, limits, and why you need a professional account.',
+    'Schedule a Reel in the Instagram app from the Advanced settings screen, or with a scheduling app. Steps, limits, and which account you need.',
   keyword: 'how to schedule a reel on instagram',
   publishAt: '2026-11-18T14:00:00Z',
   answer:
-    'In the Instagram app, create your Reel, open Advanced settings on the final screen, turn on Schedule this post, pick a time and tap Schedule. You need a professional (Creator or Business) account. To schedule the same video to TikTok and YouTube too, use a cross-posting app.',
+    'In the Instagram app, create your Reel, open Advanced settings on the final screen, turn on Schedule this post, pick a time and tap Schedule. Your account must be public. To schedule the same video to TikTok and YouTube too, use a cross-posting app.',
   shareLine: 'In the Instagram app, or with a scheduling app.',
   body: `
 ## Schedule a Reel in the Instagram app
 
-1. Make sure your account is a **professional account** (Creator or Business). Switching is free in Instagram’s settings.
+1. Make sure your account is **public**. Private accounts can’t schedule in the app.
 2. Tap **+**, choose **Reel**, and add your video, audio and text.
 3. Tap **Next** and write the caption.
 4. Tap **More options** or **Advanced settings**, then turn on **Schedule this post** (the label varies slightly by app version).
 5. Choose the date and time, go back, and tap **Schedule**.
 
-When Instagram launched in-app scheduling in 2022 it allowed posts up to 75 days ahead. You can see and edit scheduled Reels from your profile menu under **Scheduled content**.
+You can schedule up to **25 posts a day**, up to **30 days** ahead. Some paid Meta One plans raise that to a year. You can see and edit scheduled Reels from your profile menu under **Scheduled content**.
 
 ## Schedule with an app
 
@@ -43,7 +43,7 @@ If the same Reel also goes to TikTok and Shorts, scheduling it three times in th
     {
       question: 'Why can’t I schedule a Reel on Instagram?',
       answer:
-        'Scheduling needs a professional (Creator or Business) account. Switch in Settings, under account type and tools, then update the app.',
+        'Scheduling in the Instagram app needs a public account. If yours is private, make it public, then update the app. Other scheduling apps need a professional (Creator or Business) account.',
     },
     {
       question: 'Can I edit a scheduled Reel?',
@@ -55,6 +55,10 @@ If the same Reel also goes to TikTok and Shorts, scheduling it three times in th
     {
       label: 'Instagram Help: schedule posts and Reels',
       url: 'https://help.instagram.com/iphone-app/439971288310029',
+    },
+    {
+      label: 'Meta: schedule further ahead with Meta One',
+      url: 'https://www.meta.com/help/subscriptions/1931535524918664/',
     },
     {
       label: 'Meta: Instagram Platform content publishing',

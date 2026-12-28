@@ -19,7 +19,7 @@ export const instagramReelsVsTiktok: Post0BlogPost = {
 | Length in the app | Up to 10 minutes recorded; longer uploads on some accounts | Up to 3 minutes for most accounts |
 | Length through scheduling apps | 3 minutes for everyone, 5–10 on some accounts | 3 seconds to 15 minutes |
 | Caption | 2,200 characters | 2,200 characters, up to 5 hashtags |
-| Built-in scheduling | Web, up to 10 days ahead | In the app, with a professional account |
+| Built-in scheduling | Web, up to 10 days ahead | In the app, up to 30 days ahead |
 | Account needed for apps to post | Any account | Professional (free) |
 
 ## When TikTok is the better bet

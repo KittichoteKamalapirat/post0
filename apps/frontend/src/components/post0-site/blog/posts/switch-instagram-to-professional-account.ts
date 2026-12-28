@@ -8,8 +8,8 @@ export const switchInstagramToProfessionalAccount: Post0BlogPost = {
   keyword: 'how to switch to professional account on instagram',
   publishAt: '2026-11-27T14:00:00Z',
   answer:
-    'Open your profile, tap the menu, go to Settings and activity, then Account type and tools, and tap Switch to professional account. Choose a category, then Creator or Business. It is free, you can switch back, and you need it to schedule Reels or let apps post for you.',
-  shareLine: 'Free, two minutes, and needed for scheduling.',
+    'Open your profile, tap the menu, go to Settings and activity, then Account type and tools, and tap Switch to professional account. Choose a category, then Creator or Business. It is free, you can switch back, and you need it to let scheduling apps post for you.',
+  shareLine: 'Free, two minutes, and needed for scheduling apps.',
   body: `
 ## Steps
 
@@ -34,7 +34,6 @@ For a solo creator, **Creator** is usually the right choice.
 ## What you get
 
 - **Insights**: reach, watch time and who your followers are.
-- **Scheduling** of Reels and posts inside Instagram.
 - **Posting from apps**: Instagram only lets third-party apps publish to professional accounts. This is why every scheduler asks you to switch.
 
 ## What changes
@@ -46,7 +45,7 @@ You can switch back to a personal account at any time in the same menu.
 
 ## Next
 
-With a professional account you can [schedule Reels](/blog/how-to-schedule-instagram-reels) and post the same video to TikTok and Shorts in one step. See [how to post one video to all three](/guides/post-one-video-to-tiktok-instagram-youtube).
+With a professional account you can [schedule Reels with an app](/blog/how-to-schedule-instagram-reels) and post the same video to TikTok and Shorts in one step. See [how to post one video to all three](/guides/post-one-video-to-tiktok-instagram-youtube).
 `,
   faq: [
     {
