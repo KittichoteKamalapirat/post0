@@ -801,7 +801,7 @@ export const ListView = () => {
         title={emptyMessage}
         hint={emptyHint}
       >
-        <NewPost secondary />
+        <NewPost />
       </CalendarEmpty>
     );
   }

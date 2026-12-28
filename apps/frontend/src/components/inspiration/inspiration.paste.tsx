@@ -29,7 +29,12 @@ export const PasteLink: FC<{
 
   return (
     <div className="flex flex-col gap-[8px] max-w-[720px]">
-      <form onSubmit={submit} className="flex gap-[10px]" noValidate>
+      <form
+        id="save-link"
+        onSubmit={submit}
+        className="flex gap-[10px]"
+        noValidate
+      >
         <label className="flex-1 min-w-0">
           <span className="sr-only">
             {t('inspiration_link_label', 'Link to a video')}

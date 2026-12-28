@@ -1,7 +1,5 @@
-import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
+import React, { FC, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { createPortal } from 'react-dom';
-import clsx from 'clsx';
 import { useModals } from '@post0/frontend/components/layout/new-modal';
 import { fromUtc } from '@post0/frontend/components/layout/set.timezone';
 import {
@@ -12,10 +10,7 @@ import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
 import { ModalWrapperComponent } from '@post0/frontend/components/new-launch/modal.wrapper.component';
-import {
-  pillOutlineClassName,
-  pillPrimaryClassName,
-} from '@post0/frontend/components/design/primitives';
+import { pillOutlineClassName } from '@post0/frontend/components/design/primitives';
 
 // The sets to start a post from, or to continue without one
 export const SetSelectionModal: FC<{
@@ -131,11 +126,8 @@ export const useNewPost = () => {
   return createAPost;
 };
 
-// secondary: an outline pill, for where the page already has its black New post
-export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
-  compact,
-  secondary,
-}) => {
+// An outline pill, because the menu already has its black + New
+export const NewPost: FC = () => {
   const createAPost = useNewPost();
   const t = useT();
 
@@ -143,30 +135,16 @@ export const NewPost: FC<{ compact?: boolean; secondary?: boolean }> = ({
     <button
       type="button"
       onClick={createAPost}
-      className={clsx(
-        'flex',
-        secondary ? pillOutlineClassName : pillPrimaryClassName,
-        compact
-          ? 'h-[40px] ps-[12px] pe-[14px] text-[13px] gap-[4px] shrink-0'
-          : secondary
-          ? 'h-[40px] px-[18px] text-[14px] gap-[6px]'
-          : 'w-full h-[40px] px-[16px] text-[14px] gap-[6px]'
-      )}
+      className={`flex h-[40px] px-[18px] text-[14px] gap-[6px] ${pillOutlineClassName}`}
     >
-      <span
-        className={clsx(
-          'leading-none',
-          compact ? 'text-[16px]' : 'text-[17px]'
-        )}
-      >
-        +
-      </span>
+      <span className="leading-none text-[17px]">+</span>
       {t('new_post', 'New post')}
     </button>
   );
 };
 
-// Setup ends on /launches?newPost=true, which opens the composer once
+// Setup and the menu's + button go to /launches?newPost=true, which opens the
+// composer once
 export const OpenNewPost: FC = () => {
   const search = useSearchParams();
   const router = useRouter();
@@ -220,21 +198,7 @@ export const FirstPost: FC = () => {
           )}
         </div>
       </div>
-      <NewPost secondary />
+      <NewPost />
     </div>
   );
-};
-
-// On phones the sidebar is gone, so New post sits in the page header beside
-// the notifications bell, the way native apps put their primary action in
-// the top bar.
-export const HeaderNewPost: FC = () => {
-  const [target, setTarget] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    setTarget(document.getElementById('app-shell-actions'));
-  }, []);
-  if (!target) {
-    return null;
-  }
-  return createPortal(<NewPost compact />, target);
 };

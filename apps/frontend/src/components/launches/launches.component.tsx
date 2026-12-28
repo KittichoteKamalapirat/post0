@@ -30,7 +30,6 @@ import { useDrag, useDrop } from 'react-dnd';
 import { DNDProvider } from '@post0/frontend/components/launches/helpers/dnd.provider';
 import {
   FirstPost,
-  HeaderNewPost,
   OpenNewPost,
 } from '@post0/frontend/components/launches/new.post';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -391,7 +390,6 @@ export const LaunchesComponent = () => {
             </CalendarEmpty>
           ) : (
             <>
-              <HeaderNewPost />
               <OpenNewPost />
               <Filters />
               <FirstPost />

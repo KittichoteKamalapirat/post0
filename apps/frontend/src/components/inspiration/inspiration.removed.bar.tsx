@@ -27,8 +27,8 @@ export const RemovedBar: FC<{
       className={clsx(
         'fixed inset-x-0 z-[140] flex justify-center ps-[276px] pe-[12px] pointer-events-none mobile:ps-[12px]',
         lifted
-          ? 'bottom-[88px] mobile:bottom-[calc(140px+env(safe-area-inset-bottom))]'
-          : 'bottom-[24px] mobile:bottom-[calc(76px+env(safe-area-inset-bottom))]'
+          ? 'bottom-[88px] mobile:bottom-[calc(204px+env(safe-area-inset-bottom))]'
+          : 'bottom-[24px] mobile:bottom-[calc(140px+env(safe-area-inset-bottom))]'
       )}
     >
       <div

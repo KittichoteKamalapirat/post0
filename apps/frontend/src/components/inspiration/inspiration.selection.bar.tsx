@@ -21,7 +21,7 @@ export const SelectionBar: FC<{
         : t('inspiration_copy_prompt', 'Copy prompt');
 
   return (
-    <div className="fixed inset-x-0 bottom-[24px] z-[140] flex justify-center ps-[276px] pe-[12px] pointer-events-none mobile:ps-[12px] mobile:bottom-[calc(76px+env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-[24px] z-[140] flex justify-center ps-[276px] pe-[12px] pointer-events-none mobile:ps-[12px] mobile:bottom-[calc(140px+env(safe-area-inset-bottom))]">
       <div
         role="region"
         aria-label={t('inspiration_selection', 'Selected videos')}

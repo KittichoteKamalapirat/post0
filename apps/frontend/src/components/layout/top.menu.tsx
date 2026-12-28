@@ -1,6 +1,8 @@
 'use client';
 
 import { ReactNode } from 'react';
+import { CalendarDays, Lightbulb, TrendingUp } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -11,8 +13,10 @@ interface MenuItemInterface {
   path: string;
   role?: string[];
   hide?: boolean;
-  // the phone tab bar is full: there the item sits in the account sheet
-  inAccountSheet?: boolean;
+  // the heading it sits under; without one it belongs to the account
+  place?: 'posts' | 'ideas' | 'grow';
+  // what the + button offers for this page
+  add?: { name: string; path: string };
   requireBilling?: boolean;
   onClick?: () => void;
 }
@@ -28,7 +32,7 @@ export const useCalendarLabel = () => {
 export const useMenuItem = () => {
   const t = useT();
   const user = useUser();
-  const { createEnabled, toolsEnabled, leagueEnabled, seoEnabled } =
+  const { createEnabled, toolsEnabled, leagueEnabled, seoEnabled, listeningEnabled } =
     useVariables();
   const calendarLabel = useCalendarLabel();
 
@@ -53,6 +57,8 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/launches',
+      place: 'posts',
+      add: { name: t('new_post', 'New post'), path: '/launches?newPost=true' },
     },
     {
       name: t('create', 'Create'),
@@ -75,7 +81,77 @@ export const useMenuItem = () => {
       ),
       path: '/create',
       hide: !createEnabled || !!user?.post0Guest,
-      inAccountSheet: true,
+      place: 'posts',
+      add: { name: t('make_a_video', 'Make a video'), path: '/create' },
+    },
+    {
+      name: t('media', 'Media'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="21"
+          viewBox="0 0 20 21"
+          fill="none"
+        >
+          <path
+            d="M7.50008 3L6.66675 7.16667M13.3334 3L12.5001 7.16667M18.3334 7.16667H1.66675M5.66675 18H14.3334C15.7335 18 16.4336 18 16.9684 17.7275C17.4388 17.4878 17.8212 17.1054 18.0609 16.635C18.3334 16.1002 18.3334 15.4001 18.3334 14V7C18.3334 5.59987 18.3334 4.8998 18.0609 4.36502C17.8212 3.89462 17.4388 3.51217 16.9684 3.27248C16.4336 3 15.7335 3 14.3334 3H5.66675C4.26662 3 3.56655 3 3.03177 3.27248C2.56137 3.51217 2.17892 3.89462 1.93923 4.36502C1.66675 4.8998 1.66675 5.59987 1.66675 7V14C1.66675 15.4001 1.66675 16.1002 1.93923 16.635C2.17892 17.1054 2.56137 17.4878 3.03177 17.7275C3.56655 18 4.26662 18 5.66675 18Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/media',
+      place: 'posts',
+      add: { name: t('upload_media', 'Upload media'), path: '/media' },
+    },
+    {
+      name: t('inspiration', 'Inspiration'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M5.5 2.75h9v14.5L10 14l-4.5 3.25z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/inspiration',
+      place: 'ideas',
+      add: { name: t('save_an_idea', 'Save an idea'), path: '/inspiration#save-link' },
+    },
+    {
+      name: t('listening_tab', 'Listening'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M10 3.5V16.5M6.5 6.5V13.5M13.5 6.5V13.5M3 9V11M17 9V11"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/inspiration?view=listening',
+      hide: !listeningEnabled || !!user?.post0Guest,
+      place: 'ideas',
     },
     {
       name: t('tools', 'Tools'),
@@ -98,30 +174,7 @@ export const useMenuItem = () => {
       ),
       path: '/creator-tools',
       hide: !toolsEnabled || !!user?.post0Guest,
-      inAccountSheet: true,
-    },
-    {
-      name: t('league', 'League'),
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          fill="none"
-        >
-          <path
-            d="M6.5 3.5H13.5V8C13.5 9.933 11.933 11.5 10 11.5C8.067 11.5 6.5 9.933 6.5 8V3.5ZM6.5 5H4V6C4 7.38 5.12 8.5 6.5 8.5M13.5 5H16V6C16 7.38 14.88 8.5 13.5 8.5M10 11.5V14.5M7 16.5H13"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      ),
-      path: '/league',
-      hide: !leagueEnabled || !!user?.post0Guest,
-      inAccountSheet: true,
+      place: 'ideas',
     },
     {
       name: t('analytics', 'Analytics'),
@@ -143,6 +196,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/analytics',
+      place: 'grow',
     },
     {
       name: t('seo_menu', 'SEO'),
@@ -171,31 +225,10 @@ export const useMenuItem = () => {
       ),
       path: '/seo',
       hide: !seoEnabled || !!user?.post0Guest,
-      inAccountSheet: true,
+      place: 'grow',
     },
     {
-      name: t('media', 'Media'),
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="20"
-          height="21"
-          viewBox="0 0 20 21"
-          fill="none"
-        >
-          <path
-            d="M7.50008 3L6.66675 7.16667M13.3334 3L12.5001 7.16667M18.3334 7.16667H1.66675M5.66675 18H14.3334C15.7335 18 16.4336 18 16.9684 17.7275C17.4388 17.4878 17.8212 17.1054 18.0609 16.635C18.3334 16.1002 18.3334 15.4001 18.3334 14V7C18.3334 5.59987 18.3334 4.8998 18.0609 4.36502C17.8212 3.89462 17.4388 3.51217 16.9684 3.27248C16.4336 3 15.7335 3 14.3334 3H5.66675C4.26662 3 3.56655 3 3.03177 3.27248C2.56137 3.51217 2.17892 3.89462 1.93923 4.36502C1.66675 4.8998 1.66675 5.59987 1.66675 7V14C1.66675 15.4001 1.66675 16.1002 1.93923 16.635C2.17892 17.1054 2.56137 17.4878 3.03177 17.7275C3.56655 18 4.26662 18 5.66675 18Z"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      ),
-      path: '/media',
-    },
-    {
-      name: t('inspiration', 'Inspiration'),
+      name: t('league', 'League'),
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -205,7 +238,7 @@ export const useMenuItem = () => {
           fill="none"
         >
           <path
-            d="M5.5 2.75h9v14.5L10 14l-4.5 3.25z"
+            d="M6.5 3.5H13.5V8C13.5 9.933 11.933 11.5 10 11.5C8.067 11.5 6.5 9.933 6.5 8V3.5ZM6.5 5H4V6C4 7.38 5.12 8.5 6.5 8.5M13.5 5H16V6C16 7.38 14.88 8.5 13.5 8.5M10 11.5V14.5M7 16.5H13"
             stroke="currentColor"
             strokeWidth="1.5"
             strokeLinecap="round"
@@ -213,7 +246,9 @@ export const useMenuItem = () => {
           />
         </svg>
       ),
-      path: '/inspiration',
+      path: '/league',
+      hide: !leagueEnabled || !!user?.post0Guest,
+      place: 'grow',
     },
     {
       name: t('channels', 'Channels'),
@@ -326,4 +361,48 @@ export const useVisibleMenu = () => {
     primary: canUseApp ? firstMenu.filter(visible) : [],
     secondary: secondMenu.filter(visible),
   };
+};
+
+// Posts, Ideas and Grow with their visible pages: the headings in the sidebar
+// and the tabs on phones, with the same names and order as the iPhone app.
+export const usePlaces = () => {
+  const t = useT();
+  const { primary } = useVisibleMenu();
+  return [
+    {
+      id: 'posts',
+      name: t('posts', 'Posts'),
+      icon: <CalendarDays aria-hidden />,
+    },
+    {
+      id: 'ideas',
+      name: t('ideas', 'Ideas'),
+      icon: <Lightbulb aria-hidden />,
+    },
+    {
+      id: 'grow',
+      name: t('grow', 'Grow'),
+      icon: <TrendingUp aria-hidden />,
+    },
+  ]
+    .map((place) => ({
+      ...place,
+      items: primary.filter((item) => item.place === place.id),
+    }))
+    .filter((place) => place.items.length > 0);
+};
+
+// The page that is open, or undefined outside the menu. Listening shares its
+// address with Inspiration, so a page whose ?view matches comes first.
+export const useCurrentPath = () => {
+  const pathname = usePathname();
+  const view = useSearchParams().get('view');
+  const { primary, secondary } = useVisibleMenu();
+  const open = [...primary, ...secondary].filter(
+    (item) => pathname.indexOf(item.path.split('?')[0]) === 0
+  );
+  return (
+    open.find((item) => !!view && item.path.endsWith(`?view=${view}`)) ??
+    open.find((item) => item.path.indexOf('?') === -1)
+  )?.path;
 };
