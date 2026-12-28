@@ -107,6 +107,7 @@ import { instagramReelsVsPosts } from '@post0/frontend/components/post0-site/blo
 import { howToScheduleInstagramPosts } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-instagram-posts';
 import { whyWontMyTiktokPost } from '@post0/frontend/components/post0-site/blog/posts/why-wont-my-tiktok-post';
 import { howToScheduleInstagramStories } from '@post0/frontend/components/post0-site/blog/posts/how-to-schedule-instagram-stories';
+import { findEditScheduledInstagramPosts } from '@post0/frontend/components/post0-site/blog/posts/find-edit-scheduled-posts-on-instagram';
 
 export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   howLongCanYoutubeShortsBe,
@@ -155,6 +156,7 @@ export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   howToScheduleInstagramPosts,
   whyWontMyTiktokPost,
   howToScheduleInstagramStories,
+  findEditScheduledInstagramPosts,
   podcastClipsForSocialMedia,
   founderLedVideoMarketing,
   socialMediaForFreelancers,
