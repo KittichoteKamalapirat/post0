@@ -22,6 +22,8 @@ export interface IUploadProvider {
   copyFile?(sourceKey: string, targetKey: string): Promise<void>;
   removeOrganizationFiles?(organizationId: string): Promise<void>;
   removeFile(filePath: string): Promise<void>;
+  // Whether a public URL points at a file of this storage
+  isStoredUrl(url: string): boolean;
   // Presigned URLs handed to the media processor (or an MCP client), which
   // has no storage credentials; only cloud storage can mint them. With a
   // contentLength the upload must have exactly that size and type

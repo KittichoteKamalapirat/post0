@@ -239,6 +239,8 @@ export class UsersRepository {
       },
       data: {
         password: AuthService.hashPassword(password),
+        // A new password signs out every session, and reset link, before it
+        sessionsValidAfter: new Date(),
       },
     });
     return result.count === 1;
