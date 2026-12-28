@@ -373,22 +373,23 @@ const TabBar: FC<{
 };
 
 // On phones, the pages of the open place as a row under the title. A place
-// with one page needs none.
+// with one page needs none. Underlined, because pages such as SEO and
+// Inspiration have pills of their own just below.
 const PlacePages: FC<{ items: NavItem[]; current?: string }> = ({
   items,
   current,
 }) => (
-  <div className="blurMe hidden mobile:flex gap-[8px] px-[12px] pb-[12px] overflow-x-auto [scrollbar-width:none]">
+  <div className="blurMe hidden mobile:flex shrink-0 gap-[24px] mx-[16px] mb-[14px] border-b border-post0-hair overflow-x-auto [scrollbar-width:none]">
     {items.map((item) => (
       <Link
         key={item.path}
         href={item.path}
         aria-current={item.path === current ? 'page' : undefined}
         className={clsx(
-          'shrink-0 flex items-center h-[40px] px-[16px] rounded-full border text-[14px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-post0-ink',
+          'shrink-0 flex items-center h-[44px] border-b-2 text-[15px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-post0-ink',
           item.path === current
-            ? 'bg-post0-ink border-post0-ink text-white font-[600]'
-            : 'bg-white border-post0-line text-post0-ink font-[500]'
+            ? 'border-post0-ink text-post0-ink font-[600]'
+            : 'border-transparent text-post0-muted'
         )}
       >
         {item.name}

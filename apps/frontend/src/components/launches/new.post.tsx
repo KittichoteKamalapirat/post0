@@ -149,6 +149,7 @@ export const OpenNewPost: FC = () => {
   const search = useSearchParams();
   const router = useRouter();
   const createAPost = useNewPost();
+  const { setsLoading } = useCalendar();
   const opened = useRef(false);
   const wanted = search.get('newPost') === 'true';
 
@@ -157,13 +158,14 @@ export const OpenNewPost: FC = () => {
       opened.current = false;
       return;
     }
-    if (opened.current) {
+    // the first question is which set to start from
+    if (opened.current || setsLoading) {
       return;
     }
     opened.current = true;
     router.replace('/launches');
     createAPost();
-  }, [wanted, router, createAPost]);
+  }, [wanted, setsLoading, router, createAPost]);
 
   return null;
 };

@@ -335,7 +335,8 @@ struct SettingsView: View {
                     defer { switching = false }
                     do {
                         try await onWorkspaceChange(change, scope)
-                        dismiss()
+                        // the tab stays open after a merge, so it reads the workspaces again
+                        if isTab { profileRetry += 1 } else { dismiss() }
                     } catch {
                         actionError = (error as? Post0Session.WorkspaceFailure)?.message
                             ?? "Couldn’t confirm the change. Reopen Settings to refresh your workspaces."
