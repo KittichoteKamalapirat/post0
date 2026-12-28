@@ -146,6 +146,8 @@ model User {
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
   sendWeeklyScoreEmails Boolean              @default(true)
+  // Sign-in tokens issued before it are refused (password reset)
+  sessionsValidAfter    DateTime?
   oauthAuthorizations   OAuthAuthorization[]
   authIdentities        AuthIdentity[]
   post0Account          Post0Account[]

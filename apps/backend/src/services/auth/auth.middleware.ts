@@ -102,6 +102,11 @@ export class AuthMiddleware implements NestMiddleware {
         throw new HttpForbiddenException();
       }
 
+      // Signed before the password was last reset
+      if (AuthService.issuedBefore(payload, user.sessionsValidAfter)) {
+        throw new HttpForbiddenException();
+      }
+
       const impersonate = req.cookies.impersonate || req.headers.impersonate;
       if (user?.isSuperAdmin && impersonate) {
         const loadImpersonate = await this._organizationService.getUserOrg(

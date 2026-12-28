@@ -93,6 +93,17 @@ export class AuthService {
     }
   }
 
+  // A token signed before the date (a user's sessionsValidAfter) is no longer
+  // accepted. iat is in seconds
+  static issuedBefore(payload: unknown, date?: Date | null) {
+    if (!date) {
+      return false;
+    }
+
+    const iat = (payload as { iat?: unknown } | null)?.iat;
+    return typeof iat !== 'number' || iat < Math.floor(date.getTime() / 1000);
+  }
+
   static fixedEncryption(value: string) {
     return encrypt_legacy_using_IV(value);
   }
