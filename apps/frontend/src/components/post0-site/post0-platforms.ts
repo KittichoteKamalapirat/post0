@@ -400,7 +400,7 @@ export const POST0_PLATFORM_PAGES: Post0PlatformPage[] = [
       'Instagram only lets apps publish to professional (Creator or Business) accounts. Switching is free and takes a minute.',
     ],
     rows: [
-      { label: 'Schedule ahead', native: 'Up to 75 days in the app', post0: 'Any date you pick' },
+      { label: 'Schedule ahead', native: 'Up to 30 days in the app', post0: 'Any date you pick' },
       { label: 'Same video to TikTok and Shorts', native: 'No', post0: 'Yes, no watermark' },
       { label: 'Several Instagram accounts', native: 'One at a time', post0: 'Yes, in one batch' },
       { label: 'Schedule from ChatGPT or Claude', native: 'No', post0: 'Yes, through MCP' },

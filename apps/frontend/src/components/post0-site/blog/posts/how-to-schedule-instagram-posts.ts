@@ -9,12 +9,12 @@ export const howToScheduleInstagramPosts: Post0BlogPost = {
   keyword: 'how to schedule instagram posts',
   publishAt: '2027-01-19T14:00:00Z',
   answer:
-    'Yes. In the Instagram app, create the post, tap More options (or Advanced settings) on the last screen, turn on Schedule this post, pick a time and tap Schedule. You need a professional (Creator or Business) account. To schedule from a computer, use Meta Business Suite or a scheduling app.',
+    'Yes. In the Instagram app, create the post, tap More options (or Advanced settings) on the last screen, turn on Schedule this post, pick a time and tap Schedule. Your account must be public. To schedule from a computer, use Meta Business Suite or a scheduling app.',
   shareLine: 'In the app, on desktop, or with a scheduler.',
   body: `
-## Before you start: switch to a professional account
+## Before you start: check your account
 
-Instagram scheduling, both in the app and through other apps, needs a **professional account** (Creator or Business). Switching is free and takes a minute. See [how to switch Instagram to a professional account](/blog/switch-instagram-to-professional-account).
+To schedule in the Instagram app, your account must be **public**. To let a scheduling app post for you, it must also be a **professional account** (Creator or Business). Switching is free and takes a minute. See [how to switch Instagram to a professional account](/blog/switch-instagram-to-professional-account).
 
 ## Option 1: schedule in the Instagram app
 
@@ -24,7 +24,7 @@ Instagram scheduling, both in the app and through other apps, needs a **professi
 4. Tap **More options** or **Advanced settings** (the label depends on your app version) and turn on **Schedule this post**.
 5. Choose the date and time, go back, and tap **Schedule**.
 
-When Instagram launched in-app scheduling it allowed posts up to 75 days ahead. To change or delete one, open your profile menu and go to **Scheduled content**.
+You can schedule up to **25 posts a day**, up to **30 days** ahead. Some paid Meta One plans raise that to a year. To change or delete one, open your profile menu and go to **Scheduled content**.
 
 For Reels the steps are the same. See [how to schedule a Reel](/blog/how-to-schedule-instagram-reels).
 
@@ -73,7 +73,7 @@ Scheduling is only half of it. Start with the [best time to post Reels](/blog/be
     {
       question: 'Why can’t I schedule posts on Instagram?',
       answer:
-        'Scheduling needs a professional (Creator or Business) account. Switch in Settings, then update the app if the option still doesn’t show.',
+        'Scheduling in the Instagram app needs a public account. If yours is private, make it public, then update the app if the option still doesn’t show. Other scheduling apps need a professional (Creator or Business) account.',
     },
     {
       question: 'Can you schedule Instagram posts on desktop?',
@@ -83,13 +83,17 @@ Scheduling is only half of it. Start with the [best time to post Reels](/blog/be
     {
       question: 'How far ahead can you schedule an Instagram post?',
       answer:
-        'When Instagram launched in-app scheduling it allowed up to 75 days ahead. Scheduling apps can hold posts longer and publish them at the time you set.',
+        'Up to 30 days ahead in the Instagram app, or up to a year with some paid Meta One plans. Scheduling apps can hold posts longer and publish them at the time you set.',
     },
   ],
   sources: [
     {
       label: 'Instagram Help: schedule posts and Reels',
       url: 'https://help.instagram.com/iphone-app/439971288310029',
+    },
+    {
+      label: 'Meta: schedule further ahead with Meta One',
+      url: 'https://www.meta.com/help/subscriptions/1931535524918664/',
     },
     {
       label: 'Meta: Instagram Platform content publishing',
