@@ -4,7 +4,7 @@ import Post0Today
 import SwiftUI
 
 enum PostsTab: CaseIterable {
-    case calendar, list, inspiration, analytics
+    case calendar, list, inspiration, analytics, account
 
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum PostsTab: CaseIterable {
         case .list: "List"
         case .inspiration: "Inspiration"
         case .analytics: "Analytics"
+        case .account: "Account"
         }
     }
 
@@ -21,15 +22,16 @@ enum PostsTab: CaseIterable {
         case .list: "postsListButton"
         case .inspiration: "postsInspirationButton"
         case .analytics: "postsAnalyticsButton"
+        case .account: "postsAccountButton"
         }
     }
 }
 
-struct PostsWorkspaceView: View {
+struct PostsWorkspaceView<Account: View>: View {
     @ObservedObject var model: AppModel
     @State private var showGroups = false
     let state: PublicationHistoryState
-    let onSettings: () -> Void
+    @ViewBuilder let account: () -> Account
     let drafts: [LocalDraft]
     let canCompose: Bool
     let onCompose: () -> Void
@@ -50,7 +52,7 @@ struct PostsWorkspaceView: View {
     @State private var postsView = PostsWorkspaceView.initialTab
     @State private var showsSaveLink = false
 
-    private static let preference = "posts.showCalendar"
+    private static var preference: String { "posts.showCalendar" }
     private static var fixture: Bool {
         ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-post0Fixture") }
     }
@@ -68,14 +70,16 @@ struct PostsWorkspaceView: View {
 
     private let createButtonSpace: CGFloat = 76
 
-    /// The bottom tabs. Calendar and List are two views of the same posts, so they share the Posts tab.
-    private enum Section: Hashable { case posts, inspiration, analytics }
+    /// The bottom tabs, with the names and order of the website's phone bar.
+    /// Calendar and List are two views of the same posts, so they share the Posts tab.
+    private enum Section: Hashable { case posts, ideas, grow, account }
 
     private var section: Section {
         switch tab {
         case .calendar, .list: .posts
-        case .inspiration: .inspiration
-        case .analytics: .analytics
+        case .inspiration: .ideas
+        case .analytics: .grow
+        case .account: .account
         }
     }
 
@@ -83,8 +87,9 @@ struct PostsWorkspaceView: View {
         Binding(get: { section }, set: { chosen in
             switch chosen {
             case .posts: if section != .posts { tab = postsView }
-            case .inspiration: tab = .inspiration
-            case .analytics: tab = .analytics
+            case .ideas: tab = .inspiration
+            case .grow: tab = .analytics
+            case .account: tab = .account
             }
         })
     }
@@ -94,12 +99,15 @@ struct PostsWorkspaceView: View {
             page(.posts)
                 .tabItem { Label("Posts", systemImage: "calendar").environment(\.symbolVariants, .none) }
                 .tag(Section.posts)
-            page(.inspiration)
-                .tabItem { Label("Inspiration", systemImage: "bookmark").environment(\.symbolVariants, .none) }
-                .tag(Section.inspiration)
-            page(.analytics)
-                .tabItem { Label("Analytics", systemImage: "chart.bar").environment(\.symbolVariants, .none) }
-                .tag(Section.analytics)
+            page(.ideas)
+                .tabItem { Label("Ideas", systemImage: "lightbulb").environment(\.symbolVariants, .none) }
+                .tag(Section.ideas)
+            page(.grow)
+                .tabItem { Label("Grow", systemImage: "chart.line.uptrend.xyaxis").environment(\.symbolVariants, .none) }
+                .tag(Section.grow)
+            accountPage
+                .tabItem { Label("Account", systemImage: "person").environment(\.symbolVariants, .none) }
+                .tag(Section.account)
         }
         .tint(Post0Design.ink)
         .onChange(of: tab) { _, tab in
@@ -112,8 +120,8 @@ struct PostsWorkspaceView: View {
             showingDay = true
             requestedDay = nil
         }
-        .onAppear { Post0Analytics.screen("Posts " + tab.title.lowercased()) }
-        .onChange(of: tab) { _, tab in Post0Analytics.screen("Posts " + tab.title.lowercased()) }
+        .onAppear { Post0Analytics.screen(screenName) }
+        .onChange(of: tab) { Post0Analytics.screen(screenName) }
         .onChange(of: tab == .list && filter == .drafts) { _, visible in
             if visible { Task { await onRefreshDrafts() } }
         }
@@ -148,12 +156,27 @@ struct PostsWorkspaceView: View {
         if section == shown {
             content
                 .padding(.bottom, showsCalendar ? createButtonSpace : 0)
-                .overlay(alignment: .bottomTrailing) { if shown != .analytics { createButton } }
+                .overlay(alignment: .bottomTrailing) { createButton }
                 .background(Post0Design.canvas.ignoresSafeArea())
                 .foregroundStyle(Post0Design.ink)
         } else {
             Post0Design.canvas.ignoresSafeArea()
         }
+    }
+
+    /// Settings is a page of its own here, so it has no plus button.
+    @ViewBuilder
+    private var accountPage: some View {
+        if section == .account {
+            account()
+        } else {
+            Post0Design.canvas.ignoresSafeArea()
+        }
+    }
+
+    // Account keeps the name the settings sheet has always had in analytics.
+    private var screenName: String {
+        tab == .account ? "Settings" : "Posts " + tab.title.lowercased()
     }
 
     private var content: some View {
@@ -169,14 +192,6 @@ struct PostsWorkspaceView: View {
             .frame(minHeight: 56)
             .padding(.horizontal, Post0Design.touchTarget)
             .frame(maxWidth: .infinity)
-            .overlay(alignment: .leading) {
-                Button(action: onSettings) {
-                    Image(systemName: "gearshape")
-                        .frame(width: Post0Design.touchTarget, height: Post0Design.touchTarget)
-                }
-                .accessibilityLabel("Settings")
-                .accessibilityIdentifier("settingsButton")
-            }
             .buttonStyle(.plain)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
@@ -223,7 +238,7 @@ struct PostsWorkspaceView: View {
             } else if tab == .inspiration {
                 InspirationView(library: model.inspiration, channels: inspirationChannels, bottomInset: createButtonSpace)
             } else if tab == .analytics {
-                AnalyticsView(channels: model.accounts.filter(\.provider.sharesAnalytics).map(\.summary)) {
+                AnalyticsView(channels: model.accounts.filter(\.provider.sharesAnalytics).map(\.summary), bottomInset: createButtonSpace) {
                     try await model.analytics(channelID: $0, days: $1)
                 }
             } else {
