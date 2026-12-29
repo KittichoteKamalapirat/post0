@@ -760,6 +760,52 @@ describe('the weekly update', () => {
     expect(website(env).skippedReason).toBeNull();
   });
 
+  it('reads the balance under the start lock, so a charge made meanwhile counts', async () => {
+    const env = setup({ pro: false });
+    aiCheck(env);
+    rankTracking(env);
+    await due(env);
+    const locked = env.seo.withStartLock.bind(env.seo);
+    jest
+      .spyOn(env.seo, 'withStartLock')
+      .mockImplementationOnce((org, busy, work) => {
+        // something else was charged while this one was on its way to the lock
+        env.db.data.credits.push({
+          id: 'meanwhile',
+          organizationId: org,
+          credits: 20,
+          createdAt: new Date(),
+        });
+        return locked(org, busy, work);
+      });
+
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+    expect(env.spent()).toBe(22);
+    expect(website(env)).toMatchObject({
+      nextRunAt: nextWeek,
+      skippedReason: 'credits',
+    });
+  });
+
+  it('spends nothing when both checks stopped after the sweep listed it', async () => {
+    const env = setup();
+    aiCheck(env);
+    await due(env);
+    const listed = await env.repository.getDueWebsites(5);
+    jest.spyOn(env.repository, 'getDueWebsites').mockResolvedValueOnce(listed);
+    env.db.data.seoTracker[0].deletedAt = new Date();
+    const before = env.spent();
+
+    await env.service.startDueRuns();
+
+    expect(listed).toHaveLength(1);
+    expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+    expect(env.spent()).toBe(before);
+    expect(website(env).nextRunAt).toEqual(new Date(DUE));
+  });
+
   it('charges nothing for a week the provider could not answer, and waits for the next', async () => {
     const env = setup();
     aiCheck(env);
