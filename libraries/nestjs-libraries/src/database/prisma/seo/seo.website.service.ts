@@ -252,32 +252,41 @@ export class SeoWebsiteService {
     return { weekly };
   }
 
-  // one that cannot be paid for waits a week, and no other weekly check is
-  // paused for it
-  private async update({ organizationId, domain, market, nextRunAt }: Due) {
-    const [{ left }, { ai, rank }] = await Promise.all([
-      this._seoService.credits(organizationId),
-      this.trackers(organizationId),
-    ]);
-    // what the next AI check and rank check take is theirs
-    const theirs =
+  // Asked under the start lock. An update keeps enough for one more AI check and
+  // one more rank check, and waits a week when the credits are not there for it
+  private async spare(
+    { organizationId, nextRunAt }: Due,
+    { left }: { left: number }
+  ) {
+    const { ai, rank } = await this.trackers(organizationId);
+    // both stopped or paused since the sweep listed it
+    if (!ai && !rank) {
+      return false;
+    }
+    const kept =
       (ai ? creditsFor(ai) : 0) +
       (rank ? rank.keywords.length * SEO_LOOKUP_PRICES.ranks : 0);
-    if (left < SEO_WEBSITE_PRICES.load + theirs) {
-      await this._seoRepository.postponeWebsiteRun(
-        organizationId,
-        nextRunAt!,
-        weekAfter(),
-        'credits'
-      );
-      return;
+    if (left >= SEO_WEBSITE_PRICES.load + kept) {
+      return true;
     }
+    await this._seoRepository.postponeWebsiteRun(
+      organizationId,
+      nextRunAt!,
+      weekAfter(),
+      'credits'
+    );
+    return false;
+  }
 
+  // no other weekly check is paused for it
+  private async update(due: Due) {
+    const { organizationId, domain, market, nextRunAt } = due;
     const lookup = await this._seoLookupService.checkWebsite(
       organizationId,
       { domain, market: market as SeoMarket },
       false,
-      { domain, market, due: nextRunAt!, next: weekAfter() }
+      { domain, market, due: nextRunAt!, next: weekAfter() },
+      (balance) => this.spare(due, balance)
     );
     // nobody pressed it, so the card has to say that it brought nothing
     const ended =
