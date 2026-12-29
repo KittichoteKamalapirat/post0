@@ -1343,6 +1343,8 @@
   "seo_plan_unlisted": "Not in the latest list of searches",
   "seo_plan_untracked": "Not tracked now",
   "seo_plan_not_rechecked": "Not in your latest rank check",
+  "seo_plan_changed": "Cannot compare: your AI check changed",
+  "seo_plan_same_questions": "AI score on the same questions",
   "seo_plan_change": "Was {{before}}, now {{now}}",
   "seo_plan_now": "Now {{now}}",
   "seo_plan_marked": "Marked done {{date}}",

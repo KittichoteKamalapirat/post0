@@ -1083,6 +1083,7 @@ export class SeoRepository {
         metric: true,
         value: true,
         valueAt: true,
+        basis: true,
         doneAt: true,
       },
       take: 50,
@@ -1098,6 +1099,7 @@ export class SeoRepository {
       metric: string | null;
       value: number | null;
       valueAt: Date | null;
+      basis: string | null;
       doneAt: Date;
     }
   ) {

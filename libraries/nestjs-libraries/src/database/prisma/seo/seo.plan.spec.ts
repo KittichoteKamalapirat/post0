@@ -339,6 +339,7 @@ describe('what the plan shows first', () => {
     metric: null,
     value: null,
     valueAt: null,
+    basis: null,
     doneAt: day(doneAt),
   });
 
@@ -382,6 +383,7 @@ describe('how the work marked done went', () => {
     metric,
     value,
     valueAt: valueAt ? day(valueAt) : null,
+    basis: null,
     doneAt: day(doneAt),
   });
 

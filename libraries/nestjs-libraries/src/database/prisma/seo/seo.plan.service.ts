@@ -5,6 +5,7 @@ import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.r
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { toTracking } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import {
+  basisOf,
   measured,
   metricOf,
   pickPlan,
@@ -30,16 +31,19 @@ const NOT_THERE = 'This is no longer in your plan.';
 
 const readAnswer = ({
   question,
+  engine,
   status,
   brands,
   others,
 }: {
   question: string;
+  engine: string;
   status: string;
   brands: string | null;
   others: string | null;
 }) => ({
   question,
+  engine,
   status,
   brands: JSON.parse(brands || '[]') as BrandMatch[],
   others: others ? (JSON.parse(others) as string[]) : null,
@@ -223,6 +227,7 @@ export class SeoPlanService {
       metric: metricOf(action),
       value: before?.value ?? null,
       valueAt: before?.date ?? null,
+      basis: basisOf(action, evidence),
       doneAt: new Date(),
     });
     return { key };

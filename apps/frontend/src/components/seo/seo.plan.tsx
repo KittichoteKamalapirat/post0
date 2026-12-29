@@ -527,6 +527,7 @@ export const SeoPlanResults: FC<{
     unlisted: t('seo_plan_unlisted', 'Not in the latest list of searches'),
     untracked: t('seo_plan_untracked', 'Not tracked now'),
     unchecked: t('seo_plan_not_rechecked', 'Not in your latest rank check'),
+    changed: t('seo_plan_changed', 'Cannot compare: your AI check changed'),
   };
 
   if (!results.length) {
@@ -581,7 +582,13 @@ export const SeoPlanResults: FC<{
                 <p className="text-[14px]">{advised}</p>
                 <p className="text-[12px] text-post0-muted">
                   {[
-                    result.metric && metrics[result.metric],
+                    result.metric === 'ai_score' && result.before
+                      ? // the score then is over what was asked again since
+                        t(
+                          'seo_plan_same_questions',
+                          'AI score on the same questions'
+                        )
+                      : result.metric && metrics[result.metric],
                     t('seo_plan_marked', 'Marked done {{date}}', {
                       date: seoDate(result.doneAt),
                       interpolation: plain,

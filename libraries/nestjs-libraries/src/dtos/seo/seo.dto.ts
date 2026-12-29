@@ -316,8 +316,13 @@ export type SeoPlanReading = { value: number | null; date: string };
 // why no newer number is coming for something marked done. unlisted: a newer
 // list of searches does not have it. untracked: the weekly rank tracking or the
 // followed website covers it no longer. unchecked: the latest rank check run by
-// hand did not cover it
-export type SeoPlanUnmeasured = 'unlisted' | 'untracked' | 'unchecked';
+// hand did not cover it. changed: the AI check is now for another brand or
+// other questions
+export type SeoPlanUnmeasured =
+  | 'unlisted'
+  | 'untracked'
+  | 'unchecked'
+  | 'changed';
 
 export type SeoPlanResult = {
   id: string;

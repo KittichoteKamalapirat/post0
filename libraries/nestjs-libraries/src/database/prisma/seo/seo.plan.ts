@@ -2,7 +2,7 @@
 // has stored. Nothing here asks a provider or a model, so both are tested on
 // their own
 import dayjs from 'dayjs';
-import { findLast, orderBy, uniq, uniqBy } from 'lodash';
+import { findLast, intersection, orderBy, uniq, uniqBy } from 'lodash';
 import { brandKey } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
   insights,
@@ -87,7 +87,12 @@ const METRICS: Partial<Record<SeoPlanAction['kind'], SeoPlanMetric>> = {
   fix_site: 'pages',
 };
 
-type Answer = Pick<ReadAnswer, 'question' | 'status' | 'brands' | 'others'>;
+type Answer = Pick<ReadAnswer, 'question' | 'status' | 'brands' | 'others'> & {
+  engine: string;
+};
+
+// what an AI score was made of when it was marked done
+type PlanBasis = { brand: string; answers: Omit<Answer, 'others'>[] };
 
 export type PlanEvidence = {
   ai: {
@@ -127,6 +132,8 @@ export type PlanDoneRow = {
   metric: string | null;
   value: number | null;
   valueAt: Date | null;
+  // JSON PlanBasis, for an AI score only
+  basis: string | null;
   doneAt: Date;
 };
 
@@ -420,6 +427,51 @@ export const measured = (
   }
 };
 
+// one question put to one assistant
+const askedOf = ({ engine, question }: { engine: string; question: string }) =>
+  `${engine}:${question}`;
+
+// what the AI score of an action is made of, null for one with no AI score
+export const basisOf = (p: SeoPlanAction, { ai: { run } }: PlanEvidence) =>
+  metricOf(p) === 'ai_score' && run && scoreOf(run.answers)
+    ? JSON.stringify({
+        brand: run.brand,
+        answers: run.answers
+          .filter((a) => a.status === 'answered')
+          .map(({ engine, question, status, brands }) => ({
+            engine,
+            question,
+            status,
+            brands: brands.filter((b) => b.own),
+          })),
+      } satisfies PlanBasis)
+    : null;
+
+// An AI score against the one it had, over the questions and assistants both
+// checks got an answer from. Another brand or other questions compare with
+// nothing
+const rescored = (
+  basis: PlanBasis,
+  run: PlanEvidence['ai']['run'],
+  from: Date
+) => {
+  if (!run || run.date <= from) {
+    return null;
+  }
+  const asked = run.answers.map(askedOf);
+  const again = basis.answers.filter((p) => asked.includes(askedOf(p)));
+  if (brandKey(run.brand) !== brandKey(basis.brand) || !again.length) {
+    return 'changed' as const;
+  }
+  const answered = run.answers.filter((p) => p.status === 'answered');
+  const shared = intersection(again.map(askedOf), answered.map(askedOf));
+  const score = (answers: PlanBasis['answers']) =>
+    scoreOf(answers.filter((p) => shared.includes(askedOf(p))))?.percent;
+  return shared.length
+    ? { before: score(again)!, value: score(answered)!, date: run.date }
+    : null;
+};
+
 // what was marked done, with its number then and one measured since
 export const planResults = (
   done: PlanDoneRow[],
@@ -430,21 +482,32 @@ export const planResults = (
   return done
     .filter((p) => p.doneAt >= since)
     .slice(0, RESULTS_SHOWN)
-    .map(({ id, key, action, metric, value, valueAt, doneAt }) => {
+    .map(({ id, key, action, metric, value, valueAt, basis, doneAt }) => {
       const advice = JSON.parse(action) as SeoPlanAction;
       const from = valueAt ?? doneAt;
-      const latest = metric ? measured(advice, evidence, from) : null;
+      const latest = !metric
+        ? null
+        : basis
+        ? rescored(JSON.parse(basis), evidence.ai.run, from)
+        : measured(advice, evidence, from);
       const unmeasured = typeof latest === 'string' ? latest : null;
+      const now =
+        latest && typeof latest !== 'string' && latest.date > from
+          ? latest
+          : null;
       return {
         id,
         item: { ...advice, key, source: SOURCES[advice.kind] },
         metric: metric as SeoPlanMetric | null,
         doneAt: doneAt.toISOString(),
-        before: valueAt ? { value, date: valueAt.toISOString() } : null,
-        now:
-          latest && typeof latest !== 'string' && latest.date > from
-            ? { value: latest.value, date: latest.date.toISOString() }
-            : null,
+        // an AI score is said over the questions it is compared on
+        before: valueAt
+          ? {
+              value: now && 'before' in now ? now.before : value,
+              date: valueAt.toISOString(),
+            }
+          : null,
+        now: now ? { value: now.value, date: now.date.toISOString() } : null,
         unmeasured,
       };
     });
