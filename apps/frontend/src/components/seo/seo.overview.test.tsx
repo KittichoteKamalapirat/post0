@@ -269,6 +269,8 @@ const ITEMS: Record<string, SeoPlanItem> = {
 const COMPARE = 'Make a video that compares Acme and Buffer';
 const PAGE_TWO = 'Get "schedule reels free" onto page 1';
 const RESULTS = "Did last week's work help?";
+const UNREAD =
+  'We could not read your searches this time. We charged 2 credits, not 4.';
 
 const plan = (patch: Partial<SeoPlan> = {}): SeoPlan => ({
   next: [ITEMS.compare, ITEMS.pageTwo, ITEMS.fixSite],
@@ -916,6 +918,47 @@ describe('the website numbers', () => {
         'We found no Google search numbers for this website yet. You were not charged.'
       )
     ).toBeTruthy();
+  });
+
+  // nothing else on the card says why the list is missing, and the invite to
+  // update would have them pay again
+  it('says when the searches could not be read, and what it cost', async () => {
+    serve(nothing());
+    state.load = () => {
+      serve(full());
+      return reply({ id: 'l1', unread: { credits: 2, price: 4 } }, 201);
+    };
+    nav.push('/seo?tab=overview');
+    show();
+    await card('Your website on Google');
+
+    type('Website', 'acme.com');
+    await press('Load my numbers for 4 credits');
+
+    expect(await screen.findByText(UNREAD)).toBeTruthy();
+    expect(
+      screen.queryByText(
+        'Update your numbers to see the searches nearest page 1.'
+      )
+    ).toBeNull();
+  });
+
+  it('keeps the older list beside that line until a list is read', async () => {
+    servePlan({ detail });
+    state.load = () =>
+      reply({ id: 'l1', unread: { credits: 2, price: 4 } }, 201);
+    show();
+    await card('Your website on Google');
+
+    await press('Update now for 4 credits');
+
+    expect(screen.getByText(UNREAD)).toBeTruthy();
+    expect(screen.getByText('search at 24')).toBeTruthy();
+
+    state.load = () => reply({ id: 'l2' }, 201);
+    await press('Update now for 4 credits');
+
+    expect(screen.queryByText(UNREAD)).toBeNull();
   });
 
   it('shows on each button what the server says it costs', async () => {

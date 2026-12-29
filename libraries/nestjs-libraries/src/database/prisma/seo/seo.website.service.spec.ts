@@ -399,9 +399,10 @@ describe('loading a website’s numbers', () => {
       cost: 0.012,
     });
 
-    await service.load('org', acme);
+    const loaded = await service.load('org', acme);
 
-    // no searches to list, so only the numbers are paid for
+    // no searches to list, so only the numbers are paid for, and nothing failed
+    expect(loaded).not.toMatchObject({ unread: expect.anything() });
     expect(provider.websiteSearches).toHaveBeenCalledTimes(1);
     expect(spent()).toBe(6);
     expect(db.data.seoSiteSnapshot[0].searches).toBe('[]');
@@ -424,8 +425,10 @@ describe('loading a website’s numbers', () => {
       new DataforseoError('unreadable', 0, 0.018)
     );
 
-    await service.load('org', acme);
+    const loaded = await service.load('org', acme);
 
+    // the answer says so, so the card does not invite paying again in silence
+    expect(loaded).toMatchObject({ unread: { credits: 2, price: 4 } });
     expect(spent()).toBe(2);
     expect(db.data.seoLookup[0]).toMatchObject({
       status: 'done',
