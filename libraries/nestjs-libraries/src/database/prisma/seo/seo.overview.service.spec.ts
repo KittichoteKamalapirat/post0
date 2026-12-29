@@ -271,12 +271,14 @@ describe('the SEO overview', () => {
         date: '2026-12-07T09:00:00.000Z',
         top10: 1,
         checked: 3,
+        found: 2,
         averagePosition: 8.5,
       },
       {
         date: '2026-12-14T09:00:00.000Z',
         top10: 2,
         checked: 3,
+        found: 3,
         averagePosition: 14.3,
       },
     ]);
@@ -306,10 +308,29 @@ describe('the SEO overview', () => {
     const { ranks } = await service.get('org');
 
     expect(ranks.points[1]).toMatchObject({ top10: 2, checked: 2 });
+    // the chart falls from 3 to 2, so the change has to say what it counted
     expect(ranks.change.previous).toEqual({
       by: 0,
       since: '2026-12-07T09:00:00.000Z',
+      partial: true,
     });
+  });
+
+  it('says how many keywords the average position is over', async () => {
+    const { service, rankRun } = setup();
+    rankRun('2026-12-14', { planner: 2, calendar: 'no', poster: 'no' });
+
+    const { ranks } = await service.get('org');
+
+    expect(ranks.points).toEqual([
+      {
+        date: '2026-12-14T09:00:00.000Z',
+        top10: 1,
+        checked: 3,
+        found: 1,
+        averagePosition: 2,
+      },
+    ]);
   });
 
   it('gives the website numbers by month, and the audit score of one website', async () => {

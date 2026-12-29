@@ -174,12 +174,14 @@ const full = (patch: Partial<SeoTrends> = {}): SeoTrends =>
           date: '2026-12-15T07:00:00.000Z',
           top10: 2,
           checked: 4,
+          found: 4,
           averagePosition: 12.5,
         },
         {
           date: '2026-12-22T07:00:00.000Z',
           top10: 3,
           checked: 4,
+          found: 4,
           averagePosition: 8.3,
         },
       ],
@@ -637,6 +639,40 @@ describe('the cards', () => {
     ).toBeTruthy();
   });
 
+  it('says which keywords a rank sentence is about', async () => {
+    const ranks = full().ranks;
+    serve(
+      full({
+        ranks: {
+          ...ranks,
+          points: [
+            ranks.points[0],
+            { ...ranks.points[1], top10: 1, found: 1, averagePosition: 2 },
+          ],
+          change: {
+            previous: {
+              by: 0,
+              since: '2026-12-15T07:00:00.000Z',
+              partial: true,
+            },
+            first: null,
+          },
+        },
+      })
+    );
+    show();
+    const block = within(await card('Google rank'));
+
+    expect(
+      block.getByText(
+        'Same number in the top 10 as last week, of the keywords checked both times'
+      )
+    ).toBeTruthy();
+    expect(
+      block.getByText('Average position 2, for 1 of 4 keywords found')
+    ).toBeTruthy();
+  });
+
   it('says when a tracked website was not found', async () => {
     serve(
       full({
@@ -647,6 +683,7 @@ describe('the cards', () => {
               date: '2026-12-22T07:00:00.000Z',
               top10: 0,
               checked: 2,
+              found: 0,
               averagePosition: null,
             },
           ],
