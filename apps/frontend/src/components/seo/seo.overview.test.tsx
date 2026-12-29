@@ -10,11 +10,17 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   SeoChanges,
+  SeoPlan,
+  SeoPlanItem,
   SeoTrends,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { Seo } from './seo';
 
-const api = vi.hoisted(() => ({ request: vi.fn() }));
+const api = vi.hoisted(() => ({
+  request: vi.fn(),
+  compose: vi.fn(),
+  createEnabled: true,
+}));
 const nav = vi.hoisted(() => {
   let search = '';
   const listeners = new Set<() => void>();
@@ -38,10 +44,10 @@ vi.mock('@post0/helpers/utils/custom.fetch', () => ({
 }));
 vi.mock(
   '@post0/frontend/components/launches/helpers/use.open.composer',
-  () => ({ useOpenComposer: () => vi.fn() })
+  () => ({ useOpenComposer: () => api.compose })
 );
 vi.mock('@post0/react/helpers/variable.context', () => ({
-  useVariables: () => ({ createEnabled: true }),
+  useVariables: () => ({ createEnabled: api.createEnabled }),
 }));
 vi.mock('@post0/react/helpers/delete.dialog', () => ({
   deleteDialog: vi.fn(),
@@ -82,7 +88,7 @@ vi.mock('@post0/react/translation/get.transation.service.client', async () => {
 });
 
 const NONE: SeoChanges = { previous: null, first: null };
-const PRICES = { load: 2, history: 17 };
+const PRICES = { load: 4, history: 17 };
 
 const month = (value: string, keywords: number, visits: number) => ({
   month: `${value}-01T00:00:00.000Z`,
@@ -207,6 +213,119 @@ const full = (patch: Partial<SeoTrends> = {}): SeoTrends =>
     ...patch,
   });
 
+const ITEMS = {
+  compare: {
+    kind: 'compare',
+    brand: 'Acme',
+    rival: 'Buffer',
+    rivalCount: 5,
+    ownCount: 0,
+    answered: 6,
+    key: 'compare:buffer',
+    source: 'ai',
+  },
+  answer: {
+    kind: 'answer',
+    brand: 'Acme',
+    question: 'schedule posts from ChatGPT',
+    instead: ['Buffer', 'Later'],
+    key: 'answer:schedule posts from ChatGPT',
+    source: 'ai',
+  },
+  pageTwo: {
+    kind: 'page_two',
+    keyword: 'schedule reels free',
+    domain: 'acme.com',
+    market: 'gb',
+    position: 24,
+    volume: 1300,
+    key: 'page_two:acme.com:gb:schedule reels free',
+    source: 'google',
+  },
+  rankFell: {
+    kind: 'rank_fell',
+    keyword: 'social scheduler',
+    domain: 'acme.com',
+    previous: 8,
+    position: null,
+    key: 'rank_fell:acme.com:social scheduler',
+    source: 'google',
+  },
+  fixSite: {
+    kind: 'fix_site',
+    issue: 'title_long',
+    severity: 'warning',
+    domain: 'acme.com',
+    pages: 8,
+    key: 'fix_site:acme.com:title_long',
+    source: 'site',
+  },
+} satisfies Record<string, SeoPlanItem>;
+
+const COMPARE = 'Make a video that compares Acme and Buffer';
+const PAGE_TWO = 'Get "schedule reels free" onto page 1';
+const RESULTS = "Did last week's work help?";
+
+const plan = (patch: Partial<SeoPlan> = {}): SeoPlan => ({
+  next: [ITEMS.compare, ITEMS.pageTwo, ITEMS.fixSite],
+  more: [ITEMS.answer, ITEMS.rankFell],
+  done: [],
+  detail: { ai: null, ranks: null, searches: null, audit: null },
+  ...patch,
+});
+
+const detail: SeoPlan['detail'] = {
+  ai: {
+    askedAt: '2026-12-22T06:00:00.000Z',
+    questions: [
+      {
+        question: 'best social scheduler',
+        named: 0,
+        answered: 3,
+        rivals: ['Buffer', 'Later'],
+      },
+      {
+        question: 'post one video everywhere',
+        named: 1,
+        answered: 3,
+        rivals: ['Publer'],
+      },
+      {
+        question: 'schedule from a chat',
+        named: 0,
+        answered: 3,
+        rivals: [],
+      },
+    ],
+  },
+  ranks: {
+    domain: 'acme.com',
+    checkedAt: '2026-12-22T07:00:00.000Z',
+    keywords: [
+      { keyword: 'acme', status: 'ranked', position: 1 },
+      { keyword: 'social scheduler', status: 'not_ranked', position: null },
+      { keyword: 'reels planner', status: 'failed', position: null },
+    ],
+  },
+  searches: {
+    listedAt: '2026-12-22T09:00:00.000Z',
+    rows: [24, 31, 47, 52, 60, 71, 88].map((position) => ({
+      keyword: `search at ${position}`,
+      position,
+      volume: position === 24 ? 480 : 90,
+      url: null,
+    })),
+  },
+  audit: {
+    domain: 'acme.com',
+    checkedAt: '2026-12-20T06:00:00.000Z',
+    issues: [
+      { issue: 'title_long', severity: 'warning', pages: 8 },
+      { issue: 'sitemap_none', severity: 'warning', pages: 0 },
+    ],
+  },
+};
+
 const day = (value: string) =>
   new Date(value).toLocaleDateString(undefined, {
     day: 'numeric',
@@ -221,6 +340,8 @@ let state: {
   trends: () => Promise<unknown>;
   load: () => Promise<unknown>;
   weekly: () => Promise<unknown>;
+  plan: () => Promise<unknown>;
+  done: () => Promise<unknown>;
 };
 
 const sent = (method: string, to = '/seo/overview/site') =>
@@ -230,9 +351,18 @@ const sent = (method: string, to = '/seo/overview/site') =>
 const sentHistory = () => sent('POST', '/seo/overview/site/history');
 const reads = () =>
   api.request.mock.calls.filter(([path]) => path === '/seo/overview').length;
+const planReads = () =>
+  api.request.mock.calls.filter(([path]) => path === '/seo/plan').length;
+const undone = () =>
+  api.request.mock.calls
+    .filter(([, options]) => options?.method === 'DELETE')
+    .map(([path]) => path);
 
 const serve = (trends: SeoTrends) => {
   state.trends = () => reply(trends);
+};
+const servePlan = (patch: Partial<SeoPlan> = {}) => {
+  state.plan = () => reply(plan(patch));
 };
 
 beforeEach(() => {
@@ -242,7 +372,11 @@ beforeEach(() => {
     trends: () => reply(full()),
     load: () => reply({ id: 'l1' }, 201),
     weekly: () => reply({ weekly: true }),
+    plan: () => reply(plan()),
+    done: () => reply({ key: 'k' }, 201),
   };
+  api.createEnabled = true;
+  api.compose.mockReset();
   api.request.mockReset();
   api.request.mockImplementation((path: string, options: RequestInit = {}) => {
     if (path === '/seo/overview') {
@@ -253,6 +387,12 @@ beforeEach(() => {
     }
     if (path === '/seo/overview/site/history') {
       return state.load();
+    }
+    if (path === '/seo/plan') {
+      return state.plan();
+    }
+    if (path.startsWith('/seo/plan/done')) {
+      return state.done();
     }
     if (path === '/seo/checks') {
       return reply({
@@ -278,7 +418,18 @@ const show = () =>
     </SWRConfig>
   );
 
-const card = (name: string) => screen.findByRole('region', { name });
+const region = (name: string) => screen.findByRole('region', { name });
+// the cards with their charts and lists are one press away
+const openDetail = async () => {
+  const toggle = await screen.findByRole('button', { name: /the keywords/ });
+  if (toggle.getAttribute('aria-expanded') === 'false') {
+    fireEvent.click(toggle);
+  }
+};
+const card = async (name: string) => {
+  await openDetail();
+  return region(name);
+};
 const open = async () =>
   (await screen.findAllByRole('button', { pressed: true })).map(
     (p) => p.textContent
@@ -721,7 +872,7 @@ describe('the website numbers', () => {
     );
     expect(sent('POST')).toEqual([]);
     const before = reads();
-    await press('Load my numbers for 2 credits');
+    await press('Load my numbers for 4 credits');
 
     expect(sent('POST')).toEqual([{ domain: 'acme.com', market: 'de' }]);
     expect(reads()).toBeGreaterThan(before);
@@ -734,7 +885,7 @@ describe('the website numbers', () => {
     await card('Your website on Google');
 
     type('Website', 'not a website');
-    await press('Load my numbers for 2 credits');
+    await press('Load my numbers for 4 credits');
 
     expect(screen.getByText('Write a website like example.com.')).toBeTruthy();
     expect(sent('POST')).toEqual([]);
@@ -755,7 +906,7 @@ describe('the website numbers', () => {
     await card('Your website on Google');
 
     type('Website', 'acme.com');
-    await press('Load my numbers for 2 credits');
+    await press('Load my numbers for 4 credits');
 
     expect(
       screen.getByText(
@@ -768,7 +919,7 @@ describe('the website numbers', () => {
     show();
     await card('Your website on Google');
 
-    await press('Update now for 2 credits');
+    await press('Update now for 4 credits');
     expect(sent('POST')).toEqual([{ domain: 'acme.com', market: 'gb' }]);
 
     await press('Show the past 12 months for 17 credits');
@@ -779,18 +930,18 @@ describe('the website numbers', () => {
     expect(
       screen.queryByRole('button', { name: /past 12 months/ })
     ).toBeNull();
-    await press('Load my numbers for 2 credits');
+    await press('Load my numbers for 4 credits');
 
     expect(sent('POST')[1]).toEqual({ domain: 'other.com', market: 'gb' });
   });
 
   it('offers no history once the past 12 months are there', async () => {
-    serve(full({ website: website({ prices: { load: 2, history: null } }) }));
+    serve(full({ website: website({ prices: { load: 4, history: null } }) }));
     show();
     const site = within(await card('Your website on Google'));
 
     expect(
-      site.getByRole('button', { name: 'Update now for 2 credits' })
+      site.getByRole('button', { name: 'Update now for 4 credits' })
     ).toBeTruthy();
     expect(site.queryByRole('button', { name: /past 12 months/ })).toBeNull();
   });
@@ -824,9 +975,9 @@ describe('the website numbers', () => {
     const disabled = (name: string) =>
       (site.getByRole('button', { name }) as HTMLButtonElement).disabled;
 
-    expect(disabled('Update now for 2 credits')).toBe(true);
+    expect(disabled('Update now for 4 credits')).toBe(true);
     expect(disabled('Show the past 12 months for 17 credits')).toBe(true);
-    expect(site.getByText('This needs 2 credits and you have 1.')).toBeTruthy();
+    expect(site.getByText('This needs 4 credits and you have 1.')).toBeTruthy();
     expect(
       site.getAllByRole('button', { name: 'Get more credits' })
     ).toHaveLength(1);
@@ -873,7 +1024,7 @@ describe('the website numbers', () => {
       site.getByRole('switch', { name: 'Update every week' });
 
     expect(toggle().getAttribute('aria-checked')).toBe('false');
-    expect(site.getByText('Uses 2 credits a week')).toBeTruthy();
+    expect(site.getByText('Uses 4 credits a week')).toBeTruthy();
 
     serve(
       full({
@@ -1021,5 +1172,390 @@ describe('the website numbers', () => {
       site.getByText('Website numbers cannot be updated right now.')
     ).toBeTruthy();
     expect(site.queryByRole('button', { name: /Update now/ })).toBeNull();
+  });
+});
+
+const link = (name: string) =>
+  screen.getByRole('link', { name }).getAttribute('href')!;
+const ideaOf = (name: string) =>
+  new URL(link(name), 'http://x').searchParams.get('idea');
+
+describe('the plan', () => {
+  it('puts three actions first, each with its evidence', async () => {
+    show();
+    const block = await region("This week's plan");
+    const inside = within(block);
+
+    expect(
+      inside.getByText(
+        '3 things, biggest effect first. Each one starts in Post0.'
+      )
+    ).toBeTruthy();
+    expect(
+      inside.getByText('AI named Buffer in 5 of 6 answers and Acme in 0.')
+    ).toBeTruthy();
+    expect(
+      inside.getByText('1,300 searches a month, and you are at position 24.')
+    ).toBeTruthy();
+    expect(inside.getByText('Title is too long')).toBeTruthy();
+    expect(
+      inside.getByText(
+        'Found on 8 pages of acme.com in your last site check. Keep it to about 60 characters so search results can show all of it.'
+      )
+    ).toBeTruthy();
+
+    const text = block.textContent!;
+    expect(text.indexOf(COMPARE)).toBeLessThan(text.indexOf(PAGE_TWO));
+    expect(text.indexOf(PAGE_TWO)).toBeLessThan(
+      text.indexOf('Title is too long')
+    );
+    // no page writer exists, and no effect is invented
+    expect(text).not.toMatch(/draft|\+\d+ visits/i);
+  });
+
+  it('starts each action on something Post0 has', async () => {
+    show();
+    await region("This week's plan");
+
+    expect(link(`Make a video: ${COMPARE}`)).toMatch(
+      /^\/create\?format=tips&idea=.+&write=1$/
+    );
+    expect(ideaOf(`Make a video: ${COMPARE}`)).toContain(
+      'Compare Acme and Buffer'
+    );
+    expect(ideaOf(`Make a video: ${PAGE_TWO}`)).toContain(
+      '"schedule reels free"'
+    );
+    expect(ideaOf(`Make a video: ${PAGE_TWO}`)).toContain('acme.com');
+    expect(link('Show the 8 pages: Title is too long')).toBe('/seo?tab=site');
+  });
+
+  it('sends what is not set up to where it is set up', async () => {
+    servePlan({
+      next: [
+        { kind: 'start_ai', checkId: 'c1', key: 'start_ai', source: 'ai' },
+        { kind: 'start_ranks', key: 'start_ranks', source: 'google' },
+        { kind: 'start_audit', key: 'start_audit', source: 'site' },
+      ],
+      more: [
+        {
+          kind: 'easier',
+          keyword: 'scheduler',
+          domain: 'acme.com',
+          volume: 12100,
+          key: 'easier:acme.com:scheduler',
+          source: 'google',
+        },
+      ],
+    });
+    show();
+    await region("This week's plan");
+
+    expect(link('Start the weekly check: Start the weekly AI check')).toBe(
+      '/seo?result=c1'
+    );
+    expect(link('Set up rank tracking: Track your Google rank')).toBe(
+      '/seo?tab=ranks'
+    );
+    expect(link('Check my site: Check your website')).toBe('/seo?tab=site');
+    expect(
+      link('Find easier searches: Track easier searches than "scheduler"')
+    ).toBe('/seo?tab=keywords');
+    expect(
+      screen.getByText(
+        '"scheduler" gets 12,100 searches a month and acme.com is not in the top 30. Smaller searches are usually easier to rank for.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('asks for a first AI check where there is none', async () => {
+    servePlan({
+      next: [{ kind: 'start_ai', checkId: null, key: 'start_ai', source: 'ai' }],
+      more: [],
+    });
+    show();
+    await region("This week's plan");
+
+    expect(
+      link('Check AI search: Check what AI says about your brand')
+    ).toBe('/seo?tab=ai');
+    expect(screen.getByText('1 thing. It starts in Post0.')).toBeTruthy();
+    expect(screen.queryByText(/more idea/)).toBeNull();
+  });
+
+  it('folds the other ideas away', async () => {
+    show();
+    const block = within(await region("This week's plan"));
+    const fold = block.getByText('2 more ideas').closest('details')!;
+
+    expect(fold.open).toBe(false);
+    expect(
+      within(fold).getByText('Answer "schedule posts from ChatGPT"')
+    ).toBeTruthy();
+    expect(
+      within(fold).getByText('AI named Buffer, Later here and not Acme.')
+    ).toBeTruthy();
+    expect(
+      within(fold).getByText(
+        'You were at position 8 on Google and are no longer in the top 30.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('writes a post where videos are off', async () => {
+    api.createEnabled = false;
+    show();
+    await region("This week's plan");
+
+    await press('Write a post: Write a post that compares Acme and Buffer');
+    expect(api.compose).toHaveBeenLastCalledWith([
+      { content: 'Acme or Buffer?' },
+    ]);
+    await press(`Write a post: ${PAGE_TWO}`);
+    expect(api.compose).toHaveBeenLastCalledWith([
+      { content: 'schedule reels free' },
+    ]);
+  });
+
+  it('marks an action done and reads the plan again', async () => {
+    show();
+    await region("This week's plan");
+    const before = planReads();
+
+    await press(`Done: ${COMPARE}`);
+
+    expect(sent('POST', '/seo/plan/done')).toEqual([{ key: 'compare:buffer' }]);
+    expect(planReads()).toBeGreaterThan(before);
+  });
+
+  it('says why an action could not be marked done', async () => {
+    state.done = () =>
+      reply({ message: 'This is no longer in your plan.' }, 404);
+    show();
+    await region("This week's plan");
+
+    await press(`Done: ${COMPARE}`);
+
+    expect(screen.getByText('This is no longer in your plan.')).toBeTruthy();
+  });
+
+  it('shows how the done work went, and takes one back', async () => {
+    const at = '2026-12-20T09:00:00.000Z';
+    const later = '2026-12-27T09:00:00.000Z';
+    servePlan({
+      done: [
+        {
+          id: 'd1',
+          item: ITEMS.compare,
+          metric: 'ai_score',
+          doneAt: at,
+          before: { value: 30, date: at },
+          now: { value: 42, date: later },
+        },
+        {
+          id: 'd2',
+          item: ITEMS.pageTwo,
+          metric: 'position',
+          doneAt: at,
+          before: { value: null, date: at },
+          now: { value: 8, date: later },
+        },
+        {
+          id: 'd3',
+          item: ITEMS.fixSite,
+          metric: 'pages',
+          doneAt: at,
+          before: { value: 8, date: at },
+          now: null,
+        },
+      ],
+    });
+    show();
+    const block = within(await region(RESULTS));
+
+    expect(block.getByText('Was 30%, now 42%')).toBeTruthy();
+    expect(block.getByText('Was not in top 30, now 8')).toBeTruthy();
+    expect(block.getByText('Too early')).toBeTruthy();
+    expect(
+      block.getByText(`Pages with this problem · Marked done ${day(at)}`)
+    ).toBeTruthy();
+
+    const before = planReads();
+    await press(`Undo: ${COMPARE}`);
+
+    expect(undone()).toEqual(['/seo/plan/done/d1']);
+    expect(planReads()).toBeGreaterThan(before);
+  });
+
+  it('says nothing about done work before there is any', async () => {
+    show();
+    await region("This week's plan");
+
+    expect(screen.queryByRole('region', { name: RESULTS })).toBeNull();
+  });
+
+  it('says when the list is done', async () => {
+    servePlan({ next: [], more: [] });
+    show();
+
+    expect(
+      await screen.findByText(
+        'You are through this list. New ideas show here as your numbers change.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('keeps the numbers when the plan cannot be read', async () => {
+    state.plan = () => reply({}, 500);
+    show();
+
+    expect(await screen.findByText('Could not load your plan.')).toBeTruthy();
+    expect(await region('Your numbers')).toBeTruthy();
+  });
+});
+
+describe('your numbers', () => {
+  it('says each of the four in a line', async () => {
+    show();
+    const block = within(await region('Your numbers'));
+
+    [
+      '42%',
+      'Up 5 points since last week',
+      '3',
+      'of 4 keywords in the top 10',
+      '1 more keyword in the top 10 than last week',
+      '1,234',
+      'About 230 visits a month (estimate)',
+      '12 more searches in December than in November',
+      '76',
+      `Down 4 points since ${day('2026-11-03T06:00:00.000Z')}`,
+    ].forEach((text) => expect(block.getByText(text)).toBeTruthy());
+    expect(block.queryAllByRole('img')).toHaveLength(0);
+  });
+
+  it('says what is missing and what is paused', async () => {
+    serve(
+      nothing({
+        ai: {
+          brand: 'Acme',
+          points: [],
+          change: NONE,
+          paused: { weeklyCredits: 4 },
+        },
+      })
+    );
+    nav.push('/seo?tab=overview');
+    show();
+    const block = within(await region('Your numbers'));
+
+    expect(block.getByText('Paused: out of credits')).toBeTruthy();
+    expect(block.queryByText(/next weekly check/)).toBeNull();
+    expect(block.getByText('No keywords tracked yet')).toBeTruthy();
+    expect(block.getByText('Not loaded yet')).toBeTruthy();
+    expect(block.getByText('Not checked yet')).toBeTruthy();
+  });
+});
+
+describe('the words behind the numbers', () => {
+  it('are one press away', async () => {
+    show();
+    await region('Your numbers');
+    const toggle = screen.getByRole('button', {
+      name: 'See the keywords behind these',
+    });
+    const website_ = () =>
+      screen.queryByRole('region', { name: 'Your website on Google' });
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(website_()).toBeNull();
+
+    await press('See the keywords behind these');
+    expect(website_()).toBeTruthy();
+
+    await press('Hide the keywords');
+    expect(website_()).toBeNull();
+  });
+
+  it('lists questions, keywords, close searches and problems', async () => {
+    servePlan({ detail });
+    show();
+
+    const ai = within(await card('AI search score'));
+    expect(ai.getByText('best social scheduler')).toBeTruthy();
+    expect(ai.getByText('AI named Buffer, Later instead')).toBeTruthy();
+    expect(
+      ai.getByText('Named you in 1 of 3 answers · Also named Publer')
+    ).toBeTruthy();
+    expect(ai.getByText('Did not name you')).toBeTruthy();
+
+    const ranks = within(await card('Google rank'));
+    expect(ranks.getByText('#1')).toBeTruthy();
+    expect(ranks.getByText('Not in top 30')).toBeTruthy();
+    expect(ranks.getByText('Could not check')).toBeTruthy();
+
+    const site = within(await card('Your website on Google'));
+    expect(site.getByText('Closest to page 1')).toBeTruthy();
+    expect(site.getByText('search at 24')).toBeTruthy();
+    expect(site.getByText('480 searches a month')).toBeTruthy();
+    expect(site.getByText('Position 24')).toBeTruthy();
+    const rest = site.getByText('2 more searches').closest('details')!;
+    expect(rest.open).toBe(false);
+    expect(within(rest).getByText('search at 88')).toBeTruthy();
+    expect(within(rest).queryByText('search at 24')).toBeNull();
+
+    const audit = within(await card('Site check score'));
+    expect(audit.getByText('Title is too long')).toBeTruthy();
+    expect(audit.getByText('8 pages')).toBeTruthy();
+    expect(audit.getByText('No sitemap found')).toBeTruthy();
+    expect(audit.getByText('Whole website')).toBeTruthy();
+  });
+
+  it('says how to get the close searches, or that there are none', async () => {
+    show();
+    const site = within(await card('Your website on Google'));
+    expect(
+      site.getByText('Update your numbers to see the searches nearest page 1.')
+    ).toBeTruthy();
+
+    cleanup();
+    servePlan({
+      detail: {
+        ...detail,
+        searches: { listedAt: '2026-12-22T09:00:00.000Z', rows: [] },
+      },
+    });
+    show();
+    const again = within(await card('Your website on Google'));
+    expect(
+      again.getByText('We found no searches between positions 11 and 100.')
+    ).toBeTruthy();
+  });
+
+  it('opens at the load form from the plan', async () => {
+    servePlan({
+      next: [{ kind: 'load_website', key: 'load_website', source: 'google' }],
+      more: [],
+    });
+    show();
+    await region("This week's plan");
+
+    await press(
+      'Load my numbers: See the searches your website shows up for'
+    );
+
+    const site = await region('Your website on Google');
+    expect(document.activeElement).toBe(site);
+    expect(sent('POST')).toEqual([]);
+  });
+
+  it('reads the plan again once the numbers are in', async () => {
+    show();
+    await card('Your website on Google');
+    const before = planReads();
+
+    await press('Update now for 4 credits');
+
+    expect(planReads()).toBeGreaterThan(before);
   });
 });
