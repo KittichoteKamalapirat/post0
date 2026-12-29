@@ -134,7 +134,6 @@ export class SeoLookupService {
         id,
         {
           status: 'done',
-          result: JSON.stringify(months),
           delivered: months.length,
           ranked: 0,
           credits: delivery.credits,

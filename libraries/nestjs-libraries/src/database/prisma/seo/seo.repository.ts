@@ -982,7 +982,6 @@ export class SeoRepository {
     id: string,
     data: {
       status: 'done';
-      result: string;
       delivered: number;
       ranked: number;
       credits: number;
