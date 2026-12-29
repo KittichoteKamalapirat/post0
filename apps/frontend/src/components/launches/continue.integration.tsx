@@ -27,6 +27,12 @@ interface SuccessState {
   message: string;
 }
 
+// This browser did not ask for the connection: where the channel goes
+interface ConfirmState {
+  platform: string;
+  workspace: string;
+}
+
 export const ContinueIntegration: FC<{
   provider: string;
   searchParams: any;
@@ -41,6 +47,7 @@ export const ContinueIntegration: FC<{
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [twoStepState, setTwoStepState] = useState<TwoStepState | null>(null);
   const [successState, setSuccessState] = useState<SuccessState | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Helper to handle navigation - redirects if logged or returnURL exists, otherwise shows inline
@@ -107,14 +114,15 @@ export const ContinueIntegration: FC<{
     return searchParams;
   }, []);
 
-  useEffect(() => {
+  const connect = useCallback((confirmed: boolean) => {
     (async () => {
       const timezone = String(newDayjs().utcOffset());
 
       // Try public endpoint first (handles both public and fallback scenarios)
       let data = await fetch(`/integrations/social-connect/${provider}`, {
         method: 'POST',
-        body: JSON.stringify({ ...modifiedParams, timezone }),
+        // after the page's parameters: only the button below confirms
+        body: JSON.stringify({ ...modifiedParams, timezone, confirmed }),
       });
 
       // If public endpoint fails with specific errors, try authenticated endpoint
@@ -127,9 +135,19 @@ export const ContinueIntegration: FC<{
         ) {
           data = await fetch(`/integrations/social-connect/${provider}`, {
             method: 'POST',
-            body: JSON.stringify({ ...modifiedParams, timezone }),
+            // after the page's parameters: only the button below confirms
+            body: JSON.stringify({ ...modifiedParams, timezone, confirmed }),
           });
         }
+      }
+
+      if (data.status === HttpStatusCode.PreconditionRequired) {
+        const { confirm } = await data.json().catch(() => ({}));
+        setConfirmState({
+          platform: confirm?.platform || provider,
+          workspace: confirm?.workspace || '',
+        });
+        return;
       }
 
       if (data.status === HttpStatusCode.PreconditionFailed) {
@@ -247,6 +265,10 @@ export const ContinueIntegration: FC<{
         message
       );
     })();
+  }, []);
+
+  useEffect(() => {
+    connect(false);
   }, []);
 
   const onSave = useCallback(
@@ -375,6 +397,56 @@ export const ContinueIntegration: FC<{
               isSaving={isSaving}
             />
           </IntegrationContext.Provider>
+        </div>
+      </div>
+    );
+  }
+
+  // The platform sent back a browser that did not ask for the connection
+  if (confirmState) {
+    const values = {
+      platform: confirmState.platform,
+      workspace: confirmState.workspace,
+      interpolation: { escapeValue: false },
+    };
+    return (
+      <div className="flex flex-1 min-h-screen items-center justify-center bg-post0-canvas text-post0-ink px-[16px]">
+        <div className="w-full max-w-[420px] bg-white border border-post0-line rounded-[20px] p-[28px] flex flex-col gap-[16px] text-center">
+          <h1 className="text-[22px] leading-[28px] font-[600] tracking-[-0.01em]">
+            {t(
+              'connect_confirm_title',
+              'Connect your {{platform}} to the Post0 workspace "{{workspace}}"?',
+              values
+            )}
+          </h1>
+          <p className="text-[14px] leading-[20px] text-post0-muted">
+            {t(
+              'connect_confirm_workspace',
+              'Whoever manages the workspace "{{workspace}}" will be able to schedule and publish posts from your {{platform}} account.',
+              values
+            )}
+          </p>
+          <p className="text-[14px] leading-[20px] text-post0-muted">
+            {t(
+              'connect_confirm_trust',
+              'Only continue if you started this connection yourself, or you trust whoever sent you the link.'
+            )}
+          </p>
+          <button
+            onClick={() => {
+              setConfirmState(null);
+              connect(true);
+            }}
+            className="w-full h-[44px] rounded-full bg-black text-white text-[15px] font-[600] flex items-center justify-center"
+          >
+            {t('connect_confirm_continue', 'Yes, connect my account')}
+          </button>
+          <p className="text-[12px] leading-[16px] text-post0-muted">
+            {t(
+              'connect_confirm_close',
+              'Not what you expected? Close this page and nothing will be connected.'
+            )}
+          </p>
         </div>
       </div>
     );

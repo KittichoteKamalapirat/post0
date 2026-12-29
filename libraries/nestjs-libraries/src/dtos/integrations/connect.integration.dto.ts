@@ -1,4 +1,4 @@
-import { IsDefined, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsDefined, IsOptional, IsString } from 'class-validator';
 
 export class ConnectIntegrationDto {
   @IsString()
@@ -16,4 +16,10 @@ export class ConnectIntegrationDto {
   @IsString()
   @IsOptional()
   refresh?: string;
+
+  // The visitor read where the channel goes and agreed (another browser than
+  // the one that asked for the connection)
+  @IsBoolean()
+  @IsOptional()
+  confirmed?: boolean;
 }
