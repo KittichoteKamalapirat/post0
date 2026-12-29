@@ -607,7 +607,8 @@ export class DataforseoService {
   }
 
   // The searches a website shows up for below page 1, those nearest to it
-  // first. The searches named in asked come back wherever they rank now
+  // first. Only those with a known number of searches a month. The searches
+  // named in asked come back wherever they rank now
   async websiteSearches(
     domain: string,
     market: SeoMarket,

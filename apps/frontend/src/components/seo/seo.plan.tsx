@@ -585,7 +585,7 @@ export const SeoPlanResults: FC<{
   const t = useT();
   const text = usePlanText();
   const { undo, saving, error, heading, said } = useDone(onChanged);
-  const title = t('seo_plan_results', "Did last week's work help?");
+  const title = t('seo_plan_results', 'Did the work help?');
   const undoText = t('seo_plan_undo', 'Undo');
   const metrics = {
     ai_score: t('seo_overview_ai', 'AI search score'),
@@ -872,7 +872,7 @@ export const SeoClosest: FC<{
             {searches
               ? t(
                   'seo_plan_closest_none',
-                  'We found no searches between positions 11 and 100.'
+                  'We found no searches between positions 11 and 100 with a known number of searches a month.'
                 )
               : t(
                   'seo_plan_closest_missing',
