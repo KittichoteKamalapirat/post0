@@ -1373,6 +1373,7 @@ describe('the plan', () => {
           doneAt: at,
           before: { value: 8, date: at },
           now: null,
+          unmeasured: null,
         },
       ],
     });
@@ -1391,6 +1392,31 @@ describe('the plan', () => {
 
     expect(undone()).toEqual(['/seo/plan/done/d1']);
     expect(planReads()).toBeGreaterThan(before);
+  });
+
+  it('says why work has no newer number, and not that it is too early', async () => {
+    const at = '2026-12-20T09:00:00.000Z';
+    servePlan({
+      done: (['unlisted', 'untracked', 'unchecked'] as const).map(
+        (unmeasured) => ({
+          id: unmeasured,
+          item: ITEMS.pageTwo,
+          metric: 'position' as const,
+          doneAt: at,
+          before: { value: 14, date: at },
+          now: null,
+          unmeasured,
+        })
+      ),
+    });
+    show();
+    const block = within(await region(RESULTS));
+
+    expect(block.getByText('Not in the latest list of searches')).toBeTruthy();
+    expect(block.getByText('Not tracked now')).toBeTruthy();
+    expect(block.getByText('Not in your latest rank check')).toBeTruthy();
+    expect(block.queryByText('Too early')).toBeNull();
+    expect(block.queryByText(/top 30/)).toBeNull();
   });
 
   it('says nothing about done work before there is any', async () => {

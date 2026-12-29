@@ -49,6 +49,11 @@ const missing = (keyword: string, unread?: number): SeoRank => ({
   top: [],
   ...(unread ? { unread } : {}),
 });
+const failed = (keyword: string): SeoRank => ({
+  keyword,
+  status: 'failed',
+  top: [],
+});
 const runs = (keywords: string[], ...checks: [string, SeoRank[]][]) =>
   rankRows(
     keywords,
@@ -430,28 +435,117 @@ describe('how the work marked done went', () => {
     ]);
   });
 
+  const pageTwo = (keyword: string, domain = 'acme.com') => ({
+    kind: 'page_two',
+    keyword,
+    domain,
+    market: 'gb',
+  });
+  const onGoogle = (kind: string, keyword: string, domain = 'acme.com') => ({
+    kind,
+    keyword,
+    domain,
+    market: 'gb',
+  });
+
   it('says nothing new until something newer was measured', () => {
-    const [ai, search, site] = planResults(
+    const results = planResults(
       [
         stored({ kind: 'compare' }, 'ai_score', 33, '2026-12-14', '2026-12-14'),
-        stored(
-          {
-            kind: 'page_two',
-            keyword: 'gone since',
-            domain: 'acme.com',
-            market: 'gb',
-          },
-          'position',
-          18,
-          '2026-12-01'
-        ),
+        // the list it is missing from is the one it was marked against
+        stored(pageTwo('gone since'), 'position', 18, '2026-12-13'),
         stored({ kind: 'load_website' }, null, null, null),
       ],
       full,
       NOW
     );
 
-    expect([ai.now, search.now, site.now]).toEqual([null, null, null]);
+    expect(results.map((p) => [p.now, p.unmeasured])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it('reads the last rank check that could tell, past one that could not', () => {
+    const rows = runs(
+      ['social planner', 'post scheduler'],
+      [
+        '2026-12-01',
+        [ranked('social planner', 4), ranked('post scheduler', 20)],
+      ],
+      [
+        '2026-12-07',
+        [ranked('social planner', 9), ranked('post scheduler', 18)],
+      ],
+      ['2026-12-14', [failed('social planner'), missing('post scheduler', 1)]]
+    );
+
+    const results = planResults(
+      [
+        stored(
+          onGoogle('rank_fell', 'social planner'),
+          'position',
+          4,
+          '2026-12-01',
+          '2026-12-02'
+        ),
+        stored(
+          onGoogle('rank_low', 'post scheduler'),
+          'position',
+          20,
+          '2026-12-01',
+          '2026-12-02'
+        ),
+      ],
+      { ...full, ranks: { ...full.ranks, rows } },
+      NOW
+    );
+
+    expect(results.map((p) => p.now)).toEqual([
+      { value: 9, date: day('2026-12-07').toISOString() },
+      { value: 18, date: day('2026-12-07').toISOString() },
+    ]);
+  });
+
+  it('says a search is missing from a newer list, not that it is too early', () => {
+    const [result] = planResults(
+      [stored(pageTwo('gone since'), 'position', 18, '2026-12-01')],
+      full,
+      NOW
+    );
+
+    expect([result.now, result.unmeasured]).toEqual([null, 'unlisted']);
+  });
+
+  it.each([
+    ['a keyword taken off the tracker', onGoogle('rank_low', 'dropped')],
+    [
+      'a keyword of a website tracked before',
+      onGoogle('rank_fell', 'social planner', 'old.example'),
+    ],
+    [
+      'a search of a website followed before',
+      pageTwo('schedule tiktok', 'old.example'),
+    ],
+  ])('says %s is not tracked now', (_, action) => {
+    const [result] = planResults(
+      [stored(action, 'position', 18, '2026-12-01')],
+      full,
+      NOW
+    );
+
+    expect([result.now, result.unmeasured]).toEqual([null, 'untracked']);
+  });
+
+  it('says a keyword is not in the latest rank check run by hand', () => {
+    const [result] = planResults(
+      [stored(onGoogle('rank_low', 'dropped'), 'position', 18, '2026-12-01')],
+      { ...full, ranks: { ...full.ranks, tracking: false } },
+      NOW
+    );
+
+    expect([result.now, result.unmeasured]).toEqual([null, 'unchecked']);
   });
 
   it('counts a problem the newer website check no longer finds as 0 pages', () => {
