@@ -324,6 +324,63 @@ describe('loading a website’s numbers', () => {
     }
   );
 
+  const nothing = {
+    keywords: 0,
+    top3: 0,
+    from4To10: 0,
+    from11To20: 0,
+    from21To100: 0,
+    visits: 0,
+  };
+
+  it('charges nothing for 12 months of zeros', async () => {
+    const { service, provider, db, spent } = setup();
+    provider.websiteHistory.mockResolvedValue({
+      months: [month('2026-10', nothing), month('2026-11', nothing)],
+      cost: 0.1344,
+    });
+
+    await expect(service.loadHistory('org', acme)).rejects.toMatchObject({
+      ...status(422),
+      message:
+        'We found no Google search numbers for this website in the past 12 months. You were not charged.',
+    });
+
+    expect(spent()).toBe(0);
+    expect(db.data.seoSiteSnapshot).toEqual([]);
+  });
+
+  it('charges nothing for zeros the first time a website is loaded', async () => {
+    const { service, provider, db, spent } = setup();
+    provider.websiteNumbers.mockResolvedValue({
+      months: [month('2026-12', nothing)],
+      cost: 0.012,
+    });
+
+    await expect(service.load('org', acme)).rejects.toMatchObject({
+      ...status(422),
+      message:
+        'We found no Google search numbers for this website yet. You were not charged.',
+    });
+
+    expect(spent()).toBe(0);
+    expect(db.data.seoWebsite).toEqual([]);
+  });
+
+  it('keeps a real zero for a website that had numbers', async () => {
+    const { service, provider, spent } = setup();
+    await service.load('org', acme);
+    provider.websiteNumbers.mockResolvedValue({
+      months: [month('2026-12', nothing)],
+      cost: 0.012,
+    });
+
+    await service.load('org', acme);
+
+    expect(spent()).toBe(4);
+    expect((await service.get('org')).points).toMatchObject([{ keywords: 0 }]);
+  });
+
   it('asks nothing when the credits do not cover it', async () => {
     const { service, provider, db } = setup({ pro: false });
     db.data.credits.push({
