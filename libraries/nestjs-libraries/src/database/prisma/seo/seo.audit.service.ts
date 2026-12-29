@@ -75,7 +75,7 @@ export class SeoAuditService {
   ) {}
 
   async start(org: string, { domain }: SeoWebsiteDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const site = this._siteCheckService.address(domain);
     const client = this._temporalService.client?.getRawClient();
     if (!client) {
@@ -133,7 +133,7 @@ export class SeoAuditService {
   }
 
   async list(org: string): Promise<SeoAuditList> {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     await this.closeCutOff(org);
     return {
       maxPages: auditMaxPages(),
@@ -143,7 +143,7 @@ export class SeoAuditService {
   }
 
   async get(org: string, id: string, page?: number): Promise<SeoAuditDetail> {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     await this.closeCutOff(org);
     const audit = await this.find(org, id);
     const report = audit.report as SeoAuditReport | null;
@@ -177,7 +177,7 @@ export class SeoAuditService {
 
   // the background work notices at its next page, and stops
   async cancel(org: string, id: string) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     await this.find(org, id);
     await this._repository.endAudit(org, id, { status: 'cancelled' });
     return { id };

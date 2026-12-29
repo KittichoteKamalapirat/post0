@@ -129,7 +129,7 @@ export class SeoOverviewService {
   }
 
   async get(org: string): Promise<SeoTrends> {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     // before the history and the balance, where a cut off run shows as failed
     await this._seoService.closeCutOffLookups(org);
     const trackers = Promise.all([

@@ -187,7 +187,7 @@ export class SeoPlanService {
   }
 
   async get(org: string): Promise<SeoPlan> {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const now = new Date();
     const [evidence, done] = await Promise.all([
       this.evidence(org),
@@ -207,7 +207,7 @@ export class SeoPlanService {
   // Only advice the stored data gives now can be marked, so nothing a browser
   // sends is kept but which one it was
   async markDone(org: string, { key }: MarkSeoPlanDoneDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const evidence = await this.evidence(org);
     const item = planCandidates(evidence).find((p) => p.key === key);
     if (!item) {
@@ -227,7 +227,7 @@ export class SeoPlanService {
   }
 
   async undo(org: string, id: string) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     await this._seoRepository.deletePlanDone(org, id);
     return { id };
   }

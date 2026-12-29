@@ -114,7 +114,7 @@ export class SeoRankTrackerService {
   ) {}
 
   async get(org: string) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     // before the history, where a run that was cut off shows as failed
     await this._seoService.closeCutOffLookups(org);
     const tracker = await this._seoRepository.getRankTracker(org);
@@ -124,7 +124,7 @@ export class SeoRankTrackerService {
   // A newer check of the same site and country keeps the history. Any other
   // check replaces what was tracked
   async start(org: string, { lookupId }: StartSeoRankTrackerDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     if (!this._dataforseoService.enabled()) {
       throw new HttpException(CANNOT_RUN, 503);
     }
@@ -200,7 +200,7 @@ export class SeoRankTrackerService {
 
   // what the next run checks, nothing is asked or charged now
   async setKeywords(org: string, id: string, { keywords }: SeoRankKeywordsDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     return this.changed(
       await this._seoRepository.updateRankTracker(org, id, { keywords }),
       id
@@ -212,7 +212,7 @@ export class SeoRankTrackerService {
     id: string,
     { emailEnabled }: UpdateSeoTrackerDto
   ) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     return this.changed(
       await this._seoRepository.updateRankTracker(org, id, { emailEnabled }),
       id
@@ -220,7 +220,7 @@ export class SeoRankTrackerService {
   }
 
   async stop(org: string, id: string) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     return this.changed(await this._seoRepository.stopRankTracker(org, id), id);
   }
 

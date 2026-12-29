@@ -69,7 +69,7 @@ export class SeoTrackerService {
   ) {}
 
   async start(org: string, { checkId }: StartSeoTrackerDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     if (!this._dataforseoService.enabled()) {
       throw new HttpException(CANNOT_RUN, 503);
     }
@@ -109,7 +109,7 @@ export class SeoTrackerService {
   }
 
   async stop(org: string, id: string) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const { count } = await this._seoRepository.stopTracker(org, id);
     if (!count) {
       throw new HttpException('Weekly check not found', 404);
@@ -122,7 +122,7 @@ export class SeoTrackerService {
     id: string,
     { emailEnabled }: UpdateSeoTrackerDto
   ) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const { count } = await this._seoRepository.setTrackerEmail(
       org,
       id,

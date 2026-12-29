@@ -221,7 +221,7 @@ export class SeoLookupService {
     }
 
     if (balance.left < credits) {
-      throw notEnoughCredits('Not enough credits');
+      throw notEnoughCredits(org, 'Not enough credits');
     }
 
     const { counter, perDay, daily } = cap;
@@ -262,7 +262,7 @@ export class SeoLookupService {
     work: () => Promise<Delivery>,
     start: Start = {}
   ) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     if (!this._dataforseoService.enabled()) {
       throw new HttpException(CANNOT_RUN, 503);
     }
@@ -461,7 +461,7 @@ export class SeoLookupService {
   }
 
   async getLookups(org: string, kind: SeoLookupKind) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     // before the list, which must show what reading the balance closed
     const credits = await this._seoService.credits(org);
     const lookups = await this._seoRepository.getLookups(org, kind);
@@ -481,7 +481,7 @@ export class SeoLookupService {
   }
 
   async getLookup(org: string, id: string) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     await this._seoService.closeCutOffLookups(org);
     const lookup = await this._seoRepository.getLookup(org, id);
     // a website load has no result of this shape to show

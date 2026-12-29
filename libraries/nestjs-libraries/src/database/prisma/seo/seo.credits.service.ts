@@ -19,7 +19,7 @@ export class SeoCreditsService {
     private _paymentService: PaymentService
   ) {}
 
-  private assertEnabled(on = SeoService.packsEnabled()) {
+  private assertEnabled(on: boolean) {
     if (!on) {
       throw new HttpException('Not found', 404);
     }
@@ -30,7 +30,7 @@ export class SeoCreditsService {
   }
 
   async list(org: string) {
-    this.assertEnabled();
+    this.assertEnabled(SeoService.packsEnabled(org));
     const purchases = await this._subscriptionService.getCreditPurchases(
       org,
       SEO_CREDITS_TYPE
@@ -53,7 +53,7 @@ export class SeoCreditsService {
   }
 
   async buy(org: Organization, user: User, packId: string) {
-    this.assertEnabled();
+    this.assertEnabled(SeoService.packsEnabled(org.id));
     if (org.post0Guest || user.post0Guest) {
       throw new HttpException('Sign in before purchasing.', 403);
     }
@@ -76,7 +76,7 @@ export class SeoCreditsService {
 
   async confirm(org: string, session: string) {
     // a checkout opened while packs were sold can be paid after they stop
-    this.assertEnabled(SeoService.enabled());
+    this.assertEnabled(SeoService.enabledFor(org));
     return this.provider().confirmCredits(org, session);
   }
 }

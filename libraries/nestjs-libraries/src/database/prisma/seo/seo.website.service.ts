@@ -112,7 +112,7 @@ export class SeoWebsiteService {
     org: string,
     read?: ReturnType<SeoWebsiteService['readTrackers']>
   ): Promise<SeoWebsiteBlock> {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const [site, { ai, rank }] = await Promise.all([
       this._seoRepository.getWebsite(org),
       this.trackers(org, read),
@@ -191,7 +191,7 @@ export class SeoWebsiteService {
     history: boolean,
     allowed?: () => Promise<boolean>
   ) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const lookup = await this._seoLookupService.checkWebsite(
       org,
       website,
@@ -229,7 +229,7 @@ export class SeoWebsiteService {
   }
 
   async setWeekly(org: string, { weekly }: UpdateSeoWebsiteDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const site = await this._seoRepository.getWebsite(org);
     if (!site) {
       throw new HttpException(NO_WEBSITE, 404);
