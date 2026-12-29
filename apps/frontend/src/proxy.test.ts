@@ -159,6 +159,50 @@ describe('AI search switch', () => {
     const response = await request('/seo');
     expect(response.status).toBe(200);
     expect(response.headers.get('x-middleware-next')).toBe('1');
+    // with no list there is nothing to ask
+    expect(internalFetch).not.toHaveBeenCalled();
+  });
+
+  describe('held to a list of workspaces', () => {
+    const answer = (self: () => Promise<Response>) => {
+      vi.stubEnv('POST0_SEO_ENABLED', 'true');
+      vi.stubEnv('POST0_SEO_ORGS', 'ours');
+      vi.mocked(internalFetch).mockImplementation(self);
+    };
+
+    it('serves the page to a workspace that has it', async () => {
+      answer(async () => Response.json({ seoEnabled: true }));
+      const response = await request('/seo');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+    });
+
+    it.each([
+      ['is not on the list', async () => Response.json({ seoEnabled: false })],
+      ['cannot be told', async () => new Response(null, { status: 401 })],
+      [
+        'cannot be asked',
+        async (): Promise<Response> => {
+          throw new Error('down');
+        },
+      ],
+    ])('answers 404 when the workspace %s', async (_, self) => {
+      answer(self);
+      const response = await request('/seo');
+      expect(response.status).toBe(404);
+    });
+
+    it('asks about the account an admin is viewing', async () => {
+      answer(async () => Response.json({ seoEnabled: true }));
+      const req = new NextRequest('https://dev.post0.ai/seo');
+      req.cookies.set('auth', 'dummy');
+      req.cookies.set('impersonate', 'viewed');
+      await proxy(req);
+      expect(internalFetch).toHaveBeenCalledWith('/user/self', {
+        cache: 'no-store',
+        headers: { impersonate: 'viewed' },
+      });
+    });
   });
 
   it('sends a signed out visitor to log in as for any app page', async () => {

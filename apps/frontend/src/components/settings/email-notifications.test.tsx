@@ -10,12 +10,12 @@ import { SWRConfig } from 'swr';
 import EmailNotificationsComponent from './email-notifications.component';
 
 const request = vi.hoisted(() => vi.fn());
-const variables = vi.hoisted(() => ({ seoEnabled: true }));
+const user = vi.hoisted(() => ({ seoEnabled: true }));
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => request,
 }));
-vi.mock('@post0/react/helpers/variable.context', () => ({
-  useVariables: () => variables,
+vi.mock('@post0/frontend/components/layout/user.context', () => ({
+  useUser: () => user,
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: vi.fn() }),
@@ -34,7 +34,7 @@ const SAVED = {
 afterEach(() => {
   cleanup();
   request.mockReset();
-  variables.seoEnabled = true;
+  user.seoEnabled = true;
 });
 
 const show = async () => {
@@ -69,8 +69,8 @@ it('switches the weekly SEO emails off for the person alone', async () => {
   });
 });
 
-it('offers no such switch where the SEO page is off', async () => {
-  variables.seoEnabled = false;
+it('offers no such switch to a workspace without SEO', async () => {
+  user.seoEnabled = false;
   await show();
 
   expect(
