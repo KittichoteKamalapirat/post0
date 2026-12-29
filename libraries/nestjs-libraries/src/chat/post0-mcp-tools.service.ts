@@ -576,7 +576,8 @@ const websiteSchema = z
       estimatedVisits: seoChangesSchema,
     }),
   })
-  .nullable();
+  .nullable()
+  .describe('Null until the customer loads it on the SEO page.');
 
 const changesOf = ({ previous, first }: SeoChanges) => ({
   previous: previous && { by: previous.by, since: previous.since },
