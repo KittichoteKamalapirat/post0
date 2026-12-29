@@ -969,6 +969,8 @@ const point = (
   score: percent === null ? null : { percent, mentioned: 1, answered: 4 },
 });
 const day = (checkId: { createdAt: string }) => seoDate(checkId.createdAt);
+// "last week" is only said of a check that is recent, so these name the day
+const today = () => vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
 
 const tracker = (
   history: ReturnType<typeof point>[],
@@ -999,6 +1001,7 @@ it('shows no weekly score until a check is repeated weekly', async () => {
 });
 
 it('shows the latest weekly score, when it runs next and what it uses', async () => {
+  today();
   const history = [point('c0', 7, 25), point('c1', 0, 50)];
   state.overview = overview({ tracker: tracker(history) });
   show();
@@ -1054,10 +1057,25 @@ it.each([
     'Up 10 points since last week',
   ],
 ])('says how the score moved after %s', async (_, history, words) => {
+  today();
   state.overview = overview({ tracker: tracker(history) });
   show();
 
   expect(within(await weekly()).getByText(words)).toBeTruthy();
+});
+
+it.each([
+  ['the last check is weeks old', '2027-01-20T12:00:00Z', [7, 0]],
+  ['the two are days apart', '2026-12-28T12:00:00Z', [3, 0]],
+])('names the day it compares with when %s', async (_, now, [then, last]) => {
+  vi.setSystemTime(new Date(now));
+  const history = [point('c0', then, 40), point('c1', last, 50)];
+  state.overview = overview({ tracker: tracker(history) });
+  show();
+
+  expect(
+    within(await weekly()).getByText(`Up 10 points since ${day(history[0])}`)
+  ).toBeTruthy();
 });
 
 it('names the day of the last score when it is more than a week old', async () => {

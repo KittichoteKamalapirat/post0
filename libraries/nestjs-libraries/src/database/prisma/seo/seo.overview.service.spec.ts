@@ -22,7 +22,7 @@ jest.mock(
 
 const day = (date: string) => new Date(`${date}T09:00:00Z`);
 
-const setup = () => {
+const setup = ({ used = 4, pro = true } = {}) => {
   const db = seoMemory();
   db.workspace('org');
   db.workspace('other');
@@ -43,10 +43,10 @@ const setup = () => {
     repository,
     provider as never,
     {
-      usedCredits: async () => 4,
+      usedCredits: async () => used,
       extraCredits: async () => ({ extra: 0, covered: 0 }),
     } as never,
-    { enabled: () => true, hasActivePro: async () => true } as never,
+    { enabled: () => true, hasActivePro: async () => pro } as never,
     {} as never
   );
   const website = new SeoWebsiteService(
@@ -229,6 +229,33 @@ describe('the SEO overview', () => {
       previous: { by: 50, since: '2026-12-07T09:00:00.000Z' },
       first: { by: 100, since: '2026-11-30T09:00:00.000Z' },
     });
+  });
+
+  it.each([
+    ['the sweep paused them', { used: 4, pro: true }, 'credits'],
+    ['free credits do not cover a week', { used: 29, pro: false }, null],
+  ])('says both weekly checks are paused when %s', async (_, account, why) => {
+    const { service, db, aiRun, rankRun } = setup(account);
+    aiRun('2026-12-07', [true]);
+    rankRun('2026-12-07', { planner: 3, calendar: 4 });
+    db.data.seoTracker[0].pausedReason = why;
+    db.data.seoRankTracker[0].pausedReason = why;
+
+    const { ai, ranks } = await service.get('org');
+
+    expect(ai.paused).toEqual({ weeklyCredits: 2 });
+    expect(ranks.paused).toEqual({ weeklyCredits: 2 });
+  });
+
+  it('says nothing of a pause while the weekly checks can run', async () => {
+    const { service, aiRun, rankRun } = setup();
+    aiRun('2026-12-07', [true]);
+    rankRun('2026-12-07', { planner: 3 });
+
+    const { ai, ranks } = await service.get('org');
+
+    expect(ai.paused).toBeNull();
+    expect(ranks.paused).toBeNull();
   });
 
   it('counts the keywords in the top 10 and their average position', async () => {

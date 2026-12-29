@@ -240,6 +240,7 @@ const serve = (trends: SeoTrends) => {
 };
 
 beforeEach(() => {
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
   nav.push('/seo');
   state = {
     trends: () => reply(full()),
@@ -269,7 +270,10 @@ beforeEach(() => {
     return reply({}, 404);
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const show = () =>
   render(
@@ -385,11 +389,15 @@ describe('the cards', () => {
     const site = within(await card('Your website on Google'));
     expect(site.getByText('1,234')).toBeTruthy();
     expect(site.getByText('230')).toBeTruthy();
-    expect(site.getByText('12 more searches than last month')).toBeTruthy();
     expect(
-      site.getByText('20 fewer estimated visits than last month')
+      site.getByText('12 more searches in December than in November')
     ).toBeTruthy();
-    expect(site.getByText('334 more searches than in Oct 2026')).toBeTruthy();
+    expect(
+      site.getByText('20 fewer estimated visits in December than in November')
+    ).toBeTruthy();
+    expect(
+      site.getByText('334 more searches in December than in October')
+    ).toBeTruthy();
     expect(
       site.getByText(
         'Estimated visits from Google a month. An estimate from search positions, not your real traffic.'
@@ -476,13 +484,104 @@ describe('the cards', () => {
       ai.getByText(`Same as on ${day('2026-11-03T06:00:00.000Z')}`)
     ).toBeTruthy();
     const site = within(await card('Your website on Google'));
-    const september = monthName('2026-09-01T00:00:00.000Z');
     expect(
-      site.getByText(`10 fewer searches than in ${september}`)
+      site.getByText('10 fewer searches in December than in September')
     ).toBeTruthy();
     expect(
-      site.getByText(`Same estimated visits as in ${september}`)
+      site.getByText('Same estimated visits in December as in September')
     ).toBeTruthy();
+  });
+
+  it('adds the year to a month from a year ago', async () => {
+    serve(
+      full({
+        website: website({
+          points: [month('2025-12', 100, 5), month('2026-12', 148, 5)],
+          change: {
+            keywords: {
+              previous: { by: 48, since: '2025-12-01T00:00:00.000Z' },
+              first: { by: 48, since: '2025-12-01T00:00:00.000Z' },
+            },
+            visits: NONE,
+          },
+        }),
+      })
+    );
+    show();
+    const site = within(await card('Your website on Google'));
+    const then = new Date('2025-12-01').toLocaleDateString(undefined, {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+
+    expect(
+      site.getByText(`48 more searches in December than in ${then}`)
+    ).toBeTruthy();
+  });
+
+  // a check that stopped coming must not read as this week's news
+  it('names the day it compares with once the latest check is old', async () => {
+    vi.setSystemTime(new Date('2027-02-20T12:00:00Z'));
+    show();
+    const since = day('2026-12-15T06:00:00.000Z');
+
+    const ai = within(await card('AI search score'));
+    expect(ai.getByText(`Up 5 points since ${since}`)).toBeTruthy();
+    const ranks = within(await card('Google rank'));
+    expect(
+      ranks.getByText(`1 more keyword in the top 10 than on ${since}`)
+    ).toBeTruthy();
+    const site = within(await card('Your website on Google'));
+    expect(
+      site.getByText('12 more searches in December than in November')
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['AI search score', { left: 1, limit: 30, monthly: false }, 'Upgrade'],
+    ['Google rank', { left: 1, limit: 300, monthly: true }, ''],
+  ])('says %s is paused when out of credits', async (name, credits, offer) => {
+    const paused = { weeklyCredits: 4 };
+    serve(
+      full({
+        credits: { ...credits, canBuy: true },
+        ai: { ...full().ai, paused },
+        ranks: { ...full().ranks, paused },
+      })
+    );
+    show();
+    const block = within(await card(name));
+
+    expect(block.getByText('Paused: out of credits')).toBeTruthy();
+    expect(
+      block.getByText('It starts again when you have 4 credits.')
+    ).toBeTruthy();
+    expect(
+      block.getByRole('button', { name: 'Get more credits' })
+    ).toBeTruthy();
+    expect(
+      block.queryAllByRole('button', { name: 'Upgrade to Post0 Pro' })
+    ).toHaveLength(offer ? 1 : 0);
+  });
+
+  it('does not promise a next check to a paused one that has none yet', async () => {
+    serve(
+      nothing({
+        ai: {
+          brand: 'Acme',
+          points: [],
+          change: NONE,
+          paused: { weeklyCredits: 4 },
+        },
+      })
+    );
+    nav.push('/seo?tab=overview');
+    show();
+    const ai = within(await card('AI search score'));
+
+    expect(ai.getByText('Paused: out of credits')).toBeTruthy();
+    expect(ai.queryByText(/next weekly check/)).toBeNull();
   });
 
   it('says what an empty card needs, with one way to start', async () => {
