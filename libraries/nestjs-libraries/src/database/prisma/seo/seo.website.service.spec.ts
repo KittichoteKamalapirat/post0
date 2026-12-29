@@ -231,12 +231,16 @@ describe('loading a website’s numbers', () => {
       'We found no Google search numbers for this website yet. You were not charged.',
     ],
   ])(
-    'charges nothing and keeps nothing when the provider %s',
+    'charges nothing and says why when the provider %s',
     async (_, answer, error) => {
       const { service, provider, db, spent } = setup();
       provider.websiteHistory.mockImplementation(answer);
 
-      await service.load('org', acme);
+      // a load has no result screen, so the press itself has to say it
+      await expect(service.load('org', acme)).rejects.toMatchObject({
+        ...status(422),
+        message: error,
+      });
 
       expect(spent()).toBe(0);
       expect(db.data.seoSiteSnapshot).toEqual([]);
