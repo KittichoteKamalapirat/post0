@@ -16,3 +16,14 @@ export const seoOrgs = () =>
 // whether a page that knows no workspace may speak of SEO as anyone's to use
 export const seoOpenToAll = () =>
   process.env.POST0_SEO_ENABLED === 'true' && !seoOrgs();
+
+// the line the server writes as it starts. How many, never which
+export const seoStartupLine = () => {
+  if (process.env.POST0_SEO_ENABLED !== 'true') {
+    return 'SEO is off';
+  }
+  const orgs = seoOrgs();
+  return orgs
+    ? `SEO is open to ${orgs.length} listed workspace(s)`
+    : 'SEO is open to every workspace';
+};

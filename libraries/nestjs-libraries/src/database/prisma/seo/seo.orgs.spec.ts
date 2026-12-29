@@ -1,4 +1,4 @@
-import { seoOpenToAll, seoOrgs } from './seo.orgs';
+import { seoOpenToAll, seoOrgs, seoStartupLine } from './seo.orgs';
 import { SeoService } from './seo.service';
 
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
@@ -84,6 +84,23 @@ describe('the workspaces SEO is open to', () => {
     set({});
     expect(seoOrgs()).toBeUndefined();
   });
+
+  it.each([
+    [undefined, 'ours', 'SEO is off'],
+    ['true', undefined, 'SEO is open to every workspace'],
+    ['true', 'ours, also-ours', 'SEO is open to 2 listed workspace(s)'],
+    ['true', '', 'SEO is open to 0 listed workspace(s)'],
+  ])(
+    'tells at start with the switch %p and the list %p, naming no one',
+    (enabled, list, line) => {
+      set({
+        ...(enabled === undefined ? {} : { POST0_SEO_ENABLED: enabled }),
+        ...(list === undefined ? {} : { POST0_SEO_ORGS: list }),
+      });
+
+      expect(seoStartupLine()).toBe(line);
+    }
+  );
 
   it('sells packs only to a workspace SEO is open to', () => {
     set({
