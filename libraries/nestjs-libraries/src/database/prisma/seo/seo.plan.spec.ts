@@ -202,7 +202,6 @@ describe('what the plan advises', () => {
         position: 24,
         volume: 480,
       },
-      expect.objectContaining({ keyword: 'post scheduler', volume: 300 }),
       expect.objectContaining({ keyword: 'reels planner', volume: 90 }),
       {
         key: 'fix_site:acme.com:title_missing',
@@ -213,6 +212,12 @@ describe('what the plan advises', () => {
         domain: 'acme.com',
         pages: 2,
       },
+      // the rank check saw it too, so its word is the one passed on
+      expect.objectContaining({
+        kind: 'rank_low',
+        keyword: 'post scheduler',
+        position: 14,
+      }),
       {
         key: 'answer:Which tool schedules reels?',
         source: 'ai',
@@ -317,6 +322,36 @@ describe('what the plan advises', () => {
         .filter((p) => p.source === 'google')
         .map((p) => p.kind)
     ).toEqual(['load_website']);
+  });
+
+  const listed = (rank: SeoRank, market = 'gb') =>
+    keys(
+      planCandidates({
+        ...full,
+        ranks: {
+          ...full.ranks,
+          market: market as 'gb',
+          rows: runs([rank.keyword], ['2026-12-14', [rank]]),
+        },
+      })
+    ).filter((p) => p.startsWith('page_two'));
+
+  it.each([
+    ['in the top 10', ranked('reels planner', 5)],
+    ['further down', ranked('reels planner', 22)],
+    ['outside the top 30', missing('reels planner')],
+  ])('quotes no listed position of a keyword it found %s', (_, rank) => {
+    expect(listed(rank)).not.toContain('page_two:acme.com:gb:reels planner');
+  });
+
+  it.each([
+    ['could not be checked', failed('reels planner'), 'gb'],
+    ['could not all be read', missing('reels planner', 2), 'gb'],
+    ['was checked in another country', ranked('reels planner', 5), 'us'],
+  ])('keeps the listed position of a keyword that %s', (_, rank, market) => {
+    expect(listed(rank, market)).toContain(
+      'page_two:acme.com:gb:reels planner'
+    );
   });
 
   it('asks for easier keywords only with a stored number of searches', () => {
