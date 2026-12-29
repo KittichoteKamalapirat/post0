@@ -285,8 +285,11 @@ describe('what the plan advises', () => {
     ],
     ['is in one answer only', [answer('a?', ['Buffer'])]],
     [
-      'is one the answers were not read for',
-      [answer('a?', [], { status: 'failed' })],
+      'is named only by answers that were not read',
+      [
+        answer('a?', ['Buffer'], { status: 'failed' }),
+        answer('b?', ['Buffer'], { status: 'failed' }),
+      ],
     ],
   ])('compares with no rival that %s', (_, answers) => {
     expect(
