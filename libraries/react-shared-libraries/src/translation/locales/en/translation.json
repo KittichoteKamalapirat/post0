@@ -1223,6 +1223,7 @@
   "seo_overview_ai_open": "Open AI search",
   "seo_overview_ai_start": "Start with AI search",
   "seo_overview_ai_waiting": "Your first score shows here after the next weekly check.",
+  "seo_overview_ai_no_weekly": "No weekly check yet",
   "seo_overview_ai_empty": "Check what AI says about your brand, then turn on the weekly check to see your score over time.",
   "seo_overview_top10_of_one": "of {{count}} keyword in the top 10",
   "seo_overview_top10_of_other": "of {{count}} keywords in the top 10",

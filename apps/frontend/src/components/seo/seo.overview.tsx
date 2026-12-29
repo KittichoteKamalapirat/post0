@@ -377,6 +377,8 @@ const AiCard: FC<{
   const open = t('seo_overview_ai_open', 'Open AI search');
   const percent = (score: number) =>
     t('seo_percent', '{{percent}}%', { percent: score });
+  // the plan's answers are from a check run by hand
+  const noWeekly = t('seo_overview_ai_no_weekly', 'No weekly check yet');
 
   return (
     <Card title={title} about={brand}>
@@ -420,6 +422,8 @@ const AiCard: FC<{
                     'seo_overview_ai_waiting',
                     'Your first score shows here after the next weekly check.'
                   )
+                : questions
+                ? noWeekly
                 : t(
                     'seo_overview_ai_empty',
                     'Check what AI says about your brand, then turn on the weekly check to see your score over time.'
@@ -1109,9 +1113,10 @@ const Tile: FC<{
 };
 
 // the four numbers, each with what the cards say about its latest move
-const Numbers: FC<{ data: SeoTrends }> = ({
-  data: { ai, ranks, website, audit },
-}) => {
+const Numbers: FC<{
+  data: SeoTrends;
+  questions: SeoPlanDetail['ai'] | undefined;
+}> = ({ data: { ai, ranks, website, audit }, questions }) => {
   const t = useT();
   const points = usePointsText();
   const top10 = useTop10Text();
@@ -1150,6 +1155,8 @@ const Numbers: FC<{ data: SeoTrends }> = ({
               ? null
               : ai.brand
               ? waiting
+              : questions
+              ? t('seo_overview_ai_no_weekly', 'No weekly check yet')
               : notChecked
           }
           paused={ai.paused}
@@ -1278,7 +1285,7 @@ export const SeoTrendCards: FC = () => {
           <Skeleton className="h-[240px] rounded-[12px]" />
         </div>
       )}
-      <Numbers data={data} />
+      <Numbers data={data} questions={plan?.detail.ai} />
       <button
         type="button"
         aria-expanded={open}
