@@ -170,18 +170,21 @@ const stored = (data: Data) => {
     domain: 'acme.com',
     market: 'gb',
   });
-  const month = (value: string, searches: object[] | null) =>
+  const month = (value: string, searches: object[] | null, listed = value) =>
     data.seoSiteSnapshot.push({
       organizationId: 'org',
       domain: 'acme.com',
       market: 'gb',
       month: day(value),
       searches: searches && JSON.stringify(searches),
-      searchesAt: searches && day(value),
+      searchesAt: searches && day(listed),
     });
-  month('2026-11-01', [
-    { keyword: 'reels planner', position: 12, volume: 480, url: null },
-  ]);
+  month(
+    '2026-11-01',
+    [{ keyword: 'reels planner', position: 12, volume: 480, url: null }],
+    // a list older than 5 weeks would give no advice
+    '2026-11-20'
+  );
   // loaded without a list, so the one before still stands
   month('2026-12-01', null);
   data.seoSiteAudit.push({

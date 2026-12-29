@@ -21,7 +21,10 @@ import {
   Problem,
   serverMessage,
 } from '@post0/frontend/components/seo/seo.form';
-import { seoDate } from '@post0/frontend/components/seo/seo.lookups';
+import {
+  marketLabel,
+  seoDate,
+} from '@post0/frontend/components/seo/seo.lookups';
 import { plain } from '@post0/frontend/components/seo/seo.weekly';
 import {
   SEO_AUDIT_KINDS,
@@ -100,7 +103,14 @@ const usePlanText = () => {
                 { brand: item.brand, interpolation: plain }
               ),
         };
-      case 'rank_fell':
+      case 'rank_fell': {
+        const values = {
+          country: marketLabel(item.market),
+          domain: item.domain,
+          previous: item.previous,
+          date: seoDate(item.checkedAt),
+          interpolation: plain,
+        };
         return {
           title: t('seo_plan_rank_fell_title', 'Win back "{{keyword}}"', {
             keyword: item.keyword,
@@ -110,15 +120,16 @@ const usePlanText = () => {
             item.position === null
               ? t(
                   'seo_plan_rank_gone_why',
-                  'You were at position {{previous}} on Google and are no longer in the top {{depth}}.',
-                  { previous: item.previous, depth: SEO_RANK_DEPTH }
+                  'Google, {{country}}: {{domain}} was at position {{previous}} and was not in the top {{depth}} when checked {{date}}.',
+                  { ...values, depth: SEO_RANK_DEPTH }
                 )
               : t(
                   'seo_plan_rank_fell_why',
-                  'You moved from position {{previous}} to {{position}} on Google.',
-                  { previous: item.previous, position: item.position }
+                  'Google, {{country}}: {{domain}} moved from position {{previous}} to {{position}}, as checked {{date}}.',
+                  { ...values, position: item.position }
                 ),
         };
+      }
       case 'rank_low':
         return {
           title: t('seo_plan_rank_low_title', 'Push "{{keyword}}" up', {
@@ -127,8 +138,14 @@ const usePlanText = () => {
           }),
           why: t(
             'seo_plan_rank_low_why',
-            'You are at position {{position}} on Google. Page 1 ends at position 10.',
-            { position: item.position }
+            'Google, {{country}}: {{domain}} was at position {{position}} when checked {{date}}. Page 1 ends at position 10.',
+            {
+              country: marketLabel(item.market),
+              domain: item.domain,
+              position: item.position,
+              date: seoDate(item.checkedAt),
+              interpolation: plain,
+            }
           ),
         };
       case 'page_two':
@@ -139,11 +156,14 @@ const usePlanText = () => {
           }),
           why: t(
             'seo_plan_page_two_why',
-            '{{number}} searches a month, and you are at position {{position}}.',
+            'Google, {{country}}: {{number}} searches a month, and {{domain}} was at position {{position}} when listed {{date}}.',
             {
               count: item.volume,
+              country: marketLabel(item.market),
               number: figure(item.volume),
+              domain: item.domain,
               position: item.position,
+              date: seoDate(item.listedAt),
               interpolation: plain,
             }
           ),
@@ -157,12 +177,14 @@ const usePlanText = () => {
           ),
           why: t(
             'seo_plan_easier_why',
-            '"{{keyword}}" gets {{number}} searches a month and {{domain}} is not in the top {{depth}}. Smaller searches are usually easier to rank for.',
+            'Google, {{country}}: "{{keyword}}" gets {{number}} searches a month and {{domain}} was not in the top {{depth}} when checked {{date}}. Smaller searches are usually easier to rank for.',
             {
+              country: marketLabel(item.market),
               keyword: item.keyword,
               number: figure(item.volume),
               domain: item.domain,
               depth: SEO_RANK_DEPTH,
+              date: seoDate(item.checkedAt),
               interpolation: plain,
             }
           ),
@@ -172,6 +194,7 @@ const usePlanText = () => {
         const values = {
           count: item.pages,
           domain: item.domain,
+          date: seoDate(item.checkedAt),
           fix: t(`seo_audit_fix_${item.issue}`, fix),
           interpolation: plain,
         };
@@ -180,12 +203,12 @@ const usePlanText = () => {
           why: item.pages
             ? t(
                 'seo_plan_fix_why',
-                'Found on {{count}} pages of {{domain}} in your last site check. {{fix}}',
+                'Found on {{count}} pages of {{domain}} in your site check of {{date}}. {{fix}}',
                 values
               )
             : t(
                 'seo_plan_fix_whole_why',
-                'Found in your last site check of {{domain}}. {{fix}}',
+                'Found in your site check of {{domain}} on {{date}}. {{fix}}',
                 values
               ),
         };

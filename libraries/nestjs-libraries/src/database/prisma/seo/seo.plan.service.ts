@@ -240,7 +240,7 @@ export class SeoPlanService {
     ]);
 
     return {
-      ...pickPlan(planCandidates(evidence), done, now),
+      ...pickPlan(planCandidates(evidence, now), done, now),
       done: planResults(done, evidence, now),
       detail: planDetail(evidence),
     };
@@ -251,7 +251,9 @@ export class SeoPlanService {
   async markDone(org: string, { key }: MarkSeoPlanDoneDto) {
     this._seoService.assertEnabled(org);
     const evidence = await this.evidence(org);
-    const item = planCandidates(evidence).find((p) => p.key === key);
+    const item = planCandidates(evidence, new Date()).find(
+      (p) => p.key === key
+    );
     if (!item) {
       throw new HttpException(NOT_THERE, 404);
     }

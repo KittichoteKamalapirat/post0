@@ -279,6 +279,7 @@ export type SeoPlanAction =
       market: SeoMarket;
       previous: number;
       position: number | null;
+      checkedAt: string;
     }
   | {
       kind: 'rank_low';
@@ -286,6 +287,7 @@ export type SeoPlanAction =
       domain: string;
       market: SeoMarket;
       position: number;
+      checkedAt: string;
     }
   // a search the website shows up for just off page 1
   | {
@@ -295,6 +297,7 @@ export type SeoPlanAction =
       market: SeoMarket;
       position: number;
       volume: number;
+      listedAt: string;
     }
   // a tracked keyword too big to rank for yet
   | {
@@ -303,6 +306,7 @@ export type SeoPlanAction =
       domain: string;
       market: SeoMarket;
       volume: number;
+      checkedAt: string;
     }
   // `pages` is 0 for a problem of the website as a whole
   | {
@@ -311,6 +315,7 @@ export type SeoPlanAction =
       severity: SeoAuditSeverity;
       domain: string;
       pages: number;
+      checkedAt: string;
     }
   // `checkId` is the check whose page can start the weekly one
   | { kind: 'start_ai'; checkId: string | null }

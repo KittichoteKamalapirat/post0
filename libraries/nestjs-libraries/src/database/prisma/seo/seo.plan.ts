@@ -34,6 +34,8 @@ export const PLAN_HIDDEN_WEEKS = 4;
 // and how it went is shown this long, the latest few of it
 export const PLAN_SHOWN_WEEKS = 8;
 const RESULTS_SHOWN = 5;
+// what was measured longer ago says nothing about the customer now
+const FRESH_WEEKS = 5;
 
 const NEXT = 3;
 const MORE = 5;
@@ -258,6 +260,7 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
       market,
       previous: row.previous!.position!,
       position: row.current!.position,
+      checkedAt: row.current!.date,
     });
   }
 
@@ -271,6 +274,7 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
       domain,
       market,
       position: row.current!.position!,
+      checkedAt: row.current!.date,
     });
   }
 
@@ -302,6 +306,7 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
       market: website!.market,
       position,
       volume,
+      listedAt: website!.listedAt!.toISOString(),
     });
   }
 
@@ -310,14 +315,11 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
     return current?.status === 'not_ranked' &&
       !current.unread &&
       volume >= BIG_SEARCH
-      ? [{ keyword, volume }]
+      ? [{ keyword, volume, checkedAt: current.date }]
       : [];
   });
-  for (const { keyword, volume } of orderBy(hard, 'volume', 'desc').slice(
-    0,
-    1
-  )) {
-    actions.push({ kind: 'easier', keyword, domain, market, volume });
+  for (const found of orderBy(hard, 'volume', 'desc').slice(0, 1)) {
+    actions.push({ kind: 'easier', domain, market, ...found });
   }
 
   if (!website) {
@@ -352,16 +354,51 @@ const siteActions = ({
   }
   return problemsOf(audit.issues)
     .slice(0, 3)
-    .map((p) => ({ kind: 'fix_site', domain: audit.domain, ...p }));
+    .map((p) => ({
+      kind: 'fix_site',
+      domain: audit.domain,
+      checkedAt: audit.date.toISOString(),
+      ...p,
+    }));
+};
+
+// Advice speaks of the customer now. It is read only from what was measured
+// lately, and from a rank check run by hand only when it is of the website
+// followed
+const speaking = (evidence: PlanEvidence, now: Date): PlanEvidence => {
+  const since = dayjs(now).subtract(FRESH_WEEKS, 'week').toDate();
+  const stale = (date?: Date | null) => !date || date < since;
+  const { ai, ranks, website, audit } = evidence;
+  const foreign =
+    !ranks.tracking &&
+    !!website &&
+    !!ranks.domain &&
+    bare(ranks.domain) !== bare(website.domain);
+
+  return {
+    ...evidence,
+    // the check stays, the weekly one can still be started from it
+    ai:
+      ai.run && stale(ai.run.date)
+        ? { ...ai, run: { ...ai.run, answers: [] } }
+        : ai,
+    ranks: foreign || stale(ranks.checkedAt) ? { ...ranks, rows: [] } : ranks,
+    website:
+      website && stale(website.listedAt)
+        ? { ...website, searches: [] }
+        : website,
+    audit: audit && stale(audit.date) ? null : audit,
+  };
 };
 
 // every action the stored data supports, the biggest effect first
-export const planCandidates = (evidence: PlanEvidence) => {
+export const planCandidates = (evidence: PlanEvidence, now: Date) => {
+  const current = speaking(evidence, now);
   const items = orderBy(
     [
-      ...aiActions(evidence.ai),
-      ...googleActions(evidence),
-      ...siteActions(evidence),
+      ...aiActions(current.ai),
+      ...googleActions(current),
+      ...siteActions(current),
     ].map(itemOf),
     scoreFor,
     'desc'
