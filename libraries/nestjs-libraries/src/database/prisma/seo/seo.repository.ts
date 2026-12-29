@@ -477,6 +477,7 @@ export class SeoRepository {
                 brands: true,
                 others: true,
               },
+              orderBy: { createdAt: 'asc' },
             },
           },
           take: 12,
