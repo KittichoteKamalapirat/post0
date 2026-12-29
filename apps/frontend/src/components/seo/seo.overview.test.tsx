@@ -431,6 +431,11 @@ const openDetail = async () => {
     fireEvent.click(toggle);
   }
 };
+// what one of the numbers says, with everything behind the fold still closed
+const tile = async (name: string) => {
+  const numbers = within(await region('Your numbers'));
+  return within(numbers.getByText(name).closest('li') as HTMLElement);
+};
 const card = async (name: string) => {
   await openDetail();
   return region(name);
@@ -718,6 +723,31 @@ describe('the cards', () => {
     ).toHaveLength(offer ? 1 : 0);
   });
 
+  // the way to more credits is on the card, which the fold keeps out of sight
+  it.each(['AI search score', 'Google rank'])(
+    'opens the %s card from its paused tile',
+    async (name) => {
+      const paused = { weeklyCredits: 4 };
+      serve(
+        full({
+          credits: { left: 1, limit: 30, monthly: false, canBuy: true },
+          ai: { ...full().ai, paused },
+          ranks: { ...full().ranks, paused },
+        })
+      );
+      show();
+      await tile(name);
+
+      await press(`See how to restart it: ${name}`);
+
+      const block = await region(name);
+      expect(document.activeElement).toBe(block);
+      expect(
+        within(block).getByRole('button', { name: 'Upgrade to Post0 Pro' })
+      ).toBeTruthy();
+    }
+  );
+
   it('does not promise a next check to a paused one that has none yet', async () => {
     serve(
       nothing({
@@ -777,12 +807,9 @@ describe('the cards', () => {
     nav.push('/seo?tab=overview');
     show();
 
-    const numbers = within(await region('Your numbers'));
-    const tile = within(
-      numbers.getByText('AI search score').closest('li') as HTMLElement
-    );
-    expect(await tile.findByText('No weekly check yet')).toBeTruthy();
-    expect(tile.queryByText('Not checked yet')).toBeNull();
+    const number = await tile('AI search score');
+    expect(await number.findByText('No weekly check yet')).toBeTruthy();
+    expect(number.queryByText('Not checked yet')).toBeNull();
 
     const ai = within(await card('AI search score'));
     expect(ai.getByText('No weekly check yet')).toBeTruthy();
@@ -1161,6 +1188,11 @@ describe('the website numbers', () => {
       })
     );
     show();
+    expect(
+      (await tile('Searches on Google')).getByText(
+        'On hold: your weekly AI check and rank tracking are both off or paused.'
+      )
+    ).toBeTruthy();
     const site = within(await card('Your website on Google'));
 
     expect(
@@ -1190,13 +1222,12 @@ describe('the website numbers', () => {
       })
     );
     show();
+    const skipped =
+      'The last weekly update did not run: not enough credits. We try again in a week.';
+    expect((await tile('Searches on Google')).getByText(skipped)).toBeTruthy();
     const site = within(await card('Your website on Google'));
 
-    expect(
-      site.getByText(
-        'The last weekly update did not run: not enough credits. We try again in a week.'
-      )
-    ).toBeTruthy();
+    expect(site.getByText(skipped)).toBeTruthy();
   });
 
   it.each([
@@ -1217,15 +1248,13 @@ describe('the website numbers', () => {
       })
     );
     show();
+    const missed = `Last update on ${day(
+      '2026-12-22T09:00:00.000Z'
+    )} ${words}. We try again on ${day('2026-12-29T09:00:00.000Z')}.`;
+    expect((await tile('Searches on Google')).getByText(missed)).toBeTruthy();
     const site = within(await card('Your website on Google'));
 
-    expect(
-      site.getByText(
-        `Last update on ${day(
-          '2026-12-22T09:00:00.000Z'
-        )} ${words}. We try again on ${day('2026-12-29T09:00:00.000Z')}.`
-      )
-    ).toBeTruthy();
+    expect(site.getByText(missed)).toBeTruthy();
     expect(site.queryByText(/Next update/)).toBeNull();
   });
 
@@ -1597,7 +1626,7 @@ describe('the words behind the numbers', () => {
     show();
     await region('Your numbers');
     const toggle = screen.getByRole('button', {
-      name: 'See the keywords behind these',
+      name: 'See the keywords and update settings',
     });
     const website_ = () =>
       screen.queryByRole('region', { name: 'Your website on Google' });
@@ -1605,10 +1634,10 @@ describe('the words behind the numbers', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(website_()).toBeNull();
 
-    await press('See the keywords behind these');
+    await press('See the keywords and update settings');
     expect(website_()).toBeTruthy();
 
-    await press('Hide the keywords');
+    await press('Hide the keywords and update settings');
     expect(website_()).toBeNull();
   });
 
