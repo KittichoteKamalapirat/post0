@@ -808,7 +808,7 @@ export class SeoRepository {
   createRunLookup(
     org: string,
     { trackerId, due, next, keywords }: SeoRankRun,
-    data: { kind: SeoLookupKind; input: string; credits: number }
+    data: { kind: SeoChargeKind; input: string; credits: number }
   ) {
     return this._transaction.model.$transaction(async (tx) => {
       const { count } = await tx.seoRankTracker.updateMany({

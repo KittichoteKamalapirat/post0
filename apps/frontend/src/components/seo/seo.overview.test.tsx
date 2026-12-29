@@ -8,7 +8,10 @@ import {
 } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SeoTrends } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import type {
+  SeoChanges,
+  SeoTrends,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { Seo } from './seo';
 
 const api = vi.hoisted(() => ({ request: vi.fn() }));
@@ -51,7 +54,7 @@ vi.mock('@post0/frontend/components/layout/user.context', () => ({
   useUser: () => ({ role: 'ADMIN' }),
 }));
 vi.mock('@post0/frontend/components/billing/post0.paywall', () => ({
-  usePost0Paywall: () => undefined,
+  usePost0Paywall: (): undefined => undefined,
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: vi.fn() }),
@@ -78,7 +81,7 @@ vi.mock('@post0/react/translation/get.transation.service.client', async () => {
   return { useT: () => t };
 });
 
-const NONE = { previous: null, first: null };
+const NONE: SeoChanges = { previous: null, first: null };
 const PRICES = { first: 17, update: 2 };
 
 const month = (value: string, keywords: number, visits: number) => ({
