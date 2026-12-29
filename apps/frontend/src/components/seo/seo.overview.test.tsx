@@ -738,7 +738,7 @@ describe('the cards', () => {
       show();
       await tile(name);
 
-      await press(`See how to restart it: ${name}`);
+      await press(`How to restart: ${name}`);
 
       const block = await region(name);
       expect(document.activeElement).toBe(block);
