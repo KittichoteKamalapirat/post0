@@ -248,7 +248,18 @@ export class UsersController {
 
   @Get('/email-notifications')
   async getEmailNotifications(@GetUserFromRequest() user: User) {
-    return this._userService.getEmailNotifications(user.id);
+    const [settings, orgs] = await Promise.all([
+      this._userService.getEmailNotifications(user.id),
+      this._orgService.getOrgsByUserId(user.id),
+    ]);
+    return {
+      ...settings,
+      // the weekly SEO email comes from any workspace the person can still open,
+      // so its switch cannot go by the current one
+      seoInAnyWorkspace: orgs.some(
+        (org) => !org.users[0].disabled && SeoService.enabledFor(org.id)
+      ),
+    };
   }
 
   @Post('/email-notifications')

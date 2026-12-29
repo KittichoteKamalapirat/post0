@@ -104,7 +104,11 @@ describe('whether any of the workspaces of a person has SEO', () => {
   });
 
   it.each([
-    ['is in a listed one among others', true, [member('theirs'), member('ours')]],
+    [
+      'is in a listed one among others',
+      true,
+      [member('theirs'), member('ours')],
+    ],
     ['is in no listed one', false, [member('theirs')]],
     [
       'can no longer open the listed one',
