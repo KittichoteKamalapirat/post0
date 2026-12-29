@@ -75,7 +75,7 @@ const check = (
     status: 'done',
     createdAt,
   });
-  for (const question of ['Which tool?', 'Which app?']) {
+  ['Which tool?', 'Which app?'].forEach((question, index) => {
     data.seoAnswer.push({
       checkId: id,
       question,
@@ -84,9 +84,10 @@ const check = (
       citations: '[]',
       brands: brands(true, own),
       others: '[]',
-      createdAt,
+      // a millisecond apart in the order asked, as a check writes them
+      createdAt: new Date(createdAt.getTime() + index),
     });
-  }
+  });
 };
 
 const ranks = (positions: [string, number][]) =>
@@ -218,6 +219,25 @@ describe('the plan of a workspace', () => {
     expect(plan.detail.searches?.rows).toHaveLength(1);
     expect(plan.detail.ranks?.keywords).toEqual([
       { keyword: 'social planner', status: 'ranked', position: 9 },
+    ]);
+  });
+
+  it('keeps the questions in the order they were asked, however stored', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    // Postgres gives them in the order they were last written, not asked
+    db.data.seoAnswer.reverse();
+
+    const plan = await service.get('org');
+
+    expect(plan.detail.ai?.questions.map((p) => p.question)).toEqual([
+      'Which tool?',
+      'Which app?',
+    ]);
+    expect(keys(plan.more)).toEqual([
+      'page_two:acme.com:gb:reels planner',
+      'answer:Which tool?',
+      'answer:Which app?',
     ]);
   });
 
