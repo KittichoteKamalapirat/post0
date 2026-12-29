@@ -1337,6 +1337,8 @@
   "seo_plan_audit_title": "Check your website",
   "seo_plan_audit_why": "Find problems that can keep your pages out of search results.",
   "seo_plan_results": "Did last week's work help?",
+  "seo_plan_said_done": "Marked done: {{name}}",
+  "seo_plan_said_undone": "Undone: {{name}}",
   "seo_plan_undo": "Undo",
   "seo_plan_position_metric": "Google position",
   "seo_plan_pages_metric": "Pages with this problem",

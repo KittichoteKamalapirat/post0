@@ -1,7 +1,7 @@
 'use client';
 
 import 'reflect-metadata';
-import { FC, ReactNode, useState } from 'react';
+import { FC, ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
@@ -374,20 +374,35 @@ const Start: FC<{
   }
 };
 
+const headingClassName =
+  'outline-none focus-visible:ring-2 focus-visible:ring-post0-ink';
+
 // marking advice done and taking that back, which both change the plan
 const useDone = (onChanged: () => unknown) => {
   const t = useT();
   const fetch = useFetch();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // what the last save did, a new one each time
+  const [saved, setSaved] = useState<{ text: string } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const send = async (path: string, options: RequestInit) => {
+  // the button pressed leaves with its row, so focus goes to the heading
+  useEffect(() => {
+    if (saved) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [saved]);
+
+  const send = async (path: string, options: RequestInit, text: string) => {
     const failed = t(
       'seo_weekly_email_failed',
       'We could not save that. Try again.'
     );
     setSaving(true);
     setError(null);
+    setSaved(null);
     try {
       const response = await fetch(path, options);
       if (!response.ok) {
@@ -395,6 +410,9 @@ const useDone = (onChanged: () => unknown) => {
       }
       // one that failed can be advice that is no longer there
       await onChanged();
+      if (response.ok) {
+        setSaved({ text });
+      }
     } catch {
       setError(failed);
     } finally {
@@ -405,26 +423,47 @@ const useDone = (onChanged: () => unknown) => {
   return {
     saving,
     error,
-    done: (key: string): void => {
-      void send('/seo/plan/done', {
-        method: 'POST',
-        body: JSON.stringify({ key }),
-      });
+    heading,
+    said: saved?.text,
+    done: (key: string, name: string): void => {
+      void send(
+        '/seo/plan/done',
+        { method: 'POST', body: JSON.stringify({ key }) },
+        t('seo_plan_said_done', 'Marked done: {{name}}', {
+          name,
+          interpolation: plain,
+        })
+      );
     },
-    undo: (id: string): void => {
-      void send(`/seo/plan/done/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
+    undo: (id: string, name: string): void => {
+      void send(
+        `/seo/plan/done/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+        t('seo_plan_said_undone', 'Undone: {{name}}', {
+          name,
+          interpolation: plain,
+        })
+      );
     },
   };
 };
+
+const Said: FC<{ text?: string }> = ({ text }) =>
+  text ? (
+    <p
+      role="status"
+      className="text-[13px] text-post0-muted [overflow-wrap:anywhere]"
+    >
+      {text}
+    </p>
+  ) : null;
 
 const Actions: FC<{
   items: SeoPlanItem[];
   // the first three are counted
   numbered?: boolean;
   saving: boolean;
-  onDone: (key: string) => void;
+  onDone: (key: string, name: string) => void;
   onShowWebsite: () => void;
 }> = ({ items, numbered, saving, onDone, onShowWebsite }) => {
   const t = useT();
@@ -468,7 +507,7 @@ const Actions: FC<{
                   interpolation: plain,
                 })}
                 disabled={saving}
-                onClick={() => onDone(item.key)}
+                onClick={() => onDone(item.key, title)}
                 className={outlineClassName}
               >
                 {done}
@@ -487,14 +526,21 @@ export const SeoPlanCard: FC<{
   onShowWebsite: () => void;
 }> = ({ plan: { next, more }, onChanged, onShowWebsite }) => {
   const t = useT();
-  const { done, saving, error } = useDone(onChanged);
+  const { done, saving, error, heading, said } = useDone(onChanged);
   const title = t('seo_plan_title', "This week's plan");
   const actions = { saving, onDone: done, onShowWebsite };
 
   return (
     <section aria-label={title} className={cardClassName}>
       <div className="flex flex-col gap-[2px]">
-        <h2 className="text-[20px] font-[700] tracking-[-0.01em]">{title}</h2>
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className={`text-[20px] font-[700] tracking-[-0.01em] ${headingClassName}`}
+        >
+          {title}
+        </h2>
+        <Said text={said} />
         {!!next.length && (
           <p className="text-[13px] text-post0-muted">
             {t(
@@ -538,7 +584,7 @@ export const SeoPlanResults: FC<{
 }> = ({ results, onChanged }) => {
   const t = useT();
   const text = usePlanText();
-  const { undo, saving, error } = useDone(onChanged);
+  const { undo, saving, error, heading, said } = useDone(onChanged);
   const title = t('seo_plan_results', "Did last week's work help?");
   const undoText = t('seo_plan_undo', 'Undo');
   const metrics = {
@@ -554,7 +600,8 @@ export const SeoPlanResults: FC<{
     changed: t('seo_plan_changed', 'Cannot compare: your AI check changed'),
   };
 
-  if (!results.length) {
+  // the section stays to say the last one was undone
+  if (!results.length && !said) {
     return null;
   }
 
@@ -592,54 +639,69 @@ export const SeoPlanResults: FC<{
 
   return (
     <section aria-label={title} className={cardClassName}>
-      <h2 className="text-[15px] font-[600]">{title}</h2>
-      <ul className={rowsClassName}>
-        {results.map((result) => {
-          const { title: advised } = text(result.item);
-          const changed = change(result);
-          return (
-            <li
-              key={result.id}
-              className="flex flex-wrap items-center gap-x-[12px] gap-y-[8px] py-[10px]"
-            >
-              <div className="flex-1 min-w-[180px] flex flex-col gap-[2px] [overflow-wrap:anywhere]">
-                <p className="text-[14px]">{advised}</p>
-                <p className="text-[12px] text-post0-muted">
-                  {[
-                    result.metric === 'ai_score' && result.before
-                      ? // the score then is over what was asked again since
-                        t(
-                          'seo_plan_same_questions',
-                          'AI score on the same questions'
-                        )
-                      : result.metric && metrics[result.metric],
-                    t('seo_plan_marked', 'Marked done {{date}}', {
-                      date: seoDate(result.doneAt),
-                      interpolation: plain,
-                    }),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </div>
-              {!!changed && (
-                <p className="text-[14px] font-[600] tabular-nums">{changed}</p>
-              )}
-              <RowButton
-                aria-label={t('listening_action_for', '{{action}}: {{name}}', {
-                  action: undoText,
-                  name: advised,
-                  interpolation: plain,
-                })}
-                disabled={saving}
-                onClick={() => undo(result.id)}
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className={`text-[15px] font-[600] ${headingClassName}`}
+      >
+        {title}
+      </h2>
+      <Said text={said} />
+      {!!results.length && (
+        <ul className={rowsClassName}>
+          {results.map((result) => {
+            const { title: advised } = text(result.item);
+            const changed = change(result);
+            return (
+              <li
+                key={result.id}
+                className="flex flex-wrap items-center gap-x-[12px] gap-y-[8px] py-[10px]"
               >
-                {undoText}
-              </RowButton>
-            </li>
-          );
-        })}
-      </ul>
+                <div className="flex-1 min-w-[180px] flex flex-col gap-[2px] [overflow-wrap:anywhere]">
+                  <p className="text-[14px]">{advised}</p>
+                  <p className="text-[12px] text-post0-muted">
+                    {[
+                      result.metric === 'ai_score' && result.before
+                        ? // the score then is over what was asked again since
+                          t(
+                            'seo_plan_same_questions',
+                            'AI score on the same questions'
+                          )
+                        : result.metric && metrics[result.metric],
+                      t('seo_plan_marked', 'Marked done {{date}}', {
+                        date: seoDate(result.doneAt),
+                        interpolation: plain,
+                      }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+                {!!changed && (
+                  <p className="text-[14px] font-[600] tabular-nums">
+                    {changed}
+                  </p>
+                )}
+                <RowButton
+                  aria-label={t(
+                    'listening_action_for',
+                    '{{action}}: {{name}}',
+                    {
+                      action: undoText,
+                      name: advised,
+                      interpolation: plain,
+                    }
+                  )}
+                  disabled={saving}
+                  onClick={() => undo(result.id, advised)}
+                >
+                  {undoText}
+                </RowButton>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <Problem text={error} />
     </section>
   );
