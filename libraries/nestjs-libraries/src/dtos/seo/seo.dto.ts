@@ -153,6 +153,15 @@ export type SeoWebsiteNumbers = {
 
 export type SeoWebsitePoint = SeoWebsiteNumbers & { month: string };
 
+// one search Google shows a website for, and where
+export type SeoWebsiteSearch = {
+  keyword: string;
+  position: number;
+  // searches a month
+  volume: number;
+  url: string | null;
+};
+
 // how a number moved since an earlier point of its series
 export type SeoChange = { by: number; since: string };
 export type SeoChanges = {
