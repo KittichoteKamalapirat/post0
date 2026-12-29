@@ -281,6 +281,7 @@ describe('the plan of a workspace', () => {
       organizationId: 'org',
       kind: 'keywords',
       status: 'done',
+      input: JSON.stringify({ keyword: 'social planner', market: 'gb' }),
       result: JSON.stringify([{ keyword: 'social planner', volume: 90 }]),
       createdAt: day('2026-12-09'),
     });
@@ -299,6 +300,44 @@ describe('the plan of a workspace', () => {
       expect.objectContaining({ kind: 'start_ai', checkId: 'new' })
     );
   });
+
+  it.each([
+    ['gb', true],
+    ['us', false],
+  ])(
+    'asks for easier keywords than one a UK check missed, on %s searches: %s',
+    async (market, advised) => {
+      const { db, service } = setup();
+      db.data.seoLookup.push({
+        id: 'ranks',
+        organizationId: 'org',
+        kind: 'ranks',
+        status: 'done',
+        input: JSON.stringify({
+          domain: 'acme.com',
+          market: 'gb',
+          keywords: ['social media'],
+        }),
+        result: JSON.stringify([
+          { keyword: 'social media', status: 'not_ranked', top: [] },
+        ]),
+        createdAt: day('2026-12-14'),
+      });
+      db.data.seoLookup.push({
+        id: 'ideas',
+        organizationId: 'org',
+        kind: 'keywords',
+        status: 'done',
+        input: JSON.stringify({ keyword: 'social media', market }),
+        result: JSON.stringify([{ keyword: 'social media', volume: 90500 }]),
+        createdAt: day('2026-12-14'),
+      });
+
+      const { next, more } = await service.get('org');
+
+      expect([...next, ...more].some((p) => p.kind === 'easier')).toBe(advised);
+    }
+  );
 
   it('is not there with SEO off', async () => {
     process.env.POST0_SEO_ENABLED = 'false';
