@@ -184,6 +184,8 @@ describe('loading a website’s numbers', () => {
         credits: 2,
         cost: 0.01212,
         reportDue: false,
+        // the months are kept as snapshots, which go when the channel data does
+        result: null,
       }),
     ]);
     // the weekly update is off until the customer turns it on
