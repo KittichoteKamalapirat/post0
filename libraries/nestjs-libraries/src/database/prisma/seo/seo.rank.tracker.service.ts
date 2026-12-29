@@ -11,6 +11,7 @@ import {
   tellWorkspace,
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import {
   SEO_LOOKUP_PRICES,
   SeoLookupService,
@@ -323,12 +324,12 @@ export class SeoRankTrackerService {
     // first, so that one that is due goes ahead in the same cycle
     await eachInSweep(
       'paused rank tracker',
-      await this._seoRepository.getPausedRankTrackers(PER_CYCLE),
+      await this._seoRepository.getPausedRankTrackers(PER_CYCLE, seoOrgs()),
       (tracker) => this.recheck(tracker)
     );
     await eachInSweep(
       'rank tracker',
-      await this._seoRepository.getDueRankTrackers(PER_CYCLE),
+      await this._seoRepository.getDueRankTrackers(PER_CYCLE, seoOrgs()),
       (tracker) =>
         this.run(tracker).catch(async (err) => {
           // left due when the lock is taken, what failed is told either way
@@ -370,7 +371,8 @@ export class SeoRankTrackerService {
     }
 
     const runs = await this._seoRepository.getRunningRankRuns(
-      REPORTS_PER_CYCLE
+      REPORTS_PER_CYCLE,
+      seoOrgs()
     );
     await eachInSweep(
       'cut off rank run',
@@ -386,7 +388,8 @@ export class SeoRankTrackerService {
     }
 
     const runs = await this._seoRepository.getRankRunsToReport(
-      REPORTS_PER_CYCLE
+      REPORTS_PER_CYCLE,
+      seoOrgs()
     );
     await eachInSweep(
       'rank report',

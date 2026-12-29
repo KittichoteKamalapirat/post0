@@ -8,6 +8,7 @@ import {
   SeoService,
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import {
   NO_WEBSITE_NUMBERS,
   SEO_LOOKUP_PRICES,
@@ -327,7 +328,10 @@ export class SeoWebsiteService {
       return;
     }
 
-    const due = await this._seoRepository.getDueWebsites(PER_CYCLE);
+    const due = await this._seoRepository.getDueWebsites(
+      PER_CYCLE,
+      seoOrgs()
+    );
     await eachInSweep(
       'website update',
       due.map((site) => ({ ...site, id: site.organizationId })),

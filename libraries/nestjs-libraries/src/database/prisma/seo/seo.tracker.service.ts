@@ -12,6 +12,7 @@ import {
   tellWorkspace,
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
@@ -225,7 +226,10 @@ export class SeoTrackerService {
 
     await eachInSweep(
       'weekly run',
-      await this._seoRepository.getRunningTrackerChecks(PER_CYCLE),
+      await this._seoRepository.getRunningTrackerChecks(
+        PER_CYCLE,
+        seoOrgs()
+      ),
       (check) =>
         this._seoService.collect(check.organizationId, check, {
           askModel: 'all',
@@ -235,7 +239,7 @@ export class SeoTrackerService {
     await this._seoRankTrackerService.closeCutOffRuns();
     await eachInSweep(
       'weekly report',
-      await this._seoRepository.getRunsToReport(PER_CYCLE),
+      await this._seoRepository.getRunsToReport(PER_CYCLE, seoOrgs()),
       (run) => this.report(run)
     );
     // after the AI emails, which take their rank part with them
@@ -309,12 +313,12 @@ export class SeoTrackerService {
     // first, so that one that is due goes ahead in the same cycle
     await eachInSweep(
       'paused tracker',
-      await this._seoRepository.getPausedTrackers(PER_CYCLE),
+      await this._seoRepository.getPausedTrackers(PER_CYCLE, seoOrgs()),
       (tracker) => this.recheck(tracker)
     );
     await eachInSweep(
       'tracker',
-      await this._seoRepository.getDueTrackers(PER_CYCLE),
+      await this._seoRepository.getDueTrackers(PER_CYCLE, seoOrgs()),
       (tracker) => this.run(tracker)
     );
     // Rank checks are part of the same sweep, its activities never change.

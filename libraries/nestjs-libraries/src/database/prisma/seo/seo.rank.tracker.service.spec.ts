@@ -543,7 +543,7 @@ describe('the weekly rank run', () => {
 
     await service.startDueRuns();
 
-    expect(repository.getDueRankTrackers).toHaveBeenCalledWith(10);
+    expect(repository.getDueRankTrackers).toHaveBeenCalledWith(10, undefined);
   });
 
   // one workspace each, the first the longest due

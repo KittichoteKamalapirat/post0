@@ -62,6 +62,10 @@ const live = {
   organization: { deletedAt: null as Date | null },
 };
 
+// a sweep that SEO holds to a list of workspaces reads only theirs
+const heldTo = (orgs?: string[]) =>
+  orgs ? { organizationId: { in: orgs } } : {};
+
 const sweptSelect = {
   id: true,
   organizationId: true,
@@ -292,9 +296,10 @@ export class SeoRepository {
   }
 
   // weekly runs of every workspace that have no reader to fetch their answers
-  getRunningTrackerChecks(take: number) {
+  getRunningTrackerChecks(take: number, orgs?: string[]) {
     return this._seoCheck.model.seoCheck.findMany({
       where: {
+        ...heldTo(orgs),
         status: 'running',
         trackerId: { not: null },
         organization: { deletedAt: null },
@@ -313,9 +318,10 @@ export class SeoRepository {
 
   // ended weekly runs of every workspace that nobody was told about yet, one
   // older than a week is old news
-  getRunsToReport(take: number) {
+  getRunsToReport(take: number, orgs?: string[]) {
     return this._seoCheck.model.seoCheck.findMany({
       where: {
+        ...heldTo(orgs),
         reportDue: true,
         status: { in: ['done', 'failed'] },
         createdAt: { gte: dayjs().subtract(7, 'day').toDate() },
@@ -543,10 +549,11 @@ export class SeoRepository {
     });
   }
 
-  getDueTrackers(take: number) {
+  getDueTrackers(take: number, orgs?: string[]) {
     return this._seoTracker.model.seoTracker.findMany({
       where: {
         ...live,
+        ...heldTo(orgs),
         pausedReason: null,
         nextRunAt: { lte: new Date() },
       },
@@ -558,10 +565,11 @@ export class SeoRepository {
 
   // A look costs a plan lookup, so one an hour. updatedAt says when the last one
   // was, and the one looked at longest ago comes first
-  getPausedTrackers(take: number) {
+  getPausedTrackers(take: number, orgs?: string[]) {
     return this._seoTracker.model.seoTracker.findMany({
       where: {
         ...live,
+        ...heldTo(orgs),
         pausedReason: { not: null },
         updatedAt: { lte: dayjs().subtract(1, 'hour').toDate() },
       },
@@ -844,10 +852,11 @@ export class SeoRepository {
     });
   }
 
-  getDueRankTrackers(take: number) {
+  getDueRankTrackers(take: number, orgs?: string[]) {
     return this._seoRankTracker.model.seoRankTracker.findMany({
       where: {
         ...live,
+        ...heldTo(orgs),
         pausedReason: null,
         nextRunAt: { lte: new Date() },
       },
@@ -858,10 +867,11 @@ export class SeoRepository {
   }
 
   // one look an hour, as for paused weekly AI checks
-  getPausedRankTrackers(take: number) {
+  getPausedRankTrackers(take: number, orgs?: string[]) {
     return this._seoRankTracker.model.seoRankTracker.findMany({
       where: {
         ...live,
+        ...heldTo(orgs),
         pausedReason: { not: null },
         updatedAt: { lte: dayjs().subtract(1, 'hour').toDate() },
       },
@@ -899,9 +909,10 @@ export class SeoRepository {
   }
 
   // weekly rank runs of every workspace that have not ended
-  getRunningRankRuns(take: number) {
+  getRunningRankRuns(take: number, orgs?: string[]) {
     return this._seoLookup.model.seoLookup.findMany({
       where: {
+        ...heldTo(orgs),
         status: 'running',
         trackerId: { not: null },
         organization: { deletedAt: null },
@@ -915,9 +926,10 @@ export class SeoRepository {
   // Ended weekly rank runs of every workspace that nobody was told about yet,
   // one a tracker, and after two weeks they are old news. One that waits for the
   // weekly AI email is left for it
-  async getRankRunsToReport(take: number) {
+  async getRankRunsToReport(take: number, orgs?: string[]) {
     const owed = await this._seoLookup.model.seoLookup.findMany({
       where: {
+        ...heldTo(orgs),
         reportDue: true,
         status: { in: ['done', 'failed'] },
         createdAt: { gte: dayjs().subtract(14, 'day').toDate() },
@@ -1167,10 +1179,11 @@ export class SeoRepository {
 
   // due weekly updates, of workspaces with a weekly AI check or rank tracking
   // running
-  getDueWebsites(take: number) {
+  getDueWebsites(take: number, orgs?: string[]) {
     const running = { some: { deletedAt: null, pausedReason: null } } as const;
     return this._seoWebsite.model.seoWebsite.findMany({
       where: {
+        ...heldTo(orgs),
         nextRunAt: { lte: new Date() },
         organization: {
           deletedAt: null,
