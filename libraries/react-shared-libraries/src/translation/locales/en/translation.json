@@ -1286,6 +1286,8 @@
   "seo_overview_weekly_needs": "It runs with a weekly AI check or rank tracking. Turn one on first.",
   "seo_overview_weekly_held": "On hold: your weekly AI check and rank tracking are both off or paused.",
   "seo_overview_weekly_skipped": "The last weekly update did not run: not enough credits. We try again in a week.",
+  "seo_overview_weekly_failed": "Last update on {{date}} failed. We try again on {{next}}.",
+  "seo_overview_weekly_no_numbers": "Last update on {{date}} found no numbers for this website. We try again on {{next}}.",
   "seo_overview_weekly_next": "Next update: {{date}}",
   "seo_overview_audit": "Site check score",
   "seo_overview_audit_unit": "out of 100",

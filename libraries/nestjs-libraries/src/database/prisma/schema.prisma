@@ -1311,8 +1311,10 @@ model SeoWebsite {
   market         String
   // null: the weekly update is off, and nothing is spent
   nextRunAt      DateTime?
-  // empty, or credits: the last weekly update was not paid for
+  // why the last weekly update brought no numbers, and when: credits (not paid
+  // for) | failed | no_numbers. Empty after a good one
   skippedReason  String?
+  skippedAt      DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id])

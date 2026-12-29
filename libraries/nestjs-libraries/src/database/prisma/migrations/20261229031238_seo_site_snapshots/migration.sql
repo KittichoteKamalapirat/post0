@@ -27,6 +27,7 @@ CREATE TABLE "SeoWebsite" (
     "market" TEXT NOT NULL,
     "nextRunAt" TIMESTAMP(3),
     "skippedReason" TEXT,
+    "skippedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

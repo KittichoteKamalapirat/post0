@@ -734,7 +734,16 @@ const Weekly: FC<{
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = t('seo_overview_weekly', 'Update every week');
-  const { on, available, nextRunAt, skipped } = weekly;
+  const { on, available, nextRunAt, skipped, skippedAt } = weekly;
+  // an update that ran and brought nothing, said with when the next one is
+  const missed =
+    skippedAt && nextRunAt && (skipped === 'failed' || skipped === 'no_numbers')
+      ? {
+          date: seoDate(skippedAt),
+          next: seoDate(nextRunAt),
+          interpolation: plain,
+        }
+      : null;
 
   const toggle = async () => {
     const failed = t(
@@ -792,7 +801,22 @@ const Weekly: FC<{
                   )}
                 </p>
               )}
-              {!!nextRunAt && (
+              {!!missed && (
+                <p role="status" className="font-[600]">
+                  {skipped === 'failed'
+                    ? t(
+                        'seo_overview_weekly_failed',
+                        'Last update on {{date}} failed. We try again on {{next}}.',
+                        missed
+                      )
+                    : t(
+                        'seo_overview_weekly_no_numbers',
+                        'Last update on {{date}} found no numbers for this website. We try again on {{next}}.',
+                        missed
+                      )}
+                </p>
+              )}
+              {!!nextRunAt && !missed && (
                 <p className="text-post0-muted">
                   {t('seo_overview_weekly_next', 'Next update: {{date}}', {
                     date: seoDate(nextRunAt),

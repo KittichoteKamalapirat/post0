@@ -1010,7 +1010,7 @@ export class SeoRepository {
       await tx.seoWebsite.upsert({
         where: { organizationId: org },
         create: { organizationId: org, domain, market },
-        update: { domain, market, skippedReason: null },
+        update: { domain, market, skippedReason: null, skippedAt: null },
       });
       return closed;
     });
@@ -1024,6 +1024,7 @@ export class SeoRepository {
         market: true,
         nextRunAt: true,
         skippedReason: true,
+        skippedAt: true,
       },
     });
   }
@@ -1051,11 +1052,28 @@ export class SeoRepository {
 
   updateWebsite(
     org: string,
-    data: { nextRunAt?: Date | null; skippedReason?: null }
+    data: {
+      nextRunAt?: Date | null;
+      skippedReason?: null;
+      skippedAt?: null;
+    }
   ) {
     return this._seoWebsite.model.seoWebsite.updateMany({
       where: { organizationId: org },
       data,
+    });
+  }
+
+  // a weekly update that was claimed and brought no numbers, unless the
+  // workspace has moved on to another website since
+  skipWebsite(
+    org: string,
+    { domain, market }: { domain: string; market: string },
+    skippedReason: 'failed' | 'no_numbers'
+  ) {
+    return this._seoWebsite.model.seoWebsite.updateMany({
+      where: { organizationId: org, domain, market },
+      data: { skippedReason, skippedAt: new Date() },
     });
   }
 
@@ -1092,7 +1110,7 @@ export class SeoRepository {
     return this._transaction.model.$transaction(async (tx) => {
       const { count } = await tx.seoWebsite.updateMany({
         where: { organizationId: org, domain, market, nextRunAt: due },
-        data: { nextRunAt: next, skippedReason: null },
+        data: { nextRunAt: next, skippedReason: null, skippedAt: null },
       });
       return count
         ? this.createLookup(org, { ...data, reportDue: true }, tx)
@@ -1109,7 +1127,10 @@ export class SeoRepository {
   ) {
     return this._seoWebsite.model.seoWebsite.updateMany({
       where: { organizationId: org, nextRunAt: due },
-      data: { nextRunAt: next, ...(skippedReason ? { skippedReason } : {}) },
+      data: {
+        nextRunAt: next,
+        ...(skippedReason ? { skippedReason, skippedAt: new Date() } : {}),
+      },
     });
   }
 }

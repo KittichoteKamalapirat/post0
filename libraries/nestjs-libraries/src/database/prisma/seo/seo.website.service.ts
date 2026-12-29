@@ -9,6 +9,7 @@ import {
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import {
+  NO_WEBSITE_NUMBERS,
   SEO_LOOKUP_PRICES,
   SEO_WEBSITE_PRICES,
   SeoLookupService,
@@ -162,6 +163,7 @@ export class SeoWebsiteService {
         available: !!(ai || rank),
         nextRunAt: site?.nextRunAt?.toISOString() ?? null,
         skipped: site?.skippedReason ?? null,
+        skippedAt: site?.skippedAt?.toISOString() ?? null,
       },
       prices: {
         load: SEO_WEBSITE_PRICES.load,
@@ -227,6 +229,7 @@ export class SeoWebsiteService {
       await this._seoRepository.updateWebsite(org, {
         nextRunAt: null,
         skippedReason: null,
+        skippedAt: null,
       });
       return { weekly };
     }
@@ -270,12 +273,23 @@ export class SeoWebsiteService {
       return;
     }
 
-    await this._seoLookupService.checkWebsite(
+    const lookup = await this._seoLookupService.checkWebsite(
       organizationId,
       { domain, market: market as SeoMarket },
       false,
       { domain, market, due: nextRunAt!, next: weekAfter() }
     );
+    // nobody pressed it, so the card has to say that it brought nothing
+    const ended =
+      lookup &&
+      (await this._seoRepository.getLookup(organizationId, lookup.id));
+    if (ended?.status === 'failed') {
+      await this._seoRepository.skipWebsite(
+        organizationId,
+        { domain, market },
+        ended.error === NO_WEBSITE_NUMBERS ? 'no_numbers' : 'failed'
+      );
+    }
   }
 
   // Written under the lock a run is claimed under, so a sweep about to claim it

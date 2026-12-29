@@ -172,8 +172,9 @@ export type SeoWebsiteBlock = {
     // there is a weekly AI check or rank tracking for it to run with
     available: boolean;
     nextRunAt: string | null;
-    // why the last weekly update did not happen
+    // why the last weekly update brought no numbers, and when
     skipped: string | null;
+    skippedAt: string | null;
   };
   // credits for each button of the website shown. `history` is null when the
   // past 12 months are already here

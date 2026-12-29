@@ -77,7 +77,7 @@ const KINDS: Record<SeoLookupKind, Kind & { price: number }> & {
     daily: 'You asked for the past 12 months a lot today. Try again tomorrow.',
   },
 };
-const NO_WEBSITE_NUMBERS =
+export const NO_WEBSITE_NUMBERS =
   'We found no Google search numbers for this website yet. You were not charged.';
 const NO_WEBSITE_HISTORY =
   'We found no Google search numbers for this website in the past 12 months. You were not charged.';
