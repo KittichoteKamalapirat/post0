@@ -8,6 +8,7 @@ import {
 import { toTracking } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import {
+  bare,
   changes,
   rankTrend,
   top10Changes,
@@ -76,8 +77,6 @@ const rankBlock = (
   };
 };
 
-const bare = (domain: string) => domain.replace(/^www\./, '');
-
 // the latest audit's website, over the audits of it that have a score
 const auditBlock = (audits: Audits): SeoTrends['audit'] => {
   const done = audits.filter((p) => p.status === 'done' && p.score !== null);
@@ -129,7 +128,7 @@ export class SeoOverviewService {
   }
 
   async get(org: string): Promise<SeoTrends> {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     // before the history and the balance, where a cut off run shows as failed
     await this._seoService.closeCutOffLookups(org);
     const trackers = Promise.all([

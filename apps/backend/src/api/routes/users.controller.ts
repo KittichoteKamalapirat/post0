@@ -38,6 +38,7 @@ import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@post0/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import { TrackService } from '@post0/nestjs-libraries/track/track.service';
+import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { applyTrackCookies } from '@post0/nestjs-libraries/track/track.cookies';
 import {
   AuthorizationActions,
@@ -110,6 +111,8 @@ export class UsersController {
       workspacePlan,
       post0Guest: user.post0Guest || organization.post0Guest === true,
       unlimitedChannels: hasUnlimitedChannels(organization.post0Guest),
+      // this workspace's answer only, never the list of who has it
+      seoEnabled: SeoService.enabledFor(organization.id),
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
         : // @ts-ignore
@@ -144,6 +147,12 @@ export class UsersController {
   @Get('/personal')
   async getPersonalInformation(@GetUserFromRequest() user: User) {
     return this._userService.getPersonal(user.id);
+  }
+
+  // what the site asks before it serves /seo, without the plan lookup of /self
+  @Get('/seo')
+  getSeo(@GetOrgFromRequest() organization: Organization) {
+    return { seoEnabled: SeoService.enabledFor(organization.id) };
   }
 
   @Get('/impersonate')
@@ -239,7 +248,18 @@ export class UsersController {
 
   @Get('/email-notifications')
   async getEmailNotifications(@GetUserFromRequest() user: User) {
-    return this._userService.getEmailNotifications(user.id);
+    const [settings, orgs] = await Promise.all([
+      this._userService.getEmailNotifications(user.id),
+      this._orgService.getOrgsByUserId(user.id),
+    ]);
+    return {
+      ...settings,
+      // the weekly SEO email comes from any workspace the person can still open,
+      // so its switch cannot go by the current one
+      seoInAnyWorkspace: orgs.some(
+        (org) => !org.users[0].disabled && SeoService.enabledFor(org.id)
+      ),
+    };
   }
 
   @Post('/email-notifications')

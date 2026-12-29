@@ -58,6 +58,9 @@ const month = (value: string, counted: SeoWebsiteNumbers) => ({
   ...counted,
 });
 const NOW = '2026-12-15T12:00:00Z';
+const SEARCHES = [
+  { keyword: 'post scheduler', position: 12, volume: 480 },
+];
 const acme = { domain: 'acme.com', market: 'gb' as const };
 
 const setup = ({ configured = true, bought = 0, pro = true } = {}) => {
@@ -72,6 +75,7 @@ const setup = ({ configured = true, bought = 0, pro = true } = {}) => {
     model,
     model,
     db.transaction as never,
+    model,
     model,
     model
   );
@@ -88,6 +92,10 @@ const setup = ({ configured = true, bought = 0, pro = true } = {}) => {
     websiteNumbers: jest.fn(async () => ({
       months: [month('2026-12', numbers(112))],
       cost: 0.01212,
+    })),
+    websiteSearches: jest.fn(async () => ({
+      searches: SEARCHES,
+      cost: 0.018,
     })),
   };
   const subscription = {
@@ -160,16 +168,23 @@ afterEach(() => {
 const other = { domain: 'other.com', market: 'gb' as const };
 
 describe('loading a website’s numbers', () => {
-  it('loads this month only the first time, for 2 credits', async () => {
+  it('loads this month only the first time, for 4 credits', async () => {
     const { service, provider, db, spent } = setup();
 
     await service.load('org', acme);
 
     expect(provider.websiteNumbers).toHaveBeenCalledWith('acme.com', 'gb');
     expect(provider.websiteHistory).not.toHaveBeenCalled();
-    expect(spent()).toBe(2);
+    expect(provider.websiteSearches).toHaveBeenCalledWith(
+      'acme.com',
+      'gb',
+      []
+    );
+    expect(spent()).toBe(4);
     expect(db.data.seoSiteSnapshot).toEqual([
       expect.objectContaining({
+        searches: JSON.stringify(SEARCHES),
+        searchesAt: new Date(NOW),
         organizationId: 'org',
         domain: 'acme.com',
         market: 'gb',
@@ -182,8 +197,8 @@ describe('loading a website’s numbers', () => {
       expect.objectContaining({
         kind: 'website',
         status: 'done',
-        credits: 2,
-        cost: 0.01212,
+        credits: 4,
+        cost: expect.closeTo(0.03012, 10),
         reportDue: false,
         // the months are kept as snapshots, which go when the channel data does
         result: null,
@@ -202,8 +217,13 @@ describe('loading a website’s numbers', () => {
     await service.loadHistory('org', acme);
 
     expect(provider.websiteHistory).toHaveBeenCalledWith('acme.com', 'gb');
-    expect(spent()).toBe(19);
+    expect(provider.websiteSearches).toHaveBeenCalledTimes(1);
+    expect(spent()).toBe(21);
     expect(db.data.seoSiteSnapshot).toHaveLength(3);
+    // the history writes over this month, not over the list read with it
+    expect(
+      db.data.seoSiteSnapshot.filter((p) => p.searches).map((p) => p.keywords)
+    ).toEqual([100]);
     expect(
       db.data.seoSiteSnapshot.find((p) => p.keywords === 100)
     ).toMatchObject({
@@ -221,17 +241,17 @@ describe('loading a website’s numbers', () => {
     };
     const prices = async () => (await service.get('org')).prices;
 
-    expect(await charges(() => service.load('org', acme))).toBe(2);
-    expect(await prices()).toEqual({ load: 2, history: 17 });
+    expect(await charges(() => service.load('org', acme))).toBe(4);
+    expect(await prices()).toEqual({ load: 4, history: 17 });
     expect(await charges(() => service.loadHistory('org', acme))).toBe(17);
-    expect(await prices()).toEqual({ load: 2, history: null });
+    expect(await prices()).toEqual({ load: 4, history: null });
 
-    expect(await charges(() => service.load('org', other))).toBe(2);
-    expect(await prices()).toEqual({ load: 2, history: 17 });
+    expect(await charges(() => service.load('org', other))).toBe(4);
+    expect(await prices()).toEqual({ load: 4, history: 17 });
 
     // the months of the first one are still stored
-    expect(await charges(() => service.load('org', acme))).toBe(2);
-    expect(await prices()).toEqual({ load: 2, history: null });
+    expect(await charges(() => service.load('org', acme))).toBe(4);
+    expect(await prices()).toEqual({ load: 4, history: null });
   });
 
   it('does not sell the past 12 months again for a website that had fewer', async () => {
@@ -315,6 +335,7 @@ describe('loading a website’s numbers', () => {
       });
 
       expect(spent()).toBe(0);
+      expect(provider.websiteSearches).not.toHaveBeenCalled();
       expect(db.data.seoSiteSnapshot).toEqual([]);
       expect(db.data.seoWebsite).toEqual([]);
       expect(db.data.seoLookup).toEqual([
@@ -371,16 +392,20 @@ describe('loading a website’s numbers', () => {
   });
 
   it('keeps a real zero for a website that had numbers', async () => {
-    const { service, provider, spent } = setup();
+    const { service, provider, db, spent } = setup();
     await service.load('org', acme);
     provider.websiteNumbers.mockResolvedValue({
       months: [month('2026-12', nothing)],
       cost: 0.012,
     });
 
-    await service.load('org', acme);
+    const loaded = await service.load('org', acme);
 
-    expect(spent()).toBe(4);
+    // no searches to list, so only the numbers are paid for, and nothing failed
+    expect(loaded).not.toMatchObject({ unread: expect.anything() });
+    expect(provider.websiteSearches).toHaveBeenCalledTimes(1);
+    expect(spent()).toBe(6);
+    expect(db.data.seoSiteSnapshot[0].searches).toBe('[]');
     expect((await service.get('org')).points).toMatchObject([{ keywords: 0 }]);
   });
 
@@ -391,7 +416,66 @@ describe('loading a website’s numbers', () => {
 
     await expect(service.load('org', acme)).rejects.toMatchObject(status(422));
 
+    expect(spent()).toBe(4);
+  });
+
+  it('charges only for the numbers when the list of searches cannot be read', async () => {
+    const { service, provider, db, spent } = setup();
+    provider.websiteSearches.mockRejectedValue(
+      new DataforseoError('unreadable', 0, 0.018)
+    );
+
+    const loaded = await service.load('org', acme);
+
+    // the answer says so, so the card does not invite paying again in silence
+    expect(loaded).toMatchObject({ unread: { credits: 2, price: 4 } });
     expect(spent()).toBe(2);
+    expect(db.data.seoLookup[0]).toMatchObject({
+      status: 'done',
+      credits: 2,
+      cost: expect.closeTo(0.03012, 10),
+    });
+    expect(db.data.seoSiteSnapshot[0]).toMatchObject({
+      keywords: 112,
+      searches: null,
+      searchesAt: null,
+    });
+  });
+
+  it('keeps the list it had when a new one cannot be read', async () => {
+    const { service, provider, db } = setup();
+    await service.load('org', acme);
+    provider.websiteSearches.mockRejectedValue(
+      new DataforseoError('unreadable', 0, 0.018)
+    );
+
+    await service.load('org', acme);
+
+    expect(db.data.seoSiteSnapshot[0].searches).toBe(JSON.stringify(SEARCHES));
+  });
+
+  it('asks where the searches marked done rank now', async () => {
+    const { service, provider, db } = setup();
+    const done = (
+      key: string,
+      organizationId = 'org',
+      doneAt = new Date(NOW)
+    ) => db.data.seoPlanDone.push({ id: key, organizationId, key, doneAt });
+    done('page_two:acme.com:gb:post scheduler');
+    done('page_two:acme.com:us:another country');
+    done(
+      'page_two:acme.com:gb:long ago',
+      'org',
+      new Date('2026-06-01T00:00:00Z')
+    );
+    done('page_two:acme.com:gb:of somebody else', 'other');
+    done('answer:Which app?');
+
+    await service.load('org', acme);
+
+    expect(provider.websiteSearches).toHaveBeenCalledWith('acme.com', 'gb', [
+      'post scheduler',
+    ]);
   });
 
   it('takes 3 tries at the past 12 months a day, as a failed one is free', async () => {
@@ -517,7 +601,7 @@ describe('a website’s lookup row', () => {
     );
     void env.service.load('org', acme);
     await jest.advanceTimersByTimeAsync(0);
-    expect(env.spent()).toBe(2);
+    expect(env.spent()).toBe(4);
 
     jest.setSystemTime(new Date('2026-12-15T12:06:00Z'));
     await env.seo.closeCutOffLookups('org');
@@ -547,7 +631,7 @@ describe('reading a website’s numbers', () => {
         skipped: null,
         skippedAt: null,
       },
-      prices: { load: 2, history: null },
+      prices: { load: 4, history: null },
       enabled: true,
     });
   });
@@ -672,7 +756,7 @@ describe('the weekly update', () => {
     });
   });
 
-  it('charges 2 credits once when due, and moves a week on', async () => {
+  it('charges 4 credits once when due, and moves a week on', async () => {
     const env = setup();
     rankTracking(env);
     await due(env);
@@ -683,11 +767,11 @@ describe('the weekly update', () => {
 
     expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
     expect(env.provider.websiteHistory).not.toHaveBeenCalled();
-    expect(env.spent()).toBe(before + 2);
+    expect(env.spent()).toBe(before + 4);
     expect(website(env).nextRunAt).toEqual(nextWeek);
     expect(env.db.data.seoLookup.slice(-1)[0]).toMatchObject({
       status: 'done',
-      credits: 2,
+      credits: 4,
       reportDue: true,
     });
     expect((await env.service.get('org')).points.slice(-1)[0].keywords).toBe(
@@ -764,7 +848,7 @@ describe('the weekly update', () => {
     aiCheck(env);
     rankTracking(env);
     await due(env);
-    // the free 30: 2 spent, and the weeks of the two trackers are 4 and 3
+    // the free 30: 4 spent, and the weeks of the two trackers are 4 and 3
     env.db.data.credits.push({
       id: 'used',
       organizationId: 'org',
@@ -775,7 +859,7 @@ describe('the weekly update', () => {
     await env.service.startDueRuns();
 
     expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
-    expect(env.spent()).toBe(22);
+    expect(env.spent()).toBe(24);
     expect(website(env)).toMatchObject({
       nextRunAt: nextWeek,
       skippedReason: 'credits',
@@ -794,7 +878,7 @@ describe('the weekly update', () => {
     env.db.data.credits.push({
       id: 'used',
       organizationId: 'org',
-      credits: 19,
+      credits: 15,
       createdAt: new Date(),
     });
 
@@ -826,11 +910,30 @@ describe('the weekly update', () => {
     await env.service.startDueRuns();
 
     expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
-    expect(env.spent()).toBe(22);
+    expect(env.spent()).toBe(24);
     expect(website(env)).toMatchObject({
       nextRunAt: nextWeek,
       skippedReason: 'credits',
     });
+  });
+
+  it('updates only the workspaces on a list', async () => {
+    const env = setup();
+    aiCheck(env);
+    aiCheck(env, {}, 'other');
+    await due(env);
+    await due(env, 'other');
+    const before = env.spent('other');
+    process.env.POST0_SEO_ORGS = 'org';
+
+    await env.service.startDueRuns();
+    delete process.env.POST0_SEO_ORGS;
+
+    expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
+    expect(env.spent('other')).toBe(before);
+    expect(
+      env.db.data.seoWebsite.find((p) => p.organizationId === 'other')
+    ).toMatchObject({ nextRunAt: new Date(DUE) });
   });
 
   it('spends nothing when both checks stopped after the sweep listed it', async () => {
@@ -987,8 +1090,8 @@ describe('the weekly update', () => {
     await env.service.startDueRuns();
 
     expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
-    expect(env.spent('org')).toBe(4);
-    expect(env.spent('other')).toBe(2);
+    expect(env.spent('org')).toBe(8);
+    expect(env.spent('other')).toBe(4);
   });
 
   it('runs the next workspace when the update of one cannot', async () => {
@@ -1010,8 +1113,8 @@ describe('the weekly update', () => {
     await env.service.startDueRuns();
 
     expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
-    expect(env.spent('org')).toBe(2);
-    expect(env.spent('other')).toBe(4);
+    expect(env.spent('org')).toBe(4);
+    expect(env.spent('other')).toBe(8);
   });
 
   it('does nothing with SEO off', async () => {

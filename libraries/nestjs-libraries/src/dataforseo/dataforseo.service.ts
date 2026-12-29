@@ -9,6 +9,7 @@ import {
   SeoMarket,
   SeoSite,
   SeoWebsiteNumbers,
+  SeoWebsiteSearch,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 
@@ -35,6 +36,9 @@ export type SeoWebsiteMonth = SeoWebsiteNumbers & {
 
 // how far back the history of a website's numbers goes, this month included
 export const WEBSITE_MONTHS = 12;
+
+// Labs bills each row, so the list of a website's searches is short
+const WEBSITE_SEARCHES = 50;
 
 export type DataforseoTask = {
   id: string;
@@ -223,6 +227,17 @@ const websiteNumbers = (metrics: any): SeoWebsiteNumbers | null => {
   }
 
   return { keywords, ...positions, visits: Math.round(visits) };
+};
+
+const searchFrom = (item: any): SeoWebsiteSearch | null => {
+  const keyword = shortText(item?.keyword_data?.keyword);
+  const volume = numberOrNull(item?.keyword_data?.keyword_info?.search_volume);
+  const found = item?.ranked_serp_element?.serp_item;
+  const position = numberOrNull(found?.rank_group);
+  if (!keyword || volume === null || !position) {
+    return null;
+  }
+  return { keyword, position, volume };
 };
 
 const firstOfMonth = (year: number, month: number) =>
@@ -589,6 +604,69 @@ export class DataforseoService {
           : null,
       { date_from: from.toISOString().slice(0, 10) }
     );
+  }
+
+  // The searches a website shows up for below page 1, those nearest to it
+  // first. Only those with a known number of searches a month. The searches
+  // named in asked come back wherever they rank now
+  async websiteSearches(
+    domain: string,
+    market: SeoMarket,
+    asked: string[] = []
+  ) {
+    const { locationCode, languageCode } = SEO_MARKETS[market];
+    const path = '/v3/dataforseo_labs/google/ranked_keywords/live';
+    const position = 'ranked_serp_element.serp_item.rank_group';
+    const volume = 'keyword_data.keyword_info.search_volume';
+    const below = [
+      [position, '>=', 11],
+      'and',
+      [position, '<=', 100],
+      'and',
+      [volume, '>', 0],
+    ];
+    const { result, cost } = await this.live(
+      path,
+      {
+        target: domain,
+        location_code: locationCode,
+        language_code: languageCode,
+        item_types: ['organic'],
+        ignore_synonyms: true,
+        include_clickstream_data: false,
+        limit: WEBSITE_SEARCHES,
+        filters: asked.length
+          ? [below, 'or', ['keyword_data.keyword', 'in', asked]]
+          : below,
+        order_by: [`${position},asc`, `${volume},desc`],
+      },
+      LABS_TIMEOUT
+    );
+
+    // null is the provider having no rows for the website
+    const items = result?.items;
+    const rows: any[] = Array.isArray(items) ? items : [];
+    const searches = rows
+      .map(searchFrom)
+      .filter((p): p is SeoWebsiteSearch => !!p);
+    if (
+      items !== null &&
+      (!Array.isArray(items) || (rows.length && !searches.length))
+    ) {
+      throw new DataforseoError(
+        `DataForSEO ${path}: no searches could be read`,
+        0,
+        cost
+      );
+    }
+
+    return {
+      searches: uniqBy(
+        orderBy(searches, ['position', 'volume'], ['asc', 'desc']),
+        'keyword'
+      ),
+      cost,
+    };
   }
 
   // Two sources at once: searches that contain the seed, and searches from the

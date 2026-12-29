@@ -26,6 +26,9 @@ export const rankMemory = ({
       (t) => t.id === id && t.organizationId === org && !t.deletedAt
     );
   const live = (t: any) => !t.deletedAt && !deleted.has(t.organizationId);
+  // a sweep held to a list of workspaces reads only theirs
+  const swept = (row: any, orgs?: string[]) =>
+    !orgs || orgs.includes(row.organizationId);
   const ended = (p: any) => p.status === 'done' || p.status === 'failed';
   const changed = (rows: unknown[]) => ({ count: rows.length });
   let made = 0;
@@ -157,20 +160,25 @@ export const rankMemory = ({
         reportDue: true,
       });
     },
-    getDueRankTrackers: jest.fn(async (take: number) =>
+    getDueRankTrackers: jest.fn(async (take: number, orgs?: string[]) =>
       sortBy(
         trackers.filter(
-          (t) => live(t) && !t.pausedReason && +t.nextRunAt <= Date.now()
+          (t) =>
+            swept(t, orgs) &&
+            live(t) &&
+            !t.pausedReason &&
+            +t.nextRunAt <= Date.now()
         ),
         (t) => +t.nextRunAt
       )
         .slice(0, take)
         .map((t) => ({ ...t }))
     ),
-    getPausedRankTrackers: async (take: number) =>
+    getPausedRankTrackers: async (take: number, orgs?: string[]) =>
       sortBy(
         trackers.filter(
           (t) =>
+            swept(t, orgs) &&
             live(t) &&
             t.pausedReason &&
             +t.updatedAt <= Date.now() - 60 * 60 * 1000
@@ -214,20 +222,22 @@ export const rankMemory = ({
       }
       return changed(tracker ? [tracker] : []);
     },
-    getRunningRankRuns: async (take: number) =>
+    getRunningRankRuns: async (take: number, orgs?: string[]) =>
       lookups
         .filter(
           (p) =>
+            swept(p, orgs) &&
             p.status === 'running' &&
             p.trackerId &&
             !deleted.has(p.organizationId)
         )
         .slice(0, take)
         .map(({ organizationId }) => ({ organizationId })),
-    getRankRunsToReport: async (take: number) =>
+    getRankRunsToReport: async (take: number, orgs?: string[]) =>
       sortBy(
         lookups.filter(
           (p) =>
+            swept(p, orgs) &&
             p.reportDue &&
             ended(p) &&
             !deleted.has(p.organizationId) &&

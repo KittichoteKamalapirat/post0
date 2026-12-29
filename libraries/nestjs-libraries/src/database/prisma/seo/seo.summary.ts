@@ -262,8 +262,11 @@ export const changes = (
   };
 };
 
+// a website is the same one with "www." and without
+export const bare = (domain: string) => domain.replace(/^www\./, '');
+
 // a keyword not found among results that could not all be read may be there
-const told = ({ status, unread }: SeoRankPoint) =>
+export const told = ({ status, unread }: SeoRankPoint) =>
   status === 'ranked' || !unread;
 
 const inTop10 = ({ position }: SeoRankPoint) =>

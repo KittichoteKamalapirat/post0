@@ -734,8 +734,9 @@ export class Post0McpToolsService {
     private readonly seoWebsiteService: SeoWebsiteService
   ) {}
 
-  tools(variant: Post0ToolsVariant = 'chatgpt') {
-    return this.withAnalytics(variant, this.toolList(variant));
+  // `seo: false` leaves SEO's tools out, for a workspace SEO is not open to
+  tools(variant: Post0ToolsVariant = 'chatgpt', { seo = true } = {}) {
+    return this.withAnalytics(variant, this.toolList(variant, seo));
   }
 
   // Counts every call as mcp_tool_called on the workspace owner: the tool's
@@ -777,7 +778,7 @@ export class Post0McpToolsService {
       .catch((err) => {});
   }
 
-  private toolList(variant: Post0ToolsVariant) {
+  private toolList(variant: Post0ToolsVariant, seo: boolean) {
     const fileSchema =
       variant === 'chatgpt'
         ? openAiFileParameterSchema
@@ -1469,7 +1470,7 @@ export class Post0McpToolsService {
       // Shell agents PUT local files here; ChatGPT attaches files instead
       ...(variant === 'public' ? this.publicOnlyTools() : {}),
       // Not on the reviewed ChatGPT surface, and only with both SEO switches on
-      ...(variant === 'public' && SeoService.mcpEnabled()
+      ...(variant === 'public' && seo && SeoService.mcpEnabled()
         ? this.seoTools()
         : {}),
     };

@@ -481,6 +481,157 @@ describe('DataforseoService', () => {
     reply(envelope({ cost, result: [result] }));
 
   // shapes as in docs.dataforseo.com/v3/dataforseo_labs/google/
+  // ranked_keywords/live
+  describe('website searches', () => {
+    const path = 'ranked_keywords/live';
+    const ranked = (
+      keyword: unknown,
+      position: unknown,
+      volume: unknown,
+      url: unknown = 'https://acme.com/page'
+    ) => ({
+      se_type: 'google',
+      keyword_data: { keyword, keyword_info: { search_volume: volume } },
+      ranked_serp_element: {
+        serp_item: { type: 'organic', rank_group: position, url },
+      },
+    });
+    const list = (items: unknown) => ({
+      se_type: 'google',
+      target: 'acme.com',
+      total_count: 3,
+      items,
+    });
+    const near = [
+      ['ranked_serp_element.serp_item.rank_group', '>=', 11],
+      'and',
+      ['ranked_serp_element.serp_item.rank_group', '<=', 100],
+      'and',
+      ['keyword_data.keyword_info.search_volume', '>', 0],
+    ];
+
+    it('asks for at most 50 searches below page 1, nearest first', async () => {
+      route({
+        [path]: found(
+          list([
+            ranked('post scheduler', 24, 480),
+            ranked('schedule reels', 12, 90, 'https://acme.com/reels'),
+            ranked('schedule posts', 12, 320, 'javascript:alert(1)'),
+          ]),
+          0.018
+        ),
+      });
+
+      const answered = await service.websiteSearches('acme.com', 'gb');
+
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        'https://api.dataforseo.com/v3/dataforseo_labs/google/ranked_keywords/live',
+      ]);
+      expect(bodyFor(path)).toEqual({
+        target: 'acme.com',
+        location_code: 2826,
+        language_code: 'en',
+        item_types: ['organic'],
+        ignore_synonyms: true,
+        include_clickstream_data: false,
+        limit: 50,
+        filters: near,
+        order_by: [
+          'ranked_serp_element.serp_item.rank_group,asc',
+          'keyword_data.keyword_info.search_volume,desc',
+        ],
+      });
+      // the page a search leads to is shown nowhere, so it is not kept
+      expect(answered).toEqual({
+        searches: [
+          { keyword: 'schedule posts', position: 12, volume: 320 },
+          { keyword: 'schedule reels', position: 12, volume: 90 },
+          { keyword: 'post scheduler', position: 24, volume: 480 },
+        ],
+        cost: 0.018,
+      });
+    });
+
+    // to see whether a search somebody worked on has moved, onto page 1 too
+    it('also asks where the named searches rank now', async () => {
+      route({ [path]: found(list([ranked('post scheduler', 8, 480)]), 0.012) });
+
+      const { searches } = await service.websiteSearches('acme.com', 'us', [
+        'post scheduler',
+      ]);
+
+      expect(bodyFor(path).filters).toEqual([
+        near,
+        'or',
+        ['keyword_data.keyword', 'in', ['post scheduler']],
+      ]);
+      expect(searches.map((p) => p.position)).toEqual([8]);
+    });
+
+    it.each([
+      ['no rows', list(null)],
+      ['an empty list', list([])],
+    ])('finds none in %s, and still says the cost', async (_, result) => {
+      answer(envelope({ cost: 0.012, result: [result] }));
+
+      expect(await service.websiteSearches('acme.com', 'us')).toEqual({
+        searches: [],
+        cost: 0.012,
+      });
+    });
+
+    it('finds none where there are no search results', async () => {
+      answer(
+        envelope({
+          status_code: 40102,
+          status_message: 'No Search Results.',
+          cost: 0.012,
+        })
+      );
+
+      expect(await service.websiteSearches('acme.com', 'us')).toEqual({
+        searches: [],
+        cost: 0.012,
+      });
+    });
+
+    it.each([
+      ['no result', null],
+      ['no list of rows', { se_type: 'google' }],
+      ['rows that are not a list', list({ 0: ranked('a', 12, 10) })],
+      ['rows with no position', list([ranked('a', undefined, 10)])],
+      ['rows with no number of searches', list([ranked('a', 12, null)])],
+    ])(
+      'cannot read %s, and says so with what was billed',
+      async (_, result) => {
+        answer(envelope({ cost: 0.012, result: [result] }));
+
+        const failed = await service
+          .websiteSearches('acme.com', 'us')
+          .catch((err) => err);
+
+        expect(failed).toBeInstanceOf(DataforseoError);
+        expect(failed).toMatchObject({ cost: 0.012 });
+      }
+    );
+
+    it('steps over a row it cannot read beside good ones', async () => {
+      route({
+        [path]: found(
+          list([null, ranked('', 12, 10), ranked('a', 13, 10)]),
+          0.012
+        ),
+      });
+
+      expect(
+        (await service.websiteSearches('acme.com', 'us')).searches.map(
+          (p) => p.keyword
+        )
+      ).toEqual(['a']);
+    });
+  });
+
+  // shapes as in docs.dataforseo.com/v3/dataforseo_labs/google/
   // domain_rank_overview/live and historical_rank_overview/live
   describe('website numbers', () => {
     const current = 'domain_rank_overview/live';

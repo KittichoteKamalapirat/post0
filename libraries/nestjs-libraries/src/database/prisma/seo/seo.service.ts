@@ -41,6 +41,7 @@ import {
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import type { SeoEmail } from '@post0/nestjs-libraries/database/prisma/seo/seo.email';
+import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import type { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
 
 dayjs.extend(utc);
@@ -153,9 +154,9 @@ export const allowancePart = (
 ): [] | [number] => (cost > left - extra ? [left - extra] : []);
 
 // the refusal of a start the balance does not cover
-export const notEnoughCredits = (message: string) =>
+export const notEnoughCredits = (org: string, message: string) =>
   new HttpException(
-    SeoService.packsEnabled()
+    SeoService.packsEnabled(org)
       ? `${message}. Extra credits can be bought on the SEO page.`
       : message,
     409
@@ -209,8 +210,15 @@ export class SeoService {
     private _openAi: OpenaiService
   ) {}
 
+  // whether the module is on at all. Whether a workspace has it is enabledFor
   static enabled() {
     return process.env.POST0_SEO_ENABLED === 'true';
+  }
+
+  // on, and either held to no list or the workspace is on it. Everything done
+  // for a workspace asks here
+  static enabledFor(org: string) {
+    return SeoService.enabled() && (seoOrgs()?.includes(org) ?? true);
   }
 
   // whether AI apps connected over MCP get SEO tools, a switch of its own
@@ -220,14 +228,15 @@ export class SeoService {
 
   // whether packs of extra credits are sold, a switch of its own. What was
   // already bought counts whatever it says
-  static packsEnabled() {
+  static packsEnabled(org: string) {
     return (
-      SeoService.enabled() && process.env.POST0_SEO_PACKS_ENABLED === 'true'
+      SeoService.enabledFor(org) &&
+      process.env.POST0_SEO_PACKS_ENABLED === 'true'
     );
   }
 
-  assertEnabled() {
-    if (!SeoService.enabled()) {
+  assertEnabled(org: string) {
+    if (!SeoService.enabledFor(org)) {
       throw new HttpException('Not found', 404);
     }
   }
@@ -296,7 +305,7 @@ export class SeoService {
       limit,
       monthly: pro,
       ...(extra ? { extra } : {}),
-      ...(SeoService.packsEnabled() ? { canBuy: true } : {}),
+      ...(SeoService.packsEnabled(org) ? { canBuy: true } : {}),
     };
   }
 
@@ -496,7 +505,7 @@ export class SeoService {
   }
 
   async getChecks(org: string) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     // before the list, which must show what reading the balance closed
     const credits = await this.credits(org);
     const [checks, tracker] = await Promise.all([
@@ -520,7 +529,7 @@ export class SeoService {
   }
 
   async getCheck(org: string, id: string) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     let check = await this._seoRepository.getCheck(org, id);
     if (check?.status === 'running') {
       await this.collect(org, check, { askModel: 'in_time' });
@@ -548,7 +557,7 @@ export class SeoService {
   }
 
   async getTodos(org: string, id: string) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     return this.makeTodos(org, id);
   }
 
@@ -606,7 +615,7 @@ export class SeoService {
   }
 
   async startCheck(org: string, body: StartSeoCheckDto) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     if (!this._dataforseoService.enabled()) {
       throw new HttpException(CANNOT_RUN, 503);
     }
@@ -669,7 +678,7 @@ export class SeoService {
     const cost = creditsFor({ questions, engines });
     const balance = await this.credits(org);
     if (balance.left < cost) {
-      throw notEnoughCredits('Not enough credits for this check');
+      throw notEnoughCredits(org, 'Not enough credits for this check');
     }
 
     if ((await this.countToday('seoChecks', org)) > MAX_CHECKS_PER_DAY) {
@@ -733,7 +742,7 @@ export class SeoService {
     org: string,
     { brand, domain, description }: SuggestSeoQuestionsDto
   ) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     if (
       (await this.countToday('seoQuestions', org)) > MAX_SUGGESTIONS_PER_DAY
     ) {

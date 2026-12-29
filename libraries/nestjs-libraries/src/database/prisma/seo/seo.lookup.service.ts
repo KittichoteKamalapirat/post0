@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { sortBy, sumBy } from 'lodash';
+import dayjs from 'dayjs';
 import {
   SeoRankRun,
   SeoRepository,
@@ -13,6 +14,10 @@ import {
   SeoService,
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import {
+  pageTwoKey,
+  PLAN_SHOWN_WEEKS,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.plan';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import {
   DataforseoError,
@@ -28,6 +33,7 @@ import {
   SeoMarket,
   SeoRank,
   LoadSeoWebsiteDto,
+  SeoWebsiteLoaded,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 // A credit covers up to 1 cent of what DataForSEO bills: a keyword search costs
@@ -38,8 +44,10 @@ export const SEO_LOOKUP_PRICES: Record<SeoLookupKind, number> = {
   ranks: 1,
 };
 // A load of a website's numbers, where a credit covers 0.8 cents at most. This
-// month's numbers cost about 1.2 cents, the past 12 months about 13.6
-export const SEO_WEBSITE_PRICES = { load: 2, history: 17 };
+// month's numbers cost about 1.2 cents and the list of its searches nearest
+// page 1 about 1.8, the past 12 months about 13.6. `numbers` is what a load of
+// this month costs when the list did not come
+export const SEO_WEBSITE_PRICES = { load: 4, numbers: 2, history: 17 };
 // how many starts a workspace has in a day, a failed one included
 type Cap = { counter: string; perDay: number; daily: string };
 type Kind = Cap & { failed: string; running: string };
@@ -117,6 +125,42 @@ export class SeoLookupService {
     private _subscriptionService: SubscriptionService
   ) {}
 
+  // The searches nearest page 1 that come with a load of this month. A list
+  // that cannot be read is not paid for, and leaves the one before
+  private async nearPageOne(
+    org: string,
+    { domain, market }: LoadSeoWebsiteDto,
+    keywords: number
+  ) {
+    const numbers = SEO_WEBSITE_PRICES.numbers;
+    // shows up for nothing, which needs no asking
+    if (!keywords) {
+      return { searches: [], cost: 0, credits: numbers };
+    }
+    try {
+      // those somebody worked on come too, to see whether they moved
+      const prefix = pageTwoKey(domain, market, '');
+      const done = await this._seoRepository.getPlanDone(
+        org,
+        dayjs().subtract(PLAN_SHOWN_WEEKS, 'week').toDate()
+      );
+      const { searches, cost } = await this._dataforseoService.websiteSearches(
+        domain,
+        market,
+        done
+          .filter((p) => p.key.startsWith(prefix))
+          .map((p) => p.key.slice(prefix.length))
+      );
+      return { searches, cost, credits: SEO_WEBSITE_PRICES.load };
+    } catch (err) {
+      console.error(`SEO searches of ${domain} failed:`, err);
+      return {
+        cost: err instanceof DataforseoError ? err.cost : 0,
+        credits: numbers,
+      };
+    }
+  }
+
   private end(org: string, id: string, delivery: Delivery) {
     if ('error' in delivery) {
       return this._seoRepository.endLookup(org, id, {
@@ -178,7 +222,7 @@ export class SeoLookupService {
     }
 
     if (balance.left < credits) {
-      throw notEnoughCredits('Not enough credits');
+      throw notEnoughCredits(org, 'Not enough credits');
     }
 
     const { counter, perDay, daily } = cap;
@@ -219,7 +263,7 @@ export class SeoLookupService {
     work: () => Promise<Delivery>,
     start: Start = {}
   ) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     if (!this._dataforseoService.enabled()) {
       throw new HttpException(CANNOT_RUN, 503);
     }
@@ -357,7 +401,7 @@ export class SeoLookupService {
   // This month's numbers of a website, or with `history` the past 12 months.
   // Nothing comes back when `allowed` says no, or when another sweep took a
   // weekly update
-  checkWebsite(
+  async checkWebsite(
     org: string,
     { domain, market }: LoadSeoWebsiteDto,
     history: boolean,
@@ -365,7 +409,9 @@ export class SeoLookupService {
     allowed?: Allowed
   ) {
     const price = SEO_WEBSITE_PRICES[history ? 'history' : 'load'];
-    return this.run(
+    // set when the list of searches of this month was asked for and not read
+    let unread: SeoWebsiteLoaded['unread'];
+    const lookup = await this.run(
       org,
       'website',
       { domain, market, history },
@@ -382,22 +428,32 @@ export class SeoLookupService {
           (history
             ? months.every((p) => !p.keywords)
             : months.every((p) => !p.keywords && !p.visits) &&
-              !(
-                await this._seoRepository.getSiteSnapshots(org, domain, market)
-              ).length);
-        return silent
-          ? { error: history ? NO_WEBSITE_HISTORY : NO_WEBSITE_NUMBERS, cost }
-          : {
-              website: {
-                domain,
-                market,
-                source,
-                months,
-                next: weekly ? undefined : weekAfter(),
-              },
-              credits: price,
-              cost,
-            };
+              !(await this._seoRepository.getSiteSnapshots(org, domain, market))
+                .length);
+        if (silent) {
+          return {
+            error: history ? NO_WEBSITE_HISTORY : NO_WEBSITE_NUMBERS,
+            cost,
+          };
+        }
+        const list = history
+          ? undefined
+          : await this.nearPageOne(org, { domain, market }, months[0].keywords);
+        if (list && !list.searches) {
+          unread = { credits: list.credits, price };
+        }
+        return {
+          website: {
+            domain,
+            market,
+            source,
+            months,
+            next: weekly ? undefined : weekAfter(),
+            searches: list?.searches,
+          },
+          credits: list?.credits ?? price,
+          cost: cost + (list?.cost ?? 0),
+        };
       },
       {
         claim:
@@ -408,10 +464,11 @@ export class SeoLookupService {
         cap: history ? KINDS.websiteHistory : undefined,
       }
     );
+    return lookup && { ...lookup, unread };
   }
 
   async getLookups(org: string, kind: SeoLookupKind) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     // before the list, which must show what reading the balance closed
     const credits = await this._seoService.credits(org);
     const lookups = await this._seoRepository.getLookups(org, kind);
@@ -431,7 +488,7 @@ export class SeoLookupService {
   }
 
   async getLookup(org: string, id: string) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     await this._seoService.closeCutOffLookups(org);
     const lookup = await this._seoRepository.getLookup(org, id);
     // a website load has no result of this shape to show

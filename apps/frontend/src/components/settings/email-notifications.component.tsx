@@ -10,7 +10,6 @@ import {
 } from '@post0/frontend/components/design/primitives';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { useVariables } from '@post0/react/helpers/variable.context';
 
 interface EmailNotifications {
   sendSuccessEmails: boolean;
@@ -26,21 +25,25 @@ export const useEmailNotifications = () => {
     return (await fetch('/user/email-notifications')).json();
   }, []);
 
-  return useSWR<EmailNotifications>('email-notifications', load, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    revalidateIfStale: false,
-    revalidateOnMount: true,
-    refreshWhenHidden: false,
-    refreshWhenOffline: false,
-  });
+  // seoInAnyWorkspace is not a setting: it says whether to offer the last one
+  return useSWR<EmailNotifications & { seoInAnyWorkspace: boolean }>(
+    'email-notifications',
+    load,
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+      revalidateOnMount: true,
+      refreshWhenHidden: false,
+      refreshWhenOffline: false,
+    }
+  );
 };
 
 const EmailNotificationsComponent = () => {
   const t = useT();
   const fetch = useFetch();
   const toaster = useToaster();
-  const { seoEnabled } = useVariables();
   const { data, isLoading } = useEmailNotifications();
 
   const [localSettings, setLocalSettings] = useState<EmailNotifications>({
@@ -57,7 +60,8 @@ const EmailNotificationsComponent = () => {
   // Sync local state with fetched data
   useEffect(() => {
     if (data) {
-      setLocalSettings(data);
+      const { seoInAnyWorkspace: _, ...settings } = data;
+      setLocalSettings(settings);
     }
   }, [data]);
 
@@ -121,7 +125,7 @@ const EmailNotificationsComponent = () => {
       ),
     },
   ];
-  if (seoEnabled) {
+  if (data?.seoInAnyWorkspace) {
     rows.push({
       key: 'sendWeeklyScoreEmails',
       label: t('weekly_score_emails', 'Weekly SEO emails'),

@@ -8,6 +8,7 @@ import dayjs from 'dayjs';
 import {
   SeoChargeKind,
   SeoLookupKind,
+  SeoWebsiteSearch,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type { SeoWebsiteMonth } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 
@@ -32,6 +33,8 @@ export type SeoWebsiteLoad = {
   months: SeoWebsiteMonth[];
   // for a load the customer pressed: when the weekly update, if on, runs next
   next?: Date;
+  // the searches nearest page 1, when they were read
+  searches?: SeoWebsiteSearch[];
 };
 
 // the weekly update of a website that was due at `due`, the one after at `next`
@@ -58,6 +61,10 @@ const live = {
   deletedAt: null as Date | null,
   organization: { deletedAt: null as Date | null },
 };
+
+// a sweep that SEO holds to a list of workspaces reads only theirs
+const heldTo = (orgs?: string[]) =>
+  orgs ? { organizationId: { in: orgs } } : {};
 
 const sweptSelect = {
   id: true,
@@ -124,7 +131,8 @@ export class SeoRepository {
     private _seoRankTracker: PrismaRepository<'seoRankTracker'>,
     private _transaction: PrismaTransaction,
     private _seoWebsite: PrismaRepository<'seoWebsite'>,
-    private _seoSiteSnapshot: PrismaRepository<'seoSiteSnapshot'>
+    private _seoSiteSnapshot: PrismaRepository<'seoSiteSnapshot'>,
+    private _seoPlanDone: PrismaRepository<'seoPlanDone'>
   ) {}
 
   createCheck(
@@ -288,9 +296,10 @@ export class SeoRepository {
   }
 
   // weekly runs of every workspace that have no reader to fetch their answers
-  getRunningTrackerChecks(take: number) {
+  getRunningTrackerChecks(take: number, orgs?: string[]) {
     return this._seoCheck.model.seoCheck.findMany({
       where: {
+        ...heldTo(orgs),
         status: 'running',
         trackerId: { not: null },
         organization: { deletedAt: null },
@@ -309,9 +318,10 @@ export class SeoRepository {
 
   // ended weekly runs of every workspace that nobody was told about yet, one
   // older than a week is old news
-  getRunsToReport(take: number) {
+  getRunsToReport(take: number, orgs?: string[]) {
     return this._seoCheck.model.seoCheck.findMany({
       where: {
+        ...heldTo(orgs),
         reportDue: true,
         status: { in: ['done', 'failed'] },
         createdAt: { gte: dayjs().subtract(7, 'day').toDate() },
@@ -473,6 +483,7 @@ export class SeoRepository {
                 brands: true,
                 others: true,
               },
+              orderBy: { createdAt: 'asc' },
             },
           },
           take: 12,
@@ -538,10 +549,11 @@ export class SeoRepository {
     });
   }
 
-  getDueTrackers(take: number) {
+  getDueTrackers(take: number, orgs?: string[]) {
     return this._seoTracker.model.seoTracker.findMany({
       where: {
         ...live,
+        ...heldTo(orgs),
         pausedReason: null,
         nextRunAt: { lte: new Date() },
       },
@@ -553,10 +565,11 @@ export class SeoRepository {
 
   // A look costs a plan lookup, so one an hour. updatedAt says when the last one
   // was, and the one looked at longest ago comes first
-  getPausedTrackers(take: number) {
+  getPausedTrackers(take: number, orgs?: string[]) {
     return this._seoTracker.model.seoTracker.findMany({
       where: {
         ...live,
+        ...heldTo(orgs),
         pausedReason: { not: null },
         updatedAt: { lte: dayjs().subtract(1, 'hour').toDate() },
       },
@@ -628,6 +641,16 @@ export class SeoRepository {
         createdAt: true,
       },
       take: 20,
+    });
+  }
+
+  // what the latest keyword searches brought
+  getKeywordResults(org: string) {
+    return this._seoLookup.model.seoLookup.findMany({
+      where: { organizationId: org, kind: 'keywords', status: 'done' },
+      orderBy: { createdAt: 'desc' },
+      select: { input: true, result: true },
+      take: 10,
     });
   }
 
@@ -829,10 +852,11 @@ export class SeoRepository {
     });
   }
 
-  getDueRankTrackers(take: number) {
+  getDueRankTrackers(take: number, orgs?: string[]) {
     return this._seoRankTracker.model.seoRankTracker.findMany({
       where: {
         ...live,
+        ...heldTo(orgs),
         pausedReason: null,
         nextRunAt: { lte: new Date() },
       },
@@ -843,10 +867,11 @@ export class SeoRepository {
   }
 
   // one look an hour, as for paused weekly AI checks
-  getPausedRankTrackers(take: number) {
+  getPausedRankTrackers(take: number, orgs?: string[]) {
     return this._seoRankTracker.model.seoRankTracker.findMany({
       where: {
         ...live,
+        ...heldTo(orgs),
         pausedReason: { not: null },
         updatedAt: { lte: dayjs().subtract(1, 'hour').toDate() },
       },
@@ -884,9 +909,10 @@ export class SeoRepository {
   }
 
   // weekly rank runs of every workspace that have not ended
-  getRunningRankRuns(take: number) {
+  getRunningRankRuns(take: number, orgs?: string[]) {
     return this._seoLookup.model.seoLookup.findMany({
       where: {
+        ...heldTo(orgs),
         status: 'running',
         trackerId: { not: null },
         organization: { deletedAt: null },
@@ -900,9 +926,10 @@ export class SeoRepository {
   // Ended weekly rank runs of every workspace that nobody was told about yet,
   // one a tracker, and after two weeks they are old news. One that waits for the
   // weekly AI email is left for it
-  async getRankRunsToReport(take: number) {
+  async getRankRunsToReport(take: number, orgs?: string[]) {
     const owed = await this._seoLookup.model.seoLookup.findMany({
       where: {
+        ...heldTo(orgs),
         reportDue: true,
         status: { in: ['done', 'failed'] },
         createdAt: { gte: dayjs().subtract(14, 'day').toDate() },
@@ -987,7 +1014,7 @@ export class SeoRepository {
       credits: number;
       cost: number;
     },
-    { domain, market, source, months, next }: SeoWebsiteLoad
+    { domain, market, source, months, next, searches }: SeoWebsiteLoad
   ) {
     return this.settle(org, id, data.credits, async (tx) => {
       const closed = await tx.seoLookup.updateMany({
@@ -1001,8 +1028,13 @@ export class SeoRepository {
       // kept by the months a later update writes over, so the history of these
       // 12 months is not sold twice
       const asked = source === 'history' ? { historyAt: new Date() } : {};
+      // a load without a list leaves the one the month has
+      const listed = searches && {
+        searches: JSON.stringify(searches),
+        searchesAt: new Date(),
+      };
       for (const { month, ...numbers } of months) {
-        const row = { ...numbers, ...asked, source, lookupId: id };
+        const row = { ...numbers, ...asked, ...listed, source, lookupId: id };
         const key = { organizationId: org, domain, market, month };
         await tx.seoSiteSnapshot.upsert({
           where: { organizationId_domain_market_month: key },
@@ -1036,6 +1068,65 @@ export class SeoRepository {
         skippedReason: true,
         skippedAt: true,
       },
+    });
+  }
+
+  // advice of the plan marked done since a time, the latest first
+  getPlanDone(org: string, since: Date) {
+    return this._seoPlanDone.model.seoPlanDone.findMany({
+      where: { organizationId: org, doneAt: { gte: since } },
+      orderBy: { doneAt: 'desc' },
+      select: {
+        id: true,
+        key: true,
+        action: true,
+        metric: true,
+        value: true,
+        valueAt: true,
+        basis: true,
+        doneAt: true,
+      },
+    });
+  }
+
+  // one row for each advice, marking it again moves it
+  savePlanDone(
+    org: string,
+    key: string,
+    data: {
+      action: string;
+      metric: string | null;
+      value: number | null;
+      valueAt: Date | null;
+      basis: string | null;
+      doneAt: Date;
+    }
+  ) {
+    return this._seoPlanDone.model.seoPlanDone.upsert({
+      where: { organizationId_key: { organizationId: org, key } },
+      create: { organizationId: org, key, ...data },
+      update: data,
+      select: { id: true },
+    });
+  }
+
+  deletePlanDone(org: string, id: string) {
+    return this._seoPlanDone.model.seoPlanDone.deleteMany({
+      where: { id, organizationId: org },
+    });
+  }
+
+  // the last list of searches read for a website, in whichever month it is
+  getSiteSearches(org: string, domain: string, market: string) {
+    return this._seoSiteSnapshot.model.seoSiteSnapshot.findFirst({
+      where: {
+        organizationId: org,
+        domain,
+        market,
+        searches: { not: null },
+      },
+      orderBy: { searchesAt: 'desc' },
+      select: { searches: true, searchesAt: true },
     });
   }
 
@@ -1089,10 +1180,11 @@ export class SeoRepository {
 
   // due weekly updates, of workspaces with a weekly AI check or rank tracking
   // running
-  getDueWebsites(take: number) {
+  getDueWebsites(take: number, orgs?: string[]) {
     const running = { some: { deletedAt: null, pausedReason: null } } as const;
     return this._seoWebsite.model.seoWebsite.findMany({
       where: {
+        ...heldTo(orgs),
         nextRunAt: { lte: new Date() },
         organization: {
           deletedAt: null,

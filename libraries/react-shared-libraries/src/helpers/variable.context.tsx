@@ -40,7 +40,6 @@ interface VariableContextInterface {
   googleAdsTrialTracking?: string;
   recaptchaSiteKey?: string;
   post0RevenueCatKey?: string;
-  seoEnabled?: boolean;
 }
 const VariableContext = createContext({
   stripeClient: '',
@@ -80,7 +79,6 @@ const VariableContext = createContext({
   extensionId: '',
   recaptchaSiteKey: '',
   post0RevenueCatKey: '',
-  seoEnabled: false,
 } as VariableContextInterface);
 export const VariableContextComponent: FC<
   VariableContextInterface & {

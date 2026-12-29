@@ -78,6 +78,7 @@ integration('SEO in PostgreSQL', () => {
       model,
       model,
       model,
+      model,
       model
     );
     credits = new SubscriptionRepository(
@@ -167,6 +168,12 @@ integration('SEO in PostgreSQL', () => {
       websiteNumbers: async () => ({
         months: [websiteMonth('2026-11-01', 55)],
         cost: 0.012,
+      }),
+      websiteSearches: async () => ({
+        searches: [
+          { keyword: 'post scheduler', position: 12, volume: 480 },
+        ],
+        cost: 0.018,
       }),
     } as never;
     websites = (from: object = google) =>
@@ -790,6 +797,32 @@ integration('SEO in PostgreSQL', () => {
         (c) => c.organizationId === gone
       )
     ).toEqual([]);
+  });
+
+  // an empty list of workspaces selects nobody, unlike no list
+  it('sweeps nothing for any workspace with an empty list', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const found = async (orgs?: string[]) =>
+      (await repository.getDueTrackers(1000, orgs)).some((t) => t.id === due.id);
+
+    expect(await found()).toBe(true);
+    expect(await found([org])).toBe(true);
+    expect(await found([])).toBe(false);
+
+    for (const sweep of [
+      repository.getRunningTrackerChecks(1000, []),
+      repository.getRunsToReport(1000, []),
+      repository.getDueTrackers(1000, []),
+      repository.getPausedTrackers(1000, []),
+      repository.getDueRankTrackers(1000, []),
+      repository.getPausedRankTrackers(1000, []),
+      repository.getRunningRankRuns(1000, []),
+      repository.getRankRunsToReport(1000, []),
+      repository.getDueWebsites(1000, []),
+    ]) {
+      expect(await sweep).toEqual([]);
+    }
   });
 
   it('runs a due tracker once, collects it and charges it once', async () => {
@@ -1724,6 +1757,32 @@ integration('SEO in PostgreSQL', () => {
     });
   });
 
+  it('keeps one row for advice marked done twice at once', async () => {
+    const org = await workspace();
+    const save = (value: number) =>
+      repository.savePlanDone(org, 'answer:Which tool?', {
+        action: '{"kind":"answer"}',
+        metric: 'ai_score',
+        value,
+        valueAt: new Date(),
+        doneAt: new Date(),
+      });
+
+    await Promise.all([save(20), save(20)]);
+    await save(40);
+
+    const rows = await repository.getPlanDone(org, new Date(0));
+    expect(rows.map((p) => p.value)).toEqual([40]);
+    expect(await repository.getPlanDone(await workspace(), new Date(0))).toEqual(
+      []
+    );
+    expect(
+      await db.organization.count({ where: { id: org, ...unusedWorkspace } })
+    ).toBe(0);
+    await repository.deletePlanDone(org, rows[0].id);
+    expect(await repository.getPlanDone(org, new Date(0))).toEqual([]);
+  });
+
   it('stores the visits of a very large website', async () => {
     const org = await workspace();
     const website = websites({
@@ -1734,6 +1793,7 @@ integration('SEO in PostgreSQL', () => {
         ],
         cost: 0.012,
       }),
+      websiteSearches: async () => ({ searches: [], cost: 0.012 }),
     });
 
     await website.load(org, { domain: 'huge.example', market: 'us' });
@@ -1766,7 +1826,13 @@ integration('SEO in PostgreSQL', () => {
     expect(await months(other)).toEqual([]);
     expect(
       (await charged(org)).map((p) => p.credits).sort((a, b) => a - b)
-    ).toEqual([2, 17]);
+    ).toEqual([4, 17]);
+    expect(
+      await db.seoSiteSnapshot.findFirst({
+        where: { organizationId: org, searches: { not: null } },
+        select: { month: true },
+      })
+    ).toEqual({ month: new Date('2026-11-01T00:00:00Z') });
 
     await website.load(quiet, acme);
     const run = await service.startCheck(org, body);
@@ -1791,8 +1857,11 @@ integration('SEO in PostgreSQL', () => {
     await Promise.all([website.startDueRuns(), website.startDueRuns()]);
     await website.startDueRuns();
 
-    expect((await charged(org)).filter((p) => p.credits === 2)).toHaveLength(2);
-    expect((await charged(quiet)).map((p) => p.credits)).toEqual([2]);
+    // the history, the load, the AI check and the one weekly update
+    expect(
+      (await charged(org)).map((p) => p.credits).sort((a, b) => a - b)
+    ).toEqual([4, 4, 4, 17]);
+    expect((await charged(quiet)).map((p) => p.credits)).toEqual([4]);
     expect(
       (await db.seoWebsite.findUnique({
         where: { organizationId: org },

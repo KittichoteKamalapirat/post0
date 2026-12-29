@@ -376,6 +376,34 @@ describe('SeoAuditService', () => {
     ).toHaveLength(2);
   });
 
+  it('reads nothing for a workspace the list has since left out', async () => {
+    const { begin, service } = setup();
+    const id = await begin();
+    process.env.POST0_SEO_ORGS = 'someone-else';
+
+    await service.run('org', id);
+    delete process.env.POST0_SEO_ORGS;
+
+    expect(asked).toEqual([]);
+    await expect(service.get('org', id, 1)).resolves.toMatchObject({
+      status: 'failed',
+    });
+  });
+
+  it('reads nothing for a check still queued when SEO is switched off', async () => {
+    const { begin, service } = setup();
+    const id = await begin();
+    process.env.POST0_SEO_ENABLED = 'false';
+
+    await service.run('org', id);
+    process.env.POST0_SEO_ENABLED = 'true';
+
+    expect(asked).toEqual([]);
+    await expect(service.get('org', id, 1)).resolves.toMatchObject({
+      status: 'failed',
+    });
+  });
+
   it('gives the pages 20 at a time', async () => {
     const { begin, service } = setup();
     routes['https://acme.com/'] = page(

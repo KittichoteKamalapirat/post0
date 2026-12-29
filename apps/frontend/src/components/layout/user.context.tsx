@@ -22,6 +22,8 @@ export const UserContext = createContext<
       allowTrial: boolean;
       isTrailing: boolean;
       streakSince: string | null;
+      // whether the current workspace has SEO
+      seoEnabled?: boolean;
     })
 >(undefined);
 export const ContextWrapper: FC<{

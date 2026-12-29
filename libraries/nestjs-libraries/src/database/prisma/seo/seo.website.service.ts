@@ -8,6 +8,7 @@ import {
   SeoService,
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import {
   NO_WEBSITE_NUMBERS,
   SEO_LOOKUP_PRICES,
@@ -35,7 +36,7 @@ const BUSY = 'Something else is being started. Try again in a moment.';
 const HAVE_HISTORY =
   'You already have the past 12 months. Nothing was charged.';
 // A cycle of the sweep runs these last, inside the same 900s activity. They go
-// at once, one call each, so a round adds under 25s
+// at once, at most two calls each one after the other, so a round adds under 45s
 const PER_CYCLE = 5;
 // how long one that could not run gives up its place in the line
 const RETRY_HOURS = 1;
@@ -112,7 +113,7 @@ export class SeoWebsiteService {
     org: string,
     read?: ReturnType<SeoWebsiteService['readTrackers']>
   ): Promise<SeoWebsiteBlock> {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const [site, { ai, rank }] = await Promise.all([
       this._seoRepository.getWebsite(org),
       this.trackers(org, read),
@@ -191,7 +192,7 @@ export class SeoWebsiteService {
     history: boolean,
     allowed?: () => Promise<boolean>
   ) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const lookup = await this._seoLookupService.checkWebsite(
       org,
       website,
@@ -229,7 +230,7 @@ export class SeoWebsiteService {
   }
 
   async setWeekly(org: string, { weekly }: UpdateSeoWebsiteDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     const site = await this._seoRepository.getWebsite(org);
     if (!site) {
       throw new HttpException(NO_WEBSITE, 404);
@@ -327,7 +328,10 @@ export class SeoWebsiteService {
       return;
     }
 
-    const due = await this._seoRepository.getDueWebsites(PER_CYCLE);
+    const due = await this._seoRepository.getDueWebsites(
+      PER_CYCLE,
+      seoOrgs()
+    );
     await eachInSweep(
       'website update',
       due.map((site) => ({ ...site, id: site.organizationId })),

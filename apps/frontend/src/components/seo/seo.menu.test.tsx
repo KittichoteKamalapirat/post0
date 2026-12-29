@@ -10,13 +10,14 @@ vi.mock('@post0/frontend/components/layout/user.context', () => ({
     tier: 'PRO',
     role: 'ADMIN',
     post0Guest: state.post0Guest,
+    // the answer for the current workspace, from /user/self
+    seoEnabled: state.seoEnabled,
   }),
 }));
 vi.mock('@post0/react/helpers/variable.context', () => ({
   useVariables: () => ({
     isGeneral: false,
     billingEnabled: false,
-    seoEnabled: state.seoEnabled,
   }),
 }));
 vi.mock('@post0/react/translation/get.transation.service.client', () => ({
@@ -33,11 +34,11 @@ beforeEach(() => {
   state.post0Guest = false;
 });
 
-it('has no SEO entry while the switch is off', () => {
+it('has no SEO entry for a workspace without it', () => {
   expect(entry()).toBeUndefined();
 });
 
-it('lists SEO when the switch is on', () => {
+it('lists SEO for a workspace that has it', () => {
   state.seoEnabled = true;
 
   expect(entry()?.name).toBe('SEO');

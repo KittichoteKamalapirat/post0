@@ -43,7 +43,7 @@ vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
 }));
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
-  useUser: () => ({ role: 'ADMIN' }),
+  useUser: () => ({ role: 'ADMIN', seoEnabled: true }),
 }));
 vi.mock('@post0/react/helpers/delete.dialog', () => ({
   deleteDialog: api.confirm,

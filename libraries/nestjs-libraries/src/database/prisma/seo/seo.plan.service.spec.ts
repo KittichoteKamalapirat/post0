@@ -1,0 +1,548 @@
+import 'reflect-metadata';
+import { SeoAuditRepository } from './seo.audit.repository';
+import { seoMemory } from './seo.website.memory';
+import { SeoPlanService } from './seo.plan.service';
+import { SeoRepository } from './seo.repository';
+import { SeoService } from './seo.service';
+
+jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
+  ioRedis: {},
+}));
+jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
+  OpenaiService: class {},
+}));
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service',
+  () => ({ SubscriptionService: class {} })
+);
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/post0/post0-access.service',
+  () => ({ Post0AccessService: class {} })
+);
+
+const NOW = '2026-12-15T12:00:00Z';
+const day = (value: string) => new Date(`${value}T09:00:00Z`);
+
+const setup = () => {
+  const db = seoMemory();
+  db.workspace('org');
+  db.workspace('other');
+  const model = { model: db.models } as never;
+  const repository = new SeoRepository(
+    model,
+    model,
+    model,
+    model,
+    model,
+    db.transaction as never,
+    model,
+    model,
+    model
+  );
+  const service = new SeoPlanService(
+    repository,
+    new SeoAuditRepository(model, model, db.transaction as never),
+    new SeoService(repository, null!, null!, null!, null!)
+  );
+  return { db, service };
+};
+type Data = ReturnType<typeof setup>['db']['data'];
+
+const brands = (rival: boolean, own = false) =>
+  JSON.stringify([
+    { name: 'Acme', own: true, mentioned: own, cited: false, first: null },
+    { name: 'Buffer', own: false, mentioned: rival, cited: false, first: null },
+  ]);
+
+// a finished AI check of two questions that name a rival and not the customer
+const check = (
+  data: Data,
+  organizationId: string,
+  id: string,
+  {
+    own = false,
+    createdAt = day('2026-12-14'),
+    trackerId = null,
+    questions,
+  } = {} as {
+    own?: boolean;
+    createdAt?: Date;
+    trackerId?: string | null;
+    // each question and whether its answer names the customer
+    questions?: [string, boolean][];
+  }
+) => {
+  data.seoCheck.push({
+    id,
+    organizationId,
+    trackerId,
+    brand: 'Acme',
+    domain: 'acme.com',
+    competitors: '[]',
+    status: 'done',
+    createdAt,
+  });
+  const asked: [string, boolean][] = questions ?? [
+    ['Which tool?', own],
+    ['Which app?', own],
+  ];
+  asked.forEach(([question, named], index) => {
+    data.seoAnswer.push({
+      checkId: id,
+      question,
+      engine: 'chatgpt',
+      status: 'answered',
+      citations: '[]',
+      brands: brands(true, named),
+      others: '[]',
+      // a millisecond apart in the order asked, as a check writes them
+      createdAt: new Date(createdAt.getTime() + index),
+    });
+  });
+};
+
+const ranks = (positions: [string, number][]) =>
+  JSON.stringify(
+    positions.map(([keyword, position]) => ({
+      keyword,
+      status: 'ranked',
+      position,
+      url: null,
+      title: keyword,
+      top: [],
+    }))
+  );
+
+const rankLookup = (
+  data: Data,
+  id: string,
+  positions: [string, number][],
+  createdAt: Date,
+  trackerId: string | null = null
+) =>
+  data.seoLookup.push({
+    id,
+    organizationId: 'org',
+    trackerId,
+    kind: 'ranks',
+    status: 'done',
+    input: JSON.stringify({
+      domain: 'acme.com',
+      market: 'gb',
+      keywords: positions.map(([keyword]) => keyword),
+    }),
+    result: ranks(positions),
+    createdAt,
+  });
+
+// everything the plan reads, for one workspace
+const stored = (data: Data) => {
+  data.seoTracker.push({
+    id: 'ai',
+    organizationId: 'org',
+    deletedAt: null,
+    brand: 'Acme',
+    domain: 'acme.com',
+    questions: ['Which tool?', 'Which app?'],
+    engines: ['chatgpt'],
+  });
+  check(data, 'org', 'tracked', { trackerId: 'ai' });
+  data.seoRankTracker.push({
+    id: 'rank',
+    organizationId: 'org',
+    deletedAt: null,
+    domain: 'acme.com',
+    market: 'gb',
+    keywords: ['social planner'],
+    nextRunAt: day('2026-12-21'),
+    createdAt: day('2026-12-01'),
+  });
+  rankLookup(
+    data,
+    'before',
+    [['social planner', 4]],
+    day('2026-12-07'),
+    'rank'
+  );
+  rankLookup(data, 'after', [['social planner', 9]], day('2026-12-14'), 'rank');
+  data.seoWebsite.push({
+    organizationId: 'org',
+    domain: 'acme.com',
+    market: 'gb',
+  });
+  const month = (value: string, searches: object[] | null, listed = value) =>
+    data.seoSiteSnapshot.push({
+      organizationId: 'org',
+      domain: 'acme.com',
+      market: 'gb',
+      month: day(value),
+      searches: searches && JSON.stringify(searches),
+      searchesAt: searches && day(listed),
+    });
+  month(
+    '2026-11-01',
+    [{ keyword: 'reels planner', position: 12, volume: 480 }],
+    // a list older than 5 weeks would give no advice
+    '2026-11-20'
+  );
+  // loaded without a list, so the one before still stands
+  month('2026-12-01', null);
+  data.seoSiteAudit.push({
+    id: 'audit',
+    organizationId: 'org',
+    domain: 'acme.com',
+    status: 'done',
+    score: 80,
+    createdAt: day('2026-12-12'),
+    report: {
+      issues: [
+        { kind: 'title_missing', pages: [{ url: 'https://acme.com/a' }] },
+      ],
+    },
+  });
+};
+
+const keys = (items: { key: string }[]) => items.map((p) => p.key);
+
+beforeEach(() => {
+  jest.useFakeTimers().setSystemTime(new Date(NOW));
+  process.env.POST0_SEO_ENABLED = 'true';
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('the plan of a workspace', () => {
+  it('is made from what it has stored', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+
+    const plan = await service.get('org');
+
+    expect(keys(plan.next)).toEqual([
+      'compare:buffer',
+      'rank_fell:acme.com:gb:social planner',
+      'fix_site:acme.com:title_missing',
+    ]);
+    expect(keys(plan.more)).toEqual([
+      'page_two:acme.com:gb:reels planner',
+      'answer:Which tool?',
+      'answer:Which app?',
+    ]);
+    expect(plan.done).toEqual([]);
+    expect(plan.detail.searches?.rows).toHaveLength(1);
+    expect(plan.detail.ranks?.keywords).toEqual([
+      { keyword: 'social planner', status: 'ranked', position: 9 },
+    ]);
+  });
+
+  it('keeps the questions in the order they were asked, however stored', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    // Postgres gives them in the order they were last written, not asked
+    db.data.seoAnswer.reverse();
+
+    const plan = await service.get('org');
+
+    expect(plan.detail.ai?.questions.map((p) => p.question)).toEqual([
+      'Which tool?',
+      'Which app?',
+    ]);
+    expect(keys(plan.more)).toEqual([
+      'page_two:acme.com:gb:reels planner',
+      'answer:Which tool?',
+      'answer:Which app?',
+    ]);
+  });
+
+  it('shows a second workspace none of it', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+
+    const plan = await service.get('other');
+
+    expect(keys(plan.next)).toEqual([
+      'start_ai',
+      'load_website',
+      'start_audit',
+    ]);
+    expect(plan.detail).toEqual({
+      ai: null,
+      ranks: null,
+      searches: null,
+      audit: null,
+    });
+  });
+
+  it('reads the last check and rank check run by hand without weekly ones', async () => {
+    const { db, service } = setup();
+    check(db.data, 'org', 'old', { own: true, createdAt: day('2026-12-01') });
+    check(db.data, 'org', 'new', { createdAt: day('2026-12-10') });
+    rankLookup(db.data, 'once', [['social planner', 14]], day('2026-12-09'));
+    db.data.seoLookup.push({
+      id: 'ideas',
+      organizationId: 'org',
+      kind: 'keywords',
+      status: 'done',
+      input: JSON.stringify({ keyword: 'social planner', market: 'gb' }),
+      result: JSON.stringify([{ keyword: 'social planner', volume: 90 }]),
+      createdAt: day('2026-12-09'),
+    });
+
+    const plan = await service.get('org');
+
+    expect(plan.next.map((p) => p.kind)).toEqual([
+      'compare',
+      'rank_low',
+      'start_audit',
+    ]);
+    expect(plan.more.map((p) => p.kind)).toEqual(
+      expect.arrayContaining(['start_ai', 'start_ranks', 'load_website'])
+    );
+    expect(plan.more).toContainEqual(
+      expect.objectContaining({ kind: 'start_ai', checkId: 'new' })
+    );
+  });
+
+  it.each([
+    ['gb', true],
+    ['us', false],
+  ])(
+    'asks for easier keywords than one a UK check missed, on %s searches: %s',
+    async (market, advised) => {
+      const { db, service } = setup();
+      db.data.seoLookup.push({
+        id: 'ranks',
+        organizationId: 'org',
+        kind: 'ranks',
+        status: 'done',
+        input: JSON.stringify({
+          domain: 'acme.com',
+          market: 'gb',
+          keywords: ['social media'],
+        }),
+        result: JSON.stringify([
+          { keyword: 'social media', status: 'not_ranked', top: [] },
+        ]),
+        createdAt: day('2026-12-14'),
+      });
+      db.data.seoLookup.push({
+        id: 'ideas',
+        organizationId: 'org',
+        kind: 'keywords',
+        status: 'done',
+        input: JSON.stringify({ keyword: 'social media', market }),
+        result: JSON.stringify([{ keyword: 'social media', volume: 90500 }]),
+        createdAt: day('2026-12-14'),
+      });
+
+      const { next, more } = await service.get('org');
+
+      expect([...next, ...more].some((p) => p.kind === 'easier')).toBe(advised);
+    }
+  );
+
+  it('is not there with SEO off', async () => {
+    process.env.POST0_SEO_ENABLED = 'false';
+
+    await expect(setup().service.get('org')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
+
+describe('a website check that was cut short', () => {
+  const fix = { key: 'fix_site:acme.com:title_missing' };
+  const checkedSite = (
+    data: Data,
+    score: number | null,
+    limit: string | null
+  ) =>
+    data.seoSiteAudit.push({
+      id: 'cut',
+      organizationId: 'org',
+      domain: 'acme.com',
+      status: 'done',
+      score,
+      createdAt: day('2026-12-20'),
+      report: { limit, issues: [] },
+    });
+
+  it.each([
+    ['a site too busy to be read', 90, 'busy'],
+    ['the time running out', 90, 'time'],
+    ['no page being read', null, null],
+  ])('says nothing was fixed after %s', async (_, score, limit) => {
+    const { db, service } = setup();
+    stored(db.data);
+    await service.markDone('org', fix);
+    checkedSite(db.data, score, limit);
+    jest.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+
+    const plan = await service.get('org');
+
+    expect(plan.done[0].now).toBeNull();
+    // and the whole check before it still stands behind the plan
+    expect(plan.detail.audit?.issues).toHaveLength(1);
+  });
+
+  it('still advises what it found when no check read the whole site', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    db.data.seoSiteAudit[0].report.limit = 'time';
+
+    await service.markDone('org', fix);
+
+    expect(db.data.seoPlanDone[0]).toMatchObject({
+      value: null,
+      valueAt: null,
+    });
+  });
+});
+
+describe('marking advice done', () => {
+  const fell = { key: 'rank_fell:acme.com:gb:social planner' };
+
+  it('keeps the number it had, and takes it out of the plan', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+
+    await service.markDone('org', fell);
+
+    expect(db.data.seoPlanDone).toEqual([
+      expect.objectContaining({
+        organizationId: 'org',
+        key: fell.key,
+        metric: 'position',
+        value: 9,
+        valueAt: day('2026-12-14'),
+        doneAt: new Date(NOW),
+      }),
+    ]);
+    const plan = await service.get('org');
+    expect(keys([...plan.next, ...plan.more])).not.toContain(fell.key);
+    expect(plan.done).toEqual([
+      expect.objectContaining({
+        item: expect.objectContaining({
+          kind: 'rank_fell',
+          keyword: 'social planner',
+          source: 'google',
+        }),
+        before: { value: 9, date: day('2026-12-14').toISOString() },
+        // nothing was checked since
+        now: null,
+      }),
+    ]);
+
+    rankLookup(
+      db.data,
+      'later',
+      [['social planner', 6]],
+      day('2026-12-21'),
+      'rank'
+    );
+    jest.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+    expect((await service.get('org')).done[0].now).toEqual({
+      value: 6,
+      date: day('2026-12-21').toISOString(),
+    });
+  });
+
+  it('sets an AI score against a later one over the same questions', async () => {
+    const { db, service } = setup();
+    check(db.data, 'org', 'hand', {
+      createdAt: day('2026-12-10'),
+      questions: [
+        ['Which tool?', false],
+        ['Which app?', false],
+        ['Which third?', true],
+      ],
+    });
+    await service.markDone('org', { key: 'compare:buffer' });
+
+    // the weekly check asks fewer of them
+    db.data.seoTracker.push({
+      id: 'ai',
+      organizationId: 'org',
+      deletedAt: null,
+      brand: 'Acme',
+      domain: 'acme.com',
+      questions: ['Which tool?', 'Which app?'],
+      engines: ['chatgpt'],
+    });
+    check(db.data, 'org', 'weekly', {
+      trackerId: 'ai',
+      createdAt: day('2026-12-21'),
+      questions: [
+        ['Which tool?', true],
+        ['Which app?', false],
+      ],
+    });
+    jest.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+
+    const [done] = (await service.get('org')).done;
+
+    expect([done.before?.value, done.now?.value]).toEqual([0, 50]);
+  });
+
+  it('lists every one still hidden, however many', async () => {
+    const { db, service } = setup();
+    for (let index = 0; index < 60; index++) {
+      db.data.seoPlanDone.push({
+        id: `done-${index}`,
+        organizationId: 'org',
+        key: `answer:${index}`,
+        action: JSON.stringify({
+          kind: 'answer',
+          brand: 'Acme',
+          question: `${index}?`,
+          instead: null,
+        }),
+        metric: null,
+        value: null,
+        valueAt: null,
+        basis: null,
+        doneAt: day('2026-12-14'),
+      });
+    }
+
+    expect((await service.get('org')).done).toHaveLength(60);
+  });
+
+  it('keeps one row for a double press', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+
+    await Promise.all([
+      service.markDone('org', fell),
+      service.markDone('org', fell),
+    ]);
+
+    expect(db.data.seoPlanDone).toHaveLength(1);
+  });
+
+  it('takes only advice the workspace was given', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+
+    await expect(service.markDone('other', fell)).rejects.toMatchObject({
+      status: 404,
+      message: 'This is no longer in your plan.',
+    });
+    expect(db.data.seoPlanDone).toEqual([]);
+  });
+
+  it('can be undone, by its own workspace only', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    await service.markDone('org', fell);
+    const [{ id }] = db.data.seoPlanDone;
+
+    await service.undo('other', id);
+    expect(db.data.seoPlanDone).toHaveLength(1);
+
+    await service.undo('org', id);
+    expect(db.data.seoPlanDone).toEqual([]);
+    expect(keys((await service.get('org')).next)).toContain(fell.key);
+  });
+});
