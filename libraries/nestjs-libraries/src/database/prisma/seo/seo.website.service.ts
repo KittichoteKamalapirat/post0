@@ -149,7 +149,18 @@ export class SeoWebsiteService {
       website.domain,
       website.market
     );
-    return this._seoLookupService.checkWebsite(org, website, !stored.length);
+    const lookup = await this._seoLookupService.checkWebsite(
+      org,
+      website,
+      !stored.length
+    );
+    // a website load has no result screen, so this answer says why it failed
+    const ended =
+      lookup && (await this._seoRepository.getLookup(org, lookup.id));
+    if (ended?.status === 'failed') {
+      throw new HttpException(ended.error!, 422);
+    }
+    return lookup;
   }
 
   async setWeekly(org: string, { weekly }: UpdateSeoWebsiteDto) {
