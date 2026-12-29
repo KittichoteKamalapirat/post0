@@ -1177,19 +1177,22 @@ model SeoAnswer {
 model SeoLookup {
   id             String       @id @default(uuid())
   organizationId String
-  // keywords | ranks
+  // keywords | ranks | website, a load of a website's numbers
   kind           String
-  // JSON {keyword, market} or {domain, keywords, market}
+  // JSON {keyword, market}, {domain, keywords, market} or
+  // {domain, market, history}
   input          String
   // running -> done | failed
   status         String       @default("running")
   credits        Int
   // what the provider charged us, USD
   cost           Float        @default(0)
-  // JSON SeoKeyword[] or SeoRank[]
+  // JSON SeoKeyword[] or SeoRank[]. A website load keeps its months in
+  // SeoSiteSnapshot and leaves this empty
   result         String?
-  // counted from result when it is saved, so that the list need not read it:
-  // what came back, and for ranks how many the site shows for
+  // counted when it is saved, so that the list need not read the result: what
+  // came back (a website load counts months), and for ranks how many the site
+  // shows for
   delivered      Int          @default(0)
   ranked         Int          @default(0)
   error          String?
