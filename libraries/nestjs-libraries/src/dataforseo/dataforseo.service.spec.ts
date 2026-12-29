@@ -480,6 +480,213 @@ describe('DataforseoService', () => {
   const found = (result: object, cost: number) => () =>
     reply(envelope({ cost, result: [result] }));
 
+  // shapes as in docs.dataforseo.com/v3/dataforseo_labs/google/
+  // domain_rank_overview/live and historical_rank_overview/live
+  describe('website numbers', () => {
+    const current = 'domain_rank_overview/live';
+    const history = 'historical_rank_overview/live';
+    const organic = (extra: object = {}) => ({
+      pos_1: 7,
+      pos_2_3: 13,
+      pos_4_10: 51,
+      pos_11_20: 102,
+      pos_21_30: 90,
+      pos_31_40: 80,
+      pos_41_50: 60,
+      pos_51_60: 50,
+      pos_61_70: 40,
+      pos_71_80: 30,
+      pos_81_90: 20,
+      pos_91_100: 10,
+      etv: 1234.56,
+      count: 553,
+      estimated_paid_traffic_cost: 99.5,
+      is_new: 4,
+      is_up: 3,
+      is_down: 2,
+      is_lost: 1,
+      ...extra,
+    });
+    const numbers = {
+      keywords: 553,
+      top3: 20,
+      from4To10: 51,
+      from11To20: 102,
+      from21To100: 380,
+      visits: 1235,
+    };
+    const item = (metrics: object = { organic: organic() }, extra = {}) => ({
+      se_type: 'google',
+      metrics,
+      ...extra,
+    });
+    const overview = (items: unknown) => ({
+      se_type: 'google',
+      target: 'acme.com',
+      location_code: 2826,
+      language_code: 'en',
+      total_count: 1,
+      items_count: 1,
+      items,
+    });
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-29T10:00:00Z'));
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('asks for the website in the market, once', async () => {
+      route({ [current]: found(overview([item()]), 0.01212) });
+
+      const answered = await service.websiteNumbers('acme.com', 'gb');
+
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        'https://api.dataforseo.com/v3/dataforseo_labs/google/domain_rank_overview/live',
+      ]);
+      expect(bodyFor(current)).toEqual({
+        target: 'acme.com',
+        location_code: 2826,
+        language_code: 'en',
+      });
+      // counted for the month it was asked in
+      expect(answered).toEqual({
+        months: [{ month: new Date('2026-12-01T00:00:00Z'), ...numbers }],
+        cost: 0.01212,
+      });
+    });
+
+    it('asks for the last 12 months and returns them oldest first', async () => {
+      route({
+        [history]: found(
+          overview([
+            item(undefined, { year: 2026, month: 12 }),
+            item(
+              { organic: organic({ count: 500, etv: 0 }) },
+              { year: 2026, month: 11 }
+            ),
+          ]),
+          0.1344
+        ),
+      });
+
+      const answered = await service.websiteHistory('acme.com', 'th');
+
+      expect(bodyFor(history)).toEqual({
+        target: 'acme.com',
+        location_code: 2764,
+        language_code: 'th',
+        date_from: '2026-01-01',
+      });
+      expect(answered).toEqual({
+        months: [
+          {
+            month: new Date('2026-11-01T00:00:00Z'),
+            ...numbers,
+            keywords: 500,
+            visits: 0,
+          },
+          { month: new Date('2026-12-01T00:00:00Z'), ...numbers },
+        ],
+        cost: 0.1344,
+      });
+    });
+
+    it('takes a website that ranks for nothing as a count of none', async () => {
+      route({
+        [current]: found(overview([item({ organic: { count: 0, etv: 0 } })]), 0),
+      });
+
+      expect((await service.websiteNumbers('new.com', 'us')).months).toEqual([
+        {
+          month: new Date('2026-12-01T00:00:00Z'),
+          keywords: 0,
+          top3: 0,
+          from4To10: 0,
+          from11To20: 0,
+          from21To100: 0,
+          visits: 0,
+        },
+      ]);
+    });
+
+    it.each([
+      ['no rows', overview(null)],
+      ['an empty list', overview([])],
+      ['no result', null],
+      ['a row without Google numbers', overview([item({ paid: {} })])],
+      [
+        'numbers that are not numbers',
+        overview([item({ organic: organic({ count: null }) })]),
+      ],
+      [
+        'no estimate of visits',
+        overview([item({ organic: organic({ etv: undefined }) })]),
+      ],
+    ])('finds nothing in %s, and still says the cost', async (_, result) => {
+      answer(envelope({ cost: 0.012, result: [result] }));
+
+      expect(await service.websiteNumbers('acme.com', 'us')).toEqual({
+        months: [],
+        cost: 0.012,
+      });
+      expect(await service.websiteHistory('acme.com', 'us')).toEqual({
+        months: [],
+        cost: 0.012,
+      });
+    });
+
+    it('finds nothing where there are no search results', async () => {
+      answer(
+        envelope({
+          status_code: 40102,
+          status_message: 'No Search Results.',
+          cost: 0.01,
+        })
+      );
+
+      expect(await service.websiteNumbers('acme.com', 'us')).toEqual({
+        months: [],
+        cost: 0.01,
+      });
+    });
+
+    it('leaves out a month with no date', async () => {
+      route({
+        [history]: found(
+          overview([
+            item(undefined, { year: 2026, month: 13 }),
+            item(undefined, { month: 3 }),
+            item(undefined, { year: 2026, month: 3 }),
+          ]),
+          0.1
+        ),
+      });
+
+      expect(
+        (await service.websiteHistory('acme.com', 'us')).months.map(
+          (p) => p.month
+        )
+      ).toEqual([new Date('2026-03-01T00:00:00Z')]);
+    });
+
+    it('throws with what was billed when the provider refuses', async () => {
+      answer(
+        envelope({
+          status_code: 50000,
+          status_message: 'Internal Error.',
+          cost: 0.012,
+        })
+      );
+
+      await expect(
+        service.websiteNumbers('acme.com', 'us')
+      ).rejects.toMatchObject({ code: 50000, cost: 0.012 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('keywordIdeas', () => {
     it('asks both Labs endpoints once, with the market and the seed', async () => {
       route({

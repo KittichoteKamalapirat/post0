@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { orderBy, uniqBy } from 'lodash';
+import { orderBy, sortBy, uniqBy } from 'lodash';
 import {
   SEO_INTENTS,
   SEO_MARKETS,
@@ -8,6 +8,7 @@ import {
   SeoKeyword,
   SeoMarket,
   SeoSite,
+  SeoWebsiteNumbers,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 
@@ -26,6 +27,14 @@ export class DataforseoError extends Error {
     this.name = 'DataforseoError';
   }
 }
+
+export type SeoWebsiteMonth = SeoWebsiteNumbers & {
+  // the first day of the month, UTC
+  month: Date;
+};
+
+// how far back the history of a website's numbers goes, this month included
+const WEBSITE_MONTHS = 12;
 
 export type DataforseoTask = {
   id: string;
@@ -178,6 +187,42 @@ export const shortText = (value: unknown) =>
 
 const numberOrNull = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+// null for a row that does not say how many searches, which is no number to show
+const websiteNumbers = (metrics: any): SeoWebsiteNumbers | null => {
+  const organic = metrics?.organic;
+  const keywords = numberOrNull(organic?.count);
+  const visits = numberOrNull(organic?.etv);
+  if (keywords === null || visits === null) {
+    return null;
+  }
+
+  const at = (...buckets: string[]) =>
+    buckets.reduce(
+      (sum, bucket) => sum + (numberOrNull(organic[bucket]) ?? 0),
+      0
+    );
+  return {
+    keywords,
+    top3: at('pos_1', 'pos_2_3'),
+    from4To10: at('pos_4_10'),
+    from11To20: at('pos_11_20'),
+    from21To100: at(
+      'pos_21_30',
+      'pos_31_40',
+      'pos_41_50',
+      'pos_51_60',
+      'pos_61_70',
+      'pos_71_80',
+      'pos_81_90',
+      'pos_91_100'
+    ),
+    visits: Math.round(visits),
+  };
+};
+
+const firstOfMonth = (year: number, month: number) =>
+  new Date(Date.UTC(year, month - 1, 1));
 
 // An answer is a few thousand characters. One far longer is stored, matched and
 // drawn only up to here
@@ -458,6 +503,69 @@ export class DataforseoService {
       );
     }
     return { result: done.result?.[0], cost: done.cost };
+  }
+
+  private async websiteRows(
+    path: string,
+    domain: string,
+    market: SeoMarket,
+    options: object = {}
+  ) {
+    const { locationCode, languageCode } = SEO_MARKETS[market];
+    const { result, cost } = await this.live(
+      `/v3/dataforseo_labs/google/${path}/live`,
+      {
+        target: domain,
+        location_code: locationCode,
+        language_code: languageCode,
+        ...options,
+      },
+      LABS_TIMEOUT
+    );
+    return { rows: (result?.items || []) as any[], cost };
+  }
+
+  // the website's numbers as they are now
+  async websiteNumbers(domain: string, market: SeoMarket) {
+    const { rows, cost } = await this.websiteRows(
+      'domain_rank_overview',
+      domain,
+      market
+    );
+    const numbers = websiteNumbers(rows[0]?.metrics);
+    const now = new Date();
+    const month = firstOfMonth(now.getUTCFullYear(), now.getUTCMonth() + 1);
+    return {
+      months: numbers ? [{ month, ...numbers }] : ([] as SeoWebsiteMonth[]),
+      cost,
+    };
+  }
+
+  // one row of numbers a month, oldest first
+  async websiteHistory(domain: string, market: SeoMarket) {
+    const now = new Date();
+    const from = firstOfMonth(
+      now.getUTCFullYear(),
+      now.getUTCMonth() + 2 - WEBSITE_MONTHS
+    );
+    const { rows, cost } = await this.websiteRows(
+      'historical_rank_overview',
+      domain,
+      market,
+      { date_from: from.toISOString().slice(0, 10) }
+    );
+
+    const months = rows.flatMap(({ year, month, metrics }) => {
+      const numbers = websiteNumbers(metrics);
+      return numbers &&
+        Number.isInteger(year) &&
+        Number.isInteger(month) &&
+        month >= 1 &&
+        month <= 12
+        ? [{ month: firstOfMonth(year, month), ...numbers }]
+        : [];
+    });
+    return { months: sortBy(months, 'month'), cost };
   }
 
   // Two sources at once: searches that contain the seed, and searches from the

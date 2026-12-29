@@ -135,6 +135,18 @@ export type SeoRankTracking = {
   rows: SeoTrackedKeyword[];
 };
 
+// What Google shows of a website, as DataForSEO estimates it
+export type SeoWebsiteNumbers = {
+  // searches the website shows up for, and how far down
+  keywords: number;
+  top3: number;
+  from4To10: number;
+  from11To20: number;
+  from21To100: number;
+  // estimated visits from Google a month, not the website's real traffic
+  visits: number;
+};
+
 // what a check's answers add up to, computed when it is read
 export type SeoScore = { percent: number; mentioned: number; answered: number };
 export type SeoBrandKind = 'own' | 'listed' | 'other';
