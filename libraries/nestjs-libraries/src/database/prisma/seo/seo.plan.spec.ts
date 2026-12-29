@@ -23,9 +23,15 @@ const brand = (name: string, mentioned: boolean, own = false): BrandMatch => ({
 const answer = (
   question: string,
   named: string[],
-  { own = false, others = [] as string[] | null, status = 'answered' } = {}
+  {
+    own = false,
+    others = [] as string[] | null,
+    status = 'answered',
+    engine = 'chatgpt',
+  } = {}
 ) => ({
   question,
+  engine,
   status,
   brands: [
     brand('Acme', own, true),
@@ -462,6 +468,77 @@ describe('how the work marked done went', () => {
 
     expect(results.map((p) => [p.now, p.unmeasured])).toEqual([
       [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  // an AI score marked done, with the answers it was made of
+  const scored = (
+    brandName: string,
+    answers: ReturnType<typeof answer>[],
+    valueAt = '2026-12-07'
+  ) => ({
+    ...stored(
+      { kind: 'compare', brand: brandName, rival: 'Buffer' },
+      'ai_score',
+      50,
+      valueAt
+    ),
+    basis: JSON.stringify({ brand: brandName, answers }),
+  });
+  const after = (answers: ReturnType<typeof answer>[]) => ({
+    ...full,
+    ai: { tracking: true, run: run(answers) },
+  });
+
+  it('scores before and after over the questions both checks asked', () => {
+    const [result] = planResults(
+      [
+        scored('Acme', [
+          answer('Which tool schedules reels?', [], { own: true }),
+          answer('Which app plans a week?', [], { own: true }),
+          // not asked since, or not of this assistant
+          answer('Which tool is old?', []),
+          answer('Which tool schedules reels?', [], { engine: 'gemini' }),
+        ]),
+      ],
+      full,
+      NOW
+    );
+
+    expect([result.before?.value, result.now?.value]).toEqual([100, 50]);
+  });
+
+  it.each([
+    [
+      'another brand',
+      scored('Acme Labs', [answer('Which tool schedules reels?', [])]),
+    ],
+    [
+      'none of the same questions',
+      scored('Acme', [answer('Which tool is old?', [])]),
+    ],
+  ])('compares no AI score across %s', (_, done) => {
+    const [result] = planResults([done], full, NOW);
+
+    expect([result.now, result.unmeasured]).toEqual([null, 'changed']);
+  });
+
+  it('calls it too early while no newer answer to those questions came', () => {
+    const asked = [answer('a?', [], { own: true })];
+
+    const results = planResults(
+      [
+        scored('Acme', asked),
+        // the check it was marked against, under a brand since renamed
+        scored('Acme Labs', asked, '2026-12-14'),
+      ],
+      after([answer('a?', [], { status: 'failed' }), answer('b?', [])]),
+      NOW
+    );
+
+    expect(results.map((p) => [p.now, p.unmeasured])).toEqual([
       [null, null],
       [null, null],
     ]);

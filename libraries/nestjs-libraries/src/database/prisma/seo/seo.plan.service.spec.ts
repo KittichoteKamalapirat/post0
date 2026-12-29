@@ -59,10 +59,17 @@ const check = (
   data: Data,
   organizationId: string,
   id: string,
-  { own = false, createdAt = day('2026-12-14'), trackerId = null } = {} as {
+  {
+    own = false,
+    createdAt = day('2026-12-14'),
+    trackerId = null,
+    questions,
+  } = {} as {
     own?: boolean;
     createdAt?: Date;
     trackerId?: string | null;
+    // each question and whether its answer names the customer
+    questions?: [string, boolean][];
   }
 ) => {
   data.seoCheck.push({
@@ -75,14 +82,18 @@ const check = (
     status: 'done',
     createdAt,
   });
-  ['Which tool?', 'Which app?'].forEach((question, index) => {
+  const asked: [string, boolean][] = questions ?? [
+    ['Which tool?', own],
+    ['Which app?', own],
+  ];
+  asked.forEach(([question, named], index) => {
     data.seoAnswer.push({
       checkId: id,
       question,
       engine: 'chatgpt',
       status: 'answered',
       citations: '[]',
-      brands: brands(true, own),
+      brands: brands(true, named),
       others: '[]',
       // a millisecond apart in the order asked, as a check writes them
       createdAt: new Date(createdAt.getTime() + index),
@@ -344,6 +355,43 @@ describe('marking advice done', () => {
       value: 6,
       date: day('2026-12-21').toISOString(),
     });
+  });
+
+  it('sets an AI score against a later one over the same questions', async () => {
+    const { db, service } = setup();
+    check(db.data, 'org', 'hand', {
+      createdAt: day('2026-12-10'),
+      questions: [
+        ['Which tool?', false],
+        ['Which app?', false],
+        ['Which third?', true],
+      ],
+    });
+    await service.markDone('org', { key: 'compare:buffer' });
+
+    // the weekly check asks fewer of them
+    db.data.seoTracker.push({
+      id: 'ai',
+      organizationId: 'org',
+      deletedAt: null,
+      brand: 'Acme',
+      domain: 'acme.com',
+      questions: ['Which tool?', 'Which app?'],
+      engines: ['chatgpt'],
+    });
+    check(db.data, 'org', 'weekly', {
+      trackerId: 'ai',
+      createdAt: day('2026-12-21'),
+      questions: [
+        ['Which tool?', true],
+        ['Which app?', false],
+      ],
+    });
+    jest.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+
+    const [done] = (await service.get('org')).done;
+
+    expect([done.before?.value, done.now?.value]).toEqual([0, 50]);
   });
 
   it('keeps one row for a double press', async () => {

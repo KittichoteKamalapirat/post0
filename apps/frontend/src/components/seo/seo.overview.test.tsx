@@ -1386,6 +1386,9 @@ describe('the plan', () => {
     expect(
       block.getByText(`Pages with this problem · Marked done ${day(at)}`)
     ).toBeTruthy();
+    expect(
+      block.getByText(`AI score on the same questions · Marked done ${day(at)}`)
+    ).toBeTruthy();
 
     const before = planReads();
     await press(`Undo: ${COMPARE}`);
@@ -1397,7 +1400,7 @@ describe('the plan', () => {
   it('says why work has no newer number, and not that it is too early', async () => {
     const at = '2026-12-20T09:00:00.000Z';
     servePlan({
-      done: (['unlisted', 'untracked', 'unchecked'] as const).map(
+      done: (['unlisted', 'untracked', 'unchecked', 'changed'] as const).map(
         (unmeasured) => ({
           id: unmeasured,
           item: ITEMS.pageTwo,
@@ -1415,6 +1418,9 @@ describe('the plan', () => {
     expect(block.getByText('Not in the latest list of searches')).toBeTruthy();
     expect(block.getByText('Not tracked now')).toBeTruthy();
     expect(block.getByText('Not in your latest rank check')).toBeTruthy();
+    expect(
+      block.getByText('Cannot compare: your AI check changed')
+    ).toBeTruthy();
     expect(block.queryByText('Too early')).toBeNull();
     expect(block.queryByText(/top 30/)).toBeNull();
   });
