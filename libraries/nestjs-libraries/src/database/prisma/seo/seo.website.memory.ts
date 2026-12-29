@@ -63,15 +63,21 @@ export const seoMemory = () => {
       organization: ['organizations', (p, o) => o.id === p.organizationId],
       checks: ['seoCheck', (p, o) => o.trackerId === p.id],
     },
+    seoLookup: {
+      organization: ['organizations', (p, o) => o.id === p.organizationId],
+      tracker: ['seoRankTracker', (p, o) => o.id === p.trackerId],
+    },
     seoRankTracker: {
       organization: ['organizations', (p, o) => o.id === p.organizationId],
       lookups: ['seoLookup', (p, o) => o.trackerId === p.id],
     },
     seoCheck: {
+      organization: ['organizations', (p, o) => o.id === p.organizationId],
+      tracker: ['seoTracker', (p, o) => o.id === p.trackerId],
       answers: ['seoAnswer', (p, o) => o.checkId === p.id],
     },
   };
-  const TO_ONE = ['organization'];
+  const TO_ONE = ['organization', 'tracker'];
 
   const related = (model: Model, key: string, row: Row) => {
     const [other, joins] = relations[model]![key];

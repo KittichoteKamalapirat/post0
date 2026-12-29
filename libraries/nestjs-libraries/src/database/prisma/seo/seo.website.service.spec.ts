@@ -914,6 +914,25 @@ describe('the weekly update', () => {
     });
   });
 
+  it('updates only the workspaces on a list', async () => {
+    const env = setup();
+    aiCheck(env);
+    aiCheck(env, {}, 'other');
+    await due(env);
+    await due(env, 'other');
+    const before = env.spent('other');
+    process.env.POST0_SEO_ORGS = 'org';
+
+    await env.service.startDueRuns();
+    delete process.env.POST0_SEO_ORGS;
+
+    expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
+    expect(env.spent('other')).toBe(before);
+    expect(
+      env.db.data.seoWebsite.find((p) => p.organizationId === 'other')
+    ).toMatchObject({ nextRunAt: new Date(DUE) });
+  });
+
   it('spends nothing when both checks stopped after the sweep listed it', async () => {
     const env = setup();
     aiCheck(env);

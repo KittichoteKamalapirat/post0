@@ -133,6 +133,8 @@ const setup = ({ configured = true, ranking = false } = {}) => {
   const active = (id: string) =>
     trackers.find((t) => t.id === id && !t.deletedAt);
   const live = (t: any) => !t.deletedAt && !deleted.has(t.organizationId);
+  const swept = (row: { organizationId: string }, orgs?: string[]) =>
+    !orgs || orgs.includes(row.organizationId);
   const createCheck = async (
     organizationId: string,
     data: any,
@@ -200,19 +202,21 @@ const setup = ({ configured = true, ranking = false } = {}) => {
       checks
         .filter((c) => c.organizationId === org && c.status === 'running')
         .map((c) => ({ ...c })),
-    getRunningTrackerChecks: async () =>
+    getRunningTrackerChecks: async (_: number, orgs?: string[]) =>
       checks
         .filter(
           (c) =>
             c.trackerId &&
             c.status === 'running' &&
-            !deleted.has(c.organizationId)
+            !deleted.has(c.organizationId) &&
+            swept(c, orgs)
         )
         .map((c) => ({ ...c })),
-    getRunsToReport: async (take: number) =>
+    getRunsToReport: async (take: number, orgs?: string[]) =>
       checks
         .filter(
           (c) =>
+            swept(c, orgs) &&
             c.reportDue &&
             c.status !== 'running' &&
             +c.createdAt >= +inDays(-7) &&
@@ -313,16 +317,18 @@ const setup = ({ configured = true, ranking = false } = {}) => {
       tracker.deletedAt = new Date();
       return { count: 1 };
     },
-    getDueTrackers: jest.fn(async (take?: number) =>
+    getDueTrackers: jest.fn(async (take?: number, orgs?: string[]) =>
       trackers
+        .filter((t) => swept(t, orgs))
         .filter((t) => live(t) && !t.pausedReason && +t.nextRunAt <= Date.now())
         .slice(0, take)
         .map((t) => ({ ...t }))
     ),
-    getPausedTrackers: async (take: number) =>
+    getPausedTrackers: async (take: number, orgs?: string[]) =>
       trackers
         .filter(
           (t) =>
+            swept(t, orgs) &&
             live(t) &&
             t.pausedReason &&
             +t.updatedAt <= Date.now() - 60 * 60 * 1000
@@ -1639,6 +1645,82 @@ describe('SeoTrackerService', () => {
       }
       await env.sweep();
       expect(env.email).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('held to a list of workspaces', () => {
+    afterEach(() => {
+      delete process.env.POST0_SEO_ORGS;
+    });
+
+    // two workspaces with both weekly checks on and due, as they were before the
+    // list was set
+    const both = async () => {
+      const env = setup({ ranking: true });
+      const ai = [await env.tracked(), await env.tracked({ org: 'other' })];
+      await env.trackRanks();
+      await env.trackRanks('other');
+      const ranking = env.ranks!.trackers;
+      const dueAgain = () => {
+        ai.forEach((tracker) => env.makeDue(tracker));
+        ranking.forEach((t) => (t.nextRunAt = new Date(Date.now() - 1000)));
+      };
+      dueAgain();
+      env.charge.mockClear();
+      env.email.mockClear();
+      env.bell.mockClear();
+      return { ...env, ai, ranking, dueAgain };
+    };
+    const workspaces = (mock: jest.Mock, argument: number) => [
+      ...new Set(mock.mock.calls.map((call) => call[argument])),
+    ];
+
+    it('starts and charges nothing for a workspace off the list', async () => {
+      const env = await both();
+      process.env.POST0_SEO_ORGS = 'org';
+
+      await env.sweep();
+
+      expect(workspaces(env.charge, 1)).toEqual(['org']);
+      expect(env.runsOf(env.ai[0])).toHaveLength(2);
+      expect(env.runsOf(env.ai[1])).toHaveLength(1);
+      // left as it was, to run when the workspace is let in
+      for (const tracker of [env.ai[1], env.ranking[1]]) {
+        expect(tracker.pausedReason).toBeFalsy();
+        expect(+tracker.nextRunAt).toBeLessThan(Date.now());
+      }
+    });
+
+    it('neither collects nor tells of runs started before the list left a workspace out', async () => {
+      const env = await both();
+      await env.sweep();
+      expect(workspaces(env.charge, 1)).toEqual(['org', 'other']);
+      process.env.POST0_SEO_ORGS = 'org';
+
+      await env.sweep();
+      await env.sweep();
+
+      expect(workspaces(env.email, 0)).toEqual(['org']);
+      expect(workspaces(env.bell, 0)).toEqual(['org']);
+      expect(env.runsOf(env.ai[0]).at(-1).status).toBe('done');
+      expect(env.runsOf(env.ai[1]).at(-1).status).toBe('running');
+    });
+
+    it('does not look again at what the credits paused', async () => {
+      const env = await both();
+      env.spend(10000, 'other');
+      await env.sweep();
+      expect(env.ai[1].pausedReason).toBe('credits');
+      expect(env.ranking[1].pausedReason).toBe('credits');
+      env.unspend();
+      env.anHourLater();
+      env.ranking.forEach((t) => (t.updatedAt = new Date(0)));
+      process.env.POST0_SEO_ORGS = 'org';
+
+      await env.sweep();
+
+      expect(env.ai[1].pausedReason).toBe('credits');
+      expect(env.ranking[1].pausedReason).toBe('credits');
     });
   });
 
