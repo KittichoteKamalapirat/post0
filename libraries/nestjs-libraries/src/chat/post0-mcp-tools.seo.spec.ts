@@ -337,18 +337,19 @@ const setup = ({ pro = true } = {}) => {
     provider as any,
     subscription as any
   );
-  const rankTracking = new SeoRankTrackerService(
-    repository as any,
-    seo,
-    lookupService,
-    provider as any,
-    null!
-  );
   const websiteService = new SeoWebsiteService(
     repository as any,
     seo,
     lookupService,
     provider as any
+  );
+  const rankTracking = new SeoRankTrackerService(
+    repository as any,
+    seo,
+    lookupService,
+    provider as any,
+    null!,
+    websiteService
   );
   const tools = toolsFor(
     seo,

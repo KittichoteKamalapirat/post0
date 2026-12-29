@@ -4,6 +4,7 @@ import { RankWeek } from './seo.email';
 import { SeoLookupService } from './seo.lookup.service';
 import { rankMemory } from './seo.rank.memory';
 import { SeoRankTrackerService } from './seo.rank.tracker.service';
+import { SeoWebsiteService } from './seo.website.service';
 import { SeoService } from './seo.service';
 import { SeoTrackerService } from './seo.tracker.service';
 
@@ -421,10 +422,17 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     claimForEmail: jest.fn(async (): Promise<RankWeek | null> => null),
     dueSoon: jest.fn(async () => false),
   };
-  // the weekly update of a website's Google numbers, run by the same sweep
-  const website = {
-    startDueRuns: jest.fn(async (): Promise<void> => undefined),
-  };
+  // a website's numbers: its weekly update is run by the same sweep, and only
+  // that is faked
+  const website = Object.assign(
+    new SeoWebsiteService(
+      repository as any,
+      service,
+      {} as any,
+      provider as any
+    ),
+    { startDueRuns: jest.fn(async (): Promise<void> => undefined) }
+  );
   const notifications = {
     inAppNotification: bell,
     sendWeeklyScoreEmails: email,
@@ -457,7 +465,8 @@ const setup = ({ configured = true, ranking = false } = {}) => {
         service,
         lookups,
         provider as any,
-        notifications as any
+        notifications as any,
+        website
       ),
     };
   };
@@ -468,7 +477,7 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     provider as any,
     notifications as any,
     (ranks?.service ?? rank) as any,
-    website as any
+    website
   );
 
   // a finished check the customer ran by hand

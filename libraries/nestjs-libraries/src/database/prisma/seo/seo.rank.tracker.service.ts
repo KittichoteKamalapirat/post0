@@ -15,7 +15,7 @@ import {
   SEO_LOOKUP_PRICES,
   SeoLookupService,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
-import { claimWebsiteWeek } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
+import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
 import { rankRows } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
@@ -109,7 +109,8 @@ export class SeoRankTrackerService {
     private _seoService: SeoService,
     private _seoLookupService: SeoLookupService,
     private _dataforseoService: DataforseoService,
-    private _notificationService: NotificationService
+    private _notificationService: NotificationService,
+    private _seoWebsiteService: SeoWebsiteService
   ) {}
 
   async get(org: string) {
@@ -351,7 +352,7 @@ export class SeoRankTrackerService {
     }
 
     const website = tracker.emailEnabled
-      ? await claimWebsiteWeek(this._seoRepository, org)
+      ? await this._seoWebsiteService.claimForEmail(org)
       : null;
     await tellWorkspace(
       this._notificationService,

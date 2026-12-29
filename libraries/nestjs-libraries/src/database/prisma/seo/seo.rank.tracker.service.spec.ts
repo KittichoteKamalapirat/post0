@@ -3,6 +3,7 @@ import { SerpResult } from '@post0/nestjs-libraries/dataforseo/dataforseo.servic
 import { SeoLookupService } from './seo.lookup.service';
 import { rankMemory } from './seo.rank.memory';
 import { SeoRankTrackerService } from './seo.rank.tracker.service';
+import { SeoWebsiteService } from './seo.website.service';
 import { SeoService } from './seo.service';
 
 const mockLocks = new Set<string>();
@@ -144,7 +145,13 @@ const setup = ({ configured = true } = {}) => {
     {
       inAppNotification: bell,
       sendWeeklyScoreEmails: email,
-    } as never
+    } as never,
+    new SeoWebsiteService(
+      repository as never,
+      seo,
+      lookupService,
+      provider as never
+    )
   );
 
   // a rank check the customer ran and saw

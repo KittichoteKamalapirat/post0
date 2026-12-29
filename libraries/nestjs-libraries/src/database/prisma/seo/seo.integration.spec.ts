@@ -187,7 +187,8 @@ integration('SEO in PostgreSQL', () => {
         service,
         lookups,
         provider as never,
-        notifications as never
+        notifications as never,
+        websites()
       );
     process.env.POST0_SEO_ENABLED = 'true';
   });

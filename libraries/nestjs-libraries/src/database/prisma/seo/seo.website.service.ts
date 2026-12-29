@@ -78,35 +78,6 @@ const missesHistory = (snapshots: Snapshot[]) => {
 const moved = (points: SeoWebsitePoint[], number: 'keywords' | 'visits') =>
   changes(points.map((p) => ({ date: p.month, value: p[number] })));
 
-// The website part of a weekly email, once for each weekly update. That email
-// goes whatever happens here
-export const claimWebsiteWeek = async (
-  repository: SeoRepository,
-  org: string
-): Promise<WebsiteWeek | null> => {
-  try {
-    const { count } = await repository.claimWebsiteReport(org);
-    const site = count ? await repository.getWebsite(org) : null;
-    if (!site) {
-      return null;
-    }
-    const [latest, previous] = (
-      await repository.getSiteSnapshots(org, site.domain, site.market)
-    ).reverse();
-    return latest
-      ? {
-          domain: site.domain,
-          place: marketName(site.market as SeoMarket),
-          latest,
-          previous: previous ?? null,
-        }
-      : null;
-  } catch (err) {
-    console.error(`SEO website part of the weekly email of ${org}:`, err);
-    return null;
-  }
-};
-
 // The website a workspace follows on Google: its numbers, month by month, loaded
 // for credits, and updated every week by the sweep once the customer turns that
 // on
@@ -180,6 +151,36 @@ export class SeoWebsiteService {
       },
       enabled: this._dataforseoService.enabled(),
     };
+  }
+
+  // The website part of a weekly email, once for each weekly update. That email
+  // goes whatever happens here
+  async claimForEmail(org: string): Promise<WebsiteWeek | null> {
+    try {
+      const { count } = await this._seoRepository.claimWebsiteReport(org);
+      const site = count ? await this._seoRepository.getWebsite(org) : null;
+      if (!site) {
+        return null;
+      }
+      const [latest, previous] = (
+        await this._seoRepository.getSiteSnapshots(
+          org,
+          site.domain,
+          site.market
+        )
+      ).reverse();
+      return latest
+        ? {
+            domain: site.domain,
+            place: marketName(site.market as SeoMarket),
+            latest,
+            previous: previous ?? null,
+          }
+        : null;
+    } catch (err) {
+      console.error(`SEO website part of the weekly email of ${org}:`, err);
+      return null;
+    }
   }
 
   // Charges. Only the customer's own press and the weekly update they turned on
