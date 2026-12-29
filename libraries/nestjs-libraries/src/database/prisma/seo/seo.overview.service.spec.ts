@@ -185,7 +185,7 @@ const setup = ({ used = 4, pro = true } = {}) => {
     });
   };
 
-  return { service, db, aiRun, rankRun, audit, snapshot };
+  return { service, repository, db, aiRun, rankRun, audit, snapshot };
 };
 
 beforeEach(() => {
@@ -202,7 +202,7 @@ describe('the SEO overview', () => {
       hasData: false,
       credits: { left: 296, monthly: true },
       ai: { brand: null, points: [], change: none },
-      ranks: { domain: null, points: [], rows: [], change: none },
+      ranks: { domain: null, points: [], change: none },
       website: { site: null, points: [], suggested: null },
       audit: { domain: null, points: [], change: none },
     });
@@ -258,6 +258,19 @@ describe('the SEO overview', () => {
     expect(ranks.paused).toBeNull();
   });
 
+  it('reads each weekly check and its runs once', async () => {
+    const { service, repository, aiRun, rankRun } = setup();
+    aiRun('2026-12-07', [true]);
+    rankRun('2026-12-07', { planner: 4 });
+    const ai = jest.spyOn(repository, 'getTracker');
+    const ranks = jest.spyOn(repository, 'getRankTracker');
+
+    await service.get('org');
+
+    expect(ai).toHaveBeenCalledTimes(1);
+    expect(ranks).toHaveBeenCalledTimes(1);
+  });
+
   it('counts the keywords in the top 10 and their average position', async () => {
     const { service, rankRun } = setup();
     rankRun('2026-12-07', { planner: 14, calendar: 3, poster: 'no' });
@@ -286,11 +299,8 @@ describe('the SEO overview', () => {
       by: 1,
       since: '2026-12-07T09:00:00.000Z',
     });
-    expect(ranks.rows.map((p) => [p.keyword, p.history.length])).toEqual([
-      ['planner', 2],
-      ['calendar', 2],
-      ['poster', 2],
-    ]);
+    // the rank tracking tab reads the keywords themselves
+    expect(ranks).not.toHaveProperty('rows');
   });
 
   it('compares only the keywords that both rank checks could tell', async () => {
@@ -391,7 +401,7 @@ describe('the SEO overview', () => {
     expect(await service.get('other')).toMatchObject({
       hasData: false,
       ai: { brand: null, points: [] },
-      ranks: { domain: null, rows: [] },
+      ranks: { domain: null, points: [] },
       website: { site: null, points: [], suggested: null },
       audit: { domain: null, points: [] },
     });
