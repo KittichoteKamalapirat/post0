@@ -142,6 +142,7 @@ const stored = (data: Data) => {
     domain: 'acme.com',
     market: 'gb',
     keywords: ['social planner'],
+    nextRunAt: day('2026-12-21'),
     createdAt: day('2026-12-01'),
   });
   rankLookup(

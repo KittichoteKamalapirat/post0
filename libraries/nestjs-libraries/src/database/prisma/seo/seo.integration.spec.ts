@@ -1731,6 +1731,32 @@ integration('SEO in PostgreSQL', () => {
     });
   });
 
+  it('keeps one row for advice marked done twice at once', async () => {
+    const org = await workspace();
+    const save = (value: number) =>
+      repository.savePlanDone(org, 'answer:Which tool?', {
+        action: '{"kind":"answer"}',
+        metric: 'ai_score',
+        value,
+        valueAt: new Date(),
+        doneAt: new Date(),
+      });
+
+    await Promise.all([save(20), save(20)]);
+    await save(40);
+
+    const rows = await repository.getPlanDone(org, new Date(0));
+    expect(rows.map((p) => p.value)).toEqual([40]);
+    expect(await repository.getPlanDone(await workspace(), new Date(0))).toEqual(
+      []
+    );
+    expect(
+      await db.organization.count({ where: { id: org, ...unusedWorkspace } })
+    ).toBe(0);
+    await repository.deletePlanDone(org, rows[0].id);
+    expect(await repository.getPlanDone(org, new Date(0))).toEqual([]);
+  });
+
   it('stores the visits of a very large website', async () => {
     const org = await workspace();
     const website = websites({

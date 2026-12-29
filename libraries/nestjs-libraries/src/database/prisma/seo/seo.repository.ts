@@ -635,6 +635,16 @@ export class SeoRepository {
     });
   }
 
+  // what the latest keyword searches brought
+  getKeywordResults(org: string) {
+    return this._seoLookup.model.seoLookup.findMany({
+      where: { organizationId: org, kind: 'keywords', status: 'done' },
+      orderBy: { createdAt: 'desc' },
+      select: { result: true },
+      take: 10,
+    });
+  }
+
   getLookup(org: string, id: string) {
     return this._seoLookup.model.seoLookup.findFirst({
       where: {
@@ -1063,6 +1073,46 @@ export class SeoRepository {
         doneAt: true,
       },
       take: 50,
+    });
+  }
+
+  // one row for each advice, marking it again moves it
+  savePlanDone(
+    org: string,
+    key: string,
+    data: {
+      action: string;
+      metric: string | null;
+      value: number | null;
+      valueAt: Date | null;
+      doneAt: Date;
+    }
+  ) {
+    return this._seoPlanDone.model.seoPlanDone.upsert({
+      where: { organizationId_key: { organizationId: org, key } },
+      create: { organizationId: org, key, ...data },
+      update: data,
+      select: { id: true },
+    });
+  }
+
+  deletePlanDone(org: string, id: string) {
+    return this._seoPlanDone.model.seoPlanDone.deleteMany({
+      where: { id, organizationId: org },
+    });
+  }
+
+  // the last list of searches read for a website, in whichever month it is
+  getSiteSearches(org: string, domain: string, market: string) {
+    return this._seoSiteSnapshot.model.seoSiteSnapshot.findFirst({
+      where: {
+        organizationId: org,
+        domain,
+        market,
+        searches: { not: null },
+      },
+      orderBy: { searchesAt: 'desc' },
+      select: { searches: true, searchesAt: true },
     });
   }
 

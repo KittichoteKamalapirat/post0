@@ -26,6 +26,7 @@ import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/s
 import { SeoAuditService } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.service';
 import { SeoOverviewService } from '@post0/nestjs-libraries/database/prisma/seo/seo.overview.service';
 import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
+import { SeoPlanService } from '@post0/nestjs-libraries/database/prisma/seo/seo.plan.service';
 import {
   BuySeoCreditsDto,
   CheckSeoRanksDto,
@@ -33,6 +34,7 @@ import {
   ListSeoAuditPagesDto,
   ListSeoLookupsDto,
   LoadSeoWebsiteDto,
+  MarkSeoPlanDoneDto,
   SearchSeoKeywordsDto,
   SeoRankKeywordsDto,
   SeoWebsiteDto,
@@ -56,8 +58,30 @@ export class SeoController {
     private _seoAuditService: SeoAuditService,
     private _seoCreditsService: SeoCreditsService,
     private _seoOverviewService: SeoOverviewService,
-    private _seoWebsiteService: SeoWebsiteService
+    private _seoWebsiteService: SeoWebsiteService,
+    private _seoPlanService: SeoPlanService
   ) {}
+
+  @Get('/plan')
+  getPlan(@GetOrgFromRequest() org: Organization) {
+    return this._seoPlanService.get(org.id);
+  }
+
+  @Post('/plan/done')
+  markPlanDone(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: MarkSeoPlanDoneDto
+  ) {
+    return this._seoPlanService.markDone(org.id, body);
+  }
+
+  @Delete('/plan/done/:id')
+  undoPlanDone(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._seoPlanService.undo(org.id, id);
+  }
 
   @Get('/overview')
   getOverview(@GetOrgFromRequest() org: Organization) {

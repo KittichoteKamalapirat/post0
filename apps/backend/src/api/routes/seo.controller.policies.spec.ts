@@ -32,6 +32,10 @@ jest.mock(
   '@post0/nestjs-libraries/database/prisma/seo/seo.overview.service',
   () => ({ SeoOverviewService: class {} })
 );
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/seo/seo.plan.service',
+  () => ({ SeoPlanService: class {} })
+);
 
 import { SeoController } from './seo.controller';
 import { CHECK_POLICIES_KEY } from '@post0/backend/services/auth/permissions/permissions.ability';
