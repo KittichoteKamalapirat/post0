@@ -48,6 +48,7 @@ import {
   marketLabel,
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
+import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
 import { RowLink } from '@post0/frontend/components/seo/seo.insights';
 import {
   lastWeek,
@@ -274,7 +275,7 @@ const Bars: FC<{ title: string; bars: Bar[]; max?: number }> = ({
 const Card: FC<{
   title: string;
   about?: string | null;
-  // counts the times the plan asked for this card
+  // counts the times the plan or a tile asked for this card
   asked?: number;
   children: ReactNode;
 }> = ({ title, about, asked, children }) => {
@@ -369,7 +370,8 @@ const AiCard: FC<{
   ai: SeoTrends['ai'];
   credits: SeoTrends['credits'];
   questions: SeoPlanDetail['ai'] | undefined;
-}> = ({ ai: { brand, points, change, paused }, credits, questions }) => {
+  asked: number;
+}> = ({ ai: { brand, points, change, paused }, credits, questions, asked }) => {
   const t = useT();
   const moved = usePointsText();
   const title = t('seo_overview_ai', 'AI search score');
@@ -381,7 +383,7 @@ const AiCard: FC<{
   const noWeekly = t('seo_overview_ai_no_weekly', 'No weekly check yet');
 
   return (
-    <Card title={title} about={brand}>
+    <Card title={title} about={brand} asked={asked}>
       {latest ? (
         <>
           <Figure
@@ -449,14 +451,20 @@ const RankCard: FC<{
   ranks: SeoTrends['ranks'];
   credits: SeoTrends['credits'];
   positions: SeoPlanDetail['ranks'] | undefined;
-}> = ({ ranks: { domain, points, change, paused }, credits, positions }) => {
+  asked: number;
+}> = ({
+  ranks: { domain, points, change, paused },
+  credits,
+  positions,
+  asked,
+}) => {
   const t = useT();
   const moved = useTop10Text();
   const title = t('seo_tab_ranks', 'Google rank');
   const latest = points[points.length - 1];
 
   return (
-    <Card title={title} about={domain}>
+    <Card title={title} about={domain} asked={asked}>
       {latest ? (
         <>
           <div className="flex flex-col gap-[4px]">
@@ -821,27 +829,75 @@ const Update: FC<{
   );
 };
 
+// why a weekly update that is on is not coming, or brought nothing. The card and
+// the website tile say the same
+const useWeeklyProblem = ({
+  on,
+  available,
+  nextRunAt,
+  skipped,
+  skippedAt,
+}: SeoTrends['website']['weekly']) => {
+  const t = useT();
+
+  if (!on) {
+    return null;
+  }
+  if (!available) {
+    return t(
+      'seo_overview_weekly_held',
+      'On hold: your weekly AI check and rank tracking are both off or paused.'
+    );
+  }
+  if (skipped === 'credits') {
+    return t(
+      'seo_overview_weekly_skipped',
+      'The last weekly update did not run: not enough credits. We try again in a week.'
+    );
+  }
+  // an update that ran and brought nothing, said with when the next one is
+  if (!skippedAt || !nextRunAt) {
+    return null;
+  }
+  const missed = {
+    date: seoDate(skippedAt),
+    next: seoDate(nextRunAt),
+    interpolation: plain,
+  };
+  if (skipped === 'failed') {
+    return t(
+      'seo_overview_weekly_failed',
+      'Last update on {{date}} failed. We try again on {{next}}.',
+      missed
+    );
+  }
+  return skipped === 'no_numbers'
+    ? t(
+        'seo_overview_weekly_no_numbers',
+        'Last update on {{date}} found no numbers for this website. We try again on {{next}}.',
+        missed
+      )
+    : null;
+};
+
 // the update that is paid for every week, off until the customer turns it on
 const Weekly: FC<{
   website: SeoTrends['website'];
   credits: SeoTrends['credits'];
   onChanged: () => unknown;
 }> = ({ website: { weekly, prices }, credits, onChanged }) => {
+  const problem = useWeeklyProblem(weekly);
   const t = useT();
   const fetch = useFetch();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = t('seo_overview_weekly', 'Update every week');
   const { on, available, nextRunAt, skipped, skippedAt } = weekly;
-  // an update that ran and brought nothing, said with when the next one is
+  // then the line that says so has the next date already
   const missed =
-    skippedAt && nextRunAt && (skipped === 'failed' || skipped === 'no_numbers')
-      ? {
-          date: seoDate(skippedAt),
-          next: seoDate(nextRunAt),
-          interpolation: plain,
-        }
-      : null;
+    !!skippedAt &&
+    !!nextRunAt &&
+    (skipped === 'failed' || skipped === 'no_numbers');
 
   const toggle = async () => {
     const failed = t(
@@ -878,40 +934,18 @@ const Weekly: FC<{
         </p>
         {!available ? (
           <p className="text-post0-muted">
-            {on
-              ? t(
-                  'seo_overview_weekly_held',
-                  'On hold: your weekly AI check and rank tracking are both off or paused.'
-                )
-              : t(
-                  'seo_overview_weekly_needs',
-                  'It runs with a weekly AI check or rank tracking. Turn one on first.'
-                )}
+            {problem ||
+              t(
+                'seo_overview_weekly_needs',
+                'It runs with a weekly AI check or rank tracking. Turn one on first.'
+              )}
           </p>
         ) : (
           on && (
             <>
-              {skipped === 'credits' && (
+              {!!problem && (
                 <p role="status" className="font-[600]">
-                  {t(
-                    'seo_overview_weekly_skipped',
-                    'The last weekly update did not run: not enough credits. We try again in a week.'
-                  )}
-                </p>
-              )}
-              {!!missed && (
-                <p role="status" className="font-[600]">
-                  {skipped === 'failed'
-                    ? t(
-                        'seo_overview_weekly_failed',
-                        'Last update on {{date}} failed. We try again on {{next}}.',
-                        missed
-                      )
-                    : t(
-                        'seo_overview_weekly_no_numbers',
-                        'Last update on {{date}} found no numbers for this website. We try again on {{next}}.',
-                        missed
-                      )}
+                  {problem}
                 </p>
               )}
               {!!nextRunAt && !missed && (
@@ -1087,9 +1121,14 @@ const Tile: FC<{
   value?: string;
   unit?: string;
   line?: string | null;
+  notice?: string | null;
   paused?: SeoPaused;
-}> = ({ title, value, unit, line, paused }) => {
+  // opens the card that says what a pause needs
+  onPaused?: () => void;
+}> = ({ title, value, unit, line, notice, paused, onPaused }) => {
   const t = useT();
+  const label = useActionLabel(title);
+  const restart = t('seo_overview_paused_how', 'How to restart');
 
   return (
     <li className="min-w-0 flex flex-col gap-[6px] bg-white border border-post0-line rounded-[12px] p-[14px] [overflow-wrap:anywhere]">
@@ -1103,10 +1142,22 @@ const Tile: FC<{
         <p className="text-[12px] leading-[1.4] text-post0-muted">{unit}</p>
       )}
       {!!line && <p className="text-[13px] leading-[1.4]">{line}</p>}
+      {!!notice && (
+        <p className="text-[13px] leading-[1.4] font-[600]">{notice}</p>
+      )}
       {!!paused && (
-        <p className="text-[13px] font-[600]">
-          {t('seo_overview_paused', 'Paused: out of credits')}
-        </p>
+        <>
+          <p className="text-[13px] font-[600]">
+            {t('seo_overview_paused', 'Paused: out of credits')}
+          </p>
+          <RowButton
+            className="self-start mt-auto"
+            aria-label={label(restart)}
+            onClick={onPaused}
+          >
+            {restart}
+          </RowButton>
+        </>
       )}
     </li>
   );
@@ -1116,8 +1167,10 @@ const Tile: FC<{
 const Numbers: FC<{
   data: SeoTrends;
   questions: SeoPlanDetail['ai'] | undefined;
-}> = ({ data: { ai, ranks, website, audit }, questions }) => {
+  onShow: (card: keyof typeof NOT_ASKED) => void;
+}> = ({ data: { ai, ranks, website, audit }, questions, onShow }) => {
   const t = useT();
+  const weekly = useWeeklyProblem(website.weekly);
   const points = usePointsText();
   const top10 = useTop10Text();
   const searches = useSearchesText();
@@ -1160,6 +1213,7 @@ const Numbers: FC<{
               : notChecked
           }
           paused={ai.paused}
+          onPaused={() => onShow('ai')}
         />
         <Tile
           title={t('seo_tab_ranks', 'Google rank')}
@@ -1185,6 +1239,7 @@ const Numbers: FC<{
               : t('seo_plan_not_tracked', 'No keywords tracked yet')
           }
           paused={ranks.paused}
+          onPaused={() => onShow('ranks')}
         />
         <Tile
           title={t('seo_plan_searches', 'Searches on Google')}
@@ -1207,6 +1262,7 @@ const Numbers: FC<{
                   )
               : t('seo_plan_not_loaded', 'Not loaded yet')
           }
+          notice={weekly}
         />
         <Tile
           title={t('seo_overview_audit', 'Site check score')}
@@ -1225,13 +1281,16 @@ const Numbers: FC<{
   );
 };
 
+// counts the times each card was asked for, which moves focus to it
+const NOT_ASKED = { ai: 0, ranks: 0, website: 0 };
+
 // the plan first, then the numbers, and what is behind them one press away
 export const SeoTrendCards: FC = () => {
   const t = useT();
   const { data, error, mutate } = useSeoTrends();
   const { data: plan, error: planError, mutate: mutatePlan } = useSeoPlan();
   const [open, setOpen] = useState(false);
-  const [asked, setAsked] = useState(0);
+  const [asked, setAsked] = useState(NOT_ASKED);
 
   if (!data) {
     return error ? (
@@ -1249,12 +1308,12 @@ export const SeoTrendCards: FC = () => {
   }
 
   const toggle = () => {
-    setAsked(0);
+    setAsked(NOT_ASKED);
     setOpen(!open);
   };
-  const showWebsite = () => {
+  const show = (card: keyof typeof NOT_ASKED) => {
     setOpen(true);
-    setAsked(asked + 1);
+    setAsked({ ...asked, [card]: asked[card] + 1 });
   };
 
   return (
@@ -1271,7 +1330,7 @@ export const SeoTrendCards: FC = () => {
           <SeoPlanCard
             plan={plan}
             onChanged={() => mutatePlan()}
-            onShowWebsite={showWebsite}
+            onShowWebsite={() => show('website')}
           />
           <SeoPlanResults results={plan.done} onChanged={() => mutatePlan()} />
         </>
@@ -1285,7 +1344,7 @@ export const SeoTrendCards: FC = () => {
           <Skeleton className="h-[240px] rounded-[12px]" />
         </div>
       )}
-      <Numbers data={data} questions={plan?.detail.ai} />
+      <Numbers data={data} questions={plan?.detail.ai} onShow={show} />
       <button
         type="button"
         aria-expanded={open}
@@ -1293,8 +1352,8 @@ export const SeoTrendCards: FC = () => {
         className={`${pillOutlineClassName} inline-flex self-start min-h-[44px] px-[16px] text-[14px]`}
       >
         {open
-          ? t('seo_plan_hide', 'Hide the keywords')
-          : t('seo_plan_see', 'See the keywords behind these')}
+          ? t('seo_plan_hide', 'Hide the keywords and update settings')
+          : t('seo_plan_see', 'See the keywords and update settings')}
       </button>
       {open && (
         <div className="grid grid-cols-2 items-start gap-[16px] mobile:grid-cols-1">
@@ -1302,17 +1361,19 @@ export const SeoTrendCards: FC = () => {
             ai={data.ai}
             credits={data.credits}
             questions={plan?.detail.ai}
+            asked={asked.ai}
           />
           <RankCard
             ranks={data.ranks}
             credits={data.credits}
             positions={plan?.detail.ranks}
+            asked={asked.ranks}
           />
           <WebsiteCard
             website={data.website}
             credits={data.credits}
             searches={plan?.detail.searches}
-            asked={asked}
+            asked={asked.website}
             onChanged={() => Promise.all([mutate(), mutatePlan()])}
           />
           <AuditCard audit={data.audit} problems={plan?.detail.audit} />
