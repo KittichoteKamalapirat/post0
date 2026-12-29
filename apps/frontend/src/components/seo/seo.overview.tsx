@@ -18,6 +18,7 @@ import {
   SEO_MARKETS,
   SeoChange,
   SeoMarket,
+  SeoPaused,
   SeoTrends,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { useSeoTrends } from '@post0/frontend/components/seo/use.seo';
@@ -61,6 +62,17 @@ const monthNumber = (value: string) => {
   const date = new Date(value);
   return date.getUTCFullYear() * 12 + date.getUTCMonth();
 };
+
+// a month in a sentence, with its year once it is a year old
+const spoken = (value: string) =>
+  new Date(value).toLocaleDateString(undefined, {
+    month: 'long',
+    year:
+      monthNumber(new Date().toISOString()) - monthNumber(value) < 12
+        ? undefined
+        : 'numeric',
+    timeZone: 'UTC',
+  });
 
 const figure = (value: number) => value.toLocaleString('en-US');
 
@@ -110,52 +122,36 @@ const useTop10Text = () => {
   };
 };
 
-// how the website's numbers moved. recent: since the month before
+// How a website's number moved, both months named: the newest one stored is not
+// always the last one
 const useSearchesText = () => {
   const t = useT();
 
-  return ({ by, since }: SeoChange, recent: boolean) => {
+  return (latest: string, { by, since }: SeoChange) => {
     const count = Math.abs(by);
     const values = {
       count,
       number: figure(count),
-      month: monthName(since),
+      latest: spoken(latest),
+      month: spoken(since),
       interpolation: plain,
     };
     if (!by) {
-      return recent
-        ? t(
-            'seo_overview_searches_same',
-            'Same number of searches as last month'
-          )
-        : t(
-            'seo_overview_searches_same_month',
-            'Same number of searches as in {{month}}',
-            values
-          );
+      return t(
+        'seo_overview_searches_same',
+        'Same number of searches in {{latest}} as in {{month}}',
+        values
+      );
     }
-    if (by > 0) {
-      return recent
-        ? t(
-            'seo_overview_searches_more',
-            '{{number}} more searches than last month',
-            values
-          )
-        : t(
-            'seo_overview_searches_more_month',
-            '{{number}} more searches than in {{month}}',
-            values
-          );
-    }
-    return recent
+    return by > 0
       ? t(
-          'seo_overview_searches_fewer',
-          '{{number}} fewer searches than last month',
+          'seo_overview_searches_more',
+          '{{number}} more searches in {{latest}} than in {{month}}',
           values
         )
       : t(
-          'seo_overview_searches_fewer_month',
-          '{{number}} fewer searches than in {{month}}',
+          'seo_overview_searches_fewer',
+          '{{number}} fewer searches in {{latest}} than in {{month}}',
           values
         );
   };
@@ -164,45 +160,31 @@ const useSearchesText = () => {
 const useVisitsText = () => {
   const t = useT();
 
-  return ({ by, since }: SeoChange, recent: boolean) => {
+  return (latest: string, { by, since }: SeoChange) => {
     const count = Math.abs(by);
     const values = {
       count,
       number: figure(count),
-      month: monthName(since),
+      latest: spoken(latest),
+      month: spoken(since),
       interpolation: plain,
     };
     if (!by) {
-      return recent
-        ? t('seo_overview_visits_same', 'Same estimated visits as last month')
-        : t(
-            'seo_overview_visits_same_month',
-            'Same estimated visits as in {{month}}',
-            values
-          );
+      return t(
+        'seo_overview_visits_same',
+        'Same estimated visits in {{latest}} as in {{month}}',
+        values
+      );
     }
-    if (by > 0) {
-      return recent
-        ? t(
-            'seo_overview_visits_more',
-            '{{number}} more estimated visits than last month',
-            values
-          )
-        : t(
-            'seo_overview_visits_more_month',
-            '{{number}} more estimated visits than in {{month}}',
-            values
-          );
-    }
-    return recent
+    return by > 0
       ? t(
-          'seo_overview_visits_fewer',
-          '{{number}} fewer estimated visits than last month',
+          'seo_overview_visits_more',
+          '{{number}} more estimated visits in {{latest}} than in {{month}}',
           values
         )
       : t(
-          'seo_overview_visits_fewer_month',
-          '{{number}} fewer estimated visits than in {{month}}',
+          'seo_overview_visits_fewer',
+          '{{number}} fewer estimated visits in {{latest}} than in {{month}}',
           values
         );
   };
@@ -304,8 +286,42 @@ const Empty: FC<{ text: string }> = ({ text }) => (
   <p className="text-[13px] leading-[1.45] text-post0-muted">{text}</p>
 );
 
-const AiCard: FC<{ ai: SeoTrends['ai'] }> = ({
-  ai: { brand, points, change },
+// no weekly check is coming, and how to start it again
+const Paused: FC<{ paused: SeoPaused; credits: SeoTrends['credits'] }> = ({
+  paused,
+  credits,
+}) => {
+  const t = useT();
+
+  if (!paused) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-[4px] text-[13px]">
+      <p role="status" className="font-[600]">
+        {t('seo_overview_paused', 'Paused: out of credits')}
+      </p>
+      <p className="text-post0-muted">
+        {t(
+          'seo_overview_paused_back',
+          'It starts again when you have {{count}} credits.',
+          { count: paused.weeklyCredits }
+        )}
+      </p>
+      {credits.left < paused.weeklyCredits && (
+        <div className="flex flex-wrap gap-[8px] py-[4px]">
+          {!credits.monthly && <UpgradeButton />}
+          <BuyCredits credits={credits} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+const AiCard: FC<{ ai: SeoTrends['ai']; credits: SeoTrends['credits'] }> = ({
+  ai: { brand, points, change, paused },
+  credits,
 }) => {
   const t = useT();
   const moved = usePointsText();
@@ -349,20 +365,23 @@ const AiCard: FC<{ ai: SeoTrends['ai'] }> = ({
           />
         </>
       ) : (
-        <Empty
-          text={
-            brand
-              ? t(
-                  'seo_overview_ai_waiting',
-                  'Your first score shows here after the next weekly check.'
-                )
-              : t(
-                  'seo_overview_ai_empty',
-                  'Check what AI says about your brand, then turn on the weekly check to see your score over time.'
-                )
-          }
-        />
+        !paused && (
+          <Empty
+            text={
+              brand
+                ? t(
+                    'seo_overview_ai_waiting',
+                    'Your first score shows here after the next weekly check.'
+                  )
+                : t(
+                    'seo_overview_ai_empty',
+                    'Check what AI says about your brand, then turn on the weekly check to see your score over time.'
+                  )
+            }
+          />
+        )
       )}
+      <Paused paused={paused} credits={credits} />
       <div>
         <RowLink href="/seo?tab=ai">
           {latest || brand
@@ -374,9 +393,10 @@ const AiCard: FC<{ ai: SeoTrends['ai'] }> = ({
   );
 };
 
-const RankCard: FC<{ ranks: SeoTrends['ranks'] }> = ({
-  ranks: { domain, points, change },
-}) => {
+const RankCard: FC<{
+  ranks: SeoTrends['ranks'];
+  credits: SeoTrends['credits'];
+}> = ({ ranks: { domain, points, change, paused }, credits }) => {
   const t = useT();
   const moved = useTop10Text();
   const title = t('seo_tab_ranks', 'Google rank');
@@ -429,20 +449,23 @@ const RankCard: FC<{ ranks: SeoTrends['ranks'] }> = ({
           />
         </>
       ) : (
-        <Empty
-          text={
-            domain
-              ? t(
-                  'seo_overview_ranks_waiting',
-                  'Your first positions show here after the next weekly check.'
-                )
-              : t(
-                  'seo_overview_ranks_empty',
-                  'Track your keywords on Google to see their positions over time.'
-                )
-          }
-        />
+        !paused && (
+          <Empty
+            text={
+              domain
+                ? t(
+                    'seo_overview_ranks_waiting',
+                    'Your first positions show here after the next weekly check.'
+                  )
+                : t(
+                    'seo_overview_ranks_empty',
+                    'Track your keywords on Google to see their positions over time.'
+                  )
+            }
+          />
+        )
       )}
+      <Paused paused={paused} credits={credits} />
       <div>
         <RowLink href="/seo?tab=ranks">
           {t('seo_overview_ranks_open', 'Open Google rank')}
@@ -887,19 +910,16 @@ const WebsiteCard: FC<{
                 <Moved
                   last={
                     previous
-                      ? moved(
-                          previous,
-                          monthNumber(latest.month) -
-                            monthNumber(previous.since) ===
-                            1
-                        )
+                      ? moved(latest.month, previous)
                       : t(
                           'seo_overview_first_month',
                           'No earlier month to compare with yet'
                         )
                   }
                   first={
-                    points.length > 2 && first ? moved(first, false) : null
+                    points.length > 2 && first
+                      ? moved(latest.month, first)
+                      : null
                   }
                 />
                 <Bars
@@ -1008,8 +1028,8 @@ export const SeoTrendCards: FC = () => {
         action={<CreditsLeft credits={data.credits} />}
       />
       <div className="grid grid-cols-2 items-start gap-[16px] mobile:grid-cols-1">
-        <AiCard ai={data.ai} />
-        <RankCard ranks={data.ranks} />
+        <AiCard ai={data.ai} credits={data.credits} />
+        <RankCard ranks={data.ranks} credits={data.credits} />
         <WebsiteCard
           website={data.website}
           credits={data.credits}

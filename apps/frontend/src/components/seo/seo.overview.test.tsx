@@ -211,13 +211,6 @@ const day = (value: string) =>
     year: 'numeric',
   });
 
-const monthName = (value: string) =>
-  new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-
 const reply = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: async () => body });
 

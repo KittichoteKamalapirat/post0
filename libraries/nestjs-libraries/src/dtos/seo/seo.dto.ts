@@ -183,6 +183,10 @@ export type SeoWebsiteBlock = {
   enabled: boolean;
 };
 
+// a weekly check that is not coming for lack of credits, with what a week of it
+// takes
+export type SeoPaused = { weeklyCredits: number } | null;
+
 export type SeoScorePoint = { date: string; score: number };
 
 // what one weekly rank check found, over the keywords it could tell about
@@ -205,12 +209,18 @@ export type SeoTrends = {
     extra?: number;
     canBuy?: boolean;
   };
-  ai: { brand: string | null; points: SeoScorePoint[]; change: SeoChanges };
+  ai: {
+    brand: string | null;
+    points: SeoScorePoint[];
+    change: SeoChanges;
+    paused: SeoPaused;
+  };
   ranks: {
     domain: string | null;
     points: SeoRankSummary[];
     rows: SeoTrackedKeyword[];
     change: SeoChanges;
+    paused: SeoPaused;
   };
   website: SeoWebsiteBlock & {
     // what the first load starts with, from what the workspace already uses

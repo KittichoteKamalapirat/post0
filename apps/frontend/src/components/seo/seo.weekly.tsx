@@ -35,13 +35,17 @@ import {
 } from '@post0/frontend/components/seo/seo.types';
 
 // runs are 7 days apart, so a longer gap means a week was missed
-const ABOUT_A_WEEK = 10 * 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
 
 // React escapes what is shown already
 export const plain = { escapeValue: false };
 
-export const lastWeek = (latest: string, since: string) =>
-  Date.parse(latest) - Date.parse(since) < ABOUT_A_WEEK;
+export const lastWeek = (latest: string, since: string) => {
+  const apart = Math.floor((Date.parse(latest) - Date.parse(since)) / DAY);
+  return (
+    apart >= 6 && apart <= 9 && Date.now() - Date.parse(latest) <= 10 * DAY
+  );
+};
 
 // how a score moved. recent: since the check of the week before
 export const usePointsText = () => {

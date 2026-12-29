@@ -14,6 +14,7 @@ import {
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
 import {
   SeoMarket,
+  SeoPaused,
   SeoScorePoint,
   SeoTrends,
   SeoWebsiteBlock,
@@ -31,24 +32,48 @@ const scored = (points: SeoScorePoint[]) => ({
   change: changes(points.map((p) => ({ date: p.date, value: p.score }))),
 });
 
-const aiBlock = (tracker: Tracker): SeoTrends['ai'] => ({
-  brand: tracker?.brand ?? null,
-  ...scored(
-    (tracker ? toTracker(tracker).history : []).flatMap((run) =>
-      run.score
-        ? [{ date: run.createdAt.toISOString(), score: run.score.percent }]
-        : []
-    )
-  ),
-});
+type Balance = SeoTrends['credits'];
 
-const rankBlock = (tracker: RankTracker): SeoTrends['ranks'] => {
-  const rows = tracker ? toTracking(tracker).rows : [];
+// The sweep paused it, or will: free credits are given once, so short of a week
+// of it there is no next check
+const paused = (
+  {
+    pausedReason,
+    weeklyCredits,
+  }: { pausedReason: string | null; weeklyCredits: number },
+  { left, monthly }: Balance
+): SeoPaused =>
+  pausedReason || (!monthly && left < weeklyCredits)
+    ? { weeklyCredits }
+    : null;
+
+const aiBlock = (tracker: Tracker, credits: Balance): SeoTrends['ai'] => {
+  const check = tracker ? toTracker(tracker) : null;
   return {
-    domain: tracker?.domain ?? null,
+    brand: check?.brand ?? null,
+    ...scored(
+      (check?.history ?? []).flatMap((run) =>
+        run.score
+          ? [{ date: run.createdAt.toISOString(), score: run.score.percent }]
+          : []
+      )
+    ),
+    paused: check ? paused(check, credits) : null,
+  };
+};
+
+const rankBlock = (
+  tracker: RankTracker,
+  credits: Balance
+): SeoTrends['ranks'] => {
+  const tracking = tracker ? toTracking(tracker) : null;
+  const rows = tracking?.rows ?? [];
+  return {
+    domain: tracking?.domain ?? null,
     points: rankTrend(rows),
     rows,
     change: top10Changes(rows),
+    paused: tracking ? paused(tracking, credits) : null,
   };
 };
 
@@ -116,8 +141,8 @@ export class SeoOverviewService {
       this._seoAuditRepository.getAudits(org),
     ]);
 
-    const ai = aiBlock(tracker);
-    const ranks = rankBlock(rankTracker);
+    const ai = aiBlock(tracker, credits);
+    const ranks = rankBlock(rankTracker, credits);
     const audit = auditBlock(audits);
 
     return {
