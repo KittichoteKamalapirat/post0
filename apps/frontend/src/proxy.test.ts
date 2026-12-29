@@ -164,7 +164,10 @@ describe('AI search switch', () => {
   });
 
   describe('held to a list of workspaces', () => {
-    const answer = (self: () => Promise<Response>, list = 'ours') => {
+    const answer = (
+      self: (url: string, options?: RequestInit) => Promise<Response>,
+      list = 'ours'
+    ) => {
       vi.stubEnv('POST0_SEO_ENABLED', 'true');
       vi.stubEnv('POST0_SEO_ORGS', list);
       vi.mocked(internalFetch).mockImplementation(self);
@@ -177,8 +180,10 @@ describe('AI search switch', () => {
         answer(async () => Response.json({ seoEnabled: false }), list);
 
         expect((await request('/seo')).status).toBe(404);
-        expect(internalFetch).toHaveBeenCalledWith('/user/self', {
+        // not /user/self, which looks the plan up on every call
+        expect(internalFetch).toHaveBeenCalledWith('/user/seo', {
           cache: 'no-store',
+          signal: expect.any(AbortSignal),
         });
       }
     );
@@ -205,14 +210,35 @@ describe('AI search switch', () => {
       expect(response.status).toBe(404);
     });
 
+    it('answers 404 rather than wait for a backend that does not answer', async () => {
+      const after = AbortSignal.timeout.bind(AbortSignal);
+      const limit = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() => after(10));
+      // answers nothing, until the proxy gives up on it
+      answer(
+        (_, options) =>
+          new Promise((_resolve, reject) =>
+            options?.signal?.addEventListener('abort', () =>
+              reject(options.signal!.reason)
+            )
+          )
+      );
+
+      expect((await request('/seo')).status).toBe(404);
+      expect(limit).toHaveBeenCalledWith(3000);
+      limit.mockRestore();
+    });
+
     it('asks about the account an admin is viewing', async () => {
       answer(async () => Response.json({ seoEnabled: true }));
       const req = new NextRequest('https://dev.post0.ai/seo');
       req.cookies.set('auth', 'dummy');
       req.cookies.set('impersonate', 'viewed');
       await proxy(req);
-      expect(internalFetch).toHaveBeenCalledWith('/user/self', {
+      expect(internalFetch).toHaveBeenCalledWith('/user/seo', {
         cache: 'no-store',
+        signal: expect.any(AbortSignal),
         headers: { impersonate: 'viewed' },
       });
     });

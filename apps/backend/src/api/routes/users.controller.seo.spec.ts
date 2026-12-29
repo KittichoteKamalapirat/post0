@@ -52,6 +52,13 @@ describe('whether the current workspace has SEO', () => {
       await expect(self('theirs')).resolves.toMatchObject({
         seoEnabled: theirs,
       });
+      // what the site asks before it serves the page, the answer and no more
+      expect(controller.getSeo({ id: 'ours' } as never)).toEqual({
+        seoEnabled: ours,
+      });
+      expect(controller.getSeo({ id: 'theirs' } as never)).toEqual({
+        seoEnabled: theirs,
+      });
     }
   );
 
