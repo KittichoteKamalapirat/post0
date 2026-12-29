@@ -1,7 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
+import dayjs from 'dayjs';
+import { omit } from 'lodash';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
-import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import {
+  creditsFor,
+  eachInSweep,
+  SeoService,
+  weekAfter,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import {
+  SEO_LOOKUP_PRICES,
   SEO_WEBSITE_PRICES,
   SeoLookupService,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
@@ -12,20 +20,33 @@ import {
   SeoWebsiteBlock,
   LoadSeoWebsiteDto,
   SeoWebsitePoint,
+  UpdateSeoWebsiteDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+
+const NO_WEBSITE = 'Load your website numbers first';
+const NO_TRACKER = 'Turn on a weekly AI check or rank tracking first';
+const BUSY = 'Something else is being started. Try again in a moment.';
+// A cycle of the sweep runs these last, inside the same 900s activity. They go
+// at once, one call each, so a round adds under 25s
+const PER_CYCLE = 5;
+// how long one that could not run gives up its place in the line
+const RETRY_HOURS = 1;
+
+type Due = Awaited<ReturnType<SeoRepository['getDueWebsites']>>[number];
 
 type Snapshot = Awaited<ReturnType<SeoRepository['getSiteSnapshots']>>[number];
 
-const pointOf = ({ month, updatedAt, ...numbers }: Snapshot) => ({
-  month: month.toISOString(),
-  ...numbers,
+const pointOf = (snapshot: Snapshot) => ({
+  ...omit(snapshot, 'updatedAt'),
+  month: snapshot.month.toISOString(),
 });
 
 const moved = (points: SeoWebsitePoint[], number: 'keywords' | 'visits') =>
   changes(points.map((p) => ({ date: p.month, value: p[number] })));
 
 // The website a workspace follows on Google: its numbers, month by month, loaded
-// for credits
+// for credits, and updated every week by the sweep once the customer turns that
+// on
 @Injectable()
 export class SeoWebsiteService {
   constructor(
@@ -95,5 +116,96 @@ export class SeoWebsiteService {
       website.market
     );
     return this._seoLookupService.checkWebsite(org, website, !stored.length);
+  }
+
+  async setWeekly(org: string, { weekly }: UpdateSeoWebsiteDto) {
+    this._seoService.assertEnabled();
+    const site = await this._seoRepository.getWebsite(org);
+    if (!site) {
+      throw new HttpException(NO_WEBSITE, 404);
+    }
+    if (!weekly) {
+      await this._seoRepository.updateWebsite(org, {
+        nextRunAt: null,
+        skippedReason: null,
+      });
+      return { weekly };
+    }
+
+    const { ai, rank } = await this.trackers(org);
+    if (!ai && !rank) {
+      throw new HttpException(NO_TRACKER, 400);
+    }
+    if (!site.nextRunAt) {
+      const stored = await this._seoRepository.getSiteSnapshots(
+        org,
+        site.domain,
+        site.market
+      );
+      // a week after the numbers it has, so turning it on charges nothing now
+      await this._seoRepository.updateWebsite(org, {
+        nextRunAt: weekAfter(stored[stored.length - 1]?.updatedAt),
+      });
+    }
+    return { weekly };
+  }
+
+  // one that cannot be paid for waits a week, and no other weekly check is
+  // paused for it
+  private async update({ organizationId, domain, market, nextRunAt }: Due) {
+    const [{ left }, { ai, rank }] = await Promise.all([
+      this._seoService.credits(organizationId),
+      this.trackers(organizationId),
+    ]);
+    // what the next AI check and rank check take is theirs
+    const theirs =
+      (ai ? creditsFor(ai) : 0) +
+      (rank ? rank.keywords.length * SEO_LOOKUP_PRICES.ranks : 0);
+    if (left < SEO_WEBSITE_PRICES.update + theirs) {
+      await this._seoRepository.postponeWebsiteRun(
+        organizationId,
+        nextRunAt!,
+        weekAfter(),
+        'credits'
+      );
+      return;
+    }
+
+    await this._seoLookupService.checkWebsite(
+      organizationId,
+      { domain, market: market as SeoMarket },
+      false,
+      { domain, market, due: nextRunAt!, next: weekAfter() }
+    );
+  }
+
+  // Written under the lock a run is claimed under, so a sweep about to claim it
+  // still finds it due
+  private postpone({ organizationId, nextRunAt }: Due) {
+    return this._seoService.withStartLock(organizationId, BUSY, () =>
+      this._seoRepository.postponeWebsiteRun(
+        organizationId,
+        nextRunAt!,
+        dayjs().add(RETRY_HOURS, 'hour').toDate()
+      )
+    );
+  }
+
+  async startDueRuns() {
+    if (!SeoService.enabled() || !this._dataforseoService.enabled()) {
+      return;
+    }
+
+    const due = await this._seoRepository.getDueWebsites(PER_CYCLE);
+    await eachInSweep(
+      'website update',
+      due.map((site) => ({ ...site, id: site.organizationId })),
+      (site) =>
+        this.update(site).catch(async (err) => {
+          // left due when the lock is taken, what failed is told either way
+          await this.postpone(site).catch(() => undefined);
+          throw err;
+        })
+    );
   }
 }

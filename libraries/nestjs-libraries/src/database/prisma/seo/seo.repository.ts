@@ -32,6 +32,14 @@ export type SeoWebsiteLoad = {
   months: SeoWebsiteMonth[];
 };
 
+// the weekly update of a website that was due at `due`, the one after at `next`
+export type SeoWebsiteRun = {
+  domain: string;
+  market: string;
+  due: Date;
+  next: Date;
+};
+
 // how many months of a website's numbers are read
 const MONTHS_SHOWN = 24;
 
@@ -1020,5 +1028,69 @@ export class SeoRepository {
       take: MONTHS_SHOWN,
     });
     return newest.reverse();
+  }
+
+  updateWebsite(
+    org: string,
+    data: { nextRunAt?: Date | null; skippedReason?: null }
+  ) {
+    return this._seoWebsite.model.seoWebsite.updateMany({
+      where: { organizationId: org },
+      data,
+    });
+  }
+
+  // due weekly updates, of workspaces with a weekly AI check or rank tracking
+  // running
+  getDueWebsites(take: number) {
+    const running = { some: { deletedAt: null, pausedReason: null } } as const;
+    return this._seoWebsite.model.seoWebsite.findMany({
+      where: {
+        nextRunAt: { lte: new Date() },
+        organization: {
+          deletedAt: null,
+          OR: [{ seoTrackers: running }, { seoRankTrackers: running }],
+        },
+      },
+      orderBy: { nextRunAt: 'asc' },
+      select: {
+        organizationId: true,
+        domain: true,
+        market: true,
+        nextRunAt: true,
+      },
+      take,
+    });
+  }
+
+  // the claim of a weekly update and its lookup are one write, as for a weekly
+  // rank run
+  createWebsiteRunLookup(
+    org: string,
+    { domain, market, due, next }: SeoWebsiteRun,
+    data: { kind: SeoChargeKind; input: string; credits: number }
+  ) {
+    return this._transaction.model.$transaction(async (tx) => {
+      const { count } = await tx.seoWebsite.updateMany({
+        where: { organizationId: org, domain, market, nextRunAt: due },
+        data: { nextRunAt: next, skippedReason: null },
+      });
+      return count
+        ? this.createLookup(org, { ...data, reportDue: true }, tx)
+        : undefined;
+    });
+  }
+
+  // a due update that did not run is due again later
+  postponeWebsiteRun(
+    org: string,
+    due: Date,
+    next: Date,
+    skippedReason?: 'credits'
+  ) {
+    return this._seoWebsite.model.seoWebsite.updateMany({
+      where: { organizationId: org, nextRunAt: due },
+      data: { nextRunAt: next, ...(skippedReason ? { skippedReason } : {}) },
+    });
   }
 }

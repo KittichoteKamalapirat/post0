@@ -369,3 +369,239 @@ describe('reading a website’s numbers', () => {
 });
 
 const status = (code: number) => ({ status: code });
+
+// an hour before now
+const DUE = '2026-12-15T11:00:00Z';
+
+describe('the weekly update', () => {
+  type Env = ReturnType<typeof setup>;
+  const aiCheck = (env: Env, extra: object = {}, org = 'org') =>
+    env.db.data.seoTracker.push({
+      id: `ai-${org}`,
+      organizationId: org,
+      deletedAt: null,
+      pausedReason: null,
+      brand: 'Acme',
+      domain: 'acme.com',
+      questions: ['Which tool?', 'Which app?'],
+      engines: ['chatgpt', 'gemini'],
+      nextRunAt: new Date(),
+      createdAt: new Date(),
+      ...extra,
+    });
+  const rankTracking = (env: Env, extra: object = {}, org = 'org') =>
+    env.db.data.seoRankTracker.push({
+      id: `ranks-${org}`,
+      organizationId: org,
+      deletedAt: null,
+      pausedReason: null,
+      domain: 'acme.com',
+      market: 'gb',
+      keywords: ['scheduler', 'planner', 'calendar'],
+      nextRunAt: new Date(),
+      createdAt: new Date(),
+      ...extra,
+    });
+  // loaded, switched on, and due
+  const due = async (env: Env, org = 'org') => {
+    await env.service.load(org, acme);
+    await env.service.setWeekly(org, { weekly: true });
+    env.db.data.seoWebsite.find((p) => p.organizationId === org)!.nextRunAt =
+      new Date(DUE);
+    env.provider.websiteNumbers.mockClear();
+  };
+  const website = (env: Env) => env.db.data.seoWebsite[0];
+  const nextWeek = new Date('2026-12-22T12:00:00Z');
+
+  it('is off until turned on, and needs a website and a running tracker', async () => {
+    const env = setup();
+    await expect(
+      env.service.setWeekly('org', { weekly: true })
+    ).rejects.toMatchObject(status(404));
+
+    await env.service.load('org', acme);
+    await expect(
+      env.service.setWeekly('org', { weekly: true })
+    ).rejects.toMatchObject(status(400));
+    expect(website(env).nextRunAt).toBeNull();
+
+    aiCheck(env, { pausedReason: 'credits' });
+    await expect(
+      env.service.setWeekly('org', { weekly: true })
+    ).rejects.toMatchObject(status(400));
+
+    rankTracking(env);
+    expect(await env.service.setWeekly('org', { weekly: true })).toEqual({
+      weekly: true,
+    });
+    // a week after the numbers it has, to the millisecond they were saved
+    const [latest] = env.db.data.seoSiteSnapshot.slice(-1);
+    const after = dayjs(latest.updatedAt).add(7, 'day').toDate();
+    expect(website(env).nextRunAt).toEqual(after);
+    expect((await env.service.get('org')).weekly).toEqual({
+      on: true,
+      available: true,
+      nextRunAt: after.toISOString(),
+      skipped: null,
+    });
+  });
+
+  it('charges 2 credits once when due, and moves a week on', async () => {
+    const env = setup();
+    rankTracking(env);
+    await due(env);
+    const before = env.spent();
+
+    await Promise.all([env.service.startDueRuns(), env.service.startDueRuns()]);
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
+    expect(env.provider.websiteHistory).toHaveBeenCalledTimes(1);
+    expect(env.spent()).toBe(before + 2);
+    expect(website(env).nextRunAt).toEqual(nextWeek);
+    expect(env.db.data.seoLookup.slice(-1)[0]).toMatchObject({
+      status: 'done',
+      credits: 2,
+      reportDue: true,
+    });
+    expect((await env.service.get('org')).points.slice(-1)[0].keywords).toBe(
+      112
+    );
+  });
+
+  it('spends nothing once switched off', async () => {
+    const env = setup();
+    aiCheck(env);
+    await due(env);
+    const before = env.spent();
+
+    await env.service.setWeekly('org', { weekly: false });
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+    expect(env.spent()).toBe(before);
+    expect(website(env).nextRunAt).toBeNull();
+  });
+
+  it.each([
+    ['both are paused', { pausedReason: 'credits' }],
+    ['both are stopped', { deletedAt: new Date() }],
+  ])('waits, without spending, while %s', async (_, state) => {
+    const env = setup();
+    aiCheck(env);
+    rankTracking(env);
+    await due(env);
+    Object.assign(env.db.data.seoTracker[0], state);
+    Object.assign(env.db.data.seoRankTracker[0], state);
+
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+    expect(website(env).nextRunAt).toEqual(new Date(DUE));
+    expect((await env.service.get('org')).weekly).toMatchObject({
+      on: true,
+      available: false,
+    });
+  });
+
+  it('leaves the next AI check and rank check their credits', async () => {
+    const env = setup({ pro: false });
+    aiCheck(env);
+    rankTracking(env);
+    await due(env);
+    // the free 30: 17 spent, and the weeks of the two trackers are 4 and 3
+    env.db.data.credits.push({
+      id: 'used',
+      organizationId: 'org',
+      credits: 5,
+      createdAt: new Date(),
+    });
+
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+    expect(env.spent()).toBe(22);
+    expect(website(env)).toMatchObject({
+      nextRunAt: nextWeek,
+      skippedReason: 'credits',
+    });
+    expect((await env.service.get('org')).weekly.skipped).toBe('credits');
+    expect(env.db.data.seoTracker[0].pausedReason).toBeNull();
+    expect(env.db.data.seoRankTracker[0].pausedReason).toBeNull();
+  });
+
+  it('runs on the last credits that are spare, and forgets it skipped', async () => {
+    const env = setup({ pro: false });
+    aiCheck(env);
+    rankTracking(env);
+    await due(env);
+    website(env).skippedReason = 'credits';
+    env.db.data.credits.push({
+      id: 'used',
+      organizationId: 'org',
+      credits: 4,
+      createdAt: new Date(),
+    });
+
+    await env.service.startDueRuns();
+
+    expect(env.spent()).toBe(23);
+    expect(website(env).skippedReason).toBeNull();
+  });
+
+  it('charges nothing for a week the provider could not answer, and waits for the next', async () => {
+    const env = setup();
+    aiCheck(env);
+    await due(env);
+    const before = env.spent();
+    env.provider.websiteNumbers.mockRejectedValueOnce(
+      new DataforseoError('down', 50000, 0.012)
+    );
+
+    await env.service.startDueRuns();
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
+    expect(env.spent()).toBe(before);
+    expect(website(env).nextRunAt).toEqual(nextWeek);
+  });
+
+  it('tries again in an hour when it could not start', async () => {
+    const env = setup();
+    aiCheck(env);
+    await due(env);
+    // the day's limit of loads is used up
+    mockStore.set('seoWebsite:org:2026-12-15', 30);
+
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+    expect(website(env).nextRunAt).toEqual(new Date('2026-12-15T13:00:00Z'));
+  });
+
+  it('updates each workspace from its own credits, and none that was closed', async () => {
+    const env = setup();
+    aiCheck(env);
+    aiCheck(env, {}, 'other');
+    await due(env);
+    await due(env, 'other');
+    env.db.data.organizations[1].deletedAt = new Date() as never;
+
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
+    expect(env.spent('org')).toBe(19);
+    expect(env.spent('other')).toBe(17);
+  });
+
+  it('does nothing with SEO off', async () => {
+    const env = setup();
+    aiCheck(env);
+    await due(env);
+    process.env.POST0_SEO_ENABLED = 'false';
+
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+  });
+});

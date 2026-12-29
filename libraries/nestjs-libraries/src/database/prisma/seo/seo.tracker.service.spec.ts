@@ -417,6 +417,10 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     claimForEmail: jest.fn(async (): Promise<RankWeek | null> => null),
     dueSoon: jest.fn(async () => false),
   };
+  // the weekly update of a website's Google numbers, run by the same sweep
+  const website = {
+    startDueRuns: jest.fn(async (): Promise<void> => undefined),
+  };
   const notifications = {
     inAppNotification: bell,
     sendWeeklyScoreEmails: email,
@@ -459,7 +463,8 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     service,
     provider as any,
     notifications as any,
-    (ranks?.service ?? rank) as any
+    (ranks?.service ?? rank) as any,
+    website as any
   );
 
   // a finished check the customer ran by hand
@@ -546,6 +551,7 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     service,
     tracking,
     rank,
+    website,
     ranks,
     places,
     trackRanks,
@@ -1520,6 +1526,21 @@ describe('SeoTrackerService', () => {
       await env.sweep();
       return { ...env, tracker };
     };
+
+    it('updates website numbers after the due rank checks', async () => {
+      const env = setup();
+      const order: string[] = [];
+      env.rank.startDueRuns.mockImplementation(async () => {
+        order.push('ranks');
+      });
+      env.website.startDueRuns.mockImplementation(async () => {
+        order.push('website');
+      });
+
+      await env.sweep();
+
+      expect(order).toEqual(['ranks', 'website']);
+    });
 
     it('runs the due rank checks after its own, and their reports after its own', async () => {
       const env = await started();

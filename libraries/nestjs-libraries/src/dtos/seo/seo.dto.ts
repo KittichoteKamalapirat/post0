@@ -398,6 +398,12 @@ export class CheckSeoRanksDto extends SeoRankKeywordsDto {
   market: SeoMarket;
 }
 
+export class UpdateSeoWebsiteDto {
+  // whether the website's Google numbers are updated, and paid for, every week
+  @IsBoolean()
+  weekly: boolean;
+}
+
 // the website whose Google numbers to load, in one country
 export class LoadSeoWebsiteDto {
   @Transform(bareDomain)

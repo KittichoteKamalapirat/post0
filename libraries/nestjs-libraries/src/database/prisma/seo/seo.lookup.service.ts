@@ -4,6 +4,7 @@ import {
   SeoRankRun,
   SeoRepository,
   SeoWebsiteLoad,
+  SeoWebsiteRun,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import {
   allowancePart,
@@ -325,12 +326,14 @@ export class SeoLookupService {
     );
   }
 
-  // the first load of a website asks for its history, one after that for the
-  // numbers of this month
+  // The first load of a website asks for its history, one after that for the
+  // numbers of this month. Nothing comes back when another sweep took a weekly
+  // update
   checkWebsite(
     org: string,
     { domain, market }: LoadSeoWebsiteDto,
-    first: boolean
+    first: boolean,
+    weekly?: SeoWebsiteRun
   ) {
     const price = SEO_WEBSITE_PRICES[first ? 'first' : 'update'];
     return this.run(
@@ -350,7 +353,9 @@ export class SeoLookupService {
               cost,
             }
           : { error: NO_WEBSITE_NUMBERS, cost };
-      }
+      },
+      weekly &&
+        ((row) => this._seoRepository.createWebsiteRunLookup(org, weekly, row))
     );
   }
 
