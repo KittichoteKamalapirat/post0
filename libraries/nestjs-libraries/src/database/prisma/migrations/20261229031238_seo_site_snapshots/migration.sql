@@ -12,6 +12,7 @@ CREATE TABLE "SeoSiteSnapshot" (
     "from21To100" INTEGER NOT NULL,
     "visits" INTEGER NOT NULL,
     "source" TEXT NOT NULL,
+    "historyAt" TIMESTAMP(3),
     "lookupId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,

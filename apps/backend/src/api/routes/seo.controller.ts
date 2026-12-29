@@ -73,6 +73,15 @@ export class SeoController {
     return this._seoWebsiteService.load(org.id, body);
   }
 
+  // the past 12 months of them, paid for on its own
+  @Post('/overview/site/history')
+  loadWebsiteHistory(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: LoadSeoWebsiteDto
+  ) {
+    return this._seoWebsiteService.loadHistory(org.id, body);
+  }
+
   @Put('/overview/site')
   updateWebsite(
     @GetOrgFromRequest() org: Organization,

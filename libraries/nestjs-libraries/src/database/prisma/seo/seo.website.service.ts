@@ -1,6 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
-import { omit } from 'lodash';
+import { omit, range } from 'lodash';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import {
   creditsFor,
@@ -13,7 +13,10 @@ import {
   SEO_WEBSITE_PRICES,
   SeoLookupService,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
-import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import {
+  DataforseoService,
+  WEBSITE_MONTHS,
+} from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { changes } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
 import { WebsiteWeek } from '@post0/nestjs-libraries/database/prisma/seo/seo.email';
 import {
@@ -28,6 +31,8 @@ import {
 const NO_WEBSITE = 'Load your website numbers first';
 const NO_TRACKER = 'Turn on a weekly AI check or rank tracking first';
 const BUSY = 'Something else is being started. Try again in a moment.';
+const HAVE_HISTORY =
+  'You already have the past 12 months. Nothing was charged.';
 // A cycle of the sweep runs these last, inside the same 900s activity. They go
 // at once, one call each, so a round adds under 25s
 const PER_CYCLE = 5;
@@ -42,9 +47,32 @@ type Due = Awaited<ReturnType<SeoRepository['getDueWebsites']>>[number];
 type Snapshot = Awaited<ReturnType<SeoRepository['getSiteSnapshots']>>[number];
 
 const pointOf = (snapshot: Snapshot) => ({
-  ...omit(snapshot, 'updatedAt'),
+  ...omit(snapshot, 'updatedAt', 'historyAt'),
   month: snapshot.month.toISOString(),
 });
+
+const monthsBefore = (date: Date, back: number) =>
+  Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - back, 1);
+
+// Whether the past 12 months could still bring something: a month before this
+// one that is not stored and that no history load asked about. This month comes
+// with the cheap load
+const missesHistory = (snapshots: Snapshot[]) => {
+  const stored = new Set(snapshots.map((p) => p.month.getTime()));
+  const now = new Date();
+  return range(1, WEBSITE_MONTHS).some((back) => {
+    const month = monthsBefore(now, back);
+    return (
+      !stored.has(month) &&
+      !snapshots.some(
+        ({ historyAt }) =>
+          historyAt &&
+          month <= historyAt.getTime() &&
+          month >= monthsBefore(historyAt, WEBSITE_MONTHS - 1)
+      )
+    );
+  });
+};
 
 const moved = (points: SeoWebsitePoint[], number: 'keywords' | 'visits') =>
   changes(points.map((p) => ({ date: p.month, value: p[number] })));
@@ -135,24 +163,30 @@ export class SeoWebsiteService {
         nextRunAt: site?.nextRunAt?.toISOString() ?? null,
         skipped: site?.skippedReason ?? null,
       },
-      prices: SEO_WEBSITE_PRICES,
+      prices: {
+        load: SEO_WEBSITE_PRICES.load,
+        history:
+          site && missesHistory(snapshots) ? SEO_WEBSITE_PRICES.history : null,
+      },
       enabled: this._dataforseoService.enabled(),
     };
   }
 
   // Charges. Only the customer's own press and the weekly update they turned on
-  // come here
-  async load(org: string, website: LoadSeoWebsiteDto) {
+  // load anything
+  private async pressed(
+    org: string,
+    website: LoadSeoWebsiteDto,
+    history: boolean,
+    allowed?: () => Promise<boolean>
+  ) {
     this._seoService.assertEnabled();
-    const stored = await this._seoRepository.getSiteSnapshots(
-      org,
-      website.domain,
-      website.market
-    );
     const lookup = await this._seoLookupService.checkWebsite(
       org,
       website,
-      !stored.length
+      history,
+      undefined,
+      allowed
     );
     // a website load has no result screen, so this answer says why it failed
     const ended =
@@ -161,6 +195,26 @@ export class SeoWebsiteService {
       throw new HttpException(ended.error!, 422);
     }
     return lookup;
+  }
+
+  // this month's numbers
+  load(org: string, website: LoadSeoWebsiteDto) {
+    return this.pressed(org, website, false);
+  }
+
+  // the past 12 months, refused when there is nothing left to bring
+  loadHistory(org: string, website: LoadSeoWebsiteDto) {
+    return this.pressed(org, website, true, async () => {
+      const stored = await this._seoRepository.getSiteSnapshots(
+        org,
+        website.domain,
+        website.market
+      );
+      if (!missesHistory(stored)) {
+        throw new HttpException(HAVE_HISTORY, 400);
+      }
+      return true;
+    });
   }
 
   async setWeekly(org: string, { weekly }: UpdateSeoWebsiteDto) {
@@ -206,7 +260,7 @@ export class SeoWebsiteService {
     const theirs =
       (ai ? creditsFor(ai) : 0) +
       (rank ? rank.keywords.length * SEO_LOOKUP_PRICES.ranks : 0);
-    if (left < SEO_WEBSITE_PRICES.update + theirs) {
+    if (left < SEO_WEBSITE_PRICES.load + theirs) {
       await this._seoRepository.postponeWebsiteRun(
         organizationId,
         nextRunAt!,

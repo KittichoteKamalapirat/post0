@@ -174,8 +174,9 @@ export type SeoWebsiteBlock = {
     // why the last weekly update did not happen
     skipped: string | null;
   };
-  // credits: the first load of a website brings its history
-  prices: { first: number; update: number };
+  // credits for each button of the website shown. `history` is null when the
+  // past 12 months are already here
+  prices: { load: number; history: number | null };
   // false when the provider is not set up
   enabled: boolean;
 };

@@ -3,7 +3,6 @@
 import 'reflect-metadata';
 import { FC, FormEvent, ReactNode, useState } from 'react';
 import clsx from 'clsx';
-import { plainToInstance } from 'class-transformer';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Button } from '@post0/react/form/button';
@@ -516,7 +515,8 @@ const useLoadWebsite = (onChanged: () => unknown) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = async (domain: string, market: SeoMarket) => {
+  // `history` asks for the past 12 months, which is paid for on its own
+  const load = async (domain: string, market: SeoMarket, history = false) => {
     const failed = t(
       'seo_overview_load_numbers_failed',
       'We could not load your website numbers. Try again.'
@@ -524,10 +524,10 @@ const useLoadWebsite = (onChanged: () => unknown) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/seo/overview/site', {
-        method: 'POST',
-        body: JSON.stringify({ domain, market }),
-      });
+      const response = await fetch(
+        history ? '/seo/overview/site/history' : '/seo/overview/site',
+        { method: 'POST', body: JSON.stringify({ domain, market }) }
+      );
       if (!response.ok) {
         setError((await serverMessage(response)) || failed);
       }
@@ -599,15 +599,10 @@ const LoadForm: FC<{
   const [typed, setTyped] = useState<string | null>(null);
   const [chosen, setChosen] = useState<SeoMarket | null>(null);
   const [tried, setTried] = useState(false);
-  const { site, suggested, points, prices } = website;
+  const { suggested, prices } = website;
   const domain = typed ?? suggested?.domain ?? '';
   const market = chosen ?? suggested?.market ?? 'us';
   const request = { domain, market };
-  const known =
-    !!points.length &&
-    site?.market === market &&
-    site?.domain === plainToInstance(LoadSeoWebsiteDto, { ...request }).domain;
-  const cost = known ? prices.update : prices.first;
   const invalid =
     tried && !!invalidFields(LoadSeoWebsiteDto, { ...request }).size;
 
@@ -651,10 +646,10 @@ const LoadForm: FC<{
           type="submit"
           className="font-[600]"
           loading={loading}
-          disabled={credits.left < cost}
+          disabled={credits.left < prices.load}
         >
-          {t('seo_overview_show', 'Show my numbers for {{count}} credits', {
-            count: cost,
+          {t('seo_overview_load', 'Load my numbers for {{count}} credits', {
+            count: prices.load,
           })}
         </Button>
         {!!onCancel && (
@@ -667,7 +662,7 @@ const LoadForm: FC<{
         {t('seo_overview_free_none', 'You pay nothing if we find no numbers.')}
       </p>
       <Loading loading={loading} />
-      <Short cost={cost} credits={credits} />
+      <Short cost={prices.load} credits={credits} />
       <Problem text={error} />
     </form>
   );
@@ -682,6 +677,9 @@ const Update: FC<{
   const t = useT();
   const { load, loading, error } = useLoadWebsite(onChanged);
   const { site, updatedAt, prices } = website;
+  // one line for what the balance does not cover, the cheaper one first
+  const wanted =
+    credits.left < prices.load ? prices.load : prices.history ?? prices.load;
 
   return (
     <div className="flex flex-col gap-[8px]">
@@ -696,18 +694,30 @@ const Update: FC<{
       <div className="flex flex-wrap gap-[10px]">
         <RowButton
           onClick={() => void load(site!.domain, site!.market)}
-          disabled={loading || credits.left < prices.update}
+          disabled={loading || credits.left < prices.load}
         >
           {t('seo_overview_update', 'Update now for {{count}} credits', {
-            count: prices.update,
+            count: prices.load,
           })}
         </RowButton>
+        {prices.history !== null && (
+          <RowButton
+            onClick={() => void load(site!.domain, site!.market, true)}
+            disabled={loading || credits.left < prices.history}
+          >
+            {t(
+              'seo_overview_history',
+              'Show the past 12 months for {{count}} credits',
+              { count: prices.history }
+            )}
+          </RowButton>
+        )}
         <RowButton onClick={onChange} disabled={loading}>
           {t('seo_overview_change_website', 'Change website')}
         </RowButton>
       </div>
       <Loading loading={loading} />
-      <Short cost={prices.update} credits={credits} />
+      <Short cost={wanted} credits={credits} />
       <Problem text={error} />
     </div>
   );
@@ -756,7 +766,7 @@ const Weekly: FC<{
         <p className="font-[600]">{label}</p>
         <p className="text-post0-muted">
           {t('seo_overview_weekly_uses', 'Uses {{count}} credits a week', {
-            count: prices.update,
+            count: prices.load,
           })}
         </p>
         {!available ? (
@@ -791,7 +801,7 @@ const Weekly: FC<{
                 </p>
               )}
               {/* short of one update, the buttons above already offer these */}
-              {skipped === 'credits' && credits.left >= prices.update && (
+              {skipped === 'credits' && credits.left >= prices.load && (
                 <div className="flex flex-wrap gap-[8px] py-[4px]">
                   {!credits.monthly && <UpgradeButton />}
                   <BuyCredits credits={credits} />

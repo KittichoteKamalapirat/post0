@@ -1292,6 +1292,8 @@ model SeoSiteSnapshot {
   visits         Int
   // history | live
   source         String
+  // the last time the past 12 months were loaded and brought this month
+  historyAt      DateTime?
   // the SeoLookup that paid for it
   lookupId       String
   createdAt      DateTime     @default(now())

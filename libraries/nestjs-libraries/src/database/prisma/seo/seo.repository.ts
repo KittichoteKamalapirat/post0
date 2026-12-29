@@ -995,8 +995,11 @@ export class SeoRepository {
         return closed;
       }
 
+      // kept by the months a later update writes over, so the history of these
+      // 12 months is not sold twice
+      const asked = source === 'history' ? { historyAt: new Date() } : {};
       for (const { month, ...numbers } of months) {
-        const row = { ...numbers, source, lookupId: id };
+        const row = { ...numbers, ...asked, source, lookupId: id };
         const key = { organizationId: org, domain, market, month };
         await tx.seoSiteSnapshot.upsert({
           where: { organizationId_domain_market_month: key },
@@ -1038,6 +1041,7 @@ export class SeoRepository {
         from11To20: true,
         from21To100: true,
         visits: true,
+        historyAt: true,
         updatedAt: true,
       },
       take: MONTHS_SHOWN,

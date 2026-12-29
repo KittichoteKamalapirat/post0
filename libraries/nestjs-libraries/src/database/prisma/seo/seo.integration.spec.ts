@@ -1711,7 +1711,7 @@ integration('SEO in PostgreSQL', () => {
     const months = async (id: string) =>
       (await website.get(id)).points.map((p) => [p.month, p.keywords]);
 
-    await website.load(org, acme);
+    await website.loadHistory(org, acme);
     await website.load(org, acme);
     expect(await months(org)).toEqual([
       ['2026-10-01T00:00:00.000Z', 40],
@@ -1749,7 +1749,7 @@ integration('SEO in PostgreSQL', () => {
     await website.startDueRuns();
 
     expect((await charged(org)).filter((p) => p.credits === 2)).toHaveLength(2);
-    expect((await charged(quiet)).map((p) => p.credits)).toEqual([17]);
+    expect((await charged(quiet)).map((p) => p.credits)).toEqual([2]);
     expect(
       (await db.seoWebsite.findUnique({
         where: { organizationId: org },

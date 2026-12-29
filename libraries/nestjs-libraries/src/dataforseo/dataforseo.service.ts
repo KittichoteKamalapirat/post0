@@ -34,7 +34,7 @@ export type SeoWebsiteMonth = SeoWebsiteNumbers & {
 };
 
 // how far back the history of a website's numbers goes, this month included
-const WEBSITE_MONTHS = 12;
+export const WEBSITE_MONTHS = 12;
 
 export type DataforseoTask = {
   id: string;

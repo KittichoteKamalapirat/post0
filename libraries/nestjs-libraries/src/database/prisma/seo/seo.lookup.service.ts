@@ -36,10 +36,9 @@ export const SEO_LOOKUP_PRICES: Record<SeoLookupKind, number> = {
   keywords: 5,
   ranks: 1,
 };
-// A load of a website's numbers, where a credit covers 0.8 cents at most. The
-// first brings 12 months and costs about 13.6 cents, one after that brings this
-// month only and costs about 1.2 cents
-export const SEO_WEBSITE_PRICES = { first: 17, update: 2 };
+// A load of a website's numbers, where a credit covers 0.8 cents at most. This
+// month's numbers cost about 1.2 cents, the past 12 months about 13.6
+export const SEO_WEBSITE_PRICES = { load: 2, history: 17 };
 type Kind = {
   counter: string;
   failed: string;
@@ -90,6 +89,9 @@ type NewLookup = { kind: SeoChargeKind; input: string; credits: number };
 // how a weekly run claims its turn in the write that makes its row. Nothing
 // comes back when another sweep took it
 type Claim = (row: NewLookup) => Promise<{ id: string } | undefined>;
+// the caller's own reason not to start, asked under the start lock. It throws to
+// tell the customer why, or answers false to leave quietly
+type Allowed = (balance: { left: number }) => Promise<boolean>;
 
 @Injectable()
 export class SeoLookupService {
@@ -144,13 +146,18 @@ export class SeoLookupService {
     kind: SeoChargeKind,
     input: object,
     credits: number,
-    claim: Claim = (row) => this._seoRepository.createLookup(org, row)
+    claim: Claim = (row) => this._seoRepository.createLookup(org, row),
+    allowed?: Allowed
   ) {
     // first, as it closes cut-off runs, which must not count as running
     const balance = await this._seoService.credits(org);
     const running = await this._seoRepository.getRunningLookups(org);
     if (running.some((p) => p.kind === kind)) {
       throw new HttpException(KINDS[kind].running, 429);
+    }
+
+    if (allowed && !(await allowed(balance))) {
+      return;
     }
 
     if (balance.left < credits) {
@@ -193,7 +200,8 @@ export class SeoLookupService {
     input: object,
     credits: number,
     work: () => Promise<Delivery>,
-    claim?: Claim
+    claim?: Claim,
+    allowed?: Allowed
   ) {
     this._seoService.assertEnabled();
     if (!this._dataforseoService.enabled()) {
@@ -201,7 +209,7 @@ export class SeoLookupService {
     }
 
     const lookup = await this._seoService.withStartLock(org, BUSY, () =>
-      this.createAndCharge(org, kind, input, credits, claim)
+      this.createAndCharge(org, kind, input, credits, claim, allowed)
     );
     if (!lookup) {
       return;
@@ -326,26 +334,27 @@ export class SeoLookupService {
     );
   }
 
-  // The first load of a website asks for its history, one after that for the
-  // numbers of this month. Nothing comes back when another sweep took a weekly
-  // update
+  // This month's numbers of a website, or with `history` the past 12 months.
+  // Nothing comes back when `allowed` says no, or when another sweep took a
+  // weekly update
   checkWebsite(
     org: string,
     { domain, market }: LoadSeoWebsiteDto,
-    first: boolean,
-    weekly?: SeoWebsiteRun
+    history: boolean,
+    weekly?: SeoWebsiteRun,
+    allowed?: Allowed
   ) {
-    const price = SEO_WEBSITE_PRICES[first ? 'first' : 'update'];
+    const price = SEO_WEBSITE_PRICES[history ? 'history' : 'load'];
     return this.run(
       org,
       'website',
-      { domain, market, first },
+      { domain, market, history },
       price,
       async () => {
-        const { months, cost } = first
+        const { months, cost } = history
           ? await this._dataforseoService.websiteHistory(domain, market)
           : await this._dataforseoService.websiteNumbers(domain, market);
-        const source = first ? ('history' as const) : ('live' as const);
+        const source = history ? ('history' as const) : ('live' as const);
         return months.length
           ? {
               website: { domain, market, source, months },
@@ -355,7 +364,8 @@ export class SeoLookupService {
           : { error: NO_WEBSITE_NUMBERS, cost };
       },
       weekly &&
-        ((row) => this._seoRepository.createWebsiteRunLookup(org, weekly, row))
+        ((row) => this._seoRepository.createWebsiteRunLookup(org, weekly, row)),
+      allowed
     );
   }
 
