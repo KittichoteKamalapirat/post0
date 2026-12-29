@@ -15,7 +15,9 @@ import {
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import { changes } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
+import { WebsiteWeek } from '@post0/nestjs-libraries/database/prisma/seo/seo.email';
 import {
+  SEO_MARKETS,
   SeoMarket,
   SeoWebsiteBlock,
   LoadSeoWebsiteDto,
@@ -32,6 +34,9 @@ const PER_CYCLE = 5;
 // how long one that could not run gives up its place in the line
 const RETRY_HOURS = 1;
 
+// a stored website can name a market that is no longer offered
+const marketName = (market: SeoMarket) => SEO_MARKETS[market]?.label ?? market;
+
 type Due = Awaited<ReturnType<SeoRepository['getDueWebsites']>>[number];
 
 type Snapshot = Awaited<ReturnType<SeoRepository['getSiteSnapshots']>>[number];
@@ -43,6 +48,35 @@ const pointOf = (snapshot: Snapshot) => ({
 
 const moved = (points: SeoWebsitePoint[], number: 'keywords' | 'visits') =>
   changes(points.map((p) => ({ date: p.month, value: p[number] })));
+
+// The website part of a weekly email, once for each weekly update. That email
+// goes whatever happens here
+export const claimWebsiteWeek = async (
+  repository: SeoRepository,
+  org: string
+): Promise<WebsiteWeek | null> => {
+  try {
+    const { count } = await repository.claimWebsiteReport(org);
+    const site = count ? await repository.getWebsite(org) : null;
+    if (!site) {
+      return null;
+    }
+    const [latest, previous] = (
+      await repository.getSiteSnapshots(org, site.domain, site.market)
+    ).reverse();
+    return latest
+      ? {
+          domain: site.domain,
+          place: marketName(site.market as SeoMarket),
+          latest,
+          previous: previous ?? null,
+        }
+      : null;
+  } catch (err) {
+    console.error(`SEO website part of the weekly email of ${org}:`, err);
+    return null;
+  }
+};
 
 // The website a workspace follows on Google: its numbers, month by month, loaded
 // for credits, and updated every week by the sweep once the customer turns that

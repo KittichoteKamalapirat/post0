@@ -4,6 +4,7 @@ import {
   rankEmail,
   rankPausedEmail,
   RankWeek,
+  WebsiteWeek,
   weeklyEmail,
   WeekRun,
 } from './seo.email';
@@ -624,5 +625,80 @@ describe('the weekly Google rank email', () => {
     );
 
     expect(words(html)).toContain('A week uses up to 1 credit and you have 0.');
+  });
+});
+
+describe('the website part of a weekly email', () => {
+  const site = process.env.FRONTEND_URL;
+  beforeAll(() => {
+    process.env.FRONTEND_URL = 'https://post0.test/';
+  });
+  afterAll(() => {
+    process.env.FRONTEND_URL = site;
+  });
+
+  const month = (value: string, keywords: number, visits: number) => ({
+    month: new Date(`2026-${value}-01T00:00:00.000Z`),
+    keywords,
+    visits,
+  });
+  const website: WebsiteWeek = {
+    domain: 'acme.com',
+    place: 'United States (English)',
+    latest: month('12', 1234, 230),
+    previous: month('11', 1222, 250),
+  };
+  const plain = (html: string) =>
+    html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  it('goes inside the weekly AI email', () => {
+    const { subject, html, text } = weeklyEmail(
+      { ...run('c2', '2026-12-27', [], true), todos: [] },
+      null,
+      { brand: 'Acme', questions: [BEST], nextRunAt: new Date() },
+      null,
+      website
+    );
+
+    expect(subject).toBe('We could not check your AI score this week');
+    expect(plain(html)).toContain('Your website on Google');
+    expect(plain(html)).toContain(
+      'acme.com on Google, United States (English), shows up for 1,234 searches (12 more than in November). Estimated visits a month: 230 (20 fewer than in November).'
+    );
+    expect(plain(html)).toContain(
+      'An estimate from search positions, not your real traffic.'
+    );
+    expect(html).toContain('href="https://post0.test/seo?tab=overview"');
+    expect(text).toContain(
+      'Your website shows up for 1,234 searches on Google https://post0.test/seo?tab=overview'
+    );
+  });
+
+  it('goes inside the rank email when no AI email carries it', () => {
+    const { subject, html, text } = rankEmail(rankWeek([]), {
+      ...website,
+      latest: month('12', 1, 0),
+      previous: month('11', 1, 0),
+    });
+
+    expect(subject).toBe('Your Google rank this week');
+    expect(plain(html)).toContain(
+      'shows up for 1 search (the same as in November). Estimated visits a month: 0 (the same as in November).'
+    );
+    expect(text).toContain('Your website shows up for 1 search on Google');
+  });
+
+  it('compares nothing in the first month, and escapes the domain', () => {
+    const { html } = rankEmail(rankWeek([]), {
+      ...website,
+      domain: '<img src=x>.com',
+      previous: null,
+    });
+
+    expect(plain(html)).toContain(
+      'shows up for 1,234 searches. Estimated visits a month: 230.'
+    );
+    expect(html).toContain('&lt;img src=x&gt;.com');
+    expect(html).not.toContain('<img src=x>');
   });
 });

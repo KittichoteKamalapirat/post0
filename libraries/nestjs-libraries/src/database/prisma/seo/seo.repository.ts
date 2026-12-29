@@ -956,6 +956,20 @@ export class SeoRepository {
     });
   }
 
+  // the weekly updates of a website of the last seven days that no email told of
+  claimWebsiteReport(org: string) {
+    return this._seoLookup.model.seoLookup.updateMany({
+      where: {
+        organizationId: org,
+        kind: 'website',
+        reportDue: true,
+        status: 'done',
+        createdAt: { gte: dayjs().subtract(7, 'day').toDate() },
+      },
+      data: { reportDue: false },
+    });
+  }
+
   // Ends a load of a website's numbers like any lookup, and keeps what it
   // brought in the same step, so a month is never paid for and lost
   endWebsiteLookup(

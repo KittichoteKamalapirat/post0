@@ -220,6 +220,10 @@ const setup = ({ configured = true, ranking = false } = {}) => {
         )
         .slice(0, take)
         .map((c) => ({ ...c })),
+    // a website's weekly update that no email told of, none unless a test has one
+    claimWebsiteReport: async (): Promise<{ count: number }> => ({ count: 0 }),
+    getWebsite: async (): Promise<object | null> => null,
+    getSiteSnapshots: async (): Promise<object[]> => [],
     claimRunReport: async (org: string, id: string) => {
       const check = checks.find(
         (c) => c.id === id && c.reportDue && owns(org, id)
@@ -1578,6 +1582,28 @@ describe('SeoTrackerService', () => {
         'Your Google rank this week: 1 up'
       );
       expect(env.rank.claimForEmail).toHaveBeenCalledWith('org');
+    });
+
+    it('carries the website numbers of a weekly update', async () => {
+      const env = await started();
+      env.repository.claimWebsiteReport = async () => ({ count: 1 });
+      env.repository.getWebsite = async () => ({
+        domain: 'acme.com',
+        market: 'us',
+      });
+      env.repository.getSiteSnapshots = async () => [
+        {
+          month: new Date('2026-12-01T00:00:00Z'),
+          keywords: 112,
+          visits: 7,
+        },
+      ];
+
+      await env.sweep();
+
+      const [, , html] = env.email.mock.calls[0];
+      expect(html).toContain('Your website on Google');
+      expect(html).toContain('<strong>acme.com</strong> on Google');
     });
 
     it('takes no rank part with its own email off', async () => {

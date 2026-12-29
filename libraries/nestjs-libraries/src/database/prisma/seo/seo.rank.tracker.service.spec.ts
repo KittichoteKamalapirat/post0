@@ -685,6 +685,27 @@ describe('telling about a weekly rank run', () => {
     return env;
   };
 
+  it('takes the website numbers of a weekly update along', async () => {
+    const { service, email, repository } = await ran();
+    Object.assign(repository, {
+      claimWebsiteReport: async () => ({ count: 1 }),
+      getWebsite: async () => ({ domain: 'acme.com', market: 'us' }),
+      getSiteSnapshots: async () => [
+        {
+          month: new Date('2026-12-01T00:00:00Z'),
+          keywords: 112,
+          visits: 7,
+        },
+      ],
+    });
+
+    await service.reportRuns();
+
+    const [, , html] = email.mock.calls[0];
+    expect(html).toContain('post scheduler: up from 8 to 3');
+    expect(html).toContain('Your website on Google');
+  });
+
   it('rings the bell and emails once, with what moved', async () => {
     const { service, bell, email } = await ran();
 

@@ -13,7 +13,10 @@ import {
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
-import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
+import {
+  claimWebsiteWeek,
+  SeoWebsiteService,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import {
   SEO_TRACKED_QUESTIONS,
@@ -199,6 +202,9 @@ export class SeoTrackerService {
     const rank = tracker.emailEnabled
       ? await this._seoRankTrackerService.claimForEmail(organizationId)
       : null;
+    const website = tracker.emailEnabled
+      ? await claimWebsiteWeek(this._seoRepository, organizationId)
+      : null;
 
     await tellWorkspace(
       this._notificationService,
@@ -208,7 +214,8 @@ export class SeoTrackerService {
         { ...weekRun(tracker.checks[at]), todos: todos || [] },
         previous || null,
         tracker,
-        rank
+        rank,
+        website
       )
     );
   }

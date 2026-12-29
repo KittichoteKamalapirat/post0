@@ -1754,5 +1754,11 @@ integration('SEO in PostgreSQL', () => {
         where: { organizationId: org },
       }))!.nextRunAt!.getTime()
     ).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
+
+    // the weekly update is for one email, the loads that were pressed for none
+    expect((await repository.claimWebsiteReport(other)).count).toBe(0);
+    expect((await repository.claimWebsiteReport(quiet)).count).toBe(0);
+    expect((await repository.claimWebsiteReport(org)).count).toBe(1);
+    expect((await repository.claimWebsiteReport(org)).count).toBe(0);
   });
 });

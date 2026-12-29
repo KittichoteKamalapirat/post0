@@ -12,7 +12,7 @@ import { SeoLookupService } from './seo.lookup.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
 import { seoMemory } from './seo.website.memory';
-import { SeoWebsiteService } from './seo.website.service';
+import { claimWebsiteWeek, SeoWebsiteService } from './seo.website.service';
 
 const mockStore = new Map<string, unknown>();
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
@@ -474,6 +474,35 @@ describe('the weekly update', () => {
     expect((await env.service.get('org')).points.slice(-1)[0].keywords).toBe(
       112
     );
+  });
+
+  it('gives a weekly update to one email, once', async () => {
+    const env = setup();
+    rankTracking(env);
+    await due(env);
+    // the loads the customer pressed themselves are not mailed
+    expect(await claimWebsiteWeek(env.repository, 'org')).toBeNull();
+
+    await env.service.startDueRuns();
+
+    expect(await claimWebsiteWeek(env.repository, 'other')).toBeNull();
+    expect(await claimWebsiteWeek(env.repository, 'org')).toMatchObject({
+      domain: 'acme.com',
+      place: 'United Kingdom (English)',
+      latest: { keywords: 112 },
+    });
+    expect(await claimWebsiteWeek(env.repository, 'org')).toBeNull();
+  });
+
+  it('mails no update older than a week', async () => {
+    const env = setup();
+    rankTracking(env);
+    await due(env);
+    await env.service.startDueRuns();
+
+    jest.setSystemTime(new Date('2026-12-23T12:00:00Z'));
+
+    expect(await claimWebsiteWeek(env.repository, 'org')).toBeNull();
   });
 
   it('spends nothing once switched off', async () => {
