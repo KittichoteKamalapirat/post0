@@ -188,8 +188,7 @@ const aiActions = ({ tracking, run }: PlanEvidence['ai']) => {
   const { answered, named } = tally(run.answers);
   // named in twice as many answers as the customer, and in 2 more at least
   const ahead = brands.filter(
-    (p) =>
-      p.kind !== 'own' && p.count >= 2 * named && p.count - named >= 2
+    (p) => p.kind !== 'own' && p.count >= 2 * named && p.count - named >= 2
   );
   const rival = ahead.find((p) => p.kind === 'listed') ?? ahead[0];
   if (rival) {
@@ -309,7 +308,10 @@ const problemsOf = (issues: SeoAuditIssue[]) =>
     ['desc', 'desc']
   );
 
-const siteActions = ({ audit, auditRunning }: PlanEvidence): SeoPlanAction[] => {
+const siteActions = ({
+  audit,
+  auditRunning,
+}: PlanEvidence): SeoPlanAction[] => {
   if (!audit) {
     return auditRunning ? [] : [{ kind: 'start_audit' }];
   }

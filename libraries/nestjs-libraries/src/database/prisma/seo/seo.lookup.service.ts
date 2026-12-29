@@ -425,9 +425,8 @@ export class SeoLookupService {
           (history
             ? months.every((p) => !p.keywords)
             : months.every((p) => !p.keywords && !p.visits) &&
-              !(
-                await this._seoRepository.getSiteSnapshots(org, domain, market)
-              ).length);
+              !(await this._seoRepository.getSiteSnapshots(org, domain, market))
+                .length);
         if (silent) {
           return {
             error: history ? NO_WEBSITE_HISTORY : NO_WEBSITE_NUMBERS,
@@ -436,11 +435,7 @@ export class SeoLookupService {
         }
         const list = history
           ? undefined
-          : await this.nearPageOne(
-              org,
-              { domain, market },
-              months[0].keywords
-            );
+          : await this.nearPageOne(org, { domain, market }, months[0].keywords);
         return {
           website: {
             domain,

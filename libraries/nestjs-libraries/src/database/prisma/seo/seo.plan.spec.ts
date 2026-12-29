@@ -255,7 +255,9 @@ describe('what the plan advises', () => {
     ],
   ])('compares with no rival that %s', (_, answers) => {
     expect(
-      kinds(planCandidates({ ...full, ai: { tracking: true, run: run(answers) } }))
+      kinds(
+        planCandidates({ ...full, ai: { tracking: true, run: run(answers) } })
+      )
     ).not.toContain('compare');
   });
 
@@ -275,14 +277,17 @@ describe('what the plan advises', () => {
     const rows = runs(
       ['social planner', 'social media'],
       ['2026-12-07', [ranked('social planner', 4), missing('social media')]],
-      [
-        '2026-12-14',
-        [missing('social planner', 2), missing('social media', 1)],
-      ]
+      ['2026-12-14', [missing('social planner', 2), missing('social media', 1)]]
     );
 
     expect(
-      planCandidates({ ...full, ai: nothing.ai, website: null, audit: null, ranks: { ...full.ranks, rows } })
+      planCandidates({
+        ...full,
+        ai: nothing.ai,
+        website: null,
+        audit: null,
+        ranks: { ...full.ranks, rows },
+      })
         .filter((p) => p.source === 'google')
         .map((p) => p.kind)
     ).toEqual(['load_website']);
@@ -372,7 +377,12 @@ describe('how the work marked done went', () => {
   it('compares the number then with one measured since', () => {
     const results = planResults(
       [
-        stored({ kind: 'compare', rival: 'Buffer' }, 'ai_score', 20, '2026-12-07'),
+        stored(
+          { kind: 'compare', rival: 'Buffer' },
+          'ai_score',
+          20,
+          '2026-12-07'
+        ),
         stored(
           {
             kind: 'rank_fell',
@@ -410,14 +420,14 @@ describe('how the work marked done went', () => {
       NOW
     );
 
-    expect(results.map((p) => [p.metric, p.before?.value, p.now?.value])).toEqual(
-      [
-        ['ai_score', 20, 33],
-        ['position', 4, 9],
-        ['position', 31, 24],
-        ['pages', 6, 2],
-      ]
-    );
+    expect(
+      results.map((p) => [p.metric, p.before?.value, p.now?.value])
+    ).toEqual([
+      ['ai_score', 20, 33],
+      ['position', 4, 9],
+      ['position', 31, 24],
+      ['pages', 6, 2],
+    ]);
   });
 
   it('says nothing new until something newer was measured', () => {
@@ -470,13 +480,7 @@ describe('how the work marked done went', () => {
     const many = Array.from({ length: 7 }, (_, n) =>
       stored({ kind: 'load_website' }, null, null, null, `2026-12-0${7 - n}`)
     );
-    const old = stored(
-      { kind: 'start_ranks' },
-      null,
-      null,
-      null,
-      '2026-10-01'
-    );
+    const old = stored({ kind: 'start_ranks' }, null, null, null, '2026-10-01');
 
     expect(planResults(many, full, NOW)).toHaveLength(5);
     expect(planResults([old], full, NOW)).toEqual([]);
