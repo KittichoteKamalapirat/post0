@@ -160,6 +160,13 @@ export type SeoChanges = {
   first: SeoChange | null;
 };
 
+// partial: keywords that only one of the two runs could tell are left out of it
+type SeoTop10Change = SeoChange & { partial?: boolean };
+export type SeoTop10Changes = {
+  previous: SeoTop10Change | null;
+  first: SeoTop10Change | null;
+};
+
 export type SeoWebsiteBlock = {
   // the website followed, null before its first load
   site: { domain: string; market: SeoMarket } | null;
@@ -194,6 +201,8 @@ export type SeoRankSummary = {
   date: string;
   top10: number;
   checked: number;
+  // of those, the ones found, which the average position is over
+  found: number;
   // null when the site was found for none of them
   averagePosition: number | null;
 };
@@ -219,7 +228,7 @@ export type SeoTrends = {
     domain: string | null;
     points: SeoRankSummary[];
     rows: SeoTrackedKeyword[];
-    change: SeoChanges;
+    change: SeoTop10Changes;
     paused: SeoPaused;
   };
   website: SeoWebsiteBlock & {

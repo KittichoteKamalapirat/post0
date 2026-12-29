@@ -25,6 +25,7 @@ import type {
   SeoRankSummary,
   SeoScore,
   SeoSiteKind,
+  SeoTop10Changes,
   SeoTrackedKeyword,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
@@ -285,13 +286,17 @@ export const rankTrend = (rows: SeoTrackedKeyword[]): SeoRankSummary[] =>
       date,
       top10: points.filter(inTop10).length,
       checked: points.length,
+      found: places.length,
       averagePosition: places.length ? round(mean(places), 1) : null,
     };
   });
 
 // how many keywords are in the top 10 against an earlier run, counting only
-// those both runs could tell about, so that a new keyword is no gain
-export const top10Changes = (rows: SeoTrackedKeyword[]): SeoChanges => {
+// those both runs could tell about, so that a new keyword is no gain. `partial`
+// when that leaves a keyword of either run out, as the two totals then differ
+export const top10Changes = (
+  rows: SeoTrackedKeyword[]
+): SeoTop10Changes => {
   const runs = rankRuns(rows);
   const [, latest] = runs[runs.length - 1] ?? [];
   const since = (run?: (typeof runs)[number]) => {
@@ -305,7 +310,13 @@ export const top10Changes = (rows: SeoTrackedKeyword[]): SeoChanges => {
     const counted = (points: typeof before) =>
       points.filter((p) => both.includes(p.keyword) && inTop10(p)).length;
     return both.length
-      ? { by: counted(latest) - counted(before), since: date }
+      ? {
+          by: counted(latest) - counted(before),
+          since: date,
+          ...(both.length < Math.max(before.length, latest.length)
+            ? { partial: true }
+            : {}),
+        }
       : null;
   };
   return { previous: since(runs[runs.length - 2]), first: since(runs[0]) };

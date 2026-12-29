@@ -76,7 +76,7 @@ const spoken = (value: string) =>
 
 const figure = (value: number) => value.toLocaleString('en-US');
 
-const useTop10Text = () => {
+const useTop10Change = () => {
   const t = useT();
 
   return ({ by, since }: SeoChange, recent: boolean) => {
@@ -120,6 +120,24 @@ const useTop10Text = () => {
           { count, date, interpolation: plain }
         );
   };
+};
+
+// says so when the change does not cover the keywords the chart counts
+const useTop10Text = () => {
+  const t = useT();
+  const moved = useTop10Change();
+
+  return (
+    change: NonNullable<SeoTrends['ranks']['change']['previous']>,
+    recent: boolean
+  ) =>
+    change.partial
+      ? t(
+          'seo_overview_top10_partial',
+          '{{change}}, of the keywords checked both times',
+          { change: moved(change, recent), interpolation: plain }
+        )
+      : moved(change, recent);
 };
 
 // How a website's number moved, both months named: the newest one stored is not
@@ -418,6 +436,16 @@ const RankCard: FC<{
             <p className="text-[13px] text-post0-muted">
               {latest.averagePosition === null
                 ? t('seo_overview_position_none', 'Not found in the top 30 yet')
+                : latest.found < latest.checked
+                ? t(
+                    'seo_overview_position_found',
+                    'Average position {{position}}, for {{found}} of {{count}} keywords found',
+                    {
+                      position: latest.averagePosition,
+                      found: latest.found,
+                      count: latest.checked,
+                    }
+                  )
                 : t('seo_overview_position', 'Average position {{position}}', {
                     position: latest.averagePosition,
                   })}
