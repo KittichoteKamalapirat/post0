@@ -541,21 +541,12 @@ describe('DataforseoService', () => {
           'keyword_data.keyword_info.search_volume,desc',
         ],
       });
+      // the page a search leads to is shown nowhere, so it is not kept
       expect(answered).toEqual({
         searches: [
-          { keyword: 'schedule posts', position: 12, volume: 320, url: null },
-          {
-            keyword: 'schedule reels',
-            position: 12,
-            volume: 90,
-            url: 'https://acme.com/reels',
-          },
-          {
-            keyword: 'post scheduler',
-            position: 24,
-            volume: 480,
-            url: 'https://acme.com/page',
-          },
+          { keyword: 'schedule posts', position: 12, volume: 320 },
+          { keyword: 'schedule reels', position: 12, volume: 90 },
+          { keyword: 'post scheduler', position: 24, volume: 480 },
         ],
         cost: 0.018,
       });
