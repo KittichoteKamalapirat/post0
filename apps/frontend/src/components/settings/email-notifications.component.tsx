@@ -60,7 +60,7 @@ const EmailNotificationsComponent = () => {
   // Sync local state with fetched data
   useEffect(() => {
     if (data) {
-      const { seoInAnyWorkspace, ...settings } = data;
+      const { seoInAnyWorkspace: _, ...settings } = data;
       setLocalSettings(settings);
     }
   }, [data]);
