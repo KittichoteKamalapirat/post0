@@ -60,6 +60,9 @@ export type SeoMarket = keyof typeof SEO_MARKETS;
 
 export const SEO_LOOKUP_KINDS = ['keywords', 'ranks'] as const;
 export type SeoLookupKind = (typeof SEO_LOOKUP_KINDS)[number];
+// everything a lookup row can pay for: a website's numbers load has no list
+// or page of its own
+export type SeoChargeKind = SeoLookupKind | 'website';
 
 export const SEO_INTENTS = [
   'informational',
@@ -145,6 +148,36 @@ export type SeoWebsiteNumbers = {
   from21To100: number;
   // estimated visits from Google a month, not the website's real traffic
   visits: number;
+};
+
+export type SeoWebsitePoint = SeoWebsiteNumbers & { month: string };
+
+// how a number moved since an earlier point of its series
+export type SeoChange = { by: number; since: string };
+export type SeoChanges = {
+  previous: SeoChange | null;
+  first: SeoChange | null;
+};
+
+export type SeoWebsiteBlock = {
+  // the website followed, null before its first load
+  site: { domain: string; market: SeoMarket } | null;
+  // one for each month, oldest first
+  points: SeoWebsitePoint[];
+  change: { keywords: SeoChanges; visits: SeoChanges };
+  updatedAt: string | null;
+  weekly: {
+    on: boolean;
+    // there is a weekly AI check or rank tracking for it to run with
+    available: boolean;
+    nextRunAt: string | null;
+    // why the last weekly update did not happen
+    skipped: string | null;
+  };
+  // credits: the first load of a website brings its history
+  prices: { first: number; update: number };
+  // false when the provider is not set up
+  enabled: boolean;
 };
 
 // what a check's answers add up to, computed when it is read
@@ -356,6 +389,17 @@ export class SeoRankKeywordsDto {
 }
 
 export class CheckSeoRanksDto extends SeoRankKeywordsDto {
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
+
+  @IsIn(Object.keys(SEO_MARKETS))
+  market: SeoMarket;
+}
+
+// the website whose Google numbers to load, in one country
+export class LoadSeoWebsiteDto {
   @Transform(bareDomain)
   @IsFQDN()
   @MaxLength(253)

@@ -5,7 +5,11 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import dayjs from 'dayjs';
-import { SeoLookupKind } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import {
+  SeoChargeKind,
+  SeoLookupKind,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import type { SeoWebsiteMonth } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 
 type NewCheck = {
   brand: string;
@@ -19,6 +23,17 @@ type NewAnswer = { question: string; engine: string };
 export type SeoRun = { trackerId: string; due: Date; next: Date };
 // a rank run also names the keywords it is paid for
 export type SeoRankRun = SeoRun & { keywords: string[] };
+
+// what one paid load of a website's numbers brought
+export type SeoWebsiteLoad = {
+  domain: string;
+  market: string;
+  source: 'history' | 'live';
+  months: SeoWebsiteMonth[];
+};
+
+// how many months of a website's numbers are read
+const MONTHS_SHOWN = 24;
 
 // gone once the run is claimed, or the tracker paused or stopped
 const waiting = (id: string, due: Date) => ({
@@ -97,7 +112,8 @@ export class SeoRepository {
     private _seoLookup: PrismaRepository<'seoLookup'>,
     private _seoTracker: PrismaRepository<'seoTracker'>,
     private _seoRankTracker: PrismaRepository<'seoRankTracker'>,
-    private _transaction: PrismaTransaction
+    private _transaction: PrismaTransaction,
+    private _seoWebsite: PrismaRepository<'seoWebsite' | 'seoSiteSnapshot'>
   ) {}
 
   createCheck(
@@ -567,7 +583,7 @@ export class SeoRepository {
   createLookup(
     org: string,
     data: {
-      kind: SeoLookupKind;
+      kind: SeoChargeKind;
       input: string;
       credits: number;
       trackerId?: string;
@@ -930,5 +946,79 @@ export class SeoRepository {
       },
       data: { reportDue: false },
     });
+  }
+
+  // Ends a load of a website's numbers like any lookup, and keeps what it
+  // brought in the same step, so a month is never paid for and lost
+  endWebsiteLookup(
+    org: string,
+    id: string,
+    data: {
+      status: 'done';
+      result: string;
+      delivered: number;
+      ranked: number;
+      credits: number;
+      cost: number;
+    },
+    { domain, market, source, months }: SeoWebsiteLoad
+  ) {
+    return this.settle(org, id, data.credits, async (tx) => {
+      const closed = await tx.seoLookup.updateMany({
+        where: { id, organizationId: org, status: 'running' },
+        data,
+      });
+      if (!closed.count) {
+        return closed;
+      }
+
+      for (const { month, ...numbers } of months) {
+        const row = { ...numbers, source, lookupId: id };
+        const key = { organizationId: org, domain, market, month };
+        await tx.seoSiteSnapshot.upsert({
+          where: { organizationId_domain_market_month: key },
+          create: { ...key, ...row },
+          update: row,
+        });
+      }
+      await tx.seoWebsite.upsert({
+        where: { organizationId: org },
+        create: { organizationId: org, domain, market },
+        update: { domain, market, skippedReason: null },
+      });
+      return closed;
+    });
+  }
+
+  getWebsite(org: string) {
+    return this._seoWebsite.model.seoWebsite.findUnique({
+      where: { organizationId: org },
+      select: {
+        domain: true,
+        market: true,
+        nextRunAt: true,
+        skippedReason: true,
+      },
+    });
+  }
+
+  // the newest months of one website in one country, oldest first
+  async getSiteSnapshots(org: string, domain: string, market: string) {
+    const newest = await this._seoWebsite.model.seoSiteSnapshot.findMany({
+      where: { organizationId: org, domain, market },
+      orderBy: { month: 'desc' },
+      select: {
+        month: true,
+        keywords: true,
+        top3: true,
+        from4To10: true,
+        from11To20: true,
+        from21To100: true,
+        visits: true,
+        updatedAt: true,
+      },
+      take: MONTHS_SHOWN,
+    });
+    return newest.reverse();
   }
 }

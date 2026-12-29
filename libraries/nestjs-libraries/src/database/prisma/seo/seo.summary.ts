@@ -8,6 +8,7 @@ import {
 import { COMMUNITY_SITES } from '@post0/nestjs-libraries/database/prisma/seo/seo.sites';
 import type {
   SeoBrandKind,
+  SeoChanges,
   SeoInsights,
   SeoRank,
   SeoRankChange,
@@ -234,3 +235,18 @@ export const rankRows = (
       history,
     };
   });
+
+// the latest number of a series, against the one before it and the first one
+export const changes = (
+  series: { date: string; value: number }[]
+): SeoChanges => {
+  const last = series[series.length - 1];
+  const since = (point?: { date: string; value: number }) =>
+    point && series.length > 1
+      ? { by: last.value - point.value, since: point.date }
+      : null;
+  return {
+    previous: since(series[series.length - 2]),
+    first: since(series[0]),
+  };
+};
