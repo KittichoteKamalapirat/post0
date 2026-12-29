@@ -41,7 +41,7 @@ const { address, flags } = vi.hoisted(() => ({
 }));
 
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
-  useUser: () => ({ name: 'Shane', email: 'shane@example.com', orgId: 'test', role: 'ADMIN', workspacePlan: 'free' }),
+  useUser: () => ({ name: 'Shane', email: 'shane@example.com', orgId: 'test', role: 'ADMIN', workspacePlan: 'free', seoEnabled: flags.seoEnabled }),
 }));
 
 vi.mock('@post0/react/helpers/delete.dialog', () => ({

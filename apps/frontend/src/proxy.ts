@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { internalFetch } from '@post0/helpers/utils/internal.fetch';
+import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import acceptLanguage from 'accept-language';
 import {
   cookieName,
@@ -32,6 +33,26 @@ const devLogos: Record<string, string> = {
   '/logo-white.svg': '/dev/logo-white.svg',
   '/favicon.png': '/dev/favicon.png',
   '/favicon.ico': '/dev/favicon.ico',
+};
+
+// Held to a list of workspaces (POST0_SEO_ORGS), the backend says whether the
+// current one has SEO, and anything but a yes is answered as when SEO is off
+const hasSeoPage = async (request: NextRequest) => {
+  if (process.env.POST0_SEO_ENABLED !== 'true') {
+    return false;
+  }
+  if (!seoOrgs()) {
+    return true;
+  }
+  // an admin viewing an account is answered for that account
+  const impersonate = request.cookies.get('impersonate')?.value;
+  const self = await internalFetch('/user/self', {
+    cache: 'no-store',
+    ...(impersonate ? { headers: { impersonate } } : {}),
+  })
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null);
+  return self?.seoEnabled === true;
 };
 
 export async function proxy(request: NextRequest) {
@@ -232,7 +253,7 @@ export async function proxy(request: NextRequest) {
 
   // The page's notFound() cannot set the status: the signed in shell renders
   // pages in the browser only.
-  if (nextUrl.pathname === '/seo' && process.env.POST0_SEO_ENABLED !== 'true') {
+  if (nextUrl.pathname === '/seo' && !(await hasSeoPage(request))) {
     return NextResponse.rewrite(new URL('/404', nextUrl.href), { status: 404 });
   }
 

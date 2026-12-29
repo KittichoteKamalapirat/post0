@@ -10,7 +10,7 @@ import {
 } from '@post0/frontend/components/design/primitives';
 import { useToaster } from '@post0/react/toaster/toaster';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { useVariables } from '@post0/react/helpers/variable.context';
+import { useUser } from '@post0/frontend/components/layout/user.context';
 
 interface EmailNotifications {
   sendSuccessEmails: boolean;
@@ -40,7 +40,7 @@ const EmailNotificationsComponent = () => {
   const t = useT();
   const fetch = useFetch();
   const toaster = useToaster();
-  const { seoEnabled } = useVariables();
+  const user = useUser();
   const { data, isLoading } = useEmailNotifications();
 
   const [localSettings, setLocalSettings] = useState<EmailNotifications>({
@@ -121,7 +121,7 @@ const EmailNotificationsComponent = () => {
       ),
     },
   ];
-  if (seoEnabled) {
+  if (user?.seoEnabled) {
     rows.push({
       key: 'sendWeeklyScoreEmails',
       label: t('weekly_score_emails', 'Weekly SEO emails'),

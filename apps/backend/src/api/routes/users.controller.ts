@@ -38,6 +38,7 @@ import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@post0/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import { TrackService } from '@post0/nestjs-libraries/track/track.service';
+import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { applyTrackCookies } from '@post0/nestjs-libraries/track/track.cookies';
 import {
   AuthorizationActions,
@@ -110,6 +111,8 @@ export class UsersController {
       workspacePlan,
       post0Guest: user.post0Guest || organization.post0Guest === true,
       unlimitedChannels: hasUnlimitedChannels(organization.post0Guest),
+      // this workspace's answer only, never the list of who has it
+      seoEnabled: SeoService.enabledFor(organization.id),
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
         : // @ts-ignore

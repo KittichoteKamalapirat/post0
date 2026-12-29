@@ -32,7 +32,7 @@ export const useCalendarLabel = () => {
 export const useMenuItem = () => {
   const t = useT();
   const user = useUser();
-  const { createEnabled, toolsEnabled, leagueEnabled, seoEnabled, listeningEnabled } =
+  const { createEnabled, toolsEnabled, leagueEnabled, listeningEnabled } =
     useVariables();
   const calendarLabel = useCalendarLabel();
 
@@ -224,7 +224,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/seo',
-      hide: !seoEnabled || !!user?.post0Guest,
+      hide: !user?.seoEnabled || !!user?.post0Guest,
       place: 'grow',
     },
     {
