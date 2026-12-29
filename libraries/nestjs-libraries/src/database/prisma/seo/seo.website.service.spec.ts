@@ -1,6 +1,13 @@
+import 'reflect-metadata';
 import dayjs from 'dayjs';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import { DataforseoError } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
-import type { SeoWebsiteNumbers } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import {
+  LoadSeoWebsiteDto,
+  SeoWebsiteNumbers,
+  UpdateSeoWebsiteDto,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { SeoLookupService } from './seo.lookup.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
@@ -603,5 +610,31 @@ describe('the weekly update', () => {
     await env.service.startDueRuns();
 
     expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+  });
+});
+
+describe('what the routes take', () => {
+  const errors = (type: new () => object, body: object) =>
+    validateSync(plainToInstance(type, body)).map((p) => p.property);
+
+  it('reads a website the way a rank check does', () => {
+    const body = { domain: ' https://WWW.Acme.com/blog?x=1 ', market: 'gb' };
+
+    expect(plainToInstance(LoadSeoWebsiteDto, body).domain).toBe('acme.com');
+    expect(errors(LoadSeoWebsiteDto, body)).toEqual([]);
+  });
+
+  it.each([
+    [{ domain: 'localhost', market: 'gb' }, ['domain']],
+    [{ domain: '127.0.0.1', market: 'gb' }, ['domain']],
+    [{ domain: 'acme.com', market: 'mars' }, ['market']],
+    [{}, ['domain', 'market']],
+  ])('refuses %o', (body, wrong) => {
+    expect(errors(LoadSeoWebsiteDto, body)).toEqual(wrong);
+  });
+
+  it('takes the weekly switch as a yes or no only', () => {
+    expect(errors(UpdateSeoWebsiteDto, { weekly: false })).toEqual([]);
+    expect(errors(UpdateSeoWebsiteDto, { weekly: 'yes' })).toEqual(['weekly']);
   });
 });

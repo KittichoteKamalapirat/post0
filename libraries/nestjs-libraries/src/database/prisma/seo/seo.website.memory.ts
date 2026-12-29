@@ -1,4 +1,4 @@
-// Enough of Prisma, kept in memory, for the real SeoRepository's queries, so
+// Enough of Prisma, kept in memory, for the real SEO repositories' queries, so
 // that what they filter by is what the specs test. CI has no Postgres
 type Row = Record<string, any>;
 
@@ -27,6 +27,7 @@ export const seoMemory = () => {
     seoRankTracker: [] as Row[],
     seoSiteSnapshot: [] as Row[],
     seoWebsite: [] as Row[],
+    seoSiteAudit: [] as Row[],
     credits: [] as Row[],
   };
   type Model = keyof typeof data;

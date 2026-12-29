@@ -24,12 +24,15 @@ import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/s
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoAuditService } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.service';
+import { SeoOverviewService } from '@post0/nestjs-libraries/database/prisma/seo/seo.overview.service';
+import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import {
   BuySeoCreditsDto,
   CheckSeoRanksDto,
   ConfirmSeoCreditsDto,
   ListSeoAuditPagesDto,
   ListSeoLookupsDto,
+  LoadSeoWebsiteDto,
   SearchSeoKeywordsDto,
   SeoRankKeywordsDto,
   SeoWebsiteDto,
@@ -38,6 +41,7 @@ import {
   StartSeoTrackerDto,
   SuggestSeoQuestionsDto,
   UpdateSeoTrackerDto,
+  UpdateSeoWebsiteDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 @ApiTags('SEO')
@@ -50,8 +54,32 @@ export class SeoController {
     private _seoSiteService: SeoSiteService,
     private _seoRankTrackerService: SeoRankTrackerService,
     private _seoAuditService: SeoAuditService,
-    private _seoCreditsService: SeoCreditsService
+    private _seoCreditsService: SeoCreditsService,
+    private _seoOverviewService: SeoOverviewService,
+    private _seoWebsiteService: SeoWebsiteService
   ) {}
+
+  @Get('/overview')
+  getOverview(@GetOrgFromRequest() org: Organization) {
+    return this._seoOverviewService.get(org.id);
+  }
+
+  // loads the website's Google numbers, which is paid for with credits
+  @Post('/overview/site')
+  loadWebsite(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: LoadSeoWebsiteDto
+  ) {
+    return this._seoWebsiteService.load(org.id, body);
+  }
+
+  @Put('/overview/site')
+  updateWebsite(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: UpdateSeoWebsiteDto
+  ) {
+    return this._seoWebsiteService.setWeekly(org.id, body);
+  }
 
   // packs of extra credits, for who manages billing
   @Get('/credits')

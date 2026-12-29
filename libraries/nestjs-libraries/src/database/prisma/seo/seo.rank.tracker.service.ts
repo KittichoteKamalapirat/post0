@@ -63,7 +63,7 @@ const ranksOf = ({ input, result }: Stored['lookups'][number]): SeoRank[] =>
         status: 'failed',
       }));
 
-const toTracking = ({
+export const toTracking = ({
   lookups,
   market,
   nextRunAt,

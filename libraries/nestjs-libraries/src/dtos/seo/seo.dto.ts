@@ -180,6 +180,46 @@ export type SeoWebsiteBlock = {
   enabled: boolean;
 };
 
+export type SeoScorePoint = { date: string; score: number };
+
+// what one weekly rank check found, over the keywords it could tell about
+export type SeoRankSummary = {
+  date: string;
+  top10: number;
+  checked: number;
+  // null when the site was found for none of them
+  averagePosition: number | null;
+};
+
+// everything the SEO overview shows, all from what is stored
+export type SeoTrends = {
+  // whether any block has something to show
+  hasData: boolean;
+  credits: {
+    left: number;
+    limit: number;
+    monthly: boolean;
+    extra?: number;
+    canBuy?: boolean;
+  };
+  ai: { brand: string | null; points: SeoScorePoint[]; change: SeoChanges };
+  ranks: {
+    domain: string | null;
+    points: SeoRankSummary[];
+    rows: SeoTrackedKeyword[];
+    change: SeoChanges;
+  };
+  website: SeoWebsiteBlock & {
+    // what the first load starts with, from what the workspace already uses
+    suggested: { domain: string; market: SeoMarket } | null;
+  };
+  audit: {
+    domain: string | null;
+    points: SeoScorePoint[];
+    change: SeoChanges;
+  };
+};
+
 // what a check's answers add up to, computed when it is read
 export type SeoScore = { percent: number; mentioned: number; answered: number };
 export type SeoBrandKind = 'own' | 'listed' | 'other';
