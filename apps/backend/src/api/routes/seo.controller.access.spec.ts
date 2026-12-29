@@ -156,6 +156,25 @@ describe('SEO routes and the list of workspaces', () => {
     expect(await answer(route, 'ours')).not.toBe(404);
   });
 
+  it.each([
+    ['', ['ours', 'theirs']],
+    [' , ', ['ours', 'theirs']],
+    ['""', ['ours', 'theirs']],
+    ['garbage', ['ours', 'theirs']],
+    [' theirs , ours ', ['nobody']],
+  ])(
+    'the list %p answers %j as when SEO is off, on every route',
+    async (list, refused) => {
+      process.env.POST0_SEO_ORGS = list;
+
+      for (const route of routes) {
+        for (const id of refused) {
+          expect([route, await answer(route, id)]).toEqual([route, 404]);
+        }
+      }
+    }
+  );
+
   it.each(routes)(
     '%s lets every workspace past with no list',
     async (route) => {

@@ -35,13 +35,16 @@ describe('whether the current workspace has SEO', () => {
     [undefined, 'ours', false, false],
     ['true', undefined, true, true],
     ['true', 'ours,also-ours', true, false],
+    ['true', '', false, false],
+    ['true', ' , ', false, false],
+    ['true', '""', false, false],
   ])(
     'with the switch %p and the list %p',
     async (enabled, list, ours, theirs) => {
       if (enabled) {
         process.env.POST0_SEO_ENABLED = enabled;
       }
-      if (list) {
+      if (list !== undefined) {
         process.env.POST0_SEO_ORGS = list;
       }
 

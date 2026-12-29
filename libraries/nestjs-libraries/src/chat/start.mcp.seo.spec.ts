@@ -177,6 +177,17 @@ describe('the public MCP URL and the list of workspaces', () => {
     });
   });
 
+  it.each(['', ' , ', '""'])(
+    'gives no workspace the SEO tools with the list %p',
+    async (list) => {
+      process.env.POST0_SEO_ORGS = list;
+      const call = await start();
+
+      expect(await listed(call, 'ours')).not.toContain('getPost0SeoScore');
+      expect(await listed(call, 'theirs')).not.toContain('getPost0SeoScore');
+    }
+  );
+
   it('gives every workspace the SEO tools with no list', async () => {
     const call = await start();
 

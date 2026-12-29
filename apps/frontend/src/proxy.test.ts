@@ -164,11 +164,24 @@ describe('AI search switch', () => {
   });
 
   describe('held to a list of workspaces', () => {
-    const answer = (self: () => Promise<Response>) => {
+    const answer = (self: () => Promise<Response>, list = 'ours') => {
       vi.stubEnv('POST0_SEO_ENABLED', 'true');
-      vi.stubEnv('POST0_SEO_ORGS', 'ours');
+      vi.stubEnv('POST0_SEO_ORGS', list);
       vi.mocked(internalFetch).mockImplementation(self);
     };
+
+    // a list that is set holds the page to the backend's answer, whatever it says
+    it.each(['', '   ', ' , ', '""', 'garbage', 'ours', ' first , ours ,'])(
+      'asks the backend about the workspace with the list %j',
+      async (list) => {
+        answer(async () => Response.json({ seoEnabled: false }), list);
+
+        expect((await request('/seo')).status).toBe(404);
+        expect(internalFetch).toHaveBeenCalledWith('/user/self', {
+          cache: 'no-store',
+        });
+      }
+    );
 
     it('serves the page to a workspace that has it', async () => {
       answer(async () => Response.json({ seoEnabled: true }));

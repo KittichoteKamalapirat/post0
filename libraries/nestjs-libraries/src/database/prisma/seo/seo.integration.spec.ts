@@ -799,6 +799,32 @@ integration('SEO in PostgreSQL', () => {
     ).toEqual([]);
   });
 
+  // an empty list of workspaces selects nobody, unlike no list
+  it('sweeps nothing for any workspace with an empty list', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const found = async (orgs?: string[]) =>
+      (await repository.getDueTrackers(1000, orgs)).some((t) => t.id === due.id);
+
+    expect(await found()).toBe(true);
+    expect(await found([org])).toBe(true);
+    expect(await found([])).toBe(false);
+
+    for (const sweep of [
+      repository.getRunningTrackerChecks(1000, []),
+      repository.getRunsToReport(1000, []),
+      repository.getDueTrackers(1000, []),
+      repository.getPausedTrackers(1000, []),
+      repository.getDueRankTrackers(1000, []),
+      repository.getPausedRankTrackers(1000, []),
+      repository.getRunningRankRuns(1000, []),
+      repository.getRankRunsToReport(1000, []),
+      repository.getDueWebsites(1000, []),
+    ]) {
+      expect(await sweep).toEqual([]);
+    }
+  });
+
   it('runs a due tracker once, collects it and charges it once', async () => {
     const org = await workspace();
     answer = { state: 'answered', answer: 'Acme.', citations: [] };

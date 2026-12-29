@@ -644,6 +644,7 @@ describe('does ChatGPT recommend you', () => {
     ],
     // held to a list, a new sign-up would not have it
     ['true', 'some-workspace', USED_UP],
+    ['true', '', USED_UP],
   ])(
     'mentions checking your own questions only while anyone can: %j %j',
     async (weekly, list, message) => {

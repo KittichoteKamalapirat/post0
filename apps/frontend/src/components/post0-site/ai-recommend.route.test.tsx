@@ -68,6 +68,9 @@ it.each([
   ['true', undefined, true],
   // held to a list, a new sign-up would not have it
   ['true', 'some-workspace', false],
+  // a list that is set but names nobody gives nobody a weekly check
+  ['true', '', false],
+  ['true', '""', false],
 ])(
   'offers the weekly check when its switch is %j and its list %j: %j',
   async (value, list, weekly) => {

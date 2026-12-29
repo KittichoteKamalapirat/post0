@@ -39,10 +39,20 @@ describe('the workspaces SEO is open to', () => {
     [undefined, 'ours', false, false],
     ['false', 'ours', false, false],
     ['true', undefined, true, true],
-    ['true', '', true, true],
-    ['true', ' , ,', true, true],
     ['true', 'ours', true, false],
     ['true', ' first , ours ,', true, false],
+    ['true', 'ours\n', true, false],
+    // as the list arrives from a file that keeps the quotes
+    ['true', '"ours"', true, false],
+    ['true', "'first, ours'", true, false],
+    ['true', ' "first", "ours" ', true, false],
+    // a list that is set but names nobody closes SEO to everyone
+    ['true', '', false, false],
+    ['true', '   ', false, false],
+    ['true', ' , ,', false, false],
+    ['true', '""', false, false],
+    ['true', "''", false, false],
+    ['true', 'garbage', false, false],
   ])(
     'with the switch %p and the list %p',
     (enabled, list, ours, theirs) => {
@@ -64,9 +74,12 @@ describe('the workspaces SEO is open to', () => {
     expect(SeoService.enabledFor('ours')).toBe(false);
   });
 
-  it('reads the list as trimmed ids', () => {
+  it('reads the list as trimmed ids, and as no list only when not defined', () => {
     set({ POST0_SEO_ORGS: ' first ,, second,' });
     expect(seoOrgs()).toEqual(['first', 'second']);
+
+    set({ POST0_SEO_ORGS: '' });
+    expect(seoOrgs()).toEqual([]);
 
     set({});
     expect(seoOrgs()).toBeUndefined();

@@ -1675,6 +1675,26 @@ describe('SeoTrackerService', () => {
       ...new Set(mock.mock.calls.map((call) => call[argument])),
     ];
 
+    // the sweep's due query is handed the list, so this is what each state selects
+    it.each([
+      [undefined, ['org', 'other']],
+      ['', []],
+      [' , ', []],
+      ['""', []],
+      ['garbage', []],
+      ['org', ['org']],
+      [' other , org ', ['org', 'other']],
+    ])('with the list %p, the sweep starts %j', async (list, started) => {
+      const env = await both();
+      if (list !== undefined) {
+        process.env.POST0_SEO_ORGS = list;
+      }
+
+      await env.sweep();
+
+      expect(workspaces(env.charge, 1).sort()).toEqual(started);
+    });
+
     it('starts and charges nothing for a workspace off the list', async () => {
       const env = await both();
       process.env.POST0_SEO_ORGS = 'org';
