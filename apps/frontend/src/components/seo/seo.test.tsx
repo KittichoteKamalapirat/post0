@@ -31,6 +31,7 @@ const api = vi.hoisted(() => ({
   // undefined where there is no paywall, as on an install without one
   paywall: undefined as ReturnType<typeof vi.fn> | undefined,
   createEnabled: true,
+  seoEnabled: true,
 }));
 const nav = vi.hoisted(() => {
   let search = '';
@@ -72,7 +73,7 @@ vi.mock('@post0/frontend/components/layout/new-modal', () => ({
   useModals: () => ({ openModal: vi.fn() }),
 }));
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
-  useUser: () => ({ role: 'ADMIN' }),
+  useUser: () => ({ role: 'ADMIN', seoEnabled: api.seoEnabled }),
 }));
 vi.mock('@post0/frontend/components/billing/post0.paywall', () => ({
   usePost0Paywall: () => api.paywall,
@@ -83,6 +84,9 @@ vi.mock('@post0/react/toaster/toaster', () => ({
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
   return {
+    notFound: (): never => {
+      throw new Error('NOT_FOUND');
+    },
     useRouter: () => ({ push: nav.push }),
     useSearchParams: () =>
       new URLSearchParams(useSyncExternalStore(nav.subscribe, nav.get)),
@@ -315,6 +319,7 @@ beforeEach(() => {
   api.decide.mockResolvedValue(true);
   api.paywall = undefined;
   api.createEnabled = true;
+  api.seoEnabled = true;
   api.request.mockImplementation((path: string, options: RequestInit = {}) => {
     if (path === '/seo/checks') {
       return options.method === 'POST' ? state.start() : reply(state.overview);
@@ -373,6 +378,15 @@ const fill = async () => {
   type('Website', 'https://www.post0.ai/pricing');
   type('Question 1', BEST);
 };
+
+// the proxy only turns the plain address away, this holds whatever else gets here
+it('is not found for a workspace without SEO, with nothing drawn or asked', () => {
+  api.seoEnabled = false;
+
+  expect(show).toThrow('NOT_FOUND');
+  expect(document.body.textContent).toBe('');
+  expect(api.request).not.toHaveBeenCalled();
+});
 
 it('shows the credits left, for a month or for good', async () => {
   show();
