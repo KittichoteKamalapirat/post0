@@ -770,6 +770,25 @@ describe('the cards', () => {
     expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
 
+  // the plan quotes a check run by hand, so "not checked" would be false
+  it('says there is no weekly check yet when the plan quotes one by hand', async () => {
+    serve(nothing());
+    servePlan({ detail });
+    nav.push('/seo?tab=overview');
+    show();
+
+    const numbers = within(await region('Your numbers'));
+    const tile = within(
+      numbers.getByText('AI search score').closest('li') as HTMLElement
+    );
+    expect(await tile.findByText('No weekly check yet')).toBeTruthy();
+    expect(tile.queryByText('Not checked yet')).toBeNull();
+
+    const ai = within(await card('AI search score'));
+    expect(ai.getByText('No weekly check yet')).toBeTruthy();
+    expect(ai.queryByText(/then turn on the weekly check/)).toBeNull();
+  });
+
   it('says a started check has no numbers yet', async () => {
     serve(
       nothing({
