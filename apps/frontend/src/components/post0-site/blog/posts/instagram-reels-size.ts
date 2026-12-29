@@ -8,7 +8,7 @@ export const instagramReelsSize: Post0BlogPost = {
   keyword: 'instagram reels dimensions',
   publishAt: '2026-11-08T00:04:00Z',
   answer:
-    'Make Instagram Reels 1080×1920 pixels, a 9:16 vertical frame, as an MP4 or MOV file. Through Instagram’s API, Reels can be up to 1 GB, 23–60 fps, and up to 1920 pixels wide. Keep the important part of your cover in the center, because the profile grid crops it.',
+    'Make Instagram Reels 1080×1920 pixels, a 9:16 vertical frame, as an MP4 or MOV file. Through Instagram’s API, Reels can be up to 300 MB, 23–60 fps, and up to 1920 pixels wide. Keep the important part of your cover in the center, because the profile grid crops it.',
   shareLine: '1080×1920 at 9:16. Plus file size, format and cover.',
   body: `
 ## Reels specs
@@ -20,7 +20,7 @@ export const instagramReelsSize: Post0BlogPost = {
 | Format | MP4 | MP4 or MOV, H.264 or HEVC video |
 | Audio | AAC | AAC, up to 48 kHz |
 | Frame rate | 30 fps | 23–60 fps |
-| File size | Well under 1 GB | 1 GB |
+| File size | Under 300 MB | 300 MB |
 | Bitrate | — | Up to 25 Mbps |
 | Length | — | 3 seconds to 15 minutes |
 
@@ -49,7 +49,7 @@ The free [video spec checker](/tools/video-spec-checker) tells you in seconds wh
     },
     {
       question: 'What is the maximum file size for a Reel?',
-      answer: 'Up to 1 GB when published through Instagram’s API.',
+      answer: 'Up to 300 MB when published through Instagram’s API.',
     },
     {
       question: 'Can I post a Reel in 4K?',
@@ -59,8 +59,8 @@ The free [video spec checker](/tools/video-spec-checker) tells you in seconds wh
   ],
   sources: [
     {
-      label: 'Meta: official Instagram API collection (Reels specs)',
-      url: 'https://www.postman.com/meta/workspace/instagram/documentation/23987686-9386f468-7714-490f-9bfc-9442db5c8f00',
+      label: 'Meta: Instagram media reference (Reels specs)',
+      url: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media',
     },
     {
       label: 'Meta: Instagram Platform content publishing',
