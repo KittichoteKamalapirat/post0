@@ -215,7 +215,9 @@ export class SeoPlanService {
     }
 
     const { key: _key, source: _source, ...action } = item;
-    const before = measured(action, evidence);
+    // advice still given is read from what still covers it
+    const reading = measured(action, evidence);
+    const before = typeof reading === 'string' ? null : reading;
     await this._seoRepository.savePlanDone(org, key, {
       action: JSON.stringify(action),
       metric: metricOf(action),

@@ -522,6 +522,12 @@ export const SeoPlanResults: FC<{
     position: t('seo_plan_position_metric', 'Google position'),
     pages: t('seo_plan_pages_metric', 'Pages with this problem'),
   };
+  // why no newer number is coming
+  const unmeasurable = {
+    unlisted: t('seo_plan_unlisted', 'Not in the latest list of searches'),
+    untracked: t('seo_plan_untracked', 'Not tracked now'),
+    unchecked: t('seo_plan_not_rechecked', 'Not in your latest rank check'),
+  };
 
   if (!results.length) {
     return null;
@@ -537,9 +543,12 @@ export const SeoPlanResults: FC<{
       ? t('seo_percent', '{{percent}}%', { percent: number })
       : figure(number);
   };
-  const change = ({ metric, before, now }: SeoPlanResult) => {
+  const change = ({ metric, before, now, unmeasured }: SeoPlanResult) => {
     if (!metric) {
       return null;
+    }
+    if (unmeasured) {
+      return unmeasurable[unmeasured];
     }
     if (!now) {
       return t('seo_plan_early', 'Too early');

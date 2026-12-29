@@ -313,6 +313,11 @@ export type SeoPlanItem = SeoPlanAction & {
 // places checked
 export type SeoPlanMetric = 'ai_score' | 'position' | 'pages';
 export type SeoPlanReading = { value: number | null; date: string };
+// why no newer number is coming for something marked done. unlisted: a newer
+// list of searches does not have it. untracked: the weekly rank tracking or the
+// followed website covers it no longer. unchecked: the latest rank check run by
+// hand did not cover it
+export type SeoPlanUnmeasured = 'unlisted' | 'untracked' | 'unchecked';
 
 export type SeoPlanResult = {
   id: string;
@@ -322,6 +327,7 @@ export type SeoPlanResult = {
   // the number when it was marked done, and the one measured since, if any
   before: SeoPlanReading | null;
   now: SeoPlanReading | null;
+  unmeasured: SeoPlanUnmeasured | null;
 };
 
 // what stands behind the plan, a part null where there is nothing stored

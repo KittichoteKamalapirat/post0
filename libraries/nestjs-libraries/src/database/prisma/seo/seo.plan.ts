@@ -2,13 +2,14 @@
 // has stored. Nothing here asks a provider or a model, so both are tested on
 // their own
 import dayjs from 'dayjs';
-import { orderBy, uniq, uniqBy } from 'lodash';
+import { findLast, orderBy, uniq, uniqBy } from 'lodash';
 import { brandKey } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
   insights,
   ReadAnswer,
   scoreOf,
   tally,
+  told,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
 import {
   SEO_AUDIT_KINDS,
@@ -22,6 +23,7 @@ import {
   SeoPlanMetric,
   SeoPlanResult,
   SeoPlanSource,
+  SeoPlanUnmeasured,
   SeoTrackedKeyword,
   SeoWebsiteSearch,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
@@ -361,11 +363,13 @@ export const pickPlan = (
   };
 };
 
-// the number an action is about, as it was last measured
+// the number an action is about, as it was last measured, or why it cannot be
+// any more. `from` is when the number it will be set against was measured
 export const measured = (
   p: SeoPlanAction,
-  { ai, ranks, website, audit }: PlanEvidence
-): { value: number | null; date: Date } | null => {
+  { ai, ranks, website, audit }: PlanEvidence,
+  from?: Date
+): { value: number | null; date: Date } | SeoPlanUnmeasured | null => {
   switch (p.kind) {
     case 'compare':
     case 'answer':
@@ -376,24 +380,33 @@ export const measured = (
     case 'rank_fell':
     case 'rank_low':
     case 'easier': {
-      const point =
+      const row =
         ranks.domain === p.domain &&
         ranks.rows.find(
           (row) => row.keyword.toLowerCase() === p.keyword.toLowerCase()
-        )?.current;
-      // what could not be checked says nothing
-      return point && point.status !== 'failed' && !point.unread
+        );
+      if (!row) {
+        return ranks.tracking ? 'untracked' : 'unchecked';
+      }
+      // the last check that could tell, one that could not says nothing
+      const point = findLast(row.history, told);
+      return point
         ? { value: point.position, date: new Date(point.date) }
         : null;
     }
     case 'page_two': {
       if (website?.domain !== p.domain || website.market !== p.market) {
+        return 'untracked';
+      }
+      if (!website.listedAt) {
         return null;
       }
       const found = website.searches.find((row) => row.keyword === p.keyword);
-      return found && website.listedAt
-        ? { value: found.position, date: website.listedAt }
-        : null;
+      if (found) {
+        return { value: found.position, date: website.listedAt };
+      }
+      // a list no newer than the number it is set against misses nothing
+      return from && website.listedAt > from ? 'unlisted' : null;
     }
     case 'fix_site': {
       if (!p.pages || audit?.domain !== p.domain) {
@@ -419,7 +432,9 @@ export const planResults = (
     .slice(0, RESULTS_SHOWN)
     .map(({ id, key, action, metric, value, valueAt, doneAt }) => {
       const advice = JSON.parse(action) as SeoPlanAction;
-      const latest = metric ? measured(advice, evidence) : null;
+      const from = valueAt ?? doneAt;
+      const latest = metric ? measured(advice, evidence, from) : null;
+      const unmeasured = typeof latest === 'string' ? latest : null;
       return {
         id,
         item: { ...advice, key, source: SOURCES[advice.kind] },
@@ -427,9 +442,10 @@ export const planResults = (
         doneAt: doneAt.toISOString(),
         before: valueAt ? { value, date: valueAt.toISOString() } : null,
         now:
-          latest && latest.date > (valueAt ?? doneAt)
+          latest && typeof latest !== 'string' && latest.date > from
             ? { value: latest.value, date: latest.date.toISOString() }
             : null,
+        unmeasured,
       };
     });
 };
