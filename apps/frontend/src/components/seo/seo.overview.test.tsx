@@ -97,8 +97,8 @@ const month = (value: string, keywords: number, visits: number) => ({
 const nothing = (patch: Partial<SeoTrends> = {}): SeoTrends => ({
   hasData: false,
   credits: { left: 300, limit: 300, monthly: true },
-  ai: { brand: null, points: [], change: NONE },
-  ranks: { domain: null, points: [], change: NONE },
+  ai: { brand: null, points: [], change: NONE, paused: null },
+  ranks: { domain: null, points: [], change: NONE, paused: null },
   website: {
     site: null,
     points: [],
@@ -166,6 +166,7 @@ const full = (patch: Partial<SeoTrends> = {}): SeoTrends =>
         previous: { by: 5, since: '2026-12-15T06:00:00.000Z' },
         first: { by: 12, since: '2026-12-08T06:00:00.000Z' },
       },
+      paused: null,
     },
     ranks: {
       domain: 'acme.com',
@@ -189,6 +190,7 @@ const full = (patch: Partial<SeoTrends> = {}): SeoTrends =>
         previous: { by: 1, since: '2026-12-15T07:00:00.000Z' },
         first: { by: 1, since: '2026-12-15T07:00:00.000Z' },
       },
+      paused: null,
     },
     website: website(),
     audit: {
@@ -455,6 +457,7 @@ describe('the cards', () => {
             previous: { by: 0, since: '2026-11-03T06:00:00.000Z' },
             first: { by: 0, since: '2026-11-03T06:00:00.000Z' },
           },
+          paused: null,
         },
         website: website({
           points: [month('2026-09', 100, 5), month('2026-12', 90, 5)],
@@ -614,11 +617,12 @@ describe('the cards', () => {
   it('says a started check has no numbers yet', async () => {
     serve(
       nothing({
-        ai: { brand: 'Acme', points: [], change: NONE },
+        ai: { brand: 'Acme', points: [], change: NONE, paused: null },
         ranks: {
           domain: 'acme.com',
           points: [],
           change: NONE,
+          paused: null,
         },
       })
     );
@@ -686,6 +690,7 @@ describe('the cards', () => {
             },
           ],
           change: NONE,
+          paused: null,
         },
       })
     );
