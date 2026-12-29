@@ -73,6 +73,8 @@ const list = (items: string[]) =>
     .map((item) => `<li style="margin:0 0 8px">${item}</li>`)
     .join('')}</ul>`;
 
+// the tabs that hold each switch: a bare /seo can open the overview
+const AI = '/seo?tab=ai';
 const RANKS = '/seo?tab=ranks';
 
 // what is on for an email to be sent, and where everyone can turn it off
@@ -80,7 +82,7 @@ type Source = { name: string; what: string; path: string };
 const aiCheck = (brand: string): Source => ({
   name: 'AI check',
   what: `the weekly AI check for ${escapeHtml(brand)}`,
-  path: '/seo',
+  path: AI,
 });
 const rankTracking = (domain: string): Source => ({
   name: 'rank tracking',
@@ -450,11 +452,11 @@ export const pausedEmail = (
         )}. A week uses up to ${tracker.weeklyCredits} credits and you have ${
           credits.left
         }.`
-      ) + resumes(credits, 'the check', '/seo'),
+      ) + resumes(credits, 'the check', AI),
       credits.monthly
-        ? { label: 'Open SEO', path: '/seo' }
+        ? { label: 'Open SEO', path: AI }
         : { label: 'See plans', path: '/billing' }
     ),
-    text: `${subject}: not enough credits. ${siteUrl()}/seo`,
+    text: `${subject}: not enough credits. ${siteUrl()}${AI}`,
   };
 };

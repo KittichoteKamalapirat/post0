@@ -112,7 +112,7 @@ describe('the weekly email', () => {
     );
     expect(words(html)).not.toMatch(/you gained|you lost|New this week/);
     expect(html).toContain('href="https://post0.test/seo?result=c2"');
-    expect(html).toContain('href="https://post0.test/seo"');
+    expect(html).toContain('href="https://post0.test/seo?tab=ai"');
     expect(html).toContain('href="https://post0.test/profile"');
     expect(words(html)).toContain(
       'Stop getting it yourself , or turn it off for everyone'
@@ -368,8 +368,10 @@ describe('the paused email', () => {
     expect(words(html)).toContain('starts again by itself');
     expect(html).toContain('Acme &lt;b&gt;');
     expect(html).not.toContain('<b>');
-    expect(html).toContain('/seo"');
-    expect(text).toContain('paused');
+    // a bare /seo can open the overview, which has no switch for this check
+    expect(html).toContain('/seo?tab=ai"');
+    expect(html).not.toContain('/seo"');
+    expect(text).toContain('/seo?tab=ai');
   });
 
   it('tells a free workspace its credits do not come back', () => {
@@ -397,7 +399,9 @@ describe('the paused email', () => {
     expect(words(ranks.html)).toContain(
       'or if you get more credits , rank tracking starts again.'
     );
-    expect(check.html).toMatch(/href="[^"]*\/seo"[^>]*>get more credits<\/a>/);
+    expect(check.html).toMatch(
+      /href="[^"]*\/seo\?tab=ai"[^>]*>get more credits<\/a>/
+    );
     expect(ranks.html).toMatch(
       /href="[^"]*\/seo\?tab=ranks"[^>]*>get more credits<\/a>/
     );
