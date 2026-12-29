@@ -149,6 +149,12 @@ export class UsersController {
     return this._userService.getPersonal(user.id);
   }
 
+  // what the site asks before it serves /seo, without the plan lookup of /self
+  @Get('/seo')
+  getSeo(@GetOrgFromRequest() organization: Organization) {
+    return { seoEnabled: SeoService.enabledFor(organization.id) };
+  }
+
   @Get('/impersonate')
   async getImpersonate(
     @GetUserFromRequest() user: User,

@@ -36,7 +36,8 @@ const devLogos: Record<string, string> = {
 };
 
 // Held to a list of workspaces (POST0_SEO_ORGS), the backend says whether the
-// current one has SEO, and anything but a yes is answered as when SEO is off
+// current one has SEO, and anything but a yes in a few seconds is answered as
+// when SEO is off. /user/self would tell too, but looks the plan up with it
 const hasSeoPage = async (request: NextRequest) => {
   if (process.env.POST0_SEO_ENABLED !== 'true') {
     return false;
@@ -46,13 +47,14 @@ const hasSeoPage = async (request: NextRequest) => {
   }
   // an admin viewing an account is answered for that account
   const impersonate = request.cookies.get('impersonate')?.value;
-  const self = await internalFetch('/user/self', {
+  const answer = await internalFetch('/user/seo', {
     cache: 'no-store',
+    signal: AbortSignal.timeout(3000),
     ...(impersonate ? { headers: { impersonate } } : {}),
   })
     .then((response) => (response.ok ? response.json() : null))
     .catch(() => null);
-  return self?.seoEnabled === true;
+  return answer?.seoEnabled === true;
 };
 
 export async function proxy(request: NextRequest) {
