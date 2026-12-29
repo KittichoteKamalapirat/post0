@@ -159,7 +159,6 @@ export type SeoWebsiteSearch = {
   position: number;
   // searches a month
   volume: number;
-  url: string | null;
 };
 
 // how a number moved since an earlier point of its series

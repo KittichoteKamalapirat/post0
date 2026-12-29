@@ -317,7 +317,6 @@ const detail: SeoPlan['detail'] = {
       keyword: `search at ${position}`,
       position,
       volume: position === 24 ? 480 : 90,
-      url: null,
     })),
   },
   audit: {

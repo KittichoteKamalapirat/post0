@@ -181,7 +181,7 @@ const stored = (data: Data) => {
     });
   month(
     '2026-11-01',
-    [{ keyword: 'reels planner', position: 12, volume: 480, url: null }],
+    [{ keyword: 'reels planner', position: 12, volume: 480 }],
     // a list older than 5 weeks would give no advice
     '2026-11-20'
   );

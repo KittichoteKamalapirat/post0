@@ -59,7 +59,7 @@ const month = (value: string, counted: SeoWebsiteNumbers) => ({
 });
 const NOW = '2026-12-15T12:00:00Z';
 const SEARCHES = [
-  { keyword: 'post scheduler', position: 12, volume: 480, url: null },
+  { keyword: 'post scheduler', position: 12, volume: 480 },
 ];
 const acme = { domain: 'acme.com', market: 'gb' as const };
 

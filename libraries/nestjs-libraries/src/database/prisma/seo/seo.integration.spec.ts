@@ -171,7 +171,7 @@ integration('SEO in PostgreSQL', () => {
       }),
       websiteSearches: async () => ({
         searches: [
-          { keyword: 'post scheduler', position: 12, volume: 480, url: null },
+          { keyword: 'post scheduler', position: 12, volume: 480 },
         ],
         cost: 0.018,
       }),

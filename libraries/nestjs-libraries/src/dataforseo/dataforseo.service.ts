@@ -237,13 +237,7 @@ const searchFrom = (item: any): SeoWebsiteSearch | null => {
   if (!keyword || volume === null || !position) {
     return null;
   }
-  const url = webUrl(found.url);
-  return {
-    keyword,
-    position,
-    volume,
-    url: url && url.href.length <= MAX_URL_LENGTH ? url.href : null,
-  };
+  return { keyword, position, volume };
 };
 
 const firstOfMonth = (year: number, month: number) =>

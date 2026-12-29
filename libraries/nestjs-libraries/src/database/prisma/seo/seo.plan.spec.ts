@@ -70,7 +70,6 @@ const search = (keyword: string, position: number, volume: number) => ({
   keyword,
   position,
   volume,
-  url: null,
 });
 
 const nothing: PlanEvidence = {
