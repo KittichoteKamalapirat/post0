@@ -198,15 +198,17 @@ export class SeoPlanService {
     };
   }
 
-  // the newest number of searches of each keyword looked up before
+  // the newest number of searches of each keyword looked up before, by the
+  // country it was counted in
   private async volumes(org: string) {
     const lookups = await this._seoRepository.getKeywordResults(org);
     const volumes = new Map<string, number>();
-    for (const { result } of lookups) {
+    for (const { input, result } of lookups) {
+      const { market } = JSON.parse(input);
       for (const { keyword, volume } of JSON.parse(
         result || '[]'
       ) as SeoKeyword[]) {
-        const key = keyword.toLowerCase();
+        const key = `${market}:${keyword.toLowerCase()}`;
         if (!volumes.has(key)) {
           volumes.set(key, volume);
         }

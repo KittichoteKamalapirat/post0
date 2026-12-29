@@ -157,7 +157,7 @@ const full: PlanEvidence = {
   audit: siteCheck(),
   wholeAudits: [siteCheck()],
   auditRunning: false,
-  volumes: new Map([['social media', 90500]]),
+  volumes: new Map([['gb:social media', 90500]]),
 };
 
 function pages(count: number) {

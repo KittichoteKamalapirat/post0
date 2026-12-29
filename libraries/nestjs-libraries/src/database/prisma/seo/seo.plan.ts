@@ -129,7 +129,8 @@ export type PlanEvidence = {
   // can say a problem is gone
   wholeAudits: SiteCheck[];
   auditRunning: boolean;
-  // searches a month of keywords looked up before, by the keyword in lower case
+  // searches a month of keywords looked up before, by `market:keyword` in lower
+  // case
   volumes: Map<string, number>;
 };
 
@@ -305,7 +306,7 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
   }
 
   const hard = ranks.rows.flatMap(({ keyword, current }) => {
-    const volume = volumes.get(keyword.toLowerCase()) ?? 0;
+    const volume = volumes.get(`${market}:${keyword.toLowerCase()}`) ?? 0;
     return current?.status === 'not_ranked' &&
       !current.unread &&
       volume >= BIG_SEARCH

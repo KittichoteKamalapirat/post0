@@ -649,7 +649,7 @@ export class SeoRepository {
     return this._seoLookup.model.seoLookup.findMany({
       where: { organizationId: org, kind: 'keywords', status: 'done' },
       orderBy: { createdAt: 'desc' },
-      select: { result: true },
+      select: { input: true, result: true },
       take: 10,
     });
   }
