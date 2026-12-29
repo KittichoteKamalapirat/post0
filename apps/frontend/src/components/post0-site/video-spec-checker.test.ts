@@ -3,6 +3,7 @@ import { checkVideo } from './video-spec-checker';
 import { POST0_VIDEO_SPECS } from './post0-video-specs';
 
 const tiktok = POST0_VIDEO_SPECS.find((spec) => spec.id === 'tiktok')!;
+const reels = POST0_VIDEO_SPECS.find((spec) => spec.id === 'reels')!;
 const video = {
   name: 'clip.mp4',
   type: 'video/mp4',
@@ -29,5 +30,12 @@ describe('checkVideo', () => {
   it('skips the format check when the browser reports no MIME type', () => {
     const labels = checkVideo({ ...video, type: '' }, tiktok).map((c) => c.label);
     expect(labels.some((label) => label.startsWith('Format'))).toBe(false);
+  });
+
+  it('fails a Reel over 300 MB', () => {
+    const labels = checkVideo({ ...video, bytes: 400 * 1024 * 1024 }, reels)
+      .filter((check) => !check.ok)
+      .map((check) => check.label);
+    expect(labels).toEqual(['File too big: 400.0 MB (max 300 MB)']);
   });
 });

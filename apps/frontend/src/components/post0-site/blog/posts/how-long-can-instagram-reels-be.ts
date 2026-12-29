@@ -8,7 +8,7 @@ export const howLongCanInstagramReelsBe: Post0BlogPost = {
   keyword: 'how long can instagram reels be',
   publishAt: '2026-11-08T00:01:00Z',
   answer:
-    'In the Instagram app, most accounts can make Reels up to 3 minutes long, and some accounts are offered longer options. Reels published through Instagram’s API, which is how scheduling apps post, can be 3 seconds to 15 minutes long and up to 1 GB.',
+    'In the Instagram app, most accounts can make Reels up to 3 minutes long, and some accounts are offered longer options. Reels published through Instagram’s API, which is how scheduling apps post, can be 3 seconds to 15 minutes long and up to 300 MB.',
   shareLine: 'Up to 3 minutes in the app, up to 15 through the API.',
   body: `
 ## Two limits, depending on how you post
@@ -19,7 +19,7 @@ Instagram has changed the Reels length limit several times, and it does not roll
 |---|---|
 | Instagram app, most accounts | Up to 3 minutes |
 | Instagram app, some accounts | Longer options are being tested; check the length selector in the Reels camera |
-| Through Instagram’s API (scheduling and cross-posting apps) | 3 seconds to 15 minutes, up to 1 GB |
+| Through Instagram’s API (scheduling and cross-posting apps) | 3 seconds to 15 minutes, up to 300 MB |
 
 To see your own limit in the app, open the Reels camera and tap the length option on the left. It shows the longest Reel your account can record.
 
@@ -64,8 +64,8 @@ If you post the same clip to TikTok and YouTube Shorts, keep it at **3 minutes o
       url: 'https://developers.facebook.com/docs/instagram-platform/content-publishing',
     },
     {
-      label: 'Meta: official Instagram API collection (Reels specs)',
-      url: 'https://www.postman.com/meta/workspace/instagram/documentation/23987686-9386f468-7714-490f-9bfc-9442db5c8f00',
+      label: 'Meta: Instagram media reference (Reels specs)',
+      url: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media',
     },
   ],
 };

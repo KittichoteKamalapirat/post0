@@ -28,7 +28,7 @@ A scheduling app is useful when you want to plan from a computer, keep a calenda
 Apps post through Instagram’s official API, which has a few rules:
 
 - Your Instagram account must be **professional**.
-- Reels can be **3 seconds to 15 minutes** long and up to **1 GB**.
+- Reels can be **3 seconds to 15 minutes** long and up to **300 MB**.
 - The app connects with Instagram’s own login. Do not give any app your password.
 
 ## Before you schedule

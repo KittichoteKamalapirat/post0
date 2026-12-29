@@ -29,7 +29,8 @@ export type Post0VideoSpec = {
   sources: { label: string; url: string }[];
 };
 
-const GB = 1024 * 1024 * 1024;
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
 
 export const POST0_VIDEO_SPECS: Post0VideoSpec[] = [
   {
@@ -71,8 +72,8 @@ export const POST0_VIDEO_SPECS: Post0VideoSpec[] = [
     minSeconds: 3,
     maxSeconds: 900,
     maxSecondsNote: '3 seconds to 15 minutes when published through the API.',
-    maxBytes: 1 * GB,
-    maxBytesLabel: '1 GB',
+    maxBytes: 300 * MB,
+    maxBytesLabel: '300 MB',
     formats: 'MP4 or MOV; H.264 or HEVC video, AAC audio up to 48 kHz',
     mimeTypes: ['video/mp4', 'video/quicktime'],
     frameRate: '23–60 fps',
@@ -88,8 +89,8 @@ export const POST0_VIDEO_SPECS: Post0VideoSpec[] = [
         url: 'https://developers.facebook.com/docs/instagram-platform/content-publishing',
       },
       {
-        label: 'Meta: official Instagram API collection (Reels specs)',
-        url: 'https://www.postman.com/meta/workspace/instagram/documentation/23987686-9386f468-7714-490f-9bfc-9442db5c8f00',
+        label: 'Meta: Instagram media reference (Reels specs)',
+        url: 'https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media',
       },
     ],
   },
@@ -138,7 +139,7 @@ export const POST0_SAFE_SPEC = {
   format: 'MP4, H.264 video, AAC audio',
   frameRate: '30 fps',
   length: '3 seconds to 3 minutes',
-  size: 'Under 1 GB',
+  size: 'Under 300 MB',
 };
 
 // Areas each app covers with its own interface on a 1080×1920 vertical video,

@@ -30,7 +30,7 @@ export const metadata: Metadata = post0PageMetadata({
 
 const [tiktok, reels, shorts] = POST0_VIDEO_SPECS;
 
-const answerText = `Export one ${POST0_SAFE_SPEC.resolution} ${POST0_SAFE_SPEC.format} file at ${POST0_SAFE_SPEC.frameRate}, between 3 seconds and 3 minutes long and under 1 GB. That one file meets the limits of TikTok, Instagram Reels and YouTube Shorts. The platforms mostly differ on maximum length (TikTok 3–10 minutes, Reels 15 minutes, Shorts 3 minutes), file size, and caption or title limits.`;
+const answerText = `Export one ${POST0_SAFE_SPEC.resolution} ${POST0_SAFE_SPEC.format} file at ${POST0_SAFE_SPEC.frameRate}, between 3 seconds and 3 minutes long and under ${reels.maxBytesLabel}. That one file meets the limits of TikTok, Instagram Reels and YouTube Shorts. The platforms mostly differ on maximum length (TikTok 3–10 minutes, Reels 15 minutes, Shorts 3 minutes), file size, and caption or title limits.`;
 
 const faq = [
   {
@@ -46,7 +46,7 @@ const faq = [
   {
     question: 'How long can an Instagram Reel be?',
     answer:
-      'Reels published through Instagram’s API can be 3 seconds to 15 minutes long and up to 1 GB.',
+      `Reels published through Instagram’s API can be 3 seconds to 15 minutes long and up to ${reels.maxBytesLabel}.`,
   },
   {
     question: 'How long can a TikTok video be?',
@@ -56,7 +56,7 @@ const faq = [
   {
     question: 'Can I use the same video file for TikTok, Reels and Shorts?',
     answer:
-      'Yes. A 1080×1920 MP4 under 3 minutes and 1 GB passes all three. Upload the original file to each platform instead of a downloaded copy with another app’s watermark.',
+      `Yes. A 1080×1920 MP4 under 3 minutes and ${reels.maxBytesLabel} passes all three. Upload the original file to each platform instead of a downloaded copy with another app’s watermark.`,
   },
 ];
 

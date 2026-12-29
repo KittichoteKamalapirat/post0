@@ -45,7 +45,7 @@ const signInTrouble = {
 
 const mediaTrouble = {
   problem: 'The video is rejected',
-  fix: 'Use an MP4 file up to 1 GB. iPhone .mov files that are really QuickTime need converting to MP4 first.',
+  fix: 'Use an MP4 file up to 1 GB, or up to 300 MB for Instagram. iPhone .mov files that are really QuickTime need converting to MP4 first.',
 };
 
 export const POST0_ASSISTANTS: Post0Assistant[] = [
