@@ -425,7 +425,12 @@ const Actions: FC<{
               {sources[item.source]}
             </span>
             <h3 className="flex gap-[6px] text-[16px] leading-[1.35] font-[600]">
-              {numbered && <span aria-hidden="true">{index + 1}.</span>}
+              {numbered && (
+                // the row wraps long words anywhere, never the number
+                <span aria-hidden="true" className="shrink-0">
+                  {index + 1}.
+                </span>
+              )}
               <span>{title}</span>
             </h3>
             <p className="text-[14px] leading-[1.45] text-post0-muted">{why}</p>
