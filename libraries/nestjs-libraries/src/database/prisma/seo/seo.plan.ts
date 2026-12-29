@@ -273,8 +273,21 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
     });
   }
 
+  // a keyword the rank check could tell about is not given the position the
+  // list of the same website and country has for it, which can differ
+  const checked =
+    website?.domain === domain && website.market === market
+      ? ranks.rows.flatMap(({ keyword, current }) =>
+          current && current.status !== 'failed' && told(current)
+            ? [keyword.toLowerCase()]
+            : []
+        )
+      : [];
   const close = (website?.searches ?? []).filter(
-    (p) => p.position > PAGE_ONE && p.position <= PAGE_THREE
+    (p) =>
+      p.position > PAGE_ONE &&
+      p.position <= PAGE_THREE &&
+      !checked.includes(p.keyword.toLowerCase())
   );
   for (const { keyword, position, volume } of orderBy(
     close,
