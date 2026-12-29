@@ -156,30 +156,33 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+const other = { domain: 'other.com', market: 'gb' as const };
+
 describe('loading a website’s numbers', () => {
-  it('loads the last 12 months the first time, for 17 credits', async () => {
+  it('loads this month only the first time, for 2 credits', async () => {
     const { service, provider, db, spent } = setup();
 
     await service.load('org', acme);
 
-    expect(provider.websiteHistory).toHaveBeenCalledWith('acme.com', 'gb');
-    expect(provider.websiteNumbers).not.toHaveBeenCalled();
-    expect(spent()).toBe(17);
-    expect(db.data.seoSiteSnapshot).toHaveLength(3);
-    expect(db.data.seoSiteSnapshot[0]).toMatchObject({
-      organizationId: 'org',
-      domain: 'acme.com',
-      market: 'gb',
-      keywords: 80,
-      source: 'history',
-      lookupId: db.data.seoLookup[0].id,
-    });
+    expect(provider.websiteNumbers).toHaveBeenCalledWith('acme.com', 'gb');
+    expect(provider.websiteHistory).not.toHaveBeenCalled();
+    expect(spent()).toBe(2);
+    expect(db.data.seoSiteSnapshot).toEqual([
+      expect.objectContaining({
+        organizationId: 'org',
+        domain: 'acme.com',
+        market: 'gb',
+        keywords: 112,
+        source: 'live',
+        lookupId: db.data.seoLookup[0].id,
+      }),
+    ]);
     expect(db.data.seoLookup).toEqual([
       expect.objectContaining({
         kind: 'website',
         status: 'done',
-        credits: 17,
-        cost: 0.1344,
+        credits: 2,
+        cost: 0.01212,
         reportDue: false,
       }),
     ]);
@@ -189,53 +192,118 @@ describe('loading a website’s numbers', () => {
     ]);
   });
 
-  it('after that asks for this month only, for 2 credits, over the same row', async () => {
+  it('loads the past 12 months when asked, for 17 credits, over the same month', async () => {
     const { service, provider, db, spent } = setup();
     await service.load('org', acme);
 
-    await service.load('org', acme);
+    await service.loadHistory('org', acme);
 
-    expect(provider.websiteHistory).toHaveBeenCalledTimes(1);
+    expect(provider.websiteHistory).toHaveBeenCalledWith('acme.com', 'gb');
     expect(spent()).toBe(19);
     expect(db.data.seoSiteSnapshot).toHaveLength(3);
     expect(
-      db.data.seoSiteSnapshot.find((p) => p.keywords === 112)
+      db.data.seoSiteSnapshot.find((p) => p.keywords === 100)
     ).toMatchObject({
-      source: 'live',
+      source: 'history',
       month: new Date('2026-12-01T00:00:00Z'),
     });
   });
 
-  it('asks for the history again for another website or country', async () => {
-    const { service, provider, db, spent } = setup();
+  it('always charges what the card said, through a change of website and back', async () => {
+    const { service, spent } = setup();
+    const charges = async (press: () => Promise<unknown>) => {
+      const before = spent();
+      await press();
+      return spent() - before;
+    };
+    const prices = async () => (await service.get('org')).prices;
+
+    expect(await charges(() => service.load('org', acme))).toBe(2);
+    expect(await prices()).toEqual({ load: 2, history: 17 });
+    expect(await charges(() => service.loadHistory('org', acme))).toBe(17);
+    expect(await prices()).toEqual({ load: 2, history: null });
+
+    expect(await charges(() => service.load('org', other))).toBe(2);
+    expect(await prices()).toEqual({ load: 2, history: 17 });
+
+    // the months of the first one are still stored
+    expect(await charges(() => service.load('org', acme))).toBe(2);
+    expect(await prices()).toEqual({ load: 2, history: null });
+  });
+
+  it('does not sell the past 12 months again for a website that had fewer', async () => {
+    const { service, provider, spent } = setup();
+    // the provider has three months of it
+    await service.loadHistory('org', acme);
+
+    await expect(service.loadHistory('org', acme)).rejects.toMatchObject({
+      ...status(400),
+      message: 'You already have the past 12 months. Nothing was charged.',
+    });
+    jest.setSystemTime(new Date('2027-01-15T12:00:00Z'));
+
+    expect((await service.get('org')).prices.history).toBeNull();
+    expect(provider.websiteHistory).toHaveBeenCalledTimes(1);
+    expect(spent()).toBe(17);
+  });
+
+  it('offers the past 12 months again once months are missing', async () => {
+    const { service } = setup();
+    await service.loadHistory('org', acme);
+
+    jest.setSystemTime(new Date('2027-03-15T12:00:00Z'));
+
+    expect((await service.get('org')).prices.history).toBe(17);
+  });
+
+  it('offers nothing when every month before this one is stored', async () => {
+    const { service, db } = setup();
     await service.load('org', acme);
+    for (let back = 1; back <= 11; back++) {
+      db.data.seoSiteSnapshot.push({
+        organizationId: 'org',
+        ...acme,
+        month: new Date(Date.UTC(2026, 11 - back, 1)),
+        ...numbers(100),
+        historyAt: null,
+        updatedAt: new Date(),
+      });
+    }
 
-    await service.load('org', { domain: 'acme.com', market: 'us' });
-    await service.load('org', { domain: 'other.com', market: 'gb' });
+    expect((await service.get('org')).prices.history).toBeNull();
+    await expect(service.loadHistory('org', acme)).rejects.toMatchObject(
+      status(400)
+    );
+  });
 
-    expect(provider.websiteHistory).toHaveBeenCalledTimes(3);
-    expect(spent()).toBe(51);
-    expect(db.data.seoWebsite).toEqual([
-      expect.objectContaining({ domain: 'other.com', market: 'gb' }),
+  it('charges a double press of the history once', async () => {
+    const { service, provider, spent } = setup();
+
+    await Promise.allSettled([
+      service.loadHistory('org', acme),
+      service.loadHistory('org', acme),
     ]);
+
+    expect(provider.websiteHistory).toHaveBeenCalledTimes(1);
+    expect(spent()).toBe(17);
   });
 
   it.each([
     [
       'fails',
-      () => Promise.reject(new DataforseoError('down', 50000, 0.1344)),
+      () => Promise.reject(new DataforseoError('down', 50000, 0.012)),
       'We could not get your website numbers from Google. You were not charged.',
     ],
     [
       'has nothing',
-      async () => ({ months: [], cost: 0.1344 }),
+      async () => ({ months: [], cost: 0.012 }),
       'We found no Google search numbers for this website yet. You were not charged.',
     ],
   ])(
     'charges nothing and says why when the provider %s',
     async (_, answer, error) => {
       const { service, provider, db, spent } = setup();
-      provider.websiteHistory.mockImplementation(answer);
+      provider.websiteNumbers.mockImplementation(answer);
 
       // a load has no result screen, so the press itself has to say it
       await expect(service.load('org', acme)).rejects.toMatchObject({
@@ -250,7 +318,7 @@ describe('loading a website’s numbers', () => {
         expect.objectContaining({
           status: 'failed',
           error,
-          cost: 0.1344,
+          cost: 0.012,
         }),
       ]);
     }
@@ -265,7 +333,9 @@ describe('loading a website’s numbers', () => {
       createdAt: new Date(),
     });
 
-    await expect(service.load('org', acme)).rejects.toMatchObject(status(409));
+    await expect(service.loadHistory('org', acme)).rejects.toMatchObject(
+      status(409)
+    );
     expect(provider.websiteHistory).not.toHaveBeenCalled();
     expect(db.data.seoLookup).toEqual([]);
   });
@@ -279,7 +349,7 @@ describe('loading a website’s numbers', () => {
       createdAt: new Date(),
     });
 
-    await service.load('org', acme);
+    await service.loadHistory('org', acme);
 
     // 10 of the free allowance were left, the rest is bought
     expect(subscription.chargeCredits).toHaveBeenCalledWith(
@@ -334,14 +404,14 @@ describe('reading a website’s numbers', () => {
         nextRunAt: null,
         skipped: null,
       },
-      prices: { first: 17, update: 2 },
+      prices: { load: 2, history: null },
       enabled: true,
     });
   });
 
   it('returns the months oldest first, with how they moved, and asks nobody', async () => {
     const { service, provider } = setup();
-    await service.load('org', acme);
+    await service.loadHistory('org', acme);
     provider.websiteHistory.mockClear();
 
     const read = await service.get('org');
@@ -366,7 +436,7 @@ describe('reading a website’s numbers', () => {
 
   it('shows a second workspace nothing of the first', async () => {
     const { service, db } = setup();
-    await service.load('org', acme);
+    await service.loadHistory('org', acme);
 
     expect(await service.get('other')).toMatchObject({
       site: null,
@@ -374,7 +444,7 @@ describe('reading a website’s numbers', () => {
     });
 
     // the same website there is its own, and pays its own history
-    await service.load('other', acme);
+    await service.loadHistory('other', acme);
     expect(db.data.seoSiteSnapshot).toHaveLength(6);
     expect((await service.get('org')).points).toHaveLength(3);
   });
@@ -468,7 +538,7 @@ describe('the weekly update', () => {
     await env.service.startDueRuns();
 
     expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
-    expect(env.provider.websiteHistory).toHaveBeenCalledTimes(1);
+    expect(env.provider.websiteHistory).not.toHaveBeenCalled();
     expect(env.spent()).toBe(before + 2);
     expect(website(env).nextRunAt).toEqual(nextWeek);
     expect(env.db.data.seoLookup.slice(-1)[0]).toMatchObject({
@@ -550,11 +620,11 @@ describe('the weekly update', () => {
     aiCheck(env);
     rankTracking(env);
     await due(env);
-    // the free 30: 17 spent, and the weeks of the two trackers are 4 and 3
+    // the free 30: 2 spent, and the weeks of the two trackers are 4 and 3
     env.db.data.credits.push({
       id: 'used',
       organizationId: 'org',
-      credits: 5,
+      credits: 20,
       createdAt: new Date(),
     });
 
@@ -580,7 +650,7 @@ describe('the weekly update', () => {
     env.db.data.credits.push({
       id: 'used',
       organizationId: 'org',
-      credits: 4,
+      credits: 19,
       createdAt: new Date(),
     });
 
@@ -631,8 +701,8 @@ describe('the weekly update', () => {
     await env.service.startDueRuns();
 
     expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
-    expect(env.spent('org')).toBe(19);
-    expect(env.spent('other')).toBe(17);
+    expect(env.spent('org')).toBe(4);
+    expect(env.spent('other')).toBe(2);
   });
 
   it('does nothing with SEO off', async () => {

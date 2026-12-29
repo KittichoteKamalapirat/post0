@@ -82,7 +82,7 @@ vi.mock('@post0/react/translation/get.transation.service.client', async () => {
 });
 
 const NONE: SeoChanges = { previous: null, first: null };
-const PRICES = { first: 17, update: 2 };
+const PRICES = { load: 2, history: 17 };
 
 const month = (value: string, keywords: number, visits: number) => ({
   month: `${value}-01T00:00:00.000Z`,
@@ -215,13 +215,11 @@ let state: {
   weekly: () => Promise<unknown>;
 };
 
-const sent = (method: string) =>
+const sent = (method: string, to = '/seo/overview/site') =>
   api.request.mock.calls
-    .filter(
-      ([path, options]) =>
-        path === '/seo/overview/site' && options?.method === method
-    )
+    .filter(([path, options]) => path === to && options?.method === method)
     .map(([, options]) => JSON.parse(options.body));
+const sentHistory = () => sent('POST', '/seo/overview/site/history');
 const reads = () =>
   api.request.mock.calls.filter(([path]) => path === '/seo/overview').length;
 
@@ -243,6 +241,9 @@ beforeEach(() => {
     }
     if (path === '/seo/overview/site') {
       return options.method === 'PUT' ? state.weekly() : state.load();
+    }
+    if (path === '/seo/overview/site/history') {
+      return state.load();
     }
     if (path === '/seo/checks') {
       return reply({
@@ -577,7 +578,7 @@ describe('the website numbers', () => {
     );
     expect(sent('POST')).toEqual([]);
     const before = reads();
-    await press('Show my numbers for 17 credits');
+    await press('Load my numbers for 2 credits');
 
     expect(sent('POST')).toEqual([{ domain: 'acme.com', market: 'de' }]);
     expect(reads()).toBeGreaterThan(before);
@@ -590,7 +591,7 @@ describe('the website numbers', () => {
     await card('Your website on Google');
 
     type('Website', 'not a website');
-    await press('Show my numbers for 17 credits');
+    await press('Load my numbers for 2 credits');
 
     expect(screen.getByText('Write a website like example.com.')).toBeTruthy();
     expect(sent('POST')).toEqual([]);
@@ -611,7 +612,7 @@ describe('the website numbers', () => {
     await card('Your website on Google');
 
     type('Website', 'acme.com');
-    await press('Show my numbers for 17 credits');
+    await press('Load my numbers for 2 credits');
 
     expect(
       screen.getByText(
@@ -620,49 +621,76 @@ describe('the website numbers', () => {
     ).toBeTruthy();
   });
 
-  it('updates the website it has for less, and loads another in full', async () => {
+  it('shows on each button what the server says it costs', async () => {
     show();
     await card('Your website on Google');
 
     await press('Update now for 2 credits');
     expect(sent('POST')).toEqual([{ domain: 'acme.com', market: 'gb' }]);
 
+    await press('Show the past 12 months for 17 credits');
+    expect(sentHistory()).toEqual([{ domain: 'acme.com', market: 'gb' }]);
+
     await press('Change website');
-    // the same website, written another way, costs the same
-    type('Website', 'https://www.acme.com/pricing');
-    expect(
-      screen.getByRole('button', { name: 'Show my numbers for 2 credits' })
-    ).toBeTruthy();
     type('Website', 'other.com');
-    await press('Show my numbers for 17 credits');
+    expect(
+      screen.queryByRole('button', { name: /past 12 months/ })
+    ).toBeNull();
+    await press('Load my numbers for 2 credits');
 
     expect(sent('POST')[1]).toEqual({ domain: 'other.com', market: 'gb' });
+  });
+
+  it('offers no history once the past 12 months are there', async () => {
+    serve(full({ website: website({ prices: { load: 2, history: null } }) }));
+    show();
+    const site = within(await card('Your website on Google'));
+
+    expect(
+      site.getByRole('button', { name: 'Update now for 2 credits' })
+    ).toBeTruthy();
+    expect(site.queryByRole('button', { name: /past 12 months/ })).toBeNull();
+  });
+
+  it('says why the history could not be loaded', async () => {
+    state.load = () =>
+      reply(
+        { message: 'You already have the past 12 months. Nothing was charged.' },
+        400
+      );
+    show();
+    await card('Your website on Google');
+
+    await press('Show the past 12 months for 17 credits');
+
+    expect(
+      screen.getByText(
+        'You already have the past 12 months. Nothing was charged.'
+      )
+    ).toBeTruthy();
   });
 
   it('offers more credits when they do not cover a load', async () => {
     serve(
       full({
         credits: { left: 1, limit: 300, monthly: true, canBuy: true },
-        website: website(),
       })
     );
     show();
     const site = within(await card('Your website on Google'));
+    const disabled = (name: string) =>
+      (site.getByRole('button', { name }) as HTMLButtonElement).disabled;
 
-    expect(
-      (
-        site.getByRole('button', {
-          name: 'Update now for 2 credits',
-        }) as HTMLButtonElement
-      ).disabled
-    ).toBe(true);
+    expect(disabled('Update now for 2 credits')).toBe(true);
+    expect(disabled('Show the past 12 months for 17 credits')).toBe(true);
     expect(site.getByText('This needs 2 credits and you have 1.')).toBeTruthy();
-    expect(site.getByRole('button', { name: 'Get more credits' })).toBeTruthy();
+    expect(
+      site.getAllByRole('button', { name: 'Get more credits' })
+    ).toHaveLength(1);
   });
 
   it('offers a plan to a workspace out of free credits', async () => {
-    serve(nothing({ credits: { left: 5, limit: 30, monthly: false } }));
-    nav.push('/seo?tab=overview');
+    serve(full({ credits: { left: 5, limit: 30, monthly: false } }));
     show();
     const site = within(await card('Your website on Google'));
 
