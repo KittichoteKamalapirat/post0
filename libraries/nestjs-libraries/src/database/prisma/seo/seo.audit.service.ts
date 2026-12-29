@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { TemporalService } from 'nestjs-temporal-core';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import {
   SeoAudit,
   SeoAuditDetail,
@@ -189,6 +190,10 @@ export class SeoAuditService {
     const audit = await this._repository.getAudit(org, id);
     if (audit?.status !== 'running') {
       return;
+    }
+    // asked for before the list left this workspace out, and closed unread
+    if (seoOrgs()?.includes(org) === false) {
+      return this.fail(org, id);
     }
     const known = (await this._repository.getCrawled(
       org,
