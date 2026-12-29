@@ -1533,6 +1533,7 @@ describe('the plan', () => {
           doneAt: at,
           before: { value: 30, date: at },
           now: { value: 42, date: later },
+          unmeasured: null,
         },
         {
           id: 'd2',
@@ -1541,6 +1542,7 @@ describe('the plan', () => {
           doneAt: at,
           before: { value: null, date: at },
           now: { value: 8, date: later },
+          unmeasured: null,
         },
         {
           id: 'd3',
