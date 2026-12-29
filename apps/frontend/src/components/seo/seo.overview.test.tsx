@@ -1469,6 +1469,55 @@ describe('the plan', () => {
     await press(`Done: ${COMPARE}`);
 
     expect(screen.getByText('This is no longer in your plan.')).toBeTruthy();
+    expect(screen.queryByText(`Marked done: ${COMPARE}`)).toBeNull();
+  });
+
+  // the button that was pressed leaves with its row
+  it('moves focus to the plan after Done and says what was marked', async () => {
+    show();
+    const before = within(await region("This week's plan"));
+    servePlan({ next: [ITEMS.pageTwo, ITEMS.fixSite] });
+
+    await press(`Done: ${COMPARE}`);
+
+    expect(
+      before.queryByRole('button', { name: `Done: ${COMPARE}` })
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      before.getByRole('heading', { level: 2, name: "This week's plan" })
+    );
+    expect(before.getByRole('status').textContent).toBe(
+      `Marked done: ${COMPARE}`
+    );
+  });
+
+  it('keeps the results heading, with focus and a line, after the last Undo', async () => {
+    const at = '2026-12-20T09:00:00.000Z';
+    servePlan({
+      done: [
+        {
+          id: 'd1',
+          item: ITEMS.compare,
+          metric: null,
+          doneAt: at,
+          before: null,
+          now: null,
+          unmeasured: null,
+        },
+      ],
+    });
+    show();
+    await region(RESULTS);
+    servePlan({ done: [] });
+
+    await press(`Undo: ${COMPARE}`);
+
+    const block = within(await region(RESULTS));
+    expect(document.activeElement).toBe(
+      block.getByRole('heading', { level: 2, name: RESULTS })
+    );
+    expect(block.getByRole('status').textContent).toBe(`Undone: ${COMPARE}`);
+    expect(block.queryByRole('list')).toBeNull();
   });
 
   it('shows how the done work went, and takes one back', async () => {
