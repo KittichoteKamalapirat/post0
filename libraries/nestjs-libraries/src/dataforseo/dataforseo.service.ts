@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { orderBy, sortBy, uniqBy } from 'lodash';
+import { orderBy, sortBy, sum, uniqBy } from 'lodash';
 import {
   SEO_INTENTS,
   SEO_MARKETS,
@@ -188,7 +188,8 @@ export const shortText = (value: unknown) =>
 const numberOrNull = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-// null for a row that does not say how many searches, which is no number to show
+// null for a row that does not say how many searches, or that has searches and
+// not one word on where they rank
 const websiteNumbers = (metrics: any): SeoWebsiteNumbers | null => {
   const organic = metrics?.organic;
   const keywords = numberOrNull(organic?.count);
@@ -197,13 +198,12 @@ const websiteNumbers = (metrics: any): SeoWebsiteNumbers | null => {
     return null;
   }
 
-  const at = (...buckets: string[]) =>
-    buckets.reduce(
-      (sum, bucket) => sum + (numberOrNull(organic[bucket]) ?? 0),
-      0
-    );
-  return {
-    keywords,
+  // a position that was left out is not a 0
+  const at = (...buckets: string[]) => {
+    const counts = buckets.map((bucket) => numberOrNull(organic[bucket]));
+    return counts.includes(null) ? null : sum(counts);
+  };
+  const positions = {
     top3: at('pos_1', 'pos_2_3'),
     from4To10: at('pos_4_10'),
     from11To20: at('pos_11_20'),
@@ -217,8 +217,12 @@ const websiteNumbers = (metrics: any): SeoWebsiteNumbers | null => {
       'pos_81_90',
       'pos_91_100'
     ),
-    visits: Math.round(visits),
   };
+  if (keywords && Object.values(positions).every((p) => p === null)) {
+    return null;
+  }
+
+  return { keywords, ...positions, visits: Math.round(visits) };
 };
 
 const firstOfMonth = (year: number, month: number) =>
@@ -505,10 +509,13 @@ export class DataforseoService {
     return { result: done.result?.[0], cost: done.cost };
   }
 
-  private async websiteRows(
+  // The months read from the rows of a website's numbers. Rows that are there
+  // and cannot be read are our failure to tell, not news about the website
+  private async websiteMonths(
     path: string,
     domain: string,
     market: SeoMarket,
+    monthOf: (row: any) => Date | null,
     options: object = {}
   ) {
     const { locationCode, languageCode } = SEO_MARKETS[market];
@@ -522,23 +529,44 @@ export class DataforseoService {
       },
       LABS_TIMEOUT
     );
-    return { rows: (result?.items || []) as any[], cost };
+
+    // null is the provider having no rows for the website
+    const items = result?.items;
+    const rows = (Array.isArray(items) ? items : []).map((row: any) => ({
+      month: monthOf(row),
+      numbers: websiteNumbers(row?.metrics),
+      searches: row?.metrics?.organic?.count,
+    }));
+    const months = rows.flatMap(({ month, numbers }) =>
+      month && numbers ? [{ month, ...numbers }] : []
+    );
+    if (
+      items !== null &&
+      (!Array.isArray(items) ||
+        (rows.length && !months.length) ||
+        rows.some(({ numbers, searches }) => !numbers && searches > 0))
+    ) {
+      throw new DataforseoError(
+        `DataForSEO ${path}: no numbers could be read`,
+        0,
+        cost
+      );
+    }
+    return { months: sortBy(months, 'month') as SeoWebsiteMonth[], cost };
   }
 
-  // the website's numbers as they are now
+  // the website's numbers as they are now, counted for the month they are
+  // asked in
   async websiteNumbers(domain: string, market: SeoMarket) {
-    const { rows, cost } = await this.websiteRows(
-      'domain_rank_overview',
-      domain,
-      market
-    );
-    const numbers = websiteNumbers(rows[0]?.metrics);
     const now = new Date();
     const month = firstOfMonth(now.getUTCFullYear(), now.getUTCMonth() + 1);
-    return {
-      months: numbers ? [{ month, ...numbers }] : ([] as SeoWebsiteMonth[]),
-      cost,
-    };
+    const { months, cost } = await this.websiteMonths(
+      'domain_rank_overview',
+      domain,
+      market,
+      (row) => (row ? month : null)
+    );
+    return { months: months.slice(0, 1), cost };
   }
 
   // one row of numbers a month, oldest first
@@ -548,24 +576,19 @@ export class DataforseoService {
       now.getUTCFullYear(),
       now.getUTCMonth() + 2 - WEBSITE_MONTHS
     );
-    const { rows, cost } = await this.websiteRows(
+    return this.websiteMonths(
       'historical_rank_overview',
       domain,
       market,
+      (row) =>
+        Number.isInteger(row?.year) &&
+        Number.isInteger(row?.month) &&
+        row.month >= 1 &&
+        row.month <= 12
+          ? firstOfMonth(row.year, row.month)
+          : null,
       { date_from: from.toISOString().slice(0, 10) }
     );
-
-    const months = rows.flatMap(({ year, month, metrics }) => {
-      const numbers = websiteNumbers(metrics);
-      return numbers &&
-        Number.isInteger(year) &&
-        Number.isInteger(month) &&
-        month >= 1 &&
-        month <= 12
-        ? [{ month: firstOfMonth(year, month), ...numbers }]
-        : [];
-    });
-    return { months: sortBy(months, 'month'), cost };
   }
 
   // Two sources at once: searches that contain the seed, and searches from the

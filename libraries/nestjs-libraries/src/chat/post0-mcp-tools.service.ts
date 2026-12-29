@@ -559,10 +559,10 @@ const websiteSchema = z
           keywords: z
             .number()
             .describe('Google searches the website shows up for.'),
-          top3: z.number(),
-          from4To10: z.number(),
-          from11To20: z.number(),
-          from21To100: z.number(),
+          top3: z.number().nullable(),
+          from4To10: z.number().nullable(),
+          from11To20: z.number().nullable(),
+          from21To100: z.number().nullable(),
           estimatedVisits: z
             .number()
             .describe(

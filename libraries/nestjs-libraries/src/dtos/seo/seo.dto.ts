@@ -142,10 +142,11 @@ export type SeoRankTracking = {
 export type SeoWebsiteNumbers = {
   // searches the website shows up for, and how far down
   keywords: number;
-  top3: number;
-  from4To10: number;
-  from11To20: number;
-  from21To100: number;
+  // null when the provider did not tell
+  top3: number | null;
+  from4To10: number | null;
+  from11To20: number | null;
+  from21To100: number | null;
   // estimated visits from Google a month, not the website's real traffic
   visits: number;
 };

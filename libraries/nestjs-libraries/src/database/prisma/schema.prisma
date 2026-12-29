@@ -1282,12 +1282,13 @@ model SeoSiteSnapshot {
   market         String
   // the first day of the month, UTC
   month          DateTime
-  // searches the website shows up for, and how far down
+  // searches the website shows up for, and how far down. A position is empty
+  // when the provider did not tell
   keywords       Int
-  top3           Int
-  from4To10      Int
-  from11To20     Int
-  from21To100    Int
+  top3           Int?
+  from4To10      Int?
+  from11To20     Int?
+  from21To100    Int?
   // estimated visits from Google a month
   visits         Int
   // history | live

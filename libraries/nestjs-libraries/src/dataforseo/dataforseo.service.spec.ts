@@ -686,6 +686,25 @@ describe('DataforseoService', () => {
       }
     );
 
+    it('cannot read a history with one month whose positions are gone', async () => {
+      route({
+        [history]: found(
+          overview([
+            item(undefined, { year: 2026, month: 3 }),
+            item(
+              { organic: { count: 553, etv: 1234 } },
+              { year: 2026, month: 4 }
+            ),
+          ]),
+          0.1
+        ),
+      });
+
+      await expect(
+        service.websiteHistory('acme.com', 'us')
+      ).rejects.toMatchObject({ cost: 0.1 });
+    });
+
     it('steps over a null row beside good ones', async () => {
       route({
         [current]: found(overview([null, item()]), 0),

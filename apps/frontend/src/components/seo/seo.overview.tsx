@@ -889,19 +889,26 @@ const WebsiteCard: FC<{
               </div>
             );
           })}
-          <p className="text-[13px] text-post0-muted">
-            {t(
-              'seo_overview_buckets',
-              'Top 3: {{top3}} · 4 to 10: {{from4}} · 11 to 20: {{from11}} · 21 to 100: {{from21}}',
-              {
-                top3: figure(latest.top3),
-                from4: figure(latest.from4To10),
-                from11: figure(latest.from11To20),
-                from21: figure(latest.from21To100),
-                interpolation: plain,
-              }
-            )}
-          </p>
+          {[
+            latest.top3,
+            latest.from4To10,
+            latest.from11To20,
+            latest.from21To100,
+          ].every((count) => count !== null) && (
+            <p className="text-[13px] text-post0-muted">
+              {t(
+                'seo_overview_buckets',
+                'Top 3: {{top3}} · 4 to 10: {{from4}} · 11 to 20: {{from11}} · 21 to 100: {{from21}}',
+                {
+                  top3: figure(latest.top3!),
+                  from4: figure(latest.from4To10!),
+                  from11: figure(latest.from11To20!),
+                  from21: figure(latest.from21To100!),
+                  interpolation: plain,
+                }
+              )}
+            </p>
+          )}
           <p className="text-[13px] text-post0-muted">
             {t(
               'seo_overview_estimate',

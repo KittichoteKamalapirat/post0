@@ -65,7 +65,7 @@ const KINDS: Record<SeoLookupKind, Kind & { price: number }> & {
   website: {
     counter: 'seoWebsite',
     failed:
-      'We could not get your website numbers from Google. You were not charged.',
+      'We could not read the numbers. Nothing was charged. Please try again later.',
     running: 'Your website numbers are already loading. Wait for them.',
     daily: 'You loaded website numbers a lot today. Try again tomorrow.',
   },
