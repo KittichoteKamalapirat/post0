@@ -112,8 +112,8 @@ final class Post0UITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureAuthenticated"]
         app.launch()
-        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
-        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Account"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Account"].tap()
         app.buttons["settingsWorkspace"].tap()
         let button = app.buttons["deleteAccountButton"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
@@ -125,7 +125,7 @@ final class Post0UITests: XCTestCase {
         alert.buttons["Cancel"].tap()
         XCTAssertTrue(button.exists)
         app.navigationBars.firstMatch.buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["settingsDoneButton"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settingsWorkspace"].waitForExistence(timeout: 5))
     }
 
     func testGuestCanReachDeleteWithoutRegistering() {
@@ -221,8 +221,8 @@ final class Post0UITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureAuthenticated"]
         app.launch()
-        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
-        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Account"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Account"].tap()
         let workspace = app.buttons["settingsWorkspace"]
         XCTAssertTrue(workspace.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["shane.creator@example.com"].exists)
@@ -241,8 +241,8 @@ final class Post0UITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureAuthenticated"]
         app.launch()
-        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
-        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Account"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Account"].tap()
         XCTAssertTrue(app.buttons["resetOnboardingButton"].waitForExistence(timeout: 5))
         scrollTo(app.buttons["resetOnboardingButton"], in: app)
         app.buttons["resetOnboardingButton"].tap()
@@ -280,7 +280,7 @@ final class Post0UITests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["publicationHistory"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["newPostButton"].exists)
-        XCTAssertTrue(app.buttons["settingsButton"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Account"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["publicationRow.fixture-scheduled"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["publicationRow.fixture-processing"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["publicationRow.fixture-published"].exists)
@@ -289,14 +289,15 @@ final class Post0UITests: XCTestCase {
         scrollTo(failedRow, in: app)
         XCTAssertTrue(failedRow.exists)
 
-        app.buttons["settingsButton"].tap()
+        app.tabBars.buttons["Account"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["settingsView"].waitForExistence(timeout: 5))
         attachScreenshot(named: "Settings")
         XCTAssertTrue(app.buttons["resetOnboardingButton"].exists)
         scrollTo(app.buttons["signOutButton"], in: app)
         XCTAssertTrue(app.buttons["signOutButton"].exists)
         attachScreenshot(named: "authenticated-settings")
-        app.buttons["settingsDoneButton"].tap()
+        XCTAssertFalse(app.buttons["settingsDoneButton"].exists)
+        app.tabBars.buttons["Posts"].tap()
 
         for _ in 0..<5 { app.swipeDown() }
         app.buttons["newPostButton"].tap()
@@ -539,6 +540,49 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(signIn.waitForExistence(timeout: 5))
     }
 
+    func testTabsMatchTheWebsitePhoneBar() {
+        let app = launchScenario("historyLoaded")
+        XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.tabBars.buttons.allElementsBoundByIndex.map(\.label), ["Posts", "Ideas", "Grow", "Account"])
+        attachScreenshot(named: "tab-posts")
+
+        app.tabBars.buttons["Ideas"].tap()
+        XCTAssertTrue(app.staticTexts["Inspiration"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["saveLinkButton"].exists)
+        attachScreenshot(named: "tab-ideas")
+
+        app.tabBars.buttons["Grow"].tap()
+        XCTAssertTrue(app.staticTexts["Analytics"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["newPostButton"].exists)
+        attachScreenshot(named: "tab-grow")
+
+        app.tabBars.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["settingsChannels"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["newPostButton"].exists)
+        XCTAssertFalse(app.buttons["settingsDoneButton"].exists)
+        attachScreenshot(named: "tab-account")
+
+        // A page opened inside Account goes back to Account.
+        app.buttons["settingsChannels"].tap()
+        XCTAssertTrue(app.buttons["settingsAddChannel"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "tab-account-channels")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["settingsChannels"].waitForExistence(timeout: 5))
+
+        // The composer covers the tabs and goes back to the page it was opened from, also after a visit to Account.
+        for tab in ["Posts", "Grow"] {
+            app.tabBars.buttons[tab].tap()
+            XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
+            app.buttons["newPostButton"].tap()
+            XCTAssertTrue(app.buttons["chooseVideoButton"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.tabBars.buttons["Account"].isHittable)
+            attachScreenshot(named: "composer-from-\(tab)")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.tabBars.buttons[tab].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.tabBars.buttons[tab].isSelected)
+        }
+    }
+
     func testCalendarOpensDayAgenda() {
         let app = XCUIApplication()
         app.launchArguments = ["-post0FixtureScenario", "historyLoaded", "-post0CalendarFirst"]
@@ -547,7 +591,7 @@ final class Post0UITests: XCTestCase {
         XCTAssertTrue(day.waitForExistence(timeout: 5))
         let filter = app.buttons["filterChannels"]
         XCTAssertTrue(filter.exists)
-        XCTAssertLessThan(app.buttons["settingsButton"].frame.midX, filter.frame.midX)
+        XCTAssertFalse(app.buttons["settingsButton"].exists)
         XCTAssertGreaterThan(app.buttons["newPostButton"].frame.midX, app.frame.midX)
         XCTAssertFalse(app.buttons["All channels"].exists)
         filter.tap()
@@ -836,7 +880,7 @@ final class Post0UITests: XCTestCase {
 
     private func openInspiration(_ scenario: String) -> XCUIApplication {
         let app = launchScenario(scenario)
-        let tab = app.tabBars.buttons["Inspiration"]
+        let tab = app.tabBars.buttons["Ideas"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         return app
