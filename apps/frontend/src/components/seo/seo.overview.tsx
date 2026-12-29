@@ -34,17 +34,16 @@ import {
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
 import { RowLink } from '@post0/frontend/components/seo/seo.insights';
-import { UpgradeButton } from '@post0/frontend/components/seo/seo.weekly';
+import {
+  lastWeek,
+  plain,
+  UpgradeButton,
+  usePointsText,
+} from '@post0/frontend/components/seo/seo.weekly';
 import {
   BuyCredits,
   CreditsLeft,
 } from '@post0/frontend/components/seo/seo.credits';
-
-// runs are 7 days apart, so a longer gap means a week was missed
-const ABOUT_A_WEEK = 10 * 24 * 60 * 60 * 1000;
-
-// React escapes what is shown already
-const plain = { escapeValue: false };
 
 const MARKETS = Object.entries(SEO_MARKETS).map(([id, { label }]) => ({
   id: id as SeoMarket,
@@ -65,46 +64,6 @@ const monthNumber = (value: string) => {
 };
 
 const figure = (value: number) => value.toLocaleString('en-US');
-
-const lastWeek = (latest: string, since: string) =>
-  Date.parse(latest) - Date.parse(since) < ABOUT_A_WEEK;
-
-// how a score moved. recent: since the check of the week before
-const usePointsText = () => {
-  const t = useT();
-
-  return ({ by, since }: SeoChange, recent: boolean) => {
-    const count = Math.abs(by);
-    const date = seoDate(since);
-    if (recent) {
-      if (!by) {
-        return t('seo_weekly_same', 'Same as last week');
-      }
-      return by > 0
-        ? t('seo_weekly_up', 'Up {{count}} points since last week', { count })
-        : t('seo_weekly_down', 'Down {{count}} points since last week', {
-            count,
-          });
-    }
-    if (!by) {
-      return t('seo_weekly_same_date', 'Same as on {{date}}', {
-        date,
-        interpolation: plain,
-      });
-    }
-    return by > 0
-      ? t('seo_weekly_up_date', 'Up {{count}} points since {{date}}', {
-          count,
-          date,
-          interpolation: plain,
-        })
-      : t('seo_weekly_down_date', 'Down {{count}} points since {{date}}', {
-          count,
-          date,
-          interpolation: plain,
-        });
-  };
-};
 
 const useTop10Text = () => {
   const t = useT();

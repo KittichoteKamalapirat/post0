@@ -34,6 +34,7 @@ const setup = () => {
     model,
     model,
     db.transaction as never,
+    model,
     model
   );
   // the provider is never asked anything by a read

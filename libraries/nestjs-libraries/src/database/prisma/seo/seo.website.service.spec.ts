@@ -71,6 +71,7 @@ const setup = ({ configured = true, bought = 0, pro = true } = {}) => {
     model,
     model,
     db.transaction as never,
+    model,
     model
   );
   const provider = {

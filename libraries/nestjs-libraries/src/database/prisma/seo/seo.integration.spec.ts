@@ -77,6 +77,7 @@ integration('SEO in PostgreSQL', () => {
       model,
       model,
       model,
+      model,
       model
     );
     credits = new SubscriptionRepository(

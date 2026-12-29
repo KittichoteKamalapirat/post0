@@ -121,7 +121,8 @@ export class SeoRepository {
     private _seoTracker: PrismaRepository<'seoTracker'>,
     private _seoRankTracker: PrismaRepository<'seoRankTracker'>,
     private _transaction: PrismaTransaction,
-    private _seoWebsite: PrismaRepository<'seoWebsite' | 'seoSiteSnapshot'>
+    private _seoWebsite: PrismaRepository<'seoWebsite'>,
+    private _seoSiteSnapshot: PrismaRepository<'seoSiteSnapshot'>
   ) {}
 
   createCheck(
@@ -1026,7 +1027,7 @@ export class SeoRepository {
 
   // the newest months of one website in one country, oldest first
   async getSiteSnapshots(org: string, domain: string, market: string) {
-    const newest = await this._seoWebsite.model.seoSiteSnapshot.findMany({
+    const newest = await this._seoSiteSnapshot.model.seoSiteSnapshot.findMany({
       where: { organizationId: org, domain, market },
       orderBy: { month: 'desc' },
       select: {
