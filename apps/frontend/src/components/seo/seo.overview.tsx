@@ -22,6 +22,7 @@ import {
   SeoPaused,
   SeoPlanDetail,
   SeoTrends,
+  SeoWebsiteLoaded,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
   useSeoPlan,
@@ -592,8 +593,12 @@ const AuditCard: FC<{
   );
 };
 
-// the one call that is charged, from the form and from "Update now"
-const useLoadWebsite = (onChanged: () => unknown) => {
+// the one call that is charged, from the form and from "Update now". `onUnread`
+// is told with every press whether the list of searches could not be read
+const useLoadWebsite = (
+  onChanged: () => unknown,
+  onUnread: (unread: SeoWebsiteLoaded['unread']) => void
+) => {
   const t = useT();
   const fetch = useFetch();
   const [loading, setLoading] = useState(false);
@@ -607,12 +612,15 @@ const useLoadWebsite = (onChanged: () => unknown) => {
     );
     setLoading(true);
     setError(null);
+    onUnread(undefined);
     try {
       const response = await fetch(
         history ? '/seo/overview/site/history' : '/seo/overview/site',
         { method: 'POST', body: JSON.stringify({ domain, market }) }
       );
-      if (!response.ok) {
+      if (response.ok) {
+        onUnread(((await response.json()) as SeoWebsiteLoaded).unread);
+      } else {
         setError((await serverMessage(response)) || failed);
       }
       // one that failed can still have moved the balance
@@ -675,11 +683,12 @@ const LoadForm: FC<{
   website: SeoTrends['website'];
   credits: SeoTrends['credits'];
   onChanged: () => unknown;
+  onUnread: (unread: SeoWebsiteLoaded['unread']) => void;
   onLoaded: () => void;
   onCancel?: () => void;
-}> = ({ website, credits, onChanged, onLoaded, onCancel }) => {
+}> = ({ website, credits, onChanged, onUnread, onLoaded, onCancel }) => {
   const t = useT();
-  const { load, loading, error } = useLoadWebsite(onChanged);
+  const { load, loading, error } = useLoadWebsite(onChanged, onUnread);
   const [typed, setTyped] = useState<string | null>(null);
   const [chosen, setChosen] = useState<SeoMarket | null>(null);
   const [tried, setTried] = useState(false);
@@ -756,10 +765,11 @@ const Update: FC<{
   website: SeoTrends['website'];
   credits: SeoTrends['credits'];
   onChanged: () => unknown;
+  onUnread: (unread: SeoWebsiteLoaded['unread']) => void;
   onChange: () => void;
-}> = ({ website, credits, onChanged, onChange }) => {
+}> = ({ website, credits, onChanged, onUnread, onChange }) => {
   const t = useT();
-  const { load, loading, error } = useLoadWebsite(onChanged);
+  const { load, loading, error } = useLoadWebsite(onChanged, onUnread);
   const { site, updatedAt, prices } = website;
   // one line for what the balance does not cover, the cheaper one first
   const wanted =
@@ -942,6 +952,8 @@ const WebsiteCard: FC<{
   const searches = useSearchesText();
   const visits = useVisitsText();
   const [changing, setChanging] = useState(false);
+  // held here: the form it can come from is gone once the numbers are in
+  const [unread, setUnread] = useState<SeoWebsiteLoaded['unread']>();
   const { site, points, change, enabled } = website;
   const latest = points[points.length - 1];
   const searchesTitle = t('seo_overview_searches', 'Searches you show up for');
@@ -1023,7 +1035,7 @@ const WebsiteCard: FC<{
               'Estimated visits from Google a month. An estimate from search positions, not your real traffic.'
             )}
           </p>
-          <SeoClosest searches={closest} />
+          <SeoClosest searches={closest} unread={unread} />
         </>
       ) : (
         <Empty
@@ -1045,6 +1057,7 @@ const WebsiteCard: FC<{
           website={website}
           credits={credits}
           onChanged={onChanged}
+          onUnread={setUnread}
           onLoaded={() => setChanging(false)}
           onCancel={latest ? () => setChanging(false) : undefined}
         />
@@ -1053,6 +1066,7 @@ const WebsiteCard: FC<{
           website={website}
           credits={credits}
           onChanged={onChanged}
+          onUnread={setUnread}
           onChange={() => setChanging(true)}
         />
       )}

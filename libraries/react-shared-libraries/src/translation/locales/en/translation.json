@@ -1372,6 +1372,7 @@
   "seo_plan_closest": "Closest to page 1",
   "seo_plan_closest_none": "We found no searches between positions 11 and 100.",
   "seo_plan_closest_missing": "Update your numbers to see the searches nearest page 1.",
+  "seo_plan_closest_unread": "We could not read your searches this time. We charged {{charged}} credits, not {{price}}.",
   "seo_plan_listed": "Listed {{date}}",
   "seo_plan_volume_one": "{{number}} search a month",
   "seo_plan_volume_other": "{{number}} searches a month",

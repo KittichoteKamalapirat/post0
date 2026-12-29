@@ -216,6 +216,13 @@ export type SeoRankSummary = {
 };
 
 // everything the SEO overview shows, all from what is stored
+// what a press that loads a website answers. `unread` is there when the list of
+// searches could not be read: what was charged, and what the load costs
+export type SeoWebsiteLoaded = {
+  id: string;
+  unread?: { credits: number; price: number };
+};
+
 export type SeoTrends = {
   // whether any block has something to show
   hasData: boolean;

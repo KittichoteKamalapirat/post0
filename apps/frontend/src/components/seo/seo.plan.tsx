@@ -33,6 +33,7 @@ import {
   SeoPlanDetail,
   SeoPlanItem,
   SeoPlanResult,
+  SeoWebsiteLoaded,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 export const figure = (value: number) => value.toLocaleString('en-US');
@@ -773,57 +774,78 @@ export const SeoPositions: FC<{
 };
 
 // searches the website shows up for behind page 1. `searches` is undefined
-// while the plan is read, null before they were listed
+// while the plan is read, null before they were listed. `unread` is there after
+// a load that could not read them, and takes the place of the invite to update
 export const SeoClosest: FC<{
   searches: SeoPlanDetail['searches'] | undefined;
-}> = ({ searches }) => {
+  unread: SeoWebsiteLoaded['unread'];
+}> = ({ searches, unread }) => {
   const t = useT();
   const title = t('seo_plan_closest', 'Closest to page 1');
+  const problem = (
+    <Problem
+      text={
+        unread &&
+        t(
+          'seo_plan_closest_unread',
+          'We could not read your searches this time. We charged {{charged}} credits, not {{price}}.',
+          { charged: unread.credits, price: unread.price }
+        )
+      }
+    />
+  );
 
   if (searches === undefined) {
-    return null;
+    return problem;
   }
 
   if (!searches?.rows.length) {
     return (
       <div className="flex flex-col gap-[2px]">
         <h3 className="text-[13px] font-[600]">{title}</h3>
-        <p className="text-[12px] text-post0-muted">
-          {searches
-            ? t(
-                'seo_plan_closest_none',
-                'We found no searches between positions 11 and 100.'
-              )
-            : t(
-                'seo_plan_closest_missing',
-                'Update your numbers to see the searches nearest page 1.'
-              )}
-        </p>
+        {unread ? (
+          problem
+        ) : (
+          <p className="text-[12px] text-post0-muted">
+            {searches
+              ? t(
+                  'seo_plan_closest_none',
+                  'We found no searches between positions 11 and 100.'
+                )
+              : t(
+                  'seo_plan_closest_missing',
+                  'Update your numbers to see the searches nearest page 1.'
+                )}
+          </p>
+        )}
       </div>
     );
   }
 
   return (
-    <Rows
-      title={title}
-      about={t('seo_plan_listed', 'Listed {{date}}', {
-        date: seoDate(searches.listedAt),
-        interpolation: plain,
-      })}
-      rows={searches.rows.map(({ keyword, position, volume }) => ({
-        key: keyword,
-        main: keyword,
-        note: t('seo_plan_volume', '{{number}} searches a month', {
-          count: volume,
-          number: figure(volume),
+    <>
+      {problem}
+      <Rows
+        title={title}
+        about={t('seo_plan_listed', 'Listed {{date}}', {
+          date: seoDate(searches.listedAt),
           interpolation: plain,
-        }),
-        end: t('seo_plan_at', 'Position {{position}}', { position }),
-      }))}
-      more={(count) =>
-        t('seo_plan_more_searches', '{{count}} more searches', { count })
-      }
-    />
+        })}
+        rows={searches.rows.map(({ keyword, position, volume }) => ({
+          key: keyword,
+          main: keyword,
+          note: t('seo_plan_volume', '{{number}} searches a month', {
+            count: volume,
+            number: figure(volume),
+            interpolation: plain,
+          }),
+          end: t('seo_plan_at', 'Position {{position}}', { position }),
+        }))}
+        more={(count) =>
+          t('seo_plan_more_searches', '{{count}} more searches', { count })
+        }
+      />
+    </>
   );
 };
 

@@ -33,6 +33,7 @@ import {
   SeoMarket,
   SeoRank,
   LoadSeoWebsiteDto,
+  SeoWebsiteLoaded,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 // A credit covers up to 1 cent of what DataForSEO bills: a keyword search costs
@@ -400,7 +401,7 @@ export class SeoLookupService {
   // This month's numbers of a website, or with `history` the past 12 months.
   // Nothing comes back when `allowed` says no, or when another sweep took a
   // weekly update
-  checkWebsite(
+  async checkWebsite(
     org: string,
     { domain, market }: LoadSeoWebsiteDto,
     history: boolean,
@@ -408,7 +409,9 @@ export class SeoLookupService {
     allowed?: Allowed
   ) {
     const price = SEO_WEBSITE_PRICES[history ? 'history' : 'load'];
-    return this.run(
+    // set when the list of searches of this month was asked for and not read
+    let unread: SeoWebsiteLoaded['unread'];
+    const lookup = await this.run(
       org,
       'website',
       { domain, market, history },
@@ -436,6 +439,9 @@ export class SeoLookupService {
         const list = history
           ? undefined
           : await this.nearPageOne(org, { domain, market }, months[0].keywords);
+        if (list && !list.searches) {
+          unread = { credits: list.credits, price };
+        }
         return {
           website: {
             domain,
@@ -458,6 +464,7 @@ export class SeoLookupService {
         cap: history ? KINDS.websiteHistory : undefined,
       }
     );
+    return lookup && { ...lookup, unread };
   }
 
   async getLookups(org: string, kind: SeoLookupKind) {
