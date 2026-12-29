@@ -104,7 +104,13 @@ const nothing = (patch: Partial<SeoTrends> = {}): SeoTrends => ({
     points: [],
     change: { keywords: NONE, visits: NONE },
     updatedAt: null,
-    weekly: { on: false, available: false, nextRunAt: null, skipped: null },
+    weekly: {
+      on: false,
+      available: false,
+      nextRunAt: null,
+      skipped: null,
+      skippedAt: null,
+    },
     prices: PRICES,
     enabled: true,
     suggested: null,
@@ -133,7 +139,13 @@ const website = (
     },
   },
   updatedAt: '2026-12-22T09:00:00.000Z',
-  weekly: { on: false, available: true, nextRunAt: null, skipped: null },
+  weekly: {
+    on: false,
+    available: true,
+    nextRunAt: null,
+    skipped: null,
+    skippedAt: null,
+  },
   prices: PRICES,
   enabled: true,
   suggested: { domain: 'acme.com', market: 'gb' },
@@ -740,6 +752,7 @@ describe('the website numbers', () => {
             available: true,
             nextRunAt: '2026-12-29T09:00:00.000Z',
             skipped: null,
+            skippedAt: null,
           },
         }),
       })
@@ -764,6 +777,7 @@ describe('the website numbers', () => {
             available: false,
             nextRunAt: null,
             skipped: null,
+            skippedAt: null,
           },
         }),
       })
@@ -794,6 +808,7 @@ describe('the website numbers', () => {
             available: false,
             nextRunAt: '2026-12-29T09:00:00.000Z',
             skipped: null,
+            skippedAt: null,
           },
         }),
       })
@@ -822,6 +837,7 @@ describe('the website numbers', () => {
             available: true,
             nextRunAt: '2026-12-29T09:00:00.000Z',
             skipped: 'credits',
+            skippedAt: '2026-12-22T09:00:00.000Z',
           },
         }),
       })
@@ -834,6 +850,34 @@ describe('the website numbers', () => {
         'The last weekly update did not run: not enough credits. We try again in a week.'
       )
     ).toBeTruthy();
+  });
+
+  it.each([
+    ['failed', 'failed'],
+    ['no_numbers', 'found no numbers for this website'],
+  ])('says when the last weekly update %s', async (skipped, words) => {
+    serve(
+      full({
+        website: website({
+          weekly: {
+            on: true,
+            available: true,
+            nextRunAt: '2026-12-29T09:00:00.000Z',
+            skipped,
+            skippedAt: '2026-12-22T09:00:00.000Z',
+          },
+        }),
+      })
+    );
+    show();
+    const site = within(await card('Your website on Google'));
+
+    expect(
+      site.getByText(
+        `Last update on ${day('2026-12-22T09:00:00.000Z')} ${words}. We try again on ${day('2026-12-29T09:00:00.000Z')}.`
+      )
+    ).toBeTruthy();
+    expect(site.queryByText(/Next update/)).toBeNull();
   });
 
   it('keeps the numbers when the provider is not set up', async () => {

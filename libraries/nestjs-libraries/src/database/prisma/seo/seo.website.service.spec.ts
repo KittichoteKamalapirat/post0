@@ -499,6 +499,7 @@ describe('reading a website’s numbers', () => {
         available: false,
         nextRunAt: null,
         skipped: null,
+        skippedAt: null,
       },
       prices: { load: 2, history: null },
       enabled: true,
@@ -621,6 +622,7 @@ describe('the weekly update', () => {
       available: true,
       nextRunAt: after.toISOString(),
       skipped: null,
+      skippedAt: null,
     });
   });
 
@@ -771,6 +773,64 @@ describe('the weekly update', () => {
     expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
     expect(env.spent()).toBe(before);
     expect(website(env).nextRunAt).toEqual(nextWeek);
+  });
+
+  const lastUpdate = async (env: Env) => {
+    const { skipped, skippedAt } = (await env.service.get('org')).weekly;
+    return { skipped, skippedAt };
+  };
+  const failedUpdate = async (env: Env, answer = 'down') => {
+    env.provider.websiteNumbers.mockImplementationOnce(async () => {
+      if (answer === 'down') {
+        throw new DataforseoError(answer, 50000, 0.012);
+      }
+      return { months: [], cost: 0.012 };
+    });
+    await env.service.startDueRuns();
+  };
+
+  it.each([
+    ['down', 'failed'],
+    ['nothing', 'no_numbers'],
+  ])(
+    'keeps what happened to an update when the provider is %s, until a good one',
+    async (answer, skipped) => {
+      const env = setup();
+      aiCheck(env);
+      await due(env);
+
+      await failedUpdate(env, answer);
+
+      expect(await lastUpdate(env)).toEqual({
+        skipped,
+        skippedAt: '2026-12-15T12:00:00.000Z',
+      });
+
+      jest.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+      await env.service.startDueRuns();
+      expect(await lastUpdate(env)).toEqual({ skipped: null, skippedAt: null });
+    }
+  );
+
+  it.each([
+    ['loads the numbers', (env: Env) => env.service.load('org', acme)],
+    [
+      'loads another website',
+      (env: Env) => env.service.load('org', { ...acme, domain: 'other.com' }),
+    ],
+    [
+      'turns the update off',
+      (env: Env) => env.service.setWeekly('org', { weekly: false }),
+    ],
+  ])('forgets a failed update once the customer %s', async (_, press) => {
+    const env = setup();
+    aiCheck(env);
+    await due(env);
+    await failedUpdate(env);
+
+    await press(env);
+
+    expect(await lastUpdate(env)).toEqual({ skipped: null, skippedAt: null });
   });
 
   it('tries again in an hour when it could not start', async () => {
