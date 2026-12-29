@@ -84,6 +84,7 @@ const nothing: PlanEvidence = {
   },
   website: null,
   audit: null,
+  wholeAudits: [],
   auditRunning: false,
   volumes: new Map(),
 };
@@ -94,6 +95,19 @@ const run = (answers: ReturnType<typeof answer>[]) => ({
   date: day('2026-12-14'),
   answers,
 });
+
+function siteCheck() {
+  return {
+    domain: 'acme.com',
+    date: day('2026-12-12'),
+    issues: [
+      { kind: 'description_missing' as const, pages: pages(8) },
+      { kind: 'title_missing' as const, pages: pages(2) },
+      { kind: 'busy' as const, pages: pages(20) },
+      { kind: 'sitemap_none' as const, pages: [] },
+    ],
+  };
+}
 
 const full: PlanEvidence = {
   ai: {
@@ -140,16 +154,8 @@ const full: PlanEvidence = {
       search('old news', 44, 9000),
     ],
   },
-  audit: {
-    domain: 'acme.com',
-    date: day('2026-12-12'),
-    issues: [
-      { kind: 'description_missing', pages: pages(8) },
-      { kind: 'title_missing', pages: pages(2) },
-      { kind: 'busy', pages: pages(20) },
-      { kind: 'sitemap_none', pages: [] },
-    ],
-  },
+  audit: siteCheck(),
+  wholeAudits: [siteCheck()],
   auditRunning: false,
   volumes: new Map([['social media', 90500]]),
 };
@@ -692,6 +698,59 @@ describe('how the work marked done went', () => {
     );
 
     expect(fixed.now?.value).toBe(0);
+  });
+
+  const missing3 = stored(
+    {
+      kind: 'fix_site',
+      issue: 'heading_missing',
+      domain: 'acme.com',
+      pages: 3,
+    },
+    'pages',
+    3,
+    '2026-12-01'
+  );
+
+  it('takes no page count from a check that did not read the whole site', () => {
+    // the newest check found nothing, but it was cut short
+    const [result] = planResults(
+      [missing3],
+      {
+        ...full,
+        audit: { domain: 'acme.com', date: day('2026-12-14'), issues: [] },
+        wholeAudits: [],
+      },
+      NOW
+    );
+
+    expect([result.now, result.unmeasured]).toEqual([null, null]);
+  });
+
+  it('reads a website with and without www as one', () => {
+    const www = stored(
+      {
+        kind: 'fix_site',
+        issue: 'title_missing',
+        domain: 'www.acme.com',
+        pages: 6,
+      },
+      'pages',
+      6,
+      '2026-12-01'
+    );
+
+    const [result] = planResults([www], full, NOW);
+
+    expect(result.now?.value).toBe(2);
+    expect(
+      keys(
+        planCandidates({
+          ...full,
+          audit: { ...siteCheck(), domain: 'www.acme.com' },
+        })
+      )
+    ).toContain('fix_site:acme.com:title_missing');
   });
 
   it('keeps the last 5 of the past 8 weeks', () => {

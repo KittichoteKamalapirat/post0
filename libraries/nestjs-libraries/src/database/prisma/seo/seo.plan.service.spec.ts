@@ -309,6 +309,55 @@ describe('the plan of a workspace', () => {
   });
 });
 
+describe('a website check that was cut short', () => {
+  const fix = { key: 'fix_site:acme.com:title_missing' };
+  const checkedSite = (
+    data: Data,
+    score: number | null,
+    limit: string | null
+  ) =>
+    data.seoSiteAudit.push({
+      id: 'cut',
+      organizationId: 'org',
+      domain: 'acme.com',
+      status: 'done',
+      score,
+      createdAt: day('2026-12-20'),
+      report: { limit, issues: [] },
+    });
+
+  it.each([
+    ['a site too busy to be read', 90, 'busy'],
+    ['the time running out', 90, 'time'],
+    ['no page being read', null, null],
+  ])('says nothing was fixed after %s', async (_, score, limit) => {
+    const { db, service } = setup();
+    stored(db.data);
+    await service.markDone('org', fix);
+    checkedSite(db.data, score, limit);
+    jest.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+
+    const plan = await service.get('org');
+
+    expect(plan.done[0].now).toBeNull();
+    // and the whole check before it still stands behind the plan
+    expect(plan.detail.audit?.issues).toHaveLength(1);
+  });
+
+  it('still advises what it found when no check read the whole site', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    db.data.seoSiteAudit[0].report.limit = 'time';
+
+    await service.markDone('org', fix);
+
+    expect(db.data.seoPlanDone[0]).toMatchObject({
+      value: null,
+      valueAt: null,
+    });
+  });
+});
+
 describe('marking advice done', () => {
   const fell = { key: 'rank_fell:acme.com:gb:social planner' };
 
