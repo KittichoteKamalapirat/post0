@@ -1086,7 +1086,6 @@ export class SeoRepository {
         basis: true,
         doneAt: true,
       },
-      take: 50,
     });
   }
 

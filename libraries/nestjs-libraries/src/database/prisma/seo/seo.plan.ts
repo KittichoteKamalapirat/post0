@@ -31,7 +31,7 @@ import {
 
 // advice marked done stays out of the plan this long
 export const PLAN_HIDDEN_WEEKS = 4;
-// and how it went is shown this long, the latest few of it
+// and how it went is shown this long. Older than that, only the latest few
 export const PLAN_SHOWN_WEEKS = 8;
 const RESULTS_SHOWN = 5;
 // what was measured longer ago says nothing about the customer now
@@ -554,10 +554,14 @@ export const planResults = (
   now: Date
 ): SeoPlanResult[] => {
   const since = dayjs(now).subtract(PLAN_SHOWN_WEEKS, 'week').toDate();
-  return done
+  const hidden = dayjs(now).subtract(PLAN_HIDDEN_WEEKS, 'week').toDate();
+  // all that still keeps advice out of the plan can be undone here
+  const shown = done
     .filter((p) => p.doneAt >= since)
-    .slice(0, RESULTS_SHOWN)
-    .map(({ id, key, action, metric, value, valueAt, basis, doneAt }) => {
+    .filter((p, index) => index < RESULTS_SHOWN || p.doneAt >= hidden);
+
+  return shown.map(
+    ({ id, key, action, metric, value, valueAt, basis, doneAt }) => {
       const advice = JSON.parse(action) as SeoPlanAction;
       const from = valueAt ?? doneAt;
       const latest = !metric
@@ -585,7 +589,8 @@ export const planResults = (
         now: now ? { value: now.value, date: now.date.toISOString() } : null,
         unmeasured,
       };
-    });
+    }
+  );
 };
 
 export const planDetail = ({
