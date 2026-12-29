@@ -1297,7 +1297,9 @@ describe('the plan', () => {
       within(fold).getByText('Answer "schedule posts from ChatGPT"')
     ).toBeTruthy();
     expect(
-      within(fold).getByText('AI named Buffer, Later here and not Acme.')
+      within(fold).getByText(
+        'For this question, AI named Buffer, Later and not Acme.'
+      )
     ).toBeTruthy();
     expect(
       within(fold).getByText(
