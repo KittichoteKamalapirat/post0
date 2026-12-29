@@ -65,5 +65,8 @@ describe('SEO routes that spend money', () => {
     expect(policies('loadWebsite')).toBeUndefined();
     expect(policies('loadWebsiteHistory')).toBeUndefined();
     expect(policies('updateWebsite')).toBeUndefined();
+    expect(policies('getPlan')).toBeUndefined();
+    expect(policies('markPlanDone')).toBeUndefined();
+    expect(policies('undoPlanDone')).toBeUndefined();
   });
 });
