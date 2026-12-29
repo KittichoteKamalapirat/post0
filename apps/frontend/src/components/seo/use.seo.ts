@@ -8,6 +8,7 @@ import type {
   SeoAuditList,
   SeoCreditPacks,
   SeoLookupKind,
+  SeoPlan,
   SeoRankTracking,
   SeoTodos,
   SeoTrends,
@@ -54,6 +55,12 @@ export const useSeoOverview = () => {
 export const useSeoTrends = (wanted = true) => {
   const load = useLoad();
   return useSWR<SeoTrends>(wanted ? '/seo/overview' : null, load);
+};
+
+// this week's plan of the overview, and the lists behind its numbers
+export const useSeoPlan = () => {
+  const load = useLoad();
+  return useSWR<SeoPlan>('/seo/plan', load);
 };
 
 // the packs of extra credits on sale, and what was bought before

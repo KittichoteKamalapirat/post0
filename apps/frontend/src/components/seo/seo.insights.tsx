@@ -146,6 +146,13 @@ const Sites: FC<{ check: SeoCheck }> = ({ check }) => {
   ) : null;
 };
 
+// the Create page takes 500 characters. The cut can leave half of an emoji,
+// which cannot be written in an address
+export const videoIdeaAddress = (idea: string) =>
+  `/create?format=tips&idea=${encodeURIComponent(
+    idea.slice(0, 500).replace(/\p{Surrogate}/gu, '')
+  )}&write=1`;
+
 // what a question AI was asked can be turned into
 export const useQuestionActions = (brand: string) => {
   const t = useT();
@@ -165,14 +172,7 @@ export const useQuestionActions = (brand: string) => {
 
   return {
     idea,
-    // the Create page takes 500 characters. The cut can leave half of an
-    // emoji, which cannot be written in an address
-    videoAddress: (question: string) =>
-      `/create?format=tips&idea=${encodeURIComponent(
-        idea(question)
-          .slice(0, 500)
-          .replace(/\p{Surrogate}/gu, '')
-      )}&write=1`,
+    videoAddress: (question: string) => videoIdeaAddress(idea(question)),
     // the post starts from the question, not from the idea, which is a note to
     // the writer and could be published by mistake. The composer reads HTML
     write: (question: string): void => {

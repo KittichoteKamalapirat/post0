@@ -927,9 +927,7 @@ describe('the website numbers', () => {
 
     await press('Change website');
     type('Website', 'other.com');
-    expect(
-      screen.queryByRole('button', { name: /past 12 months/ })
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /past 12 months/ })).toBeNull();
     await press('Load my numbers for 4 credits');
 
     expect(sent('POST')[1]).toEqual({ domain: 'other.com', market: 'gb' });
@@ -949,7 +947,9 @@ describe('the website numbers', () => {
   it('says why the history could not be loaded', async () => {
     state.load = () =>
       reply(
-        { message: 'You already have the past 12 months. Nothing was charged.' },
+        {
+          message: 'You already have the past 12 months. Nothing was charged.',
+        },
         400
       );
     show();
@@ -1156,7 +1156,9 @@ describe('the website numbers', () => {
 
     expect(
       site.getByText(
-        `Last update on ${day('2026-12-22T09:00:00.000Z')} ${words}. We try again on ${day('2026-12-29T09:00:00.000Z')}.`
+        `Last update on ${day(
+          '2026-12-22T09:00:00.000Z'
+        )} ${words}. We try again on ${day('2026-12-29T09:00:00.000Z')}.`
       )
     ).toBeTruthy();
     expect(site.queryByText(/Next update/)).toBeNull();
@@ -1270,15 +1272,17 @@ describe('the plan', () => {
 
   it('asks for a first AI check where there is none', async () => {
     servePlan({
-      next: [{ kind: 'start_ai', checkId: null, key: 'start_ai', source: 'ai' }],
+      next: [
+        { kind: 'start_ai', checkId: null, key: 'start_ai', source: 'ai' },
+      ],
       more: [],
     });
     show();
     await region("This week's plan");
 
-    expect(
-      link('Check AI search: Check what AI says about your brand')
-    ).toBe('/seo?tab=ai');
+    expect(link('Check AI search: Check what AI says about your brand')).toBe(
+      '/seo?tab=ai'
+    );
     expect(screen.getByText('1 thing. It starts in Post0.')).toBeTruthy();
     expect(screen.queryByText(/more idea/)).toBeNull();
   });
@@ -1540,9 +1544,7 @@ describe('the words behind the numbers', () => {
     show();
     await region("This week's plan");
 
-    await press(
-      'Load my numbers: See the searches your website shows up for'
-    );
+    await press('Load my numbers: See the searches your website shows up for');
 
     const site = await region('Your website on Google');
     expect(document.activeElement).toBe(site);

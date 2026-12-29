@@ -1,0 +1,813 @@
+'use client';
+
+import 'reflect-metadata';
+import { FC, ReactNode, useState } from 'react';
+import Link from 'next/link';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useVariables } from '@post0/react/helpers/variable.context';
+import {
+  pillOutlineClassName,
+  pillPrimaryClassName,
+  RowButton,
+} from '@post0/frontend/components/design/primitives';
+import { Fold, Folds } from '@post0/frontend/components/design/result';
+import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
+import {
+  useQuestionActions,
+  videoIdeaAddress,
+} from '@post0/frontend/components/seo/seo.insights';
+import {
+  Problem,
+  serverMessage,
+} from '@post0/frontend/components/seo/seo.form';
+import { seoDate } from '@post0/frontend/components/seo/seo.lookups';
+import { plain } from '@post0/frontend/components/seo/seo.weekly';
+import {
+  SEO_AUDIT_KINDS,
+  SEO_RANK_DEPTH,
+  SeoPlan,
+  SeoPlanDetail,
+  SeoPlanItem,
+  SeoPlanResult,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+
+export const figure = (value: number) => value.toLocaleString('en-US');
+
+// shown before a fold takes the rest of a list
+const SHOWN = 5;
+
+const primaryClassName = `${pillPrimaryClassName} inline-flex min-h-[44px] px-[18px] text-[14px]`;
+const outlineClassName = `${pillOutlineClassName} inline-flex min-h-[44px] px-[16px] text-[14px]`;
+const cardClassName =
+  'min-w-0 flex flex-col gap-[12px] bg-white border border-post0-line rounded-[12px] p-[18px]';
+const rowsClassName = 'divide-y divide-post0-hair border-t border-post0-hair';
+
+// what is advised, and the stored numbers that say why
+const usePlanText = () => {
+  const t = useT();
+  const { createEnabled } = useVariables();
+
+  return (item: SeoPlanItem): { title: string; why: string } => {
+    switch (item.kind) {
+      case 'compare': {
+        const values = {
+          brand: item.brand,
+          rival: item.rival,
+          rivalCount: item.rivalCount,
+          ownCount: item.ownCount,
+          answered: item.answered,
+          interpolation: plain,
+        };
+        return {
+          title: createEnabled
+            ? t(
+                'seo_plan_compare_title',
+                'Make a video that compares {{brand}} and {{rival}}',
+                values
+              )
+            : t(
+                'seo_plan_compare_post_title',
+                'Write a post that compares {{brand}} and {{rival}}',
+                values
+              ),
+          why: t(
+            'seo_plan_compare_why',
+            'AI named {{rival}} in {{rivalCount}} of {{answered}} answers and {{brand}} in {{ownCount}}.',
+            values
+          ),
+        };
+      }
+      case 'answer':
+        return {
+          title: t('seo_plan_answer_title', 'Answer "{{question}}"', {
+            question: item.question,
+            interpolation: plain,
+          }),
+          why: item.instead?.length
+            ? t(
+                'seo_plan_answer_why',
+                'AI named {{brands}} here and not {{brand}}.',
+                {
+                  brands: item.instead.join(', '),
+                  brand: item.brand,
+                  interpolation: plain,
+                }
+              )
+            : t(
+                'seo_plan_answer_why_nobody',
+                'No answer to this question named {{brand}}.',
+                { brand: item.brand, interpolation: plain }
+              ),
+        };
+      case 'rank_fell':
+        return {
+          title: t('seo_plan_rank_fell_title', 'Win back "{{keyword}}"', {
+            keyword: item.keyword,
+            interpolation: plain,
+          }),
+          why:
+            item.position === null
+              ? t(
+                  'seo_plan_rank_gone_why',
+                  'You were at position {{previous}} on Google and are no longer in the top {{depth}}.',
+                  { previous: item.previous, depth: SEO_RANK_DEPTH }
+                )
+              : t(
+                  'seo_plan_rank_fell_why',
+                  'You moved from position {{previous}} to {{position}} on Google.',
+                  { previous: item.previous, position: item.position }
+                ),
+        };
+      case 'rank_low':
+        return {
+          title: t('seo_plan_rank_low_title', 'Push "{{keyword}}" up', {
+            keyword: item.keyword,
+            interpolation: plain,
+          }),
+          why: t(
+            'seo_plan_rank_low_why',
+            'You are at position {{position}} on Google. Page 1 ends at position 10.',
+            { position: item.position }
+          ),
+        };
+      case 'page_two':
+        return {
+          title: t('seo_plan_page_two_title', 'Get "{{keyword}}" onto page 1', {
+            keyword: item.keyword,
+            interpolation: plain,
+          }),
+          why: t(
+            'seo_plan_page_two_why',
+            '{{number}} searches a month, and you are at position {{position}}.',
+            {
+              count: item.volume,
+              number: figure(item.volume),
+              position: item.position,
+              interpolation: plain,
+            }
+          ),
+        };
+      case 'easier':
+        return {
+          title: t(
+            'seo_plan_easier_title',
+            'Track easier searches than "{{keyword}}"',
+            { keyword: item.keyword, interpolation: plain }
+          ),
+          why: t(
+            'seo_plan_easier_why',
+            '"{{keyword}}" gets {{number}} searches a month and {{domain}} is not in the top {{depth}}. Smaller searches are usually easier to rank for.',
+            {
+              keyword: item.keyword,
+              number: figure(item.volume),
+              domain: item.domain,
+              depth: SEO_RANK_DEPTH,
+              interpolation: plain,
+            }
+          ),
+        };
+      case 'fix_site': {
+        const { title, fix } = SEO_AUDIT_KINDS[item.issue];
+        const values = {
+          count: item.pages,
+          domain: item.domain,
+          fix: t(`seo_audit_fix_${item.issue}`, fix),
+          interpolation: plain,
+        };
+        return {
+          title: t(`seo_audit_issue_${item.issue}`, title),
+          why: item.pages
+            ? t(
+                'seo_plan_fix_why',
+                'Found on {{count}} pages of {{domain}} in your last site check. {{fix}}',
+                values
+              )
+            : t(
+                'seo_plan_fix_whole_why',
+                'Found in your last site check of {{domain}}. {{fix}}',
+                values
+              ),
+        };
+      }
+      case 'start_ai':
+        return item.checkId
+          ? {
+              title: t('seo_plan_weekly_ai_title', 'Start the weekly AI check'),
+              why: t(
+                'seo_plan_weekly_ai_why',
+                'Post0 asks AI assistants your questions every week and shows who they name.'
+              ),
+            }
+          : {
+              title: t(
+                'seo_plan_check_ai_title',
+                'Check what AI says about your brand'
+              ),
+              why: t(
+                'seo_plan_check_ai_why',
+                'Ask AI assistants the questions your buyers ask and see who they name.'
+              ),
+            };
+      case 'load_website':
+        return {
+          title: t(
+            'seo_plan_load_title',
+            'See the searches your website shows up for'
+          ),
+          why: t(
+            'seo_plan_load_why',
+            'Load your website numbers to find searches you are close to winning.'
+          ),
+        };
+      case 'start_ranks':
+        return {
+          title: t('seo_plan_ranks_title', 'Track your Google rank'),
+          why: t(
+            'seo_overview_ranks_empty',
+            'Track your keywords on Google to see their positions over time.'
+          ),
+        };
+      case 'start_audit':
+        return {
+          title: t('seo_plan_audit_title', 'Check your website'),
+          why: t(
+            'seo_plan_audit_why',
+            'Find problems that can keep your pages out of search results.'
+          ),
+        };
+    }
+  };
+};
+
+// the one button that starts the work
+const Start: FC<{
+  item: SeoPlanItem;
+  title: string;
+  onShowWebsite: () => void;
+}> = ({ item, title, onShowWebsite }) => {
+  const t = useT();
+  const { createEnabled } = useVariables();
+  const { videoAddress, write } = useQuestionActions(
+    'brand' in item ? item.brand : ''
+  );
+  const named = useActionLabel(title);
+  const link = (text: string, href: string) => (
+    <Link
+      href={href}
+      prefetch={false}
+      aria-label={named(text)}
+      className={primaryClassName}
+    >
+      {text}
+    </Link>
+  );
+  const button = (text: string, onClick: () => void) => (
+    <button
+      type="button"
+      aria-label={named(text)}
+      onClick={onClick}
+      className={primaryClassName}
+    >
+      {text}
+    </button>
+  );
+  // a video where Post0 makes them, otherwise a post. `post` is what the post
+  // starts with, not the idea, which is a note to the writer
+  const make = (video: string, post: string) =>
+    createEnabled
+      ? link(t('seo_make_video', 'Make a video'), video)
+      : button(t('seo_write_post', 'Write a post'), () => write(post));
+
+  switch (item.kind) {
+    case 'compare': {
+      const values = {
+        brand: item.brand,
+        rival: item.rival,
+        interpolation: plain,
+      };
+      return make(
+        videoIdeaAddress(
+          t(
+            'seo_plan_compare_idea',
+            'Compare {{brand}} and {{rival}} fairly: what each one does well, and who should pick which.',
+            values
+          )
+        ),
+        t('seo_plan_compare_post', '{{brand}} or {{rival}}?', values)
+      );
+    }
+    case 'answer':
+      return make(videoAddress(item.question), item.question);
+    case 'rank_fell':
+    case 'rank_low':
+    case 'page_two':
+      return make(
+        videoIdeaAddress(
+          t(
+            'seo_plan_search_idea',
+            'Answer what people search for on Google: "{{keyword}}". Show how {{domain}} helps.',
+            {
+              keyword: item.keyword,
+              domain: item.domain,
+              interpolation: plain,
+            }
+          )
+        ),
+        item.keyword
+      );
+    case 'easier':
+      return link(
+        t('seo_plan_easier', 'Find easier searches'),
+        '/seo?tab=keywords'
+      );
+    case 'fix_site':
+      return link(
+        item.pages
+          ? t('seo_plan_show_pages', 'Show the {{count}} pages', {
+              count: item.pages,
+            })
+          : t('seo_overview_audit_open', 'Open Site check'),
+        '/seo?tab=site'
+      );
+    case 'start_ai':
+      return item.checkId
+        ? // the page of a check is where the weekly one is started
+          link(
+            t('seo_plan_weekly_ai', 'Start the weekly check'),
+            `/seo?result=${encodeURIComponent(item.checkId)}`
+          )
+        : link(t('seo_plan_check_ai', 'Check AI search'), '/seo?tab=ai');
+    case 'load_website':
+      return button(t('seo_plan_load', 'Load my numbers'), onShowWebsite);
+    case 'start_ranks':
+      return link(
+        t('seo_plan_set_up_ranks', 'Set up rank tracking'),
+        '/seo?tab=ranks'
+      );
+    case 'start_audit':
+      return link(t('seo_check_site', 'Check my site'), '/seo?tab=site');
+  }
+};
+
+// marking advice done and taking that back, which both change the plan
+const useDone = (onChanged: () => unknown) => {
+  const t = useT();
+  const fetch = useFetch();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async (path: string, options: RequestInit) => {
+    const failed = t(
+      'seo_weekly_email_failed',
+      'We could not save that. Try again.'
+    );
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch(path, options);
+      if (!response.ok) {
+        setError((await serverMessage(response)) || failed);
+      }
+      // one that failed can be advice that is no longer there
+      await onChanged();
+    } catch {
+      setError(failed);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return {
+    saving,
+    error,
+    done: (key: string) =>
+      void send('/seo/plan/done', {
+        method: 'POST',
+        body: JSON.stringify({ key }),
+      }),
+    undo: (id: string) =>
+      void send(`/seo/plan/done/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }),
+  };
+};
+
+const Actions: FC<{
+  items: SeoPlanItem[];
+  // the first three are counted
+  numbered?: boolean;
+  saving: boolean;
+  onDone: (key: string) => void;
+  onShowWebsite: () => void;
+}> = ({ items, numbered, saving, onDone, onShowWebsite }) => {
+  const t = useT();
+  const text = usePlanText();
+  const sources = {
+    ai: t('seo_tab_ai', 'AI search'),
+    google: t('seo_plan_google', 'Google'),
+    site: t('seo_website', 'Website'),
+  };
+  const done = t('seo_plan_done', 'Done');
+
+  return (
+    <ol className={numbered ? rowsClassName : 'divide-y divide-post0-hair'}>
+      {items.map((item, index) => {
+        const { title, why } = text(item);
+        return (
+          <li
+            key={item.key}
+            className="flex flex-col items-start gap-[8px] py-[14px] [overflow-wrap:anywhere]"
+          >
+            <span className="inline-flex items-center h-[22px] px-[8px] rounded-full bg-post0-fill text-[12px] font-[600] text-post0-muted">
+              {sources[item.source]}
+            </span>
+            <h3 className="flex gap-[6px] text-[16px] leading-[1.35] font-[600]">
+              {numbered && <span aria-hidden="true">{index + 1}.</span>}
+              <span>{title}</span>
+            </h3>
+            <p className="text-[14px] leading-[1.45] text-post0-muted">{why}</p>
+            <div className="flex flex-wrap gap-[8px] pt-[2px]">
+              <Start item={item} title={title} onShowWebsite={onShowWebsite} />
+              <button
+                type="button"
+                aria-label={t('listening_action_for', '{{action}}: {{name}}', {
+                  action: done,
+                  name: title,
+                  interpolation: plain,
+                })}
+                disabled={saving}
+                onClick={() => onDone(item.key)}
+                className={outlineClassName}
+              >
+                {done}
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
+
+export const SeoPlanCard: FC<{
+  plan: SeoPlan;
+  onChanged: () => unknown;
+  onShowWebsite: () => void;
+}> = ({ plan: { next, more }, onChanged, onShowWebsite }) => {
+  const t = useT();
+  const { done, saving, error } = useDone(onChanged);
+  const title = t('seo_plan_title', "This week's plan");
+  const actions = { saving, onDone: done, onShowWebsite };
+
+  return (
+    <section aria-label={title} className={cardClassName}>
+      <div className="flex flex-col gap-[2px]">
+        <h2 className="text-[20px] font-[700] tracking-[-0.01em]">{title}</h2>
+        {!!next.length && (
+          <p className="text-[13px] text-post0-muted">
+            {t(
+              'seo_plan_intro',
+              '{{count}} things, biggest effect first. Each one starts in Post0.',
+              { count: next.length }
+            )}
+          </p>
+        )}
+      </div>
+      {next.length ? (
+        <Actions items={next} numbered {...actions} />
+      ) : (
+        <p className="text-[13px] text-post0-muted">
+          {t(
+            'seo_plan_empty',
+            'You are through this list. New ideas show here as your numbers change.'
+          )}
+        </p>
+      )}
+      <Problem text={error} />
+      {!!more.length && (
+        <Folds>
+          <Fold
+            title={t('seo_plan_more', '{{count}} more ideas', {
+              count: more.length,
+            })}
+          >
+            <Actions items={more} {...actions} />
+          </Fold>
+        </Folds>
+      )}
+    </section>
+  );
+};
+
+// what was marked done, with its number then and the latest one
+export const SeoPlanResults: FC<{
+  results: SeoPlanResult[];
+  onChanged: () => unknown;
+}> = ({ results, onChanged }) => {
+  const t = useT();
+  const text = usePlanText();
+  const { undo, saving, error } = useDone(onChanged);
+  const title = t('seo_plan_results', "Did last week's work help?");
+  const undoText = t('seo_plan_undo', 'Undo');
+  const metrics = {
+    ai_score: t('seo_overview_ai', 'AI search score'),
+    position: t('seo_plan_position_metric', 'Google position'),
+    pages: t('seo_plan_pages_metric', 'Pages with this problem'),
+  };
+
+  if (!results.length) {
+    return null;
+  }
+
+  const value = (metric: keyof typeof metrics, number: number | null) => {
+    if (number === null) {
+      return t('seo_plan_not_in_top', 'not in top {{depth}}', {
+        depth: SEO_RANK_DEPTH,
+      });
+    }
+    return metric === 'ai_score'
+      ? t('seo_percent', '{{percent}}%', { percent: number })
+      : figure(number);
+  };
+  const change = ({ metric, before, now }: SeoPlanResult) => {
+    if (!metric) {
+      return null;
+    }
+    if (!now) {
+      return t('seo_plan_early', 'Too early');
+    }
+    return before
+      ? t('seo_plan_change', 'Was {{before}}, now {{now}}', {
+          before: value(metric, before.value),
+          now: value(metric, now.value),
+          interpolation: plain,
+        })
+      : t('seo_plan_now', 'Now {{now}}', {
+          now: value(metric, now.value),
+          interpolation: plain,
+        });
+  };
+
+  return (
+    <section aria-label={title} className={cardClassName}>
+      <h2 className="text-[15px] font-[600]">{title}</h2>
+      <ul className={rowsClassName}>
+        {results.map((result) => {
+          const { title: advised } = text(result.item);
+          const changed = change(result);
+          return (
+            <li
+              key={result.id}
+              className="flex flex-wrap items-center gap-x-[12px] gap-y-[8px] py-[10px]"
+            >
+              <div className="flex-1 min-w-[180px] flex flex-col gap-[2px] [overflow-wrap:anywhere]">
+                <p className="text-[14px]">{advised}</p>
+                <p className="text-[12px] text-post0-muted">
+                  {[
+                    result.metric && metrics[result.metric],
+                    t('seo_plan_marked', 'Marked done {{date}}', {
+                      date: seoDate(result.doneAt),
+                      interpolation: plain,
+                    }),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+              {!!changed && (
+                <p className="text-[14px] font-[600] tabular-nums">{changed}</p>
+              )}
+              <RowButton
+                aria-label={t('listening_action_for', '{{action}}: {{name}}', {
+                  action: undoText,
+                  name: advised,
+                  interpolation: plain,
+                })}
+                disabled={saving}
+                onClick={() => undo(result.id)}
+              >
+                {undoText}
+              </RowButton>
+            </li>
+          );
+        })}
+      </ul>
+      <Problem text={error} />
+    </section>
+  );
+};
+
+// a list behind a number, its longer tail folded
+const Rows: FC<{
+  title: string;
+  about?: string;
+  rows: { key: string; main: ReactNode; note?: ReactNode; end?: string }[];
+  more?: (count: number) => string;
+}> = ({ title, about, rows, more }) => {
+  const list = (shown: typeof rows) => (
+    <ul className={rowsClassName}>
+      {shown.map(({ key, main, note, end }) => (
+        <li
+          key={key}
+          className="flex items-start justify-between gap-[12px] py-[8px] [overflow-wrap:anywhere]"
+        >
+          <div className="min-w-0 flex flex-col gap-[2px]">
+            <p className="text-[14px] leading-[1.4]">{main}</p>
+            {!!note && <p className="text-[12px] text-post0-muted">{note}</p>}
+          </div>
+          {!!end && (
+            <p className="shrink-0 text-[13px] font-[600] tabular-nums">
+              {end}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+  const rest = more ? rows.slice(SHOWN) : [];
+
+  return (
+    <div className="flex flex-col gap-[6px]">
+      <div>
+        <h3 className="text-[13px] font-[600]">{title}</h3>
+        {!!about && <p className="text-[12px] text-post0-muted">{about}</p>}
+      </div>
+      {list(more ? rows.slice(0, SHOWN) : rows)}
+      {!!rest.length && (
+        <Folds>
+          <Fold title={more!(rest.length)}>{list(rest)}</Fold>
+        </Folds>
+      )}
+    </div>
+  );
+};
+
+export const SeoQuestions: FC<{ ai: SeoPlanDetail['ai'] | undefined }> = ({
+  ai,
+}) => {
+  const t = useT();
+
+  if (!ai) {
+    return null;
+  }
+
+  const said = ({
+    named,
+    answered,
+    rivals,
+  }: NonNullable<SeoPlanDetail['ai']>['questions'][number]) => {
+    const values = { brands: rivals.join(', '), interpolation: plain };
+    if (!named) {
+      return rivals.length
+        ? t('seo_named_instead', 'AI named {{brands}} instead', values)
+        : t('seo_plan_not_named', 'Did not name you');
+    }
+    return [
+      t('seo_plan_named', 'Named you in {{named}} of {{answered}} answers', {
+        named,
+        answered,
+      }),
+      rivals.length && t('seo_plan_also', 'Also named {{brands}}', values),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
+
+  return (
+    <Rows
+      title={t('seo_plan_questions', 'Questions AI was asked')}
+      about={t('seo_plan_asked', 'Asked {{date}}', {
+        date: seoDate(ai.askedAt),
+        interpolation: plain,
+      })}
+      rows={ai.questions.map((question) => ({
+        key: question.question,
+        main: question.question,
+        note: said(question),
+      }))}
+      more={(count) =>
+        t('seo_plan_more_questions', '{{count}} more questions', { count })
+      }
+    />
+  );
+};
+
+export const SeoPositions: FC<{
+  ranks: SeoPlanDetail['ranks'] | undefined;
+}> = ({ ranks }) => {
+  const t = useT();
+
+  if (!ranks) {
+    return null;
+  }
+
+  return (
+    <Rows
+      title={t('seo_plan_keywords', 'Your keywords')}
+      about={t('seo_plan_checked', '{{domain}}, checked {{date}}', {
+        domain: ranks.domain,
+        date: seoDate(ranks.checkedAt),
+        interpolation: plain,
+      })}
+      rows={ranks.keywords.map(({ keyword, status, position }) => ({
+        key: keyword,
+        main: keyword,
+        end:
+          status === 'ranked'
+            ? `#${position}`
+            : status === 'failed'
+            ? t('seo_plan_unchecked', 'Could not check')
+            : t('seo_plan_outside', 'Not in top {{depth}}', {
+                depth: SEO_RANK_DEPTH,
+              }),
+      }))}
+    />
+  );
+};
+
+// searches the website shows up for behind page 1. `searches` is undefined
+// while the plan is read, null before they were listed
+export const SeoClosest: FC<{
+  searches: SeoPlanDetail['searches'] | undefined;
+}> = ({ searches }) => {
+  const t = useT();
+  const title = t('seo_plan_closest', 'Closest to page 1');
+
+  if (searches === undefined) {
+    return null;
+  }
+
+  if (!searches?.rows.length) {
+    return (
+      <div className="flex flex-col gap-[2px]">
+        <h3 className="text-[13px] font-[600]">{title}</h3>
+        <p className="text-[12px] text-post0-muted">
+          {searches
+            ? t(
+                'seo_plan_closest_none',
+                'We found no searches between positions 11 and 100.'
+              )
+            : t(
+                'seo_plan_closest_missing',
+                'Update your numbers to see the searches nearest page 1.'
+              )}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <Rows
+      title={title}
+      about={t('seo_plan_listed', 'Listed {{date}}', {
+        date: seoDate(searches.listedAt),
+        interpolation: plain,
+      })}
+      rows={searches.rows.map(({ keyword, position, volume }) => ({
+        key: keyword,
+        main: keyword,
+        note: t('seo_plan_volume', '{{number}} searches a month', {
+          count: volume,
+          number: figure(volume),
+          interpolation: plain,
+        }),
+        end: t('seo_plan_at', 'Position {{position}}', { position }),
+      }))}
+      more={(count) =>
+        t('seo_plan_more_searches', '{{count}} more searches', { count })
+      }
+    />
+  );
+};
+
+export const SeoProblems: FC<{
+  audit: SeoPlanDetail['audit'] | undefined;
+}> = ({ audit }) => {
+  const t = useT();
+
+  if (!audit?.issues.length) {
+    return null;
+  }
+
+  return (
+    <Rows
+      title={t('seo_plan_problems', 'What to fix')}
+      about={t('seo_plan_checked', '{{domain}}, checked {{date}}', {
+        domain: audit.domain,
+        date: seoDate(audit.checkedAt),
+        interpolation: plain,
+      })}
+      rows={audit.issues.map(({ issue, pages }) => ({
+        key: issue,
+        main: t(`seo_audit_issue_${issue}`, SEO_AUDIT_KINDS[issue].title),
+        end: pages
+          ? t('seo_plan_pages', '{{count}} pages', { count: pages })
+          : t('seo_plan_whole_site', 'Whole website'),
+      }))}
+      more={(count) =>
+        t('seo_plan_more_problems', '{{count}} more problems', { count })
+      }
+    />
+  );
+};
