@@ -42,6 +42,8 @@ const MORE = 5;
 // the first page of Google, and how far behind it a search is still close
 const PAGE_ONE = 10;
 const PAGE_THREE = 30;
+// places lost on Google from which a keyword on any page is worth winning back
+const FALL = 3;
 // searches a month from which a keyword is too big to start with
 const BIG_SEARCH = 1000;
 // pages the website check could not read, which says nothing to fix
@@ -245,14 +247,20 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
   const place = (position: number | null | undefined) =>
     position ?? SEO_RANK_DEPTH + 1;
 
+  const lost = (p: SeoTrackedKeyword) =>
+    place(p.current!.position) - p.previous!.position!;
+  const leftPageOne = (p: SeoTrackedKeyword) =>
+    p.previous!.position! <= PAGE_ONE && place(p.current!.position) > PAGE_ONE;
   const fell = ranks.rows.filter(
-    (p) => p.change === 'down' && typeof p.previous?.position === 'number'
+    (p) =>
+      p.change === 'down' &&
+      typeof p.previous?.position === 'number' &&
+      (lost(p) >= FALL || leftPageOne(p))
   );
-  for (const row of orderBy(
-    fell,
-    (p) => place(p.current!.position) - p.previous!.position!,
-    'desc'
-  ).slice(0, 2)) {
+  for (const row of orderBy(fell, [leftPageOne, lost], ['desc', 'desc']).slice(
+    0,
+    2
+  )) {
     actions.push({
       kind: 'rank_fell',
       keyword: row.keyword,
