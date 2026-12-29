@@ -1,4 +1,4 @@
-import { DataforseoService } from './dataforseo.service';
+import { DataforseoError, DataforseoService } from './dataforseo.service';
 
 const reply = (body: unknown, status = 200) =>
   new Response(typeof body === 'string' ? body : JSON.stringify(body), {
@@ -593,6 +593,7 @@ describe('DataforseoService', () => {
       });
     });
 
+    // no positions to tell, which is not the same as a 0 in each of them
     it('takes a website that ranks for nothing as a count of none', async () => {
       route({
         [current]: found(overview([item({ organic: { count: 0, etv: 0 } })]), 0),
@@ -602,11 +603,33 @@ describe('DataforseoService', () => {
         {
           month: new Date('2026-12-01T00:00:00Z'),
           keywords: 0,
-          top3: 0,
-          from4To10: 0,
-          from11To20: 0,
-          from21To100: 0,
+          top3: null,
+          from4To10: null,
+          from11To20: null,
+          from21To100: null,
           visits: 0,
+        },
+      ]);
+    });
+
+    it('does not call a position it was not told a 0', async () => {
+      route({
+        [current]: found(
+          overview([
+            item({
+              organic: organic({ pos_2_3: undefined, pos_91_100: null }),
+            }),
+          ]),
+          0
+        ),
+      });
+
+      expect((await service.websiteNumbers('acme.com', 'us')).months).toEqual([
+        {
+          month: new Date('2026-12-01T00:00:00Z'),
+          ...numbers,
+          top3: null,
+          from21To100: null,
         },
       ]);
     });
@@ -614,16 +637,6 @@ describe('DataforseoService', () => {
     it.each([
       ['no rows', overview(null)],
       ['an empty list', overview([])],
-      ['no result', null],
-      ['a row without Google numbers', overview([item({ paid: {} })])],
-      [
-        'numbers that are not numbers',
-        overview([item({ organic: organic({ count: null }) })]),
-      ],
-      [
-        'no estimate of visits',
-        overview([item({ organic: organic({ etv: undefined }) })]),
-      ],
     ])('finds nothing in %s, and still says the cost', async (_, result) => {
       answer(envelope({ cost: 0.012, result: [result] }));
 
@@ -635,6 +648,59 @@ describe('DataforseoService', () => {
         months: [],
         cost: 0.012,
       });
+    });
+
+    const dated = (metrics: object) =>
+      item(metrics, { year: 2026, month: 12 });
+    it.each([
+      ['no result', null],
+      ['no list of rows', { se_type: 'google' }],
+      ['rows that are not a list', overview({ 0: item() })],
+      ['a row without Google numbers', overview([dated({ paid: {} })])],
+      ['only a null row', overview([null])],
+      [
+        'numbers that are not numbers',
+        overview([dated({ organic: organic({ count: null }) })]),
+      ],
+      [
+        'no estimate of visits',
+        overview([dated({ organic: organic({ etv: undefined }) })]),
+      ],
+      [
+        'searches and not one position',
+        overview([dated({ organic: { count: 553, etv: 1234 } })]),
+      ],
+    ])(
+      'cannot read %s, and says so with what was billed',
+      async (_, result) => {
+        answer(envelope({ cost: 0.012, result: [result] }));
+
+        for (const ask of [
+          () => service.websiteNumbers('acme.com', 'us'),
+          () => service.websiteHistory('acme.com', 'us'),
+        ]) {
+          const failed = await ask().catch((err) => err);
+          expect(failed).toBeInstanceOf(DataforseoError);
+          expect(failed).toMatchObject({ cost: 0.012 });
+        }
+      }
+    );
+
+    it('steps over a null row beside good ones', async () => {
+      route({
+        [current]: found(overview([null, item()]), 0),
+        [history]: found(
+          overview([null, item(undefined, { year: 2026, month: 3 })]),
+          0
+        ),
+      });
+
+      expect((await service.websiteNumbers('acme.com', 'us')).months).toEqual([
+        { month: new Date('2026-12-01T00:00:00Z'), ...numbers },
+      ]);
+      expect((await service.websiteHistory('acme.com', 'us')).months).toEqual([
+        { month: new Date('2026-03-01T00:00:00Z'), ...numbers },
+      ]);
     });
 
     it('finds nothing where there are no search results', async () => {

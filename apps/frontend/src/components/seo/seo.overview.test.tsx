@@ -703,6 +703,26 @@ describe('the website numbers', () => {
     expect(site.queryByRole('button', { name: 'Get more credits' })).toBeNull();
   });
 
+  it('hides the positions it was not told', async () => {
+    const [first, second, latest] = website().points;
+    serve(
+      full({
+        website: website({
+          points: [
+            first,
+            second,
+            { ...latest, top3: null as never, from21To100: null as never },
+          ],
+        }),
+      })
+    );
+    show();
+    const site = within(await card('Your website on Google'));
+
+    expect(site.getByText('1,234')).toBeTruthy();
+    expect(site.queryByText(/Top 3/)).toBeNull();
+  });
+
   it('turns the weekly update on and off', async () => {
     show();
     const site = within(await card('Your website on Google'));

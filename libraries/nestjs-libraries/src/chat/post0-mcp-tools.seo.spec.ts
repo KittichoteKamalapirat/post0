@@ -1032,6 +1032,27 @@ describe('SEO MCP tools', () => {
       snapshots: [snapshot('11', 900, 250), snapshot('12', 912, 230)],
     });
 
+    it('gives null for a position the provider did not tell', async () => {
+      const { call, follow, tools } = setup();
+      const site = followed('org-1');
+      follow({
+        ...site,
+        snapshots: site.snapshots.map((p) => ({
+          ...p,
+          top3: null as number | null,
+          from21To100: null as number | null,
+        })) as never,
+      });
+
+      const result = await call('getPost0SeoScore', {});
+
+      expect(tools.getPost0SeoScore.outputSchema.parse(result)).toEqual(result);
+      expect(result.websiteOnGoogle.months[0]).toMatchObject({
+        top3: null,
+        from21To100: null,
+      });
+    });
+
     it('gives the website on Google month by month, without loading it', async () => {
       const { call, follow, tools, provider, left } = setup();
       follow(followed('org-1'));

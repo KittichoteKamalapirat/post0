@@ -292,7 +292,7 @@ describe('loading a website’s numbers', () => {
     [
       'fails',
       () => Promise.reject(new DataforseoError('down', 50000, 0.012)),
-      'We could not get your website numbers from Google. You were not charged.',
+      'We could not read the numbers. Nothing was charged. Please try again later.',
     ],
     [
       'has nothing',
