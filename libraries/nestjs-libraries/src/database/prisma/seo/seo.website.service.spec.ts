@@ -9,6 +9,7 @@ import {
   UpdateSeoWebsiteDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { SeoLookupService } from './seo.lookup.service';
+import { SeoRankTrackerService } from './seo.rank.tracker.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
 import { seoMemory } from './seo.website.memory';
@@ -486,6 +487,49 @@ describe('loading a website’s numbers', () => {
   });
 });
 
+describe('a website’s lookup row', () => {
+  it('is not a result to open or a rank check to track', async () => {
+    const env = setup();
+    await env.service.load('org', acme);
+    const { id } = env.db.data.seoLookup[0];
+    const tracking = new SeoRankTrackerService(
+      env.repository,
+      env.seo,
+      env.lookups,
+      env.provider as never,
+      null!,
+      env.service
+    );
+
+    await expect(env.lookups.getLookup('org', id)).rejects.toMatchObject(
+      status(404)
+    );
+    await expect(
+      tracking.start('org', { lookupId: id })
+    ).rejects.toMatchObject(status(404));
+  });
+
+  it('gives back the credits of a load that was cut off', async () => {
+    const env = setup();
+    // the process dies with the provider's answer still on its way
+    env.provider.websiteNumbers.mockImplementationOnce(
+      () => new Promise<never>(() => undefined)
+    );
+    void env.service.load('org', acme);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(env.spent()).toBe(2);
+
+    jest.setSystemTime(new Date('2026-12-15T12:06:00Z'));
+    await env.seo.closeCutOffLookups('org');
+
+    expect(env.spent()).toBe(0);
+    expect(env.db.data.seoLookup[0]).toMatchObject({
+      status: 'failed',
+      credits: 0,
+    });
+  });
+});
+
 describe('reading a website’s numbers', () => {
   it('says there is nothing before the first load', async () => {
     expect(await setup().service.get('org')).toEqual({
@@ -945,6 +989,29 @@ describe('the weekly update', () => {
     expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
     expect(env.spent('org')).toBe(4);
     expect(env.spent('other')).toBe(2);
+  });
+
+  it('runs the next workspace when the update of one cannot', async () => {
+    const env = setup();
+    aiCheck(env);
+    aiCheck(env, {}, 'other');
+    await due(env);
+    await due(env, 'other');
+    const charge = env.subscription.chargeCredits.getMockImplementation()!;
+    env.subscription.chargeCredits.mockImplementation(
+      async (id, org, type, credits) => {
+        if (org === 'org') {
+          throw new Error('the ledger is down');
+        }
+        return charge(id, org, type, credits);
+      }
+    );
+
+    await env.service.startDueRuns();
+
+    expect(env.provider.websiteNumbers).toHaveBeenCalledTimes(1);
+    expect(env.spent('org')).toBe(2);
+    expect(env.spent('other')).toBe(4);
   });
 
   it('does nothing with SEO off', async () => {
