@@ -213,7 +213,7 @@ const full = (patch: Partial<SeoTrends> = {}): SeoTrends =>
     ...patch,
   });
 
-const ITEMS = {
+const ITEMS: Record<string, SeoPlanItem> = {
   compare: {
     kind: 'compare',
     brand: 'Acme',
@@ -260,7 +260,7 @@ const ITEMS = {
     key: 'fix_site:acme.com:title_long',
     source: 'site',
   },
-} satisfies Record<string, SeoPlanItem>;
+};
 
 const COMPARE = 'Make a video that compares Acme and Buffer';
 const PAGE_TWO = 'Get "schedule reels free" onto page 1';

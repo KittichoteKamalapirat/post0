@@ -381,15 +381,17 @@ const useDone = (onChanged: () => unknown) => {
   return {
     saving,
     error,
-    done: (key: string) =>
+    done: (key: string): void => {
       void send('/seo/plan/done', {
         method: 'POST',
         body: JSON.stringify({ key }),
-      }),
-    undo: (id: string) =>
+      });
+    },
+    undo: (id: string): void => {
       void send(`/seo/plan/done/${encodeURIComponent(id)}`, {
         method: 'DELETE',
-      }),
+      });
+    },
   };
 };
 
