@@ -52,7 +52,7 @@ integration('SEO in PostgreSQL', () => {
   // weekly rank tracking, telling whoever a test names
   let ranking: (notifications?: object) => SeoRankTrackerService;
   // the website's numbers over the same database, with its own provider
-  let websites: () => SeoWebsiteService;
+  let websites: (provider?: object) => SeoWebsiteService;
   const websiteMonth = (month: string, keywords: number) => ({
     month: new Date(`${month}T00:00:00Z`),
     keywords,
@@ -169,12 +169,12 @@ integration('SEO in PostgreSQL', () => {
         cost: 0.012,
       }),
     } as never;
-    websites = () =>
+    websites = (from: object = google) =>
       new SeoWebsiteService(
         repository,
         service,
-        new SeoLookupService(repository, service, google, subscription),
-        google
+        new SeoLookupService(repository, service, from as never, subscription),
+        from as never
       );
     ranking = (
       notifications = {
@@ -1721,6 +1721,25 @@ integration('SEO in PostgreSQL', () => {
       });
       expect(await owed(org)).toHaveLength(1);
     });
+  });
+
+  it('stores the visits of a very large website', async () => {
+    const org = await workspace();
+    const website = websites({
+      enabled: () => true,
+      websiteNumbers: async () => ({
+        months: [
+          { ...websiteMonth('2026-11-01', 55), visits: 5_000_000_000 },
+        ],
+        cost: 0.012,
+      }),
+    });
+
+    await website.load(org, { domain: 'huge.example', market: 'us' });
+
+    expect((await website.get(org)).points.map((p) => p.visits)).toEqual([
+      5_000_000_000,
+    ]);
   });
 
   it('keeps one row a month, and updates the due website of a running tracker once', async () => {
