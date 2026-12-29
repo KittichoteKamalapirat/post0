@@ -218,7 +218,7 @@ describe('the plan of a workspace', () => {
 
     expect(keys(plan.next)).toEqual([
       'compare:buffer',
-      'rank_fell:acme.com:social planner',
+      'rank_fell:acme.com:gb:social planner',
       'fix_site:acme.com:title_missing',
     ]);
     expect(keys(plan.more)).toEqual([
@@ -310,7 +310,7 @@ describe('the plan of a workspace', () => {
 });
 
 describe('marking advice done', () => {
-  const fell = { key: 'rank_fell:acme.com:social planner' };
+  const fell = { key: 'rank_fell:acme.com:gb:social planner' };
 
   it('keeps the number it had, and takes it out of the plan', async () => {
     const { db, service } = setup();

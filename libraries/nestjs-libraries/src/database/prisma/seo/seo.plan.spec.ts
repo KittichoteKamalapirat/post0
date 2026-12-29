@@ -75,7 +75,13 @@ const search = (keyword: string, position: number, volume: number) => ({
 
 const nothing: PlanEvidence = {
   ai: { tracking: false, run: null },
-  ranks: { tracking: false, rows: [], domain: null, checkedAt: null },
+  ranks: {
+    tracking: false,
+    rows: [],
+    domain: null,
+    market: null,
+    checkedAt: null,
+  },
   website: null,
   audit: null,
   auditRunning: false,
@@ -101,6 +107,7 @@ const full: PlanEvidence = {
   ranks: {
     tracking: true,
     domain: 'acme.com',
+    market: 'gb',
     checkedAt: day('2026-12-14'),
     rows: runs(
       ['social planner', 'post scheduler', 'social media'],
@@ -170,11 +177,12 @@ describe('what the plan advises', () => {
         answered: 3,
       },
       {
-        key: 'rank_fell:acme.com:social planner',
+        key: 'rank_fell:acme.com:gb:social planner',
         source: 'google',
         kind: 'rank_fell',
         keyword: 'social planner',
         domain: 'acme.com',
+        market: 'gb',
         previous: 4,
         position: 9,
       },
@@ -211,11 +219,12 @@ describe('what the plan advises', () => {
       expect.objectContaining({ issue: 'description_missing', pages: 8 }),
       expect.objectContaining({ issue: 'sitemap_none', pages: 0 }),
       {
-        key: 'easier:acme.com:social media',
+        key: 'easier:acme.com:gb:social media',
         source: 'google',
         kind: 'easier',
         keyword: 'social media',
         domain: 'acme.com',
+        market: 'gb',
         volume: 90500,
       },
     ]);
@@ -317,7 +326,7 @@ describe('what the plan shows first', () => {
 
     expect(keys(next)).toEqual([
       'compare:buffer',
-      'rank_fell:acme.com:social planner',
+      'rank_fell:acme.com:gb:social planner',
       'fix_site:acme.com:title_missing',
     ]);
     expect(more).toHaveLength(5);
@@ -364,8 +373,34 @@ describe('what the plan shows first', () => {
     const shown = keys([...next, ...more]);
 
     expect(shown).not.toContain('compare:buffer');
-    expect(shown).not.toContain('rank_fell:acme.com:social planner');
+    expect(shown).not.toContain('rank_fell:acme.com:gb:social planner');
     expect(shown).toContain('fix_site:acme.com:title_missing');
+  });
+});
+
+describe('one search in two countries', () => {
+  it('keeps advice about it in one when it was done in the other', () => {
+    const done = {
+      id: 'us',
+      key: 'rank_fell:acme.com:us:social planner',
+      action: JSON.stringify({
+        kind: 'rank_fell',
+        keyword: 'social planner',
+        domain: 'acme.com',
+        market: 'us',
+      }),
+      metric: null,
+      value: null,
+      valueAt: null,
+      basis: null,
+      doneAt: day('2026-12-10'),
+    };
+
+    const { next, more } = pickPlan(planCandidates(full), [done], NOW);
+
+    expect(keys([...next, ...more])).toContain(
+      'rank_fell:acme.com:gb:social planner'
+    );
   });
 });
 
@@ -606,6 +641,10 @@ describe('how the work marked done went', () => {
     [
       'a search of a website followed before',
       pageTwo('schedule tiktok', 'old.example'),
+    ],
+    [
+      'a position in another country',
+      { ...onGoogle('rank_low', 'social planner'), market: 'us' },
     ],
   ])('says %s is not tracked now', (_, action) => {
     const [result] = planResults(
