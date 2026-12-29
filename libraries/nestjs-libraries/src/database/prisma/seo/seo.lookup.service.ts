@@ -11,6 +11,7 @@ import {
   notEnoughCredits,
   SEO_CREDITS_TYPE,
   SeoService,
+  weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import {
@@ -388,7 +389,13 @@ export class SeoLookupService {
         return silent
           ? { error: history ? NO_WEBSITE_HISTORY : NO_WEBSITE_NUMBERS, cost }
           : {
-              website: { domain, market, source, months },
+              website: {
+                domain,
+                market,
+                source,
+                months,
+                next: weekly ? undefined : weekAfter(),
+              },
               credits: price,
               cost,
             };

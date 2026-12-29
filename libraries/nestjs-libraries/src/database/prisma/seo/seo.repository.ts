@@ -30,6 +30,8 @@ export type SeoWebsiteLoad = {
   market: string;
   source: 'history' | 'live';
   months: SeoWebsiteMonth[];
+  // for a load the customer pressed: when the weekly update, if on, runs next
+  next?: Date;
 };
 
 // the weekly update of a website that was due at `due`, the one after at `next`
@@ -984,7 +986,7 @@ export class SeoRepository {
       credits: number;
       cost: number;
     },
-    { domain, market, source, months }: SeoWebsiteLoad
+    { domain, market, source, months, next }: SeoWebsiteLoad
   ) {
     return this.settle(org, id, data.credits, async (tx) => {
       const closed = await tx.seoLookup.updateMany({
@@ -1012,6 +1014,13 @@ export class SeoRepository {
         create: { organizationId: org, domain, market },
         update: { domain, market, skippedReason: null, skippedAt: null },
       });
+      // the numbers are new, so the next paid update is a week from them
+      if (next) {
+        await tx.seoWebsite.updateMany({
+          where: { organizationId: org, nextRunAt: { not: null } },
+          data: { nextRunAt: next },
+        });
+      }
       return closed;
     });
   }
