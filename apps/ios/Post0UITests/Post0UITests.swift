@@ -569,8 +569,18 @@ final class Post0UITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["settingsChannels"].waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Posts"].tap()
-        XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
+        // The composer covers the tabs and goes back to the page it was opened from, also after a visit to Account.
+        for tab in ["Posts", "Grow"] {
+            app.tabBars.buttons[tab].tap()
+            XCTAssertTrue(app.buttons["newPostButton"].waitForExistence(timeout: 5))
+            app.buttons["newPostButton"].tap()
+            XCTAssertTrue(app.buttons["chooseVideoButton"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.tabBars.buttons["Account"].isHittable)
+            attachScreenshot(named: "composer-from-\(tab)")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.tabBars.buttons[tab].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.tabBars.buttons[tab].isSelected)
+        }
     }
 
     func testCalendarOpensDayAgenda() {

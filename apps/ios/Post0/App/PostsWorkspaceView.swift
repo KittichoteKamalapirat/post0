@@ -27,11 +27,13 @@ enum PostsTab: CaseIterable {
     }
 }
 
-struct PostsWorkspaceView<Account: View>: View {
+struct PostsWorkspaceView<Account: View, Destination: View>: View {
     @ObservedObject var model: AppModel
     @State private var showGroups = false
     let state: PublicationHistoryState
+    @Binding var path: [AuthenticatedRoute]
     @ViewBuilder let account: () -> Account
+    @ViewBuilder let destination: (AuthenticatedRoute) -> Destination
     let drafts: [LocalDraft]
     let canCompose: Bool
     let onCompose: () -> Void
@@ -122,6 +124,14 @@ struct PostsWorkspaceView<Account: View>: View {
         }
         .onAppear { Post0Analytics.screen(screenName) }
         .onChange(of: tab) { Post0Analytics.screen(screenName) }
+        .onChange(of: path) { old, new in
+            if new.isEmpty {
+                Post0Analytics.screen(screenName)
+                Task { await onRefreshDrafts() }
+            } else if old.isEmpty, tab == .account {
+                tab = postsView
+            }
+        }
         .onChange(of: tab == .list && filter == .drafts) { _, visible in
             if visible { Task { await onRefreshDrafts() } }
         }
@@ -151,14 +161,21 @@ struct PostsWorkspaceView<Account: View>: View {
         }
     }
 
+    /// Each page has its own stack, because Settings brings one and SwiftUI crashes when stacks are nested.
     @ViewBuilder
     private func page(_ shown: Section) -> some View {
         if section == shown {
-            content
-                .padding(.bottom, showsCalendar ? createButtonSpace : 0)
-                .overlay(alignment: .bottomTrailing) { createButton }
-                .background(Post0Design.canvas.ignoresSafeArea())
-                .foregroundStyle(Post0Design.ink)
+            NavigationStack(path: $path) {
+                content
+                    .padding(.bottom, showsCalendar ? createButtonSpace : 0)
+                    .overlay(alignment: .bottomTrailing) { createButton }
+                    .background(Post0Design.canvas.ignoresSafeArea())
+                    .foregroundStyle(Post0Design.ink)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: AuthenticatedRoute.self) { route in
+                        destination(route).toolbar(.hidden, for: .tabBar)
+                    }
+            }
         } else {
             Post0Design.canvas.ignoresSafeArea()
         }

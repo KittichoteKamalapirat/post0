@@ -72,7 +72,7 @@ struct SeagullMascot: View {
     }
 }
 
-private enum AuthenticatedRoute: Hashable {
+enum AuthenticatedRoute: Hashable {
     case composer, schedule, review, result
 }
 
@@ -662,49 +662,47 @@ struct Post0RootView: View {
     }
 
     private var workspace: some View {
-        NavigationStack(path: $authenticatedPath) {
-            PostsWorkspaceView(
-                model: model,
-                state: model.history,
-                account: { settings(isTab: true) },
-                drafts: model.drafts,
-                canCompose: model.composer != nil && !model.isWorkingOnDraft,
-                onCompose: {
-                    Task {
-                        await model.startNewPost()
-                        if let group = model.channelFilter { model.composer?.toggleGroup(group) }
-                        authenticatedPath = [.composer]
-                    }
-                },
-                onRefresh: {
-                    await model.refreshGroups()
-                    await model.refreshHistory()
-                    await model.refreshWorkspaceDrafts()
-                },
-                onRefreshDrafts: model.reloadDrafts,
-                loadMonth: model.history(in:),
-                requestedDay: $requestedDay,
-                onManage: { managedPost = $0 },
-                onOpenDraft: { draft in
-                    Task {
-                        if await model.openDraft(draft) { authenticatedPath = [.composer] }
-                    }
-                },
-                onDeleteDraft: { draft in Task { await model.deleteDraft(id: draft.id) } },
-                savedDraftRevision: savedDraftRevision,
-                draftRefreshError: model.draftRefreshError
-            )
-            .id(model.authenticatedOwnerRevision)
-            .task { await model.reloadDrafts() }
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: AuthenticatedRoute.self) { route in
+        PostsWorkspaceView(
+            model: model,
+            state: model.history,
+            path: $authenticatedPath,
+            account: { settings(isTab: true) },
+            destination: { route in
                 if let composer = model.composer {
                     destination(route, composer: composer)
                         .toolbar(.visible, for: .navigationBar)
                         .navigationBarTitleDisplayMode(.inline)
                 }
-            }
-        }
+            },
+            drafts: model.drafts,
+            canCompose: model.composer != nil && !model.isWorkingOnDraft,
+            onCompose: {
+                Task {
+                    await model.startNewPost()
+                    if let group = model.channelFilter { model.composer?.toggleGroup(group) }
+                    authenticatedPath = [.composer]
+                }
+            },
+            onRefresh: {
+                await model.refreshGroups()
+                await model.refreshHistory()
+                await model.refreshWorkspaceDrafts()
+            },
+            onRefreshDrafts: model.reloadDrafts,
+            loadMonth: model.history(in:),
+            requestedDay: $requestedDay,
+            onManage: { managedPost = $0 },
+            onOpenDraft: { draft in
+                Task {
+                    if await model.openDraft(draft) { authenticatedPath = [.composer] }
+                }
+            },
+            onDeleteDraft: { draft in Task { await model.deleteDraft(id: draft.id) } },
+            savedDraftRevision: savedDraftRevision,
+            draftRefreshError: model.draftRefreshError
+        )
+        .id(model.authenticatedOwnerRevision)
+        .task { await model.reloadDrafts() }
         .disabled(model.isWorkingOnDraft)
         .overlay { if model.isWorkingOnDraft { ProgressView().padding().background(.regularMaterial, in: Capsule()) } }
     }
