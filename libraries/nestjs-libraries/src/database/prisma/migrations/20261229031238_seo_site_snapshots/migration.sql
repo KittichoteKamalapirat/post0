@@ -10,7 +10,7 @@ CREATE TABLE "SeoSiteSnapshot" (
     "from4To10" INTEGER,
     "from11To20" INTEGER,
     "from21To100" INTEGER,
-    "visits" INTEGER NOT NULL,
+    "visits" DOUBLE PRECISION NOT NULL,
     "source" TEXT NOT NULL,
     "historyAt" TIMESTAMP(3),
     "lookupId" TEXT NOT NULL,

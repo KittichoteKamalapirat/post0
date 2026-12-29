@@ -1289,8 +1289,9 @@ model SeoSiteSnapshot {
   from4To10      Int?
   from11To20     Int?
   from21To100    Int?
-  // estimated visits from Google a month
-  visits         Int
+  // estimated visits from Google a month. The largest sites are past what an
+  // Int holds
+  visits         Float
   // history | live
   source         String
   // the last time the past 12 months were loaded and brought this month
