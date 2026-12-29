@@ -52,7 +52,9 @@ model Organization {
   seoLookups          SeoLookup[]
   seoRankTrackers     SeoRankTracker[]
   seoSiteAudits       SeoSiteAudit[]
+  seoSiteSnapshots    SeoSiteSnapshot[]
   seoTrackers         SeoTracker[]
+  seoWebsite          SeoWebsite?
   signatures          Signatures[]
   subscription        Subscription?
   tags                Tags[]
@@ -1269,6 +1271,50 @@ model SeoSiteAuditPage {
   audit    SeoSiteAudit @relation(fields: [auditId], references: [id], onDelete: Cascade)
 
   @@unique([auditId, url])
+}
+
+// A website's numbers on Google for one month, as DataForSEO estimates them.
+// Loading a month again writes over its row
+model SeoSiteSnapshot {
+  id             String       @id @default(uuid())
+  organizationId String
+  domain         String
+  market         String
+  // the first day of the month, UTC
+  month          DateTime
+  // searches the website shows up for, and how far down
+  keywords       Int
+  top3           Int
+  from4To10      Int
+  from11To20     Int
+  from21To100    Int
+  // estimated visits from Google a month
+  visits         Int
+  // history | live
+  source         String
+  // the SeoLookup that paid for it
+  lookupId       String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, domain, market, month])
+}
+
+// The website a workspace follows on Google, and its weekly update
+model SeoWebsite {
+  organizationId String       @id
+  domain         String
+  market         String
+  // null: the weekly update is off, and nothing is spent
+  nextRunAt      DateTime?
+  // empty, or credits: the last weekly update was not paid for
+  skippedReason  String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([nextRunAt])
 }
 
 model Listener {
