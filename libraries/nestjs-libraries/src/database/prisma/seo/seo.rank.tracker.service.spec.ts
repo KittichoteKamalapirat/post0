@@ -217,6 +217,7 @@ beforeEach(() => {
   mockLocks.clear();
   mockCounts.clear();
   process.env.POST0_SEO_ENABLED = 'true';
+  delete process.env.POST0_SEO_ORGS;
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -678,6 +679,38 @@ describe('the weekly rank run', () => {
 
     expect(paid()).toEqual([2]);
     expect(bell).not.toHaveBeenCalled();
+  });
+
+  it('neither closes nor tells of the runs of a workspace the list leaves out', async () => {
+    const env = setup();
+    // both have an ended weekly run to tell about
+    for (const org of ['org', 'other']) {
+      await env.track(org);
+      env.makeDue(org);
+    }
+    // somewhere new, or there would be nothing to tell
+    env.places['post scheduler'] = 3;
+    await env.service.startDueRuns();
+    // and another that the server dropped half way
+    for (const run of env.lookups.filter((p) => p.reportDue)) {
+      await env.repository.createLookup(run.organizationId, {
+        kind: 'ranks',
+        trackerId: run.trackerId,
+        input: run.input,
+        createdAt: dayjs().subtract(1, 'day').toDate(),
+      });
+    }
+    process.env.POST0_SEO_ORGS = 'org';
+
+    await env.service.closeCutOffRuns();
+    await env.service.reportRuns();
+
+    const orgsOf = (test: (run: (typeof env.lookups)[number]) => boolean) =>
+      env.lookups.filter(test).map((p) => p.organizationId);
+    expect(orgsOf((p) => p.status === 'running')).toEqual(['other']);
+    expect(orgsOf((p) => p.reportDue)).toEqual(['other']);
+    expect(env.bell.mock.calls.map(([org]) => org)).toEqual(['org']);
+    expect(env.email.mock.calls.map(([org]) => org)).toEqual(['org']);
   });
 });
 
