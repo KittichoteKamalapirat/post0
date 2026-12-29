@@ -52,6 +52,7 @@ import {
   SeoLookupService,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
+import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import {
   auditMaxPages,
@@ -74,6 +75,7 @@ import {
   SeoTodo,
   SeoWebsiteDto,
   SEO_AUDIT_KINDS,
+  SeoChanges,
   StartSeoCheckDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import dayjs from 'dayjs';
@@ -535,6 +537,94 @@ function rankTrackingOf(
   };
 }
 
+// how a number moved since an earlier month, by being now minus then
+const seoChangeSchema = z
+  .object({ by: z.number(), since: z.string() })
+  .nullable();
+const seoChangesSchema = z.object({
+  previous: seoChangeSchema.describe('Since the month before in months.'),
+  first: seoChangeSchema.describe('Since the oldest month.'),
+});
+
+// the website on Google, month by month, as DataForSEO estimates it
+const websiteSchema = z
+  .object({
+    domain: z.string(),
+    market: z.string(),
+    updatedAt: z.string().nullable(),
+    months: z
+      .array(
+        z.object({
+          month: z.string(),
+          keywords: z
+            .number()
+            .describe('Google searches the website shows up for.'),
+          top3: z.number(),
+          from4To10: z.number(),
+          from11To20: z.number(),
+          from21To100: z.number(),
+          estimatedVisits: z
+            .number()
+            .describe(
+              'Estimated visits from Google a month: an estimate from search positions, not real traffic.'
+            ),
+        })
+      )
+      .describe('Oldest first.'),
+    change: z.object({
+      keywords: seoChangesSchema,
+      estimatedVisits: seoChangesSchema,
+    }),
+  })
+  .nullable();
+
+const changesOf = ({ previous, first }: SeoChanges) => ({
+  previous: previous && { by: previous.by, since: previous.since },
+  first: first && { by: first.by, since: first.since },
+});
+
+function websiteOf({
+  site,
+  points,
+  change,
+  updatedAt,
+}: Awaited<ReturnType<SeoWebsiteService['get']>>): z.infer<
+  typeof websiteSchema
+> {
+  if (!site || !points.length) {
+    return null;
+  }
+
+  return {
+    domain: site.domain,
+    market: site.market,
+    updatedAt,
+    months: points.map(
+      ({
+        month,
+        keywords,
+        top3,
+        from4To10,
+        from11To20,
+        from21To100,
+        visits,
+      }) => ({
+        month,
+        keywords,
+        top3,
+        from4To10,
+        from11To20,
+        from21To100,
+        estimatedVisits: visits,
+      })
+    ),
+    change: {
+      keywords: changesOf(change.keywords),
+      estimatedVisits: changesOf(change.visits),
+    },
+  };
+}
+
 const rankCheckSchema = z.object({
   domain: z.string(),
   market: z.string(),
@@ -639,7 +729,8 @@ export class Post0McpToolsService {
     private readonly seoLookupService: SeoLookupService,
     private readonly seoSiteService: SeoSiteService,
     private readonly seoRankTrackerService: SeoRankTrackerService,
-    private readonly seoAuditService: SeoAuditService
+    private readonly seoAuditService: SeoAuditService,
+    private readonly seoWebsiteService: SeoWebsiteService
   ) {}
 
   tools(variant: Post0ToolsVariant = 'chatgpt') {
@@ -2213,7 +2304,7 @@ export class Post0McpToolsService {
       getPost0SeoScore: createTool({
         id: 'getPost0SeoScore',
         description:
-          'How the user’s brand is doing in AI search over time: the weekly check’s score week by week, oldest first (compare the last two weeks that have a score to say whether it improved), the latest AI search checks with their checkId for getPost0AiSearchCheck, and the SEO credits left. The score is the share of AI answers that name the brand. rankTracking is where the user’s website stands on Google for the keywords tracked every week, and how each moved. Free. weekly is null until the user turns on the weekly check on the SEO page in Post0, and rankTracking until they turn on weekly rank tracking on its Google rank tab. This tool never starts or changes it.' +
+          'How the user’s brand is doing in AI search over time: the weekly check’s score week by week, oldest first (compare the last two weeks that have a score to say whether it improved), the latest AI search checks with their checkId for getPost0AiSearchCheck, and the SEO credits left. The score is the share of AI answers that name the brand. rankTracking is where the user’s website stands on Google for the keywords tracked every week, and how each moved. websiteOnGoogle is how many Google searches the user’s website shows up for and its estimated visits from Google a month (an estimate from search positions, not real traffic), month by month, as last loaded on the SEO page’s Overview tab: null until the user loads it there. Free. weekly is null until the user turns on the weekly check on the SEO page in Post0, and rankTracking until they turn on weekly rank tracking on its Google rank tab. This tool never starts or changes it.' +
           SEO_TEXT,
         mcp: {
           annotations: {
@@ -2262,6 +2353,7 @@ export class Post0McpToolsService {
             })
             .nullable(),
           rankTracking: rankTrackingSchema,
+          websiteOnGoogle: websiteSchema,
           checks: z.array(
             z.object({
               checkId: z.string(),
@@ -2280,9 +2372,12 @@ export class Post0McpToolsService {
             const { credits, checks, tracker } =
               await this.seoService.getChecks(org);
             const ranks = await this.seoRankTrackerService.get(org);
+            // what is stored: only the app loads and pays for these numbers
+            const website = await this.seoWebsiteService.get(org);
             return {
               credits,
               rankTracking: rankTrackingOf(ranks.tracker),
+              websiteOnGoogle: websiteOf(website),
               weekly: tracker && {
                 brand: tracker.brand,
                 domain: tracker.domain,
