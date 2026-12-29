@@ -8,6 +8,7 @@ import {
 import { toTracking } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import {
+  bare,
   changes,
   rankTrend,
   top10Changes,
@@ -75,8 +76,6 @@ const rankBlock = (
     paused: tracking ? paused(tracking, credits) : null,
   };
 };
-
-const bare = (domain: string) => domain.replace(/^www\./, '');
 
 // the latest audit's website, over the audits of it that have a score
 const auditBlock = (audits: Audits): SeoTrends['audit'] => {

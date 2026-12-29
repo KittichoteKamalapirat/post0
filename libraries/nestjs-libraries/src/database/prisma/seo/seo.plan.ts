@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { findLast, intersection, orderBy, uniq, uniqBy } from 'lodash';
 import { brandKey } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
+  bare,
   insights,
   ReadAnswer,
   scoreOf,
@@ -94,6 +95,9 @@ type Answer = Pick<ReadAnswer, 'question' | 'status' | 'brands' | 'others'> & {
 // what an AI score was made of when it was marked done
 type PlanBasis = { brand: string; answers: Omit<Answer, 'others'>[] };
 
+// a website check that finished
+type SiteCheck = { domain: string; date: Date; issues: SeoAuditIssue[] };
+
 export type PlanEvidence = {
   ai: {
     // a weekly check runs
@@ -119,8 +123,11 @@ export type PlanEvidence = {
     listedAt: Date | null;
     searches: SeoWebsiteSearch[];
   } | null;
-  // the last website check that finished
-  audit: { domain: string; date: Date; issues: SeoAuditIssue[] } | null;
+  // the website check the advice is read from, null before one finished
+  audit: SiteCheck | null;
+  // the newest check of each website that read all it set out to. Only those
+  // can say a problem is gone
+  wholeAudits: SiteCheck[];
   auditRunning: boolean;
   // searches a month of keywords looked up before, by the keyword in lower case
   volumes: Map<string, number>;
@@ -155,7 +162,7 @@ const keyOf = (p: SeoPlanAction) => {
     case 'easier':
       return `${p.kind}:${p.domain}:${p.market}:${p.keyword.toLowerCase()}`;
     case 'fix_site':
-      return `fix_site:${p.domain}:${p.issue}`;
+      return `fix_site:${bare(p.domain)}:${p.issue}`;
     default:
       return p.kind;
   }
@@ -379,7 +386,7 @@ export const pickPlan = (
 // any more. `from` is when the number it will be set against was measured
 export const measured = (
   p: SeoPlanAction,
-  { ai, ranks, website, audit }: PlanEvidence,
+  { ai, ranks, website, wholeAudits }: PlanEvidence,
   from?: Date
 ): { value: number | null; date: Date } | SeoPlanUnmeasured | null => {
   switch (p.kind) {
@@ -422,11 +429,14 @@ export const measured = (
       return from && website.listedAt > from ? 'unlisted' : null;
     }
     case 'fix_site': {
-      if (!p.pages || audit?.domain !== p.domain) {
+      const check =
+        !!p.pages &&
+        wholeAudits.find((row) => bare(row.domain) === bare(p.domain));
+      if (!check) {
         return null;
       }
-      const issue = audit.issues.find((row) => row.kind === p.issue);
-      return { value: issue?.pages.length ?? 0, date: audit.date };
+      const issue = check.issues.find((row) => row.kind === p.issue);
+      return { value: issue?.pages.length ?? 0, date: check.date };
     }
     default:
       return null;

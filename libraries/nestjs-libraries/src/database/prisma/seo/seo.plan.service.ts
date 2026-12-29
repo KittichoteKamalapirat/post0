@@ -15,7 +15,10 @@ import {
   PlanEvidence,
   planResults,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.plan';
-import { rankRows } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
+import {
+  bare,
+  rankRows,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
 import type { BrandMatch } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
   MarkSeoPlanDoneDto,
@@ -156,16 +159,41 @@ export class SeoPlanService {
     };
   }
 
+  // The advice is read from the website checked last: from the newest check that
+  // read all it set out to, else from the newest cut short. What a cut short one
+  // did not find may still be there
   private async auditEvidence(org: string) {
     const audits = await this._seoAuditRepository.getAudits(org);
-    const last = audits.find((p) => p.status === 'done');
-    const audit =
-      last && (await this._seoAuditRepository.getAudit(org, last.id));
-    const report = audit?.report as SeoAuditReport | null | undefined;
+    const done = audits.filter((p) => p.status === 'done');
+    const latest = done[0] ? bare(done[0].domain) : '';
+    const whole = new Map<string, NonNullable<PlanEvidence['audit']>>();
+    let cut: PlanEvidence['audit'] = null;
+
+    for (const { id, domain, score, createdAt } of done) {
+      const site = bare(domain);
+      if (whole.has(site)) {
+        continue;
+      }
+      const report = (await this._seoAuditRepository.getAudit(org, id))
+        ?.report as SeoAuditReport | null | undefined;
+      if (!report) {
+        continue;
+      }
+      const check = { domain, date: createdAt, issues: report.issues };
+      if (
+        score !== null &&
+        report.limit !== 'busy' &&
+        report.limit !== 'time'
+      ) {
+        whole.set(site, check);
+      } else if (site === latest) {
+        cut ??= check;
+      }
+    }
+
     return {
-      audit: report
-        ? { domain: last!.domain, date: last!.createdAt, issues: report.issues }
-        : null,
+      audit: whole.get(latest) ?? cut,
+      wholeAudits: [...whole.values()],
       auditRunning: audits[0]?.status === 'running',
     };
   }
