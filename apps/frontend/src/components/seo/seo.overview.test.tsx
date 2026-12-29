@@ -239,6 +239,7 @@ const ITEMS: Record<string, SeoPlanItem> = {
     market: 'gb',
     position: 24,
     volume: 1300,
+    listedAt: '2026-12-22T09:00:00.000Z',
     key: 'page_two:acme.com:gb:schedule reels free',
     source: 'google',
   },
@@ -249,6 +250,7 @@ const ITEMS: Record<string, SeoPlanItem> = {
     domain: 'acme.com',
     previous: 8,
     position: null,
+    checkedAt: '2026-12-22T07:00:00.000Z',
     key: 'rank_fell:acme.com:social scheduler',
     source: 'google',
   },
@@ -258,6 +260,7 @@ const ITEMS: Record<string, SeoPlanItem> = {
     severity: 'warning',
     domain: 'acme.com',
     pages: 8,
+    checkedAt: '2026-12-20T06:00:00.000Z',
     key: 'fix_site:acme.com:title_long',
     source: 'site',
   },
@@ -1198,12 +1201,18 @@ describe('the plan', () => {
       inside.getByText('AI named Buffer in 5 of 6 answers and Acme in 0.')
     ).toBeTruthy();
     expect(
-      inside.getByText('1,300 searches a month, and you are at position 24.')
+      inside.getByText(
+        `Google, United Kingdom (English): 1,300 searches a month, and acme.com was at position 24 when listed ${day(
+          '2026-12-22T09:00:00.000Z'
+        )}.`
+      )
     ).toBeTruthy();
     expect(inside.getByText('Title is too long')).toBeTruthy();
     expect(
       inside.getByText(
-        'Found on 8 pages of acme.com in your last site check. Keep it to about 60 characters so search results can show all of it.'
+        `Found on 8 pages of acme.com in your site check of ${day(
+          '2026-12-20T06:00:00.000Z'
+        )}. Keep it to about 60 characters so search results can show all of it.`
       )
     ).toBeTruthy();
 
@@ -1247,7 +1256,29 @@ describe('the plan', () => {
           keyword: 'scheduler',
           domain: 'acme.com',
           volume: 12100,
+          checkedAt: '2026-12-22T07:00:00.000Z',
           key: 'easier:acme.com:scheduler',
+          source: 'google',
+        },
+        {
+          kind: 'rank_low',
+          market: 'us',
+          keyword: 'post planner',
+          domain: 'acme.com',
+          position: 14,
+          checkedAt: '2026-12-22T07:00:00.000Z',
+          key: 'rank_low:acme.com:us:post planner',
+          source: 'google',
+        },
+        {
+          kind: 'rank_fell',
+          market: 'us',
+          keyword: 'reels app',
+          domain: 'acme.com',
+          previous: 3,
+          position: 12,
+          checkedAt: '2026-12-22T07:00:00.000Z',
+          key: 'rank_fell:acme.com:us:reels app',
           source: 'google',
         },
       ],
@@ -1265,11 +1296,12 @@ describe('the plan', () => {
     expect(
       link('Find easier searches: Track easier searches than "scheduler"')
     ).toBe('/seo?tab=keywords');
-    expect(
-      screen.getByText(
-        '"scheduler" gets 12,100 searches a month and acme.com is not in the top 30. Smaller searches are usually easier to rank for.'
-      )
-    ).toBeTruthy();
+    const checked = day('2026-12-22T07:00:00.000Z');
+    [
+      `Google, United Kingdom (English): "scheduler" gets 12,100 searches a month and acme.com was not in the top 30 when checked ${checked}. Smaller searches are usually easier to rank for.`,
+      `Google, United States (English): acme.com was at position 14 when checked ${checked}. Page 1 ends at position 10.`,
+      `Google, United States (English): acme.com moved from position 3 to 12, as checked ${checked}.`,
+    ].forEach((text) => expect(screen.getByText(text)).toBeTruthy());
   });
 
   it('asks for a first AI check where there is none', async () => {
@@ -1305,7 +1337,9 @@ describe('the plan', () => {
     ).toBeTruthy();
     expect(
       within(fold).getByText(
-        'You were at position 8 on Google and are no longer in the top 30.'
+        `Google, United Kingdom (English): acme.com was at position 8 and was not in the top 30 when checked ${day(
+          '2026-12-22T07:00:00.000Z'
+        )}.`
       )
     ).toBeTruthy();
   });

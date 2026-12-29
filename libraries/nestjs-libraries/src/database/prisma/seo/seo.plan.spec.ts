@@ -171,7 +171,7 @@ const keys = (items: { key: string }[]) => items.map((p) => p.key);
 
 describe('what the plan advises', () => {
   it('quotes the rival, the questions, the searches and the pages it found', () => {
-    expect(planCandidates(full)).toEqual([
+    expect(planCandidates(full, NOW)).toEqual([
       {
         key: 'compare:buffer',
         source: 'ai',
@@ -191,6 +191,7 @@ describe('what the plan advises', () => {
         market: 'gb',
         previous: 4,
         position: 9,
+        checkedAt: day('2026-12-14').toISOString(),
       },
       {
         key: 'page_two:acme.com:gb:schedule tiktok',
@@ -201,6 +202,7 @@ describe('what the plan advises', () => {
         market: 'gb',
         position: 24,
         volume: 480,
+        listedAt: day('2026-12-13').toISOString(),
       },
       expect.objectContaining({ keyword: 'reels planner', volume: 90 }),
       {
@@ -211,6 +213,7 @@ describe('what the plan advises', () => {
         severity: 'problem',
         domain: 'acme.com',
         pages: 2,
+        checkedAt: day('2026-12-12').toISOString(),
       },
       // the rank check saw it too, so its word is the one passed on
       expect.objectContaining({
@@ -237,12 +240,13 @@ describe('what the plan advises', () => {
         domain: 'acme.com',
         market: 'gb',
         volume: 90500,
+        checkedAt: day('2026-12-14').toISOString(),
       },
     ]);
   });
 
   it('gives a new workspace the things to set up', () => {
-    expect(keys(planCandidates(nothing))).toEqual([
+    expect(keys(planCandidates(nothing, NOW))).toEqual([
       'start_ai',
       'load_website',
       'start_ranks',
@@ -361,9 +365,67 @@ describe('what the plan advises', () => {
   });
 });
 
+describe('what the plan reads it from', () => {
+  // more than 5 weeks before now
+  const old = day('2026-11-01');
+  const advised = (patch: Partial<PlanEvidence>) =>
+    kinds(planCandidates({ ...full, ...patch }, NOW));
+
+  it.each([
+    [
+      'an AI check',
+      { ai: { tracking: true, run: { ...full.ai.run!, date: old } } },
+      ['compare', 'answer'],
+    ],
+    [
+      'a rank check',
+      { ranks: { ...full.ranks, checkedAt: old } },
+      ['rank_fell', 'rank_low', 'easier'],
+    ],
+    [
+      'a list of searches',
+      { website: { ...full.website!, listedAt: old } },
+      ['page_two'],
+    ],
+    ['a site check', { audit: { ...siteCheck(), date: old } }, ['fix_site']],
+  ])('gives no advice from %s older than 5 weeks', (_, patch, gone) => {
+    const found = advised(patch);
+
+    expect(found.filter((kind) => gone.includes(kind))).toEqual([]);
+  });
+
+  it('still starts the weekly AI check from an old one', () => {
+    const [first] = planCandidates(
+      {
+        ...nothing,
+        ai: { tracking: false, run: { ...run([]), date: old } },
+      },
+      NOW
+    );
+
+    expect(first).toMatchObject({ kind: 'start_ai', checkId: 'check-1' });
+  });
+
+  const byHand = (domain: string) => ({
+    ranks: { ...full.ranks, tracking: false, domain },
+  });
+
+  it('advises nothing from a rank check run by hand for another website', () => {
+    const found = advised(byHand('rival.example'));
+
+    expect(found).not.toContain('rank_fell');
+    expect(found).not.toContain('rank_low');
+    expect(found).not.toContain('easier');
+  });
+
+  it('reads one run by hand for the website followed, www or not', () => {
+    expect(advised(byHand('www.acme.com'))).toContain('rank_fell');
+  });
+});
+
 describe('what the plan shows first', () => {
   it('takes the best of each source before a second one of any', () => {
-    const { next, more } = pickPlan(planCandidates(full), [], NOW);
+    const { next, more } = pickPlan(planCandidates(full, NOW), [], NOW);
 
     expect(keys(next)).toEqual([
       'compare:buffer',
@@ -375,7 +437,7 @@ describe('what the plan shows first', () => {
   });
 
   it('fills the places of a source with nothing to say', () => {
-    const { next, more } = pickPlan(planCandidates(nothing), [], NOW);
+    const { next, more } = pickPlan(planCandidates(nothing, NOW), [], NOW);
 
     // one for each source, then the next best
     expect(keys(next)).toEqual(['start_ai', 'load_website', 'start_audit']);
@@ -395,7 +457,7 @@ describe('what the plan shows first', () => {
 
   it('leaves out what was marked done in the last 4 weeks, and the same search', () => {
     const { next, more } = pickPlan(
-      planCandidates(full),
+      planCandidates(full, NOW),
       [
         marked('compare:buffer', { kind: 'compare' }, '2026-12-01'),
         marked(
@@ -442,7 +504,7 @@ describe('one search in two countries', () => {
       doneAt: day('2026-12-10'),
     };
 
-    const { next, more } = pickPlan(planCandidates(full), [done], NOW);
+    const { next, more } = pickPlan(planCandidates(full, NOW), [done], NOW);
 
     expect(keys([...next, ...more])).toContain(
       'rank_fell:acme.com:gb:social planner'
