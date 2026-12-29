@@ -244,6 +244,7 @@ const ITEMS: Record<string, SeoPlanItem> = {
   },
   rankFell: {
     kind: 'rank_fell',
+    market: 'gb',
     keyword: 'social scheduler',
     domain: 'acme.com',
     previous: 8,
@@ -1242,6 +1243,7 @@ describe('the plan', () => {
       more: [
         {
           kind: 'easier',
+          market: 'gb',
           keyword: 'scheduler',
           domain: 'acme.com',
           volume: 12100,

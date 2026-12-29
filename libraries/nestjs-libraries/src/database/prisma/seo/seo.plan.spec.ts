@@ -359,7 +359,12 @@ describe('what the plan shows first', () => {
         marked('compare:buffer', { kind: 'compare' }, '2026-12-01'),
         marked(
           'page_two:acme.com:gb:social planner',
-          { kind: 'page_two', keyword: 'social planner' },
+          {
+            kind: 'page_two',
+            keyword: 'social planner',
+            domain: 'acme.com',
+            market: 'gb',
+          },
           '2026-12-01'
         ),
         marked(
@@ -436,6 +441,7 @@ describe('how the work marked done went', () => {
             kind: 'rank_fell',
             keyword: 'social planner',
             domain: 'acme.com',
+            market: 'gb',
           },
           'position',
           4,

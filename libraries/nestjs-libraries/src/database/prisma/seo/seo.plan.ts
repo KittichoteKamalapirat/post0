@@ -108,6 +108,7 @@ export type PlanEvidence = {
   ranks: {
     tracking: boolean;
     domain: string | null;
+    market: SeoMarket | null;
     checkedAt: Date | null;
     rows: SeoTrackedKeyword[];
   };
@@ -152,7 +153,7 @@ const keyOf = (p: SeoPlanAction) => {
     case 'rank_fell':
     case 'rank_low':
     case 'easier':
-      return `${p.kind}:${p.domain}:${p.keyword.toLowerCase()}`;
+      return `${p.kind}:${p.domain}:${p.market}:${p.keyword.toLowerCase()}`;
     case 'fix_site':
       return `fix_site:${p.domain}:${p.issue}`;
     default:
@@ -170,8 +171,9 @@ const scoreFor = (p: SeoPlanAction) =>
   SCORES[p.kind] -
   (p.kind === 'fix_site' && p.severity === 'warning' ? WARNING : 0);
 
-const searchOf = (p: object) =>
-  'keyword' in p ? String(p.keyword).toLowerCase() : null;
+// a search is a keyword of one website in one country
+const searchOf = (p: SeoPlanAction) =>
+  'keyword' in p ? `${p.domain}:${p.market}:${p.keyword.toLowerCase()}` : null;
 
 export const metricOf = (p: SeoPlanAction) =>
   // a problem of the website as a whole has no number of pages
@@ -228,6 +230,7 @@ const aiActions = ({ tracking, run }: PlanEvidence['ai']) => {
 const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
   const actions: SeoPlanAction[] = [];
   const domain = ranks.domain!;
+  const market = ranks.market!;
   // past the depth checked counts as one place below it
   const place = (position: number | null | undefined) =>
     position ?? SEO_RANK_DEPTH + 1;
@@ -244,6 +247,7 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
       kind: 'rank_fell',
       keyword: row.keyword,
       domain,
+      market,
       previous: row.previous!.position!,
       position: row.current!.position,
     });
@@ -257,6 +261,7 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
       kind: 'rank_low',
       keyword: row.keyword,
       domain,
+      market,
       position: row.current!.position!,
     });
   }
@@ -291,7 +296,7 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
     0,
     1
   )) {
-    actions.push({ kind: 'easier', keyword, domain, volume });
+    actions.push({ kind: 'easier', keyword, domain, market, volume });
   }
 
   if (!website) {
@@ -389,6 +394,7 @@ export const measured = (
     case 'easier': {
       const row =
         ranks.domain === p.domain &&
+        ranks.market === p.market &&
         ranks.rows.find(
           (row) => row.keyword.toLowerCase() === p.keyword.toLowerCase()
         );

@@ -276,10 +276,17 @@ export type SeoPlanAction =
       kind: 'rank_fell';
       keyword: string;
       domain: string;
+      market: SeoMarket;
       previous: number;
       position: number | null;
     }
-  | { kind: 'rank_low'; keyword: string; domain: string; position: number }
+  | {
+      kind: 'rank_low';
+      keyword: string;
+      domain: string;
+      market: SeoMarket;
+      position: number;
+    }
   // a search the website shows up for just off page 1
   | {
       kind: 'page_two';
@@ -290,7 +297,13 @@ export type SeoPlanAction =
       volume: number;
     }
   // a tracked keyword too big to rank for yet
-  | { kind: 'easier'; keyword: string; domain: string; volume: number }
+  | {
+      kind: 'easier';
+      keyword: string;
+      domain: string;
+      market: SeoMarket;
+      volume: number;
+    }
   // `pages` is 0 for a problem of the website as a whole
   | {
       kind: 'fix_site';

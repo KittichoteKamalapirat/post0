@@ -100,10 +100,11 @@ export class SeoPlanService {
   private async rankEvidence(org: string): Promise<PlanEvidence['ranks']> {
     const tracker = await this._seoRepository.getRankTracker(org);
     if (tracker) {
-      const { domain, rows, latest } = toTracking(tracker);
+      const { domain, market, rows, latest } = toTracking(tracker);
       return {
         tracking: true,
         domain,
+        market,
         checkedAt: latest ? new Date(latest.date) : null,
         rows,
       };
@@ -114,12 +115,19 @@ export class SeoPlanService {
     );
     const lookup = last && (await this._seoRepository.getLookup(org, last.id));
     if (!lookup?.result) {
-      return { tracking: false, domain: null, checkedAt: null, rows: [] };
+      return {
+        tracking: false,
+        domain: null,
+        market: null,
+        checkedAt: null,
+        rows: [],
+      };
     }
-    const { domain, keywords } = JSON.parse(lookup.input);
+    const { domain, market, keywords } = JSON.parse(lookup.input);
     return {
       tracking: false,
       domain,
+      market,
       checkedAt: lookup.createdAt,
       rows: rankRows(keywords, [
         {
