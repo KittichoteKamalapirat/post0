@@ -268,7 +268,8 @@ const ITEMS: Record<string, SeoPlanItem> = {
 
 const COMPARE = 'Make a video that compares Acme and Buffer';
 const PAGE_TWO = 'Get "schedule reels free" onto page 1';
-const RESULTS = "Did last week's work help?";
+// rows go back 8 weeks, and one can be a minute old
+const RESULTS = 'Did the work help?';
 const UNREAD =
   'We could not read your searches this time. We charged 2 credits, not 4.';
 
@@ -1741,7 +1742,9 @@ describe('the words behind the numbers', () => {
     show();
     const again = within(await card('Your website on Google'));
     expect(
-      again.getByText('We found no searches between positions 11 and 100.')
+      again.getByText(
+        'We found no searches between positions 11 and 100 with a known number of searches a month.'
+      )
     ).toBeTruthy();
   });
 
