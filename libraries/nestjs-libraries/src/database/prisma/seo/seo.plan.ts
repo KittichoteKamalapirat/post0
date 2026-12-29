@@ -441,13 +441,17 @@ export const pickPlan = (
   };
 };
 
+// a number and when it was measured. `before` is there when the earlier number
+// has to be worked out again to be compared with it
+type Reading = { value: number | null; date: Date; before?: number };
+
 // the number an action is about, as it was last measured, or why it cannot be
 // any more. `from` is when the number it will be set against was measured
 export const measured = (
   p: SeoPlanAction,
   { ai, ranks, website, wholeAudits }: PlanEvidence,
   from?: Date
-): { value: number | null; date: Date } | SeoPlanUnmeasured | null => {
+): Reading | SeoPlanUnmeasured | null => {
   switch (p.kind) {
     case 'compare':
     case 'answer':
@@ -564,7 +568,7 @@ export const planResults = (
     ({ id, key, action, metric, value, valueAt, basis, doneAt }) => {
       const advice = JSON.parse(action) as SeoPlanAction;
       const from = valueAt ?? doneAt;
-      const latest = !metric
+      const latest: Reading | SeoPlanUnmeasured | null = !metric
         ? null
         : basis
         ? rescored(JSON.parse(basis), evidence.ai.run, from)
@@ -581,10 +585,7 @@ export const planResults = (
         doneAt: doneAt.toISOString(),
         // an AI score is said over the questions it is compared on
         before: valueAt
-          ? {
-              value: now && 'before' in now ? now.before : value,
-              date: valueAt.toISOString(),
-            }
+          ? { value: now?.before ?? value, date: valueAt.toISOString() }
           : null,
         now: now ? { value: now.value, date: now.date.toISOString() } : null,
         unmeasured,
