@@ -50,6 +50,7 @@ model Organization {
   sets                Sets[]
   seoChecks           SeoCheck[]
   seoLookups          SeoLookup[]
+  seoPlanDone         SeoPlanDone[]
   seoRankTrackers     SeoRankTracker[]
   seoSiteAudits       SeoSiteAudit[]
   seoSiteSnapshots    SeoSiteSnapshot[]
@@ -1299,6 +1300,11 @@ model SeoSiteSnapshot {
   source         String
   // the last time the past 12 months were loaded and brought this month
   historyAt      DateTime?
+  // JSON SeoWebsiteSearch[], the searches nearest page 1, and when they were
+  // read. Only on a month loaded on its own, and null when the list could not
+  // be read
+  searches       String?
+  searchesAt     DateTime?
   // the SeoLookup that paid for it
   lookupId       String
   createdAt      DateTime     @default(now())
@@ -1306,6 +1312,26 @@ model SeoSiteSnapshot {
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@unique([organizationId, domain, market, month])
+}
+
+// Advice of the SEO plan that somebody marked done
+model SeoPlanDone {
+  id             String       @id @default(uuid())
+  organizationId String
+  // what was advised and about what, so it is not advised again for a while
+  key            String
+  // JSON SeoPlanAction, the advice as it was given
+  action         String
+  // the number the advice is about (ai_score | position | pages), what it was
+  // when this was marked done, and from when. Null: there was none
+  metric         String?
+  value          Float?
+  valueAt        DateTime?
+  // moved by marking it done again
+  doneAt         DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, key])
 }
 
 // The website a workspace follows on Google, and its weekly update

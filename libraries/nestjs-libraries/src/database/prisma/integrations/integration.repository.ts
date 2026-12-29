@@ -1139,6 +1139,8 @@ export class IntegrationRepository {
       // the website it followed on Google, and its numbers
       this._prisma.seoSiteSnapshot.deleteMany({ where }),
       this._prisma.seoWebsite.deleteMany({ where }),
+      // the advice marked done names its searches and its website
+      this._prisma.seoPlanDone.deleteMany({ where }),
       // its weeks go with it, and it leaves the boards of the other members
       this._prisma.leagueMember.deleteMany({ where }),
       // the channel rows stay as tombstones, their public notes do not
