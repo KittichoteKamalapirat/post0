@@ -24,6 +24,14 @@ jest.mock(
   '@post0/nestjs-libraries/database/prisma/seo/seo.credits.service',
   () => ({ SeoCreditsService: class {} })
 );
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/seo/seo.website.service',
+  () => ({ SeoWebsiteService: class {} })
+);
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/seo/seo.overview.service',
+  () => ({ SeoOverviewService: class {} })
+);
 
 import { SeoController } from './seo.controller';
 import { CHECK_POLICIES_KEY } from '@post0/backend/services/auth/permissions/permissions.ability';
@@ -49,5 +57,9 @@ describe('SEO routes that spend money', () => {
   it('leaves the tools to every member', () => {
     expect(policies('getChecks')).toBeUndefined();
     expect(policies('startCheck')).toBeUndefined();
+    expect(policies('getOverview')).toBeUndefined();
+    expect(policies('loadWebsite')).toBeUndefined();
+    expect(policies('loadWebsiteHistory')).toBeUndefined();
+    expect(policies('updateWebsite')).toBeUndefined();
   });
 });

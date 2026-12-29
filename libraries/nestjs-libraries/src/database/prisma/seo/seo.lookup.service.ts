@@ -3,12 +3,15 @@ import { sortBy, sumBy } from 'lodash';
 import {
   SeoRankRun,
   SeoRepository,
+  SeoWebsiteLoad,
+  SeoWebsiteRun,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import {
   allowancePart,
   notEnoughCredits,
   SEO_CREDITS_TYPE,
   SeoService,
+  weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import {
@@ -19,10 +22,12 @@ import {
   CheckSeoRanksDto,
   SearchSeoKeywordsDto,
   SEO_MARKETS,
+  SeoChargeKind,
   SeoKeyword,
   SeoLookupKind,
   SeoMarket,
   SeoRank,
+  LoadSeoWebsiteDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 // A credit covers up to 1 cent of what DataForSEO bills: a keyword search costs
@@ -32,19 +37,20 @@ export const SEO_LOOKUP_PRICES: Record<SeoLookupKind, number> = {
   keywords: 5,
   ranks: 1,
 };
-const KINDS: Record<
-  SeoLookupKind,
-  {
-    price: number;
-    counter: string;
-    failed: string;
-    running: string;
-    daily: string;
-  }
-> = {
+// A load of a website's numbers, where a credit covers 0.8 cents at most. This
+// month's numbers cost about 1.2 cents, the past 12 months about 13.6
+export const SEO_WEBSITE_PRICES = { load: 2, history: 17 };
+// how many starts a workspace has in a day, a failed one included
+type Cap = { counter: string; perDay: number; daily: string };
+type Kind = Cap & { failed: string; running: string };
+const KINDS: Record<SeoLookupKind, Kind & { price: number }> & {
+  website: Kind;
+  websiteHistory: Cap;
+} = {
   keywords: {
     price: SEO_LOOKUP_PRICES.keywords,
     counter: 'seoKeywords',
+    perDay: 30,
     failed: 'We could not get keywords this time. You were not charged.',
     running: 'A keyword search is already running. Wait for it to finish.',
     daily: 'You ran a lot of keyword searches today. Try again tomorrow.',
@@ -52,12 +58,30 @@ const KINDS: Record<
   ranks: {
     price: SEO_LOOKUP_PRICES.ranks,
     counter: 'seoRanks',
+    perDay: 30,
     failed: 'We could not check Google this time. You were not charged.',
     running: 'A rank check is already running. Wait for it to finish.',
     daily: 'You ran a lot of rank checks today. Try again tomorrow.',
   },
+  website: {
+    counter: 'seoWebsite',
+    perDay: 30,
+    failed:
+      'We could not read the numbers. Nothing was charged. Please try again later.',
+    running: 'Your website numbers are already loading. Wait for them.',
+    daily: 'You loaded website numbers a lot today. Try again tomorrow.',
+  },
+  // the dearest call of them all, and a failed one costs the customer nothing
+  websiteHistory: {
+    counter: 'seoWebsiteHistory',
+    perDay: 3,
+    daily: 'You asked for the past 12 months a lot today. Try again tomorrow.',
+  },
 };
-const MAX_PER_DAY = 30;
+export const NO_WEBSITE_NUMBERS =
+  'We found no Google search numbers for this website yet. You were not charged.';
+const NO_WEBSITE_HISTORY =
+  'We found no Google search numbers for this website in the past 12 months. You were not charged.';
 const NO_KEYWORDS =
   'We found no keywords with search numbers for this word. You were not charged. Try a shorter or broader word.';
 const CANNOT_RUN = 'This cannot be run right now';
@@ -66,8 +90,23 @@ const BUSY = 'Something else is being started. Try again in a moment.';
 // what a run brought back. One that brought nothing is never paid for
 type Delivery = { cost: number } & (
   | { result: SeoKeyword[] | SeoRank[]; credits: number }
+  | { website: SeoWebsiteLoad; credits: number }
   | { error: string }
 );
+// the row a paid lookup starts as
+type NewLookup = { kind: SeoChargeKind; input: string; credits: number };
+// how a weekly run claims its turn in the write that makes its row. Nothing
+// comes back when another sweep took it
+type Claim = (row: NewLookup) => Promise<{ id: string } | undefined>;
+// the caller's own reason not to start, asked under the start lock. It throws to
+// tell the customer why, or answers false to leave quietly
+type Allowed = (balance: { left: number }) => Promise<boolean>;
+type Start = {
+  claim?: Claim;
+  allowed?: Allowed;
+  // the day's limit, when it is not the one of the row's kind
+  cap?: Cap;
+};
 
 @Injectable()
 export class SeoLookupService {
@@ -88,6 +127,22 @@ export class SeoLookupService {
       });
     }
 
+    if ('website' in delivery) {
+      const { months } = delivery.website;
+      return this._seoRepository.endWebsiteLookup(
+        org,
+        id,
+        {
+          status: 'done',
+          delivered: months.length,
+          ranked: 0,
+          credits: delivery.credits,
+          cost: delivery.cost,
+        },
+        delivery.website
+      );
+    }
+
     const rows: (SeoKeyword | SeoRank)[] = delivery.result;
     return this._seoRepository.endLookup(org, id, {
       status: 'done',
@@ -102,10 +157,14 @@ export class SeoLookupService {
 
   private async createAndCharge(
     org: string,
-    kind: SeoLookupKind,
+    kind: SeoChargeKind,
     input: object,
     credits: number,
-    weekly?: SeoRankRun
+    {
+      claim = (row) => this._seoRepository.createLookup(org, row),
+      allowed,
+      cap = KINDS[kind],
+    }: Start
   ) {
     // first, as it closes cut-off runs, which must not count as running
     const balance = await this._seoService.credits(org);
@@ -114,19 +173,21 @@ export class SeoLookupService {
       throw new HttpException(KINDS[kind].running, 429);
     }
 
+    if (allowed && !(await allowed(balance))) {
+      return;
+    }
+
     if (balance.left < credits) {
       throw notEnoughCredits('Not enough credits');
     }
 
-    const { counter, daily } = KINDS[kind];
-    if ((await this._seoService.countToday(counter, org)) > MAX_PER_DAY) {
+    const { counter, perDay, daily } = cap;
+    if ((await this._seoService.countToday(counter, org)) > perDay) {
       throw new HttpException(daily, 429);
     }
 
     const row = { kind, input: JSON.stringify(input), credits };
-    const lookup = weekly
-      ? await this._seoRepository.createRunLookup(org, weekly, row)
-      : await this._seoRepository.createLookup(org, row);
+    const lookup = await claim(row);
     // a weekly run that another sweep took
     if (!lookup) {
       return;
@@ -152,11 +213,11 @@ export class SeoLookupService {
 
   private async run(
     org: string,
-    kind: SeoLookupKind,
+    kind: SeoChargeKind,
     input: object,
     credits: number,
     work: () => Promise<Delivery>,
-    weekly?: SeoRankRun
+    start: Start = {}
   ) {
     this._seoService.assertEnabled();
     if (!this._dataforseoService.enabled()) {
@@ -164,7 +225,7 @@ export class SeoLookupService {
     }
 
     const lookup = await this._seoService.withStartLock(org, BUSY, () =>
-      this.createAndCharge(org, kind, input, credits, weekly)
+      this.createAndCharge(org, kind, input, credits, start)
     );
     if (!lookup) {
       return;
@@ -285,7 +346,67 @@ export class SeoLookupService {
             }
           : { error: failed, cost };
       },
-      weekly
+      {
+        claim:
+          weekly &&
+          ((row) => this._seoRepository.createRunLookup(org, weekly, row)),
+      }
+    );
+  }
+
+  // This month's numbers of a website, or with `history` the past 12 months.
+  // Nothing comes back when `allowed` says no, or when another sweep took a
+  // weekly update
+  checkWebsite(
+    org: string,
+    { domain, market }: LoadSeoWebsiteDto,
+    history: boolean,
+    weekly?: SeoWebsiteRun,
+    allowed?: Allowed
+  ) {
+    const price = SEO_WEBSITE_PRICES[history ? 'history' : 'load'];
+    return this.run(
+      org,
+      'website',
+      { domain, market, history },
+      price,
+      async () => {
+        const { months, cost } = history
+          ? await this._dataforseoService.websiteHistory(domain, market)
+          : await this._dataforseoService.websiteNumbers(domain, market);
+        const source = history ? ('history' as const) : ('live' as const);
+        // 12 months of zeros tell nothing. One month of them is a real 0 only
+        // for a website that had numbers before
+        const silent =
+          !months.length ||
+          (history
+            ? months.every((p) => !p.keywords)
+            : months.every((p) => !p.keywords && !p.visits) &&
+              !(
+                await this._seoRepository.getSiteSnapshots(org, domain, market)
+              ).length);
+        return silent
+          ? { error: history ? NO_WEBSITE_HISTORY : NO_WEBSITE_NUMBERS, cost }
+          : {
+              website: {
+                domain,
+                market,
+                source,
+                months,
+                next: weekly ? undefined : weekAfter(),
+              },
+              credits: price,
+              cost,
+            };
+      },
+      {
+        claim:
+          weekly &&
+          ((row) =>
+            this._seoRepository.createWebsiteRunLookup(org, weekly, row)),
+        allowed,
+        cap: history ? KINDS.websiteHistory : undefined,
+      }
     );
   }
 
@@ -313,7 +434,8 @@ export class SeoLookupService {
     this._seoService.assertEnabled();
     await this._seoService.closeCutOffLookups(org);
     const lookup = await this._seoRepository.getLookup(org, id);
-    if (!lookup) {
+    // a website load has no result of this shape to show
+    if (!lookup || lookup.kind === 'website') {
       throw new HttpException('Not found', 404);
     }
 

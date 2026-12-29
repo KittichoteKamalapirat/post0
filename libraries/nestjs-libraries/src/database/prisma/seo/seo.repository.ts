@@ -5,7 +5,11 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import dayjs from 'dayjs';
-import { SeoLookupKind } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import {
+  SeoChargeKind,
+  SeoLookupKind,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import type { SeoWebsiteMonth } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 
 type NewCheck = {
   brand: string;
@@ -19,6 +23,27 @@ type NewAnswer = { question: string; engine: string };
 export type SeoRun = { trackerId: string; due: Date; next: Date };
 // a rank run also names the keywords it is paid for
 export type SeoRankRun = SeoRun & { keywords: string[] };
+
+// what one paid load of a website's numbers brought
+export type SeoWebsiteLoad = {
+  domain: string;
+  market: string;
+  source: 'history' | 'live';
+  months: SeoWebsiteMonth[];
+  // for a load the customer pressed: when the weekly update, if on, runs next
+  next?: Date;
+};
+
+// the weekly update of a website that was due at `due`, the one after at `next`
+export type SeoWebsiteRun = {
+  domain: string;
+  market: string;
+  due: Date;
+  next: Date;
+};
+
+// how many months of a website's numbers are read
+const MONTHS_SHOWN = 24;
 
 // gone once the run is claimed, or the tracker paused or stopped
 const waiting = (id: string, due: Date) => ({
@@ -97,7 +122,9 @@ export class SeoRepository {
     private _seoLookup: PrismaRepository<'seoLookup'>,
     private _seoTracker: PrismaRepository<'seoTracker'>,
     private _seoRankTracker: PrismaRepository<'seoRankTracker'>,
-    private _transaction: PrismaTransaction
+    private _transaction: PrismaTransaction,
+    private _seoWebsite: PrismaRepository<'seoWebsite'>,
+    private _seoSiteSnapshot: PrismaRepository<'seoSiteSnapshot'>
   ) {}
 
   createCheck(
@@ -567,7 +594,7 @@ export class SeoRepository {
   createLookup(
     org: string,
     data: {
-      kind: SeoLookupKind;
+      kind: SeoChargeKind;
       input: string;
       credits: number;
       trackerId?: string;
@@ -784,7 +811,7 @@ export class SeoRepository {
   createRunLookup(
     org: string,
     { trackerId, due, next, keywords }: SeoRankRun,
-    data: { kind: SeoLookupKind; input: string; credits: number }
+    data: { kind: SeoChargeKind; input: string; credits: number }
   ) {
     return this._transaction.model.$transaction(async (tx) => {
       const { count } = await tx.seoRankTracker.updateMany({
@@ -880,6 +907,8 @@ export class SeoRepository {
         status: { in: ['done', 'failed'] },
         createdAt: { gte: dayjs().subtract(14, 'day').toDate() },
         organization: { deletedAt: null },
+        // a weekly website update is due a report too, and has no tracker
+        trackerId: { not: null },
         tracker: { deletedAt: null },
       },
       distinct: ['trackerId'],
@@ -929,6 +958,189 @@ export class SeoRepository {
         status: { in: ['done', 'failed'] },
       },
       data: { reportDue: false },
+    });
+  }
+
+  // the weekly updates of a website of the last seven days that no email told of
+  claimWebsiteReport(org: string) {
+    return this._seoLookup.model.seoLookup.updateMany({
+      where: {
+        organizationId: org,
+        kind: 'website',
+        reportDue: true,
+        status: 'done',
+        createdAt: { gte: dayjs().subtract(7, 'day').toDate() },
+      },
+      data: { reportDue: false },
+    });
+  }
+
+  // Ends a load of a website's numbers like any lookup, and keeps what it
+  // brought in the same step, so a month is never paid for and lost
+  endWebsiteLookup(
+    org: string,
+    id: string,
+    data: {
+      status: 'done';
+      delivered: number;
+      ranked: number;
+      credits: number;
+      cost: number;
+    },
+    { domain, market, source, months, next }: SeoWebsiteLoad
+  ) {
+    return this.settle(org, id, data.credits, async (tx) => {
+      const closed = await tx.seoLookup.updateMany({
+        where: { id, organizationId: org, status: 'running' },
+        data,
+      });
+      if (!closed.count) {
+        return closed;
+      }
+
+      // kept by the months a later update writes over, so the history of these
+      // 12 months is not sold twice
+      const asked = source === 'history' ? { historyAt: new Date() } : {};
+      for (const { month, ...numbers } of months) {
+        const row = { ...numbers, ...asked, source, lookupId: id };
+        const key = { organizationId: org, domain, market, month };
+        await tx.seoSiteSnapshot.upsert({
+          where: { organizationId_domain_market_month: key },
+          create: { ...key, ...row },
+          update: row,
+        });
+      }
+      await tx.seoWebsite.upsert({
+        where: { organizationId: org },
+        create: { organizationId: org, domain, market },
+        update: { domain, market, skippedReason: null, skippedAt: null },
+      });
+      // the numbers are new, so the next paid update is a week from them
+      if (next) {
+        await tx.seoWebsite.updateMany({
+          where: { organizationId: org, nextRunAt: { not: null } },
+          data: { nextRunAt: next },
+        });
+      }
+      return closed;
+    });
+  }
+
+  getWebsite(org: string) {
+    return this._seoWebsite.model.seoWebsite.findUnique({
+      where: { organizationId: org },
+      select: {
+        domain: true,
+        market: true,
+        nextRunAt: true,
+        skippedReason: true,
+        skippedAt: true,
+      },
+    });
+  }
+
+  // the newest months of one website in one country, oldest first
+  async getSiteSnapshots(org: string, domain: string, market: string) {
+    const newest = await this._seoSiteSnapshot.model.seoSiteSnapshot.findMany({
+      where: { organizationId: org, domain, market },
+      orderBy: { month: 'desc' },
+      select: {
+        month: true,
+        keywords: true,
+        top3: true,
+        from4To10: true,
+        from11To20: true,
+        from21To100: true,
+        visits: true,
+        historyAt: true,
+        updatedAt: true,
+      },
+      take: MONTHS_SHOWN,
+    });
+    return newest.reverse();
+  }
+
+  updateWebsite(
+    org: string,
+    data: {
+      nextRunAt?: Date | null;
+      skippedReason?: null;
+      skippedAt?: null;
+    }
+  ) {
+    return this._seoWebsite.model.seoWebsite.updateMany({
+      where: { organizationId: org },
+      data,
+    });
+  }
+
+  // a weekly update that was claimed and brought no numbers, unless the
+  // workspace has moved on to another website since
+  skipWebsite(
+    org: string,
+    { domain, market }: { domain: string; market: string },
+    skippedReason: 'failed' | 'no_numbers'
+  ) {
+    return this._seoWebsite.model.seoWebsite.updateMany({
+      where: { organizationId: org, domain, market },
+      data: { skippedReason, skippedAt: new Date() },
+    });
+  }
+
+  // due weekly updates, of workspaces with a weekly AI check or rank tracking
+  // running
+  getDueWebsites(take: number) {
+    const running = { some: { deletedAt: null, pausedReason: null } } as const;
+    return this._seoWebsite.model.seoWebsite.findMany({
+      where: {
+        nextRunAt: { lte: new Date() },
+        organization: {
+          deletedAt: null,
+          OR: [{ seoTrackers: running }, { seoRankTrackers: running }],
+        },
+      },
+      orderBy: { nextRunAt: 'asc' },
+      select: {
+        organizationId: true,
+        domain: true,
+        market: true,
+        nextRunAt: true,
+      },
+      take,
+    });
+  }
+
+  // the claim of a weekly update and its lookup are one write, as for a weekly
+  // rank run
+  createWebsiteRunLookup(
+    org: string,
+    { domain, market, due, next }: SeoWebsiteRun,
+    data: { kind: SeoChargeKind; input: string; credits: number }
+  ) {
+    return this._transaction.model.$transaction(async (tx) => {
+      const { count } = await tx.seoWebsite.updateMany({
+        where: { organizationId: org, domain, market, nextRunAt: due },
+        data: { nextRunAt: next, skippedReason: null, skippedAt: null },
+      });
+      return count
+        ? this.createLookup(org, { ...data, reportDue: true }, tx)
+        : undefined;
+    });
+  }
+
+  // a due update that did not run is due again later
+  postponeWebsiteRun(
+    org: string,
+    due: Date,
+    next: Date,
+    skippedReason?: 'credits'
+  ) {
+    return this._seoWebsite.model.seoWebsite.updateMany({
+      where: { organizationId: org, nextRunAt: due },
+      data: {
+        nextRunAt: next,
+        ...(skippedReason ? { skippedReason, skippedAt: new Date() } : {}),
+      },
     });
   }
 }

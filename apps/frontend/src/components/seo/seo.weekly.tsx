@@ -17,7 +17,10 @@ import {
 import { Fold } from '@post0/frontend/components/design/result';
 import { useDecisionModal } from '@post0/frontend/components/layout/new-modal';
 import { usePost0Paywall } from '@post0/frontend/components/billing/post0.paywall';
-import { SEO_TRACKED_QUESTIONS } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import {
+  SEO_TRACKED_QUESTIONS,
+  SeoChange,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
 import {
   Problem,
@@ -32,13 +35,58 @@ import {
 } from '@post0/frontend/components/seo/seo.types';
 
 // runs are 7 days apart, so a longer gap means a week was missed
-const ABOUT_A_WEEK = 10 * 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
 
 // React escapes what is shown already
-const plain = { escapeValue: false };
+export const plain = { escapeValue: false };
+
+export const lastWeek = (latest: string, since: string) => {
+  const apart = Math.floor((Date.parse(latest) - Date.parse(since)) / DAY);
+  return (
+    apart >= 6 && apart <= 9 && Date.now() - Date.parse(latest) <= 10 * DAY
+  );
+};
+
+// how a score moved. recent: since the check of the week before
+export const usePointsText = () => {
+  const t = useT();
+
+  return ({ by, since }: SeoChange, recent: boolean) => {
+    const count = Math.abs(by);
+    const date = seoDate(since);
+    if (recent) {
+      if (!by) {
+        return t('seo_weekly_same', 'Same as last week');
+      }
+      return by > 0
+        ? t('seo_weekly_up', 'Up {{count}} points since last week', { count })
+        : t('seo_weekly_down', 'Down {{count}} points since last week', {
+            count,
+          });
+    }
+    if (!by) {
+      return t('seo_weekly_same_date', 'Same as on {{date}}', {
+        date,
+        interpolation: plain,
+      });
+    }
+    return by > 0
+      ? t('seo_weekly_up_date', 'Up {{count}} points since {{date}}', {
+          count,
+          date,
+          interpolation: plain,
+        })
+      : t('seo_weekly_down_date', 'Down {{count}} points since {{date}}', {
+          count,
+          date,
+          interpolation: plain,
+        });
+  };
+};
 
 const useChange = () => {
   const t = useT();
+  const moved = usePointsText();
 
   return (history: SeoTracker['history']) => {
     const latest = history[history.length - 1];
@@ -57,39 +105,13 @@ const useChange = () => {
     if (!previous) {
       return t('seo_weekly_first', 'First week');
     }
-    const points = latest.score.percent - previous.score.percent;
-    const count = Math.abs(points);
-    const date = seoDate(previous.createdAt);
-    if (
-      Date.parse(latest.createdAt) - Date.parse(previous.createdAt) <
-      ABOUT_A_WEEK
-    ) {
-      if (!points) {
-        return t('seo_weekly_same', 'Same as last week');
-      }
-      return points > 0
-        ? t('seo_weekly_up', 'Up {{count}} points since last week', { count })
-        : t('seo_weekly_down', 'Down {{count}} points since last week', {
-            count,
-          });
-    }
-    if (!points) {
-      return t('seo_weekly_same_date', 'Same as on {{date}}', {
-        date,
-        interpolation: plain,
-      });
-    }
-    return points > 0
-      ? t('seo_weekly_up_date', 'Up {{count}} points since {{date}}', {
-          count,
-          date,
-          interpolation: plain,
-        })
-      : t('seo_weekly_down_date', 'Down {{count}} points since {{date}}', {
-          count,
-          date,
-          interpolation: plain,
-        });
+    return moved(
+      {
+        by: latest.score.percent - previous.score.percent,
+        since: previous.createdAt,
+      },
+      lastWeek(latest.createdAt, previous.createdAt)
+    );
   };
 };
 

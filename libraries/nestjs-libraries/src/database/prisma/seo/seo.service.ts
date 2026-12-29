@@ -181,7 +181,7 @@ const readAnswers = (
     others: others ? (JSON.parse(others) as string[]) : null,
   }));
 
-const toTracker = ({
+export const toTracker = ({
   checks,
   ...tracker
 }: NonNullable<Awaited<ReturnType<SeoRepository['getTracker']>>>) => ({
@@ -266,7 +266,12 @@ export class SeoService {
       this.closeCutOffLookups(org),
       this.closeStaleChecks(org),
     ]);
+    return this.balance(org);
+  }
 
+  // The balance as it is stored, for a page that only reads what is stored. It
+  // closes nothing, so it asks the provider nothing
+  async balance(org: string) {
     // an install without Post0 plans has nothing to tell the two apart
     const pro =
       !this._post0AccessService.enabled() ||

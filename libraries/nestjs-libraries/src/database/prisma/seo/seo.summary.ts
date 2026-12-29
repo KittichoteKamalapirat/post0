@@ -1,5 +1,14 @@
 // What a check's page adds up from its answers, pure so it is tested on its own
-import { groupBy, orderBy, uniq, uniqBy } from 'lodash';
+import {
+  groupBy,
+  intersectionBy,
+  mean,
+  orderBy,
+  round,
+  sortBy,
+  uniq,
+  uniqBy,
+} from 'lodash';
 import {
   brandKey,
   BrandMatch,
@@ -8,12 +17,15 @@ import {
 import { COMMUNITY_SITES } from '@post0/nestjs-libraries/database/prisma/seo/seo.sites';
 import type {
   SeoBrandKind,
+  SeoChanges,
   SeoInsights,
   SeoRank,
   SeoRankChange,
   SeoRankPoint,
+  SeoRankSummary,
   SeoScore,
   SeoSiteKind,
+  SeoTop10Changes,
   SeoTrackedKeyword,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
@@ -234,3 +246,78 @@ export const rankRows = (
       history,
     };
   });
+
+// the latest number of a series, against the one before it and the first one
+export const changes = (
+  series: { date: string; value: number }[]
+): SeoChanges => {
+  const last = series[series.length - 1];
+  const since = (point?: { date: string; value: number }) =>
+    point && series.length > 1
+      ? { by: last.value - point.value, since: point.date }
+      : null;
+  return {
+    previous: since(series[series.length - 2]),
+    first: since(series[0]),
+  };
+};
+
+// a keyword not found among results that could not all be read may be there
+const told = ({ status, unread }: SeoRankPoint) =>
+  status === 'ranked' || !unread;
+
+const inTop10 = ({ position }: SeoRankPoint) =>
+  position !== null && position <= 10;
+
+// what each weekly run found for each keyword it could tell about, oldest first
+const rankRuns = (rows: SeoTrackedKeyword[]) => {
+  const points = rows.flatMap(({ keyword, history }) =>
+    history.filter(told).map((point) => ({ keyword, ...point }))
+  );
+  return sortBy(Object.entries(groupBy(points, 'date')), ([date]) => date);
+};
+
+export const rankTrend = (rows: SeoTrackedKeyword[]): SeoRankSummary[] =>
+  rankRuns(rows).map(([date, points]) => {
+    const places = points.flatMap(({ position }) =>
+      position === null ? [] : [position]
+    );
+    return {
+      date,
+      top10: points.filter(inTop10).length,
+      checked: points.length,
+      found: places.length,
+      averagePosition: places.length ? round(mean(places), 1) : null,
+    };
+  });
+
+// how many keywords are in the top 10 against an earlier run, counting only
+// those both runs could tell about, so that a new keyword is no gain. `partial`
+// when that leaves a keyword of either run out, as the two totals then differ
+export const top10Changes = (
+  rows: SeoTrackedKeyword[]
+): SeoTop10Changes => {
+  const runs = rankRuns(rows);
+  const [, latest] = runs[runs.length - 1] ?? [];
+  const since = (run?: (typeof runs)[number]) => {
+    if (!run || runs.length < 2) {
+      return null;
+    }
+    const [date, before] = run;
+    const both = intersectionBy(before, latest, 'keyword').map(
+      (p) => p.keyword
+    );
+    const counted = (points: typeof before) =>
+      points.filter((p) => both.includes(p.keyword) && inTop10(p)).length;
+    return both.length
+      ? {
+          by: counted(latest) - counted(before),
+          since: date,
+          ...(both.length < Math.max(before.length, latest.length)
+            ? { partial: true }
+            : {}),
+        }
+      : null;
+  };
+  return { previous: since(runs[runs.length - 2]), first: since(runs[0]) };
+};

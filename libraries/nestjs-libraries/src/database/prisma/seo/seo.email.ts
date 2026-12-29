@@ -73,14 +73,17 @@ const list = (items: string[]) =>
     .map((item) => `<li style="margin:0 0 8px">${item}</li>`)
     .join('')}</ul>`;
 
+// the tabs that hold each switch: a bare /seo can open the overview
+const AI = '/seo?tab=ai';
 const RANKS = '/seo?tab=ranks';
+const OVERVIEW = '/seo?tab=overview';
 
 // what is on for an email to be sent, and where everyone can turn it off
 type Source = { name: string; what: string; path: string };
 const aiCheck = (brand: string): Source => ({
   name: 'AI check',
   what: `the weekly AI check for ${escapeHtml(brand)}`,
-  path: '/seo',
+  path: AI,
 });
 const rankTracking = (domain: string): Source => ({
   name: 'rank tracking',
@@ -252,17 +255,75 @@ const rankPart = ({
   };
 };
 
+// what a weekly update of a website's Google numbers found
+export type WebsiteWeek = {
+  domain: string;
+  place: string;
+  latest: { month: Date; keywords: number; visits: number };
+  // the month before, null in the first one
+  previous: { month: Date; keywords: number; visits: number } | null;
+};
+
+const count = (value: number) => value.toLocaleString('en-US');
+
+// how a number moved since the month before, in brackets after it
+const since = (now: number, before: number | undefined, month?: Date) => {
+  if (before === undefined) {
+    return '';
+  }
+  const then = `than in ${dayjs.utc(month).format('MMMM')}`;
+  const by = now - before;
+  return by
+    ? ` (${count(Math.abs(by))} ${by > 0 ? 'more' : 'fewer'} ${then})`
+    : ` (the same as in ${dayjs.utc(month).format('MMMM')})`;
+};
+
+// The website part of a weekly email. It goes with one of the two weekly emails
+// and is none of its own
+const websitePart = ({ domain, place, latest, previous }: WebsiteWeek) => {
+  const searches = `${count(latest.keywords)} ${
+    latest.keywords === 1 ? 'search' : 'searches'
+  }`;
+  return {
+    body: [
+      heading('Your website on Google'),
+      emailParagraph(
+        `${strong(domain)} on Google, ${escapeHtml(
+          place
+        )}, shows up for ${searches}${since(
+          latest.keywords,
+          previous?.keywords,
+          previous?.month
+        )}. Estimated visits a month: ${count(latest.visits)}${since(
+          latest.visits,
+          previous?.visits,
+          previous?.month
+        )}.`
+      ),
+      emailParagraph(
+        'An estimate from search positions, not your real traffic.'
+      ),
+      emailParagraph(
+        emailLink('See your website numbers', `${siteUrl()}${OVERVIEW}`)
+      ),
+    ].join(''),
+    text: `Your website shows up for ${searches} on Google ${siteUrl()}${OVERVIEW}`,
+  };
+};
+
 // the rank part goes along when the workspace tracks ranks too, so that a week
 // is one email
 export const weeklyEmail = (
   thisWeek: WeekRun & { todos: SeoTodo[] },
   lastWeek: WeekRun | null,
   tracker: { brand: string; questions: string[]; nextRunAt: Date },
-  rank?: RankWeek | null
+  rank?: RankWeek | null,
+  website?: WebsiteWeek | null
 ): SeoEmail => {
   const { brand, questions } = tracker;
   const link = `${siteUrl()}/seo?result=${thisWeek.checkId}`;
   const also = rank && rankPart(rank);
+  const site = website && websitePart(website);
   const email = (subject: string, body: string): SeoEmail => ({
     subject,
     html: page(
@@ -274,7 +335,8 @@ export const weeklyEmail = (
             emailParagraph(
               emailLink('See your rank tracking', `${siteUrl()}${RANKS}`)
             )
-          : ''),
+          : '') +
+        (site?.body ?? ''),
       {
         label: 'See this check',
         path: `/seo?result=${thisWeek.checkId}`,
@@ -282,7 +344,7 @@ export const weeklyEmail = (
     ),
     text: `${subject} ${link}${
       also ? ` ${also.summary} ${siteUrl()}${RANKS}` : ''
-    }`,
+    }${site ? ` ${site.text}` : ''}`,
   });
 
   if (thisWeek.failed) {
@@ -376,15 +438,19 @@ export const weeklyEmail = (
 };
 
 // a week of rank tracking for a workspace with no weekly AI email to carry it
-export const rankEmail = (rank: RankWeek): SeoEmail => {
+export const rankEmail = (
+  rank: RankWeek,
+  website?: WebsiteWeek | null
+): SeoEmail => {
   const { summary, body } = rankPart(rank);
+  const site = website && websitePart(website);
   return {
     subject: summary,
-    html: page([rankTracking(rank.domain)], body, {
+    html: page([rankTracking(rank.domain)], body + (site?.body ?? ''), {
       label: 'See your rank tracking',
       path: RANKS,
     }),
-    text: `${summary} ${siteUrl()}${RANKS}`,
+    text: `${summary} ${siteUrl()}${RANKS}${site ? ` ${site.text}` : ''}`,
   };
 };
 
@@ -450,11 +516,11 @@ export const pausedEmail = (
         )}. A week uses up to ${tracker.weeklyCredits} credits and you have ${
           credits.left
         }.`
-      ) + resumes(credits, 'the check', '/seo'),
+      ) + resumes(credits, 'the check', AI),
       credits.monthly
-        ? { label: 'Open SEO', path: '/seo' }
+        ? { label: 'Open SEO', path: AI }
         : { label: 'See plans', path: '/billing' }
     ),
-    text: `${subject}: not enough credits. ${siteUrl()}/seo`,
+    text: `${subject}: not enough credits. ${siteUrl()}${AI}`,
   };
 };

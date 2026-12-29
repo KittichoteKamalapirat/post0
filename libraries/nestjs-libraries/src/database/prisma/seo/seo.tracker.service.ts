@@ -13,6 +13,7 @@ import {
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
+import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import {
   SEO_TRACKED_QUESTIONS,
@@ -63,7 +64,8 @@ export class SeoTrackerService {
     private _seoService: SeoService,
     private _dataforseoService: DataforseoService,
     private _notificationService: NotificationService,
-    private _seoRankTrackerService: SeoRankTrackerService
+    private _seoRankTrackerService: SeoRankTrackerService,
+    private _seoWebsiteService: SeoWebsiteService
   ) {}
 
   async start(org: string, { checkId }: StartSeoTrackerDto) {
@@ -197,6 +199,9 @@ export class SeoTrackerService {
     const rank = tracker.emailEnabled
       ? await this._seoRankTrackerService.claimForEmail(organizationId)
       : null;
+    const website = tracker.emailEnabled
+      ? await this._seoWebsiteService.claimForEmail(organizationId)
+      : null;
 
     await tellWorkspace(
       this._notificationService,
@@ -206,7 +211,8 @@ export class SeoTrackerService {
         { ...weekRun(tracker.checks[at]), todos: todos || [] },
         previous || null,
         tracker,
-        rank
+        rank,
+        website
       )
     );
   }
@@ -314,5 +320,7 @@ export class SeoTrackerService {
     // Rank checks are part of the same sweep, its activities never change.
     // After the AI checks, as both take the workspace's start lock
     await this._seoRankTrackerService.startDueRuns();
+    // last, so that the checks have their credits first
+    await this._seoWebsiteService.startDueRuns();
   }
 }

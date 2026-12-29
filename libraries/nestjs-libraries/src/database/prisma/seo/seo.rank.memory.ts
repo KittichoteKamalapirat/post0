@@ -254,6 +254,7 @@ export const rankMemory = ({
           organizationId,
           trackerId,
         })),
+    claimWebsiteReport: async () => ({ count: 0 }),
     claimRankReport: async (org: string, trackerId: string) => {
       const rows = lookups.filter(
         (p) =>

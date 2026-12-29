@@ -60,6 +60,9 @@ export type SeoMarket = keyof typeof SEO_MARKETS;
 
 export const SEO_LOOKUP_KINDS = ['keywords', 'ranks'] as const;
 export type SeoLookupKind = (typeof SEO_LOOKUP_KINDS)[number];
+// everything a lookup row can pay for: a website's numbers load has no list
+// or page of its own
+export type SeoChargeKind = SeoLookupKind | 'website';
 
 export const SEO_INTENTS = [
   'informational',
@@ -133,6 +136,109 @@ export type SeoRankTracking = {
   latest: { lookupId: string; status: string; date: string } | null;
   // one for each keyword, in the customer's order
   rows: SeoTrackedKeyword[];
+};
+
+// What Google shows of a website, as DataForSEO estimates it
+export type SeoWebsiteNumbers = {
+  // searches the website shows up for, and how far down
+  keywords: number;
+  // null when the provider did not tell
+  top3: number | null;
+  from4To10: number | null;
+  from11To20: number | null;
+  from21To100: number | null;
+  // estimated visits from Google a month, not the website's real traffic
+  visits: number;
+};
+
+export type SeoWebsitePoint = SeoWebsiteNumbers & { month: string };
+
+// how a number moved since an earlier point of its series
+export type SeoChange = { by: number; since: string };
+export type SeoChanges = {
+  previous: SeoChange | null;
+  first: SeoChange | null;
+};
+
+// partial: keywords that only one of the two runs could tell are left out of it
+type SeoTop10Change = SeoChange & { partial?: boolean };
+export type SeoTop10Changes = {
+  previous: SeoTop10Change | null;
+  first: SeoTop10Change | null;
+};
+
+export type SeoWebsiteBlock = {
+  // the website followed, null before its first load
+  site: { domain: string; market: SeoMarket } | null;
+  // one for each month, oldest first
+  points: SeoWebsitePoint[];
+  change: { keywords: SeoChanges; visits: SeoChanges };
+  updatedAt: string | null;
+  weekly: {
+    on: boolean;
+    // there is a weekly AI check or rank tracking for it to run with
+    available: boolean;
+    nextRunAt: string | null;
+    // why the last weekly update brought no numbers, and when
+    skipped: string | null;
+    skippedAt: string | null;
+  };
+  // credits for each button of the website shown. `history` is null when the
+  // past 12 months are already here
+  prices: { load: number; history: number | null };
+  // false when the provider is not set up
+  enabled: boolean;
+};
+
+// a weekly check that is not coming for lack of credits, with what a week of it
+// takes
+export type SeoPaused = { weeklyCredits: number } | null;
+
+export type SeoScorePoint = { date: string; score: number };
+
+// what one weekly rank check found, over the keywords it could tell about
+export type SeoRankSummary = {
+  date: string;
+  top10: number;
+  checked: number;
+  // of those, the ones found, which the average position is over
+  found: number;
+  // null when the site was found for none of them
+  averagePosition: number | null;
+};
+
+// everything the SEO overview shows, all from what is stored
+export type SeoTrends = {
+  // whether any block has something to show
+  hasData: boolean;
+  credits: {
+    left: number;
+    limit: number;
+    monthly: boolean;
+    extra?: number;
+    canBuy?: boolean;
+  };
+  ai: {
+    brand: string | null;
+    points: SeoScorePoint[];
+    change: SeoChanges;
+    paused: SeoPaused;
+  };
+  ranks: {
+    domain: string | null;
+    points: SeoRankSummary[];
+    change: SeoTop10Changes;
+    paused: SeoPaused;
+  };
+  website: SeoWebsiteBlock & {
+    // what the first load starts with, from what the workspace already uses
+    suggested: { domain: string; market: SeoMarket } | null;
+  };
+  audit: {
+    domain: string | null;
+    points: SeoScorePoint[];
+    change: SeoChanges;
+  };
 };
 
 // what a check's answers add up to, computed when it is read
@@ -344,6 +450,23 @@ export class SeoRankKeywordsDto {
 }
 
 export class CheckSeoRanksDto extends SeoRankKeywordsDto {
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
+
+  @IsIn(Object.keys(SEO_MARKETS))
+  market: SeoMarket;
+}
+
+export class UpdateSeoWebsiteDto {
+  // whether the website's Google numbers are updated, and paid for, every week
+  @IsBoolean()
+  weekly: boolean;
+}
+
+// the website whose Google numbers to load, in one country
+export class LoadSeoWebsiteDto {
   @Transform(bareDomain)
   @IsFQDN()
   @MaxLength(253)

@@ -3,6 +3,7 @@ import { AiAnswer } from '@post0/nestjs-libraries/dataforseo/dataforseo.service'
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
+import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import { Post0McpToolsService } from './post0-mcp-tools.service';
@@ -65,7 +66,8 @@ const toolsFor = (
   site: unknown = null,
   variant: 'chatgpt' | 'public' = 'public',
   ranks: unknown = null,
-  audits: unknown = null
+  audits: unknown = null,
+  website: unknown = null
 ) =>
   new Post0McpToolsService(
     null!,
@@ -78,7 +80,8 @@ const toolsFor = (
     lookups as any,
     site as any,
     ranks as any,
-    audits as any
+    audits as any,
+    website as any
   ).tools(variant) as Record<string, any>;
 
 // everything a client is told about a tool list
@@ -160,6 +163,7 @@ const setup = ({ pro = true } = {}) => {
   const lookups: any[] = [];
   let tracker: any = null;
   let rankTracker: any = null;
+  let website: any = null;
   let charges: { id: string; org: string; credits: number }[] = [];
 
   const owns = (org: string, checkId: string) =>
@@ -267,6 +271,14 @@ const setup = ({ pro = true } = {}) => {
     getTracker: async () => tracker,
     getRankTracker: async (org: string) =>
       rankTracker?.organizationId === org ? rankTracker : null,
+    getWebsite: async (org: string) =>
+      website?.organizationId === org ? website : null,
+    getSiteSnapshots: async (org: string, domain: string, market: string) =>
+      website?.organizationId === org &&
+      website.domain === domain &&
+      website.market === market
+        ? website.snapshots
+        : [],
   };
 
   const provider = {
@@ -282,6 +294,8 @@ const setup = ({ pro = true } = {}) => {
     ),
     keywordIdeas: jest.fn(),
     googleResults: jest.fn(),
+    websiteNumbers: jest.fn(),
+    websiteHistory: jest.fn(),
   };
   const siteChecker = { check: jest.fn(async () => siteResult) };
   const openAi = {
@@ -323,25 +337,35 @@ const setup = ({ pro = true } = {}) => {
     provider as any,
     subscription as any
   );
+  const websiteService = new SeoWebsiteService(
+    repository as any,
+    seo,
+    lookupService,
+    provider as any
+  );
   const rankTracking = new SeoRankTrackerService(
     repository as any,
     seo,
     lookupService,
     provider as any,
-    null!
+    null!,
+    websiteService
   );
   const tools = toolsFor(
     seo,
     lookupService,
     new SeoSiteService(seo, siteChecker as any, openAi as any),
     'public',
-    rankTracking
+    rankTracking,
+    null,
+    websiteService
   );
 
   return {
     tools,
     seo,
     rankTracking,
+    websiteService,
     lookupService,
     call: (name: string, input: object, org = 'org-1') =>
       tools[name].execute(input, context(org)),
@@ -360,6 +384,7 @@ const setup = ({ pro = true } = {}) => {
     },
     track: (value: unknown) => (tracker = value),
     trackRanks: (value: unknown) => (rankTracker = value),
+    follow: (value: unknown) => (website = value),
     // the provider has every answer ready, and the pause between reads is over
     answer: (by: (engine: string, question: string) => AiAnswer) => {
       provider.readAiAnswer.mockImplementation(async (engine, taskId) =>
@@ -927,6 +952,7 @@ describe('SEO MCP tools', () => {
       expect(result).toEqual({
         credits: { left: 296, limit: 300, monthly: true },
         rankTracking: null,
+        websiteOnGoogle: null,
         weekly: {
           brand: 'Acme',
           domain: 'acme.com',
@@ -982,8 +1008,98 @@ describe('SEO MCP tools', () => {
         credits: { left: 30, limit: 30, monthly: false },
         weekly: null,
         rankTracking: null,
+        websiteOnGoogle: null,
         checks: [],
       });
+    });
+
+    // a website with two months stored, as the repository reads them
+    const snapshot = (month: string, keywords: number, visits: number) => ({
+      month: new Date(`2026-${month}-01T00:00:00.000Z`),
+      keywords,
+      top3: 4,
+      from4To10: 11,
+      from11To20: 20,
+      from21To100: keywords - 35,
+      visits,
+      updatedAt: new Date(`2026-${month}-22T09:00:00.000Z`),
+    });
+    const followed = (organizationId: string) => ({
+      organizationId,
+      domain: 'acme.com',
+      market: 'gb',
+      nextRunAt: null as Date | null,
+      skippedReason: null as string | null,
+      snapshots: [snapshot('11', 900, 250), snapshot('12', 912, 230)],
+    });
+
+    it('gives null for a position the provider did not tell', async () => {
+      const { call, follow, tools } = setup();
+      const site = followed('org-1');
+      follow({
+        ...site,
+        snapshots: site.snapshots.map((p) => ({
+          ...p,
+          top3: null as number | null,
+          from21To100: null as number | null,
+        })) as never,
+      });
+
+      const result = await call('getPost0SeoScore', {});
+
+      expect(tools.getPost0SeoScore.outputSchema.parse(result)).toEqual(result);
+      expect(result.websiteOnGoogle.months[0]).toMatchObject({
+        top3: null,
+        from21To100: null,
+      });
+    });
+
+    it('gives the website on Google month by month, without loading it', async () => {
+      const { call, follow, tools, provider, left } = setup();
+      follow(followed('org-1'));
+
+      const result = await call('getPost0SeoScore', {});
+
+      const numbers = { top3: 4, from4To10: 11, from11To20: 20 };
+      const moved = (by: number) => ({
+        previous: { by, since: '2026-11-01T00:00:00.000Z' },
+        first: { by, since: '2026-11-01T00:00:00.000Z' },
+      });
+      expect(result.websiteOnGoogle).toEqual({
+        domain: 'acme.com',
+        market: 'gb',
+        updatedAt: '2026-12-22T09:00:00.000Z',
+        months: [
+          {
+            month: '2026-11-01T00:00:00.000Z',
+            keywords: 900,
+            ...numbers,
+            from21To100: 865,
+            estimatedVisits: 250,
+          },
+          {
+            month: '2026-12-01T00:00:00.000Z',
+            keywords: 912,
+            ...numbers,
+            from21To100: 877,
+            estimatedVisits: 230,
+          },
+        ],
+        change: { keywords: moved(12), estimatedVisits: moved(-20) },
+      });
+      expect(tools.getPost0SeoScore.outputSchema.parse(result)).toEqual(result);
+      expect(provider.websiteNumbers).not.toHaveBeenCalled();
+      expect(provider.websiteHistory).not.toHaveBeenCalled();
+      expect(await left()).toBe(300);
+      expect(
+        (await call('getPost0SeoScore', {}, 'org-2')).websiteOnGoogle
+      ).toBe(null);
+    });
+
+    it('says the website visits are an estimate', () => {
+      expect(toolsFor(null).getPost0SeoScore.description).toContain(
+        'an estimate from search positions, not real traffic'
+      );
     });
 
     // one weekly rank run, as stored
@@ -1604,7 +1720,15 @@ describe('SEO MCP tools', () => {
     });
 
     it('does not fail reading the score', async () => {
-      const { call, seo, track, rankTracking, trackRanks } = setup();
+      const {
+        call,
+        seo,
+        track,
+        rankTracking,
+        trackRanks,
+        websiteService,
+        follow,
+      } = setup();
       trackRanks({
         id: 'rank-tracker-1',
         organizationId: 'org-1',
@@ -1646,12 +1770,31 @@ describe('SEO MCP tools', () => {
         ],
       });
       grow(seo, 'getChecks');
+      follow({
+        organizationId: 'org-1',
+        domain: 'acme.com',
+        market: 'us',
+        nextRunAt: null,
+        skippedReason: null,
+        snapshots: ['11', '12'].map((month) => ({
+          month: new Date(`2026-${month}-01T00:00:00.000Z`),
+          keywords: 3,
+          top3: 1,
+          from4To10: 1,
+          from11To20: 1,
+          from21To100: 0,
+          visits: 5,
+          updatedAt: new Date('2026-12-22T09:00:00.000Z'),
+        })),
+      });
+      grow(websiteService, 'get');
 
       const result = await call('getPost0SeoScore', {});
 
       expect(result).toMatchObject({
         credits: { left: 300 },
         weekly: { history: [{ score: { percent: 100 } }] },
+        websiteOnGoogle: { domain: 'acme.com' },
       });
       expect(served(result)).not.toContain('added');
     });
@@ -1829,9 +1972,9 @@ describe('SEO MCP tools', () => {
       const audits = double();
       audits.get.mockResolvedValue({ ...detail, pagesRead: 15 });
 
-      expect(
-        (await call(tools(audits).getPost0SiteAudit, {})).pagesRead
-      ).toBe(12);
+      expect((await call(tools(audits).getPost0SiteAudit, {})).pagesRead).toBe(
+        12
+      );
     });
 
     it('says how far one that is still running is', async () => {

@@ -4,6 +4,7 @@ import { RankWeek } from './seo.email';
 import { SeoLookupService } from './seo.lookup.service';
 import { rankMemory } from './seo.rank.memory';
 import { SeoRankTrackerService } from './seo.rank.tracker.service';
+import { SeoWebsiteService } from './seo.website.service';
 import { SeoService } from './seo.service';
 import { SeoTrackerService } from './seo.tracker.service';
 
@@ -220,6 +221,10 @@ const setup = ({ configured = true, ranking = false } = {}) => {
         )
         .slice(0, take)
         .map((c) => ({ ...c })),
+    // a website's weekly update that no email told of, none unless a test has one
+    claimWebsiteReport: async (): Promise<{ count: number }> => ({ count: 0 }),
+    getWebsite: async (): Promise<object | null> => null,
+    getSiteSnapshots: async (): Promise<object[]> => [],
     claimRunReport: async (org: string, id: string) => {
       const check = checks.find(
         (c) => c.id === id && c.reportDue && owns(org, id)
@@ -417,6 +422,17 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     claimForEmail: jest.fn(async (): Promise<RankWeek | null> => null),
     dueSoon: jest.fn(async () => false),
   };
+  // a website's numbers: its weekly update is run by the same sweep, and only
+  // that is faked
+  const website = Object.assign(
+    new SeoWebsiteService(
+      repository as any,
+      service,
+      {} as any,
+      provider as any
+    ),
+    { startDueRuns: jest.fn(async (): Promise<void> => undefined) }
+  );
   const notifications = {
     inAppNotification: bell,
     sendWeeklyScoreEmails: email,
@@ -449,7 +465,8 @@ const setup = ({ configured = true, ranking = false } = {}) => {
         service,
         lookups,
         provider as any,
-        notifications as any
+        notifications as any,
+        website
       ),
     };
   };
@@ -459,7 +476,8 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     service,
     provider as any,
     notifications as any,
-    (ranks?.service ?? rank) as any
+    (ranks?.service ?? rank) as any,
+    website
   );
 
   // a finished check the customer ran by hand
@@ -546,6 +564,7 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     service,
     tracking,
     rank,
+    website,
     ranks,
     places,
     trackRanks,
@@ -1521,6 +1540,21 @@ describe('SeoTrackerService', () => {
       return { ...env, tracker };
     };
 
+    it('updates website numbers after the due rank checks', async () => {
+      const env = setup();
+      const order: string[] = [];
+      env.rank.startDueRuns.mockImplementation(async () => {
+        order.push('ranks');
+      });
+      env.website.startDueRuns.mockImplementation(async () => {
+        order.push('website');
+      });
+
+      await env.sweep();
+
+      expect(order).toEqual(['ranks', 'website']);
+    });
+
     it('runs the due rank checks after its own, and their reports after its own', async () => {
       const env = await started();
       const after: string[] = [];
@@ -1557,6 +1591,28 @@ describe('SeoTrackerService', () => {
         'Your Google rank this week: 1 up'
       );
       expect(env.rank.claimForEmail).toHaveBeenCalledWith('org');
+    });
+
+    it('carries the website numbers of a weekly update', async () => {
+      const env = await started();
+      env.repository.claimWebsiteReport = async () => ({ count: 1 });
+      env.repository.getWebsite = async () => ({
+        domain: 'acme.com',
+        market: 'us',
+      });
+      env.repository.getSiteSnapshots = async () => [
+        {
+          month: new Date('2026-12-01T00:00:00Z'),
+          keywords: 112,
+          visits: 7,
+        },
+      ];
+
+      await env.sweep();
+
+      const [, , html] = env.email.mock.calls[0];
+      expect(html).toContain('Your website on Google');
+      expect(html).toContain('<strong>acme.com</strong> on Google');
     });
 
     it('takes no rank part with its own email off', async () => {
