@@ -39,18 +39,17 @@ export const SEO_LOOKUP_PRICES: Record<SeoLookupKind, number> = {
 // A load of a website's numbers, where a credit covers 0.8 cents at most. This
 // month's numbers cost about 1.2 cents, the past 12 months about 13.6
 export const SEO_WEBSITE_PRICES = { load: 2, history: 17 };
-type Kind = {
-  counter: string;
-  failed: string;
-  running: string;
-  daily: string;
-};
+// how many starts a workspace has in a day, a failed one included
+type Cap = { counter: string; perDay: number; daily: string };
+type Kind = Cap & { failed: string; running: string };
 const KINDS: Record<SeoLookupKind, Kind & { price: number }> & {
   website: Kind;
+  websiteHistory: Cap;
 } = {
   keywords: {
     price: SEO_LOOKUP_PRICES.keywords,
     counter: 'seoKeywords',
+    perDay: 30,
     failed: 'We could not get keywords this time. You were not charged.',
     running: 'A keyword search is already running. Wait for it to finish.',
     daily: 'You ran a lot of keyword searches today. Try again tomorrow.',
@@ -58,19 +57,26 @@ const KINDS: Record<SeoLookupKind, Kind & { price: number }> & {
   ranks: {
     price: SEO_LOOKUP_PRICES.ranks,
     counter: 'seoRanks',
+    perDay: 30,
     failed: 'We could not check Google this time. You were not charged.',
     running: 'A rank check is already running. Wait for it to finish.',
     daily: 'You ran a lot of rank checks today. Try again tomorrow.',
   },
   website: {
     counter: 'seoWebsite',
+    perDay: 30,
     failed:
       'We could not read the numbers. Nothing was charged. Please try again later.',
     running: 'Your website numbers are already loading. Wait for them.',
     daily: 'You loaded website numbers a lot today. Try again tomorrow.',
   },
+  // the dearest call of them all, and a failed one costs the customer nothing
+  websiteHistory: {
+    counter: 'seoWebsiteHistory',
+    perDay: 3,
+    daily: 'You asked for the past 12 months a lot today. Try again tomorrow.',
+  },
 };
-const MAX_PER_DAY = 30;
 const NO_WEBSITE_NUMBERS =
   'We found no Google search numbers for this website yet. You were not charged.';
 const NO_WEBSITE_HISTORY =
@@ -94,6 +100,12 @@ type Claim = (row: NewLookup) => Promise<{ id: string } | undefined>;
 // the caller's own reason not to start, asked under the start lock. It throws to
 // tell the customer why, or answers false to leave quietly
 type Allowed = (balance: { left: number }) => Promise<boolean>;
+type Start = {
+  claim?: Claim;
+  allowed?: Allowed;
+  // the day's limit, when it is not the one of the row's kind
+  cap?: Cap;
+};
 
 @Injectable()
 export class SeoLookupService {
@@ -148,8 +160,11 @@ export class SeoLookupService {
     kind: SeoChargeKind,
     input: object,
     credits: number,
-    claim: Claim = (row) => this._seoRepository.createLookup(org, row),
-    allowed?: Allowed
+    {
+      claim = (row) => this._seoRepository.createLookup(org, row),
+      allowed,
+      cap = KINDS[kind],
+    }: Start
   ) {
     // first, as it closes cut-off runs, which must not count as running
     const balance = await this._seoService.credits(org);
@@ -166,8 +181,8 @@ export class SeoLookupService {
       throw notEnoughCredits('Not enough credits');
     }
 
-    const { counter, daily } = KINDS[kind];
-    if ((await this._seoService.countToday(counter, org)) > MAX_PER_DAY) {
+    const { counter, perDay, daily } = cap;
+    if ((await this._seoService.countToday(counter, org)) > perDay) {
       throw new HttpException(daily, 429);
     }
 
@@ -202,8 +217,7 @@ export class SeoLookupService {
     input: object,
     credits: number,
     work: () => Promise<Delivery>,
-    claim?: Claim,
-    allowed?: Allowed
+    start: Start = {}
   ) {
     this._seoService.assertEnabled();
     if (!this._dataforseoService.enabled()) {
@@ -211,7 +225,7 @@ export class SeoLookupService {
     }
 
     const lookup = await this._seoService.withStartLock(org, BUSY, () =>
-      this.createAndCharge(org, kind, input, credits, claim, allowed)
+      this.createAndCharge(org, kind, input, credits, start)
     );
     if (!lookup) {
       return;
@@ -332,7 +346,11 @@ export class SeoLookupService {
             }
           : { error: failed, cost };
       },
-      weekly && ((row) => this._seoRepository.createRunLookup(org, weekly, row))
+      {
+        claim:
+          weekly &&
+          ((row) => this._seoRepository.createRunLookup(org, weekly, row)),
+      }
     );
   }
 
@@ -375,9 +393,14 @@ export class SeoLookupService {
               cost,
             };
       },
-      weekly &&
-        ((row) => this._seoRepository.createWebsiteRunLookup(org, weekly, row)),
-      allowed
+      {
+        claim:
+          weekly &&
+          ((row) =>
+            this._seoRepository.createWebsiteRunLookup(org, weekly, row)),
+        allowed,
+        cap: history ? KINDS.websiteHistory : undefined,
+      }
     );
   }
 
