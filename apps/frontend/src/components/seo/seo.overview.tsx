@@ -1,0 +1,1022 @@
+'use client';
+
+import 'reflect-metadata';
+import { FC, FormEvent, ReactNode, useState } from 'react';
+import clsx from 'clsx';
+import { plainToInstance } from 'class-transformer';
+import { useFetch } from '@post0/helpers/utils/custom.fetch';
+import { useT } from '@post0/react/translation/get.transation.service.client';
+import { Button } from '@post0/react/form/button';
+import { Input } from '@post0/react/form/input';
+import {
+  RowButton,
+  SettingsHeader,
+  Skeleton,
+  Switch,
+} from '@post0/frontend/components/design/primitives';
+import {
+  LoadSeoWebsiteDto,
+  SEO_MARKETS,
+  SeoChange,
+  SeoMarket,
+  SeoTrends,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { useSeoTrends } from '@post0/frontend/components/seo/use.seo';
+import {
+  invalidFields,
+  Problem,
+  serverMessage,
+} from '@post0/frontend/components/seo/seo.form';
+import {
+  LoadFailed,
+  MarketSelect,
+  marketLabel,
+  seoDate,
+} from '@post0/frontend/components/seo/seo.lookups';
+import { RowLink } from '@post0/frontend/components/seo/seo.insights';
+import { UpgradeButton } from '@post0/frontend/components/seo/seo.weekly';
+import {
+  BuyCredits,
+  CreditsLeft,
+} from '@post0/frontend/components/seo/seo.credits';
+
+// runs are 7 days apart, so a longer gap means a week was missed
+const ABOUT_A_WEEK = 10 * 24 * 60 * 60 * 1000;
+
+// React escapes what is shown already
+const plain = { escapeValue: false };
+
+const MARKETS = Object.entries(SEO_MARKETS).map(([id, { label }]) => ({
+  id: id as SeoMarket,
+  label,
+}));
+
+// the server dates a month at its first moment in UTC
+const monthName = (value: string) =>
+  new Date(value).toLocaleDateString(undefined, {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+const monthNumber = (value: string) => {
+  const date = new Date(value);
+  return date.getUTCFullYear() * 12 + date.getUTCMonth();
+};
+
+const figure = (value: number) => value.toLocaleString('en-US');
+
+const lastWeek = (latest: string, since: string) =>
+  Date.parse(latest) - Date.parse(since) < ABOUT_A_WEEK;
+
+// how a score moved. recent: since the check of the week before
+const usePointsText = () => {
+  const t = useT();
+
+  return ({ by, since }: SeoChange, recent: boolean) => {
+    const count = Math.abs(by);
+    const date = seoDate(since);
+    if (recent) {
+      if (!by) {
+        return t('seo_weekly_same', 'Same as last week');
+      }
+      return by > 0
+        ? t('seo_weekly_up', 'Up {{count}} points since last week', { count })
+        : t('seo_weekly_down', 'Down {{count}} points since last week', {
+            count,
+          });
+    }
+    if (!by) {
+      return t('seo_weekly_same_date', 'Same as on {{date}}', {
+        date,
+        interpolation: plain,
+      });
+    }
+    return by > 0
+      ? t('seo_weekly_up_date', 'Up {{count}} points since {{date}}', {
+          count,
+          date,
+          interpolation: plain,
+        })
+      : t('seo_weekly_down_date', 'Down {{count}} points since {{date}}', {
+          count,
+          date,
+          interpolation: plain,
+        });
+  };
+};
+
+const useTop10Text = () => {
+  const t = useT();
+
+  return ({ by, since }: SeoChange, recent: boolean) => {
+    const count = Math.abs(by);
+    const date = seoDate(since);
+    if (recent) {
+      if (!by) {
+        return t(
+          'seo_overview_top10_same',
+          'Same number in the top 10 as last week'
+        );
+      }
+      return by > 0
+        ? t(
+            'seo_overview_top10_more',
+            '{{count}} more keywords in the top 10 than last week',
+            { count }
+          )
+        : t(
+            'seo_overview_top10_fewer',
+            '{{count}} fewer keywords in the top 10 than last week',
+            { count }
+          );
+    }
+    if (!by) {
+      return t(
+        'seo_overview_top10_same_date',
+        'Same number in the top 10 as on {{date}}',
+        { date, interpolation: plain }
+      );
+    }
+    return by > 0
+      ? t(
+          'seo_overview_top10_more_date',
+          '{{count}} more keywords in the top 10 than on {{date}}',
+          { count, date, interpolation: plain }
+        )
+      : t(
+          'seo_overview_top10_fewer_date',
+          '{{count}} fewer keywords in the top 10 than on {{date}}',
+          { count, date, interpolation: plain }
+        );
+  };
+};
+
+// how the website's numbers moved. recent: since the month before
+const useSearchesText = () => {
+  const t = useT();
+
+  return ({ by, since }: SeoChange, recent: boolean) => {
+    const count = Math.abs(by);
+    const values = {
+      count,
+      number: figure(count),
+      month: monthName(since),
+      interpolation: plain,
+    };
+    if (!by) {
+      return recent
+        ? t(
+            'seo_overview_searches_same',
+            'Same number of searches as last month'
+          )
+        : t(
+            'seo_overview_searches_same_month',
+            'Same number of searches as in {{month}}',
+            values
+          );
+    }
+    if (by > 0) {
+      return recent
+        ? t(
+            'seo_overview_searches_more',
+            '{{number}} more searches than last month',
+            values
+          )
+        : t(
+            'seo_overview_searches_more_month',
+            '{{number}} more searches than in {{month}}',
+            values
+          );
+    }
+    return recent
+      ? t(
+          'seo_overview_searches_fewer',
+          '{{number}} fewer searches than last month',
+          values
+        )
+      : t(
+          'seo_overview_searches_fewer_month',
+          '{{number}} fewer searches than in {{month}}',
+          values
+        );
+  };
+};
+
+const useVisitsText = () => {
+  const t = useT();
+
+  return ({ by, since }: SeoChange, recent: boolean) => {
+    const count = Math.abs(by);
+    const values = {
+      count,
+      number: figure(count),
+      month: monthName(since),
+      interpolation: plain,
+    };
+    if (!by) {
+      return recent
+        ? t('seo_overview_visits_same', 'Same estimated visits as last month')
+        : t(
+            'seo_overview_visits_same_month',
+            'Same estimated visits as in {{month}}',
+            values
+          );
+    }
+    if (by > 0) {
+      return recent
+        ? t(
+            'seo_overview_visits_more',
+            '{{number}} more estimated visits than last month',
+            values
+          )
+        : t(
+            'seo_overview_visits_more_month',
+            '{{number}} more estimated visits than in {{month}}',
+            values
+          );
+    }
+    return recent
+      ? t(
+          'seo_overview_visits_fewer',
+          '{{number}} fewer estimated visits than last month',
+          values
+        )
+      : t(
+          'seo_overview_visits_fewer_month',
+          '{{number}} fewer estimated visits than in {{month}}',
+          values
+        );
+  };
+};
+
+type Bar = { name: string; value: number; text: string };
+
+// a number over time, its values also in words for those who cannot see bars
+const Bars: FC<{ title: string; bars: Bar[]; max?: number }> = ({
+  title,
+  bars,
+  max,
+}) => {
+  const t = useT();
+  const top = max ?? Math.max(...bars.map((p) => p.value), 1);
+  const first = bars[0];
+  const last = bars[bars.length - 1];
+
+  return (
+    <div className="flex flex-col gap-[4px]">
+      <div
+        role="img"
+        aria-label={t(
+          'seo_overview_chart',
+          '{{title}}, oldest first: {{values}}',
+          {
+            title,
+            values: bars.map((p) => `${p.name}: ${p.text}`).join(', '),
+            interpolation: plain,
+          }
+        )}
+        className="flex items-end gap-[3px] h-[48px]"
+      >
+        {bars.map((bar, index) => (
+          <span
+            key={index}
+            className={clsx(
+              'flex-1 min-w-0 max-w-[28px] min-h-[4px] rounded-[3px]',
+              bar === last ? 'bg-post0-ink' : 'bg-post0-muted'
+            )}
+            style={{ height: `${(bar.value / top) * 100}%` }}
+          />
+        ))}
+      </div>
+      <div
+        aria-hidden="true"
+        className="flex justify-between gap-[8px] text-[11px] text-post0-muted tabular-nums"
+      >
+        {bars.length > 1 && <span>{`${first.name}: ${first.text}`}</span>}
+        <span className="ms-auto">{`${last.name}: ${last.text}`}</span>
+      </div>
+    </div>
+  );
+};
+
+const Card: FC<{
+  title: string;
+  about?: string | null;
+  children: ReactNode;
+}> = ({ title, about, children }) => (
+  <section
+    aria-label={title}
+    className="min-w-0 flex flex-col gap-[12px] bg-white border border-post0-line rounded-[12px] p-[18px]"
+  >
+    <div className="flex flex-col gap-[2px]">
+      <h2 className="text-[15px] font-[600]">{title}</h2>
+      {!!about && (
+        <p className="text-[13px] text-post0-muted [overflow-wrap:anywhere]">
+          {about}
+        </p>
+      )}
+    </div>
+    {children}
+  </section>
+);
+
+const Figure: FC<{ value: string; unit?: string }> = ({ value, unit }) => (
+  <p className="flex flex-wrap items-baseline gap-[6px]">
+    <span className="text-[40px] leading-[1] font-[700] tracking-[-0.03em] tabular-nums">
+      {value}
+    </span>
+    {!!unit && <span className="text-[13px] text-post0-muted">{unit}</span>}
+  </p>
+);
+
+// how it moved since the point before, and since the first one when that is
+// further back
+const Moved: FC<{ last: string; first?: string | null }> = ({
+  last,
+  first,
+}) => (
+  <div className="flex flex-col gap-[2px]">
+    <p className="text-[14px] font-[600]">{last}</p>
+    {!!first && <p className="text-[13px] text-post0-muted">{first}</p>}
+  </div>
+);
+
+const Empty: FC<{ text: string }> = ({ text }) => (
+  <p className="text-[13px] leading-[1.45] text-post0-muted">{text}</p>
+);
+
+const AiCard: FC<{ ai: SeoTrends['ai'] }> = ({
+  ai: { brand, points, change },
+}) => {
+  const t = useT();
+  const moved = usePointsText();
+  const title = t('seo_overview_ai', 'AI search score');
+  const latest = points[points.length - 1];
+  const open = t('seo_overview_ai_open', 'Open AI search');
+  const percent = (score: number) =>
+    t('seo_percent', '{{percent}}%', { percent: score });
+
+  return (
+    <Card title={title} about={brand}>
+      {latest ? (
+        <>
+          <Figure
+            value={percent(latest.score)}
+            unit={t('seo_overview_ai_unit', 'of AI answers named you')}
+          />
+          <Moved
+            last={
+              change.previous
+                ? moved(
+                    change.previous,
+                    lastWeek(latest.date, change.previous.since)
+                  )
+                : t('seo_weekly_first', 'First week')
+            }
+            first={
+              points.length > 2 && change.first
+                ? moved(change.first, false)
+                : null
+            }
+          />
+          <Bars
+            title={title}
+            max={100}
+            bars={points.map((p) => ({
+              name: seoDate(p.date),
+              value: p.score,
+              text: percent(p.score),
+            }))}
+          />
+        </>
+      ) : (
+        <Empty
+          text={
+            brand
+              ? t(
+                  'seo_overview_ai_waiting',
+                  'Your first score shows here after the next weekly check.'
+                )
+              : t(
+                  'seo_overview_ai_empty',
+                  'Check what AI says about your brand, then turn on the weekly check to see your score over time.'
+                )
+          }
+        />
+      )}
+      <div>
+        <RowLink href="/seo?tab=ai">
+          {latest || brand
+            ? open
+            : t('seo_overview_ai_start', 'Start with AI search')}
+        </RowLink>
+      </div>
+    </Card>
+  );
+};
+
+const RankCard: FC<{ ranks: SeoTrends['ranks'] }> = ({
+  ranks: { domain, points, change },
+}) => {
+  const t = useT();
+  const moved = useTop10Text();
+  const title = t('seo_tab_ranks', 'Google rank');
+  const latest = points[points.length - 1];
+
+  return (
+    <Card title={title} about={domain}>
+      {latest ? (
+        <>
+          <div className="flex flex-col gap-[4px]">
+            <Figure
+              value={figure(latest.top10)}
+              unit={t(
+                'seo_overview_top10_of',
+                'of {{count}} keywords in the top 10',
+                { count: latest.checked }
+              )}
+            />
+            <p className="text-[13px] text-post0-muted">
+              {latest.averagePosition === null
+                ? t('seo_overview_position_none', 'Not found in the top 30 yet')
+                : t('seo_overview_position', 'Average position {{position}}', {
+                    position: latest.averagePosition,
+                  })}
+            </p>
+          </div>
+          <Moved
+            last={
+              change.previous
+                ? moved(
+                    change.previous,
+                    lastWeek(latest.date, change.previous.since)
+                  )
+                : t('seo_rank_track_first', 'First check')
+            }
+            first={
+              points.length > 2 && change.first
+                ? moved(change.first, false)
+                : null
+            }
+          />
+          <Bars
+            title={t('seo_overview_top10_chart', 'Keywords in the top 10')}
+            max={Math.max(...points.map((p) => p.checked), 1)}
+            bars={points.map((p) => ({
+              name: seoDate(p.date),
+              value: p.top10,
+              text: figure(p.top10),
+            }))}
+          />
+        </>
+      ) : (
+        <Empty
+          text={
+            domain
+              ? t(
+                  'seo_overview_ranks_waiting',
+                  'Your first positions show here after the next weekly check.'
+                )
+              : t(
+                  'seo_overview_ranks_empty',
+                  'Track your keywords on Google to see their positions over time.'
+                )
+          }
+        />
+      )}
+      <div>
+        <RowLink href="/seo?tab=ranks">
+          {t('seo_overview_ranks_open', 'Open Google rank')}
+        </RowLink>
+      </div>
+    </Card>
+  );
+};
+
+const AuditCard: FC<{ audit: SeoTrends['audit'] }> = ({
+  audit: { domain, points, change },
+}) => {
+  const t = useT();
+  const moved = usePointsText();
+  const title = t('seo_overview_audit', 'Site check score');
+  const latest = points[points.length - 1];
+
+  return (
+    <Card title={title} about={domain}>
+      {latest ? (
+        <>
+          <Figure
+            value={figure(latest.score)}
+            unit={t('seo_overview_audit_unit', 'out of 100')}
+          />
+          {/* a check is run when the customer asks, so it is told by its day */}
+          <Moved
+            last={
+              change.previous
+                ? moved(change.previous, false)
+                : t('seo_rank_track_first', 'First check')
+            }
+            first={
+              points.length > 2 && change.first
+                ? moved(change.first, false)
+                : null
+            }
+          />
+          <Bars
+            title={title}
+            max={100}
+            bars={points.map((p) => ({
+              name: seoDate(p.date),
+              value: p.score,
+              text: figure(p.score),
+            }))}
+          />
+        </>
+      ) : (
+        <Empty
+          text={t(
+            'seo_overview_audit_empty',
+            'Check every page of your website to see what to fix.'
+          )}
+        />
+      )}
+      <div>
+        <RowLink href="/seo?tab=site">
+          {t('seo_overview_audit_open', 'Open Site check')}
+        </RowLink>
+      </div>
+    </Card>
+  );
+};
+
+// the one call that is charged, from the form and from "Update now"
+const useLoadWebsite = (onChanged: () => unknown) => {
+  const t = useT();
+  const fetch = useFetch();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async (domain: string, market: SeoMarket) => {
+    const failed = t(
+      'seo_overview_load_numbers_failed',
+      'We could not load your website numbers. Try again.'
+    );
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch('/seo/overview/site', {
+        method: 'POST',
+        body: JSON.stringify({ domain, market }),
+      });
+      if (!response.ok) {
+        setError((await serverMessage(response)) || failed);
+      }
+      // one that failed can still have moved the balance
+      await onChanged();
+      return response.ok;
+    } catch {
+      setError(failed);
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { load, loading, error };
+};
+
+const Loading: FC<{ loading: boolean }> = ({ loading }) => {
+  const t = useT();
+
+  return loading ? (
+    <p role="status" className="text-[13px] text-post0-muted">
+      {t(
+        'seo_overview_loading',
+        'Loading your numbers. This can take up to a minute.'
+      )}
+    </p>
+  ) : null;
+};
+
+// why the button is off, with the ways to more credits
+const Short: FC<{ cost: number; credits: SeoTrends['credits'] }> = ({
+  cost,
+  credits,
+}) => {
+  const t = useT();
+
+  if (credits.left >= cost) {
+    return null;
+  }
+
+  return (
+    <>
+      <Problem
+        text={t(
+          'seo_overview_short',
+          'This needs {{cost}} credits and you have {{left}}.',
+          { cost, left: credits.left }
+        )}
+      />
+      <div className="flex flex-wrap gap-[8px]">
+        {!credits.monthly && <UpgradeButton />}
+        <BuyCredits credits={credits} />
+      </div>
+    </>
+  );
+};
+
+// the website and its country, with what loading it costs on the button
+const LoadForm: FC<{
+  website: SeoTrends['website'];
+  credits: SeoTrends['credits'];
+  onChanged: () => unknown;
+  onLoaded: () => void;
+  onCancel?: () => void;
+}> = ({ website, credits, onChanged, onLoaded, onCancel }) => {
+  const t = useT();
+  const { load, loading, error } = useLoadWebsite(onChanged);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<SeoMarket | null>(null);
+  const [tried, setTried] = useState(false);
+  const { site, suggested, points, prices } = website;
+  const domain = typed ?? suggested?.domain ?? '';
+  const market = chosen ?? suggested?.market ?? 'us';
+  const request = { domain, market };
+  const known =
+    !!points.length &&
+    site?.market === market &&
+    site?.domain === plainToInstance(LoadSeoWebsiteDto, { ...request }).domain;
+  const cost = known ? prices.update : prices.first;
+  const invalid =
+    tried && !!invalidFields(LoadSeoWebsiteDto, { ...request }).size;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (loading || invalidFields(LoadSeoWebsiteDto, { ...request }).size) {
+      return;
+    }
+    if (await load(domain, market)) {
+      onLoaded();
+    }
+  };
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-[10px]">
+      <Input
+        disableForm
+        removeError
+        name="website"
+        label="Website"
+        translationKey="seo_website"
+        aria-label={t('seo_website', 'Website')}
+        placeholder="example.com"
+        inputMode="url"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={domain}
+        onChange={(e) => setTyped(e.target.value)}
+      />
+      <MarketSelect markets={MARKETS} value={market} onChange={setChosen} />
+      <Problem
+        text={
+          invalid &&
+          t('seo_website_problem', 'Write a website like example.com.')
+        }
+      />
+      <div className="flex flex-wrap items-center gap-[10px] mobile:flex-col mobile:items-stretch">
+        <Button
+          type="submit"
+          className="font-[600]"
+          loading={loading}
+          disabled={credits.left < cost}
+        >
+          {t('seo_overview_show', 'Show my numbers for {{count}} credits', {
+            count: cost,
+          })}
+        </Button>
+        {!!onCancel && (
+          <RowButton onClick={onCancel} disabled={loading}>
+            {t('cancel', 'Cancel')}
+          </RowButton>
+        )}
+      </div>
+      <p className="text-[13px] text-post0-muted">
+        {t('seo_overview_free_none', 'You pay nothing if we find no numbers.')}
+      </p>
+      <Loading loading={loading} />
+      <Short cost={cost} credits={credits} />
+      <Problem text={error} />
+    </form>
+  );
+};
+
+const Update: FC<{
+  website: SeoTrends['website'];
+  credits: SeoTrends['credits'];
+  onChanged: () => unknown;
+  onChange: () => void;
+}> = ({ website, credits, onChanged, onChange }) => {
+  const t = useT();
+  const { load, loading, error } = useLoadWebsite(onChanged);
+  const { site, updatedAt, prices } = website;
+
+  return (
+    <div className="flex flex-col gap-[8px]">
+      {!!updatedAt && (
+        <p className="text-[13px] text-post0-muted">
+          {t('seo_overview_updated', 'Updated {{date}}', {
+            date: seoDate(updatedAt),
+            interpolation: plain,
+          })}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-[10px]">
+        <RowButton
+          onClick={() => void load(site!.domain, site!.market)}
+          disabled={loading || credits.left < prices.update}
+        >
+          {t('seo_overview_update', 'Update now for {{count}} credits', {
+            count: prices.update,
+          })}
+        </RowButton>
+        <RowButton onClick={onChange} disabled={loading}>
+          {t('seo_overview_change_website', 'Change website')}
+        </RowButton>
+      </div>
+      <Loading loading={loading} />
+      <Short cost={prices.update} credits={credits} />
+      <Problem text={error} />
+    </div>
+  );
+};
+
+// the update that is paid for every week, off until the customer turns it on
+const Weekly: FC<{
+  website: SeoTrends['website'];
+  credits: SeoTrends['credits'];
+  onChanged: () => unknown;
+}> = ({ website: { weekly, prices }, credits, onChanged }) => {
+  const t = useT();
+  const fetch = useFetch();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const label = t('seo_overview_weekly', 'Update every week');
+  const { on, available, nextRunAt, skipped } = weekly;
+
+  const toggle = async () => {
+    const failed = t(
+      'seo_weekly_email_failed',
+      'We could not save that. Try again.'
+    );
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch('/seo/overview/site', {
+        method: 'PUT',
+        body: JSON.stringify({ weekly: !on }),
+      });
+      if (!response.ok) {
+        setError((await serverMessage(response)) || failed);
+        return;
+      }
+      await onChanged();
+    } catch {
+      setError(failed);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-[16px] border-t border-post0-hair pt-[14px]">
+      <div className="flex-1 min-w-0 flex flex-col items-start gap-[2px] text-[13px]">
+        <p className="font-[600]">{label}</p>
+        <p className="text-post0-muted">
+          {t('seo_overview_weekly_uses', 'Uses {{count}} credits a week', {
+            count: prices.update,
+          })}
+        </p>
+        {!available ? (
+          <p className="text-post0-muted">
+            {on
+              ? t(
+                  'seo_overview_weekly_held',
+                  'On hold: your weekly AI check and rank tracking are both off or paused.'
+                )
+              : t(
+                  'seo_overview_weekly_needs',
+                  'It runs with a weekly AI check or rank tracking. Turn one on first.'
+                )}
+          </p>
+        ) : (
+          on && (
+            <>
+              {skipped === 'credits' && (
+                <p role="status" className="font-[600]">
+                  {t(
+                    'seo_overview_weekly_skipped',
+                    'The last weekly update did not run: not enough credits. We try again in a week.'
+                  )}
+                </p>
+              )}
+              {!!nextRunAt && (
+                <p className="text-post0-muted">
+                  {t('seo_overview_weekly_next', 'Next update: {{date}}', {
+                    date: seoDate(nextRunAt),
+                    interpolation: plain,
+                  })}
+                </p>
+              )}
+              {/* short of one update, the buttons above already offer these */}
+              {skipped === 'credits' && credits.left >= prices.update && (
+                <div className="flex flex-wrap gap-[8px] py-[4px]">
+                  {!credits.monthly && <UpgradeButton />}
+                  <BuyCredits credits={credits} />
+                </div>
+              )}
+            </>
+          )
+        )}
+        <Problem text={error} />
+      </div>
+      <Switch
+        on={on}
+        label={label}
+        // off can always be chosen
+        disabled={saving || (!on && !available)}
+        onChange={toggle}
+      />
+    </div>
+  );
+};
+
+const WebsiteCard: FC<{
+  website: SeoTrends['website'];
+  credits: SeoTrends['credits'];
+  onChanged: () => unknown;
+}> = ({ website, credits, onChanged }) => {
+  const t = useT();
+  const searches = useSearchesText();
+  const visits = useVisitsText();
+  const [changing, setChanging] = useState(false);
+  const { site, points, change, enabled } = website;
+  const latest = points[points.length - 1];
+  const searchesTitle = t('seo_overview_searches', 'Searches you show up for');
+  const visitsTitle = t('seo_overview_visits', 'Estimated visits a month');
+  const metrics = [
+    {
+      key: 'keywords' as const,
+      title: searchesTitle,
+      moved: searches,
+    },
+    { key: 'visits' as const, title: visitsTitle, moved: visits },
+  ];
+
+  return (
+    <Card
+      title={t('seo_overview_website', 'Your website on Google')}
+      about={site && `${site.domain} · ${marketLabel(site.market)}`}
+    >
+      {latest ? (
+        <>
+          {metrics.map(({ key, title, moved }) => {
+            const { previous, first } = change[key];
+            return (
+              <div key={key} className="flex flex-col gap-[8px]">
+                <div className="flex flex-col gap-[4px]">
+                  <p className="text-[13px] text-post0-muted">{title}</p>
+                  <Figure value={figure(latest[key])} />
+                </div>
+                <Moved
+                  last={
+                    previous
+                      ? moved(
+                          previous,
+                          monthNumber(latest.month) -
+                            monthNumber(previous.since) ===
+                            1
+                        )
+                      : t(
+                          'seo_overview_first_month',
+                          'No earlier month to compare with yet'
+                        )
+                  }
+                  first={
+                    points.length > 2 && first ? moved(first, false) : null
+                  }
+                />
+                <Bars
+                  title={title}
+                  bars={points.map((p) => ({
+                    name: monthName(p.month),
+                    value: p[key],
+                    text: figure(p[key]),
+                  }))}
+                />
+              </div>
+            );
+          })}
+          <p className="text-[13px] text-post0-muted">
+            {t(
+              'seo_overview_buckets',
+              'Top 3: {{top3}} · 4 to 10: {{from4}} · 11 to 20: {{from11}} · 21 to 100: {{from21}}',
+              {
+                top3: figure(latest.top3),
+                from4: figure(latest.from4To10),
+                from11: figure(latest.from11To20),
+                from21: figure(latest.from21To100),
+                interpolation: plain,
+              }
+            )}
+          </p>
+          <p className="text-[13px] text-post0-muted">
+            {t(
+              'seo_overview_estimate',
+              'Estimated visits from Google a month. An estimate from search positions, not your real traffic.'
+            )}
+          </p>
+        </>
+      ) : (
+        <Empty
+          text={t(
+            'seo_overview_website_empty',
+            'See how many Google searches your website shows up for, and how many visits that may bring.'
+          )}
+        />
+      )}
+      {!enabled ? (
+        <Empty
+          text={t(
+            'seo_overview_unavailable',
+            'Website numbers cannot be updated right now.'
+          )}
+        />
+      ) : !latest || changing ? (
+        <LoadForm
+          website={website}
+          credits={credits}
+          onChanged={onChanged}
+          onLoaded={() => setChanging(false)}
+          onCancel={latest ? () => setChanging(false) : undefined}
+        />
+      ) : (
+        <Update
+          website={website}
+          credits={credits}
+          onChanged={onChanged}
+          onChange={() => setChanging(true)}
+        />
+      )}
+      {!!site && (
+        <Weekly website={website} credits={credits} onChanged={onChanged} />
+      )}
+    </Card>
+  );
+};
+
+// every trend of the page in one place
+export const SeoTrendCards: FC = () => {
+  const t = useT();
+  const { data, error, mutate } = useSeoTrends();
+
+  if (!data) {
+    return error ? (
+      <LoadFailed
+        text={t('seo_overview_load_failed', 'Could not load the overview.')}
+        onRetry={() => mutate()}
+      />
+    ) : (
+      <div className="flex flex-col gap-[16px]" aria-busy="true">
+        <Skeleton className="h-[40px]" />
+        <Skeleton className="h-[240px] rounded-[12px]" />
+        <Skeleton className="h-[240px] rounded-[12px]" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <SettingsHeader
+        description={t(
+          'seo_overview_description',
+          'How your website is doing in AI search and on Google, over time.'
+        )}
+        action={<CreditsLeft credits={data.credits} />}
+      />
+      <div className="grid grid-cols-2 items-start gap-[16px] mobile:grid-cols-1">
+        <AiCard ai={data.ai} />
+        <RankCard ranks={data.ranks} />
+        <WebsiteCard
+          website={data.website}
+          credits={data.credits}
+          onChanged={() => mutate()}
+        />
+        <AuditCard audit={data.audit} />
+      </div>
+    </>
+  );
+};

@@ -947,6 +947,7 @@ it('says when a check does not exist', async () => {
 
 it('offers to try again when the page cannot load', async () => {
   api.request.mockImplementationOnce(() => reply({}, 500));
+  nav.push('/seo?tab=ai');
   show();
 
   expect(await screen.findByText('Could not load AI search.')).toBeTruthy();

@@ -10,6 +10,7 @@ import type {
   SeoLookupKind,
   SeoRankTracking,
   SeoTodos,
+  SeoTrends,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
   SeoCheck,
@@ -47,6 +48,12 @@ export const useMounted = () => {
 export const useSeoOverview = () => {
   const load = useLoad();
   return useSWR<SeoOverview>('/seo/checks', load);
+};
+
+// every trend of the page in one read, for the overview and for where /seo lands
+export const useSeoTrends = (wanted = true) => {
+  const load = useLoad();
+  return useSWR<SeoTrends>(wanted ? '/seo/overview' : null, load);
 };
 
 // the packs of extra credits on sale, and what was bought before
