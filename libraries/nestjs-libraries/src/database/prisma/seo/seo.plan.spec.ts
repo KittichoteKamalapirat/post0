@@ -358,6 +358,37 @@ describe('what the plan advises', () => {
     );
   });
 
+  it('calls it a fall from 3 places or off page 1, page 1 first', () => {
+    const keywords = ['slipped', 'sank', 'left page 1', 'wobbled'];
+    const rows = runs(
+      keywords,
+      [
+        '2026-12-07',
+        [
+          ranked('slipped', 2),
+          ranked('sank', 12),
+          ranked('left page 1', 10),
+          ranked('wobbled', 15),
+        ],
+      ],
+      [
+        '2026-12-14',
+        [
+          ranked('slipped', 3),
+          ranked('sank', 25),
+          ranked('left page 1', 11),
+          ranked('wobbled', 17),
+        ],
+      ]
+    );
+
+    expect(
+      planCandidates({ ...full, ranks: { ...full.ranks, rows } }, NOW).flatMap(
+        (p) => (p.kind === 'rank_fell' ? [p.keyword] : [])
+      )
+    ).toEqual(['left page 1', 'sank']);
+  });
+
   it('asks for easier keywords only with a stored number of searches', () => {
     expect(
       kinds(planCandidates({ ...full, volumes: new Map() }))
