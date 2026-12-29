@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { orderBy, uniqBy } from 'lodash';
+import { orderBy, sortBy, sum, uniqBy } from 'lodash';
 import {
   SEO_INTENTS,
   SEO_MARKETS,
@@ -8,6 +8,8 @@ import {
   SeoKeyword,
   SeoMarket,
   SeoSite,
+  SeoWebsiteNumbers,
+  SeoWebsiteSearch,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 
@@ -26,6 +28,17 @@ export class DataforseoError extends Error {
     this.name = 'DataforseoError';
   }
 }
+
+export type SeoWebsiteMonth = SeoWebsiteNumbers & {
+  // the first day of the month, UTC
+  month: Date;
+};
+
+// how far back the history of a website's numbers goes, this month included
+export const WEBSITE_MONTHS = 12;
+
+// Labs bills each row, so the list of a website's searches is short
+const WEBSITE_SEARCHES = 50;
 
 export type DataforseoTask = {
   id: string;
@@ -151,7 +164,7 @@ const TRENDS_TIMEOUT = 50 * 1000;
 const KEYWORDS_PER_SOURCE = 50;
 const MAX_KEYWORDS = 80;
 const MAX_TEXT_LENGTH = 300;
-const MAX_URL_LENGTH = 2000;
+export const MAX_URL_LENGTH = 2000;
 
 // Postgres text columns refuse NUL, which scraped pages can carry
 const withoutNul = (text: string) => text.replace(/\0/g, '');
@@ -169,7 +182,7 @@ const forTrends = (keyword: string) =>
       .trim()
   );
 
-const shortText = (value: unknown) =>
+export const shortText = (value: unknown) =>
   typeof value === 'string' && value.trim()
     ? withoutNul(value)
         .slice(0, MAX_TEXT_LENGTH)
@@ -178,6 +191,57 @@ const shortText = (value: unknown) =>
 
 const numberOrNull = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+// null for a row that does not say how many searches, or that has searches and
+// not one word on where they rank
+const websiteNumbers = (metrics: any): SeoWebsiteNumbers | null => {
+  const organic = metrics?.organic;
+  const keywords = numberOrNull(organic?.count);
+  const visits = numberOrNull(organic?.etv);
+  if (keywords === null || visits === null) {
+    return null;
+  }
+
+  // a position that was left out is not a 0
+  const at = (...buckets: string[]) => {
+    const counts = buckets.map((bucket) => numberOrNull(organic[bucket]));
+    return counts.includes(null) ? null : sum(counts);
+  };
+  const positions = {
+    top3: at('pos_1', 'pos_2_3'),
+    from4To10: at('pos_4_10'),
+    from11To20: at('pos_11_20'),
+    from21To100: at(
+      'pos_21_30',
+      'pos_31_40',
+      'pos_41_50',
+      'pos_51_60',
+      'pos_61_70',
+      'pos_71_80',
+      'pos_81_90',
+      'pos_91_100'
+    ),
+  };
+  if (keywords && Object.values(positions).every((p) => p === null)) {
+    return null;
+  }
+
+  return { keywords, ...positions, visits: Math.round(visits) };
+};
+
+const searchFrom = (item: any): SeoWebsiteSearch | null => {
+  const keyword = shortText(item?.keyword_data?.keyword);
+  const volume = numberOrNull(item?.keyword_data?.keyword_info?.search_volume);
+  const found = item?.ranked_serp_element?.serp_item;
+  const position = numberOrNull(found?.rank_group);
+  if (!keyword || volume === null || !position) {
+    return null;
+  }
+  return { keyword, position, volume };
+};
+
+const firstOfMonth = (year: number, month: number) =>
+  new Date(Date.UTC(year, month - 1, 1));
 
 // An answer is a few thousand characters. One far longer is stored, matched and
 // drawn only up to here
@@ -458,6 +522,151 @@ export class DataforseoService {
       );
     }
     return { result: done.result?.[0], cost: done.cost };
+  }
+
+  // The months read from the rows of a website's numbers. Rows that are there
+  // and cannot be read are our failure to tell, not news about the website
+  private async websiteMonths(
+    path: string,
+    domain: string,
+    market: SeoMarket,
+    monthOf: (row: any) => Date | null,
+    options: object = {}
+  ) {
+    const { locationCode, languageCode } = SEO_MARKETS[market];
+    const { result, cost } = await this.live(
+      `/v3/dataforseo_labs/google/${path}/live`,
+      {
+        target: domain,
+        location_code: locationCode,
+        language_code: languageCode,
+        ...options,
+      },
+      LABS_TIMEOUT
+    );
+
+    // null is the provider having no rows for the website
+    const items = result?.items;
+    const rows = (Array.isArray(items) ? items : []).map((row: any) => ({
+      month: monthOf(row),
+      numbers: websiteNumbers(row?.metrics),
+      searches: row?.metrics?.organic?.count,
+    }));
+    const months = rows.flatMap(({ month, numbers }) =>
+      month && numbers ? [{ month, ...numbers }] : []
+    );
+    if (
+      items !== null &&
+      (!Array.isArray(items) ||
+        (rows.length && !months.length) ||
+        rows.some(({ numbers, searches }) => !numbers && searches > 0))
+    ) {
+      throw new DataforseoError(
+        `DataForSEO ${path}: no numbers could be read`,
+        0,
+        cost
+      );
+    }
+    return { months: sortBy(months, 'month') as SeoWebsiteMonth[], cost };
+  }
+
+  // the website's numbers as they are now, counted for the month they are
+  // asked in
+  async websiteNumbers(domain: string, market: SeoMarket) {
+    const now = new Date();
+    const month = firstOfMonth(now.getUTCFullYear(), now.getUTCMonth() + 1);
+    const { months, cost } = await this.websiteMonths(
+      'domain_rank_overview',
+      domain,
+      market,
+      (row) => (row ? month : null)
+    );
+    return { months: months.slice(0, 1), cost };
+  }
+
+  // one row of numbers a month, oldest first
+  async websiteHistory(domain: string, market: SeoMarket) {
+    const now = new Date();
+    const from = firstOfMonth(
+      now.getUTCFullYear(),
+      now.getUTCMonth() + 2 - WEBSITE_MONTHS
+    );
+    return this.websiteMonths(
+      'historical_rank_overview',
+      domain,
+      market,
+      (row) =>
+        Number.isInteger(row?.year) &&
+        Number.isInteger(row?.month) &&
+        row.month >= 1 &&
+        row.month <= 12
+          ? firstOfMonth(row.year, row.month)
+          : null,
+      { date_from: from.toISOString().slice(0, 10) }
+    );
+  }
+
+  // The searches a website shows up for below page 1, those nearest to it
+  // first. Only those with a known number of searches a month. The searches
+  // named in asked come back wherever they rank now
+  async websiteSearches(
+    domain: string,
+    market: SeoMarket,
+    asked: string[] = []
+  ) {
+    const { locationCode, languageCode } = SEO_MARKETS[market];
+    const path = '/v3/dataforseo_labs/google/ranked_keywords/live';
+    const position = 'ranked_serp_element.serp_item.rank_group';
+    const volume = 'keyword_data.keyword_info.search_volume';
+    const below = [
+      [position, '>=', 11],
+      'and',
+      [position, '<=', 100],
+      'and',
+      [volume, '>', 0],
+    ];
+    const { result, cost } = await this.live(
+      path,
+      {
+        target: domain,
+        location_code: locationCode,
+        language_code: languageCode,
+        item_types: ['organic'],
+        ignore_synonyms: true,
+        include_clickstream_data: false,
+        limit: WEBSITE_SEARCHES,
+        filters: asked.length
+          ? [below, 'or', ['keyword_data.keyword', 'in', asked]]
+          : below,
+        order_by: [`${position},asc`, `${volume},desc`],
+      },
+      LABS_TIMEOUT
+    );
+
+    // null is the provider having no rows for the website
+    const items = result?.items;
+    const rows: any[] = Array.isArray(items) ? items : [];
+    const searches = rows
+      .map(searchFrom)
+      .filter((p): p is SeoWebsiteSearch => !!p);
+    if (
+      items !== null &&
+      (!Array.isArray(items) || (rows.length && !searches.length))
+    ) {
+      throw new DataforseoError(
+        `DataForSEO ${path}: no searches could be read`,
+        0,
+        cost
+      );
+    }
+
+    return {
+      searches: uniqBy(
+        orderBy(searches, ['position', 'volume'], ['asc', 'desc']),
+        'keyword'
+      ),
+      cost,
+    };
   }
 
   // Two sources at once: searches that contain the seed, and searches from the

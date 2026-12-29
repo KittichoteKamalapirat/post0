@@ -7,14 +7,19 @@ import {
   IsBoolean,
   IsFQDN,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
+  Max,
+  Min,
   MinLength,
+  ValidateBy,
   ValidateNested,
 } from 'class-validator';
+import { creditPacks } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 
 export const SEO_ENGINES = {
   chatgpt: 'ChatGPT',
@@ -55,6 +60,9 @@ export type SeoMarket = keyof typeof SEO_MARKETS;
 
 export const SEO_LOOKUP_KINDS = ['keywords', 'ranks'] as const;
 export type SeoLookupKind = (typeof SEO_LOOKUP_KINDS)[number];
+// everything a lookup row can pay for: a website's numbers load has no list
+// or page of its own
+export type SeoChargeKind = SeoLookupKind | 'website';
 
 export const SEO_INTENTS = [
   'informational',
@@ -88,6 +96,315 @@ export type SeoRank = { keyword: string } & (
   | { status: 'not_ranked'; top: SeoSite[]; unread?: number }
   | { status: 'failed' }
 );
+
+// what one run of the weekly rank tracking found for one keyword
+export type SeoRankPoint = {
+  date: string;
+  status: SeoRank['status'];
+  // null unless ranked
+  position: number | null;
+  url: string | null;
+  unread?: number;
+};
+
+// unknown: a result that could not be read might be theirs, so no claim is made
+export type SeoRankChange = 'new' | 'up' | 'down' | 'same' | 'unknown';
+
+export type SeoTrackedKeyword = {
+  keyword: string;
+  // what the latest run found, null for a keyword added since
+  current: SeoRankPoint | null;
+  // what the last run before it that could check it found
+  previous: SeoRankPoint | null;
+  // null: nothing was found out in the latest run
+  change: SeoRankChange | null;
+  // the runs that could check it, oldest first
+  history: SeoRankPoint[];
+};
+
+// the weekly Google rank tracking of a workspace
+export type SeoRankTracking = {
+  id: string;
+  domain: string;
+  market: SeoMarket;
+  keywords: string[];
+  nextRunAt: string;
+  pausedReason: string | null;
+  emailEnabled: boolean;
+  weeklyCredits: number;
+  // the last run that ended. failed: nothing could be checked, nothing charged
+  latest: { lookupId: string; status: string; date: string } | null;
+  // one for each keyword, in the customer's order
+  rows: SeoTrackedKeyword[];
+};
+
+// What Google shows of a website, as DataForSEO estimates it
+export type SeoWebsiteNumbers = {
+  // searches the website shows up for, and how far down
+  keywords: number;
+  // null when the provider did not tell
+  top3: number | null;
+  from4To10: number | null;
+  from11To20: number | null;
+  from21To100: number | null;
+  // estimated visits from Google a month, not the website's real traffic
+  visits: number;
+};
+
+export type SeoWebsitePoint = SeoWebsiteNumbers & { month: string };
+
+// one search Google shows a website for, and where
+export type SeoWebsiteSearch = {
+  keyword: string;
+  position: number;
+  // searches a month
+  volume: number;
+};
+
+// how a number moved since an earlier point of its series
+export type SeoChange = { by: number; since: string };
+export type SeoChanges = {
+  previous: SeoChange | null;
+  first: SeoChange | null;
+};
+
+// partial: keywords that only one of the two runs could tell are left out of it
+type SeoTop10Change = SeoChange & { partial?: boolean };
+export type SeoTop10Changes = {
+  previous: SeoTop10Change | null;
+  first: SeoTop10Change | null;
+};
+
+export type SeoWebsiteBlock = {
+  // the website followed, null before its first load
+  site: { domain: string; market: SeoMarket } | null;
+  // one for each month, oldest first
+  points: SeoWebsitePoint[];
+  change: { keywords: SeoChanges; visits: SeoChanges };
+  updatedAt: string | null;
+  weekly: {
+    on: boolean;
+    // there is a weekly AI check or rank tracking for it to run with
+    available: boolean;
+    nextRunAt: string | null;
+    // why the last weekly update brought no numbers, and when
+    skipped: string | null;
+    skippedAt: string | null;
+  };
+  // credits for each button of the website shown. `history` is null when the
+  // past 12 months are already here
+  prices: { load: number; history: number | null };
+  // false when the provider is not set up
+  enabled: boolean;
+};
+
+// a weekly check that is not coming for lack of credits, with what a week of it
+// takes
+export type SeoPaused = { weeklyCredits: number } | null;
+
+export type SeoScorePoint = { date: string; score: number };
+
+// what one weekly rank check found, over the keywords it could tell about
+export type SeoRankSummary = {
+  date: string;
+  top10: number;
+  checked: number;
+  // of those, the ones found, which the average position is over
+  found: number;
+  // null when the site was found for none of them
+  averagePosition: number | null;
+};
+
+// everything the SEO overview shows, all from what is stored
+// what a press that loads a website answers. `unread` is there when the list of
+// searches could not be read: what was charged, and what the load costs
+export type SeoWebsiteLoaded = {
+  id: string;
+  unread?: { credits: number; price: number };
+};
+
+export type SeoTrends = {
+  // whether any block has something to show
+  hasData: boolean;
+  credits: {
+    left: number;
+    limit: number;
+    monthly: boolean;
+    extra?: number;
+    canBuy?: boolean;
+  };
+  ai: {
+    brand: string | null;
+    points: SeoScorePoint[];
+    change: SeoChanges;
+    paused: SeoPaused;
+  };
+  ranks: {
+    domain: string | null;
+    points: SeoRankSummary[];
+    change: SeoTop10Changes;
+    paused: SeoPaused;
+  };
+  website: SeoWebsiteBlock & {
+    // what the first load starts with, from what the workspace already uses
+    suggested: { domain: string; market: SeoMarket } | null;
+  };
+  audit: {
+    domain: string | null;
+    points: SeoScorePoint[];
+    change: SeoChanges;
+  };
+};
+
+// The plan at the top of the Overview, made from what the workspace has stored
+export type SeoPlanSource = 'ai' | 'google' | 'site';
+
+export type SeoPlanAction =
+  // a rival AI names far more often than the customer
+  | {
+      kind: 'compare';
+      brand: string;
+      rival: string;
+      rivalCount: number;
+      ownCount: number;
+      answered: number;
+    }
+  // a question whose answers do not name the customer. `instead` is null when
+  // who they named could not be told
+  | {
+      kind: 'answer';
+      brand: string;
+      question: string;
+      instead: string[] | null;
+    }
+  // a tracked keyword that moved down, `position` null past the depth checked
+  | {
+      kind: 'rank_fell';
+      keyword: string;
+      domain: string;
+      market: SeoMarket;
+      previous: number;
+      position: number | null;
+      checkedAt: string;
+    }
+  | {
+      kind: 'rank_low';
+      keyword: string;
+      domain: string;
+      market: SeoMarket;
+      position: number;
+      checkedAt: string;
+    }
+  // a search the website shows up for just off page 1
+  | {
+      kind: 'page_two';
+      keyword: string;
+      domain: string;
+      market: SeoMarket;
+      position: number;
+      volume: number;
+      listedAt: string;
+    }
+  // a tracked keyword too big to rank for yet
+  | {
+      kind: 'easier';
+      keyword: string;
+      domain: string;
+      market: SeoMarket;
+      volume: number;
+      checkedAt: string;
+    }
+  // `pages` is 0 for a problem of the website as a whole
+  | {
+      kind: 'fix_site';
+      issue: SeoAuditKind;
+      severity: SeoAuditSeverity;
+      domain: string;
+      pages: number;
+      checkedAt: string;
+    }
+  // `checkId` is the check whose page can start the weekly one
+  | { kind: 'start_ai'; checkId: string | null }
+  | { kind: 'load_website' | 'start_ranks' | 'start_audit' };
+
+// `key` names what is advised and about what
+export type SeoPlanItem = SeoPlanAction & {
+  key: string;
+  source: SeoPlanSource;
+};
+
+// the number an action is about. `value` is null for a keyword not in the top
+// places checked
+export type SeoPlanMetric = 'ai_score' | 'position' | 'pages';
+export type SeoPlanReading = { value: number | null; date: string };
+// why no newer number is coming for something marked done. unlisted: a newer
+// list of searches does not have it. untracked: the weekly rank tracking or the
+// followed website covers it no longer. unchecked: the latest rank check run by
+// hand did not cover it. changed: the AI check is now for another brand or
+// other questions
+export type SeoPlanUnmeasured =
+  | 'unlisted'
+  | 'untracked'
+  | 'unchecked'
+  | 'changed';
+
+export type SeoPlanResult = {
+  id: string;
+  item: SeoPlanItem;
+  metric: SeoPlanMetric | null;
+  doneAt: string;
+  // the number when it was marked done, and the one measured since, if any
+  before: SeoPlanReading | null;
+  now: SeoPlanReading | null;
+  unmeasured: SeoPlanUnmeasured | null;
+};
+
+// what stands behind the plan, a part null where there is nothing stored
+export type SeoPlanDetail = {
+  ai: {
+    askedAt: string;
+    questions: {
+      question: string;
+      named: number;
+      answered: number;
+      rivals: string[];
+    }[];
+  } | null;
+  ranks: {
+    domain: string;
+    checkedAt: string;
+    keywords: {
+      keyword: string;
+      status: SeoRank['status'];
+      position: number | null;
+    }[];
+  } | null;
+  searches: { listedAt: string; rows: SeoWebsiteSearch[] } | null;
+  audit: {
+    domain: string;
+    checkedAt: string;
+    issues: {
+      issue: SeoAuditKind;
+      severity: SeoAuditSeverity;
+      pages: number;
+    }[];
+  } | null;
+};
+
+export type SeoPlan = {
+  // up to 3, the biggest effect first
+  next: SeoPlanItem[];
+  more: SeoPlanItem[];
+  done: SeoPlanResult[];
+  detail: SeoPlanDetail;
+};
+
+export class MarkSeoPlanDoneDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(600)
+  key: string;
+}
 
 // what a check's answers add up to, computed when it is read
 export type SeoScore = { percent: number; mentioned: number; answered: number };
@@ -153,6 +470,11 @@ export const SEO_MAX_RANK_KEYWORDS = 10;
 // DataForSEO bills a keyword holding one of these operators five times over
 const NO_SEARCH_OPERATOR =
   /^(?![\s\S]*(?<![a-z])(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):)/i;
+
+// no control characters, the keywords column cannot keep a NUL, and no half of
+// an emoji
+export const isPrintable = (value: unknown) =>
+  typeof value === 'string' && !/[\p{Cc}\p{Cs}]/u.test(value);
 
 const trim = (value: unknown) =>
   typeof value === 'string' ? value.trim() : value;
@@ -244,6 +566,11 @@ export class UpdateSeoTrackerDto {
   emailEnabled: boolean;
 }
 
+export class StartSeoRankTrackerDto {
+  @IsUUID()
+  lookupId: string;
+}
+
 export class SuggestSeoQuestionsDto extends SeoBrandDto {
   @Transform(({ value }) => trim(value))
   @IsString()
@@ -263,12 +590,8 @@ export class SearchSeoKeywordsDto {
   market: SeoMarket;
 }
 
-export class CheckSeoRanksDto {
-  @Transform(bareDomain)
-  @IsFQDN()
-  @MaxLength(253)
-  domain: string;
-
+// the keywords of a rank check, and of weekly rank tracking
+export class SeoRankKeywordsDto {
   @Transform(({ value }) => (Array.isArray(value) ? value.map(trim) : value))
   @IsArray()
   @ArrayMinSize(1)
@@ -278,7 +601,41 @@ export class CheckSeoRanksDto {
   @MinLength(2, { each: true })
   @MaxLength(80, { each: true })
   @Matches(NO_SEARCH_OPERATOR, { each: true })
+  @ValidateBy(
+    {
+      name: 'printable',
+      validator: {
+        validate: isPrintable,
+        defaultMessage: () => 'keywords cannot hold hidden characters',
+      },
+    },
+    { each: true }
+  )
   keywords: string[];
+}
+
+export class CheckSeoRanksDto extends SeoRankKeywordsDto {
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
+
+  @IsIn(Object.keys(SEO_MARKETS))
+  market: SeoMarket;
+}
+
+export class UpdateSeoWebsiteDto {
+  // whether the website's Google numbers are updated, and paid for, every week
+  @IsBoolean()
+  weekly: boolean;
+}
+
+// the website whose Google numbers to load, in one country
+export class LoadSeoWebsiteDto {
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
 
   @IsIn(Object.keys(SEO_MARKETS))
   market: SeoMarket;
@@ -296,3 +653,216 @@ export class ListSeoLookupsDto {
   @IsIn(SEO_LOOKUP_KINDS)
   kind: SeoLookupKind;
 }
+
+// "Check every page": what a site audit can find wrong, with the words to say
+// it. The screen translates them, the agent tools read them as they are
+export const SEO_AUDIT_KINDS = {
+  not_loading: {
+    severity: 'problem',
+    title: 'Page does not load',
+    fix: 'Repair the page, or remove the links that lead to it.',
+  },
+  redirect_loop: {
+    severity: 'problem',
+    title: 'Page redirects in a circle',
+    fix: 'Make this address lead to a page that works.',
+  },
+  broken_links: {
+    severity: 'problem',
+    title: 'Links that lead to a page that does not load',
+    fix: 'Change or remove these links.',
+  },
+  title_missing: {
+    severity: 'problem',
+    title: 'Page has no title',
+    fix: 'Add a short title that says what the page is about.',
+  },
+  text_none: {
+    severity: 'problem',
+    title: 'Almost no text without JavaScript',
+    fix: 'Some search and AI tools do not run JavaScript. Send the main text with the page itself.',
+  },
+  canonical_site: {
+    severity: 'problem',
+    title: 'Page names another website as the original',
+    fix: 'Search engines may show that website instead. Remove this unless it is on purpose.',
+  },
+  canonical_page: {
+    severity: 'warning',
+    title: 'Page names another page as the original',
+    fix: 'Search engines will likely show the other page. Change this unless it is on purpose.',
+  },
+  redirect_chain: {
+    severity: 'warning',
+    title: 'Page redirects more than once',
+    fix: 'Send the first address straight to the last one.',
+  },
+  closed: {
+    severity: 'warning',
+    title: 'We were refused this page',
+    fix: 'It asked for a login or turned our checker away. If visitors can open it, there is nothing to change.',
+  },
+  busy: {
+    severity: 'warning',
+    title: 'Website was busy or asked us to slow down',
+    fix: 'We could not read this page. Run the check again later.',
+  },
+  not_checked: {
+    severity: 'warning',
+    title: 'We could not check this page',
+    fix: 'The robots.txt for this address did not load, so we did not open it. It should answer, or say it is not there.',
+  },
+  noindex: {
+    severity: 'warning',
+    title: 'Page is hidden from search engines',
+    fix: 'Remove the noindex setting if people should find this page.',
+  },
+  title_duplicate: {
+    severity: 'warning',
+    title: 'Same title as another page',
+    fix: 'Give each page its own title.',
+  },
+  title_long: {
+    severity: 'warning',
+    title: 'Title is too long',
+    fix: 'Keep it to about 60 characters so search results can show all of it.',
+  },
+  description_missing: {
+    severity: 'warning',
+    title: 'Page has no description',
+    fix: 'Add a sentence or two that sums up the page. Search results can show it.',
+  },
+  description_duplicate: {
+    severity: 'warning',
+    title: 'Same description as another page',
+    fix: 'Write a different description for each page.',
+  },
+  heading_missing: {
+    severity: 'warning',
+    title: 'Page has no main heading',
+    fix: 'Add one main heading (H1) that says what the page is about.',
+  },
+  heading_many: {
+    severity: 'warning',
+    title: 'Page has more than one main heading',
+    fix: 'Keep one main heading (H1) and make the others smaller.',
+  },
+  text_little: {
+    severity: 'warning',
+    title: 'Very little text without JavaScript',
+    fix: 'Add more text about the topic to the page itself.',
+  },
+  images_alt: {
+    severity: 'warning',
+    title: 'Images without a text description',
+    fix: 'Add alt text that says what each image shows.',
+  },
+  language_missing: {
+    severity: 'warning',
+    title: 'Page does not say what language it is in',
+    fix: 'Set the language on the page, for example lang="en".',
+  },
+  sitemap_unlinked: {
+    severity: 'warning',
+    title: 'In your sitemap, but no other page we read links to it',
+    fix: 'Add a plain link to it from a page where visitors would look for it. We do not see links that JavaScript adds.',
+  },
+  sitemap_missing_page: {
+    severity: 'warning',
+    title: 'Not in the sitemap',
+    fix: 'Add it to your sitemap, the list of pages you give search engines.',
+  },
+  sitemap_none: {
+    severity: 'warning',
+    title: 'No sitemap found',
+    fix: 'Add a sitemap, a list of your pages, so search engines can find them all.',
+  },
+} as const;
+export type SeoAuditKind = keyof typeof SEO_AUDIT_KINDS;
+// read of an address that differs only after the "?", beyond those the sitemap
+// lists
+export const SEO_AUDIT_VERSIONS = 3;
+export type SeoAuditSeverity = 'problem' | 'warning';
+export type SeoAuditStatus = 'running' | 'done' | 'failed' | 'cancelled';
+// detail: the number, address or reason that goes with it
+export type SeoAuditFinding = { kind: SeoAuditKind; detail?: string };
+export type SeoAuditIssue = {
+  kind: SeoAuditKind;
+  // none: it is about the site as a whole
+  pages: { url: string; detail?: string }[];
+};
+export type SeoAuditReport = {
+  // pages read, counted by the worst thing found on each
+  pages: { total: number; problem: number; warning: number; fine: number };
+  // why some pages were not read, null when nothing was left out
+  limit: 'pages' | 'time' | 'busy' | 'variants' | null;
+  // addresses robots.txt asked us not to read
+  blocked: number;
+  sitemap: 'read' | 'partial' | 'unreadable' | 'none';
+  issues: SeoAuditIssue[];
+};
+export type SeoAudit = {
+  id: string;
+  domain: string;
+  status: SeoAuditStatus;
+  maxPages: number;
+  pagesRead: number;
+  // 0 to 100, once done
+  score: number | null;
+  // why it failed, written for the customer
+  error: string | null;
+  createdAt: string;
+};
+export type SeoAuditList = {
+  maxPages: number;
+  perDay: number;
+  audits: SeoAudit[];
+};
+export type SeoAuditPageResult = {
+  url: string;
+  severity: SeoAuditSeverity | 'fine';
+  findings: SeoAuditFinding[];
+};
+export type SeoAuditDetail = SeoAudit & {
+  report: SeoAuditReport | null;
+  // one page of them, in the order they were read, when one was asked for
+  pages: SeoAuditPageResult[];
+  page: number | null;
+  pageCount: number;
+};
+
+export class ListSeoAuditPagesDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  page?: number;
+}
+
+export class BuySeoCreditsDto {
+  @IsIn(creditPacks.seo_credits.map((p) => p.id))
+  pack: string;
+}
+
+export class ConfirmSeoCreditsDto {
+  // the Stripe checkout the buyer comes back from
+  @Matches(/^cs_\w{1,200}$/)
+  session: string;
+}
+
+// the packs on sale and what the workspace bought, newest first
+export type SeoCreditPacks = {
+  packs: { id: string; credits: number; price: number }[];
+  purchases: {
+    id: string;
+    credits: number;
+    // taken back for a refund
+    removedCredits: number;
+    // as paid, in the currency's minor units
+    amount: number;
+    currency: string;
+    status: string;
+    createdAt: string;
+  }[];
+};

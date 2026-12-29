@@ -7,6 +7,7 @@ import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/user
 import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.management';
 import { HttpForbiddenException } from '@post0/nestjs-libraries/services/exception.filter';
 import { MastraService } from '@post0/nestjs-libraries/chat/mastra.service';
+import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import { setSentryUserContext } from '@post0/nestjs-libraries/sentry/initialize.sentry';
 
 const SESSION_COOKIES = ['auth', 'showorg', 'impersonate'];
@@ -38,6 +39,24 @@ export const clearSessionCookies = (res: Response, names = SESSION_COOKIES) => {
 export const removeAuth = (res: Response) => {
   clearSessionCookies(res, ['auth']);
   res.header('logout', 'true');
+};
+
+// The browser that asks for a channel connection keeps a cookie, stored with
+// the connection state: when the platform sends another browser back, that
+// one is asked before the channel is connected
+export const connectBrowser = (req: Request, res: Response) => {
+  const browser = req.cookies?.connect || makeSecureId(32);
+  res.cookie('connect', browser, {
+    ...(!process.env.NOT_SECURED
+      ? {
+          secure: true,
+          httpOnly: true,
+          sameSite: 'none',
+        }
+      : {}),
+    expires: new Date(Date.now() + 1000 * 60 * 60),
+  });
+  return browser;
 };
 
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];

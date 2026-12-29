@@ -4,7 +4,7 @@ import {
   PrismaTransaction,
 } from '@post0/nestjs-libraries/database/prisma/prisma.service';
 import dayjs from 'dayjs';
-import { Organization } from '@prisma/client';
+import { Organization, Prisma } from '@prisma/client';
 
 @Injectable()
 export class SubscriptionRepository {
@@ -13,7 +13,8 @@ export class SubscriptionRepository {
     private readonly _organization: PrismaRepository<'organization'>,
     private readonly _user: PrismaRepository<'user'>,
     private readonly _credits: PrismaRepository<'credits'>,
-    private _usedCodes: PrismaRepository<'usedCodes'>
+    private _usedCodes: PrismaRepository<'usedCodes'>,
+    private readonly _creditPurchase: PrismaRepository<'creditPurchase'>
   ) {}
 
   getUserAccount(userId: string) {
@@ -303,7 +304,8 @@ export class SubscriptionRepository {
     id: string,
     organizationId: string,
     type: string,
-    credits: number
+    credits: number,
+    allowanceCredits?: number
   ) {
     return this._credits.model.credits.upsert({
       where: {
@@ -314,11 +316,95 @@ export class SubscriptionRepository {
         organizationId,
         credits,
         type,
+        allowanceCredits,
       },
       update: {},
       select: {
         id: true,
       },
+    });
+  }
+
+  // the charges that bought credits paid a part of
+  getPackCharges(organizationId: string, type: string) {
+    return this._credits.model.credits.findMany({
+      where: {
+        organizationId,
+        type,
+        allowanceCredits: { not: null },
+      },
+      select: {
+        credits: true,
+        allowanceCredits: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  // oldest first, the order they are spent in
+  getCreditPurchases(organizationId: string, type: string) {
+    return this._creditPurchase.model.creditPurchase.findMany({
+      where: {
+        organizationId,
+        type,
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+      select: {
+        id: true,
+        credits: true,
+        removedCredits: true,
+        amount: true,
+        currency: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  getCreditPurchaseByPayment(stripePaymentIntentId: string) {
+    return this._creditPurchase.model.creditPurchase.findFirst({
+      where: {
+        stripePaymentIntentId,
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        type: true,
+        credits: true,
+        amount: true,
+        refundedAmount: true,
+        removedCredits: true,
+      },
+    });
+  }
+
+  // one per checkout session, however many times and however close together it
+  // is asked to
+  async addCreditPurchase(purchase: Prisma.CreditPurchaseCreateManyInput) {
+    const { count } =
+      await this._creditPurchase.model.creditPurchase.createMany({
+        data: [purchase],
+        skipDuplicates: true,
+      });
+
+    return count > 0;
+  }
+
+  // written only over the refund that was read
+  setCreditPurchaseRefund(
+    { id, organizationId }: { id: string; organizationId: string },
+    refundedBefore: number,
+    data: { refundedAmount: number; removedCredits: number; status: string }
+  ) {
+    return this._creditPurchase.model.creditPurchase.updateMany({
+      where: {
+        id,
+        organizationId,
+        refundedAmount: refundedBefore,
+      },
+      data,
     });
   }
 

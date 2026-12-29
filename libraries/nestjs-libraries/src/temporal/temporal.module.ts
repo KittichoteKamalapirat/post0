@@ -2,6 +2,7 @@ import { TemporalModule } from 'nestjs-temporal-core';
 import { socialIntegrationList } from '@post0/nestjs-libraries/integrations/integration.manager';
 import { emailQueues } from '@post0/nestjs-libraries/temporal/email.queues';
 import { videoQueue } from '@post0/nestjs-libraries/temporal/video.queue';
+import { seoAuditQueue } from '@post0/nestjs-libraries/temporal/seo.audit.queue';
 
 export const getTemporalModule = (
   isWorkers: boolean,
@@ -105,6 +106,17 @@ export const getTemporalModule = (
                 autoStart: true,
                 workerOptions: {
                   maxConcurrentActivityTaskExecutions: 1,
+                  maxHeartbeatThrottleInterval: '15s',
+                },
+              })),
+            ...[seoAuditQueue]
+              .filter((taskQueue) => !excludeQueues.includes(taskQueue))
+              .map((taskQueue) => ({
+                taskQueue,
+                activityClasses: activityClasses!,
+                autoStart: true,
+                workerOptions: {
+                  maxConcurrentActivityTaskExecutions: 2,
                   maxHeartbeatThrottleInterval: '15s',
                 },
               })),

@@ -40,11 +40,17 @@ import {
   SuggestSeoQuestionsDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
+import type { SeoEmail } from '@post0/nestjs-libraries/database/prisma/seo/seo.email';
+import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
+import type { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
 
 dayjs.extend(utc);
 
 export const SEO_CREDITS_TYPE = 'seo_credits';
-const ANSWER_COST = 1;
+const DAYS_BETWEEN_RUNS = 7;
+// how many workspaces the sweep works on at a time
+const AT_ONCE = 5;
+export const ANSWER_COST = 1;
 // Proposed numbers, not yet agreed by Shane. Pro gets its credits every UTC
 // calendar month, a free workspace only once
 const PRO_CREDITS = 300;
@@ -82,6 +88,48 @@ const ROUND_EVERY_SECONDS = 10;
 // a start waits 8 seconds on an old check, then 20 on its submissions
 const START_LOCK_SECONDS = 45;
 
+// 7 days after `from`, or after now when that has passed, so weeks the sweep
+// missed are never made up
+export const weekAfter = (from?: Date) => {
+  const next = dayjs(from).add(DAYS_BETWEEN_RUNS, 'day');
+  return (
+    next.isAfter(dayjs()) ? next : dayjs().add(DAYS_BETWEEN_RUNS, 'day')
+  ).toDate();
+};
+
+// one workspace failing never stops the rest of a cycle of the sweep
+export const eachInSweep = async <T extends { id: string }>(
+  what: string,
+  rows: T[],
+  work: (row: T) => Promise<unknown>
+) => {
+  const inTurn = pLimit(AT_ONCE);
+  await Promise.all(
+    rows.map((row) =>
+      inTurn(async () => {
+        try {
+          await work(row);
+        } catch (err) {
+          console.error(`SEO ${what} ${row.id}:`, err);
+        }
+      })
+    )
+  );
+};
+
+// the bell always rings, the email goes to who can open the workspace
+export const tellWorkspace = async (
+  notifications: NotificationService,
+  org: string,
+  emailOn: boolean,
+  { subject, html, text }: SeoEmail
+) => {
+  await notifications.inAppNotification(org, subject, text);
+  if (emailOn) {
+    await notifications.sendWeeklyScoreEmails(org, subject, html);
+  }
+};
+
 type RunningCheck = {
   id: string;
   brand: string;
@@ -96,6 +144,23 @@ export const creditsFor = ({
   questions: string[];
   engines: string[];
 }) => questions.length * engines.length * ANSWER_COST;
+
+// The balance counts bought credits, which are spent after the plan's
+// allowance. A charge the allowance does not cover keeps how much it did cover,
+// its last argument, and one that it does is stored as before
+export const allowancePart = (
+  { left, extra = 0 }: { left: number; extra?: number },
+  cost: number
+): [] | [number] => (cost > left - extra ? [left - extra] : []);
+
+// the refusal of a start the balance does not cover
+export const notEnoughCredits = (org: string, message: string) =>
+  new HttpException(
+    SeoService.packsEnabled(org)
+      ? `${message}. Extra credits can be bought on the SEO page.`
+      : message,
+    409
+  );
 
 // the brands of each answer come as they are stored
 const readBrands = (answers: { status: string; brands: string | null }[]) =>
@@ -117,7 +182,7 @@ const readAnswers = (
     others: others ? (JSON.parse(others) as string[]) : null,
   }));
 
-const toTracker = ({
+export const toTracker = ({
   checks,
   ...tracker
 }: NonNullable<Awaited<ReturnType<SeoRepository['getTracker']>>>) => ({
@@ -145,12 +210,33 @@ export class SeoService {
     private _openAi: OpenaiService
   ) {}
 
+  // whether the module is on at all. Whether a workspace has it is enabledFor
   static enabled() {
     return process.env.POST0_SEO_ENABLED === 'true';
   }
 
-  assertEnabled() {
-    if (!SeoService.enabled()) {
+  // on, and either held to no list or the workspace is on it. Everything done
+  // for a workspace asks here
+  static enabledFor(org: string) {
+    return SeoService.enabled() && (seoOrgs()?.includes(org) ?? true);
+  }
+
+  // whether AI apps connected over MCP get SEO tools, a switch of its own
+  static mcpEnabled() {
+    return SeoService.enabled() && process.env.POST0_SEO_MCP_ENABLED === 'true';
+  }
+
+  // whether packs of extra credits are sold, a switch of its own. What was
+  // already bought counts whatever it says
+  static packsEnabled(org: string) {
+    return (
+      SeoService.enabledFor(org) &&
+      process.env.POST0_SEO_PACKS_ENABLED === 'true'
+    );
+  }
+
+  assertEnabled(org: string) {
+    if (!SeoService.enabledFor(org)) {
       throw new HttpException('Not found', 404);
     }
   }
@@ -189,19 +275,38 @@ export class SeoService {
       this.closeCutOffLookups(org),
       this.closeStaleChecks(org),
     ]);
+    return this.balance(org);
+  }
 
+  // The balance as it is stored, for a page that only reads what is stored. It
+  // closes nothing, so it asks the provider nothing
+  async balance(org: string) {
     // an install without Post0 plans has nothing to tell the two apart
     const pro =
       !this._post0AccessService.enabled() ||
       (await this._post0AccessService.hasActivePro(org));
     const limit = pro ? PRO_CREDITS : FREE_CREDITS;
+    const from = pro ? dayjs.utc().startOf('month') : dayjs(0);
     const used = await this._subscriptionService.usedCredits(
       org,
-      pro ? dayjs.utc().startOf('month') : dayjs(0),
+      from,
+      SEO_CREDITS_TYPE
+    );
+    // read after what was used, so work closing in between never adds credits
+    const { extra, covered } = await this._subscriptionService.extraCredits(
+      org,
+      from,
       SEO_CREDITS_TYPE
     );
 
-    return { left: Math.max(0, limit - used), limit, monthly: pro };
+    return {
+      // bought credits don't expire and don't count against the allowance
+      left: Math.max(0, limit - (used - covered)) + extra,
+      limit,
+      monthly: pro,
+      ...(extra ? { extra } : {}),
+      ...(SeoService.packsEnabled(org) ? { canBuy: true } : {}),
+    };
   }
 
   async countToday(what: string, org: string) {
@@ -400,7 +505,7 @@ export class SeoService {
   }
 
   async getChecks(org: string) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     // before the list, which must show what reading the balance closed
     const credits = await this.credits(org);
     const [checks, tracker] = await Promise.all([
@@ -424,7 +529,7 @@ export class SeoService {
   }
 
   async getCheck(org: string, id: string) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     let check = await this._seoRepository.getCheck(org, id);
     if (check?.status === 'running') {
       await this.collect(org, check, { askModel: 'in_time' });
@@ -452,7 +557,7 @@ export class SeoService {
   }
 
   async getTodos(org: string, id: string) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     return this.makeTodos(org, id);
   }
 
@@ -510,7 +615,7 @@ export class SeoService {
   }
 
   async startCheck(org: string, body: StartSeoCheckDto) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     if (!this._dataforseoService.enabled()) {
       throw new HttpException(CANNOT_RUN, 503);
     }
@@ -571,8 +676,9 @@ export class SeoService {
     }
 
     const cost = creditsFor({ questions, engines });
-    if ((await this.credits(org)).left < cost) {
-      throw new HttpException('Not enough credits for this check', 409);
+    const balance = await this.credits(org);
+    if (balance.left < cost) {
+      throw notEnoughCredits(org, 'Not enough credits for this check');
     }
 
     if ((await this.countToday('seoChecks', org)) > MAX_CHECKS_PER_DAY) {
@@ -608,7 +714,8 @@ export class SeoService {
         id,
         org,
         SEO_CREDITS_TYPE,
-        cost
+        cost,
+        ...allowancePart(balance, cost)
       );
     } catch (err) {
       console.error(`Could not charge SEO check ${id}:`, err);
@@ -635,7 +742,7 @@ export class SeoService {
     org: string,
     { brand, domain, description }: SuggestSeoQuestionsDto
   ) {
-    this.assertEnabled();
+    this.assertEnabled(org);
     if (
       (await this.countToday('seoQuestions', org)) > MAX_SUGGESTIONS_PER_DAY
     ) {

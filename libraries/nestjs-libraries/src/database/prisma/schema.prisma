@@ -33,6 +33,7 @@ model Organization {
   autoPost            AutoPost[]
   Comments            Comments[]
   credits             Credits[]
+  creditPurchases     CreditPurchase[]
   clippings           Clipping[]
   customers           Customer[]
   errors              Errors[]
@@ -49,7 +50,12 @@ model Organization {
   sets                Sets[]
   seoChecks           SeoCheck[]
   seoLookups          SeoLookup[]
+  seoPlanDone         SeoPlanDone[]
+  seoRankTrackers     SeoRankTracker[]
+  seoSiteAudits       SeoSiteAudit[]
+  seoSiteSnapshots    SeoSiteSnapshot[]
   seoTrackers         SeoTracker[]
+  seoWebsite          SeoWebsite?
   signatures          Signatures[]
   subscription        Subscription?
   tags                Tags[]
@@ -328,6 +334,9 @@ model Credits {
   id             String       @id @default(uuid())
   organizationId String
   credits        Int
+  // how many of these the plan's allowance pays, bought credits pay the rest.
+  // Unset: the allowance pays all
+  allowanceCredits Int?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   type           String       @default("ai_images")
@@ -335,6 +344,30 @@ model Credits {
 
   @@index([organizationId])
   @@index([createdAt])
+}
+
+// A pack of extra credits that was paid for, one per checkout session
+model CreditPurchase {
+  id                    String       @id @default(uuid())
+  organizationId        String
+  type                  String
+  packId                String
+  credits               Int
+  // what was paid, in the currency's minor units
+  amount                Int
+  currency              String
+  stripeSessionId       String       @unique
+  stripePaymentIntentId String?
+  status                String       @default("paid")
+  // money given back and the unspent credits taken back for it
+  refundedAmount        Int          @default(0)
+  removedCredits        Int          @default(0)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  organization          Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, type])
+  @@index([stripePaymentIntentId])
 }
 
 model Clipping {
@@ -1145,27 +1178,181 @@ model SeoAnswer {
 model SeoLookup {
   id             String       @id @default(uuid())
   organizationId String
-  // keywords | ranks
+  // keywords | ranks | website, a load of a website's numbers
   kind           String
-  // JSON {keyword, market} or {domain, keywords, market}
+  // JSON {keyword, market}, {domain, keywords, market} or
+  // {domain, market, history}
   input          String
   // running -> done | failed
   status         String       @default("running")
   credits        Int
   // what the provider charged us, USD
   cost           Float        @default(0)
-  // JSON SeoKeyword[] or SeoRank[]
+  // JSON SeoKeyword[] or SeoRank[]. A website load keeps its months in
+  // SeoSiteSnapshot and leaves this empty
   result         String?
-  // counted from result when it is saved, so that the list need not read it:
-  // what came back, and for ranks how many the site shows for
+  // counted when it is saved, so that the list need not read the result: what
+  // came back (a website load counts months), and for ranks how many the site
+  // shows for
   delivered      Int          @default(0)
   ranked         Int          @default(0)
   error          String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id])
+  // the weekly rank tracking this is a run of, empty for one the customer started
+  trackerId      String?
+  tracker        SeoRankTracker? @relation(fields: [trackerId], references: [id])
+  // a weekly run the workspace has not been told about yet
+  reportDue      Boolean      @default(false)
 
   @@index([organizationId, kind, createdAt])
+  @@index([trackerId])
+}
+
+// Keywords whose place on Google is checked every week, each run a rank check
+// like any other. A workspace has one at a time, deletedAt set: stopped
+model SeoRankTracker {
+  id             String       @id @default(uuid())
+  organizationId String
+  domain         String
+  market         String
+  keywords       String[]
+  nextRunAt      DateTime
+  // empty, or credits: the workspace could not pay for a run
+  pausedReason   String?
+  // whether the weekly result is emailed
+  emailEnabled   Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  lookups        SeoLookup[]
+
+  @@index([organizationId])
+  @@index([nextRunAt])
+}
+
+// Every page of a website read once, to list what is wrong with each.
+// running -> done | failed | cancelled
+model SeoSiteAudit {
+  id             String             @id @default(uuid())
+  organizationId String
+  domain         String
+  status         String             @default("running")
+  maxPages       Int
+  // pages read so far
+  pagesRead      Int                @default(0)
+  // 0 to 100, set once done
+  score          Int?
+  // JSON SeoAuditReport, set once done
+  report         Json?
+  // Written for the customer to read
+  error          String?
+  // closed by us before it finished: not counted against the day
+  cutOff         Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  // also moved by every page read: a running audit that stops moving is dead
+  updatedAt      DateTime           @updatedAt
+  finishedAt     DateTime?
+  organization   Organization       @relation(fields: [organizationId], references: [id])
+  pages          SeoSiteAuditPage[]
+
+  @@index([organizationId, createdAt])
+}
+
+// One address the audit asked for, so a retried run does not ask twice
+model SeoSiteAuditPage {
+  id       String       @id @default(uuid())
+  auditId  String
+  url      String
+  // order it was read in
+  position Int
+  // JSON SeoAuditPageFacts
+  facts    Json
+  // JSON SeoAuditFinding[], filled in when the audit finishes
+  findings Json         @default("[]")
+  audit    SeoSiteAudit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@unique([auditId, url])
+}
+
+// A website's numbers on Google for one month, as DataForSEO estimates them.
+// Loading a month again writes over its row
+model SeoSiteSnapshot {
+  id             String       @id @default(uuid())
+  organizationId String
+  domain         String
+  market         String
+  // the first day of the month, UTC
+  month          DateTime
+  // searches the website shows up for, and how far down. A position is empty
+  // when the provider did not tell
+  keywords       Int
+  top3           Int?
+  from4To10      Int?
+  from11To20     Int?
+  from21To100    Int?
+  // estimated visits from Google a month. The largest sites are past what an
+  // Int holds
+  visits         Float
+  // history | live
+  source         String
+  // the last time the past 12 months were loaded and brought this month
+  historyAt      DateTime?
+  // JSON SeoWebsiteSearch[], the searches nearest page 1, and when they were
+  // read. Only on a month loaded on its own, and null when the list could not
+  // be read
+  searches       String?
+  searchesAt     DateTime?
+  // the SeoLookup that paid for it
+  lookupId       String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, domain, market, month])
+}
+
+// Advice of the SEO plan that somebody marked done
+model SeoPlanDone {
+  id             String       @id @default(uuid())
+  organizationId String
+  // what was advised and about what, so it is not advised again for a while
+  key            String
+  // JSON SeoPlanAction, the advice as it was given
+  action         String
+  // the number the advice is about (ai_score | position | pages), what it was
+  // when this was marked done, and from when. Null: there was none
+  metric         String?
+  value          Float?
+  valueAt        DateTime?
+  // JSON {brand, answers}, what an AI score was made of, so that a later check
+  // is set against it over the same questions
+  basis          String?
+  // moved by marking it done again
+  doneAt         DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, key])
+}
+
+// The website a workspace follows on Google, and its weekly update
+model SeoWebsite {
+  organizationId String       @id
+  domain         String
+  market         String
+  // null: the weekly update is off, and nothing is spent
+  nextRunAt      DateTime?
+  // why the last weekly update brought no numbers, and when: credits (not paid
+  // for) | failed | no_numbers. Empty after a good one
+  skippedReason  String?
+  skippedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([nextRunAt])
 }
 
 model Listener {

@@ -4,8 +4,14 @@ import { useCallback, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import type {
+  SeoAuditDetail,
+  SeoAuditList,
+  SeoCreditPacks,
   SeoLookupKind,
+  SeoPlan,
+  SeoRankTracking,
   SeoTodos,
+  SeoTrends,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
   SeoCheck,
@@ -45,6 +51,24 @@ export const useSeoOverview = () => {
   return useSWR<SeoOverview>('/seo/checks', load);
 };
 
+// every trend of the page in one read, for the overview and for where /seo lands
+export const useSeoTrends = (wanted = true) => {
+  const load = useLoad();
+  return useSWR<SeoTrends>(wanted ? '/seo/overview' : null, load);
+};
+
+// this week's plan of the overview, and the lists behind its numbers
+export const useSeoPlan = () => {
+  const load = useLoad();
+  return useSWR<SeoPlan>('/seo/plan', load);
+};
+
+// the packs of extra credits on sale, and what was bought before
+export const useSeoCreditPacks = () => {
+  const load = useLoad();
+  return useSWR<SeoCreditPacks>('/seo/credits', load);
+};
+
 // The server fetches new answers only when a running check is read, so the
 // page has to keep asking
 export const useSeoCheck = (id: string) => {
@@ -60,6 +84,32 @@ export const useSeoLookups = (kind: SeoLookupKind) => {
   return useSWR<SeoLookups>(`/seo/lookups?kind=${kind}`, load, {
     refreshInterval: (data) =>
       data?.lookups.some((p) => p.status === 'running') ? 5000 : 0,
+  });
+};
+
+// the keywords checked on Google every week, null when none are
+export const useSeoRankTracker = () => {
+  const load = useLoad();
+  return useSWR<{ tracker: SeoRankTracking | null }>(
+    '/seo/rank-trackers',
+    load
+  );
+};
+
+// A full check runs in the background, so the page keeps asking until it is over
+export const useSeoAudits = () => {
+  const load = useLoad();
+  return useSWR<SeoAuditList>('/seo/audits', load, {
+    refreshInterval: (data) =>
+      data?.audits.some((p) => p.status === 'running') ? 3000 : 0,
+  });
+};
+
+// read once a check is over, when nothing about it changes any more
+export const useSeoAudit = (id: string) => {
+  const load = useLoad();
+  return useSWR<SeoAuditDetail>(`/seo/audits/${encodeURIComponent(id)}`, load, {
+    shouldRetryOnError: (error: Error) => error.message !== '404',
   });
 };
 

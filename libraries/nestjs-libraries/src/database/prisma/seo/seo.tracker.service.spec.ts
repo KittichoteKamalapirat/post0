@@ -1,7 +1,17 @@
 import dayjs from 'dayjs';
 import { AiAnswer } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { RankWeek } from './seo.email';
+import { SeoLookupService } from './seo.lookup.service';
+import { rankMemory } from './seo.rank.memory';
+import { SeoRankTrackerService } from './seo.rank.tracker.service';
+import { SeoWebsiteService } from './seo.website.service';
 import { SeoService } from './seo.service';
 import { SeoTrackerService } from './seo.tracker.service';
+
+// the service is mocked below for what it pulls in, the ledger math is real
+const { SubscriptionService } = jest.requireActual(
+  '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service'
+);
 
 const mockCounts = new Map<string, number>();
 // when each lock runs out
@@ -54,12 +64,18 @@ const named = (answer = 'Acme.'): AiAnswer => ({
 });
 
 // the rows the two services read and write, kept in memory
-const setup = ({ configured = true } = {}) => {
+const setup = ({ configured = true, ranking = false } = {}) => {
   const checks: any[] = [];
   const answers: any[] = [];
   const trackers: any[] = [];
   const deleted = new Set<string>();
-  let charges: { id: string; org: string; at: Date; credits: number }[] = [];
+  let charges: {
+    id: string;
+    org: string;
+    at: Date;
+    credits: number;
+    allowanceCredits?: number;
+  }[] = [];
   let replies: (engine: string, question: string) => AiAnswer = () => named();
 
   const submit = jest.fn(async (_: string, __: string, tag: string) => ({
@@ -67,15 +83,17 @@ const setup = ({ configured = true } = {}) => {
     cost: 0.002,
   }));
   const recommend = jest.fn(async (): Promise<string[]> => ['Buffer']);
-  const toDo = jest.fn(async (): Promise<any[]> => [
-    {
-      kind: 'post',
-      title: 'Write a post about prices',
-      why: 'People ask which one is cheapest.',
-      question: QUESTIONS[1],
-      domain: null,
-    },
-  ]);
+  const toDo = jest.fn(
+    async (): Promise<any[]> => [
+      {
+        kind: 'post',
+        title: 'Write a post about prices',
+        why: 'People ask which one is cheapest.',
+        question: QUESTIONS[1],
+        domain: null,
+      },
+    ]
+  );
   // the bell's line, and the email to the members of the workspace
   const bell = jest.fn(
     async (_org: string, _subject: string, _text: string) => undefined
@@ -86,11 +104,28 @@ const setup = ({ configured = true } = {}) => {
   // the plan lookup, a call to RevenueCat in production
   const plan = jest.fn(async () => true);
   const charge = jest.fn(
-    async (id: string, org: string, _type: string, credits: number) => {
-      charges.push({ id, org, at: new Date(), credits });
+    async (
+      id: string,
+      org: string,
+      _type: string,
+      credits: number,
+      allowanceCredits?: number
+    ) => {
+      charges.push({ id, org, at: new Date(), credits, allowanceCredits });
     }
   );
 
+  // what becomes of a charge when its row ends
+  const settle = (id: string, credits: number) => {
+    charges = charges.flatMap((c) =>
+      c.id !== id ? [c] : credits ? [{ ...c, credits }] : []
+    );
+  };
+  // where acme.com is on Google for a keyword
+  const places: Record<string, number> = {
+    'post scheduler': 8,
+    'social calendar': 3,
+  };
   const owns = (org: string, checkId: string) =>
     checks.some((c) => c.id === checkId && c.organizationId === org);
   const answersOf = (checkId: string) =>
@@ -98,6 +133,8 @@ const setup = ({ configured = true } = {}) => {
   const active = (id: string) =>
     trackers.find((t) => t.id === id && !t.deletedAt);
   const live = (t: any) => !t.deletedAt && !deleted.has(t.organizationId);
+  const swept = (row: { organizationId: string }, orgs?: string[]) =>
+    !orgs || orgs.includes(row.organizationId);
   const createCheck = async (
     organizationId: string,
     data: any,
@@ -165,19 +202,21 @@ const setup = ({ configured = true } = {}) => {
       checks
         .filter((c) => c.organizationId === org && c.status === 'running')
         .map((c) => ({ ...c })),
-    getRunningTrackerChecks: async () =>
+    getRunningTrackerChecks: async (_: number, orgs?: string[]) =>
       checks
         .filter(
           (c) =>
             c.trackerId &&
             c.status === 'running' &&
-            !deleted.has(c.organizationId)
+            !deleted.has(c.organizationId) &&
+            swept(c, orgs)
         )
         .map((c) => ({ ...c })),
-    getRunsToReport: async (take: number) =>
+    getRunsToReport: async (take: number, orgs?: string[]) =>
       checks
         .filter(
           (c) =>
+            swept(c, orgs) &&
             c.reportDue &&
             c.status !== 'running' &&
             +c.createdAt >= +inDays(-7) &&
@@ -186,6 +225,10 @@ const setup = ({ configured = true } = {}) => {
         )
         .slice(0, take)
         .map((c) => ({ ...c })),
+    // a website's weekly update that no email told of, none unless a test has one
+    claimWebsiteReport: async (): Promise<{ count: number }> => ({ count: 0 }),
+    getWebsite: async (): Promise<object | null> => null,
+    getSiteSnapshots: async (): Promise<object[]> => [],
     claimRunReport: async (org: string, id: string) => {
       const check = checks.find(
         (c) => c.id === id && c.reportDue && owns(org, id)
@@ -230,13 +273,7 @@ const setup = ({ configured = true } = {}) => {
         return;
       }
       Object.assign(check, data);
-      charges = charges.flatMap((c) =>
-        c.id !== id
-          ? [c]
-          : data.credits
-          ? [{ ...c, credits: data.credits }]
-          : []
-      );
+      settle(id, data.credits);
     },
     getRunningLookups: async (): Promise<[]> => [],
     getTracker: async (org: string) => {
@@ -280,18 +317,18 @@ const setup = ({ configured = true } = {}) => {
       tracker.deletedAt = new Date();
       return { count: 1 };
     },
-    getDueTrackers: jest.fn(async (take?: number) =>
+    getDueTrackers: jest.fn(async (take?: number, orgs?: string[]) =>
       trackers
-        .filter(
-          (t) => live(t) && !t.pausedReason && +t.nextRunAt <= Date.now()
-        )
+        .filter((t) => swept(t, orgs))
+        .filter((t) => live(t) && !t.pausedReason && +t.nextRunAt <= Date.now())
         .slice(0, take)
         .map((t) => ({ ...t }))
     ),
-    getPausedTrackers: async (take: number) =>
+    getPausedTrackers: async (take: number, orgs?: string[]) =>
       trackers
         .filter(
           (t) =>
+            swept(t, orgs) &&
             live(t) &&
             t.pausedReason &&
             +t.updatedAt <= Date.now() - 60 * 60 * 1000
@@ -338,25 +375,115 @@ const setup = ({ configured = true } = {}) => {
     submitAiAnswer: submit,
     readAiAnswer: async (engine: string, taskId: string) =>
       replies(engine, answers.find((a) => a.id === taskId).question),
+    googleResults: async (keyword: string) => ({
+      results: [
+        {
+          position: places[keyword],
+          domain: 'acme.com',
+          title: 'Acme',
+          url: 'https://acme.com/a',
+        },
+      ],
+      cost: 0.008,
+    }),
   };
+  const subscription = {
+    usedCredits: async (org: string, from: dayjs.Dayjs) =>
+      charges
+        .filter((c) => c.org === org && !from.isAfter(c.at))
+        .reduce((all, c) => all + c.credits, 0),
+    chargeCredits: charge,
+  };
+  // the real ledger math, over these charges and purchases
+  const purchases: { organizationId: string; credits: number }[] = [];
+  const ledger = new SubscriptionService(
+    {
+      getCreditPurchases: async (org: string) =>
+        purchases
+          .filter((p) => p.organizationId === org)
+          .map((p) => ({ ...p, removedCredits: 0 })),
+      getPackCharges: async (org: string) =>
+        charges
+          .filter((c) => c.org === org && c.allowanceCredits !== undefined)
+          .map((c) => ({ ...c, createdAt: c.at })),
+    } as any,
+    {} as any,
+    {} as any
+  );
+  Object.assign(subscription, {
+    extraCredits: ledger.extraCredits.bind(ledger),
+  });
   const service = new SeoService(
     repository as any,
     provider as any,
-    {
-      usedCredits: async (org: string, from: dayjs.Dayjs) =>
-        charges
-          .filter((c) => c.org === org && !from.isAfter(c.at))
-          .reduce((all, c) => all + c.credits, 0),
-      chargeCredits: charge,
-    } as any,
+    subscription as any,
     { enabled: () => true, hasActivePro: plan } as any,
     { listRecommendedBrands: recommend, suggestSeoTodos: toDo } as any
   );
+  // weekly rank tracking, which the sweep goes through this service for
+  const rank = {
+    startDueRuns: jest.fn(async (): Promise<void> => undefined),
+    closeCutOffRuns: jest.fn(async (): Promise<void> => undefined),
+    reportRuns: jest.fn(async (): Promise<void> => undefined),
+    claimForEmail: jest.fn(async (): Promise<RankWeek | null> => null),
+    dueSoon: jest.fn(async () => false),
+  };
+  // a website's numbers: its weekly update is run by the same sweep, and only
+  // that is faked
+  const website = Object.assign(
+    new SeoWebsiteService(
+      repository as any,
+      service,
+      {} as any,
+      provider as any
+    ),
+    { startDueRuns: jest.fn(async (): Promise<void> => undefined) }
+  );
+  const notifications = {
+    inAppNotification: bell,
+    sendWeeklyScoreEmails: email,
+  };
+  // the real weekly rank tracking over the same rows, for one sweep of both
+  const rankSide = () => {
+    const memory = rankMemory({
+      deleted,
+      settle,
+      aiTrackers: (org) =>
+        trackers
+          .filter((t) => t.organizationId === org && !t.deletedAt)
+          .map((t) => ({
+            ...t,
+            checks: checks.filter((c) => c.trackerId === t.id && c.reportDue),
+          })),
+    });
+    Object.assign(repository, memory.repository);
+    const lookups = new SeoLookupService(
+      repository as any,
+      service,
+      provider as any,
+      subscription as any
+    );
+    return {
+      ...memory,
+      lookupService: lookups,
+      service: new SeoRankTrackerService(
+        repository as any,
+        service,
+        lookups,
+        provider as any,
+        notifications as any,
+        website
+      ),
+    };
+  };
+  const ranks = ranking ? rankSide() : null;
   const tracking = new SeoTrackerService(
     repository as any,
     service,
     provider as any,
-    { inAppNotification: bell, sendWeeklyScoreEmails: email } as any
+    notifications as any,
+    (ranks?.service ?? rank) as any,
+    website
   );
 
   // a finished check the customer ran by hand
@@ -411,6 +538,8 @@ const setup = ({ configured = true } = {}) => {
       at: new Date(),
       credits,
     });
+  const buy = (credits: number, org = 'org') =>
+    purchases.push({ organizationId: org, credits });
   const unspend = () => {
     charges = charges.filter((c) => !c.id.startsWith('spent-'));
   };
@@ -425,9 +554,26 @@ const setup = ({ configured = true } = {}) => {
     }
   };
 
+  // a rank check the customer ran, tracked every week from now
+  const trackRanks = async (org = 'org') => {
+    const { id } = (await ranks!.lookupService.checkRanks(org, {
+      domain: 'acme.com',
+      keywords: ['post scheduler', 'social calendar'],
+      market: 'us',
+    }))!;
+    mockLocks.clear();
+    await ranks!.service.start(org, { lookupId: id });
+    mockLocks.clear();
+  };
+
   return {
     service,
     tracking,
+    rank,
+    website,
+    ranks,
+    places,
+    trackRanks,
     repository,
     checks,
     answers,
@@ -446,6 +592,7 @@ const setup = ({ configured = true } = {}) => {
     makeDue,
     sweep,
     spend,
+    buy,
     unspend,
     runsOf,
     charges: () => charges,
@@ -469,6 +616,62 @@ describe('SeoTrackerService', () => {
     jest.restoreAllMocks();
   });
 
+  // a check, a rank check and both weekly trackers each ask whether there are
+  // enough credits, and all of them go by the same balance
+  describe('out of credits', () => {
+    const ranking = {
+      domain: 'acme.com',
+      keywords: ['post scheduler', 'social calendar'],
+      market: 'us' as const,
+    };
+
+    it('stops everything alike, and bought credits start all of it again', async () => {
+      const world = setup({ ranking: true });
+      const ai = await world.tracked();
+      await world.trackRanks();
+      const [rank] = world.ranks!.trackers;
+      const longAgo = () => new Date(Date.now() - 2 * 60 * 60 * 1000);
+      world.spend(300);
+      world.makeDue(ai);
+      rank.nextRunAt = longAgo();
+      world.charge.mockClear();
+
+      await world.sweep();
+
+      expect([ai.pausedReason, rank.pausedReason]).toEqual([
+        'credits',
+        'credits',
+      ]);
+      await expect(world.checked()).rejects.toMatchObject({ status: 409 });
+      await expect(
+        world.ranks!.lookupService.checkRanks('org', ranking)
+      ).rejects.toMatchObject({ status: 409 });
+      expect(world.charge).not.toHaveBeenCalled();
+
+      world.buy(500);
+      world.anHourLater();
+      rank.updatedAt = longAgo();
+      await world.sweep();
+
+      expect([ai.pausedReason, rank.pausedReason]).toEqual([null, null]);
+      await world.checked();
+      await world.ranks!.lookupService.checkRanks('org', ranking);
+      // both weekly runs, one check and one rank check, none of it on the plan
+      expect(
+        world
+          .charges()
+          .slice(-4)
+          .map((c) => [c.credits, c.allowanceCredits])
+      ).toEqual([
+        [4, 0],
+        [2, 0],
+        [4, 0],
+        [2, 0],
+      ]);
+      expect(await world.left()).toBe(500 - 12);
+    });
+  });
+
   describe('starting from a check', () => {
     it('copies what the check asked, the first 5 questions only', async () => {
       const { tracked, trackers } = setup();
@@ -481,9 +684,7 @@ describe('SeoTrackerService', () => {
           organizationId: 'org',
           brand: 'Acme',
           domain: 'acme.com',
-          competitors: JSON.stringify([
-            { name: 'Rival', domain: 'rival.io' },
-          ]),
+          competitors: JSON.stringify([{ name: 'Rival', domain: 'rival.io' }]),
           questions: questions.slice(0, 5),
           engines: ['chatgpt', 'gemini'],
         }),
@@ -514,8 +715,16 @@ describe('SeoTrackerService', () => {
 
     // the check it starts from asks up to 10, every later run the first 5
     it('scores every point on the tracked questions only', async () => {
-      const { checked, tracking, service, sweep, makeDue, trackers, view, reply } =
-        setup();
+      const {
+        checked,
+        tracking,
+        service,
+        sweep,
+        makeDue,
+        trackers,
+        view,
+        reply,
+      } = setup();
       // named in questions 6 to 10 only
       reply((_, question) =>
         named(Number(question.match(/\d+/)![0]) > 5 ? 'Acme.' : 'Rival.')
@@ -682,8 +891,7 @@ describe('SeoTrackerService', () => {
     });
 
     it('gives back the answers that failed', async () => {
-      const { tracked, sweep, makeDue, reply, left, charges, runsOf } =
-        setup();
+      const { tracked, sweep, makeDue, reply, left, charges, runsOf } = setup();
       const tracker = await tracked();
       expect(await left()).toBe(296);
       reply((engine) =>
@@ -947,7 +1155,9 @@ describe('SeoTrackerService', () => {
       // 30 seconds into the sweep's round the customer opens the check
       recommend.mockImplementationOnce(async () => {
         now += 30 * 1000;
-        seen.push((await service.getCheck('org', runsOf(tracker)[1].id)).status);
+        seen.push(
+          (await service.getCheck('org', runsOf(tracker)[1].id)).status
+        );
         return ['Buffer'];
       });
 
@@ -1043,9 +1253,7 @@ describe('SeoTrackerService', () => {
       expect(world.email).toHaveBeenCalledTimes(1);
       const [org, subject, html] = world.email.mock.calls[0];
       expect(org).toBe('org');
-      expect(subject).toBe(
-        'Your AI score this week: 100% (same as last week)'
-      );
+      expect(subject).toBe('Your AI score this week: 100% (same as last week)');
       expect(html).toContain('Write a post about prices');
       expect(world.bell.mock.calls).toEqual([
         ['org', subject, expect.stringContaining(subject)],
@@ -1295,6 +1503,376 @@ describe('SeoTrackerService', () => {
 
       expect(world.email).not.toHaveBeenCalled();
       expect(world.bell).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('with weekly rank tracking', () => {
+    const week: RankWeek = {
+      domain: 'acme.com',
+      place: 'United States (English)',
+      depth: 30,
+      nextRunAt: inDays(7).toISOString(),
+      latest: {
+        lookupId: 'lookup-1',
+        status: 'done',
+        date: new Date().toISOString(),
+      },
+      rows: [
+        {
+          keyword: 'post scheduler',
+          change: 'up',
+          current: {
+            date: new Date().toISOString(),
+            status: 'ranked',
+            position: 3,
+            url: null,
+          },
+          previous: {
+            date: inDays(-7).toISOString(),
+            status: 'ranked',
+            position: 8,
+            url: null,
+          },
+          history: [],
+        },
+      ],
+    };
+    // a due weekly AI check, started but not yet collected
+    const started = async () => {
+      const env = setup();
+      const tracker = await env.tracked();
+      env.makeDue(tracker);
+      await env.sweep();
+      return { ...env, tracker };
+    };
+
+    it('updates website numbers after the due rank checks', async () => {
+      const env = setup();
+      const order: string[] = [];
+      env.rank.startDueRuns.mockImplementation(async () => {
+        order.push('ranks');
+      });
+      env.website.startDueRuns.mockImplementation(async () => {
+        order.push('website');
+      });
+
+      await env.sweep();
+
+      expect(order).toEqual(['ranks', 'website']);
+    });
+
+    it('runs the due rank checks after its own, and their reports after its own', async () => {
+      const env = await started();
+      const after: string[] = [];
+      env.rank.startDueRuns.mockImplementation(async () => {
+        after.push(`${env.runsOf(env.tracker).length} AI runs`);
+      });
+      env.rank.reportRuns.mockImplementation(async () => {
+        after.push(`${env.email.mock.calls.length} AI emails`);
+      });
+
+      await env.sweep();
+      env.makeDue(env.tracker);
+      await env.sweep();
+
+      expect(after).toEqual([
+        '1 AI emails',
+        '2 AI runs',
+        '1 AI emails',
+        '3 AI runs',
+      ]);
+    });
+
+    it('sends one email, with the rank part in it', async () => {
+      const env = await started();
+      env.rank.claimForEmail.mockResolvedValue(week);
+
+      await env.sweep();
+
+      expect(env.email).toHaveBeenCalledTimes(1);
+      const [, subject, html] = env.email.mock.calls[0];
+      expect(subject).toContain('Your AI score this week');
+      expect(html).toContain('post scheduler: up from 8 to 3');
+      expect(env.bell.mock.calls[0][2]).toContain(
+        'Your Google rank this week: 1 up'
+      );
+      expect(env.rank.claimForEmail).toHaveBeenCalledWith('org');
+    });
+
+    it('carries the website numbers of a weekly update', async () => {
+      const env = await started();
+      env.repository.claimWebsiteReport = async () => ({ count: 1 });
+      env.repository.getWebsite = async () => ({
+        domain: 'acme.com',
+        market: 'us',
+      });
+      env.repository.getSiteSnapshots = async () => [
+        {
+          month: new Date('2026-12-01T00:00:00Z'),
+          keywords: 112,
+          visits: 7,
+        },
+      ];
+
+      await env.sweep();
+
+      const [, , html] = env.email.mock.calls[0];
+      expect(html).toContain('Your website on Google');
+      expect(html).toContain('<strong>acme.com</strong> on Google');
+    });
+
+    it('takes no rank part with its own email off', async () => {
+      const env = await started();
+      await env.tracking.setEmail('org', env.tracker.id, {
+        emailEnabled: false,
+      });
+
+      await env.sweep();
+
+      expect(env.bell).toHaveBeenCalledTimes(1);
+      expect(env.rank.claimForEmail).not.toHaveBeenCalled();
+    });
+
+    it('waits for a rank check about to run, while its own run is fresh', async () => {
+      const env = await started();
+      env.rank.dueSoon.mockResolvedValue(true);
+
+      await env.sweep();
+      expect(env.email).not.toHaveBeenCalled();
+
+      for (const check of env.runsOf(env.tracker)) {
+        check.createdAt = dayjs().subtract(61, 'minute').toDate();
+      }
+      await env.sweep();
+      expect(env.email).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('held to a list of workspaces', () => {
+    afterEach(() => {
+      delete process.env.POST0_SEO_ORGS;
+    });
+
+    // two workspaces with both weekly checks on and due, as they were before the
+    // list was set
+    const both = async () => {
+      const env = setup({ ranking: true });
+      const ai = [await env.tracked(), await env.tracked({ org: 'other' })];
+      await env.trackRanks();
+      await env.trackRanks('other');
+      const ranking = env.ranks!.trackers;
+      const dueAgain = () => {
+        ai.forEach((tracker) => env.makeDue(tracker));
+        ranking.forEach((t) => (t.nextRunAt = new Date(Date.now() - 1000)));
+      };
+      dueAgain();
+      env.charge.mockClear();
+      env.email.mockClear();
+      env.bell.mockClear();
+      return { ...env, ai, ranking, dueAgain };
+    };
+    const workspaces = (mock: jest.Mock, argument: number) => [
+      ...new Set(mock.mock.calls.map((call) => call[argument])),
+    ];
+
+    // the sweep's due query is handed the list, so this is what each state selects
+    it.each([
+      [undefined, ['org', 'other']],
+      ['', []],
+      [' , ', []],
+      ['""', []],
+      ['garbage', []],
+      ['org', ['org']],
+      [' other , org ', ['org', 'other']],
+    ])('with the list %p, the sweep starts %j', async (list, started) => {
+      const env = await both();
+      if (list !== undefined) {
+        process.env.POST0_SEO_ORGS = list;
+      }
+
+      await env.sweep();
+
+      expect(workspaces(env.charge, 1).sort()).toEqual(started);
+    });
+
+    it('starts and charges nothing for a workspace off the list', async () => {
+      const env = await both();
+      process.env.POST0_SEO_ORGS = 'org';
+
+      await env.sweep();
+
+      expect(workspaces(env.charge, 1)).toEqual(['org']);
+      expect(env.runsOf(env.ai[0])).toHaveLength(2);
+      expect(env.runsOf(env.ai[1])).toHaveLength(1);
+      // left as it was, to run when the workspace is let in
+      for (const tracker of [env.ai[1], env.ranking[1]]) {
+        expect(tracker.pausedReason).toBeFalsy();
+        expect(+tracker.nextRunAt).toBeLessThan(Date.now());
+      }
+    });
+
+    it('neither collects nor tells of runs started before the list left a workspace out', async () => {
+      const env = await both();
+      await env.sweep();
+      expect(workspaces(env.charge, 1)).toEqual(['org', 'other']);
+      process.env.POST0_SEO_ORGS = 'org';
+
+      await env.sweep();
+      await env.sweep();
+
+      expect(workspaces(env.email, 0)).toEqual(['org']);
+      expect(workspaces(env.bell, 0)).toEqual(['org']);
+      expect(env.runsOf(env.ai[0]).at(-1).status).toBe('done');
+      expect(env.runsOf(env.ai[1]).at(-1).status).toBe('running');
+    });
+
+    it('does not look again at what the credits paused', async () => {
+      const env = await both();
+      env.spend(10000, 'other');
+      await env.sweep();
+      expect(env.ai[1].pausedReason).toBe('credits');
+      expect(env.ranking[1].pausedReason).toBe('credits');
+      env.unspend();
+      env.anHourLater();
+      env.ranking.forEach((t) => (t.updatedAt = new Date(0)));
+      process.env.POST0_SEO_ORGS = 'org';
+
+      await env.sweep();
+
+      expect(env.ai[1].pausedReason).toBe('credits');
+      expect(env.ranking[1].pausedReason).toBe('credits');
+    });
+  });
+
+  describe('both weekly checks, over two weeks of sweeps', () => {
+    const MONDAY = Date.parse('2026-12-07T00:00:00.000Z');
+    const at = (day: number, hour: number) =>
+      MONDAY + (day * 24 + hour) * 60 * 60 * 1000;
+    beforeEach(() => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+      });
+      jest.setSystemTime(at(0, 10));
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const world = () => {
+      const env = setup({ ranking: true });
+      const sent: { at: number; subject: string; html: string }[] = [];
+      env.email.mockImplementation(async (_, subject, html) => {
+        sent.push({ at: Date.now(), subject, html });
+        return undefined;
+      });
+      // the sweep as it runs in production, a cycle every 15 minutes
+      const sweepUntil = async (until: number) => {
+        while (Date.now() < until) {
+          jest.setSystemTime(Date.now() + 15 * 60 * 1000);
+          await env.sweep();
+        }
+      };
+      return { ...env, sent, sweepUntil };
+    };
+    const MOVED = 'post scheduler: up from 8 to 3';
+
+    it('emails the rank result of week 1 in week 1, AI check at 10:00 and rank check at 12:00', async () => {
+      const env = world();
+      await env.tracked();
+      jest.setSystemTime(at(0, 12));
+      await env.trackRanks();
+      env.places['post scheduler'] = 3;
+
+      await env.sweepUntil(at(8, 0));
+
+      expect(env.sent.filter((e) => e.html.includes(MOVED))).toHaveLength(1);
+    });
+
+    it('puts both in one email, week after week, when rank tracking starts after', async () => {
+      const env = world();
+      await env.tracked();
+      jest.setSystemTime(at(0, 12));
+      await env.trackRanks();
+      env.places['post scheduler'] = 3;
+
+      await env.sweepUntil(at(8, 0));
+
+      expect(env.sent).toHaveLength(1);
+      expect(env.sent[0].subject).toContain('AI score');
+      expect(env.sent[0].html).toContain(MOVED);
+
+      env.places['post scheduler'] = 2;
+      await env.sweepUntil(at(15, 0));
+
+      expect(env.sent).toHaveLength(2);
+      expect(env.sent[1].subject).toContain('AI score');
+      expect(env.sent[1].html).toContain('post scheduler: up from 3 to 2');
+    });
+
+    it('sends the rank result on its own when the AI check is a week away', async () => {
+      const env = world();
+      jest.setSystemTime(at(0, 12));
+      await env.trackRanks();
+      env.places['post scheduler'] = 3;
+      jest.setSystemTime(at(7, 10));
+      await env.tracked();
+
+      await env.sweepUntil(at(8, 0));
+
+      expect(env.sent.map((e) => e.subject)).toEqual([
+        'Your Google rank this week: 1 up',
+      ]);
+    });
+
+    it('keeps one email when the AI answers are slow to come', async () => {
+      const env = world();
+      // the rank check is tracked a day before the AI check, so it runs first
+      await env.trackRanks();
+      env.places['post scheduler'] = 3;
+      jest.setSystemTime(at(1, 9));
+      await env.tracked();
+      await env.sweepUntil(at(7, 9));
+      env.reply(() => ({ state: 'pending' }));
+      await env.sweepUntil(at(8, 9) + 45 * 60 * 1000);
+      expect(env.sent).toEqual([]);
+
+      env.reply(() => named());
+      await env.sweepUntil(at(8, 12));
+
+      expect(env.sent).toHaveLength(1);
+      expect(env.sent[0].subject).toContain('AI score');
+      expect(env.sent[0].html).toContain(MOVED);
+    });
+
+    it('closes a weekly rank run cut off with its process, and says it was not charged', async () => {
+      const env = world();
+      await env.trackRanks();
+      await env.sweepUntil(at(7, 9));
+      // the process dies before the run ends
+      jest
+        .spyOn(env.repository as any, 'endLookup')
+        .mockImplementationOnce(async () => undefined);
+
+      await env.sweepUntil(at(7, 12));
+
+      expect(env.sent.map((e) => e.subject)).toEqual([
+        'We could not check your Google rank this week',
+      ]);
+      // the check the customer ran by hand, and nothing for the one cut off
+      expect(env.charges().map((c) => c.credits)).toEqual([2]);
+    });
+
+    it('does not keep a rank result back for an AI check that cannot start', async () => {
+      const env = world();
+      await env.tracked();
+      jest.setSystemTime(at(0, 12));
+      await env.trackRanks();
+      env.places['post scheduler'] = 3;
+      env.repository.createRunCheck.mockRejectedValue(new Error('broken'));
+
+      await env.sweepUntil(at(10, 0));
+
+      expect(env.sent.filter((e) => e.html.includes(MOVED))).toHaveLength(1);
     });
   });
 

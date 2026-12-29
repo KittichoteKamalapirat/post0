@@ -159,6 +159,89 @@ describe('AI search switch', () => {
     const response = await request('/seo');
     expect(response.status).toBe(200);
     expect(response.headers.get('x-middleware-next')).toBe('1');
+    // with no list there is nothing to ask
+    expect(internalFetch).not.toHaveBeenCalled();
+  });
+
+  describe('held to a list of workspaces', () => {
+    const answer = (
+      self: (url: string, options?: RequestInit) => Promise<Response>,
+      list = 'ours'
+    ) => {
+      vi.stubEnv('POST0_SEO_ENABLED', 'true');
+      vi.stubEnv('POST0_SEO_ORGS', list);
+      vi.mocked(internalFetch).mockImplementation(self);
+    };
+
+    // a list that is set holds the page to the backend's answer, whatever it says
+    it.each(['', '   ', ' , ', '""', 'garbage', 'ours', ' first , ours ,'])(
+      'asks the backend about the workspace with the list %j',
+      async (list) => {
+        answer(async () => Response.json({ seoEnabled: false }), list);
+
+        expect((await request('/seo')).status).toBe(404);
+        // not /user/self, which looks the plan up on every call
+        expect(internalFetch).toHaveBeenCalledWith('/user/seo', {
+          cache: 'no-store',
+          signal: expect.any(AbortSignal),
+        });
+      }
+    );
+
+    it('serves the page to a workspace that has it', async () => {
+      answer(async () => Response.json({ seoEnabled: true }));
+      const response = await request('/seo');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+    });
+
+    it.each([
+      ['is not on the list', async () => Response.json({ seoEnabled: false })],
+      ['cannot be told', async () => new Response(null, { status: 401 })],
+      [
+        'cannot be asked',
+        async (): Promise<Response> => {
+          throw new Error('down');
+        },
+      ],
+    ])('answers 404 when the workspace %s', async (_, self) => {
+      answer(self);
+      const response = await request('/seo');
+      expect(response.status).toBe(404);
+    });
+
+    it('answers 404 rather than wait for a backend that does not answer', async () => {
+      const after = AbortSignal.timeout.bind(AbortSignal);
+      const limit = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() => after(10));
+      // answers nothing, until the proxy gives up on it
+      answer(
+        (_, options) =>
+          new Promise((_resolve, reject) =>
+            options?.signal?.addEventListener('abort', () =>
+              reject(options.signal!.reason)
+            )
+          )
+      );
+
+      expect((await request('/seo')).status).toBe(404);
+      expect(limit).toHaveBeenCalledWith(3000);
+      limit.mockRestore();
+    });
+
+    it('asks about the account an admin is viewing', async () => {
+      answer(async () => Response.json({ seoEnabled: true }));
+      const req = new NextRequest('https://dev.post0.ai/seo');
+      req.cookies.set('auth', 'dummy');
+      req.cookies.set('impersonate', 'viewed');
+      await proxy(req);
+      expect(internalFetch).toHaveBeenCalledWith('/user/seo', {
+        cache: 'no-store',
+        signal: expect.any(AbortSignal),
+        headers: { impersonate: 'viewed' },
+      });
+    });
   });
 
   it('sends a signed out visitor to log in as for any app page', async () => {

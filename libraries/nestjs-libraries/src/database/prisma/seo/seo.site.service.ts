@@ -140,13 +140,13 @@ export class SeoSiteService {
 
   // the public tool's check as it is: nothing is charged or stored
   async check(org: string, { domain }: SeoWebsiteDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     await this.countVisit(org);
     return this._siteCheckService.check(domain);
   }
 
   async setup(org: string, { domain }: SeoWebsiteDto) {
-    this._seoService.assertEnabled();
+    this._seoService.assertEnabled(org);
     if (!process.env.OPENAI_API_KEY) {
       throw new HttpException(
         'We cannot fill in from a website right now. You can still fill in the form yourself.',

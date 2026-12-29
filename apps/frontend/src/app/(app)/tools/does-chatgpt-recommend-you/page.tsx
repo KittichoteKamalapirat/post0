@@ -15,6 +15,7 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { AiRecommend } from '@post0/frontend/components/post0-site/ai-recommend';
 import { aiRecommendBrand } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
+import { seoOpenToAll } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 
 const path = '/tools/does-chatgpt-recommend-you';
 const title = 'Does ChatGPT Recommend You? Free AI Answer Check';
@@ -111,7 +112,7 @@ export default async function DoesChatGptRecommendYouPage({
           typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) ? id : ''
         }
         initialBrand={aiRecommendBrand(typeof brand === 'string' ? brand : '')}
-        weekly={process.env.POST0_SEO_ENABLED === 'true'}
+        weekly={seoOpenToAll()}
       >
         <section className="border-t border-post0-line px-6 py-[72px] md:px-12">
           <div className="mx-auto max-w-6xl">

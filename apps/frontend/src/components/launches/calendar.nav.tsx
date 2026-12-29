@@ -7,7 +7,6 @@ import {
   useCalendar,
   usePostsListHead,
 } from '@post0/frontend/components/launches/calendar.context';
-import { NewPost } from '@post0/frontend/components/launches/new.post';
 import { BulkVideos } from '@post0/frontend/components/launches/bulk.videos';
 import { useAddProvider } from '@post0/frontend/components/launches/add.provider.component';
 import { PlusIcon } from '@post0/frontend/components/ui/icons';
@@ -98,11 +97,10 @@ export const CalendarNav: FC<{
       {compose &&
         createPortal(
           calendar.integrations.length > 0 && (
-            <div className="pb-[14px] flex gap-[8px]">
-              <NewPost />
+            <>
               <BulkVideos />
               {user?.tier?.ai && billingEnabled && <GeneratorComponent />}
-            </div>
+            </>
           ),
           compose
         )}

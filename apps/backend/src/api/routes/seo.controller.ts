@@ -9,21 +9,41 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Organization } from '@prisma/client';
+import { Organization, User } from '@prisma/client';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
+import { GetUserFromRequest } from '@post0/nestjs-libraries/user/user.from.request';
+import { CheckPolicies } from '@post0/backend/services/auth/permissions/permissions.ability';
+import {
+  AuthorizationActions,
+  Sections,
+} from '@post0/backend/services/auth/permissions/permission.exception.class';
+import { SeoCreditsService } from '@post0/nestjs-libraries/database/prisma/seo/seo.credits.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
+import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
+import { SeoAuditService } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.service';
+import { SeoOverviewService } from '@post0/nestjs-libraries/database/prisma/seo/seo.overview.service';
+import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
+import { SeoPlanService } from '@post0/nestjs-libraries/database/prisma/seo/seo.plan.service';
 import {
+  BuySeoCreditsDto,
   CheckSeoRanksDto,
+  ConfirmSeoCreditsDto,
+  ListSeoAuditPagesDto,
   ListSeoLookupsDto,
+  LoadSeoWebsiteDto,
+  MarkSeoPlanDoneDto,
   SearchSeoKeywordsDto,
+  SeoRankKeywordsDto,
   SeoWebsiteDto,
   StartSeoCheckDto,
+  StartSeoRankTrackerDto,
   StartSeoTrackerDto,
   SuggestSeoQuestionsDto,
   UpdateSeoTrackerDto,
+  UpdateSeoWebsiteDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 @ApiTags('SEO')
@@ -33,8 +53,92 @@ export class SeoController {
     private _seoService: SeoService,
     private _seoLookupService: SeoLookupService,
     private _seoTrackerService: SeoTrackerService,
-    private _seoSiteService: SeoSiteService
+    private _seoSiteService: SeoSiteService,
+    private _seoRankTrackerService: SeoRankTrackerService,
+    private _seoAuditService: SeoAuditService,
+    private _seoCreditsService: SeoCreditsService,
+    private _seoOverviewService: SeoOverviewService,
+    private _seoWebsiteService: SeoWebsiteService,
+    private _seoPlanService: SeoPlanService
   ) {}
+
+  @Get('/plan')
+  getPlan(@GetOrgFromRequest() org: Organization) {
+    return this._seoPlanService.get(org.id);
+  }
+
+  @Post('/plan/done')
+  markPlanDone(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: MarkSeoPlanDoneDto
+  ) {
+    return this._seoPlanService.markDone(org.id, body);
+  }
+
+  @Delete('/plan/done/:id')
+  undoPlanDone(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._seoPlanService.undo(org.id, id);
+  }
+
+  @Get('/overview')
+  getOverview(@GetOrgFromRequest() org: Organization) {
+    return this._seoOverviewService.get(org.id);
+  }
+
+  // loads the website's Google numbers, which is paid for with credits
+  @Post('/overview/site')
+  loadWebsite(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: LoadSeoWebsiteDto
+  ) {
+    return this._seoWebsiteService.load(org.id, body);
+  }
+
+  // the past 12 months of them, paid for on its own
+  @Post('/overview/site/history')
+  loadWebsiteHistory(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: LoadSeoWebsiteDto
+  ) {
+    return this._seoWebsiteService.loadHistory(org.id, body);
+  }
+
+  @Put('/overview/site')
+  updateWebsite(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: UpdateSeoWebsiteDto
+  ) {
+    return this._seoWebsiteService.setWeekly(org.id, body);
+  }
+
+  // packs of extra credits, for who manages billing
+  @Get('/credits')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  getCreditPacks(@GetOrgFromRequest() org: Organization) {
+    return this._seoCreditsService.list(org.id);
+  }
+
+  @Post('/credits/checkout')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  buyCredits(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Body() { pack }: BuySeoCreditsDto
+  ) {
+    return this._seoCreditsService.buy(org, user, pack);
+  }
+
+  @Post('/credits/confirm')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  confirmCredits(
+    @GetOrgFromRequest() org: Organization,
+    @Body() { session }: ConfirmSeoCreditsDto
+  ) {
+    return this._seoCreditsService.confirm(org.id, session);
+  }
 
   @Get('/checks')
   getChecks(@GetOrgFromRequest() org: Organization) {
@@ -82,6 +186,45 @@ export class SeoController {
     @Param('id') id: string
   ) {
     return this._seoTrackerService.stop(org.id, id);
+  }
+
+  @Get('/rank-trackers')
+  getRankTracker(@GetOrgFromRequest() org: Organization) {
+    return this._seoRankTrackerService.get(org.id);
+  }
+
+  @Post('/rank-trackers')
+  startRankTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: StartSeoRankTrackerDto
+  ) {
+    return this._seoRankTrackerService.start(org.id, body);
+  }
+
+  @Put('/rank-trackers/:id')
+  updateRankTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: UpdateSeoTrackerDto
+  ) {
+    return this._seoRankTrackerService.setEmail(org.id, id, body);
+  }
+
+  @Put('/rank-trackers/:id/keywords')
+  updateRankKeywords(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: SeoRankKeywordsDto
+  ) {
+    return this._seoRankTrackerService.setKeywords(org.id, id, body);
+  }
+
+  @Delete('/rank-trackers/:id')
+  stopRankTracker(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._seoRankTrackerService.stop(org.id, id);
   }
 
   @Post('/questions')
@@ -135,5 +278,36 @@ export class SeoController {
     @Body() body: SeoWebsiteDto
   ) {
     return this._seoSiteService.check(org.id, body);
+  }
+
+  // every page of a website, read in the background
+  @Get('/audits')
+  getAudits(@GetOrgFromRequest() org: Organization) {
+    return this._seoAuditService.list(org.id);
+  }
+
+  @Post('/audits')
+  startAudit(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoWebsiteDto
+  ) {
+    return this._seoAuditService.start(org.id, body);
+  }
+
+  @Get('/audits/:id')
+  getAudit(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Query() { page }: ListSeoAuditPagesDto
+  ) {
+    return this._seoAuditService.get(org.id, id, page);
+  }
+
+  @Post('/audits/:id/cancel')
+  cancelAudit(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._seoAuditService.cancel(org.id, id);
   }
 }

@@ -83,6 +83,8 @@ const check: StartSeoCheckDto = {
 };
 
 const setup = ({ pro = true, configured = true } = {}) => {
+  // bought credits still unspent, as the ledger counts them
+  let bought = 0;
   const lookups: any[] = [];
   const checkRows: any[] = [];
   const answers: any[] = [];
@@ -123,6 +125,7 @@ const setup = ({ pro = true, configured = true } = {}) => {
         .filter((c) => c.org === org && !dayjs(c.at).isBefore(from))
         .reduce((sum, c) => sum + c.credits, 0),
     chargeCredits: charge,
+    extraCredits: async () => ({ extra: bought, covered: 0 }),
   };
   const repository = {
     createLookup: async (organizationId: string, data: any) => {
@@ -141,6 +144,19 @@ const setup = ({ pro = true, configured = true } = {}) => {
       lookups.push(lookup);
       return { id: lookup.id };
     },
+    // taken by whoever gets there first
+    createRunLookup: async (
+      org: string,
+      { trackerId }: { trackerId: string },
+      data: any
+    ) =>
+      lookups.some((p) => p.trackerId === trackerId)
+        ? undefined
+        : repository.createLookup(org, {
+            ...data,
+            trackerId,
+            reportDue: true,
+          }),
     getLookups: async (org: string, kind: string) =>
       lookups
         .filter((p) => p.organizationId === org && p.kind === kind)
@@ -264,6 +280,9 @@ const setup = ({ pro = true, configured = true } = {}) => {
     googleResults,
     left,
     spend,
+    buy: (credits: number) => {
+      bought = credits;
+    },
     open,
   };
 };
@@ -324,6 +343,28 @@ describe('SeoLookupService', () => {
     });
     expect(charge).not.toHaveBeenCalled();
     expect(lookups).toEqual([]);
+  });
+
+  describe('bought credits', () => {
+    it('run a lookup the allowance cannot pay for', async () => {
+      const { service, charge, buy, spend, open } = setup();
+      spend(300);
+      await expect(
+        service.searchKeywords('org', search)
+      ).rejects.toMatchObject({ status: 409, message: 'Not enough credits' });
+
+      buy(5);
+      const { id } = (await service.searchKeywords('org', search))!;
+
+      expect(charge).toHaveBeenCalledWith(
+        expect.any(String),
+        'org',
+        'seo_credits',
+        5,
+        0
+      );
+      expect(await open(id)).toMatchObject({ status: 'done' });
+    });
   });
 
   describe('keyword ideas', () => {
@@ -502,6 +543,45 @@ describe('SeoLookupService', () => {
       );
       calls.release({ results: [], cost: 0.008 });
       await running;
+    });
+  });
+
+  describe('a weekly run', () => {
+    const run = {
+      trackerId: 'tracker-1',
+      due: new Date(),
+      next: new Date(),
+      keywords: ranks.keywords,
+    };
+
+    it('is checked and charged the way a check the customer starts is', async () => {
+      const { service, lookups, left } = setup();
+
+      await service.checkRanks('org', ranks, run);
+
+      expect(lookups).toEqual([
+        expect.objectContaining({
+          trackerId: 'tracker-1',
+          reportDue: true,
+          status: 'done',
+          credits: 3,
+          delivered: 3,
+        }),
+      ]);
+      expect(await left()).toBe(297);
+    });
+
+    it('asks and charges nothing when another sweep took it', async () => {
+      const { service, lookups, charge, googleResults } = setup();
+      await service.checkRanks('org', ranks, run);
+      charge.mockClear();
+      googleResults.mockClear();
+
+      expect(await service.checkRanks('org', ranks, run)).toBeUndefined();
+
+      expect(lookups).toHaveLength(1);
+      expect(charge).not.toHaveBeenCalled();
+      expect(googleResults).not.toHaveBeenCalled();
     });
   });
 

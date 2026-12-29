@@ -12,11 +12,9 @@ export const useLogout = () => {
   return useCallback(async () => {
     if (
       await deleteDialog(
-        t(
-          'are_you_sure_you_want_to_logout',
-          'Are you sure you want to logout?'
-        ),
-        t('yes_logout', 'Yes logout')
+        t('logout_confirm_description', 'You can log back in any time.'),
+        t('logout', 'Log out'),
+        `${t('logout_confirm_title', 'Log out of')} ${CUSTOMER_BRAND_NAME}?`
       )
     ) {
       try {
@@ -57,9 +55,7 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
             />
           </svg>
         ) : (
-          <span className="text-red-400">
-            {t('logout_from', 'Logout from')} {CUSTOMER_BRAND_NAME}
-          </span>
+          <span className="text-post0-ink">{t('logout', 'Log out')}</span>
         )}
       </div>
     </>

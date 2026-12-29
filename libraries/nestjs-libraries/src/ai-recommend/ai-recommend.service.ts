@@ -18,6 +18,7 @@ import {
   otherBrands,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import { siteKind } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
+import { seoOpenToAll } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import {
   AI_RECOMMEND_BRAND_MAX,
   aiRecommendBrand,
@@ -42,12 +43,10 @@ const EXCERPT_LENGTH = 700;
 const MAX_SOURCES = 10;
 const UNAVAILABLE =
   'This check is not available right now. Please try again later.';
-// signing up to check more is offered only where that feature is on
+// signing up to check more is offered only where that feature is anyone's
 const usedUp = () =>
   `The free checks for today are used up. Come back tomorrow${
-    process.env.POST0_SEO_ENABLED === 'true'
-      ? ', or sign up to check your own questions'
-      : ''
+    seoOpenToAll() ? ', or sign up to check your own questions' : ''
   }.`;
 const GONE =
   'This result is no longer kept. Results last a day. Run the check again.';

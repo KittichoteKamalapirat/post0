@@ -31,6 +31,7 @@ const api = vi.hoisted(() => ({
   // undefined where there is no paywall, as on an install without one
   paywall: undefined as ReturnType<typeof vi.fn> | undefined,
   createEnabled: true,
+  seoEnabled: true,
 }));
 const nav = vi.hoisted(() => {
   let search = '';
@@ -69,6 +70,10 @@ vi.mock('@post0/react/helpers/delete.dialog', () => ({
 }));
 vi.mock('@post0/frontend/components/layout/new-modal', () => ({
   useDecisionModal: () => ({ open: api.decide }),
+  useModals: () => ({ openModal: vi.fn() }),
+}));
+vi.mock('@post0/frontend/components/layout/user.context', () => ({
+  useUser: () => ({ role: 'ADMIN', seoEnabled: api.seoEnabled }),
 }));
 vi.mock('@post0/frontend/components/billing/post0.paywall', () => ({
   usePost0Paywall: () => api.paywall,
@@ -79,6 +84,9 @@ vi.mock('@post0/react/toaster/toaster', () => ({
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
   return {
+    notFound: (): never => {
+      throw new Error('NOT_FOUND');
+    },
     useRouter: () => ({ push: nav.push }),
     useSearchParams: () =>
       new URLSearchParams(useSyncExternalStore(nav.subscribe, nav.get)),
@@ -311,6 +319,7 @@ beforeEach(() => {
   api.decide.mockResolvedValue(true);
   api.paywall = undefined;
   api.createEnabled = true;
+  api.seoEnabled = true;
   api.request.mockImplementation((path: string, options: RequestInit = {}) => {
     if (path === '/seo/checks') {
       return options.method === 'POST' ? state.start() : reply(state.overview);
@@ -323,6 +332,10 @@ beforeEach(() => {
     }
     if (path === '/seo/site') {
       return state.site();
+    }
+    // the check of every page has its own tests, see seo.audit.test.tsx
+    if (path === '/seo/audits') {
+      return reply({ maxPages: 50, perDay: 3, audits: [] });
     }
     if (path.startsWith('/seo/trackers')) {
       return options.method === 'DELETE' ? reply({ id: 't1' }) : state.track();
@@ -365,6 +378,15 @@ const fill = async () => {
   type('Website', 'https://www.post0.ai/pricing');
   type('Question 1', BEST);
 };
+
+// the proxy only turns the plain address away, this holds whatever else gets here
+it('is not found for a workspace without SEO, with nothing drawn or asked', () => {
+  api.seoEnabled = false;
+
+  expect(show).toThrow('NOT_FOUND');
+  expect(document.body.textContent).toBe('');
+  expect(api.request).not.toHaveBeenCalled();
+});
 
 it('shows the credits left, for a month or for good', async () => {
   show();
@@ -939,6 +961,7 @@ it('says when a check does not exist', async () => {
 
 it('offers to try again when the page cannot load', async () => {
   api.request.mockImplementationOnce(() => reply({}, 500));
+  nav.push('/seo?tab=ai');
   show();
 
   expect(await screen.findByText('Could not load AI search.')).toBeTruthy();
@@ -960,6 +983,8 @@ const point = (
   score: percent === null ? null : { percent, mentioned: 1, answered: 4 },
 });
 const day = (checkId: { createdAt: string }) => seoDate(checkId.createdAt);
+// "last week" is only said of a check that is recent, so these name the day
+const today = () => vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
 
 const tracker = (
   history: ReturnType<typeof point>[],
@@ -990,6 +1015,7 @@ it('shows no weekly score until a check is repeated weekly', async () => {
 });
 
 it('shows the latest weekly score, when it runs next and what it uses', async () => {
+  today();
   const history = [point('c0', 7, 25), point('c1', 0, 50)];
   state.overview = overview({ tracker: tracker(history) });
   show();
@@ -1045,10 +1071,25 @@ it.each([
     'Up 10 points since last week',
   ],
 ])('says how the score moved after %s', async (_, history, words) => {
+  today();
   state.overview = overview({ tracker: tracker(history) });
   show();
 
   expect(within(await weekly()).getByText(words)).toBeTruthy();
+});
+
+it.each([
+  ['the last check is weeks old', '2027-01-20T12:00:00Z', [7, 0]],
+  ['the two are days apart', '2026-12-28T12:00:00Z', [3, 0]],
+])('names the day it compares with when %s', async (_, now, [then, last]) => {
+  vi.setSystemTime(new Date(now));
+  const history = [point('c0', then, 40), point('c1', last, 50)];
+  state.overview = overview({ tracker: tracker(history) });
+  show();
+
+  expect(
+    within(await weekly()).getByText(`Up 10 points since ${day(history[0])}`)
+  ).toBeTruthy();
 });
 
 it('names the day of the last score when it is more than a week old', async () => {
@@ -1147,6 +1188,20 @@ it('gives a free workspace no date for a check its credits cannot pay', async ()
 
   expect(card.getByText('Paused: your free credits are used up.')).toBeTruthy();
   expect(card.queryByText(/Next check/)).toBeNull();
+});
+
+it('offers more credits next to a plan for a paused week, where they are sold', async () => {
+  state.overview = overview({
+    credits: { ...free(0), canBuy: true },
+    tracker: tracker([point('c1', 0, 50)], { pausedReason: 'credits' }),
+  });
+  show();
+  const card = within(await weekly());
+
+  expect(
+    card.getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+  expect(card.getByRole('button', { name: 'Get more credits' })).toBeTruthy();
 });
 
 it('opens the paywall where there is one', async () => {
@@ -1295,6 +1350,22 @@ it('does not start a weekly check a free workspace cannot pay for once', async (
   expect(weeklyButton().disabled).toBe(true);
   await act(async () => press('Start the weekly check'));
   expect(posted('/seo/trackers')).toEqual([]);
+});
+
+it('names more credits as a way to start it too, where they are sold', async () => {
+  state.overview = overview({ credits: { ...free(3), canBuy: true } });
+  await openDone();
+
+  expect(
+    screen.getByText(
+      'A weekly check needs more credits or a plan with monthly credits. A week uses 6 credits and you have 3.'
+    )
+  ).toBeTruthy();
+  const card = within(weeklyButton().parentElement!);
+  expect(
+    card.getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+  expect(card.getByRole('button', { name: 'Get more credits' })).toBeTruthy();
 });
 
 it('does not start it for a paid workspace short of one run, and says until when', async () => {

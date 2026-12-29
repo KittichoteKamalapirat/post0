@@ -80,7 +80,15 @@ import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.r
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
+import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
+import { SeoAuditRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.repository';
+import { SeoAuditCrawler } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.crawler';
+import { SeoAuditService } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.service';
+import { SeoCreditsService } from '@post0/nestjs-libraries/database/prisma/seo/seo.credits.service';
+import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
+import { SeoOverviewService } from '@post0/nestjs-libraries/database/prisma/seo/seo.overview.service';
+import { SeoPlanService } from '@post0/nestjs-libraries/database/prisma/seo/seo.plan.service';
 import { AiRecommendService } from '@post0/nestjs-libraries/ai-recommend/ai-recommend.service';
 import { ListenerRepository } from '@post0/nestjs-libraries/database/prisma/listeners/listener.repository';
 import { LeagueRepository } from '@post0/nestjs-libraries/database/prisma/league/league.repository';
@@ -174,7 +182,15 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     SeoService,
     SeoLookupService,
     SeoTrackerService,
+    SeoRankTrackerService,
     SeoSiteService,
+    SeoAuditRepository,
+    SeoAuditCrawler,
+    SeoAuditService,
+    SeoCreditsService,
+    SeoWebsiteService,
+    SeoOverviewService,
+    SeoPlanService,
     AiRecommendService,
     ListenerRepository,
     ListenerService,

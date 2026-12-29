@@ -1,0 +1,962 @@
+import 'reflect-metadata';
+import { BrandMatch } from './seo.matching';
+import {
+  PlanEvidence,
+  planCandidates,
+  planDetail,
+  planResults,
+  pickPlan,
+} from './seo.plan';
+import { rankRows } from './seo.summary';
+import type { SeoRank } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+
+const NOW = new Date('2026-12-15T12:00:00Z');
+const day = (value: string) => new Date(`${value}T09:00:00Z`);
+
+const brand = (name: string, mentioned: boolean, own = false): BrandMatch => ({
+  name,
+  own,
+  mentioned,
+  cited: false,
+  first: null,
+});
+const answer = (
+  question: string,
+  named: string[],
+  {
+    own = false,
+    others = [] as string[] | null,
+    status = 'answered',
+    engine = 'chatgpt',
+  } = {}
+) => ({
+  question,
+  engine,
+  status,
+  brands: [
+    brand('Acme', own, true),
+    brand('Buffer', named.includes('Buffer')),
+    brand('Later', named.includes('Later')),
+  ],
+  others,
+});
+
+const ranked = (keyword: string, position: number): SeoRank => ({
+  keyword,
+  status: 'ranked',
+  position,
+  url: `https://acme.com/${position}`,
+  title: keyword,
+  top: [],
+});
+const missing = (keyword: string, unread?: number): SeoRank => ({
+  keyword,
+  status: 'not_ranked',
+  top: [],
+  ...(unread ? { unread } : {}),
+});
+const failed = (keyword: string): SeoRank => ({
+  keyword,
+  status: 'failed',
+  top: [],
+});
+const runs = (keywords: string[], ...checks: [string, SeoRank[]][]) =>
+  rankRows(
+    keywords,
+    checks.map(([date, ranks]) => ({ date: day(date), ranks }))
+  );
+
+const search = (keyword: string, position: number, volume: number) => ({
+  keyword,
+  position,
+  volume,
+});
+
+const nothing: PlanEvidence = {
+  ai: { tracking: false, run: null },
+  ranks: {
+    tracking: false,
+    rows: [],
+    domain: null,
+    market: null,
+    checkedAt: null,
+  },
+  website: null,
+  audit: null,
+  wholeAudits: [],
+  auditRunning: false,
+  volumes: new Map(),
+};
+
+const run = (answers: ReturnType<typeof answer>[]) => ({
+  checkId: 'check-1',
+  brand: 'Acme',
+  date: day('2026-12-14'),
+  answers,
+});
+
+function siteCheck() {
+  return {
+    domain: 'acme.com',
+    date: day('2026-12-12'),
+    issues: [
+      { kind: 'description_missing' as const, pages: pages(8) },
+      { kind: 'title_missing' as const, pages: pages(2) },
+      { kind: 'busy' as const, pages: pages(20) },
+      { kind: 'sitemap_none' as const, pages: [] },
+    ],
+  };
+}
+
+const full: PlanEvidence = {
+  ai: {
+    tracking: true,
+    run: run([
+      answer('Which tool schedules reels?', ['Buffer', 'Later']),
+      answer('Which app is cheapest?', ['Buffer']),
+      answer('Which app plans a week?', ['Buffer'], { own: true }),
+    ]),
+  },
+  ranks: {
+    tracking: true,
+    domain: 'acme.com',
+    market: 'gb',
+    checkedAt: day('2026-12-14'),
+    rows: runs(
+      ['social planner', 'post scheduler', 'social media'],
+      [
+        '2026-12-07',
+        [
+          ranked('social planner', 4),
+          ranked('post scheduler', 14),
+          missing('social media'),
+        ],
+      ],
+      [
+        '2026-12-14',
+        [
+          ranked('social planner', 9),
+          ranked('post scheduler', 14),
+          missing('social media'),
+        ],
+      ]
+    ),
+  },
+  website: {
+    domain: 'acme.com',
+    market: 'gb',
+    listedAt: day('2026-12-13'),
+    searches: [
+      search('reels planner', 12, 90),
+      search('schedule tiktok', 24, 480),
+      search('post scheduler', 14, 300),
+      search('old news', 44, 9000),
+    ],
+  },
+  audit: siteCheck(),
+  wholeAudits: [siteCheck()],
+  auditRunning: false,
+  volumes: new Map([['gb:social media', 90500]]),
+};
+
+function pages(count: number) {
+  return Array.from({ length: count }, (_, n) => ({
+    url: `https://acme.com/${n}`,
+  }));
+}
+
+const kinds = (items: { kind: string }[]) => items.map((p) => p.kind);
+const keys = (items: { key: string }[]) => items.map((p) => p.key);
+
+describe('what the plan advises', () => {
+  it('quotes the rival, the questions, the searches and the pages it found', () => {
+    expect(planCandidates(full, NOW)).toEqual([
+      {
+        key: 'compare:buffer',
+        source: 'ai',
+        kind: 'compare',
+        brand: 'Acme',
+        rival: 'Buffer',
+        rivalCount: 3,
+        ownCount: 1,
+        answered: 3,
+      },
+      {
+        key: 'rank_fell:acme.com:gb:social planner',
+        source: 'google',
+        kind: 'rank_fell',
+        keyword: 'social planner',
+        domain: 'acme.com',
+        market: 'gb',
+        previous: 4,
+        position: 9,
+        checkedAt: day('2026-12-14').toISOString(),
+      },
+      {
+        key: 'page_two:acme.com:gb:schedule tiktok',
+        source: 'google',
+        kind: 'page_two',
+        keyword: 'schedule tiktok',
+        domain: 'acme.com',
+        market: 'gb',
+        position: 24,
+        volume: 480,
+        listedAt: day('2026-12-13').toISOString(),
+      },
+      expect.objectContaining({ keyword: 'reels planner', volume: 90 }),
+      {
+        key: 'fix_site:acme.com:title_missing',
+        source: 'site',
+        kind: 'fix_site',
+        issue: 'title_missing',
+        severity: 'problem',
+        domain: 'acme.com',
+        pages: 2,
+        checkedAt: day('2026-12-12').toISOString(),
+      },
+      // the rank check saw it too, so its word is the one passed on
+      expect.objectContaining({
+        kind: 'rank_low',
+        keyword: 'post scheduler',
+        position: 14,
+      }),
+      {
+        key: 'answer:Which tool schedules reels?',
+        source: 'ai',
+        kind: 'answer',
+        brand: 'Acme',
+        question: 'Which tool schedules reels?',
+        instead: ['Buffer', 'Later'],
+      },
+      expect.objectContaining({ question: 'Which app is cheapest?' }),
+      expect.objectContaining({ issue: 'description_missing', pages: 8 }),
+      expect.objectContaining({ issue: 'sitemap_none', pages: 0 }),
+      {
+        key: 'easier:acme.com:gb:social media',
+        source: 'google',
+        kind: 'easier',
+        keyword: 'social media',
+        domain: 'acme.com',
+        market: 'gb',
+        volume: 90500,
+        checkedAt: day('2026-12-14').toISOString(),
+      },
+    ]);
+  });
+
+  it('gives a new workspace the things to set up', () => {
+    expect(keys(planCandidates(nothing, NOW))).toEqual([
+      'start_ai',
+      'load_website',
+      'start_ranks',
+      'start_audit',
+    ]);
+  });
+
+  it('does not advise a website check while one is running', () => {
+    expect(
+      kinds(planCandidates({ ...nothing, auditRunning: true }))
+    ).not.toContain('start_audit');
+  });
+
+  it('starts the weekly AI check from the last check when there is one', () => {
+    const [first] = planCandidates({
+      ...nothing,
+      ai: { tracking: false, run: run([]) },
+    });
+
+    expect(first).toEqual({
+      key: 'start_ai',
+      source: 'ai',
+      kind: 'start_ai',
+      checkId: 'check-1',
+    });
+  });
+
+  it.each([
+    [
+      'is named about as often',
+      [
+        answer('a?', ['Buffer'], { own: true }),
+        answer('b?', ['Buffer'], { own: true }),
+        answer('c?', ['Buffer']),
+      ],
+    ],
+    ['is in one answer only', [answer('a?', ['Buffer'])]],
+    [
+      'is named only by answers that were not read',
+      [
+        answer('a?', ['Buffer'], { status: 'failed' }),
+        answer('b?', ['Buffer'], { status: 'failed' }),
+      ],
+    ],
+  ])('compares with no rival that %s', (_, answers) => {
+    expect(
+      kinds(
+        planCandidates({ ...full, ai: { tracking: true, run: run(answers) } })
+      )
+    ).not.toContain('compare');
+  });
+
+  it('does not say AI named nobody when that could not be told', () => {
+    const found = planCandidates({
+      ...nothing,
+      ai: {
+        tracking: true,
+        run: run([answer('a?', [], { others: null })]),
+      },
+    });
+
+    expect(found[0]).toMatchObject({ kind: 'answer', instead: null });
+  });
+
+  it('claims nothing about a keyword it could not check', () => {
+    const rows = runs(
+      ['social planner', 'social media'],
+      ['2026-12-07', [ranked('social planner', 4), missing('social media')]],
+      ['2026-12-14', [missing('social planner', 2), missing('social media', 1)]]
+    );
+
+    expect(
+      planCandidates({
+        ...full,
+        ai: nothing.ai,
+        website: null,
+        audit: null,
+        ranks: { ...full.ranks, rows },
+      })
+        .filter((p) => p.source === 'google')
+        .map((p) => p.kind)
+    ).toEqual(['load_website']);
+  });
+
+  const listed = (rank: SeoRank, market = 'gb') =>
+    keys(
+      planCandidates({
+        ...full,
+        ranks: {
+          ...full.ranks,
+          market: market as 'gb',
+          rows: runs([rank.keyword], ['2026-12-14', [rank]]),
+        },
+      })
+    ).filter((p) => p.startsWith('page_two'));
+
+  it.each([
+    ['in the top 10', ranked('reels planner', 5)],
+    ['further down', ranked('reels planner', 22)],
+    ['outside the top 30', missing('reels planner')],
+  ])('quotes no listed position of a keyword it found %s', (_, rank) => {
+    expect(listed(rank)).not.toContain('page_two:acme.com:gb:reels planner');
+  });
+
+  it.each([
+    ['could not be checked', failed('reels planner'), 'gb'],
+    ['could not all be read', missing('reels planner', 2), 'gb'],
+    ['was checked in another country', ranked('reels planner', 5), 'us'],
+  ])('keeps the listed position of a keyword that %s', (_, rank, market) => {
+    expect(listed(rank, market)).toContain(
+      'page_two:acme.com:gb:reels planner'
+    );
+  });
+
+  it('calls it a fall from 3 places or off page 1, page 1 first', () => {
+    const keywords = ['slipped', 'sank', 'left page 1', 'wobbled'];
+    const rows = runs(
+      keywords,
+      [
+        '2026-12-07',
+        [
+          ranked('slipped', 2),
+          ranked('sank', 12),
+          ranked('left page 1', 10),
+          ranked('wobbled', 15),
+        ],
+      ],
+      [
+        '2026-12-14',
+        [
+          ranked('slipped', 3),
+          ranked('sank', 25),
+          ranked('left page 1', 11),
+          ranked('wobbled', 17),
+        ],
+      ]
+    );
+
+    expect(
+      planCandidates({ ...full, ranks: { ...full.ranks, rows } }, NOW).flatMap(
+        (p) => (p.kind === 'rank_fell' ? [p.keyword] : [])
+      )
+    ).toEqual(['left page 1', 'sank']);
+  });
+
+  it('asks for easier keywords only with a stored number of searches', () => {
+    expect(
+      kinds(planCandidates({ ...full, volumes: new Map() }))
+    ).not.toContain('easier');
+  });
+});
+
+describe('what the plan reads it from', () => {
+  // more than 5 weeks before now
+  const old = day('2026-11-01');
+  const advised = (patch: Partial<PlanEvidence>) =>
+    kinds(planCandidates({ ...full, ...patch }, NOW));
+
+  it.each([
+    [
+      'an AI check',
+      { ai: { tracking: true, run: { ...full.ai.run!, date: old } } },
+      ['compare', 'answer'],
+    ],
+    [
+      'a rank check',
+      { ranks: { ...full.ranks, checkedAt: old } },
+      ['rank_fell', 'rank_low', 'easier'],
+    ],
+    [
+      'a list of searches',
+      { website: { ...full.website!, listedAt: old } },
+      ['page_two'],
+    ],
+    ['a site check', { audit: { ...siteCheck(), date: old } }, ['fix_site']],
+  ])('gives no advice from %s older than 5 weeks', (_, patch, gone) => {
+    const found = advised(patch);
+
+    expect(found.filter((kind) => gone.includes(kind))).toEqual([]);
+  });
+
+  it('still starts the weekly AI check from an old one', () => {
+    const [first] = planCandidates(
+      {
+        ...nothing,
+        ai: { tracking: false, run: { ...run([]), date: old } },
+      },
+      NOW
+    );
+
+    expect(first).toMatchObject({ kind: 'start_ai', checkId: 'check-1' });
+  });
+
+  const byHand = (domain: string) => ({
+    ranks: { ...full.ranks, tracking: false, domain },
+  });
+
+  it('advises nothing from a rank check run by hand for another website', () => {
+    const found = advised(byHand('rival.example'));
+
+    expect(found).not.toContain('rank_fell');
+    expect(found).not.toContain('rank_low');
+    expect(found).not.toContain('easier');
+  });
+
+  it('reads one run by hand for the website followed, www or not', () => {
+    expect(advised(byHand('www.acme.com'))).toContain('rank_fell');
+  });
+});
+
+describe('what the plan shows first', () => {
+  it('takes the best of each source before a second one of any', () => {
+    const { next, more } = pickPlan(planCandidates(full, NOW), [], NOW);
+
+    expect(keys(next)).toEqual([
+      'compare:buffer',
+      'rank_fell:acme.com:gb:social planner',
+      'fix_site:acme.com:title_missing',
+    ]);
+    expect(more).toHaveLength(5);
+    expect(more[0]).toMatchObject({ keyword: 'schedule tiktok' });
+  });
+
+  it('fills the places of a source with nothing to say', () => {
+    const { next, more } = pickPlan(planCandidates(nothing, NOW), [], NOW);
+
+    // one for each source, then the next best
+    expect(keys(next)).toEqual(['start_ai', 'load_website', 'start_audit']);
+    expect(keys(more)).toEqual(['start_ranks']);
+  });
+
+  const marked = (key: string, action: object, doneAt: string) => ({
+    id: key,
+    key,
+    action: JSON.stringify(action),
+    metric: null,
+    value: null,
+    valueAt: null,
+    basis: null,
+    doneAt: day(doneAt),
+  });
+
+  it('leaves out what was marked done in the last 4 weeks, and the same search', () => {
+    const { next, more } = pickPlan(
+      planCandidates(full, NOW),
+      [
+        marked('compare:buffer', { kind: 'compare' }, '2026-12-01'),
+        marked(
+          'page_two:acme.com:gb:social planner',
+          {
+            kind: 'page_two',
+            keyword: 'social planner',
+            domain: 'acme.com',
+            market: 'gb',
+          },
+          '2026-12-01'
+        ),
+        marked(
+          'fix_site:acme.com:title_missing',
+          { kind: 'fix_site' },
+          '2026-11-01'
+        ),
+      ],
+      NOW
+    );
+    const shown = keys([...next, ...more]);
+
+    expect(shown).not.toContain('compare:buffer');
+    expect(shown).not.toContain('rank_fell:acme.com:gb:social planner');
+    expect(shown).toContain('fix_site:acme.com:title_missing');
+  });
+});
+
+describe('one search in two countries', () => {
+  it('keeps advice about it in one when it was done in the other', () => {
+    const done = {
+      id: 'us',
+      key: 'rank_fell:acme.com:us:social planner',
+      action: JSON.stringify({
+        kind: 'rank_fell',
+        keyword: 'social planner',
+        domain: 'acme.com',
+        market: 'us',
+      }),
+      metric: null,
+      value: null,
+      valueAt: null,
+      basis: null,
+      doneAt: day('2026-12-10'),
+    };
+
+    const { next, more } = pickPlan(planCandidates(full, NOW), [done], NOW);
+
+    expect(keys([...next, ...more])).toContain(
+      'rank_fell:acme.com:gb:social planner'
+    );
+  });
+});
+
+describe('how the work marked done went', () => {
+  const stored = (
+    action: { kind: string } & Record<string, unknown>,
+    metric: string | null,
+    value: number | null,
+    valueAt: string | null,
+    doneAt = '2026-12-08'
+  ) => ({
+    id: action.kind,
+    key: action.kind,
+    action: JSON.stringify(action),
+    metric,
+    value,
+    valueAt: valueAt ? day(valueAt) : null,
+    basis: null,
+    doneAt: day(doneAt),
+  });
+
+  it('compares the number then with one measured since', () => {
+    const results = planResults(
+      [
+        stored(
+          { kind: 'compare', rival: 'Buffer' },
+          'ai_score',
+          20,
+          '2026-12-07'
+        ),
+        stored(
+          {
+            kind: 'rank_fell',
+            keyword: 'social planner',
+            domain: 'acme.com',
+            market: 'gb',
+          },
+          'position',
+          4,
+          '2026-12-07'
+        ),
+        stored(
+          {
+            kind: 'page_two',
+            keyword: 'schedule tiktok',
+            domain: 'acme.com',
+            market: 'gb',
+          },
+          'position',
+          31,
+          '2026-12-07'
+        ),
+        stored(
+          {
+            kind: 'fix_site',
+            issue: 'title_missing',
+            domain: 'acme.com',
+            pages: 6,
+          },
+          'pages',
+          6,
+          '2026-12-01'
+        ),
+      ],
+      full,
+      NOW
+    );
+
+    expect(
+      results.map((p) => [p.metric, p.before?.value, p.now?.value])
+    ).toEqual([
+      ['ai_score', 20, 33],
+      ['position', 4, 9],
+      ['position', 31, 24],
+      ['pages', 6, 2],
+    ]);
+  });
+
+  const pageTwo = (keyword: string, domain = 'acme.com') => ({
+    kind: 'page_two',
+    keyword,
+    domain,
+    market: 'gb',
+  });
+  const onGoogle = (kind: string, keyword: string, domain = 'acme.com') => ({
+    kind,
+    keyword,
+    domain,
+    market: 'gb',
+  });
+
+  it('says nothing new until something newer was measured', () => {
+    const results = planResults(
+      [
+        stored({ kind: 'compare' }, 'ai_score', 33, '2026-12-14', '2026-12-14'),
+        // the list it is missing from is the one it was marked against
+        stored(pageTwo('gone since'), 'position', 18, '2026-12-13'),
+        stored({ kind: 'load_website' }, null, null, null),
+      ],
+      full,
+      NOW
+    );
+
+    expect(results.map((p) => [p.now, p.unmeasured])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  // an AI score marked done, with the answers it was made of
+  const scored = (
+    brandName: string,
+    answers: ReturnType<typeof answer>[],
+    valueAt = '2026-12-07'
+  ) => ({
+    ...stored(
+      { kind: 'compare', brand: brandName, rival: 'Buffer' },
+      'ai_score',
+      50,
+      valueAt
+    ),
+    basis: JSON.stringify({ brand: brandName, answers }),
+  });
+  const after = (answers: ReturnType<typeof answer>[]) => ({
+    ...full,
+    ai: { tracking: true, run: run(answers) },
+  });
+
+  it('scores before and after over the questions both checks asked', () => {
+    const [result] = planResults(
+      [
+        scored('Acme', [
+          answer('Which tool schedules reels?', [], { own: true }),
+          answer('Which app plans a week?', [], { own: true }),
+          // not asked since, or not of this assistant
+          answer('Which tool is old?', []),
+          answer('Which tool schedules reels?', [], { engine: 'gemini' }),
+        ]),
+      ],
+      full,
+      NOW
+    );
+
+    expect([result.before?.value, result.now?.value]).toEqual([100, 50]);
+  });
+
+  it.each([
+    [
+      'another brand',
+      scored('Acme Labs', [answer('Which tool schedules reels?', [])]),
+    ],
+    [
+      'none of the same questions',
+      scored('Acme', [answer('Which tool is old?', [])]),
+    ],
+  ])('compares no AI score across %s', (_, done) => {
+    const [result] = planResults([done], full, NOW);
+
+    expect([result.now, result.unmeasured]).toEqual([null, 'changed']);
+  });
+
+  it('calls it too early while no newer answer to those questions came', () => {
+    const asked = [answer('a?', [], { own: true })];
+
+    const results = planResults(
+      [
+        scored('Acme', asked),
+        // the check it was marked against, under a brand since renamed
+        scored('Acme Labs', asked, '2026-12-14'),
+      ],
+      after([answer('a?', [], { status: 'failed' }), answer('b?', [])]),
+      NOW
+    );
+
+    expect(results.map((p) => [p.now, p.unmeasured])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it('reads the last rank check that could tell, past one that could not', () => {
+    const rows = runs(
+      ['social planner', 'post scheduler'],
+      [
+        '2026-12-01',
+        [ranked('social planner', 4), ranked('post scheduler', 20)],
+      ],
+      [
+        '2026-12-07',
+        [ranked('social planner', 9), ranked('post scheduler', 18)],
+      ],
+      ['2026-12-14', [failed('social planner'), missing('post scheduler', 1)]]
+    );
+
+    const results = planResults(
+      [
+        stored(
+          onGoogle('rank_fell', 'social planner'),
+          'position',
+          4,
+          '2026-12-01',
+          '2026-12-02'
+        ),
+        stored(
+          onGoogle('rank_low', 'post scheduler'),
+          'position',
+          20,
+          '2026-12-01',
+          '2026-12-02'
+        ),
+      ],
+      { ...full, ranks: { ...full.ranks, rows } },
+      NOW
+    );
+
+    expect(results.map((p) => p.now)).toEqual([
+      { value: 9, date: day('2026-12-07').toISOString() },
+      { value: 18, date: day('2026-12-07').toISOString() },
+    ]);
+  });
+
+  it('says a search is missing from a newer list, not that it is too early', () => {
+    const [result] = planResults(
+      [stored(pageTwo('gone since'), 'position', 18, '2026-12-01')],
+      full,
+      NOW
+    );
+
+    expect([result.now, result.unmeasured]).toEqual([null, 'unlisted']);
+  });
+
+  it.each([
+    ['a keyword taken off the tracker', onGoogle('rank_low', 'dropped')],
+    [
+      'a keyword of a website tracked before',
+      onGoogle('rank_fell', 'social planner', 'old.example'),
+    ],
+    [
+      'a search of a website followed before',
+      pageTwo('schedule tiktok', 'old.example'),
+    ],
+    [
+      'a position in another country',
+      { ...onGoogle('rank_low', 'social planner'), market: 'us' },
+    ],
+  ])('says %s is not tracked now', (_, action) => {
+    const [result] = planResults(
+      [stored(action, 'position', 18, '2026-12-01')],
+      full,
+      NOW
+    );
+
+    expect([result.now, result.unmeasured]).toEqual([null, 'untracked']);
+  });
+
+  it('says a keyword is not in the latest rank check run by hand', () => {
+    const [result] = planResults(
+      [stored(onGoogle('rank_low', 'dropped'), 'position', 18, '2026-12-01')],
+      { ...full, ranks: { ...full.ranks, tracking: false } },
+      NOW
+    );
+
+    expect([result.now, result.unmeasured]).toEqual([null, 'unchecked']);
+  });
+
+  it('counts a problem the newer website check no longer finds as 0 pages', () => {
+    const [fixed] = planResults(
+      [
+        stored(
+          {
+            kind: 'fix_site',
+            issue: 'heading_missing',
+            domain: 'acme.com',
+            pages: 3,
+          },
+          'pages',
+          3,
+          '2026-12-01'
+        ),
+      ],
+      full,
+      NOW
+    );
+
+    expect(fixed.now?.value).toBe(0);
+  });
+
+  const missing3 = stored(
+    {
+      kind: 'fix_site',
+      issue: 'heading_missing',
+      domain: 'acme.com',
+      pages: 3,
+    },
+    'pages',
+    3,
+    '2026-12-01'
+  );
+
+  it('takes no page count from a check that did not read the whole site', () => {
+    // the newest check found nothing, but it was cut short
+    const [result] = planResults(
+      [missing3],
+      {
+        ...full,
+        audit: { domain: 'acme.com', date: day('2026-12-14'), issues: [] },
+        wholeAudits: [],
+      },
+      NOW
+    );
+
+    expect([result.now, result.unmeasured]).toEqual([null, null]);
+  });
+
+  it('reads a website with and without www as one', () => {
+    const www = stored(
+      {
+        kind: 'fix_site',
+        issue: 'title_missing',
+        domain: 'www.acme.com',
+        pages: 6,
+      },
+      'pages',
+      6,
+      '2026-12-01'
+    );
+
+    const [result] = planResults([www], full, NOW);
+
+    expect(result.now?.value).toBe(2);
+    expect(
+      keys(
+        planCandidates({
+          ...full,
+          audit: { ...siteCheck(), domain: 'www.acme.com' },
+        })
+      )
+    ).toContain('fix_site:acme.com:title_missing');
+  });
+
+  const marked = (date: string) =>
+    stored({ kind: 'load_website' }, null, null, null, date);
+
+  it('lists all that still keeps advice out of the plan', () => {
+    const recent = Array.from({ length: 7 }, (_, n) =>
+      marked(`2026-12-0${7 - n}`)
+    );
+
+    expect(planResults(recent, full, NOW)).toHaveLength(7);
+  });
+
+  it('fills up to 5 from the past 8 weeks, and keeps no older ones', () => {
+    const done = [
+      '2026-12-07',
+      '2026-12-06',
+      '2026-12-05',
+      // more than 4 weeks ago, so advice can be given again
+      '2026-11-10',
+      '2026-11-09',
+      '2026-11-08',
+      '2026-11-07',
+    ].map(marked);
+
+    expect(planResults(done, full, NOW)).toHaveLength(5);
+    expect(planResults([marked('2026-10-01')], full, NOW)).toEqual([]);
+  });
+});
+
+describe('what stands behind the plan', () => {
+  it('lists the questions, keywords, searches and problems stored', () => {
+    const detail = planDetail(full);
+
+    expect(detail.ai?.questions).toEqual([
+      {
+        question: 'Which tool schedules reels?',
+        named: 0,
+        answered: 1,
+        rivals: ['Buffer', 'Later'],
+      },
+      {
+        question: 'Which app is cheapest?',
+        named: 0,
+        answered: 1,
+        rivals: ['Buffer'],
+      },
+      {
+        question: 'Which app plans a week?',
+        named: 1,
+        answered: 1,
+        rivals: ['Buffer'],
+      },
+    ]);
+    expect(detail.ranks?.keywords).toEqual([
+      { keyword: 'social planner', status: 'ranked', position: 9 },
+      { keyword: 'post scheduler', status: 'ranked', position: 14 },
+      { keyword: 'social media', status: 'not_ranked', position: null },
+    ]);
+    // those just off page 1, the nearest first
+    expect(detail.searches?.rows.map((p) => p.position)).toEqual([
+      12, 14, 24, 44,
+    ]);
+    expect(detail.audit?.issues).toEqual([
+      { issue: 'title_missing', severity: 'problem', pages: 2 },
+      { issue: 'description_missing', severity: 'warning', pages: 8 },
+      { issue: 'sitemap_none', severity: 'warning', pages: 0 },
+    ]);
+  });
+
+  it('has no part for what was never asked', () => {
+    expect(planDetail(nothing)).toEqual({
+      ai: null,
+      ranks: null,
+      searches: null,
+      audit: null,
+    });
+  });
+});

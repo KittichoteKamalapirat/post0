@@ -47,8 +47,8 @@ export const markdownToText = (markdown: string) =>
     // a rule between sections, with the blank line after it
     .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\n+/gm, '')
     .replace(/^([ \t]*)[*+-][ \t]+/gm, '$1')
-    // "1\." and "Acme\." are how Markdown writes a plain dot
-    .replace(/\\([.\-*_#()[\]!+>~`|])/g, '$1');
+    // Markdown may put a backslash before any punctuation: "1\.", "2026\:"
+    .replace(/\\([!-/:-@[-`{-~])/g, '$1');
 
 // "acme.com" is written "Acme". Only a registrable domain has such a name,
 // "shop.acme.com" would give "shop"

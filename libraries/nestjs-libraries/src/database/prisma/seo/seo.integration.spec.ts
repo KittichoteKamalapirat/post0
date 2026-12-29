@@ -8,9 +8,11 @@ import { NotificationsRepository } from '../notifications/notifications.reposito
 import { OrganizationRepository } from '../organizations/organization.repository';
 import { UsersRepository } from '../users/users.repository';
 import { SeoLookupService } from './seo.lookup.service';
+import { SeoRankTrackerService } from './seo.rank.tracker.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
 import { SeoTrackerService } from './seo.tracker.service';
+import { SeoWebsiteService } from './seo.website.service';
 
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
@@ -33,6 +35,10 @@ jest.mock(
 );
 
 // Use a disposable, migrated local DB only. Never use the application's DB by default.
+// the service is mocked above for what it pulls in, the ledger is real here
+const { SubscriptionService } = jest.requireActual(
+  '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service'
+);
 const url = process.env.POST0_WORKSPACE_TEST_URL;
 const integration =
   url && new URL(url).hostname === '127.0.0.1' ? describe : describe.skip;
@@ -43,6 +49,19 @@ integration('SEO in PostgreSQL', () => {
   let credits: SubscriptionRepository;
   let service: SeoService;
   let lookups: SeoLookupService;
+  // weekly rank tracking, telling whoever a test names
+  let ranking: (notifications?: object) => SeoRankTrackerService;
+  // the website's numbers over the same database, with its own provider
+  let websites: (provider?: object) => SeoWebsiteService;
+  const websiteMonth = (month: string, keywords: number) => ({
+    month: new Date(`${month}T00:00:00Z`),
+    keywords,
+    top3: 1,
+    from4To10: 2,
+    from11To20: 3,
+    from21To100: 4,
+    visits: keywords * 2,
+  });
   let answer: AiAnswer;
   let failing: string[] = [];
   // keywords the provider cannot look up
@@ -51,8 +70,25 @@ integration('SEO in PostgreSQL', () => {
   beforeAll(() => {
     db = new PrismaClient({ datasourceUrl: url });
     const model = { model: db } as never;
-    repository = new SeoRepository(model, model, model, model, model);
-    credits = new SubscriptionRepository(model, model, model, model, model);
+    repository = new SeoRepository(
+      model,
+      model,
+      model,
+      model,
+      model,
+      model,
+      model,
+      model,
+      model
+    );
+    credits = new SubscriptionRepository(
+      model,
+      model,
+      model,
+      model,
+      model,
+      model
+    );
     const provider = {
       enabled: () => true,
       keywordIdeas: async (seed: string) => {
@@ -89,8 +125,10 @@ integration('SEO in PostgreSQL', () => {
         };
       },
     };
+    const ledger = new SubscriptionService(credits, null!, null!);
     const subscription = {
       usedCredits: credits.getCreditsFrom.bind(credits),
+      extraCredits: ledger.extraCredits.bind(ledger),
       chargeCredits: credits.chargeCredits.bind(credits),
     } as never;
     service = new SeoService(
@@ -119,6 +157,46 @@ integration('SEO in PostgreSQL', () => {
       provider as never,
       subscription
     );
+    const google = {
+      enabled: () => true,
+      websiteHistory: async () => ({
+        months: ['2026-10-01', '2026-11-01'].map((month) =>
+          websiteMonth(month, 40)
+        ),
+        cost: 0.1344,
+      }),
+      websiteNumbers: async () => ({
+        months: [websiteMonth('2026-11-01', 55)],
+        cost: 0.012,
+      }),
+      websiteSearches: async () => ({
+        searches: [
+          { keyword: 'post scheduler', position: 12, volume: 480 },
+        ],
+        cost: 0.018,
+      }),
+    } as never;
+    websites = (from: object = google) =>
+      new SeoWebsiteService(
+        repository,
+        service,
+        new SeoLookupService(repository, service, from as never, subscription),
+        from as never
+      );
+    ranking = (
+      notifications = {
+        inAppNotification: jest.fn(),
+        sendWeeklyScoreEmails: jest.fn(),
+      }
+    ) =>
+      new SeoRankTrackerService(
+        repository,
+        service,
+        lookups,
+        provider as never,
+        notifications as never,
+        websites()
+      );
     process.env.POST0_SEO_ENABLED = 'true';
   });
   afterAll(async () => {
@@ -307,7 +385,7 @@ integration('SEO in PostgreSQL', () => {
     const model = { model: db } as never;
 
     await expect(
-      new SeoRepository(model, model, model, model, {
+      new SeoRepository(model, model, model, model, model, {
         model: crashing,
       } as never).endCheck(org, id, { status: 'done', credits: 2 })
     ).rejects.toThrow('crash');
@@ -466,7 +544,7 @@ integration('SEO in PostgreSQL', () => {
     const model = { model: db } as never;
 
     await expect(
-      new SeoRepository(model, model, model, model, {
+      new SeoRepository(model, model, model, model, model, {
         model: crashing,
       } as never).endLookup(org, id, {
         status: 'failed',
@@ -550,6 +628,52 @@ integration('SEO in PostgreSQL', () => {
       credits: 0,
     });
     expect(await balance(org)).toBe(1);
+  });
+
+  it('spends bought credits after the allowance and counts a checkout once', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const ledger = new SubscriptionService(credits, null!, null!);
+    const purchase = {
+      organizationId: org,
+      type: 'seo_credits',
+      packId: 'seo_small',
+      credits: 500,
+      amount: 900,
+      currency: 'usd',
+      stripeSessionId: `cs_${org}`,
+      stripePaymentIntentId: `pi_${org}`,
+    };
+    // 2 left of the 300, an AI check needs 3 more than that
+    await spend(org, 298);
+
+    const added = await Promise.all(
+      [1, 2, 3, 4, 5].map(() => ledger.addCreditPurchase(purchase))
+    );
+    expect(added.filter(Boolean)).toHaveLength(1);
+    expect(await db.creditPurchase.count({ where: { organizationId: org } }))
+      .toBe(1);
+    expect(await balance(org)).toBe(502);
+    expect(await balance(other)).toBe(300);
+
+    answer = { state: 'answered', answer: 'Acme.', citations: [] };
+    failing = ['gemini'];
+    const { id } = (await service.startCheck(org, body))!;
+    // 4 charged, 2 of them bought, and 2 answers failed: the bought come back
+    expect(
+      await db.credits.findUnique({
+        where: { id },
+        select: { credits: true, allowanceCredits: true },
+      })
+    ).toEqual({ credits: 4, allowanceCredits: 2 });
+    await service.getCheck(org, id);
+    expect(await balance(org)).toBe(500);
+
+    // half the money back takes half the credits
+    await ledger.refundCreditPurchase(`pi_${org}`, 450, 900);
+    await ledger.refundCreditPurchase(`pi_${org}`, 450, 900);
+    expect(await balance(org)).toBe(250);
+    expect(await ledger.getCreditPurchases(other, 'seo_credits')).toEqual([]);
   });
 
   const tracker = async (org: string, nextRunAt = longAgo(1).createdAt) => {
@@ -675,6 +799,32 @@ integration('SEO in PostgreSQL', () => {
     ).toEqual([]);
   });
 
+  // an empty list of workspaces selects nobody, unlike no list
+  it('sweeps nothing for any workspace with an empty list', async () => {
+    const org = await workspace();
+    const due = await tracker(org);
+    const found = async (orgs?: string[]) =>
+      (await repository.getDueTrackers(1000, orgs)).some((t) => t.id === due.id);
+
+    expect(await found()).toBe(true);
+    expect(await found([org])).toBe(true);
+    expect(await found([])).toBe(false);
+
+    for (const sweep of [
+      repository.getRunningTrackerChecks(1000, []),
+      repository.getRunsToReport(1000, []),
+      repository.getDueTrackers(1000, []),
+      repository.getPausedTrackers(1000, []),
+      repository.getDueRankTrackers(1000, []),
+      repository.getPausedRankTrackers(1000, []),
+      repository.getRunningRankRuns(1000, []),
+      repository.getRankRunsToReport(1000, []),
+      repository.getDueWebsites(1000, []),
+    ]) {
+      expect(await sweep).toEqual([]);
+    }
+  });
+
   it('runs a due tracker once, collects it and charges it once', async () => {
     const org = await workspace();
     answer = { state: 'answered', answer: 'Acme.', citations: [] };
@@ -690,7 +840,9 @@ integration('SEO in PostgreSQL', () => {
       repository,
       service,
       provider,
-      notifications as never
+      notifications as never,
+      ranking(),
+      websites()
     );
     const { id } = await tracking.start(org, { checkId });
     await db.seoTracker.update({ where: { id }, data: longAgoDue() });
@@ -764,7 +916,9 @@ integration('SEO in PostgreSQL', () => {
         { sendEmail: send } as never,
         new OrganizationRepository(model, model, model),
         {} as never
-      )
+      ),
+      ranking(),
+      websites()
     );
   };
   // a weekly run that has ended and that nobody was told about
@@ -867,7 +1021,12 @@ integration('SEO in PostgreSQL', () => {
     await repository.endCheck(org, run!.id, { status: 'done', credits: 0 });
     // the check the tracker was started from owes none
     expect(await owed()).toEqual([
-      { id: run!.id, organizationId: org, trackerId: due.id },
+      {
+        id: run!.id,
+        organizationId: org,
+        trackerId: due.id,
+        createdAt: expect.any(Date),
+      },
     ]);
     const stranger = await repository.claimRunReport(
       await workspace(),
@@ -1062,5 +1221,657 @@ integration('SEO in PostgreSQL', () => {
     expect(
       await db.organization.count({ where: { id: org, ...unusedWorkspace } })
     ).toBe(0);
+  });
+
+  it('counts a workspace that only has rank tracking as used', async () => {
+    const org = await workspace();
+    await db.seoRankTracker.create({
+      data: {
+        organizationId: org,
+        domain: 'acme.com',
+        market: 'us',
+        keywords: ['post scheduler'],
+        nextRunAt: new Date(),
+      },
+    });
+
+    expect(
+      await db.organization.count({ where: { id: org, ...unusedWorkspace } })
+    ).toBe(0);
+  });
+
+  describe('weekly rank tracking', () => {
+    const watched = ['post scheduler', 'social calendar'];
+    const input = JSON.stringify({
+      domain: 'acme.com',
+      keywords: watched,
+      market: 'us',
+    });
+    const nextWeek = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    // a finished rank check of the workspace
+    const checked = async (org: string, status = 'done') => {
+      const { id } = await repository.createLookup(org, {
+        kind: 'ranks',
+        input,
+        credits: 2,
+      });
+      await db.seoLookup.update({ where: { id }, data: { status } });
+      return id;
+    };
+    const track = async (org: string, due = longAgo(1).createdAt) => {
+      const lookupId = await checked(org);
+      const { id } = await repository.createRankTracker(
+        org,
+        { domain: 'acme.com', market: 'us', keywords: watched, nextRunAt: due },
+        lookupId
+      );
+      return { id, due, lookupId };
+    };
+    const claim = (
+      org: string,
+      { id, due }: { id: string; due: Date },
+      keywords = watched
+    ) =>
+      repository.createRunLookup(
+        org,
+        { trackerId: id, due, next: nextWeek(), keywords },
+        { kind: 'ranks', input, credits: 2 }
+      );
+    // a weekly run that has ended and that nobody was told about
+    const ran = async (org: string, tracked: { id: string; due: Date }) => {
+      const run = await claim(org, tracked);
+      await db.seoLookup.update({
+        where: { id: run!.id },
+        data: { status: 'done' },
+      });
+      return run!.id;
+    };
+    const stored = (id: string) =>
+      db.seoRankTracker.findUniqueOrThrow({ where: { id } });
+
+    it('runs a due week once, charges it once and tells of it once', async () => {
+      const org = await workspace();
+      const notifications = {
+        inAppNotification: jest.fn(),
+        sendWeeklyScoreEmails: jest.fn(),
+      };
+      const tracking = ranking(notifications);
+      const checkedByHand = await lookups.checkRanks(org, {
+        domain: 'acme.com',
+        keywords: watched,
+        market: 'us',
+      });
+      const { id } = await tracking.start(org, {
+        lookupId: checkedByHand!.id,
+      });
+      await db.seoRankTracker.update({
+        where: { id },
+        data: { nextRunAt: longAgo(1).createdAt },
+      });
+
+      await Promise.all([tracking.startDueRuns(), tracking.startDueRuns()]);
+      await tracking.startDueRuns();
+      await tracking.reportRuns();
+      await tracking.reportRuns();
+
+      expect((await charged(org)).map((c) => c.credits)).toEqual([2, 2]);
+      const told = notifications.sendWeeklyScoreEmails.mock.calls.filter(
+        ([to]) => to === org
+      );
+      expect(told.map(([, subject]) => subject)).toEqual([
+        'Your Google rank this week: no change',
+      ]);
+      expect(
+        (await tracking.get(org)).tracker!.rows.map((row) => [
+          row.keyword,
+          row.change,
+          row.history.length,
+        ])
+      ).toEqual([
+        ['post scheduler', 'same', 2],
+        ['social calendar', 'same', 2],
+      ]);
+    });
+
+    it('starts with the check it came from as its first run', async () => {
+      const org = await workspace();
+      const { id, lookupId } = await track(org);
+
+      expect(await repository.getRankTracker(org)).toMatchObject({
+        id,
+        domain: 'acme.com',
+        market: 'us',
+        keywords: watched,
+        pausedReason: null,
+        emailEnabled: true,
+        lookups: [{ id: lookupId, status: 'done', input }],
+      });
+      expect(
+        await db.seoLookup.findUnique({ where: { id: lookupId } })
+      ).toMatchObject({ trackerId: id, reportDue: false });
+    });
+
+    it('shows and changes a tracker for its own workspace only', async () => {
+      const org = await workspace();
+      const other = await workspace();
+      const tracked = await track(org);
+      await ran(org, tracked);
+      const before = await stored(tracked.id);
+      const theirs = await checked(other);
+
+      expect(await repository.getRankTracker(other)).toBeNull();
+      expect(
+        (await repository.updateRankTracker(other, tracked.id, {
+          keywords: ['stolen'],
+        }))!.count
+      ).toBe(0);
+      expect((await repository.stopRankTracker(other, tracked.id)).count).toBe(
+        0
+      );
+      expect(
+        (
+          await repository.retrackRankTracker(
+            other,
+            tracked.id,
+            { keywords: ['stolen'], nextRunAt: nextWeek() },
+            theirs
+          )
+        ).count
+      ).toBe(0);
+      expect((await repository.claimRankReport(other, tracked.id)).count).toBe(
+        0
+      );
+      expect(
+        (await repository.pauseRankTracker(other, tracked.id, before.nextRunAt))
+          .count
+      ).toBe(0);
+      expect(
+        await claim(other, { id: tracked.id, due: before.nextRunAt })
+      ).toBeUndefined();
+
+      expect(await stored(tracked.id)).toEqual(before);
+      expect(
+        await db.seoLookup.findUnique({ where: { id: theirs } })
+      ).toMatchObject({ trackerId: null });
+      expect(
+        await db.seoLookup.count({ where: { organizationId: other } })
+      ).toBe(1);
+    });
+
+    it('cannot take the check of another workspace as its first run', async () => {
+      const org = await workspace();
+      const other = await workspace();
+      const theirs = await checked(other);
+
+      await expect(
+        repository.createRankTracker(
+          org,
+          {
+            domain: 'acme.com',
+            market: 'us',
+            keywords: watched,
+            nextRunAt: nextWeek(),
+          },
+          theirs
+        )
+      ).rejects.toThrow();
+
+      expect(await repository.getRankTracker(org)).toBeNull();
+      expect(
+        await db.seoLookup.findUnique({ where: { id: theirs } })
+      ).toMatchObject({ organizationId: other, trackerId: null });
+    });
+
+    it('takes a due run once, however many sweeps try', async () => {
+      const org = await workspace();
+      const tracked = await track(org);
+
+      const runs = await Promise.all([
+        claim(org, tracked),
+        claim(org, tracked),
+      ]);
+
+      expect(runs.filter(Boolean)).toHaveLength(1);
+      expect(
+        await db.seoLookup.findMany({
+          where: { trackerId: tracked.id, status: 'running' },
+          select: { reportDue: true, kind: true, credits: true },
+        })
+      ).toEqual([{ reportDue: true, kind: 'ranks', credits: 2 }]);
+      expect((await stored(tracked.id)).nextRunAt.getTime()).toBeGreaterThan(
+        Date.now()
+      );
+    });
+
+    it('takes no run for keywords that were changed, or a tracker paused or stopped', async () => {
+      const [edited, paused, stopped] = [
+        await workspace(),
+        await workspace(),
+        await workspace(),
+      ];
+      const [a, b, c] = [
+        await track(edited),
+        await track(paused),
+        await track(stopped),
+      ];
+      await repository.updateRankTracker(edited, a.id, {
+        keywords: ['another'],
+      });
+      await repository.pauseRankTracker(paused, b.id, b.due);
+      await repository.stopRankTracker(stopped, c.id);
+
+      expect(await claim(edited, a)).toBeUndefined();
+      expect(await claim(paused, b)).toBeUndefined();
+      expect(await claim(stopped, c)).toBeUndefined();
+    });
+
+    it('lists the due and paused ones of live workspaces', async () => {
+      const [org, gone, later] = [
+        await workspace(),
+        await workspace(),
+        await workspace(),
+      ];
+      const due = await track(org);
+      const deleted = await track(gone);
+      await db.organization.update({
+        where: { id: gone },
+        data: { deletedAt: new Date() },
+      });
+      const notYet = await track(later, nextWeek());
+      const mine = [due.id, deleted.id, notYet.id];
+      const listed = async (rows: Promise<{ id: string }[]>) =>
+        (await rows).map((p) => p.id).filter((id) => mine.includes(id));
+
+      expect(await listed(repository.getDueRankTrackers(1000))).toEqual([
+        due.id,
+      ]);
+      await repository.pauseRankTracker(org, due.id, due.due);
+      expect(await listed(repository.getDueRankTrackers(1000))).toEqual([]);
+      // one paused a moment ago is not looked at again for an hour
+      expect(await listed(repository.getPausedRankTrackers(1000))).toEqual([]);
+      await db.seoRankTracker.update({
+        where: { id: due.id },
+        data: { updatedAt: longAgo(61).createdAt },
+      });
+      expect(await listed(repository.getPausedRankTrackers(1000))).toEqual([
+        due.id,
+      ]);
+    });
+
+    it('keeps when a paused one was last looked at through a change', async () => {
+      const org = await workspace();
+      const { id, due } = await track(org);
+      await repository.pauseRankTracker(org, id, due);
+      const looked = longAgo(30).createdAt;
+      await db.seoRankTracker.update({
+        where: { id },
+        data: { updatedAt: looked },
+      });
+
+      await repository.updateRankTracker(org, id, { emailEnabled: false });
+
+      expect(await stored(id)).toMatchObject({
+        emailEnabled: false,
+        updatedAt: looked,
+      });
+    });
+
+    it('starts over from a newer check of the same site, unpaused', async () => {
+      const org = await workspace();
+      const tracked = await track(org);
+      await repository.pauseRankTracker(org, tracked.id, tracked.due);
+      const lookupId = await checked(org);
+      const nextRunAt = nextWeek();
+
+      await repository.retrackRankTracker(
+        org,
+        tracked.id,
+        { keywords: ['post scheduler'], nextRunAt },
+        lookupId
+      );
+
+      expect(await repository.getRankTracker(org)).toMatchObject({
+        id: tracked.id,
+        keywords: ['post scheduler'],
+        nextRunAt,
+        pausedReason: null,
+        lookups: [{ id: lookupId }, { id: tracked.lookupId }],
+      });
+    });
+
+    const owed = async (org: string) =>
+      (await repository.getRankRunsToReport(1000)).filter(
+        (p) => p.organizationId === org
+      );
+
+    it('owes the report of a weekly run until one claim, once it has ended', async () => {
+      const org = await workspace();
+      const tracked = await track(org);
+      const run = await claim(org, tracked);
+
+      expect(await owed(org)).toEqual([]);
+      await db.seoLookup.update({
+        where: { id: run!.id },
+        data: { status: 'failed' },
+      });
+      expect(await owed(org)).toEqual([
+        { organizationId: org, trackerId: tracked.id },
+      ]);
+      const claims = await Promise.all([
+        repository.claimRankReport(org, tracked.id),
+        repository.claimRankReport(org, tracked.id),
+      ]);
+
+      expect(claims.map((c) => c.count).sort()).toEqual([0, 1]);
+      expect(await owed(org)).toEqual([]);
+    });
+
+    it('owes no rank report for a weekly website update', async () => {
+      const org = await workspace();
+      const tracked = await track(org);
+      await db.seoLookup.create({
+        data: {
+          organizationId: org,
+          kind: 'website',
+          input: '{}',
+          credits: 2,
+          status: 'done',
+          reportDue: true,
+        },
+      });
+
+      expect(await owed(org)).toEqual([]);
+
+      // and it does not stand in the way of the rank run that is owed
+      await ran(org, tracked);
+      expect(await owed(org)).toEqual([
+        { organizationId: org, trackerId: tracked.id },
+      ]);
+    });
+
+    it('owes no report for stopped tracking or a run over two weeks old', async () => {
+      const org = await workspace();
+      const tracked = await track(org);
+      const id = await ran(org, tracked);
+      await db.seoLookup.update({
+        where: { id },
+        data: { createdAt: longAgo(15 * 24 * 60).createdAt },
+      });
+      expect(await owed(org)).toEqual([]);
+      await db.seoLookup.update({
+        where: { id },
+        data: { createdAt: longAgo(13 * 24 * 60).createdAt },
+      });
+      expect(await owed(org)).toHaveLength(1);
+
+      await repository.stopRankTracker(org, tracked.id);
+
+      expect(await owed(org)).toEqual([]);
+    });
+
+    it('pushes back only a run that is still due, of its own workspace', async () => {
+      const [org, other] = [await workspace(), await workspace()];
+      const tracked = await track(org);
+      const later = nextWeek();
+      const postpone = async (from: string) =>
+        (
+          await repository.postponeRankTracker(
+            from,
+            tracked.id,
+            tracked.due,
+            later
+          )
+        ).count;
+
+      expect(await postpone(other)).toBe(0);
+      await repository.pauseRankTracker(org, tracked.id, tracked.due);
+      expect(await postpone(org)).toBe(0);
+      await repository.setRankTrackerPause(org, tracked.id, null);
+      expect(await postpone(org)).toBe(1);
+      expect((await stored(tracked.id)).nextRunAt).toEqual(later);
+      // it was moved, so it is no longer the run that was read
+      expect(await postpone(org)).toBe(0);
+    });
+
+    it('moves a paused one that was looked at to the back of the line', async () => {
+      const [first, second] = [await workspace(), await workspace()];
+      const ids: string[] = [];
+      for (const [org, minutes] of [
+        [first, 120],
+        [second, 90],
+      ] as const) {
+        const { id, due } = await track(org);
+        await repository.pauseRankTracker(org, id, due);
+        await db.seoRankTracker.update({
+          where: { id },
+          data: { updatedAt: longAgo(minutes).createdAt },
+        });
+        ids.push(id);
+      }
+      const inLine = async () =>
+        (await repository.getPausedRankTrackers(1000))
+          .map((p) => p.id)
+          .filter((id) => ids.includes(id));
+
+      expect(await inLine()).toEqual(ids);
+      // still without the credits
+      await repository.setRankTrackerPause(first, ids[0], 'credits');
+      expect(await inLine()).toEqual([ids[1]]);
+    });
+
+    it('reads the newest of two live trackers of a workspace', async () => {
+      const org = await workspace();
+      const row = {
+        organizationId: org,
+        domain: 'acme.com',
+        market: 'us',
+        keywords: watched,
+        nextRunAt: nextWeek(),
+      };
+      await db.seoRankTracker.create({
+        data: { ...row, createdAt: longAgo(60).createdAt },
+      });
+      const newest = await db.seoRankTracker.create({ data: row });
+
+      expect((await repository.getRankTracker(org))!.id).toBe(newest.id);
+    });
+
+    it('lists the weekly runs that have not ended, of live workspaces', async () => {
+      const [org, gone] = [await workspace(), await workspace()];
+      // one the customer is running by hand
+      await repository.createLookup(org, { kind: 'ranks', input, credits: 2 });
+      await claim(org, await track(org));
+      await claim(gone, await track(gone));
+      await db.organization.update({
+        where: { id: gone },
+        data: { deletedAt: new Date() },
+      });
+
+      expect(
+        (await repository.getRunningRankRuns(1000)).filter((p) =>
+          [org, gone].includes(p.organizationId)
+        )
+      ).toEqual([{ organizationId: org }]);
+    });
+
+    it('holds a report for the weekly AI email, only while that one is about to go', async () => {
+      const org = await workspace();
+      const run = await ran(org, await track(org));
+      const nextRunAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+      const ai = await db.seoTracker.create({
+        data: {
+          organizationId: org,
+          brand: 'Acme',
+          domain: 'acme.com',
+          competitors: '[]',
+          questions: ['Which tool?'],
+          engines: ['chatgpt'],
+          nextRunAt,
+        },
+      });
+      const set = (data: object) =>
+        db.seoTracker.update({ where: { id: ai.id }, data });
+
+      expect(await owed(org)).toEqual([]);
+      for (const off of [
+        { pausedReason: 'credits' },
+        { emailEnabled: false },
+        { deletedAt: new Date() },
+      ]) {
+        await set(off);
+        expect(await owed(org)).toHaveLength(1);
+        await set({ pausedReason: null, emailEnabled: true, deletedAt: null });
+      }
+      await set({ nextRunAt: nextWeek() });
+      expect(await owed(org)).toHaveLength(1);
+      // the AI check has run and has not told of it yet
+      await db.seoCheck.create({
+        data: {
+          organizationId: org,
+          trackerId: ai.id,
+          brand: 'Acme',
+          domain: 'acme.com',
+          competitors: '[]',
+          credits: 1,
+          reportDue: true,
+        },
+      });
+      expect(await owed(org)).toEqual([]);
+      // never for more than two days
+      await db.seoLookup.update({
+        where: { id: run },
+        data: { createdAt: longAgo(49 * 60).createdAt },
+      });
+      expect(await owed(org)).toHaveLength(1);
+      await db.seoLookup.update({
+        where: { id: run },
+        data: { createdAt: new Date() },
+      });
+      expect(await owed(org)).toEqual([]);
+      // with its own email off there is nothing to hold, only the bell rings
+      await db.seoRankTracker.updateMany({
+        where: { organizationId: org },
+        data: { emailEnabled: false },
+      });
+      expect(await owed(org)).toHaveLength(1);
+    });
+  });
+
+  it('keeps one row for advice marked done twice at once', async () => {
+    const org = await workspace();
+    const save = (value: number) =>
+      repository.savePlanDone(org, 'answer:Which tool?', {
+        action: '{"kind":"answer"}',
+        metric: 'ai_score',
+        value,
+        valueAt: new Date(),
+        doneAt: new Date(),
+      });
+
+    await Promise.all([save(20), save(20)]);
+    await save(40);
+
+    const rows = await repository.getPlanDone(org, new Date(0));
+    expect(rows.map((p) => p.value)).toEqual([40]);
+    expect(await repository.getPlanDone(await workspace(), new Date(0))).toEqual(
+      []
+    );
+    expect(
+      await db.organization.count({ where: { id: org, ...unusedWorkspace } })
+    ).toBe(0);
+    await repository.deletePlanDone(org, rows[0].id);
+    expect(await repository.getPlanDone(org, new Date(0))).toEqual([]);
+  });
+
+  it('stores the visits of a very large website', async () => {
+    const org = await workspace();
+    const website = websites({
+      enabled: () => true,
+      websiteNumbers: async () => ({
+        months: [
+          { ...websiteMonth('2026-11-01', 55), visits: 5_000_000_000 },
+        ],
+        cost: 0.012,
+      }),
+      websiteSearches: async () => ({ searches: [], cost: 0.012 }),
+    });
+
+    await website.load(org, { domain: 'huge.example', market: 'us' });
+
+    expect((await website.get(org)).points.map((p) => p.visits)).toEqual([
+      5_000_000_000,
+    ]);
+  });
+
+  it('keeps one row a month, and updates the due website of a running tracker once', async () => {
+    const [org, other, quiet] = [
+      await workspace(),
+      await workspace(),
+      await workspace(),
+    ];
+    const website = websites();
+    const acme = { domain: 'acme.com', market: 'gb' as const };
+    const months = async (id: string) =>
+      (await website.get(id)).points.map((p) => [p.month, p.keywords]);
+
+    await website.loadHistory(org, acme);
+    await website.load(org, acme);
+    expect(await months(org)).toEqual([
+      ['2026-10-01T00:00:00.000Z', 40],
+      ['2026-11-01T00:00:00.000Z', 55],
+    ]);
+    expect(
+      await db.seoSiteSnapshot.count({ where: { organizationId: org } })
+    ).toBe(2);
+    expect(await months(other)).toEqual([]);
+    expect(
+      (await charged(org)).map((p) => p.credits).sort((a, b) => a - b)
+    ).toEqual([4, 17]);
+    expect(
+      await db.seoSiteSnapshot.findFirst({
+        where: { organizationId: org, searches: { not: null } },
+        select: { month: true },
+      })
+    ).toEqual({ month: new Date('2026-11-01T00:00:00Z') });
+
+    await website.load(quiet, acme);
+    const run = await service.startCheck(org, body);
+    await db.seoTracker.create({
+      data: {
+        organizationId: org,
+        brand: 'Acme',
+        domain: 'acme.com',
+        competitors: '[]',
+        questions: ['c'],
+        engines: ['chatgpt'],
+        nextRunAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        checks: { connect: { id: run.id } },
+      },
+    });
+    // both due, only one has a weekly check running
+    await db.seoWebsite.updateMany({
+      where: { organizationId: { in: [org, quiet] } },
+      data: { nextRunAt: new Date(Date.now() - 1000) },
+    });
+
+    await Promise.all([website.startDueRuns(), website.startDueRuns()]);
+    await website.startDueRuns();
+
+    // the history, the load, the AI check and the one weekly update
+    expect(
+      (await charged(org)).map((p) => p.credits).sort((a, b) => a - b)
+    ).toEqual([4, 4, 4, 17]);
+    expect((await charged(quiet)).map((p) => p.credits)).toEqual([4]);
+    expect(
+      (await db.seoWebsite.findUnique({
+        where: { organizationId: org },
+      }))!.nextRunAt!.getTime()
+    ).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
+
+    // the weekly update is for one email, the loads that were pressed for none
+    expect((await repository.claimWebsiteReport(other)).count).toBe(0);
+    expect((await repository.claimWebsiteReport(quiet)).count).toBe(0);
+    expect((await repository.claimWebsiteReport(org)).count).toBe(1);
+    expect((await repository.claimWebsiteReport(org)).count).toBe(0);
   });
 });

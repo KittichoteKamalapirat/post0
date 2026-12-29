@@ -10,12 +10,12 @@ import { SWRConfig } from 'swr';
 import EmailNotificationsComponent from './email-notifications.component';
 
 const request = vi.hoisted(() => vi.fn());
-const variables = vi.hoisted(() => ({ seoEnabled: true }));
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => request,
 }));
-vi.mock('@post0/react/helpers/variable.context', () => ({
-  useVariables: () => variables,
+// the current workspace has no SEO here: the switch goes by all of them
+vi.mock('@post0/frontend/components/layout/user.context', () => ({
+  useUser: () => ({ seoEnabled: false }),
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: vi.fn() }),
@@ -34,11 +34,13 @@ const SAVED = {
 afterEach(() => {
   cleanup();
   request.mockReset();
-  variables.seoEnabled = true;
 });
 
-const show = async () => {
-  request.mockResolvedValue({ ok: true, json: async () => SAVED });
+const show = async (seoInAnyWorkspace = true) => {
+  request.mockResolvedValue({
+    ok: true,
+    json: async () => ({ ...SAVED, seoInAnyWorkspace }),
+  });
   render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <EmailNotificationsComponent />
@@ -47,11 +49,17 @@ const show = async () => {
   await screen.findByRole('switch', { name: 'Success emails' });
 };
 
-it('switches the weekly AI score email off for the person alone', async () => {
+it('switches the weekly SEO emails off for the person alone', async () => {
   await show();
+  // the one switch holds back both, so it names both
+  expect(
+    screen.getByText(
+      "Receive your workspace's weekly AI score and Google rank by email"
+    )
+  ).toBeTruthy();
 
   fireEvent.click(
-    screen.getByRole('switch', { name: 'Weekly AI score emails' })
+    screen.getByRole('switch', { name: 'Weekly SEO emails' })
   );
 
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
@@ -63,11 +71,18 @@ it('switches the weekly AI score email off for the person alone', async () => {
   });
 });
 
-it('offers no such switch where the SEO page is off', async () => {
-  variables.seoEnabled = false;
+it('offers the switch from a workspace without SEO when another has it', async () => {
   await show();
 
   expect(
-    screen.queryByRole('switch', { name: 'Weekly AI score emails' })
+    screen.getByRole('switch', { name: 'Weekly SEO emails' })
+  ).toBeTruthy();
+});
+
+it('offers no such switch to a person with SEO in none of them', async () => {
+  await show(false);
+
+  expect(
+    screen.queryByRole('switch', { name: 'Weekly SEO emails' })
   ).toBeNull();
 });

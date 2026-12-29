@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   createEnabled: false,
   toolsEnabled: false,
   leagueEnabled: false,
+  listeningEnabled: false,
   post0Guest: false,
 }));
 
@@ -24,23 +25,12 @@ vi.mock('@post0/react/helpers/variable.context', () => ({
     createEnabled: state.createEnabled,
     toolsEnabled: state.toolsEnabled,
     leagueEnabled: state.leagueEnabled,
+    listeningEnabled: state.listeningEnabled,
   }),
 }));
 vi.mock('@post0/react/translation/get.transation.service.client', () => ({
   useT: () => (_key: string, fallback: string) => fallback,
 }));
-
-it('lists Inspiration between Media and Channels', () => {
-  const { result } = renderHook(() => useVisibleMenu());
-  const names = result.current.primary.map((item) => item.name);
-
-  expect(
-    names.slice(names.indexOf('Media'), names.indexOf('Channels') + 1)
-  ).toEqual(['Media', 'Inspiration', 'Channels']);
-  expect(
-    result.current.primary.find((item) => item.name === 'Inspiration')?.path
-  ).toBe('/inspiration');
-});
 
 const paths = () =>
   renderHook(() => useVisibleMenu()).result.current.primary.map(
@@ -51,6 +41,7 @@ beforeEach(() => {
   state.createEnabled = false;
   state.toolsEnabled = false;
   state.leagueEnabled = false;
+  state.listeningEnabled = false;
   state.post0Guest = false;
 });
 
@@ -82,4 +73,14 @@ it('shows Tools only while its beta is on, and never to a guest', () => {
 
   state.post0Guest = true;
   expect(paths()).not.toContain('/creator-tools');
+});
+
+it('shows Listening only while its beta is on, and never to a guest', () => {
+  expect(paths()).not.toContain('/inspiration?view=listening');
+
+  state.listeningEnabled = true;
+  expect(paths()).toContain('/inspiration?view=listening');
+
+  state.post0Guest = true;
+  expect(paths()).not.toContain('/inspiration?view=listening');
 });

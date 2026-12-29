@@ -43,6 +43,7 @@ export const CalendarContext = createContext({
   // the posts of the view in sight could not be loaded
   loadError: false,
   sets: [] as { name: string; id: string; content: string[] }[],
+  setsLoading: false,
   signature: undefined as any,
   comments: [] as Array<{
     date: string;
@@ -353,7 +354,7 @@ export const CalendarWeekProvider: FC<{
     return (await fetch('/sets')).json();
   }, []);
 
-  const { data: sets, mutate } = useSWR('sets', setList, {
+  const { data: sets, isLoading: setsLoading, mutate } = useSWR('sets', setList, {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
     revalidateIfStale: false,
@@ -515,6 +516,7 @@ export const CalendarWeekProvider: FC<{
         changeDate,
         comments,
         sets: sets || [],
+        setsLoading,
         signature: sign,
         // List view specific
         listPosts,

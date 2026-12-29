@@ -324,6 +324,12 @@ describe('an answer shown as plain text', () => {
     );
   });
 
+  it('has no escaped colon or other escaped punctuation', () => {
+    expect(markdownToText('Options for 2026\\: A \\& B, 50\\% off')).toBe(
+      'Options for 2026: A & B, 50% off'
+    );
+  });
+
   it('keeps a real backslash in a path', () => {
     expect(markdownToText('Open C:\\Users\\me')).toBe('Open C:\\Users\\me');
   });

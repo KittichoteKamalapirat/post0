@@ -16,6 +16,7 @@ import { SiteCheckReport } from '@post0/frontend/components/post0-site/site-chec
 import { SeoWebsiteDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
 import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
+import { SeoSiteAudit } from '@post0/frontend/components/seo/seo.audit';
 import { seoDate } from '@post0/frontend/components/seo/seo.lookups';
 import {
   invalidFields,
@@ -217,6 +218,7 @@ export const SeoSite: FC<{
           </div>
         </div>
       )}
+      <SeoSiteAudit address={address} />
     </>
   );
 };

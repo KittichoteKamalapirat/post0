@@ -20,6 +20,7 @@ import { HttpExceptionFilter } from '@post0/nestjs-libraries/services/exception.
 import { ConfigurationChecker } from '@post0/helpers/configuration/configuration.checker';
 import { startMcp } from '@post0/nestjs-libraries/chat/start.mcp';
 import { SecretRotationService } from '@post0/nestjs-libraries/database/prisma/secret-rotation/secret-rotation.service';
+import { seoStartupLine } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 
 async function start() {
   const app = await NestFactory.create(AppModule, {
@@ -96,6 +97,7 @@ async function start() {
     server.headersTimeout = 906_000;
 
     console.log('Backend started successfully on port ' + port);
+    console.log(seoStartupLine());
 
     checkConfiguration(); // Do this last, so that users will see obvious issues at the end of the startup log without having to scroll up.
 

@@ -1,9 +1,10 @@
 'use client';
 
 import { Dispatch, FC, SetStateAction, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { notFound, useRouter, useSearchParams } from 'next/navigation';
 import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useUser } from '@post0/frontend/components/layout/user.context';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
@@ -14,7 +15,11 @@ import {
   Folds,
   foldTextClassName,
 } from '@post0/frontend/components/design/result';
-import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
+import {
+  useSeoOverview,
+  useSeoTrends,
+} from '@post0/frontend/components/seo/use.seo';
+import { SeoTrendCards } from '@post0/frontend/components/seo/seo.overview';
 import {
   emptyDraft,
   SeoDraft,
@@ -30,6 +35,7 @@ import {
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
 import { WeeklyScore } from '@post0/frontend/components/seo/seo.weekly';
+import { PackReturn } from '@post0/frontend/components/seo/seo.credits';
 import {
   emptyKeywordDraft,
   SeoKeywords,
@@ -49,16 +55,16 @@ import {
   SeoRankInput,
 } from '@post0/frontend/components/seo/seo.types';
 
-const TABS = ['ai', 'keywords', 'ranks', 'site'] as const;
+const TABS = ['overview', 'ai', 'keywords', 'ranks', 'site'] as const;
 type Tab = (typeof TABS)[number];
 
-const address = (tab: Tab, opened?: { result?: string; lookup?: string }) => {
-  const query = new URLSearchParams({
-    ...(tab === 'ai' ? {} : { tab }),
+// a tab says its name, as where a bare /seo lands depends on the workspace. An
+// AI search result names itself, the way the emails link it
+const address = (tab: Tab, opened?: { result?: string; lookup?: string }) =>
+  `/seo?${new URLSearchParams({
+    ...(opened?.result ? {} : { tab }),
     ...opened,
-  }).toString();
-  return query ? `/seo?${query}` : '/seo';
-};
+  }).toString()}`;
 
 // on a phone the tabs scroll sideways, and the open one must not be out of sight
 const showTab = (pill: HTMLButtonElement | null) =>
@@ -173,10 +179,32 @@ const AiSearch: FC<{
 };
 
 export const Seo: FC = () => {
+  // the server knows no workspace, so the page holds itself to it too: the proxy
+  // only turns the plain address away. The layout has loaded the user by now
+  const user = useUser();
+  if (!user?.seoEnabled) {
+    notFound();
+  }
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
-  const tab: Tab = TABS.find((p) => p === params.get('tab')) || 'ai';
+  // an AI search result was linked without its tab
+  const named: Tab | undefined =
+    TABS.find((p) => p === params.get('tab')) ||
+    (params.get('result') ? 'ai' : undefined);
+  // where a bare /seo lands: the overview once it has something to show. Settled
+  // once, so that nothing moves when the first numbers come in
+  const [landing, setLanding] = useState<Tab>();
+  const { data: trends, error: trendsError } = useSeoTrends(!named && !landing);
+  if (!landing && (trends || trendsError)) {
+    setLanding(trends?.hasData ? 'overview' : 'ai');
+  }
+  const tab = named || landing;
+  // the payment page sends a buyer back here with the checkout they paid. Kept
+  // here, as the address is cleaned once it is answered
+  const [bought] = useState(
+    () => params.get('pack') === 'success' && params.get('session')
+  );
   // kept here so the forms are still filled in after looking at a result or
   // another tab
   const [draft, setDraft] = useState<SeoDraft>(emptyDraft);
@@ -185,17 +213,18 @@ export const Seo: FC = () => {
   const [rankDraft, setRankDraft] = useState<SeoRankInput>(emptyRankDraft);
   const [siteDraft, setSiteDraft] = useState<SeoSiteDraft>(emptySiteDraft);
   const names: Record<Tab, string> = {
+    overview: t('seo_tab_overview', 'Overview'),
     ai: t('seo_tab_ai', 'AI search'),
     keywords: t('seo_tab_keywords', 'Keyword ideas'),
     ranks: t('seo_tab_ranks', 'Google rank'),
     site: t('seo_tab_site', 'Site check'),
   };
   // a stored result of the keyword or rank tab
-  const lookups = {
+  const lookups = (name: 'keywords' | 'ranks') => ({
     opened: params.get('lookup'),
-    onOpen: (id: string) => router.push(address(tab, { lookup: id })),
-    onBack: () => router.push(address(tab)),
-  };
+    onOpen: (id: string) => router.push(address(name, { lookup: id })),
+    onBack: () => router.push(address(name)),
+  });
 
   return (
     <div className="flex-1 min-w-0 flex flex-col">
@@ -221,6 +250,13 @@ export const Seo: FC = () => {
             </button>
           ))}
         </div>
+        {!!bought && <PackReturn session={bought} />}
+        {!tab && (
+          <div aria-busy="true">
+            <Skeleton className="h-[240px] rounded-[12px]" />
+          </div>
+        )}
+        {tab === 'overview' && <SeoTrendCards />}
         {tab === 'ai' && (
           <AiSearch
             opened={params.get('result')}
@@ -234,11 +270,15 @@ export const Seo: FC = () => {
           <SeoKeywords
             draft={keywordDraft}
             setDraft={setKeywordDraft}
-            {...lookups}
+            {...lookups('keywords')}
           />
         )}
         {tab === 'ranks' && (
-          <SeoRanks draft={rankDraft} setDraft={setRankDraft} {...lookups} />
+          <SeoRanks
+            draft={rankDraft}
+            setDraft={setRankDraft}
+            {...lookups('ranks')}
+          />
         )}
         {tab === 'site' && (
           <SeoSite draft={siteDraft} setDraft={setSiteDraft} />
