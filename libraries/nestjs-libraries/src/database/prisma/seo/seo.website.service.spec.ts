@@ -391,6 +391,35 @@ describe('loading a website’s numbers', () => {
     expect(spent()).toBe(2);
   });
 
+  it('takes 3 tries at the past 12 months a day, as a failed one is free', async () => {
+    const { service, provider } = setup();
+    provider.websiteHistory.mockRejectedValue(
+      new DataforseoError('down', 50000, 0.1344)
+    );
+    for (let press = 0; press < 3; press++) {
+      await expect(service.loadHistory('org', acme)).rejects.toMatchObject(
+        status(422)
+      );
+    }
+
+    await expect(service.loadHistory('org', acme)).rejects.toMatchObject({
+      ...status(429),
+      message:
+        'You asked for the past 12 months a lot today. Try again tomorrow.',
+    });
+    expect(provider.websiteHistory).toHaveBeenCalledTimes(3);
+    // this month's numbers have a limit of their own
+    await service.load('org', acme);
+    await expect(service.loadHistory('other', acme)).rejects.toMatchObject(
+      status(422)
+    );
+
+    jest.setSystemTime(new Date('2026-12-16T12:00:00Z'));
+    await expect(service.loadHistory('org', acme)).rejects.toMatchObject(
+      status(422)
+    );
+  });
+
   it('asks nothing when the credits do not cover it', async () => {
     const { service, provider, db } = setup({ pro: false });
     db.data.credits.push({
