@@ -98,7 +98,7 @@ const nothing = (patch: Partial<SeoTrends> = {}): SeoTrends => ({
   hasData: false,
   credits: { left: 300, limit: 300, monthly: true },
   ai: { brand: null, points: [], change: NONE },
-  ranks: { domain: null, points: [], rows: [], change: NONE },
+  ranks: { domain: null, points: [], change: NONE },
   website: {
     site: null,
     points: [],
@@ -185,7 +185,6 @@ const full = (patch: Partial<SeoTrends> = {}): SeoTrends =>
           averagePosition: 8.3,
         },
       ],
-      rows: [],
       change: {
         previous: { by: 1, since: '2026-12-15T07:00:00.000Z' },
         first: { by: 1, since: '2026-12-15T07:00:00.000Z' },
@@ -619,7 +618,6 @@ describe('the cards', () => {
         ranks: {
           domain: 'acme.com',
           points: [],
-          rows: [],
           change: NONE,
         },
       })
@@ -687,7 +685,6 @@ describe('the cards', () => {
               averagePosition: null,
             },
           ],
-          rows: [],
           change: NONE,
         },
       })

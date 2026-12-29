@@ -71,7 +71,6 @@ const rankBlock = (
   return {
     domain: tracking?.domain ?? null,
     points: rankTrend(rows),
-    rows,
     change: top10Changes(rows),
     paused: tracking ? paused(tracking, credits) : null,
   };
@@ -133,13 +132,18 @@ export class SeoOverviewService {
     this._seoService.assertEnabled();
     // before the history and the balance, where a cut off run shows as failed
     await this._seoService.closeCutOffLookups(org);
-    const [credits, tracker, rankTracker, website, audits] = await Promise.all([
-      this._seoService.balance(org),
+    const trackers = Promise.all([
       this._seoRepository.getTracker(org),
       this._seoRepository.getRankTracker(org),
-      this._seoWebsiteService.get(org),
-      this._seoAuditRepository.getAudits(org),
     ]);
+    const [credits, [tracker, rankTracker], website, audits] = await Promise.all(
+      [
+        this._seoService.balance(org),
+        trackers,
+        this._seoWebsiteService.get(org, trackers),
+        this._seoAuditRepository.getAudits(org),
+      ]
+    );
 
     const ai = aiBlock(tracker, credits);
     const ranks = rankBlock(rankTracker, credits);

@@ -119,24 +119,32 @@ export class SeoWebsiteService {
     private _dataforseoService: DataforseoService
   ) {}
 
-  // the weekly AI check and rank tracking that are running
-  private async trackers(org: string) {
-    const [ai, rank] = await Promise.all([
+  private readTrackers(org: string) {
+    return Promise.all([
       this._seoRepository.getTracker(org),
       this._seoRepository.getRankTracker(org),
     ]);
+  }
+
+  // the weekly AI check and rank tracking that are running
+  private async trackers(org: string, read = this.readTrackers(org)) {
+    const [ai, rank] = await read;
     return {
       ai: ai && !ai.pausedReason ? ai : null,
       rank: rank && !rank.pausedReason ? rank : null,
     };
   }
 
-  // what is stored, nothing is asked of the provider or charged
-  async get(org: string): Promise<SeoWebsiteBlock> {
+  // what is stored, nothing is asked of the provider or charged. A caller that
+  // reads the trackers itself hands them over, as their history is not small
+  async get(
+    org: string,
+    read?: ReturnType<SeoWebsiteService['readTrackers']>
+  ): Promise<SeoWebsiteBlock> {
     this._seoService.assertEnabled();
     const [site, { ai, rank }] = await Promise.all([
       this._seoRepository.getWebsite(org),
-      this.trackers(org),
+      this.trackers(org, read),
     ]);
     const snapshots = site
       ? await this._seoRepository.getSiteSnapshots(

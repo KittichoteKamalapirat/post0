@@ -227,7 +227,6 @@ export type SeoTrends = {
   ranks: {
     domain: string | null;
     points: SeoRankSummary[];
-    rows: SeoTrackedKeyword[];
     change: SeoTop10Changes;
     paused: SeoPaused;
   };
