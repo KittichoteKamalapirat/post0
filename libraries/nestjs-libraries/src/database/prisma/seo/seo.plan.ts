@@ -1,11 +1,491 @@
 // The rules of the plan on the SEO Overview, over what the workspace already
-// has stored. Nothing here asks a provider or a model
+// has stored. Nothing here asks a provider or a model, so both are tested on
+// their own
+import dayjs from 'dayjs';
+import { orderBy, uniq, uniqBy } from 'lodash';
+import { brandKey } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
+import {
+  insights,
+  ReadAnswer,
+  scoreOf,
+  tally,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
+import {
+  SEO_AUDIT_KINDS,
+  SEO_RANK_DEPTH,
+  SeoAuditIssue,
+  SeoMarket,
+  SeoPlan,
+  SeoPlanAction,
+  SeoPlanDetail,
+  SeoPlanItem,
+  SeoPlanMetric,
+  SeoPlanResult,
+  SeoPlanSource,
+  SeoTrackedKeyword,
+  SeoWebsiteSearch,
+} from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 // advice marked done stays out of the plan this long
 export const PLAN_HIDDEN_WEEKS = 4;
-// and how it went is shown this long
+// and how it went is shown this long, the latest few of it
 export const PLAN_SHOWN_WEEKS = 8;
+const RESULTS_SHOWN = 5;
+
+const NEXT = 3;
+const MORE = 5;
+// the first page of Google, and how far behind it a search is still close
+const PAGE_ONE = 10;
+const PAGE_THREE = 30;
+// searches a month from which a keyword is too big to start with
+const BIG_SEARCH = 1000;
+// pages the website check could not read, which says nothing to fix
+const NOT_A_FIX = ['busy', 'not_checked', 'closed'];
+
+// The biggest effect first. Advice read from the workspace's own numbers comes
+// before setting something up
+const SCORES: Record<SeoPlanAction['kind'], number> = {
+  compare: 90,
+  rank_fell: 85,
+  page_two: 80,
+  fix_site: 75,
+  rank_low: 70,
+  answer: 65,
+  easier: 50,
+  start_ai: 40,
+  load_website: 35,
+  start_ranks: 30,
+  start_audit: 25,
+};
+// a warning of the website check matters less than a problem
+const WARNING = 15;
+
+const SOURCES: Record<SeoPlanAction['kind'], SeoPlanSource> = {
+  compare: 'ai',
+  answer: 'ai',
+  start_ai: 'ai',
+  rank_fell: 'google',
+  rank_low: 'google',
+  page_two: 'google',
+  easier: 'google',
+  load_website: 'google',
+  start_ranks: 'google',
+  fix_site: 'site',
+  start_audit: 'site',
+};
+
+const METRICS: Partial<Record<SeoPlanAction['kind'], SeoPlanMetric>> = {
+  compare: 'ai_score',
+  answer: 'ai_score',
+  start_ai: 'ai_score',
+  rank_fell: 'position',
+  rank_low: 'position',
+  page_two: 'position',
+  easier: 'position',
+  fix_site: 'pages',
+};
+
+type Answer = Pick<ReadAnswer, 'question' | 'status' | 'brands' | 'others'>;
+
+export type PlanEvidence = {
+  ai: {
+    // a weekly check runs
+    tracking: boolean;
+    run: {
+      checkId: string;
+      brand: string;
+      date: Date;
+      answers: Answer[];
+    } | null;
+  };
+  ranks: {
+    tracking: boolean;
+    domain: string | null;
+    checkedAt: Date | null;
+    rows: SeoTrackedKeyword[];
+  };
+  // null before the website's numbers were loaded
+  website: {
+    domain: string;
+    market: SeoMarket;
+    listedAt: Date | null;
+    searches: SeoWebsiteSearch[];
+  } | null;
+  // the last website check that finished
+  audit: { domain: string; date: Date; issues: SeoAuditIssue[] } | null;
+  auditRunning: boolean;
+  // searches a month of keywords looked up before, by the keyword in lower case
+  volumes: Map<string, number>;
+};
+
+export type PlanDoneRow = {
+  id: string;
+  key: string;
+  action: string;
+  metric: string | null;
+  value: number | null;
+  valueAt: Date | null;
+  doneAt: Date;
+};
 
 // advice about one search Google shows the website for below page 1
 export const pageTwoKey = (domain: string, market: string, keyword: string) =>
   `page_two:${domain}:${market}:${keyword}`;
+
+const keyOf = (p: SeoPlanAction) => {
+  switch (p.kind) {
+    case 'compare':
+      return `compare:${brandKey(p.rival)}`;
+    case 'answer':
+      return `answer:${p.question}`;
+    case 'page_two':
+      return pageTwoKey(p.domain, p.market, p.keyword);
+    case 'rank_fell':
+    case 'rank_low':
+    case 'easier':
+      return `${p.kind}:${p.domain}:${p.keyword.toLowerCase()}`;
+    case 'fix_site':
+      return `fix_site:${p.domain}:${p.issue}`;
+    default:
+      return p.kind;
+  }
+};
+
+const itemOf = (action: SeoPlanAction): SeoPlanItem => ({
+  ...action,
+  key: keyOf(action),
+  source: SOURCES[action.kind],
+});
+
+const scoreFor = (p: SeoPlanAction) =>
+  SCORES[p.kind] -
+  (p.kind === 'fix_site' && p.severity === 'warning' ? WARNING : 0);
+
+const searchOf = (p: object) =>
+  'keyword' in p ? String(p.keyword).toLowerCase() : null;
+
+export const metricOf = (p: SeoPlanAction) =>
+  // a problem of the website as a whole has no number of pages
+  p.kind === 'fix_site' && !p.pages ? null : METRICS[p.kind] ?? null;
+
+// what each answer named, over the answered ones
+const addUp = (brand: string, answers: Answer[]) =>
+  insights(
+    answers.map((a) => ({ ...a, citations: [] })),
+    { brand, domain: '' },
+    []
+  );
+
+const aiActions = ({ tracking, run }: PlanEvidence['ai']) => {
+  const actions: SeoPlanAction[] = tracking
+    ? []
+    : [{ kind: 'start_ai', checkId: run?.checkId ?? null }];
+  if (!run) {
+    return actions;
+  }
+
+  const { brands, gaps } = addUp(run.brand, run.answers);
+  const { answered, named } = tally(run.answers);
+  // named in twice as many answers as the customer, and in 2 more at least
+  const ahead = brands.filter(
+    (p) =>
+      p.kind !== 'own' && p.count >= 2 * named && p.count - named >= 2
+  );
+  const rival = ahead.find((p) => p.kind === 'listed') ?? ahead[0];
+  if (rival) {
+    actions.push({
+      kind: 'compare',
+      brand: run.brand,
+      rival: rival.name,
+      rivalCount: rival.count,
+      ownCount: named,
+      answered,
+    });
+  }
+  // those where others were named come first
+  for (const gap of orderBy(gaps, (p) => p.brands?.length ?? 0, 'desc').slice(
+    0,
+    2
+  )) {
+    actions.push({
+      kind: 'answer',
+      brand: run.brand,
+      question: gap.question,
+      instead: gap.brands,
+    });
+  }
+  return actions;
+};
+
+const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
+  const actions: SeoPlanAction[] = [];
+  const domain = ranks.domain!;
+  // past the depth checked counts as one place below it
+  const place = (position: number | null | undefined) =>
+    position ?? SEO_RANK_DEPTH + 1;
+
+  const fell = ranks.rows.filter(
+    (p) => p.change === 'down' && typeof p.previous?.position === 'number'
+  );
+  for (const row of orderBy(
+    fell,
+    (p) => place(p.current!.position) - p.previous!.position!,
+    'desc'
+  ).slice(0, 2)) {
+    actions.push({
+      kind: 'rank_fell',
+      keyword: row.keyword,
+      domain,
+      previous: row.previous!.position!,
+      position: row.current!.position,
+    });
+  }
+
+  const low = ranks.rows.filter(
+    (p) => p.current?.status === 'ranked' && p.current.position! > PAGE_ONE
+  );
+  for (const row of orderBy(low, (p) => p.current!.position).slice(0, 2)) {
+    actions.push({
+      kind: 'rank_low',
+      keyword: row.keyword,
+      domain,
+      position: row.current!.position!,
+    });
+  }
+
+  const close = (website?.searches ?? []).filter(
+    (p) => p.position > PAGE_ONE && p.position <= PAGE_THREE
+  );
+  for (const { keyword, position, volume } of orderBy(
+    close,
+    'volume',
+    'desc'
+  ).slice(0, 3)) {
+    actions.push({
+      kind: 'page_two',
+      keyword,
+      domain: website!.domain,
+      market: website!.market,
+      position,
+      volume,
+    });
+  }
+
+  const hard = ranks.rows.flatMap(({ keyword, current }) => {
+    const volume = volumes.get(keyword.toLowerCase()) ?? 0;
+    return current?.status === 'not_ranked' &&
+      !current.unread &&
+      volume >= BIG_SEARCH
+      ? [{ keyword, volume }]
+      : [];
+  });
+  for (const { keyword, volume } of orderBy(hard, 'volume', 'desc').slice(
+    0,
+    1
+  )) {
+    actions.push({ kind: 'easier', keyword, domain, volume });
+  }
+
+  if (!website) {
+    actions.push({ kind: 'load_website' });
+  }
+  if (!ranks.tracking) {
+    actions.push({ kind: 'start_ranks' });
+  }
+  return actions;
+};
+
+// problems first, then the ones on the most pages
+const problemsOf = (issues: SeoAuditIssue[]) =>
+  orderBy(
+    issues
+      .filter((p) => !NOT_A_FIX.includes(p.kind))
+      .map(({ kind, pages }) => ({
+        issue: kind,
+        severity: SEO_AUDIT_KINDS[kind].severity,
+        pages: pages.length,
+      })),
+    [(p) => p.severity === 'problem', 'pages'],
+    ['desc', 'desc']
+  );
+
+const siteActions = ({ audit, auditRunning }: PlanEvidence): SeoPlanAction[] => {
+  if (!audit) {
+    return auditRunning ? [] : [{ kind: 'start_audit' }];
+  }
+  return problemsOf(audit.issues)
+    .slice(0, 3)
+    .map((p) => ({ kind: 'fix_site', domain: audit.domain, ...p }));
+};
+
+// every action the stored data supports, the biggest effect first
+export const planCandidates = (evidence: PlanEvidence) => {
+  const items = orderBy(
+    [
+      ...aiActions(evidence.ai),
+      ...googleActions(evidence),
+      ...siteActions(evidence),
+    ].map(itemOf),
+    scoreFor,
+    'desc'
+  );
+  // one advice for one search
+  return uniqBy(items, (p) => searchOf(p) ?? p.key);
+};
+
+// The 3 to show: the best of each source before a second of any, then the rest
+export const pickPlan = (
+  candidates: SeoPlanItem[],
+  done: PlanDoneRow[],
+  now: Date
+): Pick<SeoPlan, 'next' | 'more'> => {
+  const since = dayjs(now).subtract(PLAN_HIDDEN_WEEKS, 'week').toDate();
+  const recent = done.filter((p) => p.doneAt >= since);
+  const keys = recent.map((p) => p.key);
+  const searches = recent.flatMap((p) => searchOf(JSON.parse(p.action)) ?? []);
+  const open = candidates.filter(
+    (p) => !keys.includes(p.key) && !searches.includes(searchOf(p)!)
+  );
+
+  const best = uniqBy(open, 'source');
+  const next = orderBy(
+    [...best, ...open.filter((p) => !best.includes(p))].slice(0, NEXT),
+    scoreFor,
+    'desc'
+  );
+  return {
+    next,
+    more: open.filter((p) => !next.includes(p)).slice(0, MORE),
+  };
+};
+
+// the number an action is about, as it was last measured
+export const measured = (
+  p: SeoPlanAction,
+  { ai, ranks, website, audit }: PlanEvidence
+): { value: number | null; date: Date } | null => {
+  switch (p.kind) {
+    case 'compare':
+    case 'answer':
+    case 'start_ai': {
+      const score = ai.run && scoreOf(ai.run.answers);
+      return score ? { value: score.percent, date: ai.run!.date } : null;
+    }
+    case 'rank_fell':
+    case 'rank_low':
+    case 'easier': {
+      const point =
+        ranks.domain === p.domain &&
+        ranks.rows.find(
+          (row) => row.keyword.toLowerCase() === p.keyword.toLowerCase()
+        )?.current;
+      // what could not be checked says nothing
+      return point && point.status !== 'failed' && !point.unread
+        ? { value: point.position, date: new Date(point.date) }
+        : null;
+    }
+    case 'page_two': {
+      if (website?.domain !== p.domain || website.market !== p.market) {
+        return null;
+      }
+      const found = website.searches.find((row) => row.keyword === p.keyword);
+      return found && website.listedAt
+        ? { value: found.position, date: website.listedAt }
+        : null;
+    }
+    case 'fix_site': {
+      if (!p.pages || audit?.domain !== p.domain) {
+        return null;
+      }
+      const issue = audit.issues.find((row) => row.kind === p.issue);
+      return { value: issue?.pages.length ?? 0, date: audit.date };
+    }
+    default:
+      return null;
+  }
+};
+
+// what was marked done, with its number then and one measured since
+export const planResults = (
+  done: PlanDoneRow[],
+  evidence: PlanEvidence,
+  now: Date
+): SeoPlanResult[] => {
+  const since = dayjs(now).subtract(PLAN_SHOWN_WEEKS, 'week').toDate();
+  return done
+    .filter((p) => p.doneAt >= since)
+    .slice(0, RESULTS_SHOWN)
+    .map(({ id, key, action, metric, value, valueAt, doneAt }) => {
+      const advice = JSON.parse(action) as SeoPlanAction;
+      const latest = metric ? measured(advice, evidence) : null;
+      return {
+        id,
+        item: { ...advice, key, source: SOURCES[advice.kind] },
+        metric: metric as SeoPlanMetric | null,
+        doneAt: doneAt.toISOString(),
+        before: valueAt ? { value, date: valueAt.toISOString() } : null,
+        now:
+          latest && latest.date > (valueAt ?? doneAt)
+            ? { value: latest.value, date: latest.date.toISOString() }
+            : null,
+      };
+    });
+};
+
+export const planDetail = ({
+  ai,
+  ranks,
+  website,
+  audit,
+}: PlanEvidence): SeoPlanDetail => {
+  const answered = ai.run?.answers.filter((p) => p.status === 'answered') ?? [];
+  const checked = ranks.rows.filter((p) => p.current);
+  return {
+    ai: answered.length
+      ? {
+          askedAt: ai.run!.date.toISOString(),
+          questions: uniq(answered.map((p) => p.question)).map((question) => {
+            const asked = answered.filter((p) => p.question === question);
+            return {
+              question,
+              named: tally(asked).named,
+              answered: asked.length,
+              rivals: addUp(ai.run!.brand, asked)
+                .brands.filter((p) => p.kind !== 'own')
+                .slice(0, 3)
+                .map((p) => p.name),
+            };
+          }),
+        }
+      : null,
+    ranks: checked.length
+      ? {
+          domain: ranks.domain!,
+          checkedAt: ranks.checkedAt!.toISOString(),
+          keywords: checked.map(({ keyword, current }) => ({
+            keyword,
+            // results that could not be read are no verdict
+            status: current!.unread ? 'failed' : current!.status,
+            position: current!.position,
+          })),
+        }
+      : null,
+    searches: website?.listedAt
+      ? {
+          listedAt: website.listedAt.toISOString(),
+          rows: orderBy(
+            website.searches.filter((p) => p.position > PAGE_ONE),
+            ['position', 'volume'],
+            ['asc', 'desc']
+          ),
+        }
+      : null,
+    audit: audit
+      ? {
+          domain: audit.domain,
+          checkedAt: audit.date.toISOString(),
+          issues: problemsOf(audit.issues),
+        }
+      : null,
+  };
+};

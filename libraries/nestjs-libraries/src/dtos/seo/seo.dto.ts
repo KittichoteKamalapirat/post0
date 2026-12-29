@@ -250,6 +250,127 @@ export type SeoTrends = {
   };
 };
 
+// The plan at the top of the Overview, made from what the workspace has stored
+export type SeoPlanSource = 'ai' | 'google' | 'site';
+
+export type SeoPlanAction =
+  // a rival AI names far more often than the customer
+  | {
+      kind: 'compare';
+      brand: string;
+      rival: string;
+      rivalCount: number;
+      ownCount: number;
+      answered: number;
+    }
+  // a question whose answers do not name the customer. `instead` is null when
+  // who they named could not be told
+  | {
+      kind: 'answer';
+      brand: string;
+      question: string;
+      instead: string[] | null;
+    }
+  // a tracked keyword that moved down, `position` null past the depth checked
+  | {
+      kind: 'rank_fell';
+      keyword: string;
+      domain: string;
+      previous: number;
+      position: number | null;
+    }
+  | { kind: 'rank_low'; keyword: string; domain: string; position: number }
+  // a search the website shows up for just off page 1
+  | {
+      kind: 'page_two';
+      keyword: string;
+      domain: string;
+      market: SeoMarket;
+      position: number;
+      volume: number;
+    }
+  // a tracked keyword too big to rank for yet
+  | { kind: 'easier'; keyword: string; domain: string; volume: number }
+  // `pages` is 0 for a problem of the website as a whole
+  | {
+      kind: 'fix_site';
+      issue: SeoAuditKind;
+      severity: SeoAuditSeverity;
+      domain: string;
+      pages: number;
+    }
+  // `checkId` is the check whose page can start the weekly one
+  | { kind: 'start_ai'; checkId: string | null }
+  | { kind: 'load_website' | 'start_ranks' | 'start_audit' };
+
+// `key` names what is advised and about what
+export type SeoPlanItem = SeoPlanAction & {
+  key: string;
+  source: SeoPlanSource;
+};
+
+// the number an action is about. `value` is null for a keyword not in the top
+// places checked
+export type SeoPlanMetric = 'ai_score' | 'position' | 'pages';
+export type SeoPlanReading = { value: number | null; date: string };
+
+export type SeoPlanResult = {
+  id: string;
+  item: SeoPlanItem;
+  metric: SeoPlanMetric | null;
+  doneAt: string;
+  // the number when it was marked done, and the one measured since, if any
+  before: SeoPlanReading | null;
+  now: SeoPlanReading | null;
+};
+
+// what stands behind the plan, a part null where there is nothing stored
+export type SeoPlanDetail = {
+  ai: {
+    askedAt: string;
+    questions: {
+      question: string;
+      named: number;
+      answered: number;
+      rivals: string[];
+    }[];
+  } | null;
+  ranks: {
+    domain: string;
+    checkedAt: string;
+    keywords: {
+      keyword: string;
+      status: SeoRank['status'];
+      position: number | null;
+    }[];
+  } | null;
+  searches: { listedAt: string; rows: SeoWebsiteSearch[] } | null;
+  audit: {
+    domain: string;
+    checkedAt: string;
+    issues: {
+      issue: SeoAuditKind;
+      severity: SeoAuditSeverity;
+      pages: number;
+    }[];
+  } | null;
+};
+
+export type SeoPlan = {
+  // up to 3, the biggest effect first
+  next: SeoPlanItem[];
+  more: SeoPlanItem[];
+  done: SeoPlanResult[];
+  detail: SeoPlanDetail;
+};
+
+export class MarkSeoPlanDoneDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(600)
+  key: string;
+}
+
 // what a check's answers add up to, computed when it is read
 export type SeoScore = { percent: number; mentioned: number; answered: number };
 export type SeoBrandKind = 'own' | 'listed' | 'other';
