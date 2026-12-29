@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { sortBy, sumBy } from 'lodash';
+import dayjs from 'dayjs';
 import {
   SeoRankRun,
   SeoRepository,
@@ -13,6 +14,10 @@ import {
   SeoService,
   weekAfter,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import {
+  pageTwoKey,
+  PLAN_SHOWN_WEEKS,
+} from '@post0/nestjs-libraries/database/prisma/seo/seo.plan';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import {
   DataforseoError,
@@ -38,8 +43,10 @@ export const SEO_LOOKUP_PRICES: Record<SeoLookupKind, number> = {
   ranks: 1,
 };
 // A load of a website's numbers, where a credit covers 0.8 cents at most. This
-// month's numbers cost about 1.2 cents, the past 12 months about 13.6
-export const SEO_WEBSITE_PRICES = { load: 2, history: 17 };
+// month's numbers cost about 1.2 cents and the list of its searches nearest
+// page 1 about 1.8, the past 12 months about 13.6. `numbers` is what a load of
+// this month costs when the list did not come
+export const SEO_WEBSITE_PRICES = { load: 4, numbers: 2, history: 17 };
 // how many starts a workspace has in a day, a failed one included
 type Cap = { counter: string; perDay: number; daily: string };
 type Kind = Cap & { failed: string; running: string };
@@ -116,6 +123,42 @@ export class SeoLookupService {
     private _dataforseoService: DataforseoService,
     private _subscriptionService: SubscriptionService
   ) {}
+
+  // The searches nearest page 1 that come with a load of this month. A list
+  // that cannot be read is not paid for, and leaves the one before
+  private async nearPageOne(
+    org: string,
+    { domain, market }: LoadSeoWebsiteDto,
+    keywords: number
+  ) {
+    const numbers = SEO_WEBSITE_PRICES.numbers;
+    // shows up for nothing, which needs no asking
+    if (!keywords) {
+      return { searches: [], cost: 0, credits: numbers };
+    }
+    try {
+      // those somebody worked on come too, to see whether they moved
+      const prefix = pageTwoKey(domain, market, '');
+      const done = await this._seoRepository.getPlanDone(
+        org,
+        dayjs().subtract(PLAN_SHOWN_WEEKS, 'week').toDate()
+      );
+      const { searches, cost } = await this._dataforseoService.websiteSearches(
+        domain,
+        market,
+        done
+          .filter((p) => p.key.startsWith(prefix))
+          .map((p) => p.key.slice(prefix.length))
+      );
+      return { searches, cost, credits: SEO_WEBSITE_PRICES.load };
+    } catch (err) {
+      console.error(`SEO searches of ${domain} failed:`, err);
+      return {
+        cost: err instanceof DataforseoError ? err.cost : 0,
+        credits: numbers,
+      };
+    }
+  }
 
   private end(org: string, id: string, delivery: Delivery) {
     if ('error' in delivery) {
@@ -385,19 +428,31 @@ export class SeoLookupService {
               !(
                 await this._seoRepository.getSiteSnapshots(org, domain, market)
               ).length);
-        return silent
-          ? { error: history ? NO_WEBSITE_HISTORY : NO_WEBSITE_NUMBERS, cost }
-          : {
-              website: {
-                domain,
-                market,
-                source,
-                months,
-                next: weekly ? undefined : weekAfter(),
-              },
-              credits: price,
-              cost,
-            };
+        if (silent) {
+          return {
+            error: history ? NO_WEBSITE_HISTORY : NO_WEBSITE_NUMBERS,
+            cost,
+          };
+        }
+        const list = history
+          ? undefined
+          : await this.nearPageOne(
+              org,
+              { domain, market },
+              months[0].keywords
+            );
+        return {
+          website: {
+            domain,
+            market,
+            source,
+            months,
+            next: weekly ? undefined : weekAfter(),
+            searches: list?.searches,
+          },
+          credits: list?.credits ?? price,
+          cost: cost + (list?.cost ?? 0),
+        };
       },
       {
         claim:

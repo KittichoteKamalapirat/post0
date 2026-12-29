@@ -8,6 +8,7 @@ import dayjs from 'dayjs';
 import {
   SeoChargeKind,
   SeoLookupKind,
+  SeoWebsiteSearch,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import type { SeoWebsiteMonth } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 
@@ -32,6 +33,8 @@ export type SeoWebsiteLoad = {
   months: SeoWebsiteMonth[];
   // for a load the customer pressed: when the weekly update, if on, runs next
   next?: Date;
+  // the searches nearest page 1, when they were read
+  searches?: SeoWebsiteSearch[];
 };
 
 // the weekly update of a website that was due at `due`, the one after at `next`
@@ -124,7 +127,8 @@ export class SeoRepository {
     private _seoRankTracker: PrismaRepository<'seoRankTracker'>,
     private _transaction: PrismaTransaction,
     private _seoWebsite: PrismaRepository<'seoWebsite'>,
-    private _seoSiteSnapshot: PrismaRepository<'seoSiteSnapshot'>
+    private _seoSiteSnapshot: PrismaRepository<'seoSiteSnapshot'>,
+    private _seoPlanDone: PrismaRepository<'seoPlanDone'>
   ) {}
 
   createCheck(
@@ -987,7 +991,7 @@ export class SeoRepository {
       credits: number;
       cost: number;
     },
-    { domain, market, source, months, next }: SeoWebsiteLoad
+    { domain, market, source, months, next, searches }: SeoWebsiteLoad
   ) {
     return this.settle(org, id, data.credits, async (tx) => {
       const closed = await tx.seoLookup.updateMany({
@@ -1001,8 +1005,13 @@ export class SeoRepository {
       // kept by the months a later update writes over, so the history of these
       // 12 months is not sold twice
       const asked = source === 'history' ? { historyAt: new Date() } : {};
+      // a load without a list leaves the one the month has
+      const listed = searches && {
+        searches: JSON.stringify(searches),
+        searchesAt: new Date(),
+      };
       for (const { month, ...numbers } of months) {
-        const row = { ...numbers, ...asked, source, lookupId: id };
+        const row = { ...numbers, ...asked, ...listed, source, lookupId: id };
         const key = { organizationId: org, domain, market, month };
         await tx.seoSiteSnapshot.upsert({
           where: { organizationId_domain_market_month: key },
@@ -1036,6 +1045,24 @@ export class SeoRepository {
         skippedReason: true,
         skippedAt: true,
       },
+    });
+  }
+
+  // advice of the plan marked done since a time, the latest first
+  getPlanDone(org: string, since: Date) {
+    return this._seoPlanDone.model.seoPlanDone.findMany({
+      where: { organizationId: org, doneAt: { gte: since } },
+      orderBy: { doneAt: 'desc' },
+      select: {
+        id: true,
+        key: true,
+        action: true,
+        metric: true,
+        value: true,
+        valueAt: true,
+        doneAt: true,
+      },
+      take: 50,
     });
   }
 

@@ -28,6 +28,7 @@ export const seoMemory = () => {
     seoSiteSnapshot: [] as Row[],
     seoWebsite: [] as Row[],
     seoSiteAudit: [] as Row[],
+    seoPlanDone: [] as Row[],
     credits: [] as Row[],
   };
   type Model = keyof typeof data;
@@ -44,6 +45,7 @@ export const seoMemory = () => {
       trackerId: null,
       reportDue: false,
     },
+    seoSiteSnapshot: { searches: null, searchesAt: null },
     seoWebsite: { nextRunAt: null, skippedReason: null },
   };
 

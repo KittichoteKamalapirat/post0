@@ -35,7 +35,7 @@ const BUSY = 'Something else is being started. Try again in a moment.';
 const HAVE_HISTORY =
   'You already have the past 12 months. Nothing was charged.';
 // A cycle of the sweep runs these last, inside the same 900s activity. They go
-// at once, one call each, so a round adds under 25s
+// at once, at most two calls each one after the other, so a round adds under 45s
 const PER_CYCLE = 5;
 // how long one that could not run gives up its place in the line
 const RETRY_HOURS = 1;

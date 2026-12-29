@@ -78,6 +78,7 @@ integration('SEO in PostgreSQL', () => {
       model,
       model,
       model,
+      model,
       model
     );
     credits = new SubscriptionRepository(
@@ -167,6 +168,12 @@ integration('SEO in PostgreSQL', () => {
       websiteNumbers: async () => ({
         months: [websiteMonth('2026-11-01', 55)],
         cost: 0.012,
+      }),
+      websiteSearches: async () => ({
+        searches: [
+          { keyword: 'post scheduler', position: 12, volume: 480, url: null },
+        ],
+        cost: 0.018,
       }),
     } as never;
     websites = (from: object = google) =>
@@ -1734,6 +1741,7 @@ integration('SEO in PostgreSQL', () => {
         ],
         cost: 0.012,
       }),
+      websiteSearches: async () => ({ searches: [], cost: 0.012 }),
     });
 
     await website.load(org, { domain: 'huge.example', market: 'us' });
@@ -1766,7 +1774,13 @@ integration('SEO in PostgreSQL', () => {
     expect(await months(other)).toEqual([]);
     expect(
       (await charged(org)).map((p) => p.credits).sort((a, b) => a - b)
-    ).toEqual([2, 17]);
+    ).toEqual([4, 17]);
+    expect(
+      await db.seoSiteSnapshot.findFirst({
+        where: { organizationId: org, searches: { not: null } },
+        select: { month: true },
+      })
+    ).toEqual({ month: new Date('2026-11-01T00:00:00Z') });
 
     await website.load(quiet, acme);
     const run = await service.startCheck(org, body);
@@ -1791,8 +1805,11 @@ integration('SEO in PostgreSQL', () => {
     await Promise.all([website.startDueRuns(), website.startDueRuns()]);
     await website.startDueRuns();
 
-    expect((await charged(org)).filter((p) => p.credits === 2)).toHaveLength(2);
-    expect((await charged(quiet)).map((p) => p.credits)).toEqual([2]);
+    // the history, the load, the AI check and the one weekly update
+    expect(
+      (await charged(org)).map((p) => p.credits).sort((a, b) => a - b)
+    ).toEqual([4, 4, 4, 17]);
+    expect((await charged(quiet)).map((p) => p.credits)).toEqual([4]);
     expect(
       (await db.seoWebsite.findUnique({
         where: { organizationId: org },
