@@ -381,6 +381,16 @@ describe('loading a website’s numbers', () => {
     expect((await service.get('org')).points).toMatchObject([{ keywords: 0 }]);
   });
 
+  it('charges nothing when nothing comes back for a website it has', async () => {
+    const { service, provider, spent } = setup();
+    await service.load('org', acme);
+    provider.websiteNumbers.mockResolvedValue({ months: [], cost: 0.012 });
+
+    await expect(service.load('org', acme)).rejects.toMatchObject(status(422));
+
+    expect(spent()).toBe(2);
+  });
+
   it('asks nothing when the credits do not cover it', async () => {
     const { service, provider, db } = setup({ pro: false });
     db.data.credits.push({

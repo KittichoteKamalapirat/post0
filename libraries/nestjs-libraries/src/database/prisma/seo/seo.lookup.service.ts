@@ -73,6 +73,8 @@ const KINDS: Record<SeoLookupKind, Kind & { price: number }> & {
 const MAX_PER_DAY = 30;
 const NO_WEBSITE_NUMBERS =
   'We found no Google search numbers for this website yet. You were not charged.';
+const NO_WEBSITE_HISTORY =
+  'We found no Google search numbers for this website in the past 12 months. You were not charged.';
 const NO_KEYWORDS =
   'We found no keywords with search numbers for this word. You were not charged. Try a shorter or broader word.';
 const CANNOT_RUN = 'This cannot be run right now';
@@ -355,13 +357,23 @@ export class SeoLookupService {
           ? await this._dataforseoService.websiteHistory(domain, market)
           : await this._dataforseoService.websiteNumbers(domain, market);
         const source = history ? ('history' as const) : ('live' as const);
-        return months.length
-          ? {
+        // 12 months of zeros tell nothing. One month of them is a real 0 only
+        // for a website that had numbers before
+        const silent =
+          !months.length ||
+          (history
+            ? months.every((p) => !p.keywords)
+            : months.every((p) => !p.keywords && !p.visits) &&
+              !(
+                await this._seoRepository.getSiteSnapshots(org, domain, market)
+              ).length);
+        return silent
+          ? { error: history ? NO_WEBSITE_HISTORY : NO_WEBSITE_NUMBERS, cost }
+          : {
               website: { domain, market, source, months },
               credits: price,
               cost,
-            }
-          : { error: NO_WEBSITE_NUMBERS, cost };
+            };
       },
       weekly &&
         ((row) => this._seoRepository.createWebsiteRunLookup(org, weekly, row)),
