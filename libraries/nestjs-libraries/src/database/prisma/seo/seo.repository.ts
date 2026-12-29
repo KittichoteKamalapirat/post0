@@ -907,6 +907,8 @@ export class SeoRepository {
         status: { in: ['done', 'failed'] },
         createdAt: { gte: dayjs().subtract(14, 'day').toDate() },
         organization: { deletedAt: null },
+        // a weekly website update is due a report too, and has no tracker
+        trackerId: { not: null },
         tracker: { deletedAt: null },
       },
       distinct: ['trackerId'],

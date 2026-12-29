@@ -1532,6 +1532,29 @@ integration('SEO in PostgreSQL', () => {
       expect(await owed(org)).toEqual([]);
     });
 
+    it('owes no rank report for a weekly website update', async () => {
+      const org = await workspace();
+      const tracked = await track(org);
+      await db.seoLookup.create({
+        data: {
+          organizationId: org,
+          kind: 'website',
+          input: '{}',
+          credits: 2,
+          status: 'done',
+          reportDue: true,
+        },
+      });
+
+      expect(await owed(org)).toEqual([]);
+
+      // and it does not stand in the way of the rank run that is owed
+      await ran(org, tracked);
+      expect(await owed(org)).toEqual([
+        { organizationId: org, trackerId: tracked.id },
+      ]);
+    });
+
     it('owes no report for stopped tracking or a run over two weeks old', async () => {
       const org = await workspace();
       const tracked = await track(org);
