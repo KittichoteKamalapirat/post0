@@ -10,12 +10,12 @@ import { SWRConfig } from 'swr';
 import EmailNotificationsComponent from './email-notifications.component';
 
 const request = vi.hoisted(() => vi.fn());
-const user = vi.hoisted(() => ({ seoEnabled: true }));
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => request,
 }));
+// the current workspace has no SEO here: the switch goes by all of them
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
-  useUser: () => user,
+  useUser: () => ({ seoEnabled: false }),
 }));
 vi.mock('@post0/react/toaster/toaster', () => ({
   useToaster: () => ({ show: vi.fn() }),
@@ -34,11 +34,13 @@ const SAVED = {
 afterEach(() => {
   cleanup();
   request.mockReset();
-  user.seoEnabled = true;
 });
 
-const show = async () => {
-  request.mockResolvedValue({ ok: true, json: async () => SAVED });
+const show = async (seoInAnyWorkspace = true) => {
+  request.mockResolvedValue({
+    ok: true,
+    json: async () => ({ ...SAVED, seoInAnyWorkspace }),
+  });
   render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <EmailNotificationsComponent />
@@ -69,9 +71,16 @@ it('switches the weekly SEO emails off for the person alone', async () => {
   });
 });
 
-it('offers no such switch to a workspace without SEO', async () => {
-  user.seoEnabled = false;
+it('offers the switch from a workspace without SEO when another has it', async () => {
   await show();
+
+  expect(
+    screen.getByRole('switch', { name: 'Weekly SEO emails' })
+  ).toBeTruthy();
+});
+
+it('offers no such switch to a person with SEO in none of them', async () => {
+  await show(false);
 
   expect(
     screen.queryByRole('switch', { name: 'Weekly SEO emails' })
