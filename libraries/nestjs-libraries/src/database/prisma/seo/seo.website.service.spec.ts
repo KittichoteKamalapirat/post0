@@ -833,6 +833,44 @@ describe('the weekly update', () => {
     expect(await lastUpdate(env)).toEqual({ skipped: null, skippedAt: null });
   });
 
+  it.each([
+    ['the same website', (env: Env) => env.service.load('org', acme)],
+    [
+      'another website',
+      (env: Env) => env.service.load('org', { ...acme, domain: 'other.com' }),
+    ],
+    ['the past 12 months', (env: Env) => env.service.loadHistory('org', acme)],
+  ])(
+    'counts a load of %s the customer pressed as this week’s',
+    async (_, press) => {
+      const env = setup();
+      aiCheck(env);
+      await due(env);
+
+      await press(env);
+
+      expect(website(env).nextRunAt).toEqual(nextWeek);
+      env.provider.websiteNumbers.mockClear();
+      await env.service.startDueRuns();
+      expect(env.provider.websiteNumbers).not.toHaveBeenCalled();
+    }
+  );
+
+  it('leaves the date alone for a load that fails', async () => {
+    const env = setup();
+    aiCheck(env);
+    await due(env);
+    env.provider.websiteNumbers.mockRejectedValueOnce(
+      new DataforseoError('down', 50000, 0.012)
+    );
+
+    await expect(env.service.load('org', acme)).rejects.toMatchObject(
+      status(422)
+    );
+
+    expect(website(env).nextRunAt).toEqual(new Date(DUE));
+  });
+
   it('tries again in an hour when it could not start', async () => {
     const env = setup();
     aiCheck(env);
