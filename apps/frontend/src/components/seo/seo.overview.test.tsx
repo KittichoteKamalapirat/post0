@@ -57,7 +57,7 @@ vi.mock('@post0/frontend/components/layout/new-modal', () => ({
   useModals: () => ({ openModal: vi.fn() }),
 }));
 vi.mock('@post0/frontend/components/layout/user.context', () => ({
-  useUser: () => ({ role: 'ADMIN' }),
+  useUser: () => ({ role: 'ADMIN', seoEnabled: true }),
 }));
 vi.mock('@post0/frontend/components/billing/post0.paywall', () => ({
   usePost0Paywall: (): undefined => undefined,

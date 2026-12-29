@@ -15,7 +15,11 @@ import { seoDate } from './seo.lookups';
 import type { SeoOverview } from './seo.types';
 
 const api = vi.hoisted(() => ({ request: vi.fn() }));
-const account = vi.hoisted(() => ({ role: 'SUPERADMIN', post0Guest: false }));
+const account = vi.hoisted(() => ({
+  role: 'SUPERADMIN',
+  post0Guest: false,
+  seoEnabled: true,
+}));
 const nav = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   const state = {

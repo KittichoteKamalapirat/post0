@@ -1,9 +1,10 @@
 'use client';
 
 import { Dispatch, FC, SetStateAction, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { notFound, useRouter, useSearchParams } from 'next/navigation';
 import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
+import { useUser } from '@post0/frontend/components/layout/user.context';
 import {
   pillOutlineClassName,
   pillPrimaryClassName,
@@ -178,6 +179,12 @@ const AiSearch: FC<{
 };
 
 export const Seo: FC = () => {
+  // the server knows no workspace, so the page holds itself to it too: the proxy
+  // only turns the plain address away. The layout has loaded the user by now
+  const user = useUser();
+  if (!user?.seoEnabled) {
+    notFound();
+  }
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
