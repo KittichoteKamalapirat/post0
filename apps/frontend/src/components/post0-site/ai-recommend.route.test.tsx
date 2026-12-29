@@ -63,14 +63,17 @@ const form = async (searchParams: { id?: string; brand?: string } = {}) =>
     .find((child) => child.type === AiRecommend).props;
 
 it.each([
-  [undefined, false],
-  ['false', false],
-  ['true', true],
+  [undefined, undefined, false],
+  ['false', undefined, false],
+  ['true', undefined, true],
+  // held to a list, a new sign-up would not have it
+  ['true', 'some-workspace', false],
 ])(
-  'offers the weekly check when its own switch is %j: %j',
-  async (value, weekly) => {
+  'offers the weekly check when its switch is %j and its list %j: %j',
+  async (value, list, weekly) => {
     vi.stubEnv('POST0_AI_RECOMMEND_ENABLED', 'true');
     vi.stubEnv('POST0_SEO_ENABLED', value as string);
+    vi.stubEnv('POST0_SEO_ORGS', list as string);
 
     expect((await form()).weekly).toBe(weekly);
   }

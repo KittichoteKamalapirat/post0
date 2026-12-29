@@ -137,6 +137,7 @@ afterEach(() => {
   delete process.env.OPENAI_API_KEY;
   delete process.env.POST0_AI_RECOMMEND_DAILY_CAP;
   delete process.env.POST0_SEO_ENABLED;
+  delete process.env.POST0_SEO_ORGS;
   jest.restoreAllMocks();
 });
 
@@ -634,17 +635,23 @@ describe('does ChatGPT recommend you', () => {
   });
 
   it.each([
-    [undefined, USED_UP],
-    ['false', USED_UP],
+    [undefined, undefined, USED_UP],
+    ['false', undefined, USED_UP],
     [
       'true',
+      undefined,
       'The free checks for today are used up. Come back tomorrow, or sign up to check your own questions.',
     ],
+    // held to a list, a new sign-up would not have it
+    ['true', 'some-workspace', USED_UP],
   ])(
-    'mentions checking your own questions only while that is on: %j',
-    async (weekly, message) => {
+    'mentions checking your own questions only while anyone can: %j %j',
+    async (weekly, list, message) => {
       if (weekly !== undefined) {
         process.env.POST0_SEO_ENABLED = weekly;
+      }
+      if (list !== undefined) {
+        process.env.POST0_SEO_ORGS = list;
       }
       process.env.POST0_AI_RECOMMEND_DAILY_CAP = '0';
 
