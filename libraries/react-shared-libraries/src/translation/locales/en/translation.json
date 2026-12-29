@@ -1302,7 +1302,7 @@
   "seo_plan_compare_idea": "Compare {{brand}} and {{rival}} fairly: what each one does well, and who should pick which.",
   "seo_plan_compare_post": "{{brand}} or {{rival}}?",
   "seo_plan_answer_title": "Answer \"{{question}}\"",
-  "seo_plan_answer_why": "AI named {{brands}} here and not {{brand}}.",
+  "seo_plan_answer_why": "For this question, AI named {{brands}} and not {{brand}}.",
   "seo_plan_answer_why_nobody": "No answer to this question named {{brand}}.",
   "seo_plan_rank_fell_title": "Win back \"{{keyword}}\"",
   "seo_plan_rank_gone_why": "You were at position {{previous}} on Google and are no longer in the top {{depth}}.",

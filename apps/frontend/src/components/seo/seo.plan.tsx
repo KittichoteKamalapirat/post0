@@ -87,7 +87,7 @@ const usePlanText = () => {
           why: item.instead?.length
             ? t(
                 'seo_plan_answer_why',
-                'AI named {{brands}} here and not {{brand}}.',
+                'For this question, AI named {{brands}} and not {{brand}}.',
                 {
                   brands: item.instead.join(', '),
                   brand: item.brand,
