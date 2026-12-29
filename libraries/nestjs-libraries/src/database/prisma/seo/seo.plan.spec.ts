@@ -881,14 +881,31 @@ describe('how the work marked done went', () => {
     ).toContain('fix_site:acme.com:title_missing');
   });
 
-  it('keeps the last 5 of the past 8 weeks', () => {
-    const many = Array.from({ length: 7 }, (_, n) =>
-      stored({ kind: 'load_website' }, null, null, null, `2026-12-0${7 - n}`)
-    );
-    const old = stored({ kind: 'start_ranks' }, null, null, null, '2026-10-01');
+  const marked = (date: string) =>
+    stored({ kind: 'load_website' }, null, null, null, date);
 
-    expect(planResults(many, full, NOW)).toHaveLength(5);
-    expect(planResults([old], full, NOW)).toEqual([]);
+  it('lists all that still keeps advice out of the plan', () => {
+    const recent = Array.from({ length: 7 }, (_, n) =>
+      marked(`2026-12-0${7 - n}`)
+    );
+
+    expect(planResults(recent, full, NOW)).toHaveLength(7);
+  });
+
+  it('fills up to 5 from the past 8 weeks, and keeps no older ones', () => {
+    const done = [
+      '2026-12-07',
+      '2026-12-06',
+      '2026-12-05',
+      // more than 4 weeks ago, so advice can be given again
+      '2026-11-10',
+      '2026-11-09',
+      '2026-11-08',
+      '2026-11-07',
+    ].map(marked);
+
+    expect(planResults(done, full, NOW)).toHaveLength(5);
+    expect(planResults([marked('2026-10-01')], full, NOW)).toEqual([]);
   });
 });
 

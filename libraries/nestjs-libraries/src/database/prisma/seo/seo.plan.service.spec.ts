@@ -485,6 +485,30 @@ describe('marking advice done', () => {
     expect([done.before?.value, done.now?.value]).toEqual([0, 50]);
   });
 
+  it('lists every one still hidden, however many', async () => {
+    const { db, service } = setup();
+    for (let index = 0; index < 60; index++) {
+      db.data.seoPlanDone.push({
+        id: `done-${index}`,
+        organizationId: 'org',
+        key: `answer:${index}`,
+        action: JSON.stringify({
+          kind: 'answer',
+          brand: 'Acme',
+          question: `${index}?`,
+          instead: null,
+        }),
+        metric: null,
+        value: null,
+        valueAt: null,
+        basis: null,
+        doneAt: day('2026-12-14'),
+      });
+    }
+
+    expect((await service.get('org')).done).toHaveLength(60);
+  });
+
   it('keeps one row for a double press', async () => {
     const { db, service } = setup();
     stored(db.data);
