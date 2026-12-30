@@ -156,7 +156,8 @@ const setup = (
     getForPosts: jest.fn(async () => [] as any[]),
     getWaiting: jest.fn(async () => [] as any[]),
   },
-  planTier = jest.fn(async () => 'FREE')
+  planTier = jest.fn(async () => 'FREE'),
+  hasActivePro?: () => Promise<boolean>
 ) => ({
   service: new ToolsService(
     { scoreHook, breakDownFormat, scoreAd } as any,
@@ -206,7 +207,7 @@ const setup = (
       },
     } as any,
     scores as any,
-    { planTier } as any,
+    { planTier, hasActivePro, enabled: () => !!hasActivePro } as any,
     { getSubscriptionByOrganizationId: async (): Promise<null> => null } as any
   ),
   scores,
@@ -893,6 +894,34 @@ describe('ToolsService', () => {
       pro: true,
     });
   });
+
+  it.each([
+    [false, 5],
+    [true, 10],
+  ])(
+    'goes by the plan bought through Post0 billing (%s)',
+    async (active, limit) => {
+      // without a Stripe key the plan tier says Pro for everybody
+      const { service } = setup(
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        true,
+        [],
+        undefined,
+        pro(),
+        async () => active
+      );
+
+      expect((await service.getTools('org')).hookTest).toEqual({
+        left: limit,
+        limit,
+        pro: active,
+      });
+    }
+  );
 
   it('counts a plan it cannot look up as Free', async () => {
     const { service } = withPosts(
