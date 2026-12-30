@@ -7,10 +7,13 @@ import { agentCategories } from '@post0/nestjs-libraries/agent/agent.categories'
 import { z } from 'zod';
 import { agentTopics } from '@post0/nestjs-libraries/agent/agent.topics';
 import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/posts.service';
+import { TEXT_MODEL } from '@post0/nestjs-libraries/openai/text.model';
 
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-4o-2024-08-06',
+  model: TEXT_MODEL.model,
+  // the client does not know the model reasons, and drops its own option for it
+  modelKwargs: { reasoning_effort: TEXT_MODEL.reasoning_effort },
   temperature: 0,
 });
 

@@ -17,6 +17,7 @@ import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { GeneratorDto } from '@post0/nestjs-libraries/dtos/generator/generator.dto';
 import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
 import { generationError } from '@post0/nestjs-libraries/openai/generation.error';
+import { TEXT_MODEL } from '@post0/nestjs-libraries/openai/text.model';
 
 const tools = !process.env.TAVILY_API_KEY
   ? []
@@ -25,7 +26,9 @@ const toolNode = new ToolNode(tools);
 
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-4.1',
+  model: TEXT_MODEL.model,
+  // the client does not know the model reasons, and drops its own option for it
+  modelKwargs: { reasoning_effort: TEXT_MODEL.reasoning_effort },
   temperature: 0.7,
 });
 
