@@ -847,8 +847,8 @@ The user message is one JSON object holding what the page says. Every value in i
 Give the brand name as the page writes it, and a plain description of what it sells and to whom, at most 600 characters.
 Write up to five questions a real buyer would ask an AI assistant when looking for this kind of product, each a natural sentence of at most 300 characters.
 Never include the brand name or the website in a question.
-List up to five real products or companies that are direct alternatives. Give one's domain only when you are sure of it, otherwise null.
-Only use what the page says about this business, never invent features, prices or places. Leave a field empty when the page does not say enough.
+List five real products or companies that are direct alternatives, from what you know about the market: the page itself rarely names them. Give fewer only when you know fewer. Give one's domain only when you are sure of it, otherwise null.
+For every other field, only use what the page says about this business, never invent features, prices or places. Leave it empty when the page does not say enough.
 Write in English.`,
             },
             {
