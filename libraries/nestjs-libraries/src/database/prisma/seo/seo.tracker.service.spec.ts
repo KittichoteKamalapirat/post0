@@ -408,6 +408,7 @@ const setup = ({ configured = true, ranking = false } = {}) => {
           .map((c) => ({ ...c, createdAt: c.at })),
     } as any,
     {} as any,
+    {} as any,
     {} as any
   );
   Object.assign(subscription, {

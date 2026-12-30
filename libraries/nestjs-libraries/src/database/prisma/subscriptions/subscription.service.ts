@@ -1,13 +1,17 @@
 import { hasUnlimitedChannels } from '@post0/nestjs-libraries/integrations/post0-platform.policy';
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import { pricing } from '@post0/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { SubscriptionRepository } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.repository';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
 import { Organization } from '@prisma/client';
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { sumBy } from 'lodash';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
+
+dayjs.extend(utc);
 
 // what of a charge bought credits paid. It shrinks first when less is delivered
 // than was charged, so bought credits are the first to be given back
@@ -21,7 +25,8 @@ export class SubscriptionService {
   constructor(
     private readonly _subscriptionRepository: SubscriptionRepository,
     private readonly _integrationService: IntegrationService,
-    private readonly _organizationService: OrganizationService
+    private readonly _organizationService: OrganizationService,
+    private readonly _post0AccessService: Post0AccessService
   ) {}
 
   getSubscriptionByOrganizationId(organizationId: string) {
@@ -36,6 +41,47 @@ export class SubscriptionService {
     func: () => Promise<T>
   ): Promise<T> {
     return this._subscriptionRepository.useCredit(organization, type, func);
+  }
+
+  // The AI images of a Post0 workspace this calendar month (UTC), on any plan
+  private async aiImages(organizationId: string) {
+    const tier = await this._post0AccessService.planTier(
+      organizationId,
+      await this.getSubscriptionByOrganizationId(organizationId)
+    );
+    return {
+      tier,
+      limit: pricing[tier].image_generation_count,
+      used: await this.usedCredits(
+        organizationId,
+        dayjs.utc().startOf('month'),
+        'ai_images'
+      ),
+    };
+  }
+
+  // Every AI image made for a post passes here. Its own credit is written
+  // before the count, so images made at the same time can't pass the limit
+  // together. Nothing is charged when it stops.
+  useImageCredit<T>(organizationId: string, func: () => Promise<T>) {
+    return this._subscriptionRepository.useCredit(
+      { id: organizationId },
+      'ai_images',
+      async () => {
+        if (this._post0AccessService.enabled()) {
+          const { tier, limit, used } = await this.aiImages(organizationId);
+          if (used > limit) {
+            throw new HttpException(
+              tier === 'FREE'
+                ? `You have used your ${limit} free AI images this month. Pro has ${pricing.PRO.image_generation_count} a month.`
+                : `You have used your ${limit} AI images this month. You get new ones on the 1st.`,
+              429
+            );
+          }
+        }
+        return func();
+      }
+    );
   }
 
   getCode(code: string) {
@@ -542,6 +588,11 @@ export class SubscriptionService {
   }
 
   async checkCredits(organization: Organization, checkType = 'ai_images') {
+    if (checkType === 'ai_images' && this._post0AccessService.enabled()) {
+      const { limit, used } = await this.aiImages(organization.id);
+      return { credits: Math.max(0, limit - used) };
+    }
+
     // @ts-ignore
     const type = organization?.subscription?.subscriptionTier || 'FREE';
 

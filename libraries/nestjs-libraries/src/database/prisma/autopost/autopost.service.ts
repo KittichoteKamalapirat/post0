@@ -1,5 +1,5 @@
 import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import { AutopostRepository } from '@post0/nestjs-libraries/database/prisma/autopost/autopost.repository';
 import { AutopostDto } from '@post0/nestjs-libraries/dtos/autopost/autopost.dto';
 import dayjs from 'dayjs';
@@ -15,6 +15,7 @@ import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/post
 import Parser from 'rss-parser';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
 import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
+import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { TemporalService } from 'nestjs-temporal-core';
@@ -67,7 +68,8 @@ export class AutopostService {
     private _temporalService: TemporalService,
     private _integrationService: IntegrationService,
     private _postsService: PostsService,
-    private _openaiService: OpenaiService
+    private _openaiService: OpenaiService,
+    private _subscriptionService: SubscriptionService
   ) {}
 
   async stopAll(org: string) {
@@ -274,10 +276,24 @@ export class AutopostService {
           content: state.load.description || state.description,
         });
 
+    const organizationId = state.integrations[0].organizationId;
+    let picture: string;
+    try {
+      picture = await this._subscriptionService.useImageCredit(
+        organizationId,
+        () => this._openaiService.generateImage(generatedTextToBeSentToDallE)
+      );
+    } catch (err) {
+      // out of AI images this month: the draft is still made, without one
+      if (err instanceof HttpException && err.getStatus() === 429) {
+        return state;
+      }
+      throw err;
+    }
+
     const image = await this.storage.uploadSimple(
-      'data:image/png;base64,' +
-        (await this._openaiService.generateImage(generatedTextToBeSentToDallE)),
-      state.integrations[0].organizationId
+      'data:image/png;base64,' + picture,
+      organizationId
     );
 
     return { ...state, image };

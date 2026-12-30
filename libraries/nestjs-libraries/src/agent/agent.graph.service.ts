@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import {
   BaseMessage,
   HumanMessage,
@@ -16,6 +16,7 @@ import { MediaService } from '@post0/nestjs-libraries/database/prisma/media/medi
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { GeneratorDto } from '@post0/nestjs-libraries/dtos/generator/generator.dto';
 import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
+import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { generationError } from '@post0/nestjs-libraries/openai/generation.error';
 import { TEXT_MODEL } from '@post0/nestjs-libraries/openai/text.model';
 
@@ -107,7 +108,8 @@ export class AgentGraphService {
   constructor(
     private _postsService: PostsService,
     private _mediaService: MediaService,
-    private _openaiService: OpenaiService
+    private _openaiService: OpenaiService,
+    private _subscriptionService: SubscriptionService
   ) {}
   static state = () =>
     new StateGraph<WorkflowChannelsState>({
@@ -320,13 +322,28 @@ export class AgentGraphService {
     }
 
     try {
+      let outOfImages: HttpException | undefined;
       const newContent = await Promise.all(
         (state.content || []).map(async (p) => {
+          let picture: string;
+          try {
+            picture = await this._subscriptionService.useImageCredit(
+              state.orgId,
+              () => this._openaiService.generateImage(p.prompt!)
+            );
+          } catch (err) {
+            // the pictures that still fit this month are kept
+            if (err instanceof HttpException && err.getStatus() === 429) {
+              outOfImages = err;
+              return p;
+            }
+            throw err;
+          }
+
           // Upload here: the graph state is streamed to the browser, so it
           // must hold the file URL and not megabytes of base64
           const image = await this.storage.uploadSimple(
-            'data:image/png;base64,' +
-              (await this._openaiService.generateImage(p.prompt!)),
+            'data:image/png;base64,' + picture,
             state.orgId
           );
           return {
@@ -335,6 +352,10 @@ export class AgentGraphService {
           };
         })
       );
+
+      if (outOfImages && !newContent.some((p) => p.image)) {
+        throw outOfImages;
+      }
 
       return {
         content: newContent,

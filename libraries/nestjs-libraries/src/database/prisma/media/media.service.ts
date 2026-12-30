@@ -132,9 +132,8 @@ export class MediaService {
     generatePromptFirst?: boolean
   ) {
     try {
-      const generating = await this._subscriptionService.useCredit(
-        org,
-        'ai_images',
+      const generating = await this._subscriptionService.useImageCredit(
+        org.id,
         async () => {
           if (generatePromptFirst) {
             prompt = await this._openAi.generatePromptForPicture(prompt);

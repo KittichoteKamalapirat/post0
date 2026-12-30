@@ -26,7 +26,7 @@ export const pricing: PricingInterface = {
     month_price: 0,
     year_price: 0,
     channel: 0,
-    image_generation_count: 0,
+    image_generation_count: 5,
     posts_per_month: 0,
     team_members: false,
     community_features: false,
